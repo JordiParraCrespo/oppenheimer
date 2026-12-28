@@ -9,6 +9,8 @@ import (
 	"io"
 	"sync"
 	"sync/atomic"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // cdpMaxMessage bounds one message from the browser: a screenshot is the
@@ -52,7 +54,7 @@ type cdpFrame struct {
 // connection and wait.
 func newCDP(in io.WriteCloser, out io.ReadCloser, onEvent func(session, method string, params json.RawMessage)) *cdp {
 	c := &cdp{in: in, out: out, onEvent: onEvent, waiting: map[int64]chan cdpReply{}}
-	go c.read() //nolint:gosec // the reader lives as long as the browser, not the call that started it
+	crash.GoOr("reading the browser", c.read, c.fail)
 	return c
 }
 

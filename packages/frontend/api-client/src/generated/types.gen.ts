@@ -8646,6 +8646,10 @@ export type DeleteOwnAccountErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
+     */
+    409: ProblemDetailsDto;
+    /**
      * RATE_001 — Rate limit reached
      */
     429: ProblemDetailsDto;
@@ -8839,6 +8843,10 @@ export type DeleteUserErrors = {
      * USER_001 — User not found
      */
     404: ProblemDetailsDto;
+    /**
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
+     */
+    409: ProblemDetailsDto;
 };
 
 export type DeleteUserError = DeleteUserErrors[keyof DeleteUserErrors];
@@ -12654,7 +12662,7 @@ export type RemoveUserErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * ADMIN_002 — A user with that email already exists
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
      */
     409: ProblemDetailsDto;
     /**

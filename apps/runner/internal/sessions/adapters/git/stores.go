@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/filelock"
 )
 
@@ -303,7 +304,7 @@ func (c *Client) deepen(ctx context.Context, repo, store string) {
 	c.mu.Unlock()
 
 	c.warming.Add(1)
-	go func() {
+	crash.Go("fetching a repository's history", func() {
 		defer c.warming.Done()
 		defer func() {
 			c.mu.Lock()
@@ -326,7 +327,7 @@ func (c *Client) deepen(ctx context.Context, repo, store string) {
 		}
 		args := append(append([]string{}, noMaintenance...), "fetch", "--unshallow", "--filter=blob:none", "origin")
 		_, _ = c.run(ctx, command{timeout: fetchTimeout, dir: store, repo: repo}, args...)
-	}()
+	})
 }
 
 // deepeningOf is the channel a running deepen of store closes, or nil.

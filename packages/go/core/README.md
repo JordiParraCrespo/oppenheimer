@@ -40,6 +40,11 @@ only the standard library.
 - `Record(dir)` has the Go runtime write a crash of this process to `dir`,
   and returns the one that ended the last process, once. `Kept(dir)` lists the
   five kept. A process killed from outside leaves nothing.
+- `Go(doing, job)` runs a job on a goroutine whose panic ends the job and not
+  the process, logged with its stack. `GoOr` also tells whoever waits on the
+  job, `GoIn` runs it in a `sync.WaitGroup`, and `Keep` starts a loop again
+  after a panic, later each time. `Contain` runs a job here and returns its
+  panic; `Try` does for a job that also returns an error.
 
 `filelock/filelock.go` (darwin, linux)
 

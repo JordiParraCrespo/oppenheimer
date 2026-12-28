@@ -14,6 +14,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // laneBotTurn is one lane per turn, as each command of `host.exec` has: a
@@ -285,7 +286,7 @@ func (o *turnOutput) add(line string) {
 	o.lines = append(o.lines, line)
 	o.bytes += size
 	if o.timer == nil {
-		o.timer = time.AfterFunc(botTurnFlushEvery, o.flush)
+		o.timer = time.AfterFunc(botTurnFlushEvery, func() { _ = crash.Contain("sending a bot's turn", o.flush) })
 	}
 }
 

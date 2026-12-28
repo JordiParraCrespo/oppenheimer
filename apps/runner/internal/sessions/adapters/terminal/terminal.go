@@ -21,6 +21,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // ReadBuffer is the PTY read buffer, 32 KB: one read is one frame.
@@ -245,7 +246,7 @@ func (h *Handler) queueInput(att *attachment, frame []byte) bool {
 		if h.release(att) {
 			h.logger.Warn("attachment input stalled; closing it",
 				slog.String("attachment", att.String()), slog.Uint64("epoch", att.epoch))
-			go h.closeAttachment(att, "input stalled")
+			crash.Go("closing a terminal", func() { h.closeAttachment(att, "input stalled") })
 		}
 		return false
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // recheckEvery is how often an open desktop reads the host owner's choice
@@ -117,9 +118,10 @@ func (h *Handler) open(m link.DesktopOpen, epoch uint64) {
 		return
 	}
 	t.Start(ctx)
-	go h.watch(ctx, t)
+	// A desktop nobody checks any more would stay open after sharing is off.
+	crash.GoOr("watching that the desktop is still shared", func() { h.watch(ctx, t) }, func(error) { t.End("the host failed to check its desktop") })
 	if h.opts.Desktop.TracksPointer() {
-		go h.pointer(ctx, t, v.viewer)
+		crash.Go("following the pointer", func() { h.pointer(ctx, t, v.viewer) })
 	}
 }
 
