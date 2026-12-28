@@ -1,0 +1,16 @@
+{
+  "apps/api/src/automations/commands/issue-routine-webhook/issue-routine-webhook.http.controller.ts": 1,
+  "apps/api/src/bots-chat/application/channels/bot-held-reply.resolver.ts": 1,
+  "apps/api/src/bots-chat/infrastructure/google-places.gateway.ts": 1,
+  "apps/api/src/github/infrastructure/github-http.adapter.ts": 1,
+  "apps/api/src/github/infrastructure/github-rest.adapter.ts": 1,
+  "apps/api/src/hosts/application/event-handlers/host-network-changed.domain-event-handler.ts": 1,
+  "apps/api/src/hosts/application/event-handlers/host-registered.domain-event-handler.ts": 1,
+  "apps/api/src/hosts/infrastructure/runner-release.config.ts": 1,
+  "apps/api/src/main.ts": 3,
+  "apps/api/src/relay/infrastructure/preview-proxy.gateway.ts": 3,
+  "apps/api/src/relay/infrastructure/runner-link.gateway.ts": 1,
+  "apps/api/src/slack/infrastructure/slack-web-api.gateway.ts": 1,
+  "apps/api/src/voice/application/voice-polish.resolver.ts": 1,
+  "apps/api/src/voice/infrastructure/openai-compatible-speech-synthesis.gateway.ts": 1
+}

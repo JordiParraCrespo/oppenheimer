@@ -12,23 +12,13 @@
  */
 import ts from 'typescript';
 import { isApi, isProduction } from './support/paths.mjs';
+import { isLookup, namespaces } from './support/settings.mjs';
 import { calledName, functionAround, nodesUnder } from './support/statements.mjs';
 
-const CONFIG_FILE = /^apps\/api\/src\/config\/[^/]+\.config\.ts$/;
-const CONFIG = /^(this\.)?config(Service)?$/;
 const HANDLER = /-handler\.ts$/;
 
 /** A file in a folder of a module. What a `*.config.ts` there sets up runs before Nest, and has only the environment. */
 const IN_A_MODULE = /^apps\/api\/src\/(?!config\/|database\/)[^/]+\/(?!.*\.config\.ts$)/;
-
-/** `configService.get('voice.sttModel')`, whatever it is asked for. */
-const isLookup = ({ expression: callee }, textOf) =>
-  ts.isPropertyAccessExpression(callee) &&
-  /^get(OrThrow)?$/.test(callee.name.text) &&
-  CONFIG.test(textOf(callee.expression));
-
-const callsIn = (node, name) =>
-  nodesUnder(node, (at) => ts.isCallExpression(at) && calledName(at) === name);
 
 /** What the modules hand to `ConfigModule`: `load: [appConfig, …]`. */
 function loadedConfigs(tree, parse) {
@@ -41,35 +31,6 @@ function loadedConfigs(tree, parse) {
     .map(({ text }) => text);
 }
 
-/** The calls chained in `z.string().min(1).optional()`, the last one first. */
-const chained = (node) =>
-  node && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
-    ? [calledName(node), ...chained(node.expression.expression)]
-    : [];
-
-const isOptional = ({ initializer }) => chained(initializer).includes('optional');
-const isNameOfVariable = ({ initializer }) => initializer && ts.isStringLiteral(initializer);
-
-/** Whether only the deployment gives a key its value: `optional()` in the schema, and nothing that fills it in. */
-const mayBeMissing = (places) =>
-  places.some(isOptional) && places.every((place) => isOptional(place) || isNameOfVariable(place));
-
-/** Each namespace `registerAs` makes, with every name an object of its file has, and whether it may be missing. */
-function namespaces(tree, parse) {
-  const files = tree.list('apps/api/src/config').filter((path) => CONFIG_FILE.test(path));
-  return new Map(
-    files.flatMap((path) => {
-      const source = parse(path, tree.read(path) ?? '');
-      const places = Map.groupBy(
-        nodesUnder(source, ts.isObjectLiteralElement),
-        ({ name }) => name?.text,
-      );
-      const keys = new Map([...places].map(([name, all]) => [name, mayBeMissing(all)]));
-      return callsIn(source, 'registerAs').map((call) => [call.arguments[0].text, keys]);
-    }),
-  );
-}
-
 /** What is wrong with `voice.sttModel`, as `get` or `getOrThrow` reads it; undefined when nothing is. */
 function faultOf(setting, reader, known) {
   const [namespace, ...key] = setting.split('.');
@@ -77,7 +38,7 @@ function faultOf(setting, reader, known) {
   if (!keys) return `no namespace is called \`${namespace}\``;
   const unknown = key.find((part) => !keys.has(part));
   if (unknown) return `\`${namespace}\` has no \`${unknown}\``;
-  const isMissed = reader === 'getOrThrow' && keys.get(key.at(-1));
+  const isMissed = reader === 'getOrThrow' && keys.get(key.at(-1))?.mayBeMissing;
   return isMissed
     ? `\`${setting}\` may be missing, and \`getOrThrow\` throws without it`
     : undefined;

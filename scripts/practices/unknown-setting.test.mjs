@@ -65,9 +65,11 @@ test('a key it has is not, however the namespace says it', () => {
 
 test('a key that a deployment may leave out is not read as if it were there', () => {
   const GITHUB = 'apps/api/src/config/github.config.ts';
-  const config = `const schema = z
+  const config = `const perHour = z.coerce.number().optional();
+const schema = z
   .object({
     slug: z.string().min(1).optional(),
+    maxCalls: perHour,
     app: z.object({ id: z.string().optional().transform(Number) }),
     url: z.url().optional(),
     origin: z.url().optional(),
@@ -86,6 +88,7 @@ export const githubConfig = registerAs('github', () =>
     });
   assert.deepEqual(read('getOrThrow<string>', 'slug'), [`${HANDLER}:1`]);
   assert.deepEqual(read('getOrThrow', 'app.id'), [`${HANDLER}:1`]);
+  assert.deepEqual(read('getOrThrow', 'maxCalls'), [`${HANDLER}:1`]);
   assert.deepEqual(read('get<string>', 'slug'), []);
   for (const key of ['app', 'url', 'origin', 'apiUrl', 'channel']) {
     assert.deepEqual(read('getOrThrow', key), [], key);

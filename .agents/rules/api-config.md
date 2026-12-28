@@ -108,10 +108,15 @@ are**; only the practice `unknown-setting` does. A new `registerAs` config goes 
 `load` in `app.module.ts`, and a key is read as its `config/*.config.ts` spells it.
 A wrong name answers `undefined`, which reads as a feature nobody switched on.
 
+**A key that its schema gives a value, or stops the start without, is read with
+`getOrThrow`.** A `?? default` beside it is a second default, and beside a secret a
+made-up one (`setting-default-typed-twice`). `get` is for a key a deployment may
+leave out.
+
 ```typescript
 // WRONG — inline lookups + nested ternaries in the use case
 async execute(command: SendInvitationCommand): Promise<void> {
-  const frontendUrl = this.configService.get<string>('app.frontendUrl') ?? '';
+  const frontendUrl = this.configService.getOrThrow<string>('app.frontendUrl');
   const acceptUrl =
     command.acceptUrl ??
     this.configService.get<string>('invitations.acceptUrl') ??
@@ -128,7 +133,7 @@ async execute(command: SendInvitationCommand): Promise<void> {
 }
 
 private get frontendUrl(): string {
-  return this.configService.get<string>('app.frontendUrl') ?? '';
+  return this.configService.getOrThrow<string>('app.frontendUrl');
 }
 
 private get defaultAcceptUrl(): string {

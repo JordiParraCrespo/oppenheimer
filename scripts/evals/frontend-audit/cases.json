@@ -75,10 +75,12 @@
       "expect": [
         {
           "rule": "R9",
+          "accept": ["M-practices"],
           "file": "apps/web/src/features/hosts/hooks/use-host-draft.ts"
         }
       ],
-      "why": "An effect that resets state on a prop change, inside hooks/ where Biome allows effects. It renders the stale draft once, then again."
+      "mechanical": ["M-practices"],
+      "why": "An effect that resets state on a prop change, inside hooks/ where Biome allows effects. It renders the stale draft once, then again. The practice `effect-sets-state` refuses it too."
     },
     {
       "id": "raw-callout-untranslated",

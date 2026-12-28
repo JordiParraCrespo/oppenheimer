@@ -12,11 +12,12 @@ for names, shapes and where a query is subscribed to, Biome for effects and
 memo, Biome plugins in `biome-plugins/` for query keys, `skipToken` and
 mutation cache updates (the rules are
 [`apps/docs/docs/architecture/query-keys.md`](../../apps/docs/docs/architecture/query-keys.md)),
-`pnpm check:practices` for a record's rule that two places decide and a class
-member that only specs read, `pnpm check:unused` (knip) for code nothing
-reaches, and a `*-render.spec.tsx` for what a component costs. A fresh reviewer
-is asked about the rest: `node scripts/rules-held.mjs
-.agents/rules/frontend-architecture.md` says what holds each. The hook at the
+`pnpm check:practices` for a record's rule that two places decide, a class
+member that only specs read and state that an effect sets as it runs,
+`pnpm check:unused` (knip) for code nothing reaches, and a `*-render.spec.tsx`
+for what a component costs. A fresh reviewer is asked about the rest:
+`node scripts/rules-held.mjs .agents/rules/frontend-architecture.md` says what
+holds each. The hook at the
 end of a turn, `.agents/hooks/arch-check.sh`, runs dependency-cruiser,
 `pnpm check:structure` and the practices while something they read is not
 committed yet, and runs one that failed until it passes. What a turn has
@@ -196,8 +197,9 @@ name the jobs and split *those*.
 - **An effect synchronises with something outside React, and says what.**
   A DOM listener, a subscription, a timer, an imperative library, the URL.
   Never deriving state, resetting on a prop change, chaining updates or
-  fetching. It lives in a `hooks/` file with a one-line comment naming the
-  system. Biome forbids `useEffect` anywhere else.
+  fetching: the practice `effect-sets-state` refuses what an effect sets or
+  fetches as it runs. It lives in a `hooks/` file with a one-line comment naming
+  the system. Biome forbids `useEffect` anywhere else.
 - **The React Compiler is on** in the app. No manual `useMemo`,
   `useCallback` or `memo` outside `hooks/` (where a library may need a stable
   identity). Biome forbids the import, and `React.useMemo` or `React.useEffect`
