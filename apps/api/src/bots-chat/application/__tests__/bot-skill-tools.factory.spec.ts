@@ -1,5 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import {
   BOT_SKILL_BODY_MAX,
   BOT_SKILL_DESCRIPTION_MAX,
@@ -242,6 +243,56 @@ describe('BotSkillToolsFactory', () => {
         author: 'bot',
         change: { body: 'Three steps for triage.' },
       });
+    });
+
+    // What breaks this: a fix written over an edit the person saved while it was made.
+    it('makes the fix again on the text saved meanwhile, and keeps that text', async () => {
+      const own = skill('triage', {}, 'bot');
+      const { call, commandBus } = setup([own]);
+      commandBus.execute.mockImplementationOnce(async () => {
+        own.edit({ body: 'Steps for triage. Then tell Ana.' }, { kind: 'bot' });
+        throw new VersionConflictException('changed');
+      });
+      const result = await call('patch_skill', {
+        name: 'triage',
+        old_text: 'Steps',
+        new_text: 'Three steps',
+      });
+      expect(result).toMatchObject({ isError: false });
+      expect(commandBus.execute.mock.calls.map(([command]) => command)).toMatchObject([
+        { expected: { body: 'Steps for triage.', source: 'bot' } },
+        {
+          expected: { body: 'Steps for triage. Then tell Ana.', source: 'bot' },
+          change: { body: 'Three steps for triage. Then tell Ana.' },
+        },
+      ]);
+    });
+
+    it('gives up after three tries when the text changes under every one', async () => {
+      const { call, commandBus } = setup([skill('triage', {}, 'bot')]);
+      commandBus.execute.mockRejectedValue(new VersionConflictException('changed'));
+      const result = await call('patch_skill', {
+        name: 'triage',
+        old_text: 'Steps',
+        new_text: 'Three steps',
+      });
+      expect(result).toMatchObject({ isError: true });
+      expect(result.content).toContain('GENERIC.VERSION_CONFLICT');
+      expect(commandBus.execute).toHaveBeenCalledTimes(3);
+    });
+
+    // What breaks this: a deleted skill retried as a changed one, and reported as such.
+    it('answers no such skill, once, when it was deleted as it was fixed', async () => {
+      const { call, commandBus } = setup([skill('triage', {}, 'bot')]);
+      commandBus.execute.mockRejectedValue(new AppError(BotErrors.SKILL_NOT_FOUND));
+      const result = await call('patch_skill', {
+        name: 'triage',
+        old_text: 'Steps',
+        new_text: 'Three steps',
+      });
+      expect(result).toMatchObject({ isError: true });
+      expect(result.content).toContain('BOTS_038');
+      expect(commandBus.execute).toHaveBeenCalledTimes(1);
     });
 
     it('refuses to change a skill the person wrote unless they asked, and changes nothing', async () => {
