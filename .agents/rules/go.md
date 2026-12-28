@@ -35,14 +35,16 @@ idioms.
 
 ## Layout and boundaries
 
-- `cmd/<binary>/main.go` only parses signals, loads config, builds the logger
-  and calls `server.New`. No wiring lives in `main`.
+- `cmd/<binary>/main.go` has the signals and the build stamp, and hands them to one
+  package. In the runner that is `internal/command`: a file for each command, with
+  its flags and its help. `serve.go` there loads the config, builds the logger and
+  calls `server.New`. Neither wires anything.
 - `internal/server` is the **composition root** of `runner serve`, and
   `internal/cli` is the composition root of the host agent's subcommands:
   those two are the only packages that name concrete adapters. A context's
-  `module.go` may pick its own defaults. `cmd/runner/main.go` parses flags and
-  dispatches; it wires nothing.
-- A subcommand is a method on `cli.App`, not logic in `main`. Anything a
+  `module.go` may pick its own defaults.
+- What a subcommand does is a method on `cli.App`, which its file in
+  `internal/command` calls, and no logic of its own there. Anything a
   second entry point would need (the `~/.oppenheimer` layout, which init
   system this platform uses) lives in `internal/cli`, not in a context.
 - A bounded context is `internal/<name>/{domain,app,adapters/*,module.go}`.

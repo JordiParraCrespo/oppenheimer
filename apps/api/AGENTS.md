@@ -39,18 +39,20 @@ helper, so callers pass values cast-free. Never write `x as unknown as { ... }`
 double-casts or repeated `as Record<string, unknown>` at call sites.
 
 ```ts
-// GOOD — mapper narrows once; the service is cast-free
-export function mapMember(input: unknown): MemberResponseDto {
-  const m = asRecord(input);
-  return {
-    id: String(m.id),
-    userId: String(m.userId),
-    role: String(m.role) /* ... */,
-  };
+// GOOD — the mapper narrows once; the gateway is cast-free
+export class OrganizationMapper {
+  static toMember(input: unknown): MemberResponseDto {
+    const m = asRecord(input);
+    return {
+      id: String(m.id),
+      userId: String(m.userId),
+      role: String(m.role) /* ... */,
+    };
+  }
 }
-// service:  return mapMember(unwrap(result, 'member'));
+// gateway:  return OrganizationMapper.toMember(unwrap(result, 'member'));
 
-// BAD — dirty casts leaking into the service
+// BAD — dirty casts leaking into the gateway
 const member =
   (result as unknown as { member?: Raw }).member ?? (result as unknown as Raw);
 ```
