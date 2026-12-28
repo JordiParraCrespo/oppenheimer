@@ -14,8 +14,9 @@ import type {
   PullRequestAnalytics,
   PullRequestAnalyticsRange,
 } from '@oppenheimer/frontend-consumer';
+import { shareOf } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { HEADLINE_FIGURES as FIGURES, LANE_TONE, shareOf } from '../lib/analytics-view';
+import { HEADLINE_FIGURES as FIGURES, LANE_TONE } from '../lib/analytics-view';
 import { AnalyticsCi } from './analytics-ci';
 import { AnalyticsDelta } from './analytics-figure';
 import { AnalyticsSessionsFollowed } from './analytics-sessions-followed';

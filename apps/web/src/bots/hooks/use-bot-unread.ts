@@ -1,11 +1,19 @@
 import { useOncePer } from '@oppenheimer/frontend-core/react';
-import { useSyncExternalStore } from 'react';
-import { botUnread } from '../lib/bot-unread';
+import { setStoredMark, useStoredMark } from '@oppenheimer/frontend-web';
+
+/**
+ * The bots the reader marked unread to come back to later, kept on this
+ * device as a session's marks are: their ids. A mark is the reader's, not the
+ * bot's, so the API never hears of it; opening the bot's chat takes it off.
+ */
+const BOT_UNREAD_KEY = 'oppenheimer.bots.unread';
+
+const setBotUnread = (id: string, unread: boolean) => setStoredMark(BOT_UNREAD_KEY, id, unread);
 
 /** One row's unread mark, and the mark; re-renders when it changes, whoever wrote it. */
 export function useBotUnread(id: string) {
-  const unread = useSyncExternalStore(botUnread.subscribe, () => botUnread.has(id));
-  return { unread, setUnread: (next: boolean) => botUnread.set(id, next) };
+  const unread = useStoredMark(BOT_UNREAD_KEY, id);
+  return { unread, setUnread: (next: boolean) => setBotUnread(id, next) };
 }
 
 /**
@@ -14,5 +22,5 @@ export function useBotUnread(id: string) {
  * its chat is open keeps the mark until the reader comes back to it.
  */
 export function useClearBotUnreadOnOpen(botId: string): void {
-  useOncePer(botId, () => botUnread.set(botId, false));
+  useOncePer(botId, () => setBotUnread(botId, false));
 }

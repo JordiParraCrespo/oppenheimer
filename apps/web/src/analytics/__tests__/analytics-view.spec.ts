@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyticsSearchSchema, CUSTOM_MAX_DAYS, daysOf } from '../lib/analytics-search';
-import { shareOf, toolNameOf } from '../lib/analytics-view';
-
-describe('shareOf', () => {
-  it('is 0 of nothing rather than NaN', () => {
-    expect(shareOf(0, 0)).toBe(0);
-    expect(shareOf(1, 3)).toBe(33);
-  });
-});
+import { toolNameOf } from '../lib/analytics-view';
 
 // A range ends today and counts today: "7 days" is today and the six before.
 describe('daysOf', () => {

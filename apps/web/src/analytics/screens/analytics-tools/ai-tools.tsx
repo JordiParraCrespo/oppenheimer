@@ -9,14 +9,19 @@ import {
 } from '@oppenheimer/design-system-web';
 import { Wrench } from '@oppenheimer/design-system-web/icons';
 import { useSuspenseToolAnalytics } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatCalendarDay, formatPoints, useLocale } from '@oppenheimer/frontend-web';
+import {
+  ErrorAlert,
+  formatCalendarDay,
+  formatPoints,
+  shareOf,
+  useLocale,
+} from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AiPageMeta } from '../../ai-page-meta/ai-page-meta';
 import { AnalyticsTile } from '../../components/analytics-tile';
 import { useToolAnalyticsQuery } from '../../hooks/use-tool-analytics-query';
 import { percentOf } from '../../lib/ai-figures';
-import { shareOf } from '../../lib/analytics-view';
 import { calendarBars } from '../../lib/calendar-bars';
 import { TOOL_FIGURES as FIGURES, sumByDay } from '../../lib/kpi-figures';
 import { AiToolsBreakdown } from '../../tables/ai-tools-breakdown/ai-tools-breakdown';

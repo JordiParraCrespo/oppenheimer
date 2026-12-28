@@ -35,10 +35,6 @@ export function needsInput(session: SessionEntity): boolean {
   return session.state === 'waiting-on-you' && session.isLive && !session.isClosing;
 }
 
-function isRunning(session: SessionEntity): boolean {
-  return session.state === 'working' && session.isLive && !session.isClosing;
-}
-
 function isFailed(session: SessionEntity): boolean {
   return session.lifecycle === 'failed' || session.closeRefusal !== null;
 }
@@ -46,7 +42,7 @@ function isFailed(session: SessionEntity): boolean {
 const PREDICATE: Record<SessionFilter, (session: SessionEntity) => boolean> = {
   all: () => true,
   'needs-input': needsInput,
-  running: isRunning,
+  running: (session) => session.isWorking,
   failed: isFailed,
 };
 
@@ -71,7 +67,7 @@ export type SessionDotTone = 'waiting' | 'running' | 'failed' | 'idle';
 export function dotOf(session: SessionEntity): SessionDotTone {
   if (needsInput(session)) return 'waiting';
   if (isFailed(session)) return 'failed';
-  if (isRunning(session)) return 'running';
+  if (session.isWorking) return 'running';
   return 'idle';
 }
 

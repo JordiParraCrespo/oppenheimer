@@ -6,11 +6,11 @@ import {
   FieldSelect,
   Input,
 } from '@oppenheimer/design-system-web';
+import type { HostEntity } from '@oppenheimer/frontend-consumer';
 import { useZodResolver } from '@oppenheimer/frontend-web';
 import { type LinkWhatsappDto, linkWhatsappSchema } from '@oppenheimer/shared/schemas/whatsapp';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { WhatsappHost } from '../../lib/whatsapp-hosts';
 
 /**
  * Which host holds the number, and what to call it, over the shared schema.
@@ -22,7 +22,7 @@ export function LinkWhatsappForm({
   onSubmit,
   onCancel,
 }: {
-  hosts: readonly WhatsappHost[];
+  hosts: readonly HostEntity[];
   isPending: boolean;
   onSubmit: (values: LinkWhatsappDto) => void;
   onCancel: () => void;

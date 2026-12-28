@@ -5,12 +5,11 @@ import {
   SegmentedControlItem,
 } from '@oppenheimer/design-system-web';
 import type { WorkAnalytics, WorkRow } from '@oppenheimer/frontend-consumer';
-import { formatShortDuration, formatWorkTime } from '@oppenheimer/frontend-web';
+import { formatShortDuration, formatWorkTime, shareOf } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PlanLinks, usePlanLinks } from './hooks/use-plan-links';
-import { shareOf } from './lib/work-analytics';
 import { workCost } from './lib/work-cost';
 
 const GROUPS = ['projects', 'milestones'] as const;
