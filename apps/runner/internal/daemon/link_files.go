@@ -72,13 +72,12 @@ func (h *linkHandler) pullCreateFiles(ctx context.Context, attached []link.Sessi
 		failed error
 	)
 	for i, file := range attached {
-		wg.Go(func() {
+		crash.GoIn(&wg, "fetching an attached file", func() {
 			var data []byte
-			var err error
-			if bug := crash.Contain("fetching an attached file", func() { data, err = h.pullFile(ctx, file.ImageID) }); bug != nil {
-				err = bug
-			}
-			if err != nil {
+			if err := crash.Try("fetching an attached file", func() (err error) {
+				data, err = h.pullFile(ctx, file.ImageID)
+				return err
+			}); err != nil {
 				// The first to fail is the reason. The others are for a create
 				// that will fail anyway, and answer only that they were cancelled.
 				once.Do(func() {

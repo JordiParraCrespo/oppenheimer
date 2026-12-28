@@ -249,8 +249,8 @@ its socket, and an account's group ends when the console unpairs it. The
 whole stop has 15 seconds, because launchd kills the process after 20, and
 the log names the part that did not make it.
 
-A job of the runner's own is started with `core/crash` (`Go`, `GoOr`, `Keep`),
-never a bare `go`, which `internal/arch` refuses: a panic in one goroutine ends
+A job of the runner's own is started with `core/crash` (`Go`, `GoOr`, `GoIn`, `Keep`),
+never a bare `go` or a wait group's own, which `internal/arch` refuses: a panic in one goroutine ends
 the process, and every session on the host is served by it. What the job was
 serving, a terminal, a tunnel or a link, is closed so that whoever used it
 starts it again. A runner that stands still instead (`daemon/hang_watch.go`)

@@ -152,7 +152,9 @@ func (s *Service) Start(ctx context.Context) error {
 	}
 	// A link that came up first heard of no bot.
 	s.publish()
-	s.work.Go(func() { s.retry(ctx) })
+	crash.GoIn(&s.work, "offering Telegram's messages again", func() {
+		crash.Keep(ctx, "offering Telegram's messages again", s.retry)
+	})
 	return nil
 }
 

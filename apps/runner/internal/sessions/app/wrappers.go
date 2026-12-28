@@ -78,13 +78,8 @@ func (s *Service) endEach(ctx context.Context, wrappers []Wrapper) ([]Wrapper, e
 		errs  []error
 	)
 	for _, w := range wrappers {
-		wg.Add(1)
-		crash.Go("ending an agent", func() {
-			defer wg.Done()
-			var err error
-			if bug := crash.Contain("ending an agent", func() { err = s.wrappers.End(ctx, w) }); bug != nil {
-				err = bug
-			}
+		crash.GoIn(&wg, "ending an agent", func() {
+			err := crash.Try("ending an agent", func() error { return s.wrappers.End(ctx, w) })
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {

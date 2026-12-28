@@ -163,10 +163,9 @@ func (c *Client) warm(ctx context.Context, store, base string) *spare {
 	crash.Go("making a spare checkout", func() {
 		defer c.warming.Done()
 		defer close(s.done)
-		var err error
-		if bug := crash.Contain("making a spare checkout", func() { err = c.prepare(context.WithoutCancel(ctx), store, base, s.path) }); bug != nil {
-			err = bug
-		}
+		err := crash.Try("making a spare checkout", func() error {
+			return c.prepare(context.WithoutCancel(ctx), store, base, s.path)
+		})
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if err != nil {

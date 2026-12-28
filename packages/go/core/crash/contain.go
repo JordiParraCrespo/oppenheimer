@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime/debug"
+	"sync"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
@@ -51,6 +52,19 @@ func Keep(ctx context.Context, doing string, loop func(ctx context.Context)) {
 			return
 		}
 	}
+}
+
+// GoIn is Go for a job of a group that is waited for.
+func GoIn(group *sync.WaitGroup, doing string, job func()) {
+	group.Go(func() { _ = Contain(doing, job) })
+}
+
+// Try runs a job that can fail here. A panic is its error.
+func Try(doing string, job func() error) (err error) {
+	if bug := Contain(doing, func() { err = job() }); bug != nil {
+		return bug
+	}
+	return err
 }
 
 // Contain runs job here and returns the panic that ended it, logged with its

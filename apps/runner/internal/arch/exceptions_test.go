@@ -66,13 +66,14 @@ var rules = map[string]rule{
 	},
 	"jobs that end the runner with a bug": {
 		statements: goStatements,
-		instead:    "start it with packages/go/core/crash (Go, GoOr, Keep): a panic in a bare goroutine ends the process, and every session on the host is served by it",
+		instead:    "start it with packages/go/core/crash (Go, GoOr, GoIn, Keep): a panic in a bare goroutine ends the process, and every session on the host is served by it",
 		uses: map[string]int{
 			// Commands a person or an agent runs, each a process of its own.
 			"cli/doctor.go": 1,
 			"cli/mcp.go":    1,
-			// It answers for its own panic, as a finding.
-			"doctor/doctor.go": 1,
+			// Each answers for its own panic: as a finding, as the error.
+			"doctor/doctor.go":       2,
+			"sessions/app/places.go": 1,
 			// Its panic is meant to end the runner.
 			"daemon/hang_watch.go": 2,
 			// The process around one agent: it has nothing else to keep alive.
@@ -171,11 +172,19 @@ func imports(f *ast.File, pkg string) bool {
 	return slices.ContainsFunc(f.Imports, func(imp *ast.ImportSpec) bool { return imp.Path.Value == strconv.Quote(pkg) })
 }
 
+// goStatements counts what starts a goroutine: the statement and a wait or
+// error group's Go.
 func goStatements(f *ast.File) int {
 	n := 0
 	ast.Inspect(f, func(node ast.Node) bool {
-		if _, ok := node.(*ast.GoStmt); ok {
+		switch node := node.(type) {
+		case *ast.GoStmt:
 			n++
+		case *ast.CallExpr:
+			// A group's own Go, which takes the function and nothing else.
+			if sel, ok := node.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Go" && len(node.Args) == 1 {
+				n++
+			}
 		}
 		return true
 	})

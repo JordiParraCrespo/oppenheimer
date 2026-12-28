@@ -84,26 +84,27 @@ func (l *accountLinks) commandsUnderWay() int {
 	return n
 }
 
-// reached reports whether any account's link has come up in this process, or
-// there is none to come up; and otherwise whether the control plane keeps
-// refusing every one of them.
-func (l *accountLinks) reached() (reached, refused bool) {
+// reached is how this version gets on with the control plane. It is reached
+// once any account's link was served and did not fail since, or with no account
+// to serve one for. failing is every link failing on this version's own
+// account, again and again, and away every link's last try ended by something
+// else.
+func (l *accountLinks) reached() (reached, failing, away bool) {
 	links := l.all()
-	refused = len(links) > 0
+	failing, away = len(links) > 0, len(links) > 0
 	for _, h := range links {
-		client, ok := h.client.(interface {
-			State() link.State
-			Epoch() uint64
-		})
+		client, ok := h.client.(interface{ State() link.State })
 		if !ok {
 			continue
 		}
-		if client.Epoch() > 0 {
-			return true, false
+		state := client.State()
+		if state.Served && state.Faults == 0 {
+			return true, false, false
 		}
-		refused = refused && client.State().Refused >= upddomain.MaxRefusals
+		failing = failing && state.Faults >= upddomain.MaxLinkFaults
+		away = away && state.Faults == 0 && state.Err != nil
 	}
-	return len(links) == 0, refused
+	return len(links) == 0, failing, away
 }
 
 // progress is what every link's client did so far, and whether one is served.

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
@@ -265,7 +266,7 @@ const didNotStayUp = "the new version did not stay up"
 // a restart or a reboot before the health gate says nothing about the new
 // version. A process that crashes never gets here, so its attempt stands.
 func (s *Service) NoteStop() error {
-	return s.settle(func(state domain.State) error {
+	err := s.settle(func(state domain.State) error {
 		if state.Attempts == 0 {
 			return nil
 		}
@@ -273,6 +274,11 @@ func (s *Service) NoteStop() error {
 		state.ChangedAt = s.now().UTC()
 		return s.state.Save(state)
 	})
+	if errors.Is(err, ErrApplying) {
+		// The stop is most likely that update's own restart.
+		return nil
+	}
+	return err
 }
 
 // Pending reports an update to the running version that is not closed yet.
@@ -310,29 +316,32 @@ func (s *Service) NoteStayedUp() error {
 	})
 }
 
-// RollBackUnlinked goes back to the version before because the control plane
-// refuses this one, which has never reached it.
+// RollBackUnlinked goes back to the version before because this one cannot
+// link to the control plane.
 func (s *Service) RollBackUnlinked(ctx context.Context) error {
 	return s.settle(func(state domain.State) error {
 		if state.From == "" {
 			return nil
 		}
-		return s.rollBack(ctx, state, refusedByControlPlane)
+		return s.rollBack(ctx, state, couldNotLink)
 	})
 }
 
-// refusedByControlPlane is why a release that stays up still rolled back.
-const refusedByControlPlane = "the control plane refused the new version"
+// couldNotLink is why a release that stays up still rolled back.
+const couldNotLink = "the new version could not link to the control plane"
+
+// ErrApplying is an update being applied while this one was to be settled. The
+// record may be that one's now, or this one's still, if it comes to nothing.
+var ErrApplying = errors.New("an update is being applied")
 
 // settle runs do on the record of the update to the running version while it
-// is pending, and does nothing when none is, or when another update is being
-// applied: the record is then that one's.
+// is pending, and does nothing when none is.
 func (s *Service) settle(do func(state domain.State) error) error {
 	select {
 	case s.applying <- struct{}{}:
 		defer s.unlock()
 	default:
-		return nil
+		return ErrApplying
 	}
 	state, err := s.state.Load()
 	if err != nil || !s.gates(state) {

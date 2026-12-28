@@ -604,7 +604,7 @@ func (c *Children) endChildren(parent string) {
 		if child.OutliveParent || !child.State.Live() {
 			continue
 		}
-		c.ended.Go(func() {
+		crash.GoIn(&c.ended, "ending a child session", func() {
 			c.ending <- struct{}{}
 			defer func() { <-c.ending }()
 			ctx, cancel := context.WithTimeout(context.Background(), endWithin)

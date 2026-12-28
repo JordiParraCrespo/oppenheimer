@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -14,6 +15,7 @@ import (
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 func quietLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
@@ -134,37 +136,53 @@ func TestAHostIsQuietOnlyWithNoAgentWorkingAndNobodyAttached(t *testing.T) {
 // standingLink is a link as the update loop sees it.
 type standingLink struct {
 	linkSender
-	epoch   atomic.Uint64
-	refused int
+	mu    sync.Mutex
+	state link.State
 }
 
-func linkedAt(epoch uint64) *standingLink {
-	l := &standingLink{}
-	l.epoch.Store(epoch)
-	return l
+func standing(state link.State) *standingLink { return &standingLink{state: state} }
+
+func (l *standingLink) State() link.State {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.state
 }
 
-func (l *standingLink) State() link.State { return link.State{Refused: l.refused} }
-func (l *standingLink) Epoch() uint64     { return l.epoch.Load() }
+func (l *standingLink) becomes(state link.State) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.state = state
+}
 
 // An update was closed after five minutes up, with the host offline because
 // the control plane did not take the new version.
 func TestAnUpdateIsHealthyOnlyOnceTheRunnerConnects(t *testing.T) {
 	const gate = upddomain.HealthGate + time.Second
-	pending := upddomain.State{From: "0.9.0", To: "1.0.0", Phase: upddomain.PhasePending, Attempts: 1}
+	var (
+		pending   = upddomain.State{From: "0.9.0", To: "1.0.0", Phase: upddomain.PhasePending, Attempts: 1}
+		connected = link.State{Up: true, Served: true}
+		away      = link.State{Err: errors.New("connection refused")}
+		failing   = link.State{Err: errors.New("bug"), Faults: upddomain.MaxLinkFaults}
+	)
 	for name, tc := range map[string]struct {
-		links []*standingLink
-		later func([]*standingLink)
-		want  upddomain.Phase
+		links []link.State
+		// later is what the first link becomes after the first look.
+		later    *link.State
+		want     upddomain.Phase
+		attempts int
 	}{
-		"connected":                      {links: []*standingLink{linkedAt(3)}, want: upddomain.PhaseHealthy},
-		"no account to connect for":      {want: upddomain.PhaseHealthy},
-		"the control plane is away":      {links: []*standingLink{{}}, want: upddomain.PhasePending},
-		"it connects in the end":         {links: []*standingLink{{}}, later: func(l []*standingLink) { l[0].epoch.Store(1) }, want: upddomain.PhaseHealthy},
-		"refused a few times":            {links: []*standingLink{{refused: upddomain.MaxRefusals - 1}}, want: upddomain.PhasePending},
-		"refused for good":               {links: []*standingLink{{refused: upddomain.MaxRefusals}}, want: upddomain.PhaseRolled},
-		"refused for one of two":         {links: []*standingLink{{refused: 9}, linkedAt(1)}, want: upddomain.PhaseHealthy},
-		"one refused, one not heard yet": {links: []*standingLink{{refused: 9}, {}}, want: upddomain.PhasePending},
+		"connected":                 {links: []link.State{connected}, want: upddomain.PhaseHealthy, attempts: 1},
+		"connected, now away":       {links: []link.State{{Served: true, Err: away.Err}}, want: upddomain.PhaseHealthy, attempts: 1},
+		"no account to connect for": {want: upddomain.PhaseHealthy, attempts: 1},
+		"the control plane is away": {links: []link.State{away}, want: upddomain.PhasePending},
+		"it connects in the end":    {links: []link.State{away}, later: &connected, want: upddomain.PhaseHealthy},
+		"it fails a few times":      {links: []link.State{{Err: failing.Err, Faults: 1}}, want: upddomain.PhasePending, attempts: 1},
+		"it fails every time":       {links: []link.State{failing}, want: upddomain.PhaseRolled, attempts: 1},
+		"up and failing each time":  {links: []link.State{{Up: true, Served: true, Faults: upddomain.MaxLinkFaults}}, want: upddomain.PhaseRolled, attempts: 1},
+		"one of two connects":       {links: []link.State{failing, connected}, want: upddomain.PhaseHealthy, attempts: 1},
+		// The runner ends itself soon after, and the start that follows is
+		// the attempt that rolls back: these must still be counted.
+		"a try that hangs": {links: []link.State{{}}, want: upddomain.PhasePending, attempts: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -172,8 +190,10 @@ func TestAnUpdateIsHealthyOnlyOnceTheRunnerConnects(t *testing.T) {
 				app := &Daemon{links: newAccountLinks(nil), Deps: Deps{Version: "1.0.0", Homes: personsHomes{}, Updates: updapp.New(updapp.Options{
 					Releases: noRelease{}, Binaries: &installing{}, State: state, Version: "1.0.0",
 				})}}
+				var links []*standingLink
 				for i, l := range tc.links {
-					app.links.add(string(rune('a'+i)), &linkHandler{client: l})
+					links = append(links, standing(l))
+					app.links.add(string(rune('a'+i)), &linkHandler{client: links[i]})
 				}
 				ctx, stop := context.WithCancel(t.Context())
 				defer stop()
@@ -184,16 +204,73 @@ func TestAnUpdateIsHealthyOnlyOnceTheRunnerConnects(t *testing.T) {
 					if got, _ := state.Load(); got.Phase != upddomain.PhasePending {
 						t.Fatalf("phase = %s before it connected", got.Phase)
 					}
-					tc.later(tc.links)
+					links[0].becomes(*tc.later)
 					time.Sleep(upddomain.UnlinkedInterval)
 					synctest.Wait()
 				}
-				if got, _ := state.Load(); got.Phase != tc.want {
-					t.Fatalf("phase = %s, want %s", got.Phase, tc.want)
+				if got, _ := state.Load(); got.Phase != tc.want || got.Attempts != tc.attempts {
+					t.Fatalf("%s after %d attempts, want %s after %d", got.Phase, got.Attempts, tc.want, tc.attempts)
 				}
 			})
 		})
 	}
+}
+
+// slowRelease takes its time to say that there is nothing newer.
+type slowRelease struct{}
+
+func (slowRelease) Fetch(context.Context, string) (upddomain.Release, error) {
+	time.Sleep(10 * time.Second)
+	return upddomain.Release{}, upddomain.ErrNoRelease
+}
+
+// Update runner pressed as the five minutes ended left the update open for
+// good, and the next power cut undid a version that worked.
+func TestTheHealthGateWaitsForAnUpdateBeingLookedFor(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		state := &memoryUpdateState{state: upddomain.State{From: "0.9.0", To: "1.0.0", Phase: upddomain.PhasePending, Attempts: 1}}
+		app := &Daemon{links: newAccountLinks(nil), Deps: Deps{Version: "1.0.0", Homes: personsHomes{}, Updates: updapp.New(updapp.Options{
+			Releases: slowRelease{}, Binaries: &installing{}, State: state, Version: "1.0.0",
+		})}}
+		app.links.add("a", &linkHandler{client: standing(link.State{Up: true, Served: true})})
+		go app.updateLoop(t.Context(), quietLogger())
+		time.Sleep(upddomain.HealthGate - 5*time.Second)
+		_, _ = app.Updates.Apply(t.Context(), updapp.ApplyOptions{Force: true})
+		time.Sleep(2 * upddomain.UnlinkedInterval)
+		synctest.Wait()
+		if got, _ := state.Load(); got.Phase != upddomain.PhaseHealthy {
+			t.Fatalf("phase = %s", got.Phase)
+		}
+	})
+}
+
+// buggyRelease meets a bug the first time it is asked.
+type buggyRelease struct{ asked atomic.Int32 }
+
+func (b *buggyRelease) Fetch(context.Context, string) (upddomain.Release, error) {
+	if b.asked.Add(1) == 1 {
+		panic("a manifest with no version")
+	}
+	return upddomain.Release{}, upddomain.ErrNoRelease
+}
+
+// The loop goes on after a bug, and what it held must be free again: the
+// release that fixes the bug arrives through it.
+func TestABugInAnUpdateCheckDoesNotEndTheChecks(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		releases := &buggyRelease{}
+		app := &Daemon{links: newAccountLinks(nil), Deps: Deps{Version: "1.0.0", Homes: personsHomes{}, Updates: updapp.New(updapp.Options{
+			Releases: releases, Binaries: &installing{}, State: &memoryUpdateState{}, Version: "1.0.0",
+		})}}
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		go crash.Keep(ctx, "updates", func(ctx context.Context) { app.updateLoop(ctx, quietLogger()) })
+		time.Sleep(3 * upddomain.HealthGate)
+		synctest.Wait()
+		if n := releases.asked.Load(); n < 2 {
+			t.Fatalf("asked %d times, want again after the bug", n)
+		}
+	})
 }
 
 type noRelease struct{}
@@ -211,7 +288,7 @@ func TestAnUpdateThatNeverConnectedDoesNotHoldBackTheNextOne(t *testing.T) {
 		app := &Daemon{links: newAccountLinks(nil), Deps: Deps{Version: "1.0.0", Homes: personsHomes{}, Updates: updapp.New(updapp.Options{
 			Releases: offeredRelease{}, Binaries: bins, State: state, Version: "1.0.0", Channel: "stable",
 		})}}
-		app.links.add("a", &linkHandler{client: &standingLink{}})
+		app.links.add("a", &linkHandler{client: standing(link.State{})})
 		ctx, stop := context.WithCancel(t.Context())
 		defer stop()
 		go app.updateLoop(ctx, quietLogger())

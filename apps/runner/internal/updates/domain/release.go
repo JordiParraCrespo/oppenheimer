@@ -41,10 +41,10 @@ const (
 	// UnlinkedInterval is how often a new binary that stayed up but has not
 	// reached the control plane looks again.
 	UnlinkedInterval = time.Minute
-	// MaxRefusals is how many times in a row the control plane may refuse a
-	// new binary that never reached it before the runner goes back to the
-	// version before.
-	MaxRefusals = 5
+	// MaxLinkFaults is how many times in a row a new binary may fail to link
+	// on its own account, refused by the control plane or by a bug, before the
+	// runner goes back to the version before.
+	MaxLinkFaults = 5
 	// MaxAttempts is how many times a pending update may boot, without being
 	// asked to stop, before the runner decides the new version is the problem
 	// and rolls back.

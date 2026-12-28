@@ -281,10 +281,12 @@ func (c *Channel) isReady() bool {
 // no longer.
 func (c *Channel) awaitProof(timeout time.Duration, logger *slog.Logger) {
 	timer := time.AfterFunc(timeout, func() {
-		if !c.isReady() {
-			logger.Info("direct: the browser did not finish the host proof in time")
-			c.end()
-		}
+		_ = crash.Contain("ending a direct channel with no proof", func() {
+			if !c.isReady() {
+				logger.Info("direct: the browser did not finish the host proof in time")
+				c.end()
+			}
+		})
 	})
 	crash.Go("waiting on a direct channel", func() {
 		<-c.done

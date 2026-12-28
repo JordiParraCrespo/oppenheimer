@@ -309,29 +309,39 @@ func TestSurfacesAnUpdateRequiredHintAtHello(t *testing.T) {
 	}
 }
 
-// The update loop goes back a version on these, so only a control plane that
-// does not take what this one says may count: not one that cannot be reached,
-// and not one that asks for a newer version.
-func TestCountsTheHellosTheControlPlaneRefuses(t *testing.T) {
+// The update loop goes back a version on these, so only a try this version
+// fails itself may count: not a control plane that cannot be reached, and not
+// one that asks for a newer version.
+func TestCountsTheTriesThisVersionFailsItself(t *testing.T) {
+	good := func(context.Context) (string, error) { return "token", nil }
 	for name, tc := range map[string]struct {
-		set     func(*controlPlane)
-		refused bool
+		set    func(*controlPlane)
+		token  func(context.Context) (string, error)
+		counts bool
 	}{
-		"a hello it cannot read":   {func(cp *controlPlane) { cp.unreadable = true }, true},
-		"a protocol too new":       {func(cp *controlPlane) { cp.refuse = &link.Hint{Type: "hint", Kind: link.HintBlocked} }, true},
-		"a protocol too old":       {func(cp *controlPlane) { cp.refuse = &link.Hint{Type: "hint", Kind: link.HintUpdateRequired} }, false},
-		"a proxy with nobody home": {func(cp *controlPlane) { cp.strangerGone = true }, false},
+		"a hello it cannot read":   {func(cp *controlPlane) { cp.unreadable = true }, good, true},
+		"a protocol too new":       {func(cp *controlPlane) { cp.refuse = &link.Hint{Type: "hint", Kind: link.HintBlocked} }, good, true},
+		"a token it does not take": {func(*controlPlane) {}, func(context.Context) (string, error) { return "bad", nil }, true},
+		"a bug on the way":         {func(*controlPlane) {}, func(context.Context) (string, error) { panic("no key") }, true},
+		"a protocol too old":       {func(cp *controlPlane) { cp.refuse = &link.Hint{Type: "hint", Kind: link.HintUpdateRequired} }, good, false},
+		"a proxy with nobody home": {func(cp *controlPlane) { cp.strangerGone = true }, good, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cp := newControlPlane(t)
 			tc.set(cp)
-			c := client(t, cp, &recorder{}, "token")
-			ctx, cancel := context.WithCancel(context.Background())
+			c, err := link.New(link.Options{
+				ControlPlaneURL: cp.server.URL, Token: tc.token, Fingerprint: cp.fingerprint, Handler: &recorder{},
+				Logger: slog.New(slog.DiscardHandler), Ladder: []time.Duration{5 * time.Millisecond},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			go c.Run(ctx)
-			eventually(t, "three tries", func() bool { return cp.bearerCount() > 3 })
-			if n := c.State().Refused; tc.refused != (n >= 2) || !tc.refused && n != 0 {
-				t.Fatalf("%d refusals counted", n)
+			eventually(t, "three tries", func() bool { steps, _ := c.Progress(); return steps > 6 })
+			if n := c.State().Faults; tc.counts != (n >= 3) || !tc.counts && n != 0 {
+				t.Fatalf("%d counted", n)
 			}
 		})
 	}
@@ -724,4 +734,8 @@ func TestABugWhileALinkIsUpDropsTheLinkAndDialsAgain(t *testing.T) {
 	defer cancel()
 	go c.Run(ctx)
 	eventually(t, "a second link", func() bool { return c.Live() && c.Epoch() == 2 })
+	// It may be met again each time, so the new link alone does not clear it.
+	if state := c.State(); state.Faults != 1 {
+		t.Fatalf("%d faults counted, want the bug", state.Faults)
+	}
 }

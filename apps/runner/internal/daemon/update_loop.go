@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -89,32 +90,42 @@ func (d *Daemon) commandsUnderWay() int { return d.commands.underWay() + d.links
 // passHealthGate settles an update still pending once this process has been up
 // for upddomain.HealthGate, and reports whether nothing is left to settle.
 //
-// Up is not enough: a version the control plane does not take leaves the host
-// offline however long it runs. A link that came up closes the update, and
-// refusals with no link undo it. A control plane that cannot be reached says
-// nothing about the version, so the update waits, and so does one the control
-// plane calls too old, which the next check replaces.
+// Up is not enough: a version the control plane does not take, or that fails
+// on its way there, leaves the host offline however long it runs. A link that
+// came up closes the update, and tries that keep failing on the version's own
+// account undo it. A control plane that cannot be reached says nothing about
+// the version, so the update waits, and so does one the control plane calls
+// too old, which the next check replaces.
 func (d *Daemon) passHealthGate(ctx context.Context, logger *slog.Logger) bool {
 	if !d.Updates.Pending() {
 		return true
 	}
-	reached, refused := d.links.reached()
+	reached, failing, away := d.links.reached()
 	switch {
 	case reached:
-		if err := d.Updates.MarkHealthy(); err != nil {
+		if err := d.Updates.MarkHealthy(); errors.Is(err, updapp.ErrApplying) {
+			return false
+		} else if err != nil {
 			logger.Error("could not close the pending update", slog.Any("error", err))
 			return false
 		}
 		return true
-	case refused:
-		logger.Error("the control plane refuses this version; going back to the one before")
-		if err := d.Updates.RollBackUnlinked(ctx); err != nil {
+	case failing:
+		logger.Error("this version cannot link to the control plane; going back to the one before")
+		if err := d.Updates.RollBackUnlinked(ctx); errors.Is(err, updapp.ErrApplying) {
+			return false
+		} else if err != nil {
 			logger.Error("could not go back to the version before", slog.Any("error", err))
 			return false
 		}
 		return true
 	}
-	if err := d.Updates.NoteStayedUp(); err != nil {
+	if !away {
+		// Nothing says that it is the control plane: a try that hangs looks
+		// like this too, and the attempts are what rolls that back.
+		return false
+	}
+	if err := d.Updates.NoteStayedUp(); err != nil && !errors.Is(err, updapp.ErrApplying) {
 		logger.Warn("could not record that the new version stayed up", slog.Any("error", err))
 	}
 	return false
@@ -188,8 +199,8 @@ func (d *Daemon) checkForUpdate(ctx context.Context, logger *slog.Logger, refuse
 	if !d.downloads.take(ctx) {
 		return upddomain.Plan{}
 	}
+	defer d.downloads.release()
 	plan, err := d.Updates.Apply(ctx, opts)
-	d.downloads.release()
 	switch {
 	case plan.Action == upddomain.ActionBlocked:
 		logger.Info("update available but not applied", slog.String("to", plan.To), slog.String("reason", plan.Reason))
