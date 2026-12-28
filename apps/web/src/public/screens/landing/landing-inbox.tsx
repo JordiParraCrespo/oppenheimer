@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 const ITEMS = [
   { title: 'session', ask: 'sessionAsk', age: '2m', unread: true },
-  { title: 'pull', ask: 'pullAsk', age: '18m', unread: true },
+  { title: 'bot', ask: 'botAsk', age: '18m', unread: true },
   { title: 'run', ask: 'runAsk', age: '3h', unread: false },
 ] as const;
 

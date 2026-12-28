@@ -6017,7 +6017,7 @@
         "list": "Agents a session can run",
         "parallel": {
           "title": "Many agents, one repository",
-          "body": "Each session works in its own git worktree, so agents never touch each other's files. The list shows which are working and which wait for you."
+          "body": "Give each session its own git worktree and the agents work on separate copies of the code. The list shows which are working and which wait for you."
         },
         "pick": {
           "title": "The right agent for each task",
@@ -6033,7 +6033,7 @@
         },
         "preview": {
           "title": "Open the app while it changes",
-          "body": "The session's Browser tab shows its dev server, reached through the runner on your machine. The agent opens the pull request, and the Inbox tells you when it can merge."
+          "body": "The session's Browser tab shows its dev server, reached through the runner on your machine. When the work is ready, the agent opens the pull request."
         }
       },
       "anywhere": {
@@ -6045,7 +6045,7 @@
         },
         "inbox": {
           "title": "See what needs you",
-          "body": "Waiting sessions, bot approvals, pull requests and failed runs arrive in one Inbox."
+          "body": "Waiting sessions, bot approvals and failed runs arrive in one Inbox."
         },
         "bots": {
           "title": "Hand routine work to bots",
@@ -6137,7 +6137,6 @@
           "export": "Export CSV"
         },
         "picker": {
-          "title": "Agent",
           "host": "Host"
         },
         "board": {
@@ -6154,8 +6153,8 @@
           "title": "Inbox",
           "session": "Fix the flaky auth test",
           "sessionAsk": "Which clock should the test freeze?",
-          "pull": "Pull request 218",
-          "pullAsk": "Ready to merge",
+          "bot": "Release notes",
+          "botAsk": "Asks to publish the draft",
           "run": "Nightly dependency check",
           "runAsk": "The run failed"
         },

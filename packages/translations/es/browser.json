@@ -6178,7 +6178,7 @@
         "list": "Agentes que puede ejecutar una sesión",
         "parallel": {
           "title": "Muchos agentes, un repositorio",
-          "body": "Cada sesión trabaja en su propio worktree de git, así que ningún agente toca los archivos de otro. La lista muestra cuáles están trabajando y cuáles te esperan."
+          "body": "Da a cada sesión su propio worktree de git y los agentes trabajan en copias separadas del código. La lista muestra cuáles están trabajando y cuáles te esperan."
         },
         "pick": {
           "title": "El agente adecuado para cada tarea",
@@ -6194,7 +6194,7 @@
         },
         "preview": {
           "title": "Abre la app mientras cambia",
-          "body": "La pestaña Navegador de la sesión muestra su servidor de desarrollo a través del runner de tu máquina. El agente abre la pull request, y la Bandeja te avisa cuando se puede fusionar."
+          "body": "La pestaña Navegador de la sesión muestra su servidor de desarrollo a través del runner de tu máquina. Cuando el trabajo está listo, el agente abre la pull request."
         }
       },
       "anywhere": {
@@ -6206,7 +6206,7 @@
         },
         "inbox": {
           "title": "Mira qué te necesita",
-          "body": "Las sesiones en espera, las aprobaciones de los bots, las pull requests y las ejecuciones fallidas llegan a una sola Bandeja."
+          "body": "Las sesiones en espera, las aprobaciones de los bots y las ejecuciones fallidas llegan a una sola Bandeja."
         },
         "bots": {
           "title": "Deja el trabajo rutinario a los bots",
@@ -6298,7 +6298,6 @@
           "export": "Exportar CSV"
         },
         "picker": {
-          "title": "Agente",
           "host": "Host"
         },
         "board": {
@@ -6315,8 +6314,8 @@
           "title": "Bandeja",
           "session": "Arreglar el test de auth",
           "sessionAsk": "¿Qué reloj debe congelar el test?",
-          "pull": "Pull request 218",
-          "pullAsk": "Lista para fusionar",
+          "bot": "Notas de versión",
+          "botAsk": "Pide publicar el borrador",
           "run": "Revisión nocturna de dependencias",
           "runAsk": "La ejecución ha fallado"
         },
