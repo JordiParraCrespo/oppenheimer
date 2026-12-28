@@ -56,6 +56,8 @@ type meteredFile struct {
 	offset  int64
 	partial []byte
 	lines   chat.LineMeter
+	// whole is whether the file was read to its end at least once.
+	whole bool
 }
 
 func newUsageMeter() *usageMeter {
@@ -114,7 +116,12 @@ func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
 	if status, ok := source.(chat.StatusSource); ok && r.statusDir != "" {
 		meter.readStatus(r.statusDir, status.StatusConversation(session))
 	}
-	return meter.totals()
+	totals := meter.totals()
+	if recount, ok := source.(chat.RecountSource); ok {
+		totals.Counting = recount.Counting()
+		totals = meter.wholeOnly(totals)
+	}
+	return totals
 }
 
 // PruneUsage implements app.UsageReader: it forgets the meters of the
@@ -146,6 +153,7 @@ func (m *usageMeter) read(path string, newLines func() chat.LineMeter) {
 		file.offset, file.partial = 0, nil
 	}
 	if info.Size() == file.offset {
+		file.whole = true
 		return
 	}
 	f, err := os.Open(path) //nolint:gosec // the agent's own transcript, found by its finder
@@ -161,6 +169,7 @@ func (m *usageMeter) read(path string, newLines func() chat.LineMeter) {
 		return
 	}
 	file.offset += int64(len(chunk))
+	file.whole = file.whole || file.offset >= info.Size()
 	data := slices.Concat(file.partial, chunk)
 	last := bytes.LastIndexByte(data, '\n')
 	if last < 0 {
@@ -217,6 +226,15 @@ func (m *usageMeter) AddTokens(key chat.TokenKey, messages, input, output, cache
 }
 
 func (m *usageMeter) Call(key chat.ToolKey, knowsErrors bool) {
+	tally := m.tally(key)
+	tally.calls++
+	tally.knowsErrors = tally.knowsErrors || knowsErrors
+}
+
+func (m *usageMeter) Uncalled(key chat.ToolKey) { m.tally(key) }
+
+// tally is the bucket of key, made empty when there is none.
+func (m *usageMeter) tally(key chat.ToolKey) *toolTally {
 	if len(key.Tool) > domain.UsageToolMax {
 		key.Tool = key.Tool[:domain.UsageToolMax]
 	}
@@ -225,8 +243,7 @@ func (m *usageMeter) Call(key chat.ToolKey, knowsErrors bool) {
 		tally = &toolTally{}
 		m.tools[key] = tally
 	}
-	tally.calls++
-	tally.knowsErrors = tally.knowsErrors || knowsErrors
+	return tally
 }
 
 func (m *usageMeter) Failed(key chat.ToolKey) {
@@ -284,13 +301,26 @@ func (m *usageMeter) readStatus(dir, conversation string) {
 	}
 }
 
+// wholeOnly is totals without the files still being read for the first time:
+// a newer counting replaces what is stored, so half a file's would lose the
+// rest of a session that is not read again.
+func (m *usageMeter) wholeOnly(totals domain.UsageTotals) domain.UsageTotals {
+	partial := map[string]bool{}
+	for _, file := range m.files {
+		if !file.whole {
+			partial[file.source] = true
+		}
+	}
+	totals.Tokens = slices.DeleteFunc(totals.Tokens, func(b domain.UsageTokens) bool { return partial[b.Source] })
+	totals.Tools = slices.DeleteFunc(totals.Tools, func(b domain.UsageTool) bool { return partial[b.Source] })
+	return totals
+}
+
 // totals is every bucket so far, in a stable order.
 func (m *usageMeter) totals() domain.UsageTotals {
 	var out domain.UsageTotals
 	for _, bucket := range m.tokens {
-		if bucket.Messages > 0 {
-			out.Tokens = append(out.Tokens, *bucket)
-		}
+		out.Tokens = append(out.Tokens, *bucket)
 	}
 	for key, tally := range m.tools {
 		tool := domain.UsageTool{Source: key.Source, Hour: key.Hour, Tool: key.Tool, Calls: tally.calls}

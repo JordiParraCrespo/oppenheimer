@@ -42,11 +42,16 @@ describe('usage.reported', () => {
         },
       ],
     };
-    expect(usageReportedPayloadSchema.parse(payload)).toEqual(payload);
+    expect(usageReportedPayloadSchema.parse(payload)).toEqual({ counting: 1, ...payload });
   });
 
   it('reads an empty report as empty lists, so an older or partial runner still parses', () => {
-    expect(usageReportedPayloadSchema.parse({})).toEqual({ tokens: [], tools: [], limits: [] });
+    expect(usageReportedPayloadSchema.parse({})).toEqual({
+      counting: 1,
+      tokens: [],
+      tools: [],
+      limits: [],
+    });
   });
 
   it('keeps a tool whose errors the agent does not report as unknown, not zero', () => {
