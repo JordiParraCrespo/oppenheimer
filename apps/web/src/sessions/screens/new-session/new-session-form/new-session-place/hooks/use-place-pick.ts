@@ -1,8 +1,8 @@
+import { engineFor, engineForPlace, pickedEnvironment } from '@oppenheimer/frontend-consumer';
 import type { HostCloudAgentId } from '@oppenheimer/shared/agents';
 import type { CloudAgentProviderId } from '@oppenheimer/shared/schemas/cloud-agent';
 import type { SessionPlace } from '@oppenheimer/shared/schemas/session';
 import { useController, useWatch } from 'react-hook-form';
-import { engineFor, engineForPlace, pickedEnvironment } from '../../../../../lib/session-options';
 import { useNewSessionDraft } from '../../hooks/use-new-session-form';
 
 /**

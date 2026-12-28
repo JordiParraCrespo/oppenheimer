@@ -1,11 +1,15 @@
 import { Button, FieldDescription } from '@oppenheimer/design-system-web';
-import type { BoardFilter, TaskEntity } from '@oppenheimer/frontend-consumer';
+import {
+  type BoardFilter,
+  newTaskValues,
+  type TaskEntity,
+  taskValues,
+} from '@oppenheimer/frontend-consumer';
 import { useSuspenseTaskDialog, useVoiceDictation } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { useProjectFieldSearch } from '../../hooks/use-project-field-search';
 import { useToday } from '../../hooks/use-today';
-import { newTaskValues, taskValues } from '../../lib/task-form';
 import { useTaskFiling } from './hooks/use-task-filing';
 import { useTaskSave } from './hooks/use-task-save';
 import { TaskEditorSkeleton } from './task-editor-skeleton';

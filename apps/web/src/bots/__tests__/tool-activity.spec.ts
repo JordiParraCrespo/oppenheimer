@@ -1,3 +1,4 @@
+import { botStep } from '@oppenheimer/frontend-consumer/testing';
 import { describe, expect, it } from 'vitest';
 import {
   groupSummary,
@@ -7,11 +8,7 @@ import {
   MUSINGS,
   musing,
   readableOutput,
-  runningStep,
-  sharedKind,
-  toolAction,
 } from '../lib/tool-activity';
-import { botMessage, botStep } from './bot-entities.spec-support';
 
 describe('readableOutput', () => {
   it('indents JSON and leaves anything else as it came', () => {
@@ -26,31 +23,6 @@ describe('readableOutput', () => {
  * names. The regressions this guards: "WebSearch" or "mcp__oppenheimer__x"
  * on screen, a running call drawn as done, and a plan drawn as raw JSON.
  */
-
-const call = (name: string, input: Record<string, unknown> = {}) => ({ name, input });
-
-describe('toolAction', () => {
-  it('reads a web search with its query, from either engine', () => {
-    expect(toolAction(call('WebSearch', { query: ' bun vs node ' }))).toEqual({
-      kind: 'search',
-      query: 'bun vs node',
-    });
-    expect(toolAction(call('web_search', {}))).toEqual({ kind: 'search', query: undefined });
-  });
-
-  it('reads the to-do list as the plan, and any other tool by its name in words', () => {
-    expect(toolAction(call('TodoWrite', { todos: [] }))).toEqual({ kind: 'plan' });
-    expect(toolAction(call('delegate', { tasks: [{ task: 'a' }, { task: 'b' }] }))).toEqual({
-      kind: 'delegate',
-      tasks: 2,
-    });
-    expect(toolAction(call('mcp__oppenheimer__read_document', { name: 'notes.md' }))).toEqual({
-      kind: 'tool',
-      label: 'Read document',
-      target: 'notes.md',
-    });
-  });
-});
 
 describe('liveWords', () => {
   it('says what a running call is doing, by its kind, with what it was pointed at', () => {
@@ -142,21 +114,6 @@ describe('liveLabel', () => {
   });
 });
 
-describe('runningStep', () => {
-  const activity = (outputs: (string | null)[]) =>
-    botMessage({
-      role: 'activity',
-      steps: outputs.map((output, index) => botStep({ callId: String(index), output })),
-    });
-
-  it('is the last call with no output yet, across the turn’s runs, and nothing once all answered', () => {
-    const running = runningStep([activity(['ok']), activity(['ok', null])]);
-    expect(running?.callId).toBe('1');
-    expect(runningStep([activity(['ok', ''])])).toBeUndefined();
-    expect(runningStep([botMessage({ role: 'assistant' })])).toBeUndefined();
-  });
-});
-
 describe('groupSummary', () => {
   const search = { kind: 'search', query: 'x' } as const;
   const tool = { kind: 'tool', label: 'Read document', target: undefined } as const;
@@ -166,13 +123,5 @@ describe('groupSummary', () => {
     expect(groupSummary([search, tool])).toBe('bots.chat.activity.group');
     expect(groupSummary([tool, tool])).toBe('bots.chat.activity.group');
     expect(groupSummary([{ kind: 'plan' }, { kind: 'plan' }])).toBe('bots.chat.activity.group');
-  });
-});
-
-describe('sharedKind', () => {
-  it('names the kind a run shares, and nothing for a mix, so a mixed group takes the tool glyph', () => {
-    const search = { kind: 'search', query: 'x' } as const;
-    expect(sharedKind([search, search])).toBe('search');
-    expect(sharedKind([search, { kind: 'plan' }])).toBeUndefined();
   });
 });

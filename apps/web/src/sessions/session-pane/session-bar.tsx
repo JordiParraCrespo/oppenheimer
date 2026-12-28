@@ -1,9 +1,9 @@
 import { StatusDot } from '@oppenheimer/design-system-web';
-import { type SessionEntity, stateWordFor } from '@oppenheimer/frontend-consumer';
+import { agentNoteFor, type SessionEntity, stateWordFor } from '@oppenheimer/frontend-consumer';
 import { PageBar } from '@oppenheimer/frontend-web';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { agentNoteFor, dotFor } from '../lib/session-run-state';
+import { dotFor } from '../lib/session-run-state';
 import { AgentReportNote } from './agent-report-note';
 import { SessionShareButton } from './session-share-button';
 

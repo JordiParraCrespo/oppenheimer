@@ -1,23 +1,20 @@
 import { SubagentRow } from '@oppenheimer/design-system-web';
-import type { ChatToolCall } from '@oppenheimer/frontend-consumer';
-import { formatTokens, useLocale } from '@oppenheimer/frontend-web';
-import type { ComponentType } from 'react';
-import { useTranslation } from 'react-i18next';
-import { ElapsedClock } from '../../../components/elapsed-clock';
 import {
   blocksOf,
   type ChatBlock,
-  formatChatElapsed,
-  groupKindOf,
+  type ChatToolCall,
   modelName,
-} from '../../../lib/chat-blocks';
-import {
   subagentActivityOf,
   subagentOutcomeOf,
   subagentSpanOf,
   subagentStateOf,
   subagentTurnOf,
-} from './lib/chat-subagents';
+} from '@oppenheimer/frontend-consumer';
+import { formatTokens, useLocale } from '@oppenheimer/frontend-web';
+import type { ComponentType } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ElapsedClock } from '../../../components/elapsed-clock';
+import { formatChatElapsed, groupKindOf } from '../../../lib/chat-view';
 
 /** How the row draws one block of the subagent's own work: the turn's own block. */
 export type SubagentBlock = ComponentType<{ block: ChatBlock; live: boolean; last: boolean }>;

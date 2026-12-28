@@ -129,6 +129,16 @@ type UsageSource interface {
 	NewMeter() LineMeter
 }
 
+// RecountSource is a UsageSource whose way of counting has changed: a file
+// read again may come out lower than it was once reported.
+type RecountSource interface {
+	// Counting is the way it counts now, raised with each such change: the
+	// control plane then replaces a bucket counted an earlier way instead of
+	// keeping the greater. A bucket an earlier way filled and this one leaves
+	// empty is still made, so that it is reported as zero.
+	Counting() int64
+}
+
 // LineMeter reads one file's lines into a session's running totals; source
 // is the file's name in them.
 type LineMeter interface {
@@ -142,6 +152,8 @@ type Tally interface {
 	// Call counts one tool call; knowsErrors is whether the agent says which
 	// calls failed.
 	Call(key ToolKey, knowsErrors bool)
+	// Uncalled makes a bucket without counting a call in it (RecountSource).
+	Uncalled(key ToolKey)
 	// Failed marks one of a bucket's calls as failed.
 	Failed(key ToolKey)
 	// Sample is a reading of one of the plan's windows.

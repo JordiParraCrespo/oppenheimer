@@ -7,11 +7,15 @@ import {
   CircleDashed,
   CircleStop,
 } from '@oppenheimer/design-system-web/icons';
-import type { ChatTaskStatus } from '@oppenheimer/frontend-consumer';
+import {
+  type ChatBlock,
+  type ChatTaskStatus,
+  modelName,
+  planParts,
+} from '@oppenheimer/frontend-consumer';
 import { Markdown, MarkdownLine, Visual } from '@oppenheimer/frontend-web';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { type ChatBlock, modelName, planParts } from '../../lib/chat-blocks';
 import { ChatChanges } from './chat-changes';
 import { ChatCommandOutput } from './chat-command-output';
 import { ChatImages } from './chat-images';

@@ -5,7 +5,7 @@ import {
   Panel,
   PanelGrid,
 } from '@oppenheimer/design-system-web';
-import type { Analytics } from '@oppenheimer/frontend-consumer';
+import { type Analytics, cacheHitRate, tokensPerMessage } from '@oppenheimer/frontend-consumer';
 import {
   formatCalendarDay,
   formatPoints,
@@ -16,7 +16,7 @@ import {
   weeklyPoints,
 } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { cacheHitRate, percentOf, tokensPerMessage } from '../../lib/ai-figures';
+import { percentOf } from '../../lib/ai-figures';
 import { AnalyticsFigure } from './analytics-figure';
 
 /**

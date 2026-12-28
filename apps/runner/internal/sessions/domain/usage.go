@@ -12,6 +12,9 @@ type UsageTotals struct {
 	Tokens []UsageTokens
 	Tools  []UsageTool
 	Limits []UsageLimit
+	// Counting is the way Tokens and Tools were counted, as
+	// UsageReportedPayload carries it; 0 for the first.
+	Counting int64
 }
 
 // UsageSent is what was last reported of each of a session's buckets, so a
@@ -42,7 +45,7 @@ func NewUsageSent() *UsageSent {
 // Changed is the buckets of totals that differ from what was sent, and the
 // limit readings newer than the last one sent.
 func (s *UsageSent) Changed(totals UsageTotals) UsageTotals {
-	var out UsageTotals
+	out := UsageTotals{Counting: totals.Counting}
 	for _, bucket := range totals.Tokens {
 		if sent, ok := s.tokens[usageTokensKey{bucket.Source, bucket.Hour, bucket.Model}]; !ok || sent != bucket {
 			out.Tokens = append(out.Tokens, bucket)
@@ -95,14 +98,14 @@ func (t UsageTotals) Empty() bool {
 func UsageReports(totals UsageTotals) []UsageReportedPayload {
 	var (
 		out     []UsageReportedPayload
-		current UsageReportedPayload
+		current = UsageReportedPayload{Counting: totals.Counting}
 		size    = emptyReportBytes
 	)
 	flush := func() {
 		if len(current.Tokens)+len(current.Tools)+len(current.Limits) > 0 {
 			out = append(out, current)
 		}
-		current, size = UsageReportedPayload{}, emptyReportBytes
+		current, size = UsageReportedPayload{Counting: totals.Counting}, emptyReportBytes
 	}
 	add := func(item any, full bool, put func()) {
 		encoded, err := json.Marshal(item)
@@ -128,5 +131,6 @@ func UsageReports(totals UsageTotals) []UsageReportedPayload {
 	return out
 }
 
-// emptyReportBytes is a payload with its three lists and nothing in them.
-const emptyReportBytes = len(`{"tokens":[],"tools":[],"limits":[]}`)
+// emptyReportBytes is a payload with its three lists, nothing in them, and
+// the widest counting the schema allows.
+const emptyReportBytes = len(`{"counting":32767,"tokens":[],"tools":[],"limits":[]}`)

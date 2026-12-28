@@ -1,6 +1,6 @@
+import { takesPermission } from '@oppenheimer/frontend-consumer';
 import { PermissionSelect } from '@oppenheimer/frontend-web';
 import { useController, useWatch } from 'react-hook-form';
-import { takesPermission } from '../../../lib/session-options';
 import { useNewSessionDraft } from './hooks/use-new-session-form';
 
 /**

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { SessionEntity, type SessionGroup } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { attentionFor, rowAttentionFor, rowGlyphFor } from '../lib/session-run-state';
+import { rowAttentionFor, rowGlyphFor } from '../lib/session-run-state';
 
 /**
  * A session's sidebar row speaks the bots' dots: amber while it waits on the
@@ -38,17 +38,6 @@ function session(
 }
 
 describe('a session row’s dot', () => {
-  it('is amber while the session waits on the reader, blue once it is ready for review', () => {
-    expect(attentionFor(session('waiting-on-you'))).toBe('needs-you');
-    expect(attentionFor(session('ready-for-review'))).toBe('done');
-  });
-
-  it('is absent while the agent works and when nothing waits', () => {
-    for (const state of ['working', 'idle', 'landing', 'resolved'] as const) {
-      expect(attentionFor(session(state))).toBeUndefined();
-    }
-  });
-
   it('leaves the glyph grey for a waiting or working session, where it was red and green', () => {
     expect(rowGlyphFor(session('waiting-on-you'))).toBe('idle');
     expect(rowGlyphFor(session('working'))).toBe('idle');

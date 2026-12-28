@@ -1,9 +1,10 @@
+import { windowAgent } from '@oppenheimer/frontend-consumer';
 import {
   useCloseSessionWindow,
   useOpenSessionWindow,
   useSessionWindows,
 } from '@oppenheimer/frontend-consumer/react';
-import { type SideEngine, windowAgent } from '../../../lib/side-pane';
+import { type SideEngine } from '../../../lib/side-pane';
 
 /**
  * The session's shells, as the side pane opens and closes them on its host:

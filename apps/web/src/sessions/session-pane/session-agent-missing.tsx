@@ -1,3 +1,4 @@
+import { windowAgent } from '@oppenheimer/frontend-consumer';
 import {
   useHostPresence,
   useOpenSessionWindow,
@@ -7,7 +8,6 @@ import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { CODING_AGENTS, type CodingAgentId } from '@oppenheimer/shared/agents';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { windowAgent } from '../lib/side-pane';
 import { requestTerminal } from '../lib/terminal-requests';
 import { AgentMissingPane } from './agent-missing-pane';
 
