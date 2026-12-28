@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // endTerminal ends a session's tmux session and makes sure the agent in it
@@ -77,10 +78,8 @@ func (s *Service) endEach(ctx context.Context, wrappers []Wrapper) ([]Wrapper, e
 		errs  []error
 	)
 	for _, w := range wrappers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			err := s.wrappers.End(ctx, w)
+		crash.GoIn(&wg, "ending an agent", func() {
+			err := crash.Try("ending an agent", func() error { return s.wrappers.End(ctx, w) })
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {
@@ -88,7 +87,7 @@ func (s *Service) endEach(ctx context.Context, wrappers []Wrapper) ([]Wrapper, e
 				return
 			}
 			ended = append(ended, w)
-		}()
+		})
 	}
 	wg.Wait()
 	return ended, errors.Join(errs...)
