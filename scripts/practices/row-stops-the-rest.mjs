@@ -6,7 +6,7 @@
 import ts from 'typescript';
 import { handlerOf, importedPaths } from './support/imports.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
-import { nodesUnder } from './support/statements.mjs';
+import { managersAround, nodesUnder } from './support/statements.mjs';
 
 const WORKER = /\.(domain-event-handler|processor)\.ts$/;
 const HANDLER = /\.command-handler\.ts$/;
@@ -43,7 +43,10 @@ function isIsolated(loop) {
 }
 
 /** Whether the rows are written in one transaction, and so stand or fall together. */
-const isOneTransaction = (loop) => /\bmanager\b/.test(loop.getText());
+function isOneTransaction(loop) {
+  const managers = ['manager', ...managersAround(loop)];
+  return nodesUnder(loop, ts.isIdentifier).some(({ text }) => managers.includes(text));
+}
 
 export default {
   rule: 'apps/api/CONTRIBUTING.md#6. Events and jobs',

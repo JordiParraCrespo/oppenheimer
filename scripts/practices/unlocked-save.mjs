@@ -9,6 +9,8 @@ import {
   calledName,
   entityOf,
   functionAround,
+  isManager,
+  MANAGER_TYPE,
   methodCallsIn,
   namesIn,
   takesLock,
@@ -16,7 +18,9 @@ import {
 
 /** `super.save(…)`, `this.repository.save(…)`, `manager.save(…)`; not a port's own `save`. */
 const isTypeOrm = (call, names) =>
-  /^super\b|\bmanager\.save\(/.test(call.getText()) || Boolean(entityOf(call, names));
+  /^super\b|\bmanager\.save\(/.test(call.getText()) ||
+  isManager(call.expression.expression) ||
+  Boolean(entityOf(call, names));
 
 /** The whole record a mapper makes, on its own or with a column beside it: `{ ...toRecord(note), at }`. */
 const WHOLE_RECORD = /^(\{\s*\.\.\.)?(\w+\.)*(toPersistence|toRecord)\(/;
@@ -28,7 +32,9 @@ const writesWholeRecord = (call) =>
 
 /** On a manager the method was given, the transaction and its lock are the caller's. */
 function isCallers(call, method) {
-  const takesManager = method.parameters.some(({ type }) => type?.getText() === 'EntityManager');
+  const takesManager = method.parameters.some(({ type }) =>
+    MANAGER_TYPE.test(type?.getText() ?? ''),
+  );
   return takesManager && !/^(super|this)\b/.test(call.getText());
 }
 

@@ -66,6 +66,21 @@ test('a row locked, changed and saved in one method', () => {
   assert.deepEqual(linesOf(inTransaction('const note = await repository.findOneBy({ id });')), [6]);
 });
 
+test('a transaction calls its manager what it likes', () => {
+  const editing = (read) =>
+    `async edit(id) { await this.outbox.transaction(async (tx) => {
+      ${read}
+      await tx.save(toRecord(note));
+    }); }`;
+  const helper =
+    'async rowFor(tx: EntityManager, id) { return tx.findOne(Note, { lock: { mode } }); }';
+  assert.deepEqual(linesOf(editing('const note = await this.rowFor(tx, id);'), helper), []);
+  assert.deepEqual(linesOf(editing('const note = await this.rowFor(id);'), helper), [5]);
+  const given = 'async save(note, tx: EntityManager) { await tx.save(toRecord(note)); }';
+  assert.deepEqual(linesOf(given), []);
+  assert.deepEqual(linesOf(given.replace('EntityManager', 'NoteTransaction')), []);
+});
+
 test('a lock that a helper takes only after the save, or for other work, is none', () => {
   const place =
     'async place(manager, id) { await manager.query(`SELECT 1 FROM note FOR UPDATE`); }';

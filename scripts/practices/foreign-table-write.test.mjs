@@ -58,6 +58,7 @@ test('TypeORM that writes the table of another module by its name', () => {
     `manager.createQueryBuilder().insert().into('bot').values(rows).execute()`,
     `this.dataSource.createQueryBuilder().delete().from('bot').where({ id }).execute()`,
     `manager.delete('bot', { id })`,
+    `this.outbox.transaction(async (tx) => tx.delete('bot', { id }))`,
     `this.rows.manager.update('bot', { id }, { at })`,
     `this.dataSource.getRepository('bot').softDelete({ id })`,
   ])

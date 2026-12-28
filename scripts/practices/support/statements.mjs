@@ -33,9 +33,11 @@ const isDeclaration = (node) =>
 const LOCKS = /\b(lock|lock[A-Z]\w*|setLock|pg_advisory_xact_lock)[:(]|\bFOR (NO KEY )?UPDATE\b/;
 const locks = (node) => LOCKS.test(withoutComments(node.getText()));
 
+/** Whether an expression is the manager of the transaction that it is in: `manager`, or `tx` where that one calls it so. */
+export const isManager = (node) => ['manager', ...managersAround(node)].includes(node.getText());
+
 /** `write(manager, row)`: the call works in the transaction that it is asked in. */
-export const isHandedManager = ({ arguments: given }) =>
-  given.some((argument) => argument.getText() === 'manager');
+export const isHandedManager = ({ arguments: given }) => given.some(isManager);
 
 /** Whether a node is in the work that a call is handed to run: `this.withRow(id, async (row, manager) => …)`. */
 const isInWorkOf = ({ arguments: given }, node) =>
@@ -146,7 +148,7 @@ export function meaningsOf(name, usedAt, names) {
 
 const OPENS_TRANSACTION = /^(transaction|serialized|writeWithEvents)$/;
 /** `EntityManager`, and the name that a port gives it for its callers: `FlagTransaction`. */
-const MANAGER_TYPE = /^(EntityManager|\w+Transaction)$/;
+export const MANAGER_TYPE = /^(EntityManager|\w+Transaction)$/;
 
 /** The name a function knows its transaction's manager by: '' for a callback that takes none, undefined outside one. */
 function managerOf({ parameters, parent }) {
@@ -214,8 +216,8 @@ export function entityOf(call, names) {
   if (CLASS_NAME.test(argument)) return argument;
   const { expression: receiver } = call.expression;
   if (!receiver) return undefined;
-  const isTable = /^'\w+'$/.test(argument) && TAKES_TABLE.test(receiver.getText());
-  if (isTable) return target.text;
+  const isQuoted = /^'\w+'$/.test(argument);
+  if (isQuoted && (TAKES_TABLE.test(receiver.getText()) || isManager(receiver))) return target.text;
   if (ts.isCallExpression(receiver)) return entityOf(receiver, names);
   // `this.unscopedQuery(…)` is the base class's, over the `repository` it was given.
   const isUnscoped = calledName(call) === 'unscopedQuery';

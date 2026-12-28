@@ -40,6 +40,18 @@ await Promise.all(rows.map((row) => this.notes.update({ id: row.id }, { read: tr
   );
 });
 
+test('a transaction calls its manager what it likes', () => {
+  assert.deepEqual(
+    at(`
+await this.outbox.transaction(async (tx) => {
+for (const row of rows) await tx.query('INSERT INTO note (id) VALUES ($1)', [row.id]);
+for (const row of rows) await this.outbox.stageJob(tx, { payload: row.id });
+for (const row of rows) await this.outbox.publish(row.id);
+});`),
+    [2, 3],
+  );
+});
+
 test('a write whose answer the loop goes by may wait for each row', () => {
   assert.deepEqual(
     at(`

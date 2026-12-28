@@ -9,6 +9,7 @@ import {
   calledName,
   callsOf,
   isHandedManager,
+  isManager,
   isWholeChain,
   nodesUnder,
   ownMethod,
@@ -37,7 +38,7 @@ const wordsOf = (node) => node.getText().match(/[A-Za-z_]\w*/g) ?? [];
 
 /** The type of each name a file is given, `sessions` or `this.sessions`, and of the repositories it makes. */
 function typesIn(source) {
-  const types = new Map([['manager', 'EntityManager']]);
+  const types = new Map();
   (function walk(node) {
     if ((ts.isParameter(node) || ts.isPropertyDeclaration(node)) && node.type) {
       const isField = !ts.isParameter(node) || ts.isParameterPropertyDeclaration(node, node.parent);
@@ -112,8 +113,9 @@ function queryOf(chain, types) {
   const [first] = callsOf(chain);
   if (isHandedManager(first)) return 'write';
   if (calledName(first) === 'execute') return QUERY.test(first.getText()) ? 'read' : null;
-  const type = types.get(first.expression.expression?.getText()) ?? '';
-  if (CONNECTION.test(type)) return statementOf(chain);
+  const { expression: receiver } = first.expression;
+  const type = types.get(receiver?.getText()) ?? '';
+  if (CONNECTION.test(type) || (receiver && isManager(receiver))) return statementOf(chain);
   return PORT.test(type) && PORT_READS.test(calledName(first)) ? 'read' : null;
 }
 

@@ -40,6 +40,14 @@ test('rows written with one manager stand or fall together, and a loop that wait
   assert.deepEqual(listening('for (const row of rows) names.push(row.name);'), []);
 });
 
+test('a transaction around the loop calls its manager what it likes, and one for each row keeps no two together', () => {
+  const save = 'for (const row of rows) await this.rows.save(row, tx);';
+  assert.deepEqual(listening(`await this.outbox.transaction(async (tx) => {\n${save}\n});`), []);
+  const apart =
+    'for (const row of rows) await this.outbox.transaction(async (tx) => this.rows.save(row, tx));';
+  assert.deepEqual(listening(apart), [2]);
+});
+
 test('a command handler is a sweep when a scheduled processor sends its command', () => {
   const handler = `${REMINDERS}/commands/remind-due/remind-due.command-handler.ts`;
   const processor = (

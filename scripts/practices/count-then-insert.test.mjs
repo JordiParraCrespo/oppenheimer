@@ -210,6 +210,18 @@ test('a lock in a helper of the file is one, and a sentence about a lock is none
   assert.equal(hitsOf('this.rowsOf(manager)', ofTwo), 1, 'the method of another class');
 });
 
+test('a transaction calls its manager what it likes', () => {
+  const add = (work) => {
+    const text = `class Notes { async add(note, max) { return this.outbox.transaction(async (tx) => { ${work} ${INSERT} }); } }
+      async function rowsOf(tx: EntityManager) { return tx.find(Note, { lock: { mode } }); }`;
+    return hitsIn(practice, { [NOTES]: text }).length;
+  };
+  assert.equal(add(`if ((await rowsOf(tx)).length >= max) return 'full';`), 0);
+  assert.equal(add(`if ((await rowsOf(note)).length >= max) return 'full';`), 1);
+  assert.equal(add(`if (!(await grantWithin(tx, note, max))) return 'full';`), 0);
+  assert.equal(add(`if (!(await grantWithin(note, max))) return 'full';`), 1);
+});
+
 test('a lock that is taken after the count, or that is gone again, holds nothing', () => {
   const add = (work) => {
     const helper = `async withBook(id, work) { return this.books.transaction(async (manager) => { ${LOCKED} }); }`;
