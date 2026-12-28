@@ -1,9 +1,11 @@
 # @oppenheimer/evals-sdk — Agent Instructions
 
 How an eval runs and what counts as a pass. Read the root
-[`CLAUDE.md`](../../CLAUDE.md) first, [`README.md`](./README.md) for the
-exports, and [`scripts/evals/README.md`](../../scripts/evals/README.md) for the
-evals themselves.
+[`CLAUDE.md`](../../CLAUDE.md) and
+[`.agents/rules/edge-cases.md`](../../.agents/rules/edge-cases.md) first,
+[`README.md`](./README.md) for the exports, and
+[`scripts/evals/README.md`](../../scripts/evals/README.md) for the evals
+themselves.
 
 ## Rules
 
