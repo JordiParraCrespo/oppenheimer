@@ -4757,7 +4757,7 @@ export const findVoiceSettings = <ThrowOnError extends boolean = false>(options?
 /**
  * Choose how the workspace hears and speaks
  *
- * Replaces the voice choices whole. A model or voice is one its provider lists (ElevenLabs takes any voice id); null is automatic, or the provider’s default.
+ * Stores the choices sent and keeps the others. The fields of one choice (who hears, who speaks, who polishes) are sent together. A model or voice is one its provider lists (ElevenLabs takes any voice id); null is automatic, or the provider’s default.
  */
 export const updateVoiceSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateVoiceSettingsData, ThrowOnError>): RequestResult<UpdateVoiceSettingsResponses, UpdateVoiceSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateVoiceSettingsResponses, UpdateVoiceSettingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

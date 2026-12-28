@@ -8042,13 +8042,13 @@ export type VoiceSettingsResponseDto = {
 };
 
 export type UpdateVoiceSettingsRequest = {
-    transcriptionProvider: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key' | null;
-    transcriptionModel: string | null;
-    synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
-    synthesisModel: string | null;
-    synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
-    polishModel: string | null;
+    transcriptionProvider?: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key' | null;
+    transcriptionModel?: string | null;
+    synthesisProvider?: 'openai' | 'elevenlabs' | 'speech_key' | null;
+    synthesisModel?: string | null;
+    synthesisVoice?: string | null;
+    polishProvider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
+    polishModel?: string | null;
 };
 
 export type InboxMarkResponseDto = {

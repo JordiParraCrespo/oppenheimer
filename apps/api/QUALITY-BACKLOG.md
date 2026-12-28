@@ -58,8 +58,6 @@ nowhere in the API: passing `now` as an argument is the way today.
 
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
-| B-04 | Two saves at once of the voice settings or the utility model lose one: the form sends every field and the route replaces them all | `voice/database/voice-settings.repository.ts`, `bots/database/utility-model-settings.repository.ts` | P3, read |
-| B-07 | Changing only a task's time, or an event's hours, can undo a move made seconds earlier | `tasks`, `calendar`, the console's forms | P3, reported |
 | B-08 | A bot is not told when a pull request's files, comments or activity were cut short, and the note for a cut-short repository list does not name the 10,000 limit, so some replies blame permissions | `bots-chat/application/github` | P3, reported |
 | B-09 | A GitHub token's scope stops at 1,000 repositories and cannot say so without a new column | `github` | P3, reported |
 
