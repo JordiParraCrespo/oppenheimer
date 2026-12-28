@@ -32979,7 +32979,7 @@
         ]
       },
       "put": {
-        "description": "Replaces the voice choices whole. A model or voice is one its provider lists (ElevenLabs takes any voice id); null is automatic, or the provider’s default.",
+        "description": "Stores the choices sent and keeps the others. The fields of one choice (who hears, who speaks, who polishes) are sent together. A model or voice is one its provider lists (ElevenLabs takes any voice id); null is automatic, or the provider’s default.",
         "operationId": "updateVoiceSettings",
         "parameters": [],
         "requestBody": {
@@ -55920,16 +55920,7 @@
             "maxLength": 64,
             "nullable": true
           }
-        },
-        "required": [
-          "transcriptionProvider",
-          "transcriptionModel",
-          "synthesisProvider",
-          "synthesisModel",
-          "synthesisVoice",
-          "polishProvider",
-          "polishModel"
-        ]
+        }
       },
       "InboxMarkResponseDto": {
         "type": "object",

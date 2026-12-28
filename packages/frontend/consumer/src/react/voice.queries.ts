@@ -7,7 +7,7 @@ import {
   useSuspenseQuery,
 } from '@oppenheimer/frontend-core/react';
 import type {
-  VoiceSettings,
+  VoiceSettingsChange,
   VoiceSettingsDto,
   VoiceStatusDto,
 } from '@oppenheimer/shared/schemas/voice';
@@ -110,23 +110,19 @@ export function useSuspenseVoiceSettings() {
 }
 
 /**
- * Saves the voice choices named, and only those. The API replaces all of them
- * at once, so what is stored is read first and the change laid over it: the
- * copy on screen may be older, and would put back what was saved elsewhere.
- * Once saved the cache holds them, so the selects show what was stored before
- * the read back lands; then the settings and the dictation status are read
- * again.
+ * Saves the voice choices named, and only those: the API keeps the others, so
+ * an older copy on screen never puts back what was saved elsewhere. Once saved
+ * the cache holds them, so the selects show what was stored before the read
+ * back lands; then the settings and the dictation status are read again.
  */
-export const useUpdateVoiceSettings = mutation<VoiceSettings, Partial<VoiceSettings>>({
+export const useUpdateVoiceSettings = mutation<VoiceSettingsChange, VoiceSettingsChange>({
   run: async (app, change) => {
-    const { available: _available, ...stored } = await app.voice.settings();
-    const settings = { ...stored, ...change };
-    await app.voice.updateSettings(settings);
-    return settings;
+    await app.voice.updateSettings(change);
+    return change;
   },
-  update: (queryClient, settings) => {
+  update: (queryClient, change) => {
     queryClient.setQueryData<VoiceSettingsDto>(voiceKeys.settings(), (current) =>
-      current ? { ...current, ...settings } : current,
+      current ? { ...current, ...change } : current,
     );
     return queryClient.invalidateQueries({ queryKey: voiceKeys.all });
   },
