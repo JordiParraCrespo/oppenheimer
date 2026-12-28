@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { NewSessionDraft } from '../lib/new-session-draft';
-import { hasPlace, toCreateInput, toStartCloudInput } from '../lib/session-options';
+import { hasPlace, toCreateInput, toStartCloudInput } from '../launch-input';
+import type { SessionDraft } from '../session-draft';
 
 /**
  * What New session posts for each place: a folder and no checkouts, or a
  * checkout per repository and no folder — never both, and nothing while the
  * draft names no place.
  */
-const draft: NewSessionDraft = {
+const draft: SessionDraft = {
   where: 'worktree',
   cloudProvider: null,
   cloudModel: null,
   projectId: null,
   hostId: 'host-1',
   scope: [{ id: 'installation-1:42', branch: 'main' }],
-  scopeChosen: true,
   folder: '/home/jordi/notes',
   agent: 'claude-code',
   model: null,
@@ -51,7 +50,7 @@ describe('toCreateInput', () => {
   // Codex's cloud runs the task in the environment picked on this host, or
   // in Codex's default environment when none was.
   it('sends a Codex cloud session with the environment picked on its host', () => {
-    const codex: NewSessionDraft = {
+    const codex: SessionDraft = {
       ...draft,
       where: 'cloud',
       agent: 'codex',
@@ -217,7 +216,7 @@ describe('toStartCloudInput', () => {
     expect(toStartCloudInput({ ...cloud, scope: [] }, 'Fix it')).toBeNull();
     expect(toStartCloudInput(draft, 'Fix it')).toBeNull();
     // Claude Code's cloud is a place the host starts: it is a host session's create.
-    const claudeCloud: NewSessionDraft = { ...draft, where: 'cloud' };
+    const claudeCloud: SessionDraft = { ...draft, where: 'cloud' };
     expect(toStartCloudInput(claudeCloud, 'Fix it')).toBeNull();
     expect(toCreateInput(claudeCloud, extras)).toMatchObject({ cloud: true });
   });
@@ -228,7 +227,7 @@ describe('toStartCloudInput', () => {
    * with `claude --cloud` instead. Any other agent falls back to Claude Code.
    */
   it('sends a host’s cloud with Codex when Codex is picked, and Claude Code for any other agent', () => {
-    const cloud: NewSessionDraft = { ...draft, where: 'cloud' };
+    const cloud: SessionDraft = { ...draft, where: 'cloud' };
     expect(toCreateInput({ ...cloud, agent: 'codex' }, extras)).toMatchObject({
       agent: 'codex',
       cloud: true,

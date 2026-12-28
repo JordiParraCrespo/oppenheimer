@@ -1,7 +1,7 @@
+import { hasPlace } from '@oppenheimer/frontend-consumer';
 import { useCloudAgentStatus, useHosts } from '@oppenheimer/frontend-consumer/react';
 import { CODING_AGENTS, isCodingAgentId } from '@oppenheimer/shared/agents';
 import { useWatch } from 'react-hook-form';
-import { hasPlace } from '../../../../../lib/session-options';
 import { useNewSessionDraft } from '../../hooks/use-new-session-form';
 
 /**
