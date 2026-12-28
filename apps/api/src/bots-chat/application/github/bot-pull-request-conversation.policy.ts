@@ -2,7 +2,7 @@ import type { GithubListRead } from '../../../github/infrastructure/github-app.p
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
 import { type BotToolCallContext, describeToolFailure } from '../tools/bot-tool.factory';
-import { COMMENT_MAX, UNTRUSTED_NOTE, untrusted } from './bot-github-text.policy';
+import { COMMENT_MAX, latestOf, UNTRUSTED_NOTE, untrusted } from './bot-github-text.policy';
 
 /**
  * What was said on a pull request, as the model reads it: the latest
@@ -61,18 +61,8 @@ export function describeConversation(
       }),
     );
   } else {
-    const { items, stoppedShort } = activity.value;
-    const latest = items.slice(-ACTIVITY_SHOWN);
-    if (stoppedShort) {
-      notes.push(promptText('github/tools.conversation-cut-short', { read: String(items.length) }));
-    } else if (items.length > latest.length) {
-      notes.push(
-        promptText('github/tools.conversation-latest-shown', {
-          latestCount: String(latest.length),
-          valueCount: String(items.length),
-        }),
-      );
-    }
+    const { latest, notes: left } = latestOf(activity.value, ACTIVITY_SHOWN, 'conversation');
+    notes.push(...left);
     for (const item of latest) entries.push(describeActivity(item, context));
   }
   if (comments.status === 'rejected') {
@@ -82,20 +72,8 @@ export function describeConversation(
       }),
     );
   } else {
-    const { items, stoppedShort } = comments.value;
-    const latest = items.slice(-LINE_COMMENTS_SHOWN);
-    if (stoppedShort) {
-      notes.push(
-        promptText('github/tools.line-comments-cut-short', { read: String(items.length) }),
-      );
-    } else if (items.length > latest.length) {
-      notes.push(
-        promptText('github/tools.line-comments-latest-shown', {
-          latestCount: String(latest.length),
-          valueCount: String(items.length),
-        }),
-      );
-    }
+    const { latest, notes: left } = latestOf(comments.value, LINE_COMMENTS_SHOWN, 'lineComments');
+    notes.push(...left);
     for (const comment of latest) {
       entries.push(
         `[${formatToolTime(comment.createdAt, context.timeZone)}] ${authorTag(comment.author, comment.authorIsInsider)} on ${comment.path}${comment.line ? `:${comment.line}` : ''}: ${cut(comment.body, COMMENT_MAX)}`,
