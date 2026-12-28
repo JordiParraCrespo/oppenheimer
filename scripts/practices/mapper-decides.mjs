@@ -20,6 +20,9 @@ const CONSTANT = /^[A-Z][A-Z0-9_]+$/;
 const TODAY = /^(now|today)$/;
 /** A type that loads. GitHub's `Repository` is a value, TypeORM's takes an entity. */
 const LOADER = /^Repository<|(Port|Adapter|Service|Bus)$/;
+/** Whether something is there to be asked: by its type, or because the constructor takes it. That may take another mapper. */
+const isAsked = (parameter, type) =>
+  LOADER.test(type) || (ts.isConstructorDeclaration(parameter.parent) && !/Mapper$/.test(type));
 
 const FALLBACK = new Set([
   SyntaxKind.QuestionQuestionToken,
@@ -212,7 +215,7 @@ export default {
   on: {
     AwaitExpression: (node, file) => file.hit(node, 'a mapper that loads'),
     Parameter(node, file) {
-      if (node.type && LOADER.test(file.textOf(node.type))) file.hit(node, 'a mapper that loads');
+      if (node.type && isAsked(node, file.textOf(node.type))) file.hit(node, 'a mapper that loads');
       hitDefault(node, file);
     },
     BindingElement: hitDefault,

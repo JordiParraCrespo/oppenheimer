@@ -70,7 +70,11 @@ test('words for a model or a person say none for a missing value', () => {
 test('a mapper is handed the time and the rows', () => {
   assert.deepEqual(at('shape(row, new Date());\nTime.now();'), [1, 2]);
   assert.deepEqual(at('dto.at = new Date(row.at);'), []);
-  assert.deepEqual(at('class M { constructor(private readonly runs: RunRepositoryPort) {} }'), [1]);
+  for (const taken of ['RunRepositoryPort', 'RunNameResolver', 'ConfigType<typeof appConfig>'])
+    assert.deepEqual(at(`class M { constructor(private readonly runs: ${taken}) {} }`), [1], taken);
+  assert.deepEqual(at('class M { constructor(private readonly runs: RunMapper) {} }'), []);
+  for (const handed of ['RunRepositoryPort', 'Repository<RunOrmEntity>', 'QueryBus'])
+    assert.deepEqual(at(`const shape = (row: Row, runs: ${handed}) => runs.nameOf(row);`), [1]);
   assert.deepEqual(at('const row = async () => await load();'), [1]);
   assert.deepEqual(at('const shape = (repository: GithubRepository) => repository.id;'), []);
 });
