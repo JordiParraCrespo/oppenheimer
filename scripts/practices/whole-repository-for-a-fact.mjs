@@ -4,10 +4,10 @@
  * true, and is one more reason the owner cannot change it.
  */
 import { basename } from 'node:path';
+import { moduleOf } from '../../packages/tsconfig/depcruise/api-modules.cjs';
 import { importedPaths } from './support/imports.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
 import { isWrite, methodsCalledOn } from './support/ports.mjs';
-import { moduleOf } from './support/tables.mjs';
 
 /** `bots/bot`, of a repository port and of the entity it stores alike. */
 const aggregateOf = (path) => `${moduleOf(path)}/${basename(path).split('.')[0]}`;

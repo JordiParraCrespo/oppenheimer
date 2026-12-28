@@ -56,6 +56,18 @@ test('the same number about something else is left alone', () => {
   assert.deepEqual(at(`${API}/task.orm-entity.ts`, short), []);
 });
 
+test('a limit of the API is one for the module it is in', () => {
+  const NOTE = 'class TaskNoteOrmEntity {\n  @Column({ length: 700 })\n  noteText!: string;\n}';
+  const beside = (module) => {
+    const path = `apps/api/src/${module}/database/task-note.orm-entity.ts`;
+    const limit = { [`${API}/domain/task-note.ts`]: 'export const TASK_NOTE_TEXT_MAX = 700;' };
+    return hitsIn(practice, { ...SHARED, ...limit, [path]: NOTE });
+  };
+  assert.deepEqual(beside('tasks'), [`${API}/database/task-note.orm-entity.ts:2`]);
+  assert.deepEqual(beside('hosts'), []);
+  assert.deepEqual(beside('tasks/modules/notes'), []);
+});
+
 test('a second constant is a hit, unless its name says more or it stands beside the first', () => {
   const path = `${API}/task-text.policy.ts`;
   assert.deepEqual(at(path, 'const TITLE_MAX = 500;'), [`${path}:1`]);

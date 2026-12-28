@@ -7,12 +7,14 @@ const TABLES = {
   'apps/api/src/bots/database/bot.orm-entity.ts': `@Entity('bot')\nexport class BotOrmEntity {}`,
   'apps/api/src/chat/database/line.orm-entity.ts': `@Entity('line')\nexport class LineOrmEntity {}`,
   'apps/api/src/auth/database/session.orm-entity.ts': `@Entity('session')\nexport class Session {}`,
+  'apps/api/src/chat/modules/drafts/database/draft.orm-entity.ts':
+    "@Entity('draft') class Draft {}",
   // No entity: the name alone says nothing of who owns the table.
   'apps/api/src/chat/domain/session.ts': 'export class Session {}',
 };
 const CHAT = 'apps/api/src/chat/database/line.repository.ts';
 
-/** The lines hit in a file of the chat module, beside the tables of three modules. */
+/** The lines hit in a file of the chat module, beside the tables of four modules. */
 const linesOf = (text, { path = CHAT, id } = {}) =>
   hitsIn({ ...practice, id }, { ...TABLES, [path]: text }).map((hit) => Number(hit.split(':')[1]));
 
@@ -81,6 +83,13 @@ test('its own tables, and a read of another’s, are the module’s to run', () 
     'await manager.findOne(BotOrmEntity, { where: { id } });',
   ].join('\n');
   assert.deepEqual(linesOf(text), []);
+});
+
+test('a module inside another writes its own tables, and neither writes those of the other', () => {
+  const text = `await manager.query('DELETE FROM draft');\nawait manager.query('DELETE FROM line');`;
+  const inside = 'apps/api/src/chat/modules/drafts/database/draft.repository.ts';
+  assert.deepEqual(linesOf(text, { path: inside }), [2]);
+  assert.deepEqual(linesOf(text), [1]);
 });
 
 test('a port, a map or a hash is no table', () => {

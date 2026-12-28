@@ -1,8 +1,6 @@
 /** Which module of the API owns a table. */
+import { moduleOf } from '../../../packages/tsconfig/depcruise/api-modules.cjs';
 import { filesOf } from './constants.mjs';
-
-/** `sessions`, of a file under `apps/api/src/sessions/`. */
-export const moduleOf = (path) => path.split('/')[3];
 
 /** The module that owns each table, by the table's name and by its entity's. */
 export function ownersOf(tree) {

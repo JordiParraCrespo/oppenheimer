@@ -3,9 +3,10 @@
  * module goes past what the owner keeps true of its rows, and whoever changes
  * the table does not find it. Reading one in a join is fine.
  */
+import { moduleOf } from '../../packages/tsconfig/depcruise/api-modules.cjs';
 import { isApi, isProduction, SEED } from './support/paths.mjs';
 import { methodCallsIn, namesIn, writtenBy } from './support/statements.mjs';
-import { moduleOf, ownersOf } from './support/tables.mjs';
+import { ownersOf } from './support/tables.mjs';
 
 export default {
   rule: 'apps/api/CONTRIBUTING.md#2. Dependencies between modules',

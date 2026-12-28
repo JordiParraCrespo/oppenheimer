@@ -4,12 +4,14 @@
  * import rule sees it either, since the file loads nothing of TypeORM.
  */
 import ts from 'typescript';
+import { MODULE } from '../../packages/tsconfig/depcruise/api-modules.cjs';
 import { isApi, isProduction } from './support/paths.mjs';
 import { calledName, managersAround, namesIn, nodesUnder, wordsOf } from './support/statements.mjs';
 
 /** The places from which the API's import rule `typeorm-stays-in-the-adapters` keeps TypeORM. */
-const ASKS_A_PORT =
-  /^apps\/api\/src\/[^/]+\/((domain|commands|queries|application|dtos|guards|decorators|interceptors)\/|[^/]+\.(mapper|di-tokens|resource)\.ts$)/;
+const ASKS_A_PORT = new RegExp(
+  `^apps/api/src/${MODULE}/((domain|commands|queries|application|dtos|guards|decorators|interceptors)/|[^/]+\\.(mapper|di-tokens|resource)\\.ts$)`,
+);
 
 const SQL = /^\s*(SELECT|WITH|INSERT|UPDATE|DELETE|MERGE|TRUNCATE|LOCK)\b/i;
 

@@ -4,6 +4,7 @@
  * the constant's.
  */
 import ts from 'typescript';
+import { moduleOf } from '../../../packages/tsconfig/depcruise/api-modules.cjs';
 import { isProduction } from './paths.mjs';
 import { propertyOf } from './statements.mjs';
 
@@ -43,7 +44,7 @@ export const packageOf = (path) =>
   path.match(/^(apps|packages(\/backend|\/frontend(\/design-system)?)?)\/[^/]+\//)?.[0] ?? '';
 
 /** Where a file's own constants live: its API module, or its package. */
-export const homeOf = (path) => path.match(/^apps\/api\/src\/[^/]+\//)?.[0] ?? packageOf(path);
+export const homeOf = (path) => moduleOf(path) ?? packageOf(path);
 
 /** Shared's own `package.json` has the name too, so its files count. */
 const canImportShared = (tree, path) =>

@@ -8,12 +8,14 @@
  * function of the module (`expect(isArchived(bot))`).
  */
 import ts from 'typescript';
+import { MODULE } from '../../packages/tsconfig/depcruise/api-modules.cjs';
 import { importedPaths } from './support/imports.mjs';
 import { nodesUnder } from './support/statements.mjs';
 
 /** A unit spec directly in a module's own `__tests__/`. */
-const SPEC_OF_A_MODULE =
-  /^apps\/api\/src\/[^/]+\/__tests__\/[^/]+(?<!\.integration|\.e2e)\.spec\.ts$/;
+const SPEC_OF_A_MODULE = new RegExp(
+  `^apps/api/src/${MODULE}/__tests__/[^/]+(?<!\\.integration|\\.e2e)\\.spec\\.ts$`,
+);
 const NAMED_FOR_A_HANDLER = /\.(command|query)-handlers?\.spec\.ts$/;
 
 /** A handler's file, by the slice it is in: `commands/archive-bot`. */

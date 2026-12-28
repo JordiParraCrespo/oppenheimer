@@ -3,6 +3,7 @@
  * expression. When one of the two changes, the query still answers, from a scan
  * of the whole table.
  */
+import { moduleOf } from '../../packages/tsconfig/depcruise/api-modules.cjs';
 import { filesOf } from './support/constants.mjs';
 import { isMigration, statementsOf } from './support/migrations.mjs';
 import { ownersOf } from './support/tables.mjs';
@@ -49,7 +50,7 @@ function queryReader(tree) {
   const read = new Map();
   const queriesOf = (module) =>
     filesOf(tree)
-      .filter(({ path }) => path.startsWith(`apps/api/src/${module}/`))
+      .filter(({ path }) => moduleOf(path) === module)
       .filter(({ path }) => !path.endsWith('.orm-entity.ts'))
       .map(({ text }) => bare(text));
   return (table, expression) => {

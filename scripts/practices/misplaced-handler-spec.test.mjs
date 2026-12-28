@@ -31,6 +31,11 @@ test('a spec that is named after a handler sits in its slice', () => {
   assert.deepEqual(hitsIn(practice, { [inTheSlice]: TAKES_ONE }), []);
 });
 
+test('a module inside another has its slices too', () => {
+  const path = 'apps/api/src/chat/modules/bots/__tests__/archive-bot.command-handler.spec.ts';
+  assert.deepEqual(hitsIn(practice, { [path]: '' }), [`${path}:1`]);
+});
+
 test('so does one that builds a handler and what the handler is given, whatever its name', () => {
   const builds = [
     'new ArchiveBotCommandHandler(botRepositoryFake()).execute(new ArchiveBotCommand(id));',

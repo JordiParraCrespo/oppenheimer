@@ -1,8 +1,9 @@
 /** The migrations a branch adds, and what each one runs when it is applied. */
 import ts from 'typescript';
+import { MODULE } from '../../../packages/tsconfig/depcruise/api-modules.cjs';
 import { nodesUnder } from './statements.mjs';
 
-const MIGRATION = /^apps\/api\/src\/([\w-]+\/)?database\/migrations\/[^/]+\.ts$/;
+const MIGRATION = new RegExp(`^apps/api/src/(${MODULE}/)?database/migrations/[^/]+\\.ts$`);
 
 export const isMigration = (path) => MIGRATION.test(path);
 

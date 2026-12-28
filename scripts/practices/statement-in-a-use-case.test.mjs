@@ -57,6 +57,7 @@ test('an adapter runs its statements, and a probe asks whether the database answ
   for (const path of [
     'chat/database/chat.repository.ts',
     'chat/infrastructure/chat-search.gateway.ts',
+    'chat/modules/drafts/database/draft.repository.ts',
     'health/probes/readiness.indicator.ts',
   ])
     assert.deepEqual(at(text, `apps/api/src/${path}`), [], path);
@@ -71,6 +72,8 @@ test('an adapter runs its statements, and a probe asks whether the database answ
     'chat/chat.mapper.ts',
     'chat/chat.di-tokens.ts',
     'chat/chat.resource.ts',
+    'chat/modules/drafts/application/draft.policy.ts',
+    'chat/modules/drafts/draft.mapper.ts',
   ])
     assert.deepEqual(at(text, `apps/api/src/${path}`), [2], path);
 });

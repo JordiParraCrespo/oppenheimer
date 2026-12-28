@@ -8,6 +8,7 @@
  * `rewritten-migration`.
  */
 import ts from 'typescript';
+import { moduleOf } from '../../packages/tsconfig/depcruise/api-modules.cjs';
 import {
   classOf,
   isMigration,
@@ -16,7 +17,7 @@ import {
   statementsOf,
 } from './support/migrations.mjs';
 import { tablesWritten } from './support/statements.mjs';
-import { moduleOf, ownersOf } from './support/tables.mjs';
+import { ownersOf } from './support/tables.mjs';
 
 /** A round second, or the few after one; a clock answers one of these once in 900 times. */
 const TYPED = /^(\d+(?:000|0000\d))-/;

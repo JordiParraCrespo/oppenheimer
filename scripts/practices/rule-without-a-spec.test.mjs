@@ -14,6 +14,8 @@ const seenRefusalOf =
 
 test('a rule no spec reaches is a hit, and one only an integration spec names', () => {
   assert.deepEqual(hitsIn(practice, { [POLICY]: seenRefusalOf }), [`${POLICY}:1`]);
+  const inside = 'apps/api/src/automations/modules/runs/domain/run-seen.policy.ts';
+  assert.deepEqual(hitsIn(practice, { [inside]: seenRefusalOf }), [`${inside}:1`]);
   const files = {
     [POLICY]: seenRefusalOf,
     [`${RUNS}/__tests__/automations.integration.spec.ts`]: 'expect(seenRefusalOf("queued"))',

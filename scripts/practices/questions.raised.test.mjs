@@ -684,6 +684,28 @@ for (const [id, paths] of Object.entries(ASKED_OF_ANY_CHANGE)) {
 }
 
 // Regression: a question named the folders of a module, and what was one folder deeper went by.
+// Regression: a question about `apps/api/src/*/` left out the modules that are inside another one.
+test('a question on the API is asked in a module inside another as well', () => {
+  const listed = [
+    ...Object.values(ASKED_OF_ANY_CHANGE).flat(),
+    ...Object.values(RAISES).flatMap((gains) => gains.map(([path]) => path)),
+    `${HOSTS}/hosts.module.ts`,
+  ];
+  const own = [...new Set(listed)].filter((path) => path.startsWith(`${HOSTS}/`));
+  const missed = QUESTIONS.flatMap(({ id, paths }) =>
+    own
+      .filter((path) => isIn(paths, path))
+      .filter((path) => !isIn(paths, path.replace(HOSTS, 'apps/api/src/fleet/modules/hosts')))
+      .map((path) => ({ id, path })),
+  );
+  // These two are about some modules, by their names.
+  const named = ['host-stays-the-record', 'nobody-gives-more-than-they-hold'];
+  assert.deepEqual(
+    missed.filter(({ id }) => !named.includes(id)),
+    [],
+  );
+});
+
 test('a question on the console is asked in every place where a module can have such a file', () => {
   const missed = QUESTIONS.flatMap(({ id, paths }) =>
     [DRAWN, HOOKS, FUNCTIONS]

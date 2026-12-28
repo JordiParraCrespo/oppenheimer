@@ -54,9 +54,8 @@
     "rule": ".agents/rules/nestjs-architecture.md#Writing an existing aggregate: versioned by default",
     "paths": [
       "apps/api/src/**/*.{repository,command-handler}.ts",
-      "apps/api/src/*/application/**/*.{domain-event-handler,resolver,policy,factory}.ts",
-      "apps/api/src/*/guards/*.guard.ts",
-      "apps/api/src/*/infrastructure/**/*.{processor,adapter,gateway}.ts",
+      "apps/api/src/**/application/**/*.{domain-event-handler,resolver,policy,factory}.ts",
+      "apps/api/src/**/*.{guard,processor,adapter,gateway}.ts",
       "packages/backend/*/src/**/*.repository.ts"
     ],
     "adds": [
@@ -110,8 +109,7 @@
       "apps/api/src/**/*-cursor.policy.ts",
       "packages/shared/src/schemas/!(*.spec).ts",
       "apps/{mcp,cli}/src/**/!(*.spec).ts",
-      "apps/api/src/**/*.{repository,query-handler,resolver,http.controller,request.dto,response.dto,adapter,gateway}.ts",
-      "apps/api/src/*/*.mapper.ts",
+      "apps/api/src/**/*.{repository,query-handler,resolver,http.controller,request.dto,response.dto,adapter,gateway,mapper}.ts",
       "packages/frontend/{core,consumer}/src/modules/**/{*.repository,read-every}.ts",
       "packages/frontend/consumer/src/react/**/!(*.spec).ts"
     ],

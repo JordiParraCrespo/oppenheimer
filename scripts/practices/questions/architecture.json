@@ -61,7 +61,7 @@
     "rule": ".agents/rules/nestjs-architecture.md#Domain layer",
     "job": "two-answers",
     "paths": [
-      "apps/api/src/*/application/**/*.policy.ts",
+      "apps/api/src/**/application/**/*.policy.ts",
       "apps/api/src/config/*.ts",
       "apps/api/src/**/*.{command,query,request.dto,response.dto,orm-entity,port,registry}.ts",
       "apps/api/src/**/*.{command-handler,query-handler,domain-event-handler,processor,resolver,factory,repository,adapter,gateway,mapper,util,guard,interceptor,decorator,http.controller}.ts"
@@ -75,15 +75,14 @@
       "apps/runner/internal/*/{app,adapters}/**/!(*_test|*.gen).go",
       "apps/runner/internal/{cli,command,daemon,doctor,layout,localapi,link,direct}/!(*_test|*.gen).go"
     ],
-    "ask": "Name each line outside `domain/` that settles something the product could want otherwise: which states count, when something is over, how much is enough, who may, what comes first, what it is called. Is each a function of that context's `domain/`, handed what it needs and the instant, that the use case or the adapter only asks? Where the control plane settles the same thing in `apps/api/src/*/domain/`, do the two answer alike?"
+    "ask": "Name each line outside `domain/` that settles something the product could want otherwise: which states count, when something is over, how much is enough, who may, what comes first, what it is called. Is each a function of that context's `domain/`, handed what it needs and the instant, that the use case or the adapter only asks? Where the control plane settles the same thing in the `domain/` of a module, do the two answer alike?"
   },
   {
     "id": "file-does-what-its-suffix-says",
     "rule": ".agents/skills/refactor/references/decisions.md#D2",
     "paths": [
-      "apps/api/src/*/{application,infrastructure}/**/*.{policy,resolver,factory,registry,adapter,gateway,util}.ts",
-      "apps/api/src/*/*.mapper.ts",
-      "apps/api/src/**/*.{command-handler,query-handler,domain-event-handler,processor,repository,guard,interceptor,http.controller,data}.ts"
+      "apps/api/src/**/{application,infrastructure}/**/*.{policy,resolver,factory,registry,adapter,gateway,util}.ts",
+      "apps/api/src/**/*.{command-handler,query-handler,domain-event-handler,processor,repository,guard,interceptor,http.controller,data,mapper}.ts"
     ],
     "ask": "Say in one sentence what each new file and method does. Is it the one job its suffix names? A policy is one step of several handlers, in `domain/` unless handed a port. A resolver loads, a factory builds, a registry holds, a `*.data.ts` decides nothing. Only mappers copy shapes, a row's included. A gateway or adapter only speaks to its system, beside its port, not its transport. A handler names no response DTO; a command answers an id, or what no query can read back. A controller asks the bus for one use case and maps one answer."
   },
@@ -96,7 +95,7 @@
   {
     "id": "new-module-owns-something",
     "rule": ".agents/skills/refactor/references/decisions.md#D1",
-    "paths": ["apps/api/src/*/*.module.ts"],
+    "paths": ["apps/api/src/**/*.module.ts"],
     "adds": "^export class \\w+Module\\b",
     "ask": "Does this new module own something no other did: rows, a vendor, a capability the product has a word for? One that only reads or changes what another module owns is a slice, or a capability folder, of that module."
   },

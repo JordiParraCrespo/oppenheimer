@@ -7,6 +7,8 @@ const TABLES = {
   'apps/api/src/hosts/database/host.orm-entity.ts': "@Entity('host') class HostOrmEntity {}",
   'apps/api/src/tasks/database/task.orm-entity.ts': "@Entity('task') class TaskOrmEntity {}",
   'apps/api/src/roles/database/role.orm-entity.ts': "@Entity('role') class RoleOrmEntity {}",
+  'apps/api/src/hosts/modules/claims/database/claim.orm-entity.ts':
+    "@Entity('claim') class Claim {}",
 };
 
 /** A migration that runs these. */
@@ -82,6 +84,14 @@ test('a module’s migration that changes a table of another is a hit, however i
   ];
   for (const other of others) assert.equal(adding([HOST, other]), 1, other);
   assert.equal(adding(['CREATE TABLE "host_moved" (id uuid)', TASK]), 1);
+});
+
+test('a module inside another keeps the migrations of its own tables, and none of the one around it', () => {
+  const claim = 'ALTER TABLE "claim" ADD "heldAt" timestamptz';
+  const inside = { folder: 'hosts/modules/claims/' };
+  assert.equal(adding([claim], inside), 0);
+  assert.equal(adding([claim]), 1);
+  assert.equal(adding([HOST], inside), 1);
 });
 
 test('what it reads or points at is not changed, nor is the owner’s role or a table nobody declares', () => {

@@ -50,10 +50,12 @@ test('every expression of an index has to be said', () => {
   assert.ok(!isHit(both, 'lower(title) = lower(body)'));
 });
 
-test('a query of another module does not use it', () => {
-  const elsewhere = 'apps/api/src/mail/database/mail.repository.ts';
-  const files = { [elsewhere]: "query.where('lower(title) = :title')" };
-  assert.ok(isHit('(lower("title"))', 'title', { files }));
+test('a query of another module does not use it, nor one of a module inside this', () => {
+  for (const module of ['mail', 'inbox/modules/mail']) {
+    const elsewhere = `apps/api/src/${module}/database/mail.repository.ts`;
+    const files = { [elsewhere]: "query.where('lower(title) = :title')" };
+    assert.ok(isHit('(lower("title"))', 'title', { files }), module);
+  }
 });
 
 test('an index over columns, one that is unique and one that is gone again are not', () => {

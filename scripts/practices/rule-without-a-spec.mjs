@@ -7,6 +7,7 @@
  */
 import { posix } from 'node:path';
 import ts from 'typescript';
+import { MODULE } from '../../packages/tsconfig/depcruise/api-modules.cjs';
 import { isProduction } from './support/paths.mjs';
 import { calledName, nodesUnder } from './support/statements.mjs';
 
@@ -31,7 +32,7 @@ const isConstant = (node) =>
 
 /** Where rules are, which declarations there are one, and where the specs that reach them are. */
 const DOMAIN = {
-  files: /^apps\/api\/src\/[^/]+\/domain\/.*\.ts$/,
+  files: new RegExp(`^apps/api/src/${MODULE}/domain/.*\\.ts$`),
   isRule: (node) => !isConstant(node) && nodesUnder(node, isChoice).length > 0,
   specsIn: ['apps/api/src/'],
 };

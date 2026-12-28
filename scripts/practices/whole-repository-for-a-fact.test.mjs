@@ -29,6 +29,12 @@ test('the owner’s own files take it', () => {
   assert.deepEqual(hitsIn(practice, { ...ENTITY, [own]: READS }), []);
 });
 
+test('a module inside the owner is another module', () => {
+  const inside = 'apps/api/src/bots/modules/places/application/turn.resolver.ts';
+  const text = READS.replace('../../bots/', '../../../');
+  assert.deepEqual(hitsIn(practice, { ...ENTITY, [inside]: text }), [`${inside}:3`]);
+});
+
 test('a port with no aggregate behind it reads one thing already', () => {
   assert.deepEqual(hitsIn(practice, { [RESOLVER]: READS }), []);
 });
