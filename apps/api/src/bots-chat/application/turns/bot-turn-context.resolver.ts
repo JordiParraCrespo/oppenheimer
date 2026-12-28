@@ -81,6 +81,7 @@ import { BotSubagentRunnerFactory } from './bot-subagent-runner.factory';
 import { BotTurnChannelPolicy } from './bot-turn-channel.policy';
 import { BotTurnHoldPolicy } from './bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from './bot-turn-opening.resolver';
+import { turnTimeZone } from './bot-turn-time-zone.policy';
 
 const ENGINE_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -160,7 +161,7 @@ export class BotTurnContextResolver {
       ? await this.summaries.findForBot(turn.organizationId, bot.id)
       : null;
     const summary = summarized?.isSome() ? summarized.unwrap() : null;
-    const [documents, facts, skills, earlier, hosts, lastContext, permissions, about] =
+    const [documents, facts, skills, earlier, hosts, lastContext, permissions, about, timeZone] =
       await Promise.all([
         this.documents.findAllForTurn(turn.organizationId, bot.id),
         this.memory.findAllForTurn(turn.organizationId, bot.id),
@@ -177,6 +178,7 @@ export class BotTurnContextResolver {
         this.turns.findLastContext(turn.organizationId, bot.id),
         this.settings.forBot(turn.organizationId, bot.id),
         this.aboutOf(turn.organizationId, bot.createdByUserId),
+        turnTimeZone(this.turns, turn, bot.createdByUserId),
       ]);
     // A skill the person ran as a command is used now: what the curator reads as unused.
     const ran = reach.skills && command ? invokedSkill(command, skills) : null;
@@ -208,7 +210,7 @@ export class BotTurnContextResolver {
         conversationId: turn.conversationId,
         turnId: turn.id,
         homeHostId: bot.homeHostId,
-        timeZone: turn.timeZone ?? 'UTC',
+        timeZone: timeZone ?? 'UTC',
         permission: bot.permission,
         budget: new BotTurnBudget(),
         credentialScopes: turn.credentialScopes,
@@ -296,7 +298,7 @@ export class BotTurnContextResolver {
       message: withTurnContext(
         composeTurnContext({
           now,
-          timeZone: turn.timeZone,
+          timeZone,
           homeHost: hosts?.find((host) => host.id === bot.homeHostId) ?? null,
           hosts,
           lastContext,

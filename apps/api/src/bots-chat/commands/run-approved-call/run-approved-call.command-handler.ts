@@ -4,6 +4,7 @@ import { botDefaultModel } from '@oppenheimer/shared';
 import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
 import { BotApprovedCallResolver } from '../../application/approvals/bot-approved-call.resolver';
+import { turnTimeZone } from '../../application/turns/bot-turn-time-zone.policy';
 import {
   BOT_APPROVAL_REPOSITORY,
   BOT_STREAM,
@@ -64,12 +65,10 @@ export class RunApprovedCallCommandHandler
       asked ? asked.credentialScopes : [],
       approval.decidedWithScopes,
     );
-    const answer = await this.calls.resolve(
-      bot.unwrap(),
-      approval,
-      granted,
-      asked?.timeZone ?? null,
-    );
+    const timeZone = asked
+      ? await turnTimeZone(this.turns, asked, bot.unwrap().createdByUserId)
+      : null;
+    const answer = await this.calls.resolve(bot.unwrap(), approval, granted, timeZone);
     if ('comeBackAt' in answer) return answer;
     approval.recordResult(answer.content, answer.isError, answer.sessionId ?? null);
     const owner = bot.unwrap();
@@ -83,7 +82,7 @@ export class RunApprovedCallCommandHandler
             provider: owner.provider,
             model: owner.model ?? botDefaultModel(owner.provider).id,
             effort: owner.effort,
-            timeZone: asked?.timeZone ?? null,
+            timeZone,
             credentialScopes: granted,
           },
           approval,

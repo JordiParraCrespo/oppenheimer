@@ -630,6 +630,45 @@ describe('bots chat (integration)', () => {
     expect(read?.sql).toMatch(/LIMIT 1$/);
   });
 
+  // What breaks this: a wake's stored UTC read as where the person is, another
+  // person's zone, or a zone they moved to after the turn that asks.
+  it('reads the zone of the last message a person sent any of their bots with one', async () => {
+    const bot = await create('Console Bot');
+    const other = await create('Phone Bot');
+    const queue = async (props: Partial<Parameters<typeof BotTurnEntity.queue>[0]>, at: string) => {
+      const turn = BotTurnEntity.queue({
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        requestedByUserId: userId,
+        provider: 'glm',
+        model: 'glm-5.3',
+        effort: null,
+        ...props,
+      });
+      const message = BotMessageEntity.createNew({
+        organizationId: bot.organizationId,
+        botId: turn.botId,
+        turnId: turn.id,
+        role: 'user',
+        content: 'Hi',
+        steps: [],
+        position: 0,
+      });
+      await turns.enqueue(turn, message, null);
+      await dataSource.query(`UPDATE bot_turn SET "createdAt" = $2 WHERE id = $1`, [turn.id, at]);
+    };
+    await queue({ timeZone: 'Europe/Madrid' }, '2126-01-01T10:00:00Z');
+    await queue({ botId: other.id }, '2126-01-01T11:00:00Z');
+    await queue({ timeZone: 'UTC', origin: 'check_back' }, '2126-01-01T12:00:00Z');
+    await queue({ timeZone: 'Asia/Tokyo' }, '2126-01-02T10:00:00Z');
+
+    const zone = (until: string, who = userId) =>
+      turns.findLastTimeZone(bot.organizationId, who, new Date(until));
+    expect(await zone('2126-01-01T13:00:00Z')).toBe('Europe/Madrid');
+    expect(await zone('2126-01-03T00:00:00Z')).toBe('Asia/Tokyo');
+    expect(await zone('2126-01-03T00:00:00Z', randomUUID())).toBeNull();
+  });
+
   // What breaks this: a heartbeat that reads its own turns, another routine's
   // or a loop's as activity (so it never idles), misses another bot's ask (so
   // it sleeps through it), reads another bot's turns, or takes a retried
