@@ -37046,11 +37046,15 @@
             "description": "Not refused and not past its expiry: it can be chosen to read."
           },
           "repositories": {
-            "description": "What the token opened when it was last checked, archived ones aside. A check reads the first thousand.",
+            "description": "What the token opened when it was last checked, archived ones aside. A check reads the thousand pushed to last.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GithubTokenRepositoryDto"
             }
+          },
+          "stoppedShort": {
+            "type": "boolean",
+            "description": "The token opens more than the thousand repositories a check reads: one missing from `repositories` may still be one it opens."
           },
           "createdAt": {
             "type": "string",
@@ -37068,6 +37072,7 @@
           "refusedAt",
           "usable",
           "repositories",
+          "stoppedShort",
           "createdAt"
         ]
       },
@@ -37123,7 +37128,7 @@
           "pinned"
         ]
       },
-      "RepositoryListMetaDto": {
+      "GithubTokenReadsMetaDto": {
         "type": "object",
         "properties": {
           "total": {
@@ -37142,13 +37147,18 @@
           "totalPages": {
             "type": "integer",
             "description": "Pages `q` fills at this `limit`."
+          },
+          "stoppedShort": {
+            "type": "boolean",
+            "description": "One of the tokens opens more than the thousand repositories a check reads: `total` counts the ones read, and one that is missing may still be opened."
           }
         },
         "required": [
           "total",
           "page",
           "limit",
-          "totalPages"
+          "totalPages",
+          "stoppedShort"
         ]
       },
       "GithubTokenReadsPageResponseDto": {
@@ -37161,7 +37171,7 @@
             }
           },
           "meta": {
-            "$ref": "#/components/schemas/RepositoryListMetaDto"
+            "$ref": "#/components/schemas/GithubTokenReadsMetaDto"
           }
         },
         "required": [

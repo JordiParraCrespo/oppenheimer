@@ -14,7 +14,7 @@ export class FindGithubTokenReadsQueryHandler
   ) {}
 
   async execute({ userId }: FindGithubTokenReadsQuery): Promise<GithubTokenReadsResponseDto[]> {
-    const repositories = await this.tokens.repositoriesOf(userId, new Date());
+    const { items: repositories } = await this.tokens.repositoriesOf(userId, new Date());
     return repositories
       .map((repository) => this.mapper.toReads(repository))
       .sort((a, b) => a.fullName.localeCompare(b.fullName));

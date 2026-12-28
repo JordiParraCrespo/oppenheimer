@@ -43,6 +43,7 @@ function record(id: string, repositories: ReturnType<typeof repository>[]): Gith
     scopes: null,
     expiresAt: null,
     repositories,
+    stoppedShort: false,
     checkedAt: NOW,
     refusedAt: null,
     createdAt: new Date('2026-10-01T00:00:00Z'),
@@ -56,6 +57,7 @@ const INSPECTION: GithubTokenInspection = {
   scopes: null,
   expiresAt: new Date('2027-01-24T00:00:00Z'),
   repositories: [{ ...repository(7, 'acme-labs/billing'), pushedAt: null }],
+  stoppedShort: false,
 };
 
 function build(
@@ -189,12 +191,13 @@ describe('the repositories a person’s tokens open', () => {
     const oneRepo = record('one-repo', [repository(2, 'acme/b')]);
     const { resolver } = build({ tokens: [orgWide, oneRepo] });
 
-    const listed = await resolver.repositoriesOf('ana', NOW);
+    const { items: listed, stoppedShort } = await resolver.repositoriesOf('ana', NOW);
 
     expect(listed.map((r) => [r.fullName, r.tokenId])).toEqual([
       ['acme/a', 'org-wide'],
       ['acme/b', 'one-repo'],
     ]);
+    expect(stoppedShort).toBe(false);
   });
 
   it('says which repository is read through a pin', async () => {
@@ -205,9 +208,29 @@ describe('the repositories a person’s tokens open', () => {
       pins: [{ githubRepoId: 2, tokenId: 'org-wide' }],
     });
 
-    const [b] = await resolver.repositoriesOf('ana', NOW);
+    const [b] = (await resolver.repositoriesOf('ana', NOW)).items;
 
     expect(b).toMatchObject({ fullName: 'acme/b', tokenId: 'org-wide', pinned: true });
+  });
+});
+
+// Regression: a repository past the thousand a check keeps was refused as one the token does not open.
+describe('a token that opens more than a check keeps', () => {
+  const cut = { ...record('wide', [repository(7, 'acme/a')]), stoppedShort: true };
+
+  it('says the list is not all of it, whichever token it is', async () => {
+    const whole = record('whole', [repository(9, 'acme/c')]);
+    const { resolver } = build({ tokens: [whole, cut] });
+
+    expect((await resolver.repositoriesOf('ana', NOW)).stoppedShort).toBe(true);
+  });
+
+  it('names the limit when it refuses a repository that may be past it', async () => {
+    const { resolver } = build({ tokens: [cut] });
+    const past = { code: 'GITHUB_023', detail: expect.stringContaining('1000 pushed to last') };
+
+    await expect(resolver.pin('ana', 8, 'wide')).rejects.toMatchObject(past);
+    await expect(resolver.repositoryOf('ana', 8, NOW)).rejects.toMatchObject(past);
   });
 });
 

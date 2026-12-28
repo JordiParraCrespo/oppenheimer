@@ -12,6 +12,7 @@ import type {
   GithubTokenReadsResponseDto,
   GithubTokenResponseDto,
 } from './dtos/github-token.response.dto';
+import type { GithubListRead } from './infrastructure/github-app.port';
 import type { GithubTokenInspection } from './infrastructure/github-tokens.port';
 
 /** A person's tokens on the wire (everything but the secret) and as they are kept. Pure: no DI, no I/O. */
@@ -35,6 +36,7 @@ export class GithubTokenMapper {
           fullName: repository.fullName,
           private: repository.private,
         })),
+      stoppedShort: token.stoppedShort,
       createdAt: token.createdAt.toISOString(),
     };
   }
@@ -55,6 +57,7 @@ export class GithubTokenMapper {
         private: repository.private,
         archived: repository.archived,
       })),
+      stoppedShort: inspection.stoppedShort,
       checkedAt: now,
     };
   }
@@ -96,7 +99,7 @@ export class GithubTokenMapper {
    * GitHub's id, so the order is total whichever token named a repository first.
    */
   toReadsPage(
-    repositories: readonly TokenRepository[],
+    { items: repositories, stoppedShort }: GithubListRead<TokenRepository>,
     query: { page: number; limit: number },
   ): GithubTokenReadsPageResponseDto {
     const ordered = [...repositories].sort(
@@ -105,7 +108,10 @@ export class GithubTokenMapper {
     const found = listingPageOf(ordered, (repository) => repository.fullName, query);
     return {
       data: found.items.map((repository) => this.toReads(repository)),
-      meta: toPageMeta({ count: found.total, page: query.page, limit: query.limit }),
+      meta: {
+        ...toPageMeta({ count: found.total, page: query.page, limit: query.limit }),
+        stoppedShort,
+      },
     };
   }
 }

@@ -880,9 +880,13 @@ export type GithubTokenResponseDto = {
      */
     usable: boolean;
     /**
-     * What the token opened when it was last checked, archived ones aside. A check reads the first thousand.
+     * What the token opened when it was last checked, archived ones aside. A check reads the thousand pushed to last.
      */
     repositories: Array<GithubTokenRepositoryDto>;
+    /**
+     * The token opens more than the thousand repositories a check reads: one missing from `repositories` may still be one it opens.
+     */
+    stoppedShort: boolean;
     createdAt: string;
 };
 
@@ -908,7 +912,7 @@ export type GithubTokenReadsResponseDto = {
     pinned: boolean;
 };
 
-export type RepositoryListMetaDto = {
+export type GithubTokenReadsMetaDto = {
     /**
      * Rows `q` keeps, across every page.
      */
@@ -922,11 +926,15 @@ export type RepositoryListMetaDto = {
      * Pages `q` fills at this `limit`.
      */
     totalPages: number;
+    /**
+     * One of the tokens opens more than the thousand repositories a check reads: `total` counts the ones read, and one that is missing may still be opened.
+     */
+    stoppedShort: boolean;
 };
 
 export type GithubTokenReadsPageResponseDto = {
     data: Array<GithubTokenReadsResponseDto>;
-    meta: RepositoryListMetaDto;
+    meta: GithubTokenReadsMetaDto;
 };
 
 export type AddGithubTokenRequest = {
