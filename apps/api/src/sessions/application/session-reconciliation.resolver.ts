@@ -31,9 +31,11 @@ import type {
  * owed launch: a session is never built only to be closed. A `failed` session is read
  * for that alone: a person may delete one, and nothing else here concerns it.
  * A session with a **stop still owed** (the fold's `stopOwedSince`) is never launched,
- * and is sent the stop again whether or not the host lists it: one it is still building
- * is not listed, and the stop then waits its turn behind the build. Heartbeats settle the
- * rest (`settleStops`), since the runner reports no stop it was ordered.
+ * and is sent the stop again when the host lists it, or may still be building it: that one
+ * is not listed, and the stop then waits its turn behind the build. Never one that has
+ * already stopped: a runner takes a stop it had nothing to do for as the reason for the
+ * session's next end, and does not report that end. Heartbeats settle the rest
+ * (`settleStops`), since the runner reports no stop it was ordered.
  * A started cloud session is never held by its host, so it is never recorded stopped.
  * What the host holds that the rows do not know is logged and left alone: ending
  * someone's work is not a side effect of a hello.
@@ -104,7 +106,7 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
           acceptUnpushedWork: close.acceptUnpushedWork,
         });
         if (delivered) outcome.reclosed.push(session.id);
-      } else if (session.stopOwedSince) {
+      } else if (session.stopOwedSince && (held.has(session.id) || !seenAtWork(session))) {
         if ((await this.dispatch.stop(session)).delivered) outcome.restopped.push(session.id);
       }
     }
@@ -287,6 +289,11 @@ function past(since: Date, ms: number, now: Date): boolean {
   return now.getTime() - since.getTime() >= ms;
 }
 
+/** Its agent was seen once, so its host has finished building it. */
+function seenAtWork(session: WorkSessionEntity): boolean {
+  return session.lastObservedState !== null;
+}
+
 /**
  * A host lists a session only once it is built, though it reports it started
  * long before (the clone comes after). So a session missing from the list has
@@ -296,6 +303,6 @@ function past(since: Date, ms: number, now: Date): boolean {
  */
 function absenceMeansStopped(session: WorkSessionEntity, owed: Date, now: Date): boolean {
   if (session.state === 'starting') return false;
-  const built = session.lastObservedState !== null || session.state === 'failed';
+  const built = seenAtWork(session) || session.state === 'failed';
   return past(owed, built ? STOP_OVERDUE_MS : BUILD_OVER_MS, now);
 }

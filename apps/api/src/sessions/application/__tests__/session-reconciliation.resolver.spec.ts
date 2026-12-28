@@ -386,6 +386,14 @@ describe('a stop still owed to its host', () => {
     expect(h.sessions.appendEventsIf).not.toHaveBeenCalled();
   });
 
+  // What breaks this: a stop sent for a session that already stopped makes its
+  // runner keep quiet about the session's next end, which then reads as running.
+  it('is not sent for a session the host built and no longer lists', async () => {
+    const h = harness([{ session: stopping('open', 5_000, true) }]);
+    await h.resolver.reconcile(HOST, 'run-1', EPOCH, []);
+    expect(h.dispatch.stop).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['whose agent was seen, soon after', 60_000, true],
     ['never seen, once no build could be going', 2 * 60 * 60_000, false],

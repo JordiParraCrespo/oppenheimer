@@ -349,7 +349,8 @@ process on its host is seen to be gone: `session.stopped` from the host, a
 heartbeat 30 seconds on that does not list the session
 (`session.stop_confirmed`; an hour on for a session whose agent was never
 seen, since a host lists none it is still cloning), or the host refusing it.
-While it is owed the hello sends it again, and so does a heartbeat that
+While it is owed the hello sends it again, unless the host built the session
+and no longer lists it, and so does a heartbeat that
 still lists the session 30 seconds on. A session that reads stopped with
 nothing owed, and that its host lists 30 seconds on, is recorded running
 (`session.restarted`): a restart that took the stop's place and was lost, a
