@@ -213,9 +213,12 @@ type record struct {
 // part is one part of a message: text (a thought when `thought` is
 // set), a file, a call to a tool, or a tool's response.
 type part struct {
-	Text         string          `json:"text"`
-	Thought      bool            `json:"thought"`
-	InlineData   json.RawMessage `json:"inlineData"`
+	Text    string `json:"text"`
+	Thought bool   `json:"thought"`
+	// InlineData is a file's bytes, in base64.
+	InlineData *struct {
+		Data string `json:"data"`
+	} `json:"inlineData"`
 	FileData     json.RawMessage `json:"fileData"`
 	FunctionCall *struct {
 		ID   string         `json:"id"`
@@ -273,11 +276,14 @@ func entry(raw []byte, max int) ([]byte, bool) {
 			blocks = append(blocks, chat.Block{Type: "text", Text: cut, Truncated: truncated})
 		}
 		for _, part := range r.Message.Parts {
-			if len(part.InlineData) > 0 || len(part.FileData) > 0 {
-				blocks = append(blocks, chat.Block{Type: "image"})
+			switch {
+			case part.InlineData != nil:
+				blocks = append(blocks, chat.ImageBlock(chat.InlineImage(part.InlineData.Data)))
+			case len(part.FileData) > 0:
+				blocks = append(blocks, chat.ImageBlock(nil))
 			}
 		}
-		entries = chat.UserEntry(r.UUID, r.Timestamp, blocks)
+		entries = chat.PromptEntry(r.UUID, r.Timestamp, blocks, max)
 	case "assistant":
 		var blocks []chat.Block
 		for _, part := range r.Message.Parts {
