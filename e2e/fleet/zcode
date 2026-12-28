@@ -1,0 +1,48 @@
+#!/bin/sh
+# Stands in for ZCode 0.18: prints the argv the runner built, makes the
+# database ZCode keeps its conversations in (`~/.zcode/cli/db/db.sqlite`), and
+# reads its prompt with the keys raw. Ctrl+U empties the draft; Enter sends it,
+# as a conversation's message in the database, and prints `ZCODE-GOT <draft>`.
+# The draft opens on text nobody typed, as ZCode's does after an Up arrow.
+printf 'ZCODE-SHIM argv=%s\n' "$*"
+exec python3 -c '
+import json, os, sqlite3, sys, termios, time, tty, uuid
+folder = os.path.join(os.path.expanduser("~"), ".zcode", "cli", "db")
+os.makedirs(folder, exist_ok=True)
+db = sqlite3.connect(os.path.join(folder, "db.sqlite"), timeout=10)
+db.execute("CREATE TABLE IF NOT EXISTS session (id text primary key, project_id text not null, parent_id text, slug text not null, directory text not null, title text not null, version text not null, time_created integer not null, time_updated integer not null, time_archived integer, time_deleted integer)")
+for table, owner in (("message", ""), ("part", "message_id text not null, ")):
+    db.execute("CREATE TABLE IF NOT EXISTS " + table + " (id text primary key, " + owner + "session_id text not null, time_created integer not null, time_updated integer not null, data text not null, sequence integer)")
+db.commit()
+session = "sess_" + uuid.uuid4().hex
+
+def send(text):
+    now = int(time.time() * 1000)
+    message = "msg_%d" % now
+    db.execute("INSERT OR IGNORE INTO session (id, project_id, slug, directory, title, version, time_created, time_updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (session, "p", session, os.getcwd(), "t", "0.18.4", now, now))
+    db.execute("UPDATE session SET time_updated = ? WHERE id = ?", (now, session))
+    db.execute("INSERT INTO message VALUES (?, ?, ?, ?, ?, NULL)", (message, session, now, now, json.dumps({"role": "user", "time": {"created": now}})))
+    db.execute("INSERT INTO part VALUES (?, ?, ?, ?, ?, ?, 0)", (message + "-p", message, session, now, now, json.dumps({"type": "text", "text": text})))
+    db.commit()
+
+fd = sys.stdin.fileno()
+if not os.isatty(fd):
+    sys.exit(0)
+tty.setraw(fd, termios.TCSANOW)
+draft = "recalled "
+while True:
+    sys.stdout.flush()
+    text = os.read(fd, 65536).decode("utf-8", "replace")
+    if not text or "\x04" in text:
+        break
+    for char in text.replace("\x1b[200~", "").replace("\x1b[201~", ""):
+        if char == "\x15":
+            draft = ""
+        elif char == "\r":
+            if draft.strip():
+                send(draft)
+                sys.stdout.write("ZCODE-GOT " + draft + "\r\n")
+            draft = ""
+        else:
+            draft += char
+' "$@"

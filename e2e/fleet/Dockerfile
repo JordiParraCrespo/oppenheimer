@@ -18,6 +18,7 @@ COPY hermes /usr/local/bin/hermes
 COPY opencode /usr/local/bin/opencode
 COPY qwen /usr/local/bin/qwen
 COPY agy /usr/local/bin/agy
+COPY zcode /usr/local/bin/zcode
 COPY entrypoint.sh /usr/local/bin/fleet-host
 COPY git-server.sh /usr/local/bin/fleet-git-server
 USER dev
