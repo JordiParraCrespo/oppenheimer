@@ -12,7 +12,7 @@ import {
   sessionTitleRequest,
   titleFromPrompt,
   typedText,
-} from '../domain/session-name.policy';
+} from '../domain/naming/session-name.policy';
 
 /**
  * The fallback title: what a session is called when no model answered in time.

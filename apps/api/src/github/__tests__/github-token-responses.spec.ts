@@ -16,7 +16,7 @@ import { ApiAuthGuard } from '../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../auth/guards/policies.guard';
 import { ACCESS_SCOPE_KEY } from '../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../authz/interceptors/access-scope.interceptor';
-import { GithubTokenResolver } from '../application/github-token.resolver';
+import { GithubTokenResolver } from '../application/credentials/github-token.resolver';
 import { AddGithubTokenCommandHandler } from '../commands/add-github-token/add-github-token.command-handler';
 import { AddGithubTokenHttpController } from '../commands/add-github-token/add-github-token.http.controller';
 import { CheckGithubTokenCommandHandler } from '../commands/check-github-token/check-github-token.command-handler';

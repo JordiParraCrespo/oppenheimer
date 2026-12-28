@@ -21,7 +21,7 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
 import { BotMemoryFactMapper } from '../../bot-memory-fact.mapper';
-import type { BotMemoryFactEntity } from '../../domain/bot-memory-fact.entity';
+import type { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
 import { BotMemoryFactPageResponseDto } from '../../dtos/bot-memory-fact.response.dto';
 import { FindBotMemoryPageQuery } from './find-bot-memory-page.query';
 

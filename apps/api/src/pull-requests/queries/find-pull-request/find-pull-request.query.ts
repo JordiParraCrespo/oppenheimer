@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { PullRequestAddress } from '../../../github/application/pull-request-access.port';
+import type { PullRequestAddress } from '../../../github/application/pull-requests/pull-request-access.port';
 
 export class FindPullRequestQuery extends QueryBase {
   readonly scope: AccessScope;

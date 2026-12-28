@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotAuthor } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
-import type { BotSkillEntity } from '../domain/bot-skill.entity';
+import type { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 
 export interface BotSkillRepositoryPort {
   /** A bot's skills, by name, archived ones included (Settings lists them with Restore). */

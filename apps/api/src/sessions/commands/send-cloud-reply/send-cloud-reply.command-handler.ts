@@ -5,7 +5,7 @@ import { CLOUD_REPLY_WAKE_AFTER_SECONDS } from '@oppenheimer/shared';
 import { SessionNoCloudChatError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
-import { hasCloudChat } from '../../domain/cloud-chat.policy';
+import { hasCloudChat } from '../../domain/cloud/cloud-chat.policy';
 import { SESSION_CLOUD_CHAT_REPOSITORY } from '../../sessions.di-tokens';
 import { SendCloudReplyCommand } from './send-cloud-reply.command';
 

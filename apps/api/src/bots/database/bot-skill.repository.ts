@@ -7,7 +7,7 @@ import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { BotSkillMapper } from '../bot-skill.mapper';
 import { BotResource } from '../bots.resource';
-import type { BotSkillEntity } from '../domain/bot-skill.entity';
+import type { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 import { BotSkillOrmEntity } from './bot-skill.orm-entity';
 import type { BotSkillRepositoryPort } from './bot-skill.repository.port';
 

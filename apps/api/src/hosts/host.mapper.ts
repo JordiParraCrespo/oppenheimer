@@ -7,23 +7,23 @@ import { toListPageResponse } from '../config/list-page.dto';
 import { hostCursor } from './application/host-list-cursor.policy';
 import { HostOrmEntity } from './database/host.orm-entity';
 import type { HostMetadata } from './database/host-metadata.repository.port';
+import { claudeAccountOf } from './domain/claude-accounts/host-claude-account.policy';
 import {
   HostEntity,
   hostPlatformOf,
   platformLabelOf,
   type RegisterHostProps,
 } from './domain/host.entity';
-import { claudeAccountOf } from './domain/host-claude-account.policy';
-import { hostStartsCloud } from './domain/host-cloud.policy';
-import { capabilitiesOf, inventoryFromFacts } from './domain/host-inventory.policy';
+import { hostStartsCloud } from './domain/inventory/host-cloud.policy';
+import { capabilitiesOf, inventoryFromFacts } from './domain/inventory/host-inventory.policy';
 import type {
   HostInventory,
   HostNetwork,
   HostVitals,
   StoredHostInventory,
-} from './domain/host-metadata.types';
-import { hostStatusOf } from './domain/host-status.policy';
-import { installedToolsOf } from './domain/host-tools.policy';
+} from './domain/inventory/host-metadata.types';
+import { installedToolsOf } from './domain/inventory/host-tools.policy';
+import { hostStatusOf } from './domain/presence/host-status.policy';
 import type { HostPageResponseDto } from './dtos/host.response.dto';
 import { HostResponseDto } from './dtos/host.response.dto';
 import { HostMetadataMapper } from './host-metadata.mapper';

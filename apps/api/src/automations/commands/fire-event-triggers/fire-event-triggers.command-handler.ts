@@ -5,20 +5,20 @@ import { externalEventDefinition } from '@oppenheimer/shared/automations';
 import type { InboundEventLookupPort } from '../../../inbound-events/application/inbound-event-lookup.port';
 import { INBOUND_EVENT_LOOKUP } from '../../../inbound-events/inbound-events.di-tokens';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
-import { BranchSessionBotsResolver } from '../../application/branch-session-bots.resolver';
+import { BranchSessionBotsResolver } from '../../application/triggers/branch-session-bots.resolver';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
-import { AutomationRunEntity } from '../../domain/automation-run.entity';
+import { AutomationRunEntity } from '../../domain/runs/automation-run.entity';
 import {
   eventMayFire,
   firstRefusal,
   loopGuard,
   ownSessionGuard,
   rateGuard,
-} from '../../domain/fire-guard.policy';
-import { eventCauseSummary, eventViewOf } from '../../domain/run-launch.policy';
-import { triggerTakesEvent } from '../../domain/trigger-address.policy';
+} from '../../domain/runs/fire-guard.policy';
+import { eventCauseSummary, eventViewOf } from '../../domain/runs/run-launch.policy';
+import { triggerTakesEvent } from '../../domain/triggers/trigger-address.policy';
 import { FireEventTriggersCommand } from './fire-event-triggers.command';
 
 /**

@@ -16,11 +16,11 @@ import type { StoredExternalEvent } from '../inbound-events/domain/external-even
 import type { AutomationRunOrmEntity } from './database/automation-run.orm-entity';
 import type { RunFilters } from './database/automation-run.repository.port';
 import type { RunReadModel } from './domain/automation-read.types';
-import { AutomationRunEntity, type RunWebhookPayload } from './domain/automation-run.entity';
-import { routineRunReportOf } from './domain/routine-run-report.policy';
-import { persistedCauseSummaryOf } from './domain/run-cause.policy';
-import { pickedDayBounds } from './domain/run-history.policy';
-import { runTitleOf } from './domain/run-title.policy';
+import { routineRunReportOf } from './domain/routines/routine-run-report.policy';
+import { AutomationRunEntity, type RunWebhookPayload } from './domain/runs/automation-run.entity';
+import { persistedCauseSummaryOf } from './domain/runs/run-cause.policy';
+import { pickedDayBounds } from './domain/runs/run-history.policy';
+import { runTitleOf } from './domain/runs/run-title.policy';
 import { AutomationRunSummaryResponseDto } from './dtos/automation.response.dto';
 import {
   AutomationRunResponseDto,

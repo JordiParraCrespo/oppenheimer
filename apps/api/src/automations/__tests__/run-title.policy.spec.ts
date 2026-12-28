@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RunReadModel } from '../domain/automation-read.types';
-import { runTitleOf } from '../domain/run-title.policy';
+import { runTitleOf } from '../domain/runs/run-title.policy';
 import { run } from './automation-rows.spec-support';
 
 /**

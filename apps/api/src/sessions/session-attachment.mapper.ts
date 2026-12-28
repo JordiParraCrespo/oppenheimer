@@ -1,6 +1,6 @@
 import type { SessionAttachmentDto } from '@oppenheimer/shared';
 import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
-import type { CloudTaskFile } from './domain/cloud-task.policy';
+import type { CloudTaskFile } from './domain/cloud/cloud-task.policy';
 
 /** A file a session's first task carries: the upload's answer, and the links a cloud task lists. */
 export class SessionAttachmentMapper {

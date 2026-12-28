@@ -8,7 +8,7 @@ import type {
   HostSettingsChange,
   HostSettingsOutcome,
   HostSettingsPort,
-} from '../application/host-settings.port';
+} from '../application/settings/host-settings.port';
 
 /** How long the runner has to write the files and answer. */
 export const HOST_SETTINGS_REPLY_MS = 15_000;

@@ -20,9 +20,9 @@ import { AutomationResource } from '../automations.resource';
 import type { AutomationEntity } from '../domain/automation.entity';
 import { workspaceLimitsOf } from '../domain/automation-limits.policy';
 import type { AutomationFacets, AutomationListFilter } from '../domain/automation-read.types';
-import type { AutomationRunEntity } from '../domain/automation-run.entity';
-import { routineActivityEvents } from '../domain/routine-activity.policy';
-import { subjectsOf } from '../domain/trigger-address.policy';
+import { routineActivityEvents } from '../domain/routines/routine-activity.policy';
+import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { subjectsOf } from '../domain/triggers/trigger-address.policy';
 import { AutomationOrmEntity } from './automation.orm-entity';
 import type {
   AutomationRepositoryPort,

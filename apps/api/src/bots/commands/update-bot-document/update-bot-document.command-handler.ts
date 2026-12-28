@@ -6,8 +6,8 @@ import {
   BotDocumentConflictError,
   BotDocumentNotFoundError,
 } from '../../application/bot-errors.factory';
-import { BotHomeDocumentPolicy } from '../../application/bot-home-document.policy';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
+import { BotHomeDocumentPolicy } from '../../application/home/bot-home-document.policy';
 import { BOT_DOCUMENT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotDocumentRepositoryPort } from '../../database/bot-document.repository.port';
 import { userActor } from '../../domain/bot.types';

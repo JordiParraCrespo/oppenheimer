@@ -1,15 +1,15 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SessionCloudActivityDomainEventHandler } from '../application/event-handlers/session-cloud-activity.domain-event-handler';
-import { SessionIdleCheckScheduledDomainEventHandler } from '../application/event-handlers/session-idle-check-scheduled.domain-event-handler';
-import type { SessionIdleChecksPort } from '../application/session-idle-checks.port';
-import type { SessionInteractionPort } from '../application/session-interaction.port';
+import type { SessionIdleChecksPort } from '../application/activity/session-idle-checks.port';
+import type { SessionInteractionPort } from '../application/activity/session-interaction.port';
 import {
   SessionInteractionResolver,
   TERMINAL_INTERACTION_WINDOW_MS,
   TERMINAL_SUBMIT_WINDOW_MS,
-} from '../application/session-interaction.resolver';
+} from '../application/activity/session-interaction.resolver';
+import { SessionCloudActivityDomainEventHandler } from '../application/event-handlers/session-cloud-activity.domain-event-handler';
+import { SessionIdleCheckScheduledDomainEventHandler } from '../application/event-handlers/session-idle-check-scheduled.domain-event-handler';
 import { CheckSessionIdleCommand } from '../commands/check-session-idle/check-session-idle.command';
 import { CheckSessionIdleCommandHandler } from '../commands/check-session-idle/check-session-idle.command-handler';
 import { SessionCloudActivityDomainEvent } from '../domain/events/session-cloud-activity.domain-event';

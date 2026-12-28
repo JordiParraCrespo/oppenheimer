@@ -7,7 +7,7 @@ import {
 } from '@oppenheimer/shared';
 import { CostTally, costWeightOf, type TokenCounts } from '@oppenheimer/shared/pricing';
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
-import { compareCosts, sumCosts } from '../../sessions/domain/session-cost.policy';
+import { compareCosts, sumCosts } from '../../sessions/domain/usage/session-cost.policy';
 import { type HourlyWork, planShares } from './plan-share.policy';
 
 /**

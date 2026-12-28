@@ -2,16 +2,16 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd/domain';
-import { runRefusedAtDispatchLog } from '../../application/automation-run-log.factory';
+import { runRefusedAtDispatchLog } from '../../application/runs/automation-run-log.factory';
 import {
   type DispatchDecision,
   RunDispatchResolver,
-} from '../../application/run-dispatch.resolver';
+} from '../../application/runs/run-dispatch.resolver';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import type { AutomationEntity } from '../../domain/automation.entity';
-import type { AutomationRunEntity } from '../../domain/automation-run.entity';
+import type { AutomationRunEntity } from '../../domain/runs/automation-run.entity';
 import { DispatchAutomationRunCommand } from './dispatch-automation-run.command';
 
 /**

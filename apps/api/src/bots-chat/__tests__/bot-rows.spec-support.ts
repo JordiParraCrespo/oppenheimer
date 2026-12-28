@@ -4,7 +4,7 @@ import type { DataSource } from 'typeorm';
 import type { BotRepository } from '../../bots/database/bot.repository';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
-import { BotDocumentEntity } from '../../bots/domain/bot-document.entity';
+import { BotDocumentEntity } from '../../bots/domain/documents/bot-document.entity';
 import { BotConversationMapper } from '../bot-conversation.mapper';
 import { BotGoalMapper } from '../bot-goal.mapper';
 import { BotLoopMapper } from '../bot-loop.mapper';

@@ -14,8 +14,8 @@ import { AutomationRevisionOrmEntity } from '../database/automation-revision.orm
 import { AutomationSettingsOrmEntity } from '../database/automation-settings.orm-entity';
 import { AutomationTriggerOrmEntity } from '../database/automation-trigger.orm-entity';
 import { AutomationEntity } from '../domain/automation.entity';
-import { AutomationRunEntity } from '../domain/automation-run.entity';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 
 const now = new Date('2026-09-27T10:00:00Z');
 const since = new Date('2026-09-27T09:00:00Z');

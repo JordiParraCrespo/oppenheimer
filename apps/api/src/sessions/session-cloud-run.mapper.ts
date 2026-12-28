@@ -1,7 +1,10 @@
 import type { StartCloudSessionDto } from '@oppenheimer/shared';
 import type { CloudAgentLaunch } from '../cloud-agents/application/cloud-runs.port';
 import { SessionCloudRunOrmEntity } from './database/session-cloud-run.orm-entity';
-import { type CloudRunReport, SessionCloudRunEntity } from './domain/session-cloud-run.entity';
+import {
+  type CloudRunReport,
+  SessionCloudRunEntity,
+} from './domain/cloud/session-cloud-run.entity';
 import { SessionCloudRunResponseDto } from './dtos/session.response.dto';
 
 /**

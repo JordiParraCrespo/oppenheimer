@@ -14,7 +14,7 @@ import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entit
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
-import { BotDocumentEntity } from '../../bots/domain/bot-document.entity';
+import { BotDocumentEntity } from '../../bots/domain/documents/bot-document.entity';
 import { BotChannelWakeResolver } from '../application/channels/bot-channel-wake.resolver';
 import { BotWhatsappContactWakeDomainEventHandler } from '../application/event-handlers/bot-whatsapp-contact-wake.domain-event-handler';
 import { BotWhatsappWakeDomainEventHandler } from '../application/event-handlers/bot-whatsapp-wake.domain-event-handler';

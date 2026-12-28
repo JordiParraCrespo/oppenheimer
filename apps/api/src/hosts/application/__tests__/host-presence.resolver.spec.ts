@@ -9,9 +9,9 @@ import {
 } from '../../__tests__/hosts-ports.spec-support';
 import type { HostMetadataRepositoryPort } from '../../database/host-metadata.repository.port';
 import type { HostProps } from '../../domain/host.entity';
-import type { HostNetwork } from '../../domain/host-metadata.types';
+import type { HostNetwork } from '../../domain/inventory/host-metadata.types';
 import type { IpGeolocationPort } from '../../infrastructure/ip-geolocation.port';
-import { HostPresenceResolver, OWNER_RECHECK_MS } from '../host-presence.resolver';
+import { HostPresenceResolver, OWNER_RECHECK_MS } from '../presence/host-presence.resolver';
 
 const facts = {
   platform: 'ubuntu',

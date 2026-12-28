@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { githubWakeText } from '../domain/session-wake.policy';
+import { githubWakeText } from '../domain/activity/session-wake.policy';
 
 /**
  * The line a GitHub event types into a watching agent is made of the event's

@@ -15,7 +15,7 @@ import {
   welcomeSchema,
 } from '@oppenheimer/shared/protocol';
 import { type WebSocket, WebSocketServer } from 'ws';
-import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
+import type { HostAssertionPort } from '../../hosts/application/credentials/host-assertion.port';
 import { HOST_ASSERTION } from '../../hosts/hosts.di-tokens';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';

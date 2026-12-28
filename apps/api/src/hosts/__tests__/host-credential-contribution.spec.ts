@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { CredentialResolverRegistry } from '../../auth/application/credential-resolver.registry';
 import { AuthModule } from '../../auth/auth.module';
 import { isHostCredential } from '../../auth/domain/scope-context.types';
-import type { HostAssertionPort } from '../application/host-assertion.port';
-import { HostCredentialResolver } from '../application/host-credential.resolver';
+import type { HostAssertionPort } from '../application/credentials/host-assertion.port';
+import { HostCredentialResolver } from '../application/credentials/host-credential.resolver';
 import { HOST_ASSERTION } from '../hosts.di-tokens';
 
 /** A compact JWS whose header says `EdDSA`, as a runner's boot assertion is. */

@@ -5,7 +5,7 @@
 // A session is named from its first prompt (`sessionTitleRequest`) and, once
 // the agent has answered the second, once more from all of them
 // (`conversationTitleRequest`), both in
-// `apps/api/src/sessions/domain/session-name.policy.ts` with their words in
+// `apps/api/src/sessions/domain/naming/session-name.policy.ts` with their words in
 // `apps/api/src/sessions/domain/prompts/system/title.md`. A change to those,
 // or to `cleanModelTitle`, is what this eval is for.
 //
@@ -47,14 +47,14 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as current from '../../../apps/api/src/sessions/domain/session-name.policy';
+import * as current from '../../../apps/api/src/sessions/domain/naming/session-name.policy';
 import { arg, pool, type Transport, transport, writeReport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..');
-const POLICY = 'apps/api/src/sessions/domain/session-name.policy.ts';
+const POLICY = 'apps/api/src/sessions/domain/naming/session-name.policy.ts';
 const PROMPTS = 'apps/api/src/sessions/domain/prompts/prompts.gen.ts';
-const PROMPT_TEXT = 'apps/api/src/sessions/domain/session-prompt-text.policy.ts';
+const PROMPT_TEXT = 'apps/api/src/sessions/domain/terminal/session-prompt-text.policy.ts';
 const LANGUAGES: Record<string, string> = {
   en: 'English',
   es: 'Spanish',

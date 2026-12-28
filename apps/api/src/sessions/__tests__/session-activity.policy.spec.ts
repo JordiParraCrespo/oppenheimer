@@ -4,7 +4,7 @@ import {
   type ActivityWindow,
   quantile,
   sessionActivityReport,
-} from '../domain/session-activity.policy';
+} from '../domain/activity/session-activity.policy';
 
 const at = (iso: string) => Date.parse(iso);
 const observed = (iso: string, state: string): ActivityEvent => ({

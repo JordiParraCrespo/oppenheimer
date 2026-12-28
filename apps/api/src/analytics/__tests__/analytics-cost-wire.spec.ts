@@ -1,7 +1,7 @@
 import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { wireLines } from '../../__tests__/wire-lines.spec-support';
-import type { SessionActivityRow } from '../../sessions/domain/session-activity.policy';
+import type { SessionActivityRow } from '../../sessions/domain/activity/session-activity.policy';
 import { AnalyticsMapper } from '../analytics.mapper';
 import { breakdownPage, breakdownRows } from '../domain/analytics-breakdown.policy';
 import {

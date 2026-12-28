@@ -1,5 +1,5 @@
 import type { SessionTerminalWindow } from '@oppenheimer/shared';
-import type { SessionWindowListing } from './application/session-windows.port';
+import type { SessionWindowListing } from './application/terminal/session-windows.port';
 
 /** A session's tmux windows, as the console reads them. */
 export class SessionWindowMapper {

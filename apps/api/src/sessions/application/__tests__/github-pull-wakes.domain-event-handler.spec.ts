@@ -6,7 +6,7 @@ import {
 import { storedSession } from '../../__tests__/session-rows.spec-support';
 import { sessionOwnerGithubResolverFake } from '../../__tests__/sessions-collaborators.spec-support';
 import { sessionWakesFake } from '../../__tests__/sessions-ports.spec-support';
-import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
+import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
 import { GithubPullWakesDomainEventHandler } from '../event-handlers/github-pull-wakes.domain-event-handler';
 
 /**
