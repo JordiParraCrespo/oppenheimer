@@ -416,6 +416,12 @@ describe('a batch', () => {
 
 describe('files on a message', () => {
   const png = (name: string) => new File(['x'], name, { type: 'image/png' });
+  const composerFiles = () => document.querySelector('[data-slot="chat-composer-attachments"]');
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}`);
+    URL.revokeObjectURL = vi.fn();
+  });
 
   function renderAttaching() {
     const chat = new Chat();
@@ -438,8 +444,8 @@ describe('files on a message', () => {
     const { typed } = renderAttaching();
     const picker = screen.getByLabelText('sessions.chat.composer.attach', { selector: 'input' });
     fireEvent.change(picker, { target: { files: [png('a.png'), png('b.png')] } });
-    expect(screen.getByText('a.png')).toBeTruthy();
-    expect(screen.getByText('b.png')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'a.png' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'b.png' })).toBeTruthy();
 
     vi.useFakeTimers();
     const field = screen.getByPlaceholderText(
@@ -456,7 +462,7 @@ describe('files on a message', () => {
     expect(typed).toEqual([]);
     await enterDelay();
     expect(typed).toEqual(['What is in these?', '\r']);
-    expect(screen.queryByText('a.png')).toBeNull();
+    expect(composerFiles()).toBeNull();
     vi.useRealTimers();
   });
 
@@ -464,7 +470,7 @@ describe('files on a message', () => {
     pasteFile.mockReset().mockResolvedValue(undefined);
     const { files, typed } = renderAttaching();
     act(() => files.deliver([png('dropped.png')]));
-    expect(screen.getByText('dropped.png')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'dropped.png' })).toBeTruthy();
 
     vi.useFakeTimers();
     fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
@@ -489,7 +495,7 @@ describe('files on a message', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain('sessions.session.file.failedTitle'),
     );
-    expect(screen.getByText('trace.png')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'trace.png' })).toBeTruthy();
     expect((field as HTMLTextAreaElement).value).toBe('Look at this');
     expect(typed).toEqual([]);
   });
@@ -515,7 +521,57 @@ describe('files on a message', () => {
     await act(async () => vi.runAllTimersAsync());
     expect(typed).toEqual(['Look at this', '\r']);
     expect((field as HTMLTextAreaElement).value).toBe('Look at this, and the log');
-    expect(screen.queryByText('trace.png')).toBeNull();
+    expect(composerFiles()).toBeNull();
+    vi.useRealTimers();
+  });
+
+  // What breaks this: an image held as its bare name, a document drawn as a
+  // broken picture, or a cross that takes the wrong file off.
+  it('previews an image it holds, opens it whole, and keeps a chip for the rest', () => {
+    const { files } = renderAttaching();
+    const notes = new File(['x'], 'notes.pdf', { type: 'application/pdf' });
+    // A pasted screenshot can come with no type: its name says it is one.
+    act(() => files.deliver([notes, png('a.png'), new File(['x'], 'b.PNG')]));
+    expect(screen.getByRole('img', { name: 'a.png' }).getAttribute('src')).toBe('blob:a.png');
+    expect(screen.getByRole('img', { name: 'b.PNG' }).getAttribute('src')).toBe('blob:b.PNG');
+    expect(screen.getByText('notes.pdf')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'notes.pdf' })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'common.chat.images.open{"name":"a.png"}' }),
+    );
+    const viewer = screen.getByRole('dialog');
+    expect(within(viewer).getByRole('img').getAttribute('src')).toBe('blob:a.png');
+    fireEvent.click(within(viewer).getByRole('button', { name: 'common.close' }));
+
+    const remove = (name: string) =>
+      fireEvent.click(
+        document.querySelector(
+          `[aria-label='sessions.chat.composer.removeAttachment{"name":"${name}"}']`,
+        ) as HTMLElement,
+      );
+    remove('a.png');
+    expect(document.querySelector('img[alt="a.png"]')).toBeNull();
+    expect(document.querySelector('img[alt="b.PNG"]')).toBeTruthy();
+    remove('b.PNG');
+    remove('notes.pdf');
+    expect(composerFiles()).toBeNull();
+  });
+
+  // What breaks this: a sent image shown as "1 file" until the transcript has it.
+  it('draws the images of a message on its way, and counts its other files', async () => {
+    pasteFile.mockReset().mockResolvedValue(undefined);
+    const { files } = renderAttaching();
+    act(() =>
+      files.deliver([png('a.png'), new File(['x'], 'notes.pdf', { type: 'application/pdf' })]),
+    );
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
+    // Past the uploads and the pause before the words, not the card's own wait.
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    const sent = document.querySelector('[data-slot="chat-user-message"]') as HTMLElement;
+    expect(within(sent).getByRole('img', { name: 'a.png' }).getAttribute('src')).toBe('blob:a.png');
+    expect(within(sent).getByText('sessions.chat.files{"count":1}')).toBeTruthy();
     vi.useRealTimers();
   });
 
