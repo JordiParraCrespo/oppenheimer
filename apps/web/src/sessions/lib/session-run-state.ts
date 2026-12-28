@@ -58,15 +58,6 @@ export function rowAttentionFor(
   return attentionFor(session) ?? (unread ? 'unread' : undefined);
 }
 
-/**
- * Whether the agent is at work right now, which the row's name shimmers for:
- * the `working` group of a session that is up, not one the dot merely draws
- * green (`ready-for-review` is green and done).
- */
-export function isWorking(session: SessionEntity): boolean {
-  return session.state === 'working' && session.isLive && !session.isClosing;
-}
-
 /** Why the agent says it waits, under `sessions.session.agentReport`. */
 export type AgentReportWord = 'permission' | 'question' | 'auth' | 'error';
 

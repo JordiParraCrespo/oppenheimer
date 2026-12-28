@@ -1,9 +1,6 @@
 import { sessionCheckout, sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { describe, expect, it } from 'vitest';
-import {
-  canContinueOnHost,
-  continueOnHost,
-} from '../session-pane/session-cloud-summary/lib/cloud-continue';
+import { canContinueOnHost, continueOnHost } from '../cloud-continue';
 
 /**
  * Continuing a cloud session on a host is a worktree of the repository it

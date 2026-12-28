@@ -1,12 +1,15 @@
 import { Button, CommandRow, StatusDot } from '@oppenheimer/design-system-web';
 import { ExternalLink } from '@oppenheimer/design-system-web/icons';
-import { type SessionEntity, stateWordFor } from '@oppenheimer/frontend-consumer';
+import {
+  canContinueOnHost,
+  type SessionEntity,
+  stateWordFor,
+} from '@oppenheimer/frontend-consumer';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hostCloudCopy } from '../../lib/session-options';
 import { dotFor } from '../../lib/session-run-state';
 import { CloudLink } from './cloud-link';
-import { canContinueOnHost } from './lib/cloud-continue';
 import { SessionCloudContinue } from './session-cloud-continue';
 
 const DeleteSessionDialog = lazy(() =>

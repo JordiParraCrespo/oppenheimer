@@ -456,6 +456,15 @@ export class SessionEntity {
     return this.lifecycle === 'open' && this.stoppedAt === null;
   }
 
+  /**
+   * Whether the agent is at work right now: the `working` group of a session
+   * that is up and not being deleted. `ready-for-review` draws green too, and
+   * is done.
+   */
+  get isWorking(): boolean {
+    return this.state === 'working' && this.isLive && !this.isClosing;
+  }
+
   /** Whether the host closed it: pushed, removed its worktrees, done for good. */
   get isResolved(): boolean {
     return this.lifecycle === 'resolved';
