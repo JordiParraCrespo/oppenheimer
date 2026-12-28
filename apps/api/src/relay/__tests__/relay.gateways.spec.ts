@@ -205,7 +205,10 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
 
   const registry = new InProcessLinkRegistry(() => 0);
   const reconciliation: SessionReconciliationPort = {
-    reconcile: vi.fn().mockResolvedValue({ redispatched: [], stopped: [], reclosed: [] }),
+    reconcile: vi
+      .fn()
+      .mockResolvedValue({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
+    settleStops: vi.fn().mockResolvedValue(undefined),
   };
   const scopes: ScopeResolverPort = {
     resolve: vi.fn(async ({ userId, organizationId }) => ({
@@ -1730,7 +1733,7 @@ describe('browser attach socket', () => {
   });
 
   describe('the direct path', () => {
-    /** A runner that answers offers and proves itself on every channel (`product/design/runner/peer-to-peer-and-the-host-proof.md`). */
+    /** A runner that answers offers and proves itself on every channel. */
     const DIRECT = ['attachment.direct', 'attachment.direct.proof'];
     const OFFER = 'v=0\r\no=- 1 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n';
 

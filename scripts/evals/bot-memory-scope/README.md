@@ -3,8 +3,7 @@
 Does a bot keep a correction at the scope the person gave it?
 
 The companion of `../bot-memory` (which memory a fact goes to). This one asks
-whether a fact is saved at all, and for what (#1148,
-`product/design/bots/bots.md` §4.1, "A correction keeps its scope"):
+whether a fact is saved at all, and for what (#1148):
 
 - a one-off instruction ("keep it brief for today's meeting") shapes this
   reply and is not saved as a preference;

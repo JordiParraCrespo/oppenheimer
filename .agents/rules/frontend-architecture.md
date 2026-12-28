@@ -7,22 +7,19 @@ paths:
 # Frontend Architecture Rules
 
 Where a thing goes on the frontend, and what it may import. Most rules here are
-checked: dependency-cruiser (`pnpm arch`) for imports, `pnpm check:structure`
-for names, shapes, effects and where a query is subscribed to, Biome for
-memo, Biome plugins in `biome-plugins/` for query keys, `skipToken` and
-mutation cache updates (the rules are
-[`apps/docs/docs/architecture/query-keys.md`](../../apps/docs/docs/architecture/query-keys.md)),
-`pnpm check:practices` for a record's rule that two places decide, a class
-member that only specs read and state that an effect sets as it runs,
-`pnpm check:unused` (knip) for code nothing reaches, and a `*-render.spec.tsx`
-for what a component costs. A fresh reviewer is asked about the rest:
+checked, and `apps/web/ARCHITECTURE.md`, "Which check holds each rule", says by
+what: dependency-cruiser (`pnpm arch`) for imports, `pnpm check:structure` for
+names, shapes, effects and where a query is subscribed to, `pnpm check:practices`
+for a record's rule that two places decide, a class member that only specs read
+and state that an effect sets as it runs, Biome for memo and, through its plugins,
+for query keys, `skipToken` and mutation cache updates
+([`query-keys.md`](../../apps/docs/docs/architecture/query-keys.md)),
+`pnpm check:unused` for code nothing reaches, and a `*-render.spec.tsx` for what
+a component costs. A fresh reviewer is asked about the rest:
 `node scripts/rules-held.mjs .agents/rules/frontend-architecture.md` says what
-holds each. The hook at the
-end of a turn, `.agents/hooks/arch-check.sh`, runs dependency-cruiser,
-`pnpm check:structure` and the practices while something they read is not
-committed yet, and runs one that failed until it passes. What a turn has
-committed is left to CI, which runs every check. The layer model and the
-cookbooks are in
+holds each. The hook `.agents/hooks/arch-check.sh` runs the first three when a turn
+ends with something they read not committed yet; `pnpm ci:local` runs them all.
+The layer model and the cookbooks are in
 [`packages/frontend/ARCHITECTURE.md`](../../packages/frontend/ARCHITECTURE.md)
 and `apps/web/ARCHITECTURE.md`; `/scaffold-feature` produces the shape.
 
@@ -87,16 +84,18 @@ everyone else's.
 - A hook is always in a `hooks/` and a plain `.ts` always in a `lib/`, even a
   single one. A search schema a route validates stays in the module's `lib/`
   unless a unit already exposes it.
-- No ternary inside another: return each case early from a function in `lib/`,
-  or read it off a record keyed by the state. `pnpm check:practices`
+- No ternary inside another: return each case early from a named function (in
+  `lib/` when it carries a rule), or read it off a record keyed by the state. One
+  inside a branch's own markup stands alone. `pnpm check:practices`
   (`nested-ternary`) refuses it in the whole repository.
 - One hook per interaction: its related state and actions together,
   calculations in plain functions, with no cap on number or length.
 - No `index.ts` inside a module. A route imports the screen by its path. A
   barrel that re-exported twenty-five symbols protected nothing and cost Vite
   a chunk.
-- Filenames are kebab-case. The table of what may read, with an example of
-  each, is "A module in the unit layout" in `apps/web/ARCHITECTURE.md`.
+- Filenames are kebab-case. `apps/web/ARCHITECTURE.md` has the table of what
+  may read, the questions that place a new file, one screen explained file by
+  file, and which check holds each rule.
 
 `pnpm check:structure` fails a file that is not what its directory says, in the
 console and in the phone app, which keeps `features/<module>/<kind>/`
@@ -148,8 +147,8 @@ shared ─► core ─► consumer ─► apps/web
 ## The kit is concerns, not kinds, at its top level
 
 `packages/frontend/web/src/<concern>/<kind>/` — `shell`, `auth`,
-`layout`, `forms`, `theme`, `i18n`, `analytics`, `platform`,
-`pairing`. A concern is named after what it does, never after a product
+`layout`, `forms`, `chat` and the others in the table of the kit's
+`ARCHITECTURE.md`. A concern is named after what it does, never after a product
 module. Each
 concern has an `index.ts`; a concern imports another only through it. The
 concerns are layered (leaves → middle → top) and `pnpm arch` holds the order;
@@ -178,19 +177,18 @@ name the jobs and split *those*.
   result belongs to that sibling: make it a unit of its own, or list it under
   `reads` when it needs no other file.
 
-  API keys were the worked example, and the screens are gone with the
-  console's settings page, but the shape they were written against is why this
-  rule exists: one screen held the token list *and* the permission catalog for
+  The API keys page was the worked example. It is gone, but its shape is why
+  this rule exists: one screen held the token list *and* the permission catalog for
   a card and a table below it, and passed the card three props it forwarded
   straight to the form and read none of — so every settle of the token list, a
   create, a revoke, a window refocus, went through the create form and the
   picker beside it. What stands in the console now is the same rule from the
-  other side: `SessionScreen` subscribes to the session it branches on and
-  every branch below it renders that one result, and `SessionsSidebar`
+  other side: `SessionPane` subscribes to the session it branches on and
+  every branch below it renders that one result, and `SessionsSidebarBody`
   subscribes to the list because it draws the rows. Two siblings genuinely
   sharing one result passes; a query a screen holds for one sibling does not,
-  and `pnpm check:structure` fails it. No check sees a prop a component only
-  forwards: that is `/frontend-audit`'s `R2`.
+  and `pnpm check:structure` fails it. A prop a component only forwards is the
+  same mistake, and a reviewer's to find (`/frontend-audit`'s `R2`).
 
 - **A live input value is never a prop of a component that renders a list.**
   What a reader is typing is the field's state until it settles. Hand the list

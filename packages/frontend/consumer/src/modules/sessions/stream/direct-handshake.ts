@@ -40,8 +40,13 @@ export function sdpFingerprints(sdp: string): string {
     if (fields.length !== 2) continue;
     seen.add(`${fields[0]?.toLowerCase()} ${fields[1]?.toUpperCase()}`);
   }
-  // Code-unit order, as Go's sort.Strings: no locale may reorder it.
-  return [...seen].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join(',');
+  return [...seen].sort(byCodeUnit).join(',');
+}
+
+/** Code-unit order, as Go's sort.Strings: no locale may reorder it. */
+function byCodeUnit(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
 }
 
 /** The bytes the host signs. */

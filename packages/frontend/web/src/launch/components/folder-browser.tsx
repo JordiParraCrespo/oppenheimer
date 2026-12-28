@@ -16,12 +16,57 @@ import {
   RotateCw,
 } from '@oppenheimer/design-system-web/icons';
 import { folderInput, leafOf, shortenPath } from '@oppenheimer/shared/sessions';
-import { useState } from 'react';
+import type { TFunction } from 'i18next';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compactAge } from '../../i18n';
-import { folderView } from '../lib/folder-browse';
-import type { FolderListing, FolderSearchResult } from '../lib/folder-listing';
+import { type FolderView, folderView } from '../lib/folder-browse';
+import type { FolderEntry, FolderListing, FolderSearchResult } from '../lib/folder-listing';
 import { FolderRow } from './folder-row';
+
+/** Why the folder listed has no rows. */
+function emptyTextOf(t: TFunction, view: FolderView, host: string): string {
+  if (view.empty === 'missing') {
+    return t('common.launch.folder.emptyMissing', { dir: view.dir, host });
+  }
+  if (view.empty === 'filtered') {
+    return t('common.launch.folder.emptyFiltered', { dir: view.dir, fragment: view.fragment });
+  }
+  return t('common.launch.folder.emptyNone');
+}
+
+/** What opening the folder does, beside Use. */
+function footNoteOf(t: TFunction, target: FolderView['target']): string {
+  if (!target) return t('common.launch.folder.footMissing');
+  if (target.branch) return t('common.launch.folder.footRepository', { branch: target.branch });
+  return t('common.launch.folder.footFolder');
+}
+
+/** The folders of the one listed, or the line that says why there are none. */
+function ListedFolders({
+  failure,
+  empty,
+  rows,
+  onOpen,
+}: {
+  failure?: string;
+  empty: string | null;
+  rows: readonly FolderEntry[];
+  onOpen: (path: string) => void;
+}) {
+  if (failure) return <ChipSelectEmpty role="alert">{failure}</ChipSelectEmpty>;
+  if (empty !== null) return <ChipSelectEmpty>{empty}</ChipSelectEmpty>;
+  return rows.map((entry) => (
+    <FolderRow
+      key={entry.path}
+      path={entry.path}
+      branch={entry.branch}
+      onOpen={() => onOpen(entry.path)}
+    >
+      {entry.name}
+    </FolderRow>
+  ));
+}
 
 /**
  * The body of the folder chip's popup: a path field, the recent folders at
@@ -86,22 +131,77 @@ export function FolderBrowser({
   const emptyShown =
     view.empty !== null && !(view.empty === 'filtered' && (found.length > 0 || pending || failed));
 
-  const emptyText =
-    view.empty === 'missing'
-      ? t('common.launch.folder.emptyMissing', { dir: view.dir, host: hostName })
-      : view.empty === 'filtered'
-        ? t('common.launch.folder.emptyFiltered', { dir: view.dir, fragment: view.fragment })
-        : t('common.launch.folder.emptyNone');
-  const footNote = !view.target
-    ? t('common.launch.folder.footMissing')
-    : view.target.branch
-      ? t('common.launch.folder.footRepository', { branch: view.target.branch })
-      : t('common.launch.folder.footFolder');
-
   /** Moves to another folder, as against typing towards one. */
   function open(path: string) {
     setHops((count) => count + 1);
     onInputChange(path);
+  }
+
+  /** Opens a folder the host named, in the field's own words (`~/code`). */
+  function openShown(path: string) {
+    open(folderInput(shown(path)));
+  }
+
+  // What the search under home says, below the listing.
+  let further: ReactNode = null;
+  if (found.length > 0) {
+    further = (
+      <div
+        className="mt-1 flex flex-col border-t border-border-subtle pt-1"
+        data-slot="folder-search"
+      >
+        <span className="px-2.5 pt-1.5 pb-1 text-micro font-medium text-fg-subtle uppercase">
+          {t('common.launch.folder.searchHeading')}
+        </span>
+        {found.map((entry) => (
+          <FolderRow
+            key={entry.path}
+            path={entry.path}
+            branch={entry.branch}
+            mono
+            onOpen={() => openShown(entry.path)}
+          >
+            {shown(entry.path)}
+          </FolderRow>
+        ))}
+        {search?.truncated ? (
+          <span className="px-2.5 py-1.5 text-micro text-fg-subtle">
+            {t('common.launch.folder.searchTruncated')}
+          </span>
+        ) : null}
+      </div>
+    );
+  } else if (failed) {
+    further = (
+      <div
+        role="alert"
+        className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-fg-muted"
+        data-slot="folder-search"
+      >
+        <CircleAlert className="size-3.5 shrink-0 text-fg-subtle" />
+        <span className="min-w-0 flex-1">{searchFailure}</span>
+        {onRetrySearch ? (
+          <IconButton
+            size="sm"
+            aria-label={t('common.retry')}
+            title={t('common.retry')}
+            onClick={onRetrySearch}
+          >
+            <RotateCw />
+          </IconButton>
+        ) : null}
+      </div>
+    );
+  } else if (pending) {
+    further = (
+      <div
+        className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-fg-subtle"
+        data-slot="folder-search"
+      >
+        <LoaderCircle className="size-3.5 shrink-0 motion-safe:animate-spin" />
+        {t('common.launch.folder.searching')}
+      </div>
+    );
   }
 
   return (
@@ -159,7 +259,7 @@ export function FolderBrowser({
                   type="button"
                   aria-current={index === view.crumbs.length - 1 ? 'location' : undefined}
                   onClick={() => open(folderInput(crumb.dir))}
-                  className="rounded-sm px-1 py-0.5 text-fg-muted outline-none hover:bg-hover-surface focus-visible:bg-hover-surface aria-[current=location]:text-fg"
+                  className="rounded-sm px-1 py-0.5 text-fg-muted hover:bg-hover-surface focus-visible:bg-hover-surface aria-[current=location]:text-fg"
                 >
                   {crumb.name}
                 </button>
@@ -203,81 +303,19 @@ export function FolderBrowser({
             </div>
           ) : null}
 
-          {failure ? (
-            <ChipSelectEmpty role="alert">{failure}</ChipSelectEmpty>
-          ) : emptyShown ? (
-            <ChipSelectEmpty>{emptyText}</ChipSelectEmpty>
-          ) : (
-            view.rows.map((entry) => (
-              <FolderRow
-                key={entry.path}
-                path={entry.path}
-                branch={entry.branch}
-                onOpen={() => open(folderInput(shown(entry.path)))}
-              >
-                {entry.name}
-              </FolderRow>
-            ))
-          )}
+          <ListedFolders
+            failure={failure}
+            empty={emptyShown ? emptyTextOf(t, view, hostName) : null}
+            rows={view.rows}
+            onOpen={openShown}
+          />
 
-          {found.length > 0 ? (
-            <div
-              className="mt-1 flex flex-col border-t border-border-subtle pt-1"
-              data-slot="folder-search"
-            >
-              <span className="px-2.5 pt-1.5 pb-1 text-micro font-medium text-fg-subtle uppercase">
-                {t('common.launch.folder.searchHeading')}
-              </span>
-              {found.map((entry) => (
-                <FolderRow
-                  key={entry.path}
-                  path={entry.path}
-                  branch={entry.branch}
-                  mono
-                  onOpen={() => open(folderInput(shown(entry.path)))}
-                >
-                  {shown(entry.path)}
-                </FolderRow>
-              ))}
-              {search?.truncated ? (
-                <span className="px-2.5 py-1.5 text-micro text-fg-subtle">
-                  {t('common.launch.folder.searchTruncated')}
-                </span>
-              ) : null}
-            </div>
-          ) : failed ? (
-            <div
-              role="alert"
-              className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-fg-muted"
-              data-slot="folder-search"
-            >
-              <CircleAlert className="size-3.5 shrink-0 text-fg-subtle" />
-              <span className="min-w-0 flex-1">{searchFailure}</span>
-              {onRetrySearch ? (
-                <IconButton
-                  size="sm"
-                  aria-label={t('common.retry')}
-                  title={t('common.retry')}
-                  onClick={onRetrySearch}
-                >
-                  <RotateCw />
-                </IconButton>
-              ) : null}
-            </div>
-          ) : pending ? (
-            <div
-              className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-fg-subtle"
-              data-slot="folder-search"
-            >
-              <LoaderCircle className="size-3.5 shrink-0 motion-safe:animate-spin" />
-              {t('common.launch.folder.searching')}
-            </div>
-          ) : null}
+          {further}
         </ChipSelectList>
       </ChipSelectCombobox>
 
       <div className="-mx-1 -mb-1 mt-1 flex items-center gap-2.5 border-t border-border-subtle py-2 pr-2 pl-3">
-        <span className="min-w-0 flex-1 text-xs text-fg-subtle">{footNote}</span>
+        <span className="min-w-0 flex-1 text-xs text-fg-subtle">{footNoteOf(t, view.target)}</span>
         <Button
           variant="secondary"
           size="sm"

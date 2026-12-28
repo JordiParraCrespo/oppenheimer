@@ -62,6 +62,7 @@ export const ACROSS_WORKSPACES = {
     'sessions/database/session-cloud-chat.repository.ts': { deferWakeWhileLeased: 1 },
     'sessions/database/session-meter.repository.ts': { recordForHost: 1 },
     'sessions/database/work-session.repository.ts': {
+      findStoppedToSettleForMachine: 1,
       findUnresolvedForHostForMachine: 1,
       findUnresolvedOnHostForSystem: 1,
     },

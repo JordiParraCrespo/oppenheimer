@@ -67,8 +67,7 @@ new module. Before creating anything, answer these:
   (`lib/console.ts`), not routes. The rail switches the console between its
   lists (sessions, bots, automations, tasks and others), and the sidebar shows
   the list the page belongs to (`useConsoleList()`). Workspaces are personal:
-  there is no roster, invitation or team UI to build, whatever the API serves
-  (`product/design/foundations/auth.md`).
+  there is no roster, invitation or team UI to build, whatever the API serves.
 - **Does the API serve it?** Look for the endpoint in `apps/api/openapi.json`
   and the generated client in `packages/frontend/api-client`. If it isn't
   there, the backend comes first (`/scaffold-module`, then
@@ -231,8 +230,8 @@ Then check the plan against the render rules:
 ## 4. Place each piece
 
 In `apps/web/src/<module>/` a file sits with the view that owns it; "A module in
-the unit layout" in `apps/web/ARCHITECTURE.md` has the tree and an example of
-each.
+the unit layout" in `apps/web/ARCHITECTURE.md` has the tree, "Where a new file
+goes" settles a doubt, and "One screen, file by file" explains the hosts page.
 
 | Piece | Goes in | May fetch or use the router |
 | --- | --- | --- |

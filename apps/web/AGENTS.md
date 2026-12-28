@@ -37,7 +37,8 @@ The standard is [`.agents/rules/interface-design.md`](../../.agents/rules/interf
 ## Where code goes
 
 A module is `src/<module>/`, its files grouped by the view that owns them
-([`ARCHITECTURE.md`](./ARCHITECTURE.md), "A module in the unit layout").
+([`ARCHITECTURE.md`](./ARCHITECTURE.md), "A module in the unit layout"). When
+the list below does not settle it, "Where a new file goes" there does.
 
 - A screen → `src/<module>/screens/`, mounted by a route under 120 lines.
 - A table → its folder in `src/<module>/tables/`, rows and facets beside the entry.
@@ -112,8 +113,8 @@ admits no inline script.
 
 ## Sign-up
 
-Sign-up creates the account and its personal workspace in one go
-(`product/design/foundations/auth.md`). The `/onboarding` screen is only the
+Sign-up creates the account and its personal workspace in one go.
+The `/onboarding` screen is only the
 recovery path for an account that ended up with no workspace. Only
 `/register` passes the social `sign-up` intent.
 
@@ -130,17 +131,17 @@ recovery path for an account that ended up with no workspace. Only
   pairs a machine in a dialog, `hosts/dialogs/add-host.tsx`, from the
   composer's host chip; the one pairing page, `AddHostScreen`, is Settings'
   own at `/settings/hosts/new`. New project, Project settings and the
-  automation editor are dialogs too, not pages
-  (`product/design/console/screens.md`, `product/design/automations/automations.md`). Plan's task,
+  automation editor are dialogs too, not pages.
+  Plan's task,
   milestone and Start session dialogs open from the address (`?task=`, `?start=`)
-  so each is a link someone can send (`product/design/plan/plan-product.md`).
+  so each is a link someone can send.
 - Putting `useWatch` or a query in the page and threading the value down.
   Subscribe at the leaf — `src/projects/dialogs/project/project-editor/project-save-button.tsx`
   for a form value, `src/sessions/session-pane/session-pane.tsx` for a query:
   the route and the screen compose, and the pane that branches on a session's
   state is the one that asks for it. `pnpm check:structure` fails a query whose
-  result goes to one child alone; no check sees a prop that is only forwarded
-  (`/frontend-audit`'s `R2`).
+  result goes to one child alone; a prop that is only forwarded is the
+  reviewer's to find (`/frontend-audit`'s `R2`).
 - A grey slab of a guessed height in `QueryState.Pending`, or a `?? 0` count
   while the read is pending: the page jumps, or says "none", before the data
   lands.

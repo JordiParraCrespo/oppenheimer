@@ -3,8 +3,7 @@
 Does a bot set up a routine on Slack channels from the person's words, and
 does a run a channel's message fires treat that message as data?
 
-Since 2026-11-29 (issue #1146, `product/design/channels/slack-for-bots.md`
-§2a) a bot's routine can run on new messages in channels its own Slack app
+Since 2026-11-29 (issue #1146) a bot's routine can run on new messages in channels its own Slack app
 is in. What a model sees of it is the routine tool's Slack trigger
 (`routines/tools.slack-trigger*` in `apps/api/src/bots-chat/domain/prompts/`)
 and, for each run, production's `routineOpening` over `composeRunPrompt`,

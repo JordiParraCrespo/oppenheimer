@@ -147,7 +147,9 @@ const markdown = new Marked({
 export function fenceKind(token: Tokens.Code): 'diagram' | 'math' | 'code' {
   const name = token.lang?.trim().split(/\s+/)[0]?.toLowerCase();
   if (token.codeBlockStyle === 'indented') return 'code';
-  return name === 'mermaid' ? 'diagram' : name === 'math' ? 'math' : 'code';
+  if (name === 'mermaid') return 'diagram';
+  if (name === 'math') return 'math';
+  return 'code';
 }
 
 /**
@@ -229,15 +231,21 @@ export function safeHref(href: string, base: string | undefined): string | null 
 
 /** What a run of tokens reads as, without its marks. */
 function plainText(tokens: Token[] | undefined): string {
-  return (tokens ?? [])
-    .map((token) =>
-      'tokens' in token && Array.isArray(token.tokens)
-        ? plainText(token.tokens)
-        : 'text' in token && typeof token.text === 'string'
-          ? decodeEntities(token.text)
-          : '',
-    )
-    .join('');
+  return (tokens ?? []).map(tokenText).join('');
+}
+
+function tokenText(token: Token): string {
+  if ('tokens' in token && Array.isArray(token.tokens)) return plainText(token.tokens);
+  if ('text' in token && typeof token.text === 'string') return decodeEntities(token.text);
+  return '';
+}
+
+/** The cap for a column whose longest cell is `longest` characters, on the Codex app's steps. */
+function capOf(longest: number): string {
+  if (longest <= 40) return 'max-w-40';
+  if (longest <= 100) return 'max-w-53';
+  if (longest <= 160) return 'max-w-80';
+  return 'max-w-120';
 }
 
 /**
@@ -251,13 +259,7 @@ export function columnCaps(table: Tokens.Table): string[] {
       if (longest > 160) break;
       longest = Math.max(longest, plainText(row[column]?.tokens).length);
     }
-    return longest <= 40
-      ? 'max-w-40'
-      : longest <= 100
-        ? 'max-w-53'
-        : longest <= 160
-          ? 'max-w-80'
-          : 'max-w-120';
+    return capOf(longest);
   });
 }
 

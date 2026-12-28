@@ -303,7 +303,7 @@ function RepositorySelect({
                           data-slot="repository-branch-cell"
                           onClick={() => openPane(repo.id)}
                           className={cn(
-                            'flex w-[134px] shrink-0 items-center justify-between gap-1 border-l border-border-subtle px-2.5 text-[11px] tracking-[-0.004em] text-fg-subtle outline-none transition-colors duration-fast hover:bg-hover-surface hover:text-fg focus-visible:bg-hover-surface focus-visible:text-fg',
+                            'flex w-[134px] shrink-0 items-center justify-between gap-1 border-l border-border-subtle px-2.5 text-[11px] tracking-[-0.004em] text-fg-subtle transition-colors duration-fast hover:bg-hover-surface hover:text-fg focus-visible:bg-hover-surface focus-visible:text-fg focus-visible:-outline-offset-2',
                           )}
                         >
                           <span className="min-w-0 truncate">{scope.branch}</span>

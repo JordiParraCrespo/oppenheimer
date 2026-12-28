@@ -3,6 +3,7 @@ import { Button } from '@oppenheimer/design-system-mobile/button';
 import { Select } from '@oppenheimer/design-system-mobile/select';
 import { Text } from '@oppenheimer/design-system-mobile/text';
 import {
+  type BoardCounts,
   type BoardFilter,
   cardView,
   sessionLineOf,
@@ -197,29 +198,11 @@ export function PlanBoard() {
           {resolveError(listsShort).message}
         </Text>
       ) : null}
-      {counts ? (
-        <Text variant="caption" className="px-5 pt-2">
-          {[
-            `${counts.open} ${t('tasks.board.stats.open')}`,
-            `${counts.doing} ${t('tasks.board.stats.doing')}`,
-            `${counts.done} ${t('tasks.board.stats.done')}`,
-          ].join(' · ')}
-          {counts.overdue > 0 ? (
-            <Text variant="caption" tone="destructive">
-              {` · ${counts.overdue} ${t('tasks.board.stats.overdue')}`}
-            </Text>
-          ) : null}
-        </Text>
-      ) : countsRead.isError ? (
-        <View className="flex-row items-center gap-3 px-5 pt-2">
-          <Text variant="caption" tone="destructive" className="flex-1">
-            {t('tasks.board.countsFailed')}
-          </Text>
-          <Button variant="outline" size="sm" onPress={() => countsRead.refetch()}>
-            <Text>{t('common.retry')}</Text>
-          </Button>
-        </View>
-      ) : null}
+      <TaskCounts
+        counts={counts}
+        failed={countsRead.isError}
+        onRetry={() => countsRead.refetch()}
+      />
       {sessionsState === 'failed' ? (
         <View className="flex-row items-center gap-3 px-5 pt-2">
           <Text variant="caption" tone="destructive" className="flex-1">
@@ -246,31 +229,85 @@ export function PlanBoard() {
                   first={column.tasks.length === 0}
                 />
               ) : null}
-              {column.moreError ? (
-                <View className="flex-row items-center gap-3 border-t border-border-subtle px-4 py-3">
-                  <Text variant="caption" tone="destructive" className="flex-1">
-                    {t('tasks.board.moreFailed')}
-                  </Text>
-                  <Button variant="outline" size="sm" onPress={column.showMore}>
-                    <Text>{t('common.retry')}</Text>
-                  </Button>
-                </View>
-              ) : column.hasMore ? (
-                <Pressable
-                  onPress={column.showMore}
-                  disabled={column.loadingMore}
-                  accessibilityRole="button"
-                  className="border-t border-border-subtle px-4 py-3"
-                >
-                  <Text variant="caption" tone="accent">
-                    {column.loadingMore ? t('tasks.board.loadingMore') : t('tasks.board.loadMore')}
-                  </Text>
-                </Pressable>
-              ) : null}
+              <ColumnFoot column={column} />
             </ListGroup>
           );
         })}
       </View>
     </View>
+  );
+}
+
+/** The counts under the title: nothing until they answer, and a failed read with Try again. */
+function TaskCounts({
+  counts,
+  failed,
+  onRetry,
+}: {
+  counts: BoardCounts | undefined;
+  failed: boolean;
+  onRetry: () => void;
+}) {
+  const { t } = useTranslation();
+  if (counts) {
+    return (
+      <Text variant="caption" className="px-5 pt-2">
+        {[
+          `${counts.open} ${t('tasks.board.stats.open')}`,
+          `${counts.doing} ${t('tasks.board.stats.doing')}`,
+          `${counts.done} ${t('tasks.board.stats.done')}`,
+        ].join(' · ')}
+        {counts.overdue > 0 ? (
+          <Text variant="caption" tone="destructive">
+            {` · ${counts.overdue} ${t('tasks.board.stats.overdue')}`}
+          </Text>
+        ) : null}
+      </Text>
+    );
+  }
+  if (!failed) return null;
+  return (
+    <View className="flex-row items-center gap-3 px-5 pt-2">
+      <Text variant="caption" tone="destructive" className="flex-1">
+        {t('tasks.board.countsFailed')}
+      </Text>
+      <Button variant="outline" size="sm" onPress={onRetry}>
+        <Text>{t('common.retry')}</Text>
+      </Button>
+    </View>
+  );
+}
+
+/** A column's foot: Show more while it has another page, or that the page failed. */
+function ColumnFoot({
+  column,
+}: {
+  column: NonNullable<ReturnType<typeof useBoardColumn>['column']>;
+}) {
+  const { t } = useTranslation();
+  if (column.moreError) {
+    return (
+      <View className="flex-row items-center gap-3 border-t border-border-subtle px-4 py-3">
+        <Text variant="caption" tone="destructive" className="flex-1">
+          {t('tasks.board.moreFailed')}
+        </Text>
+        <Button variant="outline" size="sm" onPress={column.showMore}>
+          <Text>{t('common.retry')}</Text>
+        </Button>
+      </View>
+    );
+  }
+  if (!column.hasMore) return null;
+  return (
+    <Pressable
+      onPress={column.showMore}
+      disabled={column.loadingMore}
+      accessibilityRole="button"
+      className="border-t border-border-subtle px-4 py-3"
+    >
+      <Text variant="caption" tone="accent">
+        {column.loadingMore ? t('tasks.board.loadingMore') : t('tasks.board.loadMore')}
+      </Text>
+    </Pressable>
   );
 }

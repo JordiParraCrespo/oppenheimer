@@ -20,7 +20,7 @@ import { listOf, staleSentences } from './stale-sentences.mjs';
 
 /** The rarer a word, the more it counts, so each change stands in a repository that speaks of something else. */
 const ELSEWHERE = {
-  'product/design/weather.md': Array.from(
+  'apps/docs/docs/weather.md': Array.from(
     { length: 2000 },
     (_, i) => `Cloud ${i} drifts over hill ${i % 40} while the rain waits.`,
   ).join('\n\n'),

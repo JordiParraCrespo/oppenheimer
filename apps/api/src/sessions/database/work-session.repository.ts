@@ -282,6 +282,18 @@ export class WorkSessionRepository
     return outcome;
   }
 
+  whileStopOwed(
+    session: WorkSessionEntity,
+    since: Date,
+    send: () => Promise<boolean>,
+  ): Promise<boolean> {
+    return this.outbox.transaction(async (manager) => {
+      const locked = await this.lock(manager, session.id);
+      const owed = locked ? this.mapper.foldOf(locked).stopOwedSince : null;
+      return owed?.getTime() === since.getTime() ? send() : false;
+    });
+  }
+
   async appendConversationName(
     session: WorkSessionEntity,
     event: NewSessionEvent,
@@ -644,6 +656,28 @@ export class WorkSessionRepository
     });
   }
 
+  async findStoppedToSettleForMachine(
+    hostId: string,
+    heldSessionIds: readonly string[],
+  ): Promise<WorkSessionEntity[]> {
+    const records = await this.unscopedQuery(
+      'a heartbeat settles what its host runs against what reads stopped; the host proved who it is with a signature and there is no person on the frame',
+    )
+      .where('session.hostId = :hostId', { hostId })
+      // The states spelled as the hello's read spells them, so it is the same index.
+      .andWhere('session.state IN (:...states)', { states: ['starting', 'open', 'failed'] })
+      .andWhere(
+        `(session.stopOwedSince IS NOT NULL OR
+          (session.state = 'open' AND session.stoppedAt IS NOT NULL AND session.id = ANY(:held)))`,
+        { held: [...heldSessionIds] },
+      )
+      .orderBy('session.createdAt', 'ASC')
+      .getMany();
+    if (records.length === 0) return [];
+    const checkouts = await this.checkouts.findForSessions(records.map((record) => record.id));
+    return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
+  }
+
   findRunningOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]> {
     return this.inBatches(
       this.running(
@@ -897,7 +931,7 @@ export class WorkSessionRepository
                 "watchedPulls" = $26::jsonb, "sharedFiles" = $27::jsonb,
                 "launchTeleport" = $28, "hidden" = $29, "reportAt" = $30,
                 "lastActivityAt" = $31, "lastActivitySeq" = $32,
-                "launchRemoteProject" = $33,
+                "launchRemoteProject" = $33, "stopOwedSince" = $34,
                 "updatedAt" = now()
           WHERE "id" = $1`,
         [
@@ -934,6 +968,7 @@ export class WorkSessionRepository
           record.lastActivityAt,
           record.lastActivitySeq,
           record.launchRemoteProject,
+          record.stopOwedSince,
         ],
       );
       await this.turns.writeChanged(manager, session);

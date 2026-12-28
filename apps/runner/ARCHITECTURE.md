@@ -35,8 +35,7 @@ internal/
   arch/                       import-boundary, module, exception-list and error-catalog tests
 ```
 
-The product contexts are designed in `product/design/runner/runner.md` §3
-and `product/design/runner/runner-install-and-update.md`. Six of them exist:
+Six product contexts exist:
 
 | Context | What it owns |
 | ------- | ------------ |
@@ -44,9 +43,9 @@ and `product/design/runner/runner-install-and-update.md`. Six of them exist:
 | `pairing` | the registration token, the Ed25519 host key, `config.json`, the boot JWT every dial is signed with |
 | `service` | the launchd agent and the systemd user unit, rendered and controlled |
 | `updates` | the policy: channel, safe window, staging, health gate, rollback — on `packages/go/selfupdate`, which holds the mechanics |
-| `whatsapp` | the host's one WhatsApp linked device, on whatsmeow (`adapters/whatsmeow`, the only package that may import it, and with three agents' folders the only one that may import the SQLite driver): pairing by QR, the reconnects, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends inside the host's own budget (`product/design/channels/whatsapp.md`) |
-| `telegram` | the host's one Telegram bot on the Bot API (`adapters/botapi`, four HTTPS calls on `net/http`, no library): its token checked and kept in the state directory, `getUpdates` long-polled with backoff, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends paced to Telegram's own limits (`product/design/channels/telegram.md`) |
-| `sessions` | the lifecycle: the work folder (bare stores, session folders and their markers, `product/design/sessions/session-places.md` §2), worktree or folder sessions, the tmux session and its windows, the screen classifier, adoption after a restart, close |
+| `whatsapp` | the host's one WhatsApp linked device, on whatsmeow (`adapters/whatsmeow`, the only package that may import it, and with three agents' folders the only one that may import the SQLite driver): pairing by QR, the reconnects, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends inside the host's own budget |
+| `telegram` | the host's one Telegram bot on the Bot API (`adapters/botapi`, four HTTPS calls on `net/http`, no library): its token checked and kept in the state directory, `getUpdates` long-polled with backoff, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends paced to Telegram's own limits |
+| `sessions` | the lifecycle: the work folder (bare stores, session folders and their markers), worktree or folder sessions, the tmux session and its windows, the screen classifier, adoption after a restart, close |
 
 ## Sessions: who changes one, and how it is kept
 
@@ -285,7 +284,7 @@ the log names the part that did not make it.
 ## Accounts: what is the machine's and what is an account's
 
 One runner serves every Oppenheimer account paired on its machine, each as a
-host of its own (`product/design/foundations/accounts.md` §7). Each account
+host of its own. Each account
 has an identity, `~/.oppenheimer/identities/<account>/` (its `config.json`
 and 0600 `host.key`), listed in order in `identities.json`, and a link of its
 own. What an identity's link sends and accepts is its account's only: every

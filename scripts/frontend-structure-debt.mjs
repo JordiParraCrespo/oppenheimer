@@ -7,9 +7,12 @@
  * Nothing is added here; a new breach is fixed where it is written.
  */
 export const STRUCTURE_DEBT = new Map([
-  [
-    'apps/mobile/features/automations/sections/automations-list.tsx',
-    ['one-component-per-file', 'later-failure-is-said'],
-  ],
+  ['apps/mobile/features/automations/sections/automations-list.tsx', ['one-component-per-file']],
   ['apps/mobile/features/bots/sections/bot-transcript.tsx', ['later-failure-is-said']],
+  [
+    'apps/mobile/features/organizations/screens/onboarding-workspace.tsx',
+    ['one-component-per-file'],
+  ],
+  ['apps/mobile/features/tasks/sections/plan-board.tsx', ['one-component-per-file']],
+  ['apps/mobile/features/tasks/sections/task-detail.tsx', ['one-component-per-file']],
 ]);

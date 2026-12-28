@@ -2,7 +2,7 @@ import { useLatest, useOncePer } from '@oppenheimer/frontend-core/react';
 import { VOICE_MAX_SECONDS, VOICE_SAMPLE_RATE } from '@oppenheimer/shared/schemas/voice';
 import { useRef, useState } from 'react';
 import type { DictationMeter } from '../lib/dictation-meter';
-import { useRecorder } from './use-recorder';
+import { type RecorderState, useRecorder } from './use-recorder';
 
 /**
  * What a screen hands a field so it can take dictation: whether anyone can
@@ -42,6 +42,12 @@ export interface Dictation {
   cancel: () => void;
 }
 
+function phaseOf(transcribing: boolean, recorder: RecorderState): DictationPhase | null {
+  if (transcribing) return 'transcribing';
+  if (recorder === 'idle') return null;
+  return recorder;
+}
+
 /**
  * One field's dictation: the recorder, the trip to `voice.transcribe` when it
  * stops, and the text handed to `onText` for the field to add to what it holds.
@@ -78,7 +84,7 @@ export function useDictation({
   return {
     available: voice.available,
     recording: recorder.state === 'recording',
-    phase: transcribing ? 'transcribing' : recorder.state === 'idle' ? null : recorder.state,
+    phase: phaseOf(transcribing, recorder.state),
     problem: recorder.failure ?? (failed ? 'failed' : null),
     meter: recorder.meter,
     toggle: () => {

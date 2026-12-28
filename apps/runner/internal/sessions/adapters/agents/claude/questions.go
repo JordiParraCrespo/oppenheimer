@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"sync"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
@@ -13,6 +14,9 @@ import (
 
 // askUserQuestion is the tool Claude Code asks a person a question with.
 const askUserQuestion = "AskUserQuestion"
+
+// bashTool is the tool Claude Code runs a shell command with.
+const bashTool = "Bash"
 
 // questionsOpenMax bounds the calls a watch keeps open at once: the agent
 // waits on one, so more than a few is a transcript of calls whose results
@@ -22,13 +26,24 @@ const questionsOpenMax = 8
 // questionsReadMax bounds one read, so a long history is read in parts.
 const questionsReadMax = 4 << 20
 
+// commandsOpenMax is the same bound for shell commands, which an agent may ask
+// for many of at once.
+const commandsOpenMax = 64
+
+// openCommand is a Bash call with no result yet.
+type openCommand struct {
+	id      string
+	command string
+}
+
 // questionWatch is one conversation's read position and the AskUserQuestion
-// calls it has seen with no result yet, oldest first.
+// and Bash calls it has seen with no result yet, oldest first.
 type questionWatch struct {
 	path    string
 	offset  int64
 	partial []byte
 	open    []domain.Decision
+	running []openCommand
 }
 
 // questions is each conversation's watch, asked from the poll loop.
@@ -42,19 +57,36 @@ func (c Conversations) OpenQuestion(conversation string) (domain.Decision, bool)
 	return c.questions.open(conversation, c.path(conversation))
 }
 
-// open is the latest AskUserQuestion call in the conversation, whose file is
-// at path, whose result is not in the transcript yet. Each call reads only
-// what the CLI appended since the last one, so asking on every poll costs a
-// stat once the history has been read.
-func (q *questions) open(conversation, path string) (domain.Decision, bool) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+// OpenCommands implements chat.CommandReader.
+func (c Conversations) OpenCommands(conversation string) []string {
+	c.questions.mu.Lock()
+	defer c.questions.mu.Unlock()
+	var commands []string
+	for _, open := range c.questions.watch(conversation, c.path(conversation)).running {
+		commands = append(commands, open.command)
+	}
+	return commands
+}
+
+// watch is the conversation's, caught up with its file at path; q.mu is held.
+// Each call reads only what the CLI appended since the last one, so asking on
+// every poll costs a stat once the history has been read.
+func (q *questions) watch(conversation, path string) *questionWatch {
 	watch := q.watches[conversation]
 	if watch == nil {
 		watch = &questionWatch{}
 		q.watches[conversation] = watch
 	}
 	watch.read(path)
+	return watch
+}
+
+// open is the latest AskUserQuestion call in the conversation, whose file is
+// at path, whose result is not in the transcript yet.
+func (q *questions) open(conversation, path string) (domain.Decision, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	watch := q.watch(conversation, path)
 	if len(watch.open) == 0 {
 		return domain.Decision{}, false
 	}
@@ -107,8 +139,8 @@ func (w *questionWatch) read(path string) {
 	}
 }
 
-// line opens a question for an AskUserQuestion call and closes the one a
-// tool result answers.
+// line opens a question for an AskUserQuestion call and a command for a Bash
+// one, and closes the one a tool result answers.
 func (w *questionWatch) line(line []byte) {
 	if !bytes.Contains(line, []byte(`"tool_`)) {
 		return
@@ -131,6 +163,18 @@ func (w *questionWatch) line(line []byte) {
 					w.open = w.open[1:]
 				}
 			}
+		case block.Type == "tool_use" && block.Name == bashTool && in.Type == "assistant":
+			var input struct {
+				Command string `json:"command"`
+			}
+			if json.Unmarshal(block.Input, &input) != nil || input.Command == "" {
+				continue
+			}
+			w.close(block.ID)
+			w.running = append(w.running, openCommand{id: block.ID, command: input.Command})
+			if len(w.running) > commandsOpenMax {
+				w.running = w.running[1:]
+			}
 		case block.Type == "tool_result" && block.ToolUseID != "":
 			w.close(block.ToolUseID)
 		}
@@ -138,6 +182,7 @@ func (w *questionWatch) line(line []byte) {
 }
 
 func (w *questionWatch) close(id string) {
+	w.running = slices.DeleteFunc(w.running, func(open openCommand) bool { return open.id == id })
 	for i, decision := range w.open {
 		if decision.ID == id {
 			w.open = append(w.open[:i], w.open[i+1:]...)

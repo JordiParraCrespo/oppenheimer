@@ -1,7 +1,7 @@
 # @oppenheimer/backend-agents
 
 The engines a bot's turn runs on. A bot is a chat agent whose loop runs in a
-BullMQ worker inside the API (`product/design/bots/bots.md` §2); this
+BullMQ worker inside the API; this
 package is the only code that imports the two agent SDKs, and it hides both
 behind one port.
 
@@ -141,7 +141,7 @@ reverting the change needs no migration.
   retry fixes, from a fault worth reporting.
 - `maxSteps` caps model round trips when given: Claude Code's `maxTurns`,
   the Agents SDK's `maxTurns`; reaching it ends with `max_steps`. Absent,
-  a turn has no limit (`product/design/bots/bots.md` §2, 2026-11-09).
+  a turn has no limit.
 - **Every turn on an SDK engine compacts mid-turn** (the own loop does not
   compact yet) past `compactionThreshold(contextWindow)`,
   70% of `contextWindow` (200,000 when unknown, `BOT_FALLBACK_WINDOW`), never

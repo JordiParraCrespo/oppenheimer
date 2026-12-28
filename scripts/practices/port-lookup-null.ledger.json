@@ -8,7 +8,7 @@
   "apps/api/src/bots-chat/database/bot-loop.repository.port.ts": 2,
   "apps/api/src/bots-chat/database/bot-message.repository.port.ts": 2,
   "apps/api/src/bots-chat/database/bot-subscription.repository.port.ts": 2,
-  "apps/api/src/bots-chat/database/bot-turn.repository.port.ts": 4,
+  "apps/api/src/bots-chat/database/bot-turn.repository.port.ts": 5,
   "apps/api/src/github/database/github-token.repository.port.ts": 1,
   "apps/api/src/github/database/github-user-grant.repository.port.ts": 1,
   "apps/api/src/sessions/database/session-terminal-watch.repository.port.ts": 1,

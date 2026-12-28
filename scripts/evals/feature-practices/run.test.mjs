@@ -196,7 +196,7 @@ test('the specs of the modules a change touches run, once each', () => {
 
 test('a step of the pipeline runs where the change touches what it reads, and only there', () => {
   const calledFor = (file) => stepsFor([file], plan).map((step) => step.name);
-  assert.deepEqual(calledFor('product/design/README.md'), []);
+  assert.deepEqual(calledFor('product/README.md'), []);
   assert.deepEqual(calledFor('packages/translations/en/plan.json'), [
     'Translations assembled',
     'Translation plural forms',

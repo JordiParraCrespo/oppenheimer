@@ -5,7 +5,7 @@
     },
     "Product notes": {
       "check": ["scripts/check-product-sync.mjs"],
-      "in part": "a `product/brief.html` that changed and still does not say what the note says, and a decision that is written in `product/research/` alone"
+      "in part": "a `product/brief.html` that changed and still does not say what was decided, and a decision that is written in `product/research/` alone"
     },
     "Monorepo map": {
       "check": [
@@ -1939,6 +1939,23 @@
       ],
       "in part": "a table in one file that is handed its rows, a private part of a unit that reads through a hook of the unit or of the module, a dialog that was there whose mutation moves up to what opens it, and a form or a component that mounts a part of the platform kit which reads by itself"
     },
+    "Where a new file goes": {
+      "check": [
+        "package.json#check:structure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#modules-are-islands",
+        "packages/tsconfig/depcruise/frontend-app.cjs#routes-mount-units",
+        "packages/tsconfig/depcruise/frontend-app.cjs#module-components-stay-pure"
+      ],
+      "review": [
+        "each-piece-is-in-its-layer",
+        "kit-piece-has-two-features",
+        "file-is-in-its-records-feature"
+      ],
+      "in part": "a table that a screen mounts whole and that stays in the screen’s folder"
+    },
+    "One screen, file by file": {
+      "background": true
+    },
     "A route file composes": {
       "check": [
         "packages/tsconfig/depcruise/frontend-app.cjs#routes-mount-units",
@@ -1983,6 +2000,22 @@
         "no-text-outside-the-catalogs"
       ],
       "in part": "a text of one word in a constant or a `return`"
+    },
+    "Which check holds each rule": {
+      "check": [
+        "package.json#check:structure",
+        "apps/web/package.json#arch",
+        "scripts/check-practices.mjs",
+        "package.json#check:unused",
+        "package.json#check:compiler",
+        "biome.json#noRestrictedImports"
+      ],
+      "review": [
+        "each-piece-is-in-its-layer",
+        "file-is-in-its-records-feature",
+        "read-and-state-sit-where-they-are-drawn"
+      ],
+      "in part": "a row of the first table whose check no longer refuses what the row says"
     },
     "What the checkers enforce": {
       "check": [

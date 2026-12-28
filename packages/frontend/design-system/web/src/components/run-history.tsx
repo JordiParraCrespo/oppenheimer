@@ -57,6 +57,36 @@ function RunHistory({
   const max = Math.max(1, ...days.map((d) => d.ok));
   const ok = days.reduce((n, d) => n + d.ok, 0);
   const failed = days.reduce((n, d) => n + d.failed, 0);
+
+  let aside: React.ReactNode = null;
+  if (link) {
+    aside = (
+      <button
+        type="button"
+        onClick={link.onClick}
+        className="inline-flex items-center gap-1 text-[13px] text-fg-muted transition-colors duration-fast hover:text-fg"
+      >
+        {link.label}
+        <ChevronRightIcon className="size-3.5" aria-hidden />
+      </button>
+    );
+  } else if (legend) {
+    aside = (
+      <>
+        <span className="inline-flex items-center gap-1.5 text-[13px] text-fg-muted">
+          <span aria-hidden className="size-1.5 rounded-pill bg-success" />
+          <span className="figures text-[12.5px] text-fg">{ok}</span>
+          {succeededLabel}
+        </span>
+        <span className="ml-3 inline-flex items-center gap-1.5 text-[13px] text-fg-muted">
+          <span aria-hidden className="size-1.5 rounded-pill bg-danger" />
+          <span className="figures text-[12.5px] text-fg">{failed}</span>
+          {failedLabel}
+        </span>
+      </>
+    );
+  }
+
   return (
     <div
       data-slot="run-history"
@@ -67,29 +97,7 @@ function RunHistory({
         <span className="font-semibold text-fg">{title}</span>
         <span className="text-fg-muted">{range}</span>
         <span className="flex-1" />
-        {link ? (
-          <button
-            type="button"
-            onClick={link.onClick}
-            className="inline-flex items-center gap-1 text-[13px] text-fg-muted transition-colors duration-fast hover:text-fg"
-          >
-            {link.label}
-            <ChevronRightIcon className="size-3.5" aria-hidden />
-          </button>
-        ) : legend ? (
-          <>
-            <span className="inline-flex items-center gap-1.5 text-[13px] text-fg-muted">
-              <span aria-hidden className="size-1.5 rounded-pill bg-success" />
-              <span className="figures text-[12.5px] text-fg">{ok}</span>
-              {succeededLabel}
-            </span>
-            <span className="ml-3 inline-flex items-center gap-1.5 text-[13px] text-fg-muted">
-              <span aria-hidden className="size-1.5 rounded-pill bg-danger" />
-              <span className="figures text-[12.5px] text-fg">{failed}</span>
-              {failedLabel}
-            </span>
-          </>
-        ) : null}
+        {aside}
       </div>
       {/* As wide as its columns at their widest, so the axis's last day sits under the
           last bar, and never so narrow that the axis's two days run into each other. */}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { takesTask, toAgentOptions } from '../lib/agent-options';
+import { takesTask, toAgentOptions } from '../dialogs/start-session/lib/agent-options';
 
 /**
  * Start session's whole point is the task: an agent that takes none at launch

@@ -121,8 +121,7 @@
       "apps/docs/docs/guide/**/*.md",
       "apps/api/src/**/prompts/**/*.md",
       ".changeset/!(README).md",
-      "product/design/**/*.md",
-      "product/decisions.md"
+      "product/{decisions,roadmap}.md"
     ],
     "ask": "Take each field, state, route, limit and name this change adds, alters or removes, and the words of its neighbours. Search for them in `apps/docs`, `product/`, `apps/mcp`, `apps/cli`, the bot tools, the routes' descriptions, `packages/translations`, `.agents`, the package's own `README.md`, `AGENTS.md` and `ARCHITECTURE.md`, the e2e specs, the evals and the seeds. Is each sentence that lists or describes them true after the change, the new one in it, with no use left of what is gone? Is each comment, note, text and changeset that the change wrote true of its code, the cases that fail included?"
   },
@@ -135,11 +134,10 @@
       "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
       "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
       "packages/go/**/!(*_test).go",
-      "product/design/**/*.md",
-      "product/decisions.md",
+      "product/{decisions,roadmap}.md",
       ".changeset/!(README).md"
     ],
-    "ask": "Find the text that describes what this change alters: a note in `product/`, or the `README.md`, `ARCHITECTURE.md` or `AGENTS.md` beside the code. Does it say what a person now sees and can do? Where the change replaces something decided before, does `product/decisions.md` have a dated line that says what and why, in the log that decision belongs to, with every line before it left as it was? Does the changeset say what a person will notice: a new limit, a changed default, what it does not do yet?"
+    "ask": "Find the text that describes what this change alters: the `README.md`, `ARCHITECTURE.md` or `AGENTS.md` beside the code, the guide, or `product/roadmap.md`. Does it say what a person now sees and can do? Where the change replaces something decided before, does `product/decisions.md` have a dated line that says what and why, in the log that decision belongs to, with every line before it left as it was? Does the changeset say what a person will notice: a new limit, a changed default, what it does not do yet?"
   },
   {
     "id": "excuse-is-true",

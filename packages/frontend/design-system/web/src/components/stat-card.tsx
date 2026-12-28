@@ -98,6 +98,14 @@ function StatBar({
   );
 }
 
+type DeltaTone = 'good' | 'bad' | 'flat';
+
+const DELTA_INK: Record<DeltaTone, string> = {
+  good: 'text-success',
+  bad: 'text-danger',
+  flat: 'text-fg-muted',
+};
+
 function StatDelta({
   value,
   tone,
@@ -106,14 +114,14 @@ function StatDelta({
 }: {
   /** "+9%", "−16%". */
   value: React.ReactNode;
-  tone: 'good' | 'bad' | 'flat';
+  tone: DeltaTone;
   className?: string;
   /** What it is against: "from 139". */
   children?: React.ReactNode;
 }) {
   return (
     <span data-slot="stat-delta" className={cn('inline-flex flex-wrap items-baseline gap-1.5 text-xs text-fg-muted', className)}>
-      <span className={cn('figures', tone === 'good' ? 'text-success' : tone === 'bad' ? 'text-danger' : 'text-fg-muted')}>
+      <span className={cn('figures', DELTA_INK[tone])}>
         {value}
       </span>
       {children}

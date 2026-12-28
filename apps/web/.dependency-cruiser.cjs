@@ -11,7 +11,5 @@ module.exports = require('@oppenheimer/tsconfig/depcruise/frontend-app.cjs')({
     '^src/inbox/lib/inbox-visit\\.ts$',
     // Its `planFilterBeforeLoad` is the `beforeLoad` that Plan's three routes share: it redirects.
     '^src/tasks/lib/plan-filter-memory\\.ts$',
-    // Names `HOST_HOME`, a constant that the product exports from its React entry alone.
-    '^src/tasks/lib/start-session\\.ts$',
   ],
 });

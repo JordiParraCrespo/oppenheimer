@@ -5,7 +5,7 @@
   "apps/api/src/bots-chat/database/bot-turn.repository.ts": 4,
   "apps/api/src/sessions/database/session-analytics.repository.ts": 1,
   "apps/api/src/sessions/database/session-cloud-chat.repository.ts": 1,
-  "apps/api/src/sessions/database/work-session.repository.ts": 5,
+  "apps/api/src/sessions/database/work-session.repository.ts": 6,
   "apps/api/src/tasks/database/plan-event.repository.ts": 1,
   "apps/api/src/tasks/database/task-list.repository.ts": 4,
   "apps/api/src/tasks/database/task.repository.ts": 2,

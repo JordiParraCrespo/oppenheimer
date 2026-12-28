@@ -2,7 +2,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
  * `bot_host_conversation`: the Claude Code conversation a chat continues on
- * a host (`product/design/bots/bot-homes.md`, slice 1). A bot that runs on
+ * a host. A bot that runs on
  * its home host keeps its chat's history in Claude Code's own conversation
  * there, so each turn resumes it by id (`--resume`, never "the latest").
  *

@@ -293,7 +293,9 @@ screen holds for one child, a form or a component that calls a hook which
 reads, two components in one app file, a component that never says its Suspense
 read failed later, TanStack's own
 `useQuery` in a package's React layer (the core's shares entities), a
-`refetchInterval` anywhere but the product package's `live-poll.ts`, and that
+`refetchInterval` anywhere but the product package's `live-poll.ts`, a ternary
+inside another, a call to an effect in the console or the packages below it (the
+design system and the phone app are exempt), and that
 every package here carries a `README.md`, an `AGENTS.md` linking a rule file,
 and — for the tier and the kits — an `ARCHITECTURE.md`.
 

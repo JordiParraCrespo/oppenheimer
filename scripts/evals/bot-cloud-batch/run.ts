@@ -6,7 +6,7 @@
 // followed put them on one card. Since #1352 one tool starts every session,
 // `sessions_start`, in the cloud by default, and several cloud sessions are
 // one call with `sessions`, one card, started side by side
-// (`product/design/bots/bots.md`, `sessions_start`).
+// (`sessions_start`).
 //
 // Each case in `cases.json` is one message from the person. The runner builds
 // the bot's real system prompt and serves the production tools over an

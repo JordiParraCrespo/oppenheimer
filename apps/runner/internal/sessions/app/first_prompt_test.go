@@ -41,6 +41,8 @@ func (t *typedTranscripts) OpenQuestion(domain.Agent, string) (domain.Decision, 
 	return domain.Decision{}, false
 }
 
+func (t *typedTranscripts) OpenCommands(domain.Agent, string) []string { return nil }
+
 func (t *typedTranscripts) Teleported(domain.Agent, string, time.Time) string { return "" }
 
 func (t *typedTranscripts) ServedConversation(context.Context, domain.Session) string { return "" }

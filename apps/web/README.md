@@ -1,12 +1,9 @@
 # @oppenheimer/web
 
-The console: sign-up and sign-in, the first-run flow, and then a rail that
-switches between its lists (Inbox, Employees, Sessions, Automations, Plan,
-Analytics), each with its sidebar beside the page that is open. A session's
-page is its terminal, or its chat. Settings is its own chrome beside the
-console, a page for each thing it holds (hosts, agents, repositories, mail and
-others). The account menu at the foot of the sidebar holds the device's
-accounts, appearance, language, Settings and log out.
+The console: sign-up and sign-in, the first-run flow, and then a rail, a
+sidebar and a pane. The rail leads to the Inbox, bots, sessions, automations,
+Plan and analytics; Settings is its own chrome beside them, one route per
+page.
 
 ## Stack
 
@@ -61,13 +58,15 @@ public/
   `useZodResolver`, `dateFormatter` — are in
   `@oppenheimer/frontend-web` (`packages/frontend/web`).
 - Primitives are in `@oppenheimer/design-system-web`.
-- Domain logic is in `@oppenheimer/frontend-core` (sign-in, the device's
-  accounts, users, their settings, feature flags and others) and
-  `@oppenheimer/frontend-consumer` (sessions, hosts, projects, tasks, bots and
-  others).
+- Domain logic is in `@oppenheimer/frontend-core` (session, users, user settings,
+  capabilities, analytics) and `@oppenheimer/frontend-consumer` (the
+  product, one directory per module in its `src/modules/`, and the account
+  chrome: organizations, profile, and the permission catalog OAuth consent
+  reads).
 
 ## More
 
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — the layers, a module's
-  layout, the route contract, the render rules, what the checkers enforce.
+  layout, where a new file goes, one screen file by file, the route contract,
+  the render rules, and which check holds each rule.
 - [`AGENTS.md`](./AGENTS.md) — the short version for agents.
