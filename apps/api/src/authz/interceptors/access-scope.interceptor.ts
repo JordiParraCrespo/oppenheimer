@@ -1,14 +1,14 @@
 import type { NestInterceptor } from '@nestjs/common';
 import { type CallHandler, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
-import { ROLES } from '@oppenheimer/shared';
+import { PLATFORM_ADMIN_ROLES } from '@oppenheimer/shared';
 import type { Observable } from 'rxjs';
 import { tenantOrganizationIdOf } from '../../auth/domain/request-tenant.types';
 import { AbilityFactory } from '../../roles/application/ability.factory';
 import { ACCESS_SCOPE_KEY } from '../decorators/current-access-scope.decorator';
 
 /** Instance-level roles that short-circuit scoping. */
-const PLATFORM_ROLES: readonly string[] = [ROLES.SUPERADMIN, ROLES.ADMIN];
+const UNSCOPED_ROLES: readonly string[] = PLATFORM_ADMIN_ROLES;
 
 /**
  * Resolves the caller's {@link AccessScope} and attaches it to the request.
@@ -47,7 +47,7 @@ export class AccessScopeInterceptor implements NestInterceptor {
       request[ACCESS_SCOPE_KEY] = await this.scopeResolver.resolve({
         userId: user.id,
         organizationId,
-        isPlatformAdmin: PLATFORM_ROLES.includes(user.role ?? ''),
+        isPlatformAdmin: UNSCOPED_ROLES.includes(user.role ?? ''),
         hasFullAccess: ability.can('manage', 'all'),
         roleIds,
       });

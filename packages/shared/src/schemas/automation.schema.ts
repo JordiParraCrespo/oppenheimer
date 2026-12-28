@@ -18,7 +18,7 @@ import {
 } from '../automations/catalog.js';
 import { CRON_EXPRESSION_MAX, cronProblem } from '../automations/cron.js';
 import { isValidTimeZone } from '../automations/schedule.js';
-import { Duration } from '../time/index.js';
+import { calendarDaysBetween, Duration } from '../time/index.js';
 import { CLOUD_AGENT_IDS } from './cloud-agent.schema.js';
 import { paginationSchema } from './pagination.schema.js';
 import {
@@ -418,9 +418,7 @@ const runDaySchema = z
 
 /** The days from `from` to `to`, both included. */
 function runDaysIn(from: string, to: string): number {
-  return (
-    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
-  );
+  return calendarDaysBetween(from, to) + 1;
 }
 
 /**

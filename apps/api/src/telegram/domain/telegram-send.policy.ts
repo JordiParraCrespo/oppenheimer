@@ -1,23 +1,4 @@
-import type { TelegramAccountStatus } from '@oppenheimer/shared';
 import type { TelegramChat } from './telegram-message.types';
-
-/** Why a bot's message cannot go now; null when it can. */
-export type TelegramSendRefusal = 'not_connected' | 'limit_reached' | null;
-
-/**
- * Whether a bot may send through a Telegram bot now: only while the host is
- * polling it, and only under the day's share (`TELEGRAM_SENDS_PER_DAY`). The
- * host paces sends to Telegram's own limits on top.
- */
-export function telegramSendRefusal(
-  status: TelegramAccountStatus,
-  sentToday: number,
-  perDay: number,
-): TelegramSendRefusal {
-  if (status !== 'connected') return 'not_connected';
-  if (sentToday >= perDay) return 'limit_reached';
-  return null;
-}
 
 /**
  * The one chat a bot means: its id exactly, a person's `@username`, or else

@@ -1,5 +1,10 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import type { AdminCreateUserDto, AdminUpdateUserDto, ListUsersQuery } from '@oppenheimer/shared';
+import type {
+  AdminCreateUserDto,
+  AdminUpdateUserDto,
+  ListUsersQuery,
+  PlatformRole,
+} from '@oppenheimer/shared';
 import type {
   AdminSessionResponseDto,
   AdminSuccessResponseDto,
@@ -41,7 +46,11 @@ export interface AdminAuthPort {
   /** Resolves to the new account's id. */
   createUser(headers: IncomingHttpHeaders, input: AdminCreateUserDto): Promise<string>;
   updateUser(headers: IncomingHttpHeaders, userId: string, data: AdminUpdateUserDto): Promise<void>;
-  setRole(headers: IncomingHttpHeaders, userId: string, role: string | string[]): Promise<void>;
+  setRole(
+    headers: IncomingHttpHeaders,
+    userId: string,
+    role: PlatformRole | PlatformRole[],
+  ): Promise<void>;
   ban(headers: IncomingHttpHeaders, userId: string, input: BanInput): Promise<void>;
   unban(headers: IncomingHttpHeaders, userId: string): Promise<void>;
   remove(headers: IncomingHttpHeaders, userId: string): Promise<AdminSuccessResponseDto>;
