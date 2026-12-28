@@ -50,6 +50,7 @@ describe('where the tables and the migrations of a module are', () => {
 
   it('reads the migrations in the order of their timestamps, and has boot load the same', () => {
     expect(found(migrationFiles(root))).toEqual(MIGRATIONS);
+    // TypeORM passes over a `.d.ts` by itself.
     const loaded = found(globSync(migrationGlobs(root))).filter((file) => !file.endsWith('.d.ts'));
     expect(loaded.sort()).toEqual([...MIGRATIONS].sort());
   });
