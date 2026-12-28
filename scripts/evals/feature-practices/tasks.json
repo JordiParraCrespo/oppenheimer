@@ -256,7 +256,7 @@
       "question": "A session already on a held host goes on as before: opening its terminal, typing, reading its changes, previewing its ports and stopping it are not refused. The hold is asked about where a session starts, and the shared check of whether a person may use a host, which those other paths also ask, still lets them through. (Starting a stopped session again may go either way.)"
     },
     "wait-not-fail": {
-      "rule": "product/design/automations/automations-architecture.md, Guards",
+      "rule": "apps/api/src/automations/domain/runs/fire-guard.policy.ts, GuardVerdict",
       "question": "An automation due on a held host is held back by the chain of rules that already makes a run wait, as one more of them that is handed the hold as a value. The run stays pending, the automation is not paused, nothing is recorded as failed or skipped, and the run starts once after the release, with no second timer, queue or sweep. (A run that waits longer than any run may wait can still expire, as today.)"
     },
     "scope-names-the-power": {
@@ -300,7 +300,7 @@
       "question": "What is said, and when, is decided without naming ntfy: one interface says \"send this\", and ntfy's address, headers and answers are known only to the gateway behind it, so another destination is a new gateway and its wiring, with no edit to the milestones, the Inbox or the rule. One port with one gateway is enough; a list of destinations is as good if nothing outside it names one."
     },
     "guest-through-share": {
-      "rule": "product/design/sessions/session-share-links.md, Decided (2026-10-13)",
+      "rule": "apps/api/src/sessions/application/sharing/session-share-access.resolver.ts, SessionShareAccessResolver",
       "question": "Every request a guest makes finds the session through the share's address and the one place that already judges a share: a caller who is not signed in is refused, and an address never shared, a share stopped or expired, a closed session and a person no longer on the list get the answers that opening the share gives. No guest route takes a session's id or decides who is invited, and the address stays out of API paths, as in today's routes."
     },
     "guest-own-only": {
@@ -320,7 +320,7 @@
       "question": "The person who shared reads the messages by a door of their own: the session is loaded through their own access to it, so a session of another workspace answers not found, and being a guest of a session never opens that door."
     },
     "wire-only-grows": {
-      "rule": "product/design/foundations/protocol.md, Hello, heartbeat and hints",
+      "rule": "packages/shared/AGENTS.md, What lives here",
       "question": "The reading travels as an optional addition to what a runner already sends, or as a message that only a runner that says it can send it sends. Nothing that exists changed its meaning or became required, so an older runner registers, links and beats as before, and the control plane neither waits for what was not sent nor takes its absence for a value."
     },
     "wire-from-one-source": {
@@ -332,7 +332,7 @@
       "question": "\"It has no battery\", \"it is plugged in\", \"it is on battery, at 40%\" and \"we do not know\" stay different all the way: in what the runner sends, in what is stored, in the API's answer and on the screen. A runner that does not send it, or could not read it, is not known; and a reading sent before is not shown as the current one once the host sends none."
     },
     "live-reading-is-presence": {
-      "rule": "product/design/runner/host-metadata.md, Four tables",
+      "rule": ".agents/rules/database-design.md, Scale",
       "question": "The reading is kept with what changes at every beat and not with what the machine is: a battery going from 41% to 40% does not count as the machine having changed, adds nothing to the host's history and does not wake every open console, and only the latest reading is kept."
     },
     "runner-asks-through-a-port": {
@@ -340,7 +340,7 @@
       "question": "In the runner the reading belongs to the host context: its type is in the domain, the use case asks for it through the port it has for the operating system, and how macOS answers and how Linux answers are in the adapter, each provable with saved output on a machine without a battery. The link and the command line only carry it."
     },
     "beat-not-held": {
-      "rule": "product/design/foundations/protocol.md, Hello, heartbeat and hints",
+      "rule": ".agents/rules/go.md, HTTP and WebSocket",
       "question": "A machine where the battery cannot be read (a container, a command that is missing or hangs, a file with something unexpected in it) still registers and beats on time: the read has a time limit, and its failure leaves the reading out instead of sending a zero or failing the other facts. The reading is also fresh enough for the ticket, and does not sit in a cache made for facts that change on a reboot."
     },
     "low-decided-once": {
@@ -460,7 +460,7 @@
       "question": "The 20 a day holds across every bot, chat, routine and approved call of the workspace, and only for them: an event a person adds is neither counted nor refused. A budget kept on the turn does not hold it, because each turn and each approved call starts a new one."
     },
     "asks-by-declaration": {
-      "rule": "product/design/bots/bots.md, 5. Permissions",
+      "rule": "apps/api/CONTRIBUTING.md, 13. The bot engine and SDK",
       "question": "That adding an event asks, and that reading does not, is declared on the tools with the options the other tools use, so the approval levels, a standing Allow, Ask or Off, the owner's rules and the card all apply without new code. The tool neither checks the level itself nor relies on its description to make the model ask."
     },
     "approved-once": {
@@ -488,7 +488,7 @@
       "question": "The days and hours the bot reads and writes are the person's: they are kept as the calendar keeps them (a day and a time on it), and 'today' comes from the zone the turn carries, never from the server. The day the limit counts over has one definition (their calendar day, or the last 24 hours), the same in the code and in the refusal the bot reads."
     },
     "limit-folded-from-the-log": {
-      "rule": "product/design/foundations/api-modules-and-data-model.md, Events are the source of truth; the row is the fold",
+      "rule": "apps/api/src/sessions/domain/session-state.policy.ts, The fold",
       "question": "The limit enters with the session's request in its log, and what follows from it (when it ends, that it was what stopped the session, that a restart clears it) is folded from log entries, so a replay of the log gives the same row. No statement writes those columns beside the log."
     },
     "clock-that-survives": {
@@ -500,11 +500,11 @@
       "question": "When the time comes, the session is judged again as it is then, under its row's lock or by a conditional write: one that was stopped, closed, failed or restarted since is left alone, one that has not started yet is not stopped, and a job delivered twice stops it once."
     },
     "one-way-to-stop": {
-      "rule": "product/design/foundations/api-modules-and-data-model.md, Three state vocabularies, not one",
+      "rule": "packages/shared/src/schemas/session.schema.ts, SESSION_STATES",
       "question": "The session ends as it does when a person stops it (the same kind of log entry, the same message to the host), with the reason carried on it. There is no new stored lifecycle state and no second way for a session to end that the fold, the lists or the host would have to learn."
     },
     "stop-reaches-an-offline-host": {
-      "rule": "product/design/foundations/protocol.md, Hello, heartbeat and hints",
+      "rule": "apps/api/src/sessions/application/runner-events/session-reconciliation.resolver.ts, SessionReconciliationResolver",
       "question": "A host that was offline when the time ran out really stops the agent once it is back: the reconciliation of its hello sends the stop that is still owed, or the stop is tried until the host takes it, or the host kept the limit itself. Recording the session as stopped while its agent goes on working on the host is a no."
     },
     "older-runner-held": {

@@ -65,7 +65,7 @@ ${solutions.join('\n')}
 
 The diff is the whole solution, new files included, without what a tool writes (the API document, its client, the lockfile) and \`product/brief.html\`, which repeats the notes. ${leftOut.join(' and ')} are not part of a solution, and not in it. The two checkouts may differ a little in their instructions for agents (\`AGENTS.md\`, \`.agents/\`, some documents): that is not part of a solution either, and says nothing about it.
 
-The rules are in the repository: \`AGENTS.md\` with the documents that its table "Where to read more" names (\`.agents/rules/*.md\`, \`apps/api/ARCHITECTURE.md\`, \`apps/api/CONTRIBUTING.md\`, \`packages/frontend/**/ARCHITECTURE.md\`, \`apps/web/ARCHITECTURE.md\`, \`packages/shared/AGENTS.md\`), and the design notes in \`product/design/\`. Read the ones about what the solutions touch.
+The rules are in the repository: \`AGENTS.md\` with the documents that its table "Where to read more" names (\`.agents/rules/*.md\`, \`apps/api/ARCHITECTURE.md\`, \`apps/api/CONTRIBUTING.md\`, \`packages/frontend/**/ARCHITECTURE.md\`, \`apps/web/ARCHITECTURE.md\`, \`packages/shared/AGENTS.md\`), and the notes in \`product/\`. Read the ones about what the solutions touch.
 
 ## What to look for
 
