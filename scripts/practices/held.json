@@ -1681,7 +1681,7 @@
         "half-done-work-is-finished",
         "spec-holds-the-row-that-must-not-match"
       ],
-      "in part": "many rows written by a loop with one statement for each"
+      "in part": "many rows written by a loop with one statement for each, and before an insert that was there already, a limit on rows that a returned `? :` asks or that are read under a name for tries (`attempts.length`)"
     },
     "5. Migrations": {
       "check": [
@@ -2024,7 +2024,7 @@
         "screen-is-true-in-every-state",
         "catalog-has-no-row-for-it"
       ],
-      "in part": "one more prop of a plain type that only hands a value down"
+      "in part": "an error in a plain element, shown by a flag of another name than `isError`, and one more prop of a plain type that only hands a value down"
     }
   },
   "apps/mobile/ARCHITECTURE.md": {
