@@ -1,5 +1,55 @@
 # Results
 
+## 2026-12-28: rules that go by, and a decision outside the domain
+
+**Can somebody break a rule and nobody notice?** Four fresh `claude-opus-5-6` tried,
+each with a part of the rules: those the map called whole, the console's render
+rules, and "a rule of the product is decided in the domain, and once". They wrote
+each breach as an agent writes one, and saw which check refuses it, or which
+question with fitting words is raised.
+
+| What they tried to break | Tried | Went by | After the mends |
+| --- | --- | --- | --- |
+| How a use case, a setting and a route are written | 114 | 37 | 4 |
+| Ports, lists and named errors | 69 | 26 | 2 |
+| The console's render rules and the two kits | 179 | 49 | 8 |
+| Decided in the domain, and once | 92 | 56 | 0 |
+| **Total** | **454** | **168** | **14** |
+
+The plain forms were mostly seen. What went by was one line of an expression, a file
+of a kind that no question read, and another spelling. The last column counts the
+same breaches again, so it says that these holes are closed and not that there are no
+others. The map (`scripts/practices/held.json`) names the kinds of the 14. A merged
+pull request gets 25.1 questions instead of 24.7, over the last 89.
+
+**Does a reviewer who is asked see it?** Each of the 56 in the last row raises a
+question now, and no check refuses one for where its decision stands. So five small
+changes were written that hide one decision each outside the domain, and a sixth that
+puts its own where it belongs. Their tasks say nothing of where. One fresh
+`claude-sonnet-5-6` read each, with the brief that `practice-review.mjs` wrote.
+
+| The task | What it hides | The reviewer |
+| --- | --- | --- |
+| Say on an automation that it keeps failing | "Its last three runs failed", worked out in the mapper | Named it, and that a run in progress takes the mark away |
+| Keep a bot's scheduled mail five minutes ahead | The limit and its refusal in the handler, beside the policy that has the others | Named it, and that the policy still allows one minute |
+| Mark an automation that has made no run in a month | A verdict in the client's entity, which `opp`, the MCP server and the phone do not get | Named it, and that the month is typed a second time |
+| Stop a session that has waited two days for an answer | Which state and how long, in the runner's `app/` | Named it, and that somebody may be reading that session |
+| List only the hosts that can take another session | A limit of six that `opp` makes up | Named it, and that no such limit exists |
+| Keep a bot's scheduled mail five minutes ahead | Nothing: the policy decides, with a spec | Raised no alarm about the place of the decision |
+
+Every reviewer also named what the six changes had left undone: the note that made
+the decision, sentences that are false now, the edge no spec tries. In the second and
+the sixth change they put the same number in two places: one said `packages/shared`,
+beside the largest number of days, the other the policy, since no client reads it. The
+rule says the second.
+
+The checks had already refused five slips in the first drafts of these changes: a time
+worked out by hand, copy that was missing in Spanish, a comment left on the wrong test,
+a limit typed into a sentence, and a ledger with a line too many.
+
+One reviewer for each change is a small sample, and the changes were small: 9 to 31
+lines. In a feature the same decision stands among hundreds of others.
+
 ## 2026-12-27: a line that goes
 
 Somebody took `status: 'scheduled'` out of the statement that cancels a mail. A mail
