@@ -187,10 +187,11 @@ name the jobs and split *those*.
   every branch below it renders that one result, and `SessionsSidebarBody`
   subscribes to the list because it draws the rows. Two siblings genuinely
   sharing one result passes; a query a screen holds for one sibling does not,
-  and `pnpm check:structure` fails it. Two things are a reviewer's to find: a
+  and `pnpm check:structure` fails it. Three things are a reviewer's to find: a
   screen that waits on the value itself (`if (!rows) return <RowsSkeleton />`),
-  which no script can tell from its answer to a record that is not there, and a
-  prop that a component only forwards (`/frontend-audit`'s `R2`).
+  which no script can tell from its answer to a record that is not there; one
+  that takes the query apart and draws its wait or its failure; and a prop that a
+  component only forwards (`/frontend-audit`'s `R2`).
 
 - **A live input value is never a prop of a component that renders a list.**
   What a reader is typing is the field's state until it settles. Hand the list

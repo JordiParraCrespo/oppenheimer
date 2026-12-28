@@ -247,7 +247,7 @@ function jsxUsages(source, name) {
   return tags;
 }
 
-/** An opening tag without the `name={…}` props that `isCut` names, those inside another prop too. */
+/** An opening tag without the `name={…}` props that `isCut` names. */
 function withoutProps(tag, isCut) {
   let rest = tag;
   const start = /\b([\w-]+)={/g;
@@ -257,7 +257,10 @@ function withoutProps(tag, isCut) {
       if (rest[end] === '{') depth += 1;
       else if (rest[end] === '}') depth -= 1;
     }
-    if (!isCut(prop[1], rest.slice(start.lastIndex, end - 1))) continue;
+    if (!isCut(prop[1], rest.slice(start.lastIndex, end - 1))) {
+      start.lastIndex = end;
+      continue;
+    }
     rest = rest.slice(0, prop.index) + rest.slice(end);
     start.lastIndex = prop.index;
   }
@@ -296,8 +299,8 @@ const ownOf = (source, consumer, isCut) =>
  * Whether the parent uses the query or the mutation `binding` for itself, beside
  * handing it to `<consumer>`: a control of its own waits on it, as a button's
  * `disabled={save.isPending}` does, it calls the mutation, or it uses the value.
- * Drawing the query's loading or its failure is not a use: the consumer that
- * fetches draws those.
+ * Drawing how the read or the write went is not a use: the consumer that has the
+ * hook draws that.
  */
 function usedByParent(source, binding, consumer) {
   const own = ownOf(source, consumer, () => true);
@@ -309,16 +312,25 @@ function usedByParent(source, binding, consumer) {
   );
 }
 
+/** Whether the parent says `name` anywhere but where it declares it and where it hands it to `<consumer>`. */
+function saidByParent(source, name, consumer) {
+  const held = saysAnyOf([name]);
+  const declared = new RegExp(`\\b(?:const|let)\\s+${name}\\s*=`, 'g');
+  return new RegExp(held).test(ownOf(source, consumer, handing(held)).replace(declared, ''));
+}
+
 /**
- * Whether the parent says `value`, which it read out of a query, anywhere but
- * where it declares it and where it hands it to `<consumer>`. A wait on the value
- * is such a use, because no script can tell it from the answer to a record that
- * is not there.
+ * The same for a value that the parent read out of a query. A const made of the
+ * value, as in `const rows = byName(hosts.data)`, is a use where the parent uses
+ * that. A wait on the value is one too, because no script can tell it from the
+ * answer to a record that is not there.
  */
 function valueUsedByParent(source, value, consumer) {
-  const held = saysAnyOf([value]);
-  const declared = new RegExp(`\\b(?:const|let)\\s+${value}\\s*=`, 'g');
-  return new RegExp(held).test(ownOf(source, consumer, handing(held)).replace(declared, ''));
+  const made = new RegExp(`\\bconst\\s+(\\w+)\\s*=[^;={}]*${saysAnyOf([value])}[^;{}]*;`, 'g');
+  return (
+    saidByParent(source.replace(made, ''), value, consumer) ||
+    [...source.matchAll(made)].some(([, name]) => saidByParent(source, name, consumer))
+  );
 }
 
 /** The names a file imports from a product package's React entrypoint — its query and mutation hooks. */

@@ -652,6 +652,7 @@ export function Things({ page }) {
     'hands-one': ['data: rows', '<ThingList rows={rows ?? []} picked={picked} />'],
     'hands-in-object': ['data: rows', '<ThingList page={{ rows, size: 9 }} />'],
     'in-an-element': [all, '<ThingList rows={rows} title={<b>{rows.length}</b>} />'],
+    'in-a-prop': [all, '<ThingList rows={rows} title={<ThingCount rows={rows} />} />'],
     skeleton: [all, '{isPending ? <Skeleton /> : <ThingList rows={rows} />}'],
     failure: [all, '<ErrorAlert error={error} /><ThingList rows={rows} />'],
     spread: [all, '<ThingCount count={[...rows].length} /><ThingList rows={rows} />'],
@@ -724,6 +725,7 @@ test('a value read out of a query passes when the parent uses it too, under a na
   const inFeature = (body) => checkPhone({ 'features/things/screens/thing.tsx': body });
   for (const [thing, declared] of [
     ['thing', 'const thing = read.data ?? null;'],
+    ['thing', 'const thing = named(read.data);'],
     ['read.data', ''],
   ]) {
     const screen = (
@@ -735,7 +737,7 @@ export function Thing({ thingId }) {
   const read = useThing(thingId);
   ${declared}
   ${guard}
-  return <Page><EditThing thing={${thing}} ${props} /></Page>;
+  return <Page><EditThing thing={${thing}} isPending={read.isPending} ${props} /></Page>;
 }
 `;
     for (const run of [inModule, inFeature]) {
@@ -743,6 +745,7 @@ export function Thing({ thingId }) {
         [`if (!${thing}) return <NotFound />;`, ''],
         ['', `key={${thing}?.id}`],
         ['', `onDone={() => leave(${thing})}`],
+        [`const onDone = () => leave(${thing});`, 'onDone={onDone}'],
       ]) {
         assert.match(run(screen(guard, props)).report, /conform/, `${guard}${props}`);
       }
