@@ -35,7 +35,7 @@ export class SetActiveWorkspaceHttpController {
     summary: 'Set the active workspace for the current session',
     description: 'It changes this session only, not the person’s other ones.',
   })
-  @ApiResponse({ status: 200, type: WorkspaceResponseDto })
+  @ApiResponse({ status: 201, type: WorkspaceResponseDto })
   async setActive(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

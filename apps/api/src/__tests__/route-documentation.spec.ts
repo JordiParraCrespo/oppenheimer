@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * What a route tells the people who call it, read from the committed
- * `openapi.json` (CI holds that file to the code). Three things go missing
- * without anything failing: a sentence on what the route does, the refusals of
- * a route that takes an id, and the code of an error its own use case raises.
+ * `openapi.json` (CI holds that file to the code). Four things go wrong
+ * without anything failing: no sentence on what the route does, a success
+ * status Nest does not answer, no refusal on a route that takes an id, and no
+ * code for an error its own use case raises.
  *
- * The third reads the slice's controller and handler, where most refusals are
+ * The last reads the slice's controller and handler, where most refusals are
  * raised. An error thrown deeper (a policy, a repository) is not seen here.
  */
 
@@ -36,8 +37,8 @@ interface Document {
 
 const operationsOf = (document: Document) =>
   Object.entries(document.paths).flatMap(([path, methods]) =>
-    Object.values(methods).flatMap((operation) =>
-      operation.operationId ? [{ ...operation, id: operation.operationId, path }] : [],
+    Object.entries(methods).flatMap(([method, operation]) =>
+      operation.operationId ? [{ ...operation, id: operation.operationId, method, path }] : [],
     ),
   );
 
@@ -106,6 +107,12 @@ function raisedBy(source: string, codes: Codes): string[] {
   return [...new Set(named.flatMap((name) => codes.get(name) ?? []))];
 }
 
+/** Nest answers 201 to a POST and 200 to the rest, unless `@HttpCode` or the response itself says. */
+function answersAnotherStatus(method: string, operation: Operation, controller: string): boolean {
+  if (/@HttpCode\(|@Res\(/.test(controller)) return false;
+  return !operation.responses?.[method === 'post' ? '201' : '200'];
+}
+
 const undocumented = (operation: Operation, raised: readonly string[]) => {
   const documented = Object.values(operation.responses ?? {})
     .map((response) => response.description ?? '')
@@ -139,6 +146,7 @@ const SLICES = FILES.filter((file) => file.endsWith('.http.controller.ts')).map(
   );
   return {
     id: name.charAt(0).toLowerCase() + name.slice(1),
+    controller: read(file),
     source: siblings.map(read).join('\n'),
   };
 });
@@ -146,6 +154,17 @@ const SLICES = FILES.filter((file) => file.endsWith('.http.controller.ts')).map(
 describe('what a route documents', () => {
   it('says what every operation does', () => {
     expect(undescribed(DOCUMENT)).toEqual([]);
+  });
+
+  it('gives the status a route that sets none answers', () => {
+    const operations = new Map(
+      operationsOf(DOCUMENT).map((operation) => [operation.id, operation]),
+    );
+    const wrong = SLICES.filter(({ id, controller }) => {
+      const operation = operations.get(id);
+      return operation && answersAnotherStatus(operation.method, operation, controller);
+    });
+    expect(wrong.map(({ id }) => id)).toEqual([]);
   });
 
   it('names what a route that takes an id can refuse, or is listed with why it refuses nothing', () => {
@@ -183,6 +202,14 @@ describe('the checks themselves', () => {
     expect(undescribed(route('/w', { operationId: 'a', description: 'Lists them.' }))).toEqual([]);
     expect(undescribed(route('/w', { operationId: 'a' }))).toEqual(['a']);
     expect(undescribed(route('/w', { operationId: 'a', description: ' ' }))).toEqual(['a']);
+  });
+
+  it('hold a POST to 201 and the rest to 200, unless the controller sets the status', () => {
+    const ok = { responses: { 200: {} } };
+    expect(answersAnotherStatus('post', ok, '@Post()')).toBe(true);
+    expect(answersAnotherStatus('post', { responses: { 201: {} } }, '@Post()')).toBe(false);
+    expect(answersAnotherStatus('get', ok, '@Get()')).toBe(false);
+    expect(answersAnotherStatus('post', ok, '@Post()\n@HttpCode(200)')).toBe(false);
   });
 
   it('ask a refusal of a route with an id, and take the guards’ own for none', () => {

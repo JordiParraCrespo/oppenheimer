@@ -44,7 +44,7 @@ export class ImpersonateUserHttpController {
     description:
       'The caller’s browser acts as this person for up to an hour, on the session in the cookies of this answer. `POST /v1/admin/stop-impersonating` ends it.',
   })
-  @ApiResponse({ status: 200, type: AdminUserResponseDto })
+  @ApiResponse({ status: 201, type: AdminUserResponseDto })
   async impersonate(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,

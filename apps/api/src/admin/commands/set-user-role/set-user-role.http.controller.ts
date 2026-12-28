@@ -46,7 +46,7 @@ export class SetUserRoleHttpController {
     description:
       'Replaces the account’s role on the whole deployment, not its role in an organization. Only a superadmin may.',
   })
-  @ApiResponse({ status: 200, type: AdminUserResponseDto })
+  @ApiResponse({ status: 201, type: AdminUserResponseDto })
   async setRole(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

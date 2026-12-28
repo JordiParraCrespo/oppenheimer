@@ -9806,7 +9806,7 @@ export type CheckSlugErrors = {
 export type CheckSlugError = CheckSlugErrors[keyof CheckSlugErrors];
 
 export type CheckSlugResponses = {
-    200: SlugAvailabilityResponseDto;
+    201: SlugAvailabilityResponseDto;
 };
 
 export type CheckSlugResponse = CheckSlugResponses[keyof CheckSlugResponses];
@@ -9974,7 +9974,7 @@ export type SetActiveOrganizationErrors = {
 export type SetActiveOrganizationError = SetActiveOrganizationErrors[keyof SetActiveOrganizationErrors];
 
 export type SetActiveOrganizationResponses = {
-    200: OrganizationResponseDto;
+    201: OrganizationResponseDto;
 };
 
 export type SetActiveOrganizationResponse = SetActiveOrganizationResponses[keyof SetActiveOrganizationResponses];
@@ -10229,7 +10229,7 @@ export type LeaveOrganizationErrors = {
 export type LeaveOrganizationError = LeaveOrganizationErrors[keyof LeaveOrganizationErrors];
 
 export type LeaveOrganizationResponses = {
-    200: MemberResponseDto;
+    201: MemberResponseDto;
 };
 
 export type LeaveOrganizationResponse = LeaveOrganizationResponses[keyof LeaveOrganizationResponses];
@@ -10541,7 +10541,7 @@ export type AcceptInvitationErrors = {
 export type AcceptInvitationError = AcceptInvitationErrors[keyof AcceptInvitationErrors];
 
 export type AcceptInvitationResponses = {
-    200: InvitationResponseDto;
+    201: InvitationResponseDto;
 };
 
 export type AcceptInvitationResponse = AcceptInvitationResponses[keyof AcceptInvitationResponses];
@@ -10583,7 +10583,7 @@ export type RejectInvitationErrors = {
 export type RejectInvitationError = RejectInvitationErrors[keyof RejectInvitationErrors];
 
 export type RejectInvitationResponses = {
-    200: InvitationResponseDto;
+    201: InvitationResponseDto;
 };
 
 export type RejectInvitationResponse = RejectInvitationResponses[keyof RejectInvitationResponses];
@@ -10625,7 +10625,7 @@ export type CancelInvitationErrors = {
 export type CancelInvitationError = CancelInvitationErrors[keyof CancelInvitationErrors];
 
 export type CancelInvitationResponses = {
-    200: InvitationResponseDto;
+    201: InvitationResponseDto;
 };
 
 export type CancelInvitationResponse = CancelInvitationResponses[keyof CancelInvitationResponses];
@@ -10976,7 +10976,7 @@ export type SetActiveWorkspaceErrors = {
 export type SetActiveWorkspaceError = SetActiveWorkspaceErrors[keyof SetActiveWorkspaceErrors];
 
 export type SetActiveWorkspaceResponses = {
-    200: WorkspaceResponseDto;
+    201: WorkspaceResponseDto;
 };
 
 export type SetActiveWorkspaceResponse = SetActiveWorkspaceResponses[keyof SetActiveWorkspaceResponses];
@@ -12574,7 +12574,7 @@ export type StopImpersonatingErrors = {
 export type StopImpersonatingError = StopImpersonatingErrors[keyof StopImpersonatingErrors];
 
 export type StopImpersonatingResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type StopImpersonatingResponse = StopImpersonatingResponses[keyof StopImpersonatingResponses];
@@ -12620,7 +12620,7 @@ export type RevokeUserSessionErrors = {
 export type RevokeUserSessionError = RevokeUserSessionErrors[keyof RevokeUserSessionErrors];
 
 export type RevokeUserSessionResponses = {
-    200: AdminSuccessResponseDto;
+    201: AdminSuccessResponseDto;
 };
 
 export type RevokeUserSessionResponse = RevokeUserSessionResponses[keyof RevokeUserSessionResponses];
@@ -12804,7 +12804,7 @@ export type SetUserRoleErrors = {
 export type SetUserRoleError = SetUserRoleErrors[keyof SetUserRoleErrors];
 
 export type SetUserRoleResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type SetUserRoleResponse = SetUserRoleResponses[keyof SetUserRoleResponses];
@@ -12850,7 +12850,7 @@ export type BanUserErrors = {
 export type BanUserError = BanUserErrors[keyof BanUserErrors];
 
 export type BanUserResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type BanUserResponse = BanUserResponses[keyof BanUserResponses];
@@ -12896,7 +12896,7 @@ export type UnbanUserErrors = {
 export type UnbanUserError = UnbanUserErrors[keyof UnbanUserErrors];
 
 export type UnbanUserResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type UnbanUserResponse = UnbanUserResponses[keyof UnbanUserResponses];
@@ -12942,7 +12942,7 @@ export type ImpersonateUserErrors = {
 export type ImpersonateUserError = ImpersonateUserErrors[keyof ImpersonateUserErrors];
 
 export type ImpersonateUserResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type ImpersonateUserResponse = ImpersonateUserResponses[keyof ImpersonateUserResponses];
@@ -13089,7 +13089,7 @@ export type RevokeUserSessionsErrors = {
 export type RevokeUserSessionsError = RevokeUserSessionsErrors[keyof RevokeUserSessionsErrors];
 
 export type RevokeUserSessionsResponses = {
-    200: AdminSuccessResponseDto;
+    201: AdminSuccessResponseDto;
 };
 
 export type RevokeUserSessionsResponse = RevokeUserSessionsResponses[keyof RevokeUserSessionsResponses];
@@ -13135,7 +13135,7 @@ export type SetUserPasswordErrors = {
 export type SetUserPasswordError = SetUserPasswordErrors[keyof SetUserPasswordErrors];
 
 export type SetUserPasswordResponses = {
-    200: AdminSuccessResponseDto;
+    201: AdminSuccessResponseDto;
 };
 
 export type SetUserPasswordResponse = SetUserPasswordResponses[keyof SetUserPasswordResponses];

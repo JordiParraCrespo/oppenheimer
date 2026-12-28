@@ -32,7 +32,7 @@ export class StopImpersonatingHttpController {
     description:
       'Ends the session `POST /v1/admin/users/{id}/impersonate` issued and puts the administrator’s own back, in the cookies of this answer.',
   })
-  @ApiResponse({ status: 200, type: AdminUserResponseDto })
+  @ApiResponse({ status: 201, type: AdminUserResponseDto })
   async stopImpersonating(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,

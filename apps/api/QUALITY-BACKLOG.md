@@ -41,12 +41,12 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
 | B-09 | A repository past the thousand a GitHub token's check keeps is still treated as one the token does not open: its stored pull requests are cleared. The API now says the list was cut short; asking GitHub for that one repository, as an installation's listing does, is what is left | `github/application/pull-requests/pull-request-directory.resolver.ts` | P3, read |
-| B-10 | `DELETE /admin/users/{id}` goes to the identity provider alone and never runs `AccountErasureRegistry`. Two foreign keys restrict it (a session the person created, a GitHub installation they connected), and the provider deletes the sessions and sign-ins before the user row with no transaction, so a refused delete leaves an account nobody can sign in to | `admin/commands/remove-user/remove-user.command-handler.ts` | P1, read |
+| B-10 | `DELETE /admin/users/{id}` goes to the identity provider alone and never runs `AccountErasureRegistry`. Two foreign keys restrict it (a session the person created, a GitHub installation they connected), and the provider deletes the sessions and sign-ins before the user row with no transaction, so a refused delete leaves an account nobody can sign in to | `admin/commands/remove-user/remove-user.command-handler.ts` | P1, run |
 | B-11 | Deleting an organization that holds sessions is refused after the provider has deleted its members and invitations, with no transaction | `organizations/commands/delete-organization/delete-organization.command-handler.ts` | P1, read |
-| B-12 | A new organization gets two workspaces: the provider's own, because `teams.defaultTeam` is not switched off, and then General | `auth/infrastructure/better-auth.config.ts` | P3, read |
+| B-12 | A new organization gets two workspaces: the provider's own, because `teams.defaultTeam` is not switched off, and then General | `auth/infrastructure/better-auth.config.ts` | P3, run |
 | B-13 | The unpaged list of an organization's invitations reads 100 of any status and then keeps the pending ones, so some can go missing | `organizations/infrastructure/invitation-auth.gateway.ts` | P2, read |
-| B-14 | `GET /admin/users` takes any `limit`: `listUsersQuerySchema` and its maximum of 100 are not applied | `admin/queries/list-users/list-users.http.controller.ts` | P3, read |
-| B-15 | Banning without an end an account whose ban is timed keeps the old end | `admin/infrastructure/admin-auth.gateway.ts` | P2, read |
+| B-14 | `GET /admin/users` takes any `limit`: `listUsersQuerySchema` and its maximum of 100 are not applied | `admin/queries/list-users/list-users.http.controller.ts` | P3, run |
+| B-15 | Banning without an end an account whose ban is timed keeps the old end | `admin/infrastructure/admin-auth.gateway.ts` | P2, run |
 
 ## Closed
 

@@ -38,7 +38,7 @@ export class AcceptInvitationHttpController {
     description:
       'Joins the organization with the role the invitation offers. The caller must hold the invited address and have verified it. Accepting again after a failure is safe.',
   })
-  @ApiResponse({ status: 200, type: InvitationResponseDto })
+  @ApiResponse({ status: 201, type: InvitationResponseDto })
   async accept(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

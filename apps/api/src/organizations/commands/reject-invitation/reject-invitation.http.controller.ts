@@ -35,7 +35,7 @@ export class RejectInvitationHttpController {
     summary: 'Reject an invitation',
     description: 'Turns the invitation down for good; joining later takes a new one.',
   })
-  @ApiResponse({ status: 200, type: InvitationResponseDto })
+  @ApiResponse({ status: 201, type: InvitationResponseDto })
   async reject(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

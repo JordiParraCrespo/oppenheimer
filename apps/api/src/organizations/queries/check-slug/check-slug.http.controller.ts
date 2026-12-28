@@ -32,7 +32,7 @@ export class CheckSlugHttpController {
     description:
       'Asks and reserves nothing: another person can still take the slug before the organization is created.',
   })
-  @ApiResponse({ status: 200, type: SlugAvailabilityResponseDto })
+  @ApiResponse({ status: 201, type: SlugAvailabilityResponseDto })
   checkSlug(
     @Req() req: Request,
     @Body() body: CheckSlugRequest,

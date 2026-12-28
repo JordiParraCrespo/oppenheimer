@@ -33,7 +33,7 @@ export class LeaveOrganizationHttpController {
     description:
       'The caller’s own way out: it ends their membership and the access that came with it. The last owner cannot leave.',
   })
-  @ApiResponse({ status: 200, type: MemberResponseDto })
+  @ApiResponse({ status: 201, type: MemberResponseDto })
   leave(
     @Req() req: Request,
     @Param('orgId', ParseUUIDPipe) orgId: string,

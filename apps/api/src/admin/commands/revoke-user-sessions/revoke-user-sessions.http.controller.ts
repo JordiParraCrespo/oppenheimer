@@ -30,7 +30,7 @@ export class RevokeUserSessionsHttpController {
     summary: "Revoke all of a user's sessions",
     description: 'Signs the person out on every device. They can sign in again.',
   })
-  @ApiResponse({ status: 200, type: AdminSuccessResponseDto })
+  @ApiResponse({ status: 201, type: AdminSuccessResponseDto })
   revokeSessions(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

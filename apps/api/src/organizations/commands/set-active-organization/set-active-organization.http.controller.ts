@@ -38,7 +38,7 @@ export class SetActiveOrganizationHttpController {
     description:
       'What later requests on this session read and write when they name no organization. It changes this session only, not the person’s other ones.',
   })
-  @ApiResponse({ status: 200, type: OrganizationResponseDto })
+  @ApiResponse({ status: 201, type: OrganizationResponseDto })
   async setActive(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,
