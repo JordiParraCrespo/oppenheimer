@@ -1,7 +1,8 @@
 import { BarList, Panel } from '@oppenheimer/design-system-web';
 import type { Analytics } from '@oppenheimer/frontend-consumer';
+import { shareOf } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { shareOf, toolLabelOf } from '../../lib/analytics-view';
+import { toolLabelOf } from '../../lib/analytics-view';
 import { toolErrors } from './lib/tool-errors';
 
 /** How many rows each list shows: the rest are the long tail of a range. */
