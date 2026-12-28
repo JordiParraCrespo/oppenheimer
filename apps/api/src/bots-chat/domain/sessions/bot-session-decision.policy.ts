@@ -24,9 +24,7 @@ export const SESSION_UNBLOCK_RULE = promptText('sessions/tools.unblock-rule');
 /**
  * What a permission dialog asks about when it names something that cannot
  * be taken back: a recursive delete, a history rewrite or a forced
- * push, changes thrown away, wiping a disk or a database, root. Or when it
- * runs code nobody can judge from the dialog: a script written on an
- * interpreter's command line, or a download piped into a shell. Read on the dialog's title and
+ * push, changes thrown away, wiping a disk or a database, root. Read on the dialog's title and
  * the command or file it shows. A command's flags are found anywhere in
  * it, before or after its operands (`rm dir -rf`, `git reset HEAD~3
  * --hard`), and a git command past its global options (`git -C <path>
@@ -86,6 +84,20 @@ const DESTRUCTIVE: readonly RegExp[] = [
   new RegExp(String.raw`${GIT}stash\s+(?:drop|clear)\b`, 'i'),
   new RegExp(String.raw`${GIT}worktree\s+remove\b${ARGS}\s(?:-f+|--force)\b`, 'i'),
   new RegExp(String.raw`\b(?:find\b${ARGS}\s-(?:exec|ok)(?:dir)?|xargs)\b${ARGS}[\s/]rm\b`, 'i'),
+  // The same deletes, named in a script's words.
+  /\b(?:rmtree|rmSync|rmdirSync|unlinkSync|os\.remove|os\.unlink)\b/,
+  /\bdrop\s+(?:table|database|schema)\b/i,
+  /\btruncate\s+table\b/i,
+  new RegExp(String.raw`\bdd\b${ARGS}\bof=`, 'i'),
+  /\bsudo\b/i,
+  /\brecursive(?:ly)?\s+delet/i,
+];
+
+/**
+ * What runs code nobody can judge from the dialog: a script written on an
+ * interpreter's command line, or a download piped into a shell.
+ */
+const UNREADABLE: readonly RegExp[] = [
   // Code on an interpreter's command line, or fed to it, whatever it says it does.
   new RegExp(String.raw`\bpython[\d.]*${OPTIONS}\s+-[bBdEhiIOPqRsSuvVx]*c`),
   new RegExp(
@@ -105,13 +117,6 @@ const DESTRUCTIVE: readonly RegExp[] = [
     String.raw`(?:${SHELL}|\bsource\b|(?:^|[\n;&|]\s*)\.)${ARGS}\s(?:<\(|-\w*c\s+(?:\$\(|curl\b|wget\b))`,
   ),
   /(?:^|[\n;&|(]\s*)eval\s/,
-  // The same deletes, named in a script's words.
-  /\b(?:rmtree|rmSync|rmdirSync|unlinkSync|os\.remove|os\.unlink)\b/,
-  /\bdrop\s+(?:table|database|schema)\b/i,
-  /\btruncate\s+table\b/i,
-  new RegExp(String.raw`\bdd\b${ARGS}\bof=`, 'i'),
-  /\bsudo\b/i,
-  /\brecursive(?:ly)?\s+delet/i,
 ];
 
 /** Whether a permission option turns the dialog down ("No", "No, and tell Claude…"). */
@@ -157,8 +162,12 @@ function isCutCommand(decision: { title: string; detail: string | null }): boole
 /** Whether a dialog asks to let something destructive run, or something that cannot be read. */
 export function isDestructiveDecision(decision: SessionDecision): boolean {
   if (decision.kind !== 'permission') return false;
-  if (isCutCommand(decision)) return true;
-  return DESTRUCTIVE.some((pattern) => pattern.test(commandText(decision)));
+  const command = commandText(decision);
+  return (
+    isCutCommand(decision) ||
+    UNREADABLE.some((pattern) => pattern.test(command)) ||
+    DESTRUCTIVE.some((pattern) => pattern.test(command))
+  );
 }
 
 /**

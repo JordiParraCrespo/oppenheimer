@@ -95,6 +95,8 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
     // The row under the lock is the one the resolver read, unless a test says otherwise.
     appendEventsIf: async (row, _events, holds) =>
       holds(row.fold, null) ? { accepted: ['k'], rejected: [], appended: [] } : null,
+    whileStopOwed: async (row, since, send) =>
+      row.stopOwedSince?.getTime() === since.getTime() ? send() : null,
   });
   const dispatch = sessionDispatchFake({
     create: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
@@ -371,6 +373,21 @@ describe('a stop still owed to its host', () => {
 
     expect(outcome.restopped).toEqual([running.id]);
     expect(h.dispatch.stop).toHaveBeenCalledWith(running);
+  });
+
+  // What breaks this: the stop sent off the row as the hello read it, after a
+  // restart asked for while the rows before it were dispatched, ends the agent
+  // the restart started.
+  it('is not sent once a restart took its place', async () => {
+    const restarted = stopping('open', 60_000);
+    const h = harness([{ session: restarted }]);
+    h.sessions.whileStopOwed.mockResolvedValue(null);
+
+    const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, [restarted.id]);
+    await h.resolver.settleStops(HOST, [restarted.id]);
+
+    expect(outcome.restopped).toEqual([]);
+    expect(h.dispatch.stop).not.toHaveBeenCalled();
   });
 
   // What breaks this: a session's host lists it only once its repository is

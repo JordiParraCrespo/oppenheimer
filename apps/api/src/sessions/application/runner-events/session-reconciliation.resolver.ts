@@ -107,7 +107,9 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
         });
         if (delivered) outcome.reclosed.push(session.id);
       } else if (session.stopOwedSince && (held.has(session.id) || !seenAtWork(session))) {
-        if ((await this.dispatch.stop(session)).delivered) outcome.restopped.push(session.id);
+        if (await this.stopAgain(session, session.stopOwedSince)) {
+          outcome.restopped.push(session.id);
+        }
       }
     }
 
@@ -141,7 +143,7 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
       const owed = session.stopOwedSince;
       if (owed) {
         if (held.has(session.id)) {
-          if (past(owed, STOP_OVERDUE_MS, now)) await this.dispatch.stop(session);
+          if (past(owed, STOP_OVERDUE_MS, now)) await this.stopAgain(session, owed);
         } else if (absenceMeansStopped(session, owed, now)) {
           await this.confirmStopped(session);
         }
@@ -149,6 +151,17 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
         await this.recordRunning(session, session.stoppedAt);
       }
     }
+  }
+
+  /**
+   * Sent only while that same stop is owed: the rows were read before the ones ahead of
+   * it were dispatched, and a restart asked for since must not be followed by the stop.
+   */
+  private async stopAgain(session: WorkSessionEntity, since: Date): Promise<boolean> {
+    const sent = await this.sessions.whileStopOwed(session, since, () =>
+      this.dispatch.stop(session),
+    );
+    return sent?.delivered ?? false;
   }
 
   /** Written only while the session reads stopped by that same stop, and nobody is deleting it. */

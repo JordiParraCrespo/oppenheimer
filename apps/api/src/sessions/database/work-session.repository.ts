@@ -282,6 +282,18 @@ export class WorkSessionRepository
     return outcome;
   }
 
+  whileStopOwed<T>(
+    session: WorkSessionEntity,
+    since: Date,
+    send: () => Promise<T>,
+  ): Promise<T | null> {
+    return this.outbox.transaction(async (manager) => {
+      const locked = await this.lock(manager, session.id);
+      const owed = locked ? this.mapper.foldOf(locked).stopOwedSince : null;
+      return owed?.getTime() === since.getTime() ? send() : null;
+    });
+  }
+
   async appendConversationName(
     session: WorkSessionEntity,
     event: NewSessionEvent,

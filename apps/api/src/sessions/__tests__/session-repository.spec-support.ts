@@ -52,6 +52,9 @@ export function workSessionRepositoryFake(
     saveCloudRunIf: vi.fn(answers.saveCloudRunIf ?? fake.unexpected('saveCloudRunIf')),
     appendEvents: vi.fn(answers.appendEvents ?? fake.unexpected('appendEvents')),
     appendEventsIf: vi.fn(answers.appendEventsIf ?? fake.unexpected('appendEventsIf')),
+    whileStopOwed: vi.fn(
+      answers.whileStopOwed ?? fake.unexpected('whileStopOwed'),
+    ) as WorkSessionRepositoryPort['whileStopOwed'],
     appendConversationName: vi.fn(
       answers.appendConversationName ?? fake.unexpected('appendConversationName'),
     ),

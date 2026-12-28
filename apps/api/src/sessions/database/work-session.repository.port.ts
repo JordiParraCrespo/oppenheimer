@@ -282,6 +282,18 @@ export interface WorkSessionRepositoryPort {
   ): Promise<SessionAppendOutcome | null>;
 
   /**
+   * Runs `send` under the session's lock, only while the stop owed since `since`
+   * still is; null when it is not. A restart takes the owed stop's place under the
+   * same lock before it is sent to the host, so the stop it replaced never follows it
+   * there. `send` queues on the host's link and must not touch the session's row.
+   */
+  whileStopOwed<T>(
+    session: WorkSessionEntity,
+    since: Date,
+    send: () => Promise<T>,
+  ): Promise<T | null>;
+
+  /**
    * Records a title from the conversation, only while, under the session's
    * lock, its name is still derived (a person's rename typed while the model
    * was thinking wins) and no title has been recorded at this mark or past it
