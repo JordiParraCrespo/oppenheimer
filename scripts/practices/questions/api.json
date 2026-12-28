@@ -78,7 +78,7 @@
     ],
     "adds": [
       "INSERT INTO|CREATE (UNIQUE|TABLE)|\\bUNIQUE\\b|insertWithin",
-      "\\.(insert\\w*|save)\\(|\\.count(?!By\\()[A-Z]\\w*\\(|\\.exists\\w*\\(",
+      "\\.(insert\\w*|save)\\(|\\.count(?!By\\()\\w*\\(|\\.exists\\w*\\(",
       "\\bfind(One)?By(Name|Slug|Email|Title|Handle)\\("
     ],
     "ask": "Send the request that makes this row twice at the same moment. Where the product means one, does the database refuse the second: with part of the key null, with the older row deleted, in another letter case? May two workspaces still use the same name? Does a row from another system keep that system's id and its time? Is an \"at most N\" counted in the transaction that inserts, under one lock, also when the count and the insert are in two files?"
@@ -293,12 +293,11 @@
       "apps/{cli,mcp,extension}/src/**/!(*.spec).ts"
     ],
     "adds": [
-      "([aA]ccess|[rR]efresh|[bB]earer|[sS]ession|[aA]pi|[bB]ot|[iI]nstallation|[pP]airing)_?[tT]oken\\b",
+      "(?<!page|Page)[tT]oken\\b",
       "\\w[sS]ecret\\b|\\bsecret\\b|[pP]assword|[aA]pi_?[kK]ey\\b|[pP]rivateKey|tokenHash|\\bpresented\\b",
       "[aA]uthorization\\b|[cC]ookie|CredentialResolverPort",
       "\"\\w+\" (character( varying)?|char|varchar|text|jsonb?|bytea)\\b",
-      "\\brandom(Bytes|Int)\\(|getRandomValues\\(",
-      "\\b[tT]oken\\b|^\\s+(readonly )?(?!next|page)\\w*[tT]oken[!?]?: string"
+      "\\brandom(Bytes|Int)\\(|getRandomValues\\("
     ],
     "ask": "Follow each secret this change touches (a token, a key, a password, a code, a signed link) into the answer, the log, an error's detail, an event, a job's payload, a cache key, a limiter's bucket and a vendor's URL. Is it in none of them, shown at most once, and stored only as a digest or encrypted? Does a credential that is refused get one answer, whatever was wrong with it?"
   },

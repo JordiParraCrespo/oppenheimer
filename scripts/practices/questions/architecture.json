@@ -66,7 +66,7 @@
       "apps/api/src/**/*.{command,query,request.dto,response.dto,orm-entity,port,registry}.ts",
       "apps/api/src/**/*.{command-handler,query-handler,domain-event-handler,processor,resolver,factory,repository,adapter,gateway,mapper,util,guard,interceptor,decorator,http.controller}.ts"
     ],
-    "ask": "Name each branch and each default outside `domain/` that settles something the product could want otherwise: what counts, who may, which state it is, how soon, how much is enough, what comes first. A table keyed by a state is a branch, and so are the `WHERE`, `HAVING`, `CASE` and `ORDER BY` of the SQL. Does an entity or a `*.policy.ts` give each answer, once, and does the SQL take its dates and limits from there?"
+    "ask": "Name each branch and each default outside `domain/` that settles something the product could want otherwise: what counts, who may, which state it is, how soon, how much is enough, what comes first. A table keyed by a state is a branch, and so are a typed list of states and the `WHERE`, `HAVING`, `CASE` and `ORDER BY` of the SQL. Does an entity or a `*.policy.ts` give each answer, once, and does the SQL take its dates and limits from there?"
   },
   {
     "id": "runner-rule-is-in-its-domain",

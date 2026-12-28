@@ -247,6 +247,8 @@ const RAISES = {
         ),
       ],
     ],
+    // The insert that a new limit is for may be there already.
+    [REPOSITORY, ['    const held = await manager.count(HostOrmEntity, { where });']],
   ],
   'secret-stays-inside': [
     // Under a name that says nothing of a secret, a new column is all there is to see.
@@ -266,17 +268,21 @@ const RAISES = {
         "    const link = randomBytes(32).toString('base64url');",
         '    const pin = randomInt(PIN_MAX);',
         '    const link = crypto.getRandomValues(new Uint8Array(32));',
+        '    this.logger.log({ feedToken });',
       ],
     ],
     [
       ENTITY_OF_TABLE,
       ['  token!: string;', '  readonly feedToken: string;', '  feedToken?: string;'],
     ],
-    [`${HOSTS}/host.mapper.ts`, ['    response.token = webhook.token;']],
+    [
+      `${HOSTS}/host.mapper.ts`,
+      ['    response.token = webhook.token;', '    response.feedToken = props.feedToken;'],
+    ],
     ['apps/cli/src/lib/credentials.ts', ['  await writeFile(path, JSON.stringify({ token }));']],
     ...forEachOf('schemas/host.schema protocol/pairing workspace-events/host', (file) => [
       `packages/shared/src/${file}.ts`,
-      ['  token: z.string(),'],
+      ['  token: z.string(),', '  feedToken: z.string(),', '  feed_token: z.string(),'],
     ]),
   ],
   'linter-asks-as-much-as-before': [

@@ -6,8 +6,6 @@
       "apps/mobile/{app,features,lib}/**/!(*.spec|*.spec-support).{ts,tsx}",
       "packages/frontend/{core,consumer,web,mobile}/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "packages/frontend/design-system/{web,mobile}/src/**/!(*.spec|*.spec-support).{ts,tsx}",
-      "packages/frontend/*/src/**/!(*.spec|*.spec-support).tsx",
-      "packages/frontend/core/src/{modules,react}/**/!(*.spec|*.spec-support).ts",
       "apps/web/src/{features,lib,providers}/**/!(*.spec|*.spec-support).{ts,tsx}",
       "apps/web/src/routes/**/!(*.spec|*.spec-support).tsx"
     ],
