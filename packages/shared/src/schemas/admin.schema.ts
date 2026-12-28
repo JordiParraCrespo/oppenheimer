@@ -1,10 +1,16 @@
 import { z } from 'zod';
+import { PLATFORM_ROLES } from '../constants/index.js';
 import { absoluteUrlSchema } from './scalars.js';
 
 /**
  * Contracts for the Better Auth admin plugin (super-admin) operations, which the
  * plugin serves under `/api/auth/admin/*`.
  */
+
+export const platformRoleSchema = z.enum(PLATFORM_ROLES);
+
+/** One platform role, or several. An empty list would leave the account with no role. */
+const platformRolesSchema = z.union([platformRoleSchema, z.array(platformRoleSchema).min(1)]);
 
 export const listUsersQuerySchema = z.object({
   searchValue: z.string().optional(),
@@ -21,7 +27,7 @@ export const adminCreateUserSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1),
   password: z.string().min(8).optional(),
-  role: z.union([z.string(), z.array(z.string())]).optional(),
+  role: platformRolesSchema.optional(),
 });
 
 /** Arbitrary profile fields the admin may update (Better Auth merges `data`). */
@@ -33,7 +39,7 @@ export const adminUpdateUserSchema = z.object({
 });
 
 export const setUserRoleBodySchema = z.object({
-  role: z.union([z.string(), z.array(z.string())]),
+  role: platformRolesSchema,
 });
 
 export const banUserBodySchema = z.object({

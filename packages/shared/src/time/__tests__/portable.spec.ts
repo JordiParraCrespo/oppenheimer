@@ -21,7 +21,7 @@ describe('the portable time primitives', () => {
       ].map((match) => `${name}: ${match[1]}`),
     );
     expect(specifiers.length).toBeGreaterThan(0);
-    expect(specifiers.filter((line) => !/: \.\/[a-z]+\.js$/.test(line))).toEqual([]);
+    expect(specifiers.filter((line) => !/: \.\/[a-z-]+\.js$/.test(line))).toEqual([]);
   });
 
   it('refuse bad input with their own error where no host has named one', () => {

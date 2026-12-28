@@ -145,9 +145,6 @@ someone approved.
   move [above](#tracked-elsewhere), readers first (D6).
 - **Published names.** Error codes, operation ids, schema names, scopes, queue
   names, job names and payloads already in Redis, and stored event class names.
-- **Impersonating an administrator answers `SELF_TARGET_FORBIDDEN`**
-  (`admin/infrastructure/admin-error.util.ts`). The code is wrong and it is public:
-  changing it needs a decision.
 - **Exports with no caller**, kept by REF-074.
 
 ## How to measure again

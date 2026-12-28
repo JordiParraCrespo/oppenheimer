@@ -1,5 +1,4 @@
 import {
-  addDays,
   hoursOn,
   isAlwaysOpen,
   isLocalDate,
@@ -63,7 +62,7 @@ describe('hoursOn', () => {
   });
 
   it('falls back to the regular week past the dated days, and marks it so', () => {
-    const day = hoursOn({ regular, current }, addDays('2026-12-07', 7), '2026-12-07');
+    const day = hoursOn({ regular, current }, '2026-12-14', '2026-12-07');
     expect(day).toMatchObject({ basis: 'regular', special: false, weekday: 1 });
     expect(day.ranges).toEqual([
       { opens: '09:00', closes: '21:00', closesNextDay: false, fromDayBefore: false },
