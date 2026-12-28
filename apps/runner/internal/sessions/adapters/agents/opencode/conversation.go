@@ -279,5 +279,37 @@ func pickConversation(roots []parts.Session, mine, kept, shown string, taken fun
 	case listed(shown) && !taken(shown):
 		return shown
 	}
+	return newestFree(roots, taken)
+}
+
+// newestFree is the newest of roots no other OpenCode works in, or "".
+func newestFree(roots []parts.Session, taken func(string) bool) string {
 	return parts.Newest(roots, func(s parts.Session) bool { return !taken(s.ID) })
+}
+
+// workedIn is the conversations known to be the session's own, for a meter:
+// 1 and 2 of pickConversation, and 4 only where the folder is a worktree of
+// the session's own and none is known yet, for a first turn that was over
+// before anyone listened. In a folder of the person's the newest may be
+// another OpenCode's: a chat can show it and move on, but what is counted
+// stays counted.
+func (o *owners) workedIn(ctx context.Context, api api, session domain.Session, known bool) []string {
+	server := *session.Launch.Server
+	var own []string
+	for _, id := range []string{server.Conversation, o.current(ctx, server)} {
+		if id != "" {
+			own = append(own, id)
+		}
+	}
+	if known || len(own) > 0 || session.Folder != "" {
+		return own
+	}
+	roots, err := parts.Roots(ctx, api, server.Since, parts.Directory(server.Directory))
+	if err != nil {
+		return nil
+	}
+	if id := newestFree(roots, func(id string) bool { return o.others(server.Password, id) }); id != "" {
+		own = append(own, id)
+	}
+	return own
 }

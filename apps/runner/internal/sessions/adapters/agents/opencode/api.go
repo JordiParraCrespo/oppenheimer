@@ -99,9 +99,7 @@ func (a api) Children(ctx context.Context, session string) ([]parts.Session, err
 	return children, err
 }
 
-// Page is limit of a conversation's messages, oldest first, that come before
-// the cursor, or its last ones with none, and the cursor of the page before
-// them: "" at the conversation's start.
+// Page implements parts.Pages with OpenCode's own cursor.
 func (a api) Page(ctx context.Context, session string, limit int, before string) (messages []parts.Message, older string, err error) {
 	query := url.Values{"limit": {strconv.Itoa(limit)}}
 	if before != "" {
