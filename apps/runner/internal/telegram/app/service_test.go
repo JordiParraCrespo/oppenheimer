@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -49,6 +50,13 @@ func (f *fakeAPI) DeleteWebhook(context.Context, string) error {
 	f.webhooks++
 	f.mu.Unlock()
 	return nil
+}
+
+// polledFrom is the offset of each poll so far.
+func (f *fakeAPI) polledFrom() []int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.offsets)
 }
 
 func (f *fakeAPI) GetUpdates(ctx context.Context, _ string, offset int64, wait time.Duration) ([]Update, error) {
@@ -251,7 +259,7 @@ func TestLinkPollsAndHandsOnMessages(t *testing.T) {
 		if n := rec.delivered(); n != 2 {
 			t.Fatalf("%d messages delivered, want 2", n)
 		}
-		if asked := api.offsets[len(api.offsets)-1]; asked != 7 {
+		if asked := api.polledFrom()[len(api.polledFrom())-1]; asked != 7 {
 			t.Fatalf("the next poll asks from %d, want past both messages", asked)
 		}
 		if store.held.Token != token || api.webhooks != 1 {
@@ -295,9 +303,9 @@ func TestRevokedTokenStopsPolling(t *testing.T) {
 		if got := rec.last().State; got != domain.StateRevoked {
 			t.Fatalf("after a 401 the bot is %q, want revoked", got)
 		}
-		polls := len(api.offsets)
+		polls := len(api.polledFrom())
 		after(time.Hour)
-		if len(api.offsets) != polls {
+		if len(api.polledFrom()) != polls {
 			t.Fatal("a revoked token was polled again")
 		}
 	})
@@ -321,12 +329,12 @@ func TestUnlinkForgetsEverything(t *testing.T) {
 		if err := svc.Unlink(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		polls := len(api.offsets)
+		polls := len(api.polledFrom())
 		after(time.Hour)
 		if rec.last().State != domain.StateUnlinked || store.held.Token != "" || len(store.messages) != 0 {
 			t.Fatalf("after unlink: %+v, token kept %v, %d waiting", rec.last(), store.held.Token != "", len(store.messages))
 		}
-		if len(api.offsets) != polls {
+		if len(api.polledFrom()) != polls {
 			t.Fatal("a disconnected bot was polled again")
 		}
 	})
@@ -339,16 +347,16 @@ func TestUnkeptUpdatesAreAskedAgain(t *testing.T) {
 		api, store := newFakeAPI(), &memStore{advanceErr: errors.New("disk full")}
 		svc, rec := newService(t, api, store)
 		connected(t, svc, rec)
-		polls := len(api.offsets)
+		polls := len(api.polledFrom())
 		api.updates <- []Update{update(5, "a")}
 		after(BackoffMin - time.Millisecond)
-		if len(api.offsets) != polls {
+		if len(api.polledFrom()) != polls {
 			t.Fatal("a full disk was asked to keep the same updates again at once")
 		}
 		after(time.Millisecond)
-		if len(api.offsets) != polls+1 || api.offsets[polls] != 0 || store.held.Offset != 0 {
+		if len(api.polledFrom()) != polls+1 || api.polledFrom()[polls] != 0 || store.held.Offset != 0 {
 			t.Fatalf("polled from %v after a batch that was not kept, stored offset %d; want 0 asked again",
-				api.offsets[polls:], store.held.Offset)
+				api.polledFrom()[polls:], store.held.Offset)
 		}
 	})
 }
@@ -392,8 +400,8 @@ func TestRestartResumesAndAckForgets(t *testing.T) {
 		}
 		svc, rec := newService(t, api, store)
 		synctest.Wait()
-		if len(api.offsets) != 1 || api.offsets[0] != 9 {
-			t.Fatalf("polled from %v, want the stored offset", api.offsets)
+		if len(api.polledFrom()) != 1 || api.polledFrom()[0] != 9 {
+			t.Fatalf("polled from %v, want the stored offset", api.polledFrom())
 		}
 		svc.LinkUp(context.Background())
 		if n := rec.delivered(); n != 1 {

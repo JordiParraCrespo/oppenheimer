@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // usageEvery is how often ReportUsage measures the sessions: a minute's
@@ -183,12 +184,12 @@ func (s *Service) measureServed(ctx context.Context, session domain.Session) {
 		return
 	}
 	measured := make(chan struct{})
-	go func() {
+	crash.Go("measuring a session before it ends", func() {
 		defer close(measured)
 		s.usage.mu.Lock()
 		defer s.usage.mu.Unlock()
 		meter.Usage(session)
-	}()
+	})
 	select {
 	case <-measured:
 	case <-ctx.Done():

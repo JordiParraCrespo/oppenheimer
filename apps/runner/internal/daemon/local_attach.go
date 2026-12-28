@@ -20,6 +20,8 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 
 	"github.com/coder/websocket"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 type localControl struct {
@@ -46,7 +48,7 @@ func (d *Daemon) localAttach(w http.ResponseWriter, r *http.Request) error {
 	defer cancel()
 	defer func() { _ = pty.Close() }()
 
-	go func() {
+	crash.Go("showing a terminal on this host", func() {
 		defer cancel()
 		buf := make([]byte, sessions.TerminalBuffer)
 		for {
@@ -61,7 +63,7 @@ func (d *Daemon) localAttach(w http.ResponseWriter, r *http.Request) error {
 				return
 			}
 		}
-	}()
+	})
 
 	for {
 		kind, data, err := sock.Read(ctx)
