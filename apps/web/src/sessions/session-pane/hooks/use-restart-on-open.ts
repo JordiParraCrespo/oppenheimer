@@ -48,7 +48,10 @@ export function useRestartOnOpen(
   session: RestartOnOpenSession,
   restartOnOpen: boolean,
 ): SessionComeback {
-  const auto = restartOnOpen && session.lifecycle !== 'starting';
+  // Held for as long as the pane is open: its host's late word that it started
+  // makes the session `open`, and still nobody has asked for the task to run.
+  const [startedWhenOpened] = useState(session.lifecycle !== 'starting');
+  const auto = restartOnOpen && startedWhenOpened;
   const { mutate, isPending, isSuccess, error } = useRestartSession();
   const { id } = session;
   const qualifies =

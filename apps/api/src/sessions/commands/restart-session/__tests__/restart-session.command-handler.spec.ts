@@ -36,7 +36,7 @@ const SCOPE = {
   bypass: false,
 };
 
-function session() {
+function session(place: 'worktree' | 'cloud' = 'worktree') {
   return WorkSessionEntity.request({
     organizationId: 'org-acme',
     projectId: 'project-1',
@@ -44,6 +44,7 @@ function session() {
     hostId: 'host-1',
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
+    place,
   });
 }
 
@@ -137,6 +138,15 @@ describe('RestartSessionCommandHandler', () => {
     const { hints } = await handler.execute(command());
 
     expect(hints).toEqual(['host_offline']);
+    expect(dispatch.restart).not.toHaveBeenCalled();
+  });
+
+  it('sends a cloud session the launch alone: its host has nothing to restart', async () => {
+    work = session('cloud');
+
+    await handler.execute(command());
+
+    expect(dispatch.create).toHaveBeenCalledOnce();
     expect(dispatch.restart).not.toHaveBeenCalled();
   });
 
