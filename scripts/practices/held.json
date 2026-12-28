@@ -699,7 +699,7 @@
         "apps/runner/internal/pairing/app/service_test.go",
         "packages/go/selfupdate/selfupdate_test.go"
       ],
-      "in part": "a user, a key or a scope that the runner checks by itself, and the release-signing key handed to a workflow"
+      "in part": "a user, a key or a scope that the runner checks by itself, the release-signing key handed to a workflow, and a port that is opened without `net.Listen`, by `tls.Listen` or a `net.ListenConfig`"
     },
     "HTTP and WebSocket": {
       "check": [
@@ -1029,7 +1029,7 @@
   ".agents/rules/provider-integrations.md": {
     "The shape": {
       "review": ["provider-falls-back-by-the-rule"],
-      "in part": "a capability with no status route, a registry that takes two providers with one id, and a branch on a vendor’s name in the console"
+      "in part": "a capability with no status route, a registry that takes two providers with one id, and a branch on a vendor’s name in the console, or in the API through a list, `['groq'].includes(provider.id)`"
     },
     "The fallback rule, written once": {
       "in part": "a walk written again in a factory or a processor, or one whose lines name neither a provider nor a vendor"
@@ -1807,7 +1807,7 @@
         "apps/api/.dependency-cruiser.cjs#no-cross-module-internals"
       ],
       "review": ["every-refusal-is-on-the-route", "matched-by-id", "excuse-is-true"],
-      "in part": "a not-found thrown by hand instead of through `requireFound`, and a refusal told by a status that was put into a variable first"
+      "in part": "a not-found thrown by hand instead of through `requireFound`, and a refusal told by a status that was put into a variable first, or read off `error.response`"
     },
     "9. Logs and metrics": {
       "review": ["text-is-safe-where-it-lands", "secret-stays-inside"],
@@ -2625,7 +2625,7 @@
         "packages/go/httpx/httpx_test.go#TestRouterWritesProblems"
       ],
       "review": ["go-error-reaches-the-caller", "go-secret-and-download-are-guarded"],
-      "in part": "the order of what a request goes through before its handler"
+      "in part": "the order of what a request goes through before its handler, and a server started by `ListenAndServeTLS`"
     },
     "What the daemon runs": {
       "check": [

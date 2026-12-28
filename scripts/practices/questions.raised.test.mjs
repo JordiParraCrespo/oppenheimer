@@ -465,6 +465,10 @@ const RAISES = {
       'apps/api/src/__tests__/module-boundary-rules.spec.ts',
       ["  'domain-loads-ddd-domain': 'apps/api/src/__tests__/domain-ddd-entrypoint.spec.ts',"],
     ],
+    [
+      `${RUNNER}/arch/sessions_test.go`,
+      ['var readsOfSessions = []string{"Get", "List", "Rename"}'],
+    ],
     // An exception can be a line of the check itself.
     [
       'scripts/check-api-structure.mjs',
