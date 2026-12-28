@@ -7,11 +7,12 @@ paths:
 
 # Go Service Rules
 
-`apps/runner` is the Go template for services the NestJS API delegates to,
-and `packages/go/*` is the shared toolkit it is built from — the Go
-counterpart of `packages/backend/*`. It is the same hexagon as `apps/api`,
-written the way the Go community writes services — not a port of NestJS
-idioms.
+`apps/runner` is the agent on each host: it holds one outbound link to the
+control plane and answers its own commands on a Unix socket. It listens on no
+TCP port for either. `packages/go/*` is the shared toolkit it is built from,
+the Go counterpart of `packages/backend/*`. It is the same hexagon as
+`apps/api`, written the way the Go community writes programs, not a port of
+NestJS idioms.
 
 ## Modules and the workspace
 
@@ -19,10 +20,10 @@ idioms.
   (`github.com/jordiparracrespo/oppenheimer/packages/go/<name>`), listed in the
   root `go.work`. Each module's `go.mod` carries a `require` **and** a
   relative `replace` for every sibling it imports, transitively — `go mod
-  tidy` ignores `go.work`, and the Docker build must work without it.
+  tidy` ignores `go.work`, and each module must build without it.
 - A shared module never imports an app. Anything a second service could use
-  goes to `packages/go`; anything that names hosts, sessions, keys or this service's
-  scopes stays in the app.
+  goes to `packages/go`; anything that names hosts or sessions stays in the
+  app.
 - Each module has a `package.json` (`@oppenheimer/go-<name>`) whose scripts call
   `go` directly (the CI runners have no `make`), and declares the sibling
   modules it imports as `workspace:*` devDependencies. That declaration is
@@ -37,12 +38,10 @@ idioms.
 - `cmd/<binary>/main.go` only sets up signals and the build's version, and
   calls `command.Main`. `internal/command` is the command line: it parses the
   flags and calls a composition root. Neither wires anything.
-- `internal/server` is the **composition root** of `runner serve`, and
-  `internal/cli` is the composition root of the host agent's subcommands. A
-  context wires its own adapters in its `module.go` (`Deps`, `New`,
-  `Module`); the root calls `New` (the daemon does for `telegram` and
-  `whatsapp`, once per account) and hands one context's service to another
-  that needs it.
+- `internal/cli` is the **composition root**. A context wires its own adapters
+  in its `module.go` (`Deps`, `New`, `Module`); the root calls `New` (the
+  daemon does for `telegram` and `whatsapp`, once per account) and hands one
+  context's service to another that needs it.
 - What a subcommand does is in `cli`, most often a method on `cli.App`, not in
   `command`. What `runner run` keeps going is `internal/daemon`, which `cli`
   builds from `daemon.Deps` and which never imports `cli`.
@@ -52,9 +51,9 @@ idioms.
   context. A context that has an adapter per platform picks it in its
   `module.go`, from a value in its `Deps` (`service.Deps.OS`).
 - A bounded context is `internal/<name>/{domain,app,adapters/*,module.go}`.
-  `domain` imports nothing but `core/problem`, `auth/scope`, the pure helpers
-  `core/wiretext` and `core/batch`, and the app's `scopes`; `app` adds `auth`
-  and `core`; adapters import their own context, the wire packages (`link`,
+  `domain` imports nothing but `core/problem` and the pure helpers
+  `core/wiretext` and `core/batch`; `app` adds the rest of `core`; adapters
+  import their own context, the wire packages (`link`,
   `direct`) and any `packages/go` module. The wire packages import each other
   and a context's `domain`, nothing else. `internal/arch/arch_test.go` fails
   the build on anything else, tests included — add every new context to its
@@ -65,8 +64,8 @@ idioms.
   daemon still takes itself (`link_takes.go`: a session's start and stop, the
   host's update) move out one context at a time; add none there.
 - `packages/go/*` is domain-agnostic. If a shared module needs to know about
-  sessions or keys, invert it: declare an interface or callback (`ws.Authorizer`,
-  `auth.Verifier`) and let the context supply it.
+  sessions, invert it: declare an interface or callback (`ws.Source`) and let
+  the app supply it.
 - A path that comes from a session, a repository or the control plane is
   resolved with `filepath.EvalSymlinks` and checked against its root after
   resolving, never before: a symlinked command file pointed outside the
@@ -76,13 +75,14 @@ idioms.
 
 ## Dependency injection
 
-- Constructors take an `Options` struct; nothing reads globals or `os.Getenv`
-  outside `internal/config`.
+- Constructors take an `Options` struct. The environment is read in
+  `internal/config` and handed down. The files that still read it themselves
+  are counted in `internal/arch/exceptions_test.go`, which fails on a new one.
 - Ports are interfaces declared **next to the use case** (`app/ports.go`),
   not next to the adapter. Adapters assert conformance:
   `var _ app.Repository = (*Repository)(nil)`.
 - A nil optional dependency is a nil interface, never a typed nil pointer
-  wrapped in one (see `internal/server` around the JWT issuer).
+  wrapped in one.
 
 ## Errors
 
@@ -99,23 +99,18 @@ idioms.
 - Wrap with `%w`, compare with `errors.Is`/`errors.As`. `golangci-lint`'s
   `errorlint` enforces it.
 
-## Authentication and scopes
+## Identity and secrets
 
-- Every route under `/v1` sits behind `auth.Authenticate`; scope checks are
-  `auth.RequireScopes` on a router group, never inline `if` checks.
-- New resources get scopes in the app's `internal/scopes` catalog
-  (`resource:read|write`; `write` implies `read`); the grammar and `Set`
-  live in `packages/go/auth/scope` and are never redefined per service. Keys and tokens can only carry scopes their minter
-  holds — keep that check in the use case.
+- The control plane decides who may do what. The runner proves which host it
+  is with that host's identity key, and checks no user, API key or scope.
 - On a host, the identity files are 0600 and their directory 0700, written
   atomically (temp file, rename). A key any other account can read is refused,
   not used.
 - Nothing downloaded is trusted before it is verified, and nothing that failed
   verification survives on disk. The release-signing key is never in CI, in a
   config file or on a host: only its public half, compiled into the binary.
-- Secrets are compared with `crypto/subtle.ConstantTimeCompare`, stored as
-  SHA-256 (they are 256-bit random, not passwords), and never logged. A
-  verifier reports one `ErrInvalidCredential`; the reason is for the log.
+- A secret is compared with `crypto/subtle.ConstantTimeCompare` and never
+  logged.
 
 ## HTTP and WebSocket
 
@@ -123,20 +118,17 @@ idioms.
   `chi` is the only acceptable addition if groups outgrow `httpx.Router`.
 - Never set a global write timeout on the server — it kills WebSockets. Bound
   headers (`ReadHeaderTimeout`) and bodies (`httpx.MaxBytes`) instead.
-- One goroutine writes to a socket. Publishers enqueue on a bounded channel
-  and a full channel closes the client (`ws/conn.go`); never block a publisher
-  on a slow consumer.
+- One goroutine writes to a socket. On the link that is `ws.Pump`, which takes
+  its frames from a bounded `Source`; never block a publisher on a slow
+  consumer.
 - Long-lived work takes a `context.Context` and stops when it is cancelled;
   stopping a session is a context cancellation, not a flag the loop polls.
 
 ## Config and environment
 
-- The root `.env` is the only env file. `internal/config` loads it outside
-  production and never overwrites a real variable. Every new variable gets a
-  note in the root `.env.example` under "Runner (apps/runner)".
-- Required secrets fail `config.Parse` with every problem listed at once.
-  Optional capabilities are nil pointers (`cfg.JWT == nil`), reported by
-  `/health/capabilities`, never sentinel strings.
+- The runner reads its own environment and never the root `.env`, which is the
+  control plane's: a host has no checkout. Every new variable still gets a note
+  in the root `.env.example` under "Runner (apps/runner)".
 
 ## Tooling
 
@@ -160,5 +152,5 @@ idioms.
   without one, because a regex with no reason is unmaintainable. Anything a
   manifest could be used to attack (the vendor-login allowlist) stays in code:
   manifests are content that will one day arrive over the network.
-- Tests use `httptest` end to end (`internal/server/server_test.go`) and the
-  in-memory adapters; nothing in `pnpm test` needs Docker.
+- Tests of an HTTP or link client run against an `httptest` server
+  (`internal/link/link_test.go`); nothing in the Go tests needs Docker.
