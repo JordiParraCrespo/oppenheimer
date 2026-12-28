@@ -1,0 +1,40 @@
+
+   ▄▄▄▄▄▄  ▄▄     ▄▄ ▄▄▄▄▄▄▄ ▄▄▄    ▄▄   ┌──────────────────────────────────────────────────────────┐
+  ██╔═══██╗██║    ██║██╔════╝████╗  ██║  │ >_ Qwen Code (v0.33.1)                                   │
+  ██║   ██║██║ █╗ ██║█████╗  ██╔██╗ ██║  │                                                          │
+  ██║▄▄ ██║██║███╗██║██╔══╝  ██║╚██╗██║  │ API Key | stand-in (/model to change)                    │
+  ╚██████╔╝╚███╔███╔╝███████╗██║ ╚████║  │ ~/src/app                                                │
+   ╚══▀▀═╝  ╚══╝╚══╝ ╚══════╝╚═╝  ╚═══╝  └──────────────────────────────────────────────────────────┘
+
+  Tips: Add a QWEN.md file to give Qwen Code persistent project context.
+  ●︎ Extensions changed on disk. Run /reload-plugins to apply updates.
+  ●︎ Read context files: ~/.qwen/output-language.md
+
+  > ask both
+
+  ∴︎ Thought briefly (click or ctrl+o to expand)
+
+  ◆︎ Let me look.
+  ? AskUserQuestion Ask user 3 questions ←
+
+     Total ✓ ▸ Checks ✓   Note  Submit
+
+   Which checks should run?
+
+   ❯ [✓] 1. Unit
+            The unit tests
+     [ ] 2. Types
+            The type check
+     [ ] 3. Lint
+            The linter
+     [ ] 4. Type something...
+
+
+   ↑/↓: Navigate | ←/→: Switch tabs | Space: Toggle | Enter: Confirm | Esc: Cancel
+
+
+
+
+
+
+  ⠏ Waiting for user confirmation...

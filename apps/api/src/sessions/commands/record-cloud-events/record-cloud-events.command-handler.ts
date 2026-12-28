@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { throwIfRefused } from '../../application/session-create-refusal.policy';
+import { throwIfRefused } from '../../application/launch/session-create-refusal.policy';
+import { SessionPlanFactory } from '../../application/launch/session-plan.factory';
+import { SessionNamingResolver } from '../../application/naming/session-naming.resolver';
 import {
   SessionNoActiveOrganizationError,
   SessionNoCloudChatError,
 } from '../../application/session-errors.factory';
-import { SessionNamingResolver } from '../../application/session-naming.resolver';
-import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import { hasCloudChat } from '../../domain/cloud-chat.policy';
+import { hasCloudChat } from '../../domain/cloud/cloud-chat.policy';
+import { mintSessionSlug } from '../../domain/naming/session-slug.policy';
 import { adoptedCloudEntries, adoptionKey } from '../../domain/session-log-entry.factory';
-import { mintSessionSlug } from '../../domain/session-slug.policy';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_CLOUD_CHAT_REPOSITORY, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { RecordCloudEventsCommand } from './record-cloud-events.command';

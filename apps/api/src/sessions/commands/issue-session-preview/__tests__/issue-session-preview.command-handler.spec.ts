@@ -12,9 +12,9 @@ import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
 } from '../../../__tests__/session-repository.spec-support';
-import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import { previewAddressOf } from '../../../domain/session-preview.policy';
+import { AttachTicketFactory } from '../../../application/terminal/attach-ticket.factory';
+import { previewAddressOf } from '../../../domain/previews/session-preview.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { IssueSessionPreviewCommand } from '../issue-session-preview.command';
 import { IssueSessionPreviewCommandHandler } from '../issue-session-preview.command-handler';

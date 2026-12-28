@@ -17,7 +17,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import type { HostFinding } from '../../application/host-diagnosis.port';
+import type { HostFinding } from '../../application/diagnosis/host-diagnosis.port';
 import { HostDiagnosisResponseDto } from '../../dtos/host-diagnosis.response.dto';
 import { FindHostDiagnosisQuery } from './find-host-diagnosis.query';
 

@@ -1,13 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { SessionNamingResolver } from '../../application/naming/session-naming.resolver';
 import type {
   RunnerEventAck,
   RunnerSessionEvent,
-} from '../../application/record-session-events.port';
-import { SessionNamingResolver } from '../../application/session-naming.resolver';
+} from '../../application/runner-events/record-session-events.port';
 import type { SessionMeterRepositoryPort } from '../../database/session-meter.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import { type MeterReport, takeMeterReports } from '../../domain/session-meter.policy';
+import { type MeterReport, takeMeterReports } from '../../domain/usage/session-meter.policy';
 import { SESSION_METER_REPOSITORY, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { RecordSessionEventsCommand } from './record-session-events.command';
 

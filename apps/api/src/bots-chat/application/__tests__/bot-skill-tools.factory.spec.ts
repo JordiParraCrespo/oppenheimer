@@ -10,8 +10,8 @@ import { botSkillRepositoryFake } from '../../../bots/__tests__/bots-ports.spec-
 import { CreateBotSkillCommand } from '../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { DeleteBotSkillCommand } from '../../../bots/commands/delete-bot-skill/delete-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
-import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
 import { BotErrors } from '../../../bots/domain/bots.errors';
+import { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { FindBotSkillQuery } from '../../../bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../../bots/queries/find-bot-skills/find-bot-skills.query';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
-import type { SessionWake, SessionWakesPort } from '../application/session-wakes.port';
+import type { SessionWake, SessionWakesPort } from '../application/activity/session-wakes.port';
 
 /** The job that types a wake into its session; its payload is the `SessionWake`. */
 export const DELIVER_SESSION_WAKE_JOB = 'deliver-session-wake';

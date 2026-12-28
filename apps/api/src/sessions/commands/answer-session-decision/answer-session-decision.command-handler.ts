@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { QUESTION_KEY_GAP_MS } from '@oppenheimer/shared/sessions';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
 import {
   SessionDecisionHostOfflineError,
   SessionDecisionStaleError,
@@ -10,9 +10,9 @@ import {
 import { requireOnHost, SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
-import { decisionAnswerKeys } from '../../domain/session-decision.policy';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
 import { SessionErrors } from '../../domain/sessions.errors';
+import { decisionAnswerKeys } from '../../domain/transcript/session-decision.policy';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_DISPATCH, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { AnswerSessionDecisionCommand } from './answer-session-decision.command';

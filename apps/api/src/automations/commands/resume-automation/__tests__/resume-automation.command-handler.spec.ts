@@ -8,7 +8,7 @@ import { automationRepositoryFake } from '../../../__tests__/automations-ports.s
 import { AutomationPlanFactory } from '../../../application/automation-plan.factory';
 import type { AutomationRepositoryPort } from '../../../database/automation.repository.port';
 import { AutomationEntity } from '../../../domain/automation.entity';
-import { triggerFromInput } from '../../../domain/trigger-config.policy';
+import { triggerFromInput } from '../../../domain/triggers/trigger-config.policy';
 import { ResumeAutomationCommand } from '../resume-automation.command';
 import { ResumeAutomationCommandHandler } from '../resume-automation.command-handler';
 

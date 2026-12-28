@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
+import type { TurnCredentialsPort } from '../../../bots/application/model-access/turn-credentials.port';
 import { TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
 import {
   BotGoalResolver,

@@ -1,5 +1,5 @@
 import { Duration } from '@oppenheimer/backend-core';
-import type { SessionTerminalOutcome } from '../../../sessions/application/session-terminal.port';
+import type { SessionTerminalOutcome } from '../../../sessions/application/terminal/session-terminal.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../../domain/tools/bot-tool-text.policy';
 

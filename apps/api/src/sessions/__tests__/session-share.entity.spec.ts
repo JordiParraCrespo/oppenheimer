@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SessionShareEntity, type SessionShareSettings } from '../domain/session-share.entity';
+import {
+  SessionShareEntity,
+  type SessionShareSettings,
+} from '../domain/sharing/session-share.entity';
 
 /**
  * Who a share opens for, and what it lets them do. A wrong answer here is a

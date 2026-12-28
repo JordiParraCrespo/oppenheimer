@@ -3,15 +3,15 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { MAX_SESSION_CHECKOUTS } from '@oppenheimer/shared';
 import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
-import { requireActiveProject } from '../../application/require-active-project.policy';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import { requireActiveProject } from '../../application/launch/require-active-project.policy';
+import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
+import { SessionLaunchSpecFactory } from '../../application/launch/session-launch.factory';
+import { SessionPlanFactory } from '../../application/launch/session-plan.factory';
 import {
   SessionCheckoutAlreadyPresentError,
   SessionTooManyRepositoriesError,
 } from '../../application/session-errors.factory';
-import { SessionLaunchSpecFactory } from '../../application/session-launch.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
-import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';

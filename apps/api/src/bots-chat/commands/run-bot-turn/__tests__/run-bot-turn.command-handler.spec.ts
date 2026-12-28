@@ -8,7 +8,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { type ErrorReportContext, ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { None, Some } from 'oxide.ts';
 import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
-import type { TurnCredentialsPort } from '../../../../bots/application/turn-credentials.port';
+import type { TurnCredentialsPort } from '../../../../bots/application/model-access/turn-credentials.port';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import {
   botMessageRepositoryFake,

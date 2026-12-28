@@ -19,7 +19,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
-import type { IssuedDesktopTicket } from '../../application/desktop-ticket.factory';
+import type { IssuedDesktopTicket } from '../../application/desktop/desktop-ticket.factory';
 import { DesktopTicketResponseDto } from '../../dtos/desktop-ticket.response.dto';
 import { IssueDesktopTicketCommand } from './issue-desktop-ticket.command';
 

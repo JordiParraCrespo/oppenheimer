@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { PullRequestReadPort } from '../../../github/application/pull-request-read.port';
+import type { PullRequestReadPort } from '../../../github/application/pull-requests/pull-request-read.port';
 import { PULL_REQUEST_READS } from '../../../github/github.di-tokens';
 import { CloseSessionCommand } from '../../../sessions/commands/close-session/close-session.command';
 import { CreateSessionCommand } from '../../../sessions/commands/create-session/create-session.command';

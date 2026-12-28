@@ -8,8 +8,8 @@ import type {
   SessionToolDay,
   SessionToolTotal,
 } from './database/session-analytics.repository.port';
-import type { ActivityEvent, ActivitySession } from './domain/session-activity.policy';
-import type { SessionOrigin } from './domain/session-turn.policy';
+import type { ActivityEvent, ActivitySession } from './domain/activity/session-activity.policy';
+import type { SessionOrigin } from './domain/transcript/session-turn.policy';
 
 /**
  * The analytics aggregates' rows, as `SessionAnalyticsRepository` reads them.

@@ -13,7 +13,7 @@ import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
 import { BotDocumentMapper } from '../bot-document.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotDocumentRevision } from '../domain/bot.types';
-import type { BotDocumentEntity } from '../domain/bot-document.entity';
+import type { BotDocumentEntity } from '../domain/documents/bot-document.entity';
 import { BotDocumentOrmEntity } from './bot-document.orm-entity';
 import type {
   BotDocumentRepositoryPort,

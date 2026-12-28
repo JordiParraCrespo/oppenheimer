@@ -1,10 +1,10 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
-import type { HostAccessPort } from '../application/host-access.port';
-import { type HostAssertionPort } from '../application/host-assertion.port';
-import type { HostDiagnosisPort } from '../application/host-diagnosis.port';
-import type { HostKeyPort } from '../application/host-key.port';
-import type { HostVitalsPort } from '../application/host-vitals.port';
+import type { HostAccessPort } from '../application/access/host-access.port';
+import { type HostAssertionPort } from '../application/credentials/host-assertion.port';
+import type { HostKeyPort } from '../application/credentials/host-key.port';
+import type { HostDiagnosisPort } from '../application/diagnosis/host-diagnosis.port';
+import type { HostVitalsPort } from '../application/presence/host-vitals.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostMetadataRepositoryPort } from '../database/host-metadata.repository.port';
 import { type HostPairingTokenRepositoryPort } from '../database/host-pairing-token.repository.port';

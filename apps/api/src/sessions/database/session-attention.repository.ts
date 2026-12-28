@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import type { AttentionBucket } from '../domain/session-attention.policy';
+import type { AttentionBucket } from '../domain/activity/session-attention.policy';
 import type {
   AttentionOwner,
   SessionAttentionRepositoryPort,

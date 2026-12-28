@@ -17,12 +17,12 @@ import {
   workSessionRepositoryFake,
 } from '../../__tests__/session-repository.spec-support';
 import type { HostSessionRow } from '../../database/work-session.repository.port';
-import { SessionTerminalWatchEntity } from '../../domain/session-terminal-watch.entity';
+import { SessionTerminalWatchEntity } from '../../domain/terminal/session-terminal-watch.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import type { CloudFilesPort } from '../cloud-files.port';
-import { CloudTaskFactory } from '../cloud-task.factory';
-import { SessionLaunchSpecFactory } from '../session-launch.factory';
-import { SessionReconciliationResolver } from '../session-reconciliation.resolver';
+import type { CloudFilesPort } from '../cloud/cloud-files.port';
+import { CloudTaskFactory } from '../cloud/cloud-task.factory';
+import { SessionLaunchSpecFactory } from '../launch/session-launch.factory';
+import { SessionReconciliationResolver } from '../runner-events/session-reconciliation.resolver';
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const EPOCH = 7;

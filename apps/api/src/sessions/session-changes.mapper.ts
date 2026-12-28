@@ -1,5 +1,5 @@
 import type { SessionCheckoutChangesResponse } from '@oppenheimer/shared';
-import type { SessionCheckoutChangesListing } from './application/session-changes.port';
+import type { SessionCheckoutChangesListing } from './application/checkouts/session-changes.port';
 
 /** A session's changes, as the console reads them. */
 export class SessionChangesMapper {

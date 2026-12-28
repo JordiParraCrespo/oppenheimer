@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { HostUsagePort } from '../application/host-usage.port';
-import { HostUsageRegistry } from '../application/host-usage.registry';
+import type { HostUsagePort } from '../application/overview/host-usage.port';
+import { HostUsageRegistry } from '../application/overview/host-usage.registry';
 import { presenceOf } from './host-rows.spec-support';
 
 function usage(counts: Record<string, number>): HostUsagePort {

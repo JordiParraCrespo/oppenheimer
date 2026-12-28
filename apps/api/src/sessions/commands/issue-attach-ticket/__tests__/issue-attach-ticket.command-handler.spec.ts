@@ -8,8 +8,8 @@ import {
 } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
-import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
+import { AttachTicketFactory } from '../../../application/terminal/attach-ticket.factory';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { IssueAttachTicketCommand } from '../issue-attach-ticket.command';
 import { IssueAttachTicketCommandHandler } from '../issue-attach-ticket.command-handler';

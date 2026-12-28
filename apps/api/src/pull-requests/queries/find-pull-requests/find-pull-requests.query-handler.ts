@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
+import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
 import { PULL_REQUEST_DIRECTORY } from '../../../github/github.di-tokens';
 import { PullRequestNoActiveOrganizationError } from '../../application/pull-request-errors.factory';
 import type {

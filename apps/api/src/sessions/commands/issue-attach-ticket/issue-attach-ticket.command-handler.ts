@@ -1,12 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
+import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import {
   AttachTicketFactory,
   type IssuedAttachTicket,
-} from '../../application/attach-ticket.factory';
-import { SessionLoaderResolver } from '../../application/session-loader.resolver';
+} from '../../application/terminal/attach-ticket.factory';
 import { IssueAttachTicketCommand } from './issue-attach-ticket.command';
 
 /**

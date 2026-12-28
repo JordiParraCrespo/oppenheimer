@@ -3,7 +3,7 @@ import type { AutomationTriggerOrmEntity } from '../database/automation-trigger.
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps, SessionRevisionProps } from '../domain/automation.types';
 import type { RunReadModel } from '../domain/automation-read.types';
-import type { RoutineWebhookView } from '../domain/routine-webhook.types';
+import type { RoutineWebhookView } from '../domain/routines/routine-webhook.types';
 
 /**
  * One automation, one routine, a trigger of every source, a run and a stored

@@ -2,10 +2,13 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { VoiceProvider } from '@oppenheimer/shared';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotErrors } from '../../bots/domain/bots.errors';
-import { ChatgptSpeechResolver } from '../application/chatgpt-speech.resolver';
-import type { SpeechGrant, SpeechProvider } from '../application/speech-provider.port';
-import { SpeechProviderRegistry } from '../application/speech-provider.registry';
-import { VoiceTranscriptionResolver } from '../application/voice-transcription.resolver';
+import { ChatgptSpeechResolver } from '../application/transcription/chatgpt-speech.resolver';
+import type {
+  SpeechGrant,
+  SpeechProvider,
+} from '../application/transcription/speech-provider.port';
+import { SpeechProviderRegistry } from '../application/transcription/speech-provider.registry';
+import { VoiceTranscriptionResolver } from '../application/transcription/voice-transcription.resolver';
 import { VoiceErrors } from '../domain/voice.errors';
 import type { ChatgptSpeechPort } from '../infrastructure/speech-to-text.port';
 

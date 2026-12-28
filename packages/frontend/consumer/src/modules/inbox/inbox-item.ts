@@ -5,15 +5,17 @@ import type {
   WorkspaceBotApprovalEntity,
   WorkspaceBotNoticeEntity,
 } from '../bots/bot-conversation.entity';
+import type { GmailConnectionEntity } from '../mail/gmail-connection.entity';
 import type { ProjectEntity } from '../projects/project.entity';
 import type { PullRequestEntity } from '../pull-requests/pull-request.entity';
 import type { SessionEntity, SessionNotice, SessionUnattended } from '../sessions/session.entity';
 import type { TaskEntity } from '../tasks/task.entity';
+import type { WhatsappAccountEntity } from '../whatsapp/whatsapp-account.entity';
 import type { InboxMarkEntity } from './inbox-mark.entity';
 import type { InboxReportEntity } from './inbox-report.entity';
 
 /**
- * The Inbox: what needs you, composed from six reads the API already serves.
+ * The Inbox: what needs you, composed from reads the API already serves.
  * Nothing here is stored but the marks and the reports; an item is there while
  * its source says it needs you. A `notice` is a line a session's agent sent you
  * (`runner sessions notify`), read off the same sessions as a waiting session
@@ -22,7 +24,9 @@ import type { InboxReportEntity } from './inbox-report.entity';
  * until it is answered; a `task` is one an agent made, there until its person
  * takes it up (a TODO day, a session, or Dismiss). An `unattended` session is
  * a live session the backend reports has sat quiet past the deployment's threshold without
- * conversation activity: it waits for someone to move it forward.
+ * conversation activity: it waits for someone to move it forward. A `whatsapp`
+ * or `gmail` item is a number or an account of the reader's that was connected
+ * and dropped, there until it is back or removed.
  */
 export type InboxItemKind =
   | 'session'
@@ -33,7 +37,9 @@ export type InboxItemKind =
   | 'pull'
   | 'run'
   | 'report'
-  | 'task';
+  | 'task'
+  | 'whatsapp'
+  | 'gmail';
 
 /** Why a pull request is in the Inbox: a review asked of you, or yours, ready to merge. */
 export type InboxPullReason = 'requested' | 'ready';
@@ -58,9 +64,11 @@ export type InboxItem =
   | (InboxItemBase & { kind: 'pull'; pull: PullRequestEntity; reason: InboxPullReason })
   | (InboxItemBase & { kind: 'run'; run: AutomationRunEntity })
   | (InboxItemBase & { kind: 'report'; report: InboxReportEntity })
-  | (InboxItemBase & { kind: 'task'; task: TaskEntity });
+  | (InboxItemBase & { kind: 'task'; task: TaskEntity })
+  | (InboxItemBase & { kind: 'whatsapp'; account: WhatsappAccountEntity })
+  | (InboxItemBase & { kind: 'gmail'; connection: GmailConnectionEntity });
 
-/** The seven reads, as their hooks answer them. */
+/** The reads, as their hooks answer them. */
 export interface InboxSources {
   /** Every unresolved session; those `waiting-on-you` become items, and so does each one's notice. */
   sessions: readonly SessionEntity[];
@@ -78,6 +86,10 @@ export interface InboxSources {
   reports: readonly InboxReportEntity[];
   /** The agents' tasks waiting for their person (`awaitsTriage`), each an item; any other is skipped. */
   tasks: readonly TaskEntity[];
+  /** The reader's own WhatsApp numbers; those that dropped become items. */
+  whatsappAccounts: readonly WhatsappAccountEntity[];
+  /** The reader's own Gmail accounts; those that dropped become items. */
+  gmailConnections: readonly GmailConnectionEntity[];
   projects: readonly ProjectEntity[];
 }
 
@@ -125,17 +137,20 @@ export function sessionItemKey(
 /**
  * What an occurrence key is an occurrence of: a session (`session:<id>`,
  * `unattended:<id>`), a
- * bot's notices (`botnotice:<bot>`), a pull request (`pull:<repo>#<number>`),
+ * bot's notices (`botnotice:<bot>`), a dropped number or account
+ * (`whatsapp:<id>`, `gmail:<id>`), a pull request (`pull:<repo>#<number>`),
  * or the approval, run or report itself, whose key names one wait already. A
- * session's next wait, a bot's next notice, or a pull request's next push, is
- * the same subject under a new key.
+ * session's next wait, a bot's next notice, a number's next drop, or a pull
+ * request's next push, is the same subject under a new key.
  */
 export function inboxSubject(key: string): string {
   if (
     key.startsWith('session:') ||
     key.startsWith('unattended:') ||
     key.startsWith('notice:') ||
-    key.startsWith('botnotice:')
+    key.startsWith('botnotice:') ||
+    key.startsWith('whatsapp:') ||
+    key.startsWith('gmail:')
   ) {
     return key.split(':', 2).join(':');
   }
@@ -169,6 +184,11 @@ function runItemKey(run: { id: string }): string {
 /** A task by its id: it waits once, until its person takes it up. */
 function taskItemKey(task: { id: string }): string {
   return `task:${task.id}`;
+}
+
+/** A dropped number or account by the moment it dropped: the next drop asks again. */
+function droppedItemKey(kind: 'whatsapp' | 'gmail', id: string, at: Date): string {
+  return `${kind}:${id}:${at.toISOString()}`;
 }
 
 /** When a session's wait began, as near as its row says. */
@@ -245,6 +265,38 @@ function unattendedItems(
       key: session.unattended.key,
       since: session.unattended.since,
       projectIds: projectOf(session.projectId),
+      low: false,
+    });
+  }
+  return items;
+}
+
+/**
+ * The reader's own numbers and accounts that were connected and dropped, until
+ * they are back. One never paired has no `disconnectedAt`, and one being paired
+ * again is already in hand, so neither is listed.
+ */
+function droppedItems(sources: InboxSources): InboxItem[] {
+  const items: InboxItem[] = [];
+  for (const account of sources.whatsappAccounts) {
+    if (!account.disconnectedAt || !account.needsPairing) continue;
+    items.push({
+      kind: 'whatsapp',
+      account,
+      key: droppedItemKey('whatsapp', account.id, account.disconnectedAt),
+      since: account.disconnectedAt,
+      projectIds: [],
+      low: false,
+    });
+  }
+  for (const connection of sources.gmailConnections) {
+    if (!connection.disconnectedAt || !connection.needsReconnect) continue;
+    items.push({
+      kind: 'gmail',
+      connection,
+      key: droppedItemKey('gmail', connection.id, connection.disconnectedAt),
+      since: connection.disconnectedAt,
+      projectIds: [],
       low: false,
     });
   }
@@ -352,6 +404,7 @@ function inboxItems(sources: InboxSources, options: InboxOptions): InboxItem[] {
       low: false,
     });
   }
+  items.push(...droppedItems(sources));
   // One row per occurrence, whichever read named it first.
   const seen = new Set<string>();
   return items.filter((item) => !seen.has(item.key) && seen.add(item.key));

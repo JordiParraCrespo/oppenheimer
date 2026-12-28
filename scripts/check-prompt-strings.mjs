@@ -50,7 +50,7 @@ export const LEDGER = [
     why: "a log record's message, for whoever reads the API's log",
   },
   {
-    file: 'sessions/application/cloud-reply-log.factory.ts',
+    file: 'sessions/application/cloud/cloud-reply-log.factory.ts',
     starts: 'A host could not send a cloud reply',
     why: "a log record's message, for whoever reads the API's log",
   },
@@ -211,17 +211,17 @@ export const LEDGER = [
     why: "the line on the person's approval card for closing a session",
   },
   {
-    file: 'sessions/application/cloud-follow-up.resolver.ts',
+    file: 'sessions/application/cloud/cloud-follow-up.resolver.ts',
     starts: 'The agent moved on before the prompt could be sent.',
     why: "a refusal the API answers a person or client with, not a model's words",
   },
   {
-    file: 'sessions/application/session-prompt-typer.resolver.ts',
+    file: 'sessions/application/terminal/session-prompt-typer.resolver.ts',
     starts: 'The agent moved on before the prompt could be sent.',
     why: "a refusal the API answers a person or client with, not a model's words",
   },
   {
-    file: 'sessions/application/require-launchable-host.policy.ts',
+    file: 'sessions/application/launch/require-launchable-host.policy.ts',
     why: 'why a host cannot start a session, in the refusal the console shows',
   },
   {
@@ -233,23 +233,23 @@ export const LEDGER = [
     why: "the reason in a runner's acknowledgement, read by the runner's code",
   },
   {
-    file: 'sessions/domain/session-decision.policy.ts',
+    file: 'sessions/domain/transcript/session-decision.policy.ts',
     why: "refusals of an answer to a session's decision, for the person or client who sent it",
   },
   {
-    file: 'sessions/domain/session-prompt.policy.ts',
+    file: 'sessions/domain/terminal/session-prompt.policy.ts',
     why: 'why a prompt cannot be sent now, in the refusal its sender gets',
   },
   {
-    file: 'sessions/domain/session-terminal-watch.entity.ts',
+    file: 'sessions/domain/terminal/session-terminal-watch.entity.ts',
     why: "why a watch's pattern is refused, for the client that set it",
   },
   {
-    file: 'sessions/domain/session-transcript.policy.ts',
+    file: 'sessions/domain/transcript/session-transcript.policy.ts',
     why: 'what each redaction rule catches, a description for whoever reads the table',
   },
   {
-    file: 'sessions/domain/session-wake.policy.ts',
+    file: 'sessions/domain/activity/session-wake.policy.ts',
     starts: 'gh pr view',
     why: 'a shell command the wake hands the agent, filled into its prompt, not a sentence',
   },

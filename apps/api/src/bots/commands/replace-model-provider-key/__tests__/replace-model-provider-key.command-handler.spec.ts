@@ -3,7 +3,7 @@ import {
   modelProviderCredentialRepositoryFake,
   providerKeySealerFake,
 } from '../../../__tests__/bots-ports.spec-support';
-import { ModelProviderResolver } from '../../../application/model-provider.resolver';
+import { ModelProviderResolver } from '../../../application/model-access/model-provider.resolver';
 import { ReplaceModelProviderKeyCommand } from '../replace-model-provider-key.command';
 import { ReplaceModelProviderKeyCommandHandler } from '../replace-model-provider-key.command-handler';
 

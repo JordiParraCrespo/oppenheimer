@@ -6,7 +6,10 @@ import {
   type PullRequestLane,
   type PullRequestScope,
 } from '@oppenheimer/shared';
-import type { PullRequestSnapshot, ReadGap } from '../github/application/pull-request-access.port';
+import type {
+  PullRequestSnapshot,
+  ReadGap,
+} from '../github/application/pull-requests/pull-request-access.port';
 import { addressOf, installationIdOf } from '../github/domain/repository-address.policy';
 import type { PullRequestOrmEntity } from './database/pull-request.orm-entity';
 import type {

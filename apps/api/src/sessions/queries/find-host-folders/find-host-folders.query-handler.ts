@@ -1,9 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
-import type { HostFolderListing, HostFoldersPort } from '../../application/host-folders.port';
-import { listedOrThrow } from '../../application/host-folders-refusal.policy';
+import type { HostFolderListing, HostFoldersPort } from '../../application/hosts/host-folders.port';
+import { listedOrThrow } from '../../application/hosts/host-folders-refusal.policy';
 import type {
   RecentFolder,
   WorkSessionRepositoryPort,

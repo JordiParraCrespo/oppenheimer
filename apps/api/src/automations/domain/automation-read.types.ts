@@ -8,9 +8,9 @@ import type {
 } from '@oppenheimer/shared/automations';
 import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
 import type { AutomationEntity } from './automation.entity';
-import type { RunCauseSummary } from './automation-run.entity';
-import type { RoutineTurnTrace } from './routine-run-report.policy';
-import type { RoutineWebhookView } from './routine-webhook.types';
+import type { RoutineTurnTrace } from './routines/routine-run-report.policy';
+import type { RoutineWebhookView } from './routines/routine-webhook.types';
+import type { RunCauseSummary } from './runs/automation-run.entity';
 
 /** A bot routine as its bot's chat names it. */
 export interface BotRoutineRef {

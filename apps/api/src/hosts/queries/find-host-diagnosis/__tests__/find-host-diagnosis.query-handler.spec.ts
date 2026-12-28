@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it } from 'vitest';
 import { hostAccessFake, hostDiagnosisFake } from '../../../__tests__/hosts-ports.spec-support';
-import type { HostDiagnosisOutcome } from '../../../application/host-diagnosis.port';
+import type { HostDiagnosisOutcome } from '../../../application/diagnosis/host-diagnosis.port';
 import { HostNotFoundError } from '../../../application/host-errors.factory';
 import { FindHostDiagnosisQuery } from '../find-host-diagnosis.query';
 import { FindHostDiagnosisQueryHandler } from '../find-host-diagnosis.query-handler';

@@ -9,7 +9,7 @@ import type {
   SessionTerminalOutcome,
   SessionTerminalPort,
   TerminalDriveRequest,
-} from '../application/session-terminal.port';
+} from '../application/terminal/session-terminal.port';
 
 /** How long past the drive's own wait its screen may take to come back. */
 export const TERMINAL_REPLY_GRACE_MS = 10_000;

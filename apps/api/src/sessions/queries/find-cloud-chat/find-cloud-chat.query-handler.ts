@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { SessionNoCloudChatError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
-import { hasCloudChat } from '../../domain/cloud-chat.policy';
+import { hasCloudChat } from '../../domain/cloud/cloud-chat.policy';
 import type { CloudChatResponseDto } from '../../dtos/session-cloud-chat.response.dto';
 import { SessionCloudChatMapper } from '../../session-cloud-chat.mapper';
 import { SESSION_CLOUD_CHAT_REPOSITORY } from '../../sessions.di-tokens';

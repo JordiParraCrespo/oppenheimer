@@ -6,8 +6,8 @@ import type {
   HostTranscriptPage,
   SessionTranscriptOutcome,
   SessionTranscriptPort,
-} from '../../../application/session-transcript.port';
-import { SessionCloudRunEntity } from '../../../domain/session-cloud-run.entity';
+} from '../../../application/transcript/session-transcript.port';
+import { SessionCloudRunEntity } from '../../../domain/cloud/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { FindSessionTranscriptQuery } from '../find-session-transcript.query';

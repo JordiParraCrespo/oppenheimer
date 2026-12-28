@@ -9,7 +9,7 @@ import {
   type AutomationPermission,
   type AutomationPlace,
 } from '@oppenheimer/shared/automations';
-import { botTargetOf } from './application/bot-target.policy';
+import { botTargetOf } from './application/routines/bot-target.policy';
 import { sessionTargetOf } from './application/session-target.policy';
 import { AutomationRunMapper } from './automation-run.mapper';
 import { AutomationTriggerMapper } from './automation-trigger.mapper';

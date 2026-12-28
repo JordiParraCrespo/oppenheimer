@@ -1,10 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
+import type { SessionPort, SessionPortsPort } from '../../application/previews/session-ports.port';
 import { SessionFoldersTimedOutError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
-import type { SessionPort, SessionPortsPort } from '../../application/session-ports.port';
 import { SESSION_PORTS } from '../../sessions.di-tokens';
 import { FindSessionPortsQuery } from './find-session-ports.query';
 

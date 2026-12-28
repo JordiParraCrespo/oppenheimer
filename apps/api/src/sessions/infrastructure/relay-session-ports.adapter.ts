@@ -4,7 +4,10 @@ import type { PortListMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
 import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
-import type { SessionPortsOutcome, SessionPortsPort } from '../application/session-ports.port';
+import type {
+  SessionPortsOutcome,
+  SessionPortsPort,
+} from '../application/previews/session-ports.port';
 
 /**
  * How long a listing may take. A runner reads its process table, which is a

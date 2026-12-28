@@ -1,6 +1,10 @@
 import type { HostFactsDto } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
-import { factsHashOf, inventoryChanges, inventoryFromFacts } from '../domain/host-inventory.policy';
+import {
+  factsHashOf,
+  inventoryChanges,
+  inventoryFromFacts,
+} from '../domain/inventory/host-inventory.policy';
 
 const facts: HostFactsDto = {
   platform: 'ubuntu',
