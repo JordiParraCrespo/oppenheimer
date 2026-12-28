@@ -1,11 +1,10 @@
 import { Button, SettingsListRow } from '@oppenheimer/design-system-web';
 import { ExternalLink } from '@oppenheimer/design-system-web/icons';
-import type { TelegramAccountEntity } from '@oppenheimer/frontend-consumer';
+import type { HostEntity, TelegramAccountEntity } from '@oppenheimer/frontend-consumer';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConnectTelegramBotDialog } from '../../dialogs/connect-telegram-bot/connect-telegram-bot';
 import { DisconnectTelegramBotDialog } from '../../dialogs/disconnect-telegram-bot';
-import type { TelegramHost } from '../../lib/telegram-hosts';
 import { accountHandle } from './lib/account-handle';
 import { TelegramStatus } from './telegram-status';
 
@@ -20,7 +19,7 @@ export function TelegramAccountRow({
   hosts,
 }: {
   account: TelegramAccountEntity;
-  hosts: readonly TelegramHost[];
+  hosts: readonly HostEntity[];
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<'reconnect' | 'disconnect' | null>(null);

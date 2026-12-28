@@ -5,7 +5,6 @@ import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LinkWhatsappNumberDialog } from '../../dialogs/link-whatsapp-number/link-whatsapp-number';
-import { whatsappHostsOf } from '../../lib/whatsapp-hosts';
 import { WhatsappAccountRow } from '../../whatsapp-account-row/whatsapp-account-row';
 import { WhatsappAnsweringRow } from '../../whatsapp-answering-row/whatsapp-answering-row';
 import { WhatsappOwnerRow } from '../../whatsapp-owner-row/whatsapp-owner-row';
@@ -26,10 +25,9 @@ export function WhatsappAccounts() {
   const { t } = useTranslation();
   const { accounts, hosts, bots, error } = useSuspenseWhatsappSettings();
   const [linking, setLinking] = useState(false);
-  const choices = whatsappHostsOf(hosts);
-  const names = new Map(choices.map((host) => [host.id, host.name]));
-  const noHosts = choices.length === 0;
-  const refused = linkRefusal({ accounts: accounts.length, hosts: choices.length }, t);
+  const names = new Map(hosts.map((host) => [host.id, host.name]));
+  const noHosts = hosts.length === 0;
+  const refused = linkRefusal({ accounts: accounts.length, hosts: hosts.length }, t);
 
   const link = (
     <Button
@@ -82,7 +80,7 @@ export function WhatsappAccounts() {
         </>
       )}
       {linking ? (
-        <LinkWhatsappNumberDialog hosts={choices} onClose={() => setLinking(false)} />
+        <LinkWhatsappNumberDialog hosts={hosts} onClose={() => setLinking(false)} />
       ) : null}
     </>
   );
