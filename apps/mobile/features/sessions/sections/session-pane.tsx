@@ -3,8 +3,9 @@ import { Icon } from '@oppenheimer/design-system-mobile/icon';
 import { Clock, GitBranch } from '@oppenheimer/design-system-mobile/icons';
 import { SegmentedControl } from '@oppenheimer/design-system-mobile/segmented-control';
 import { Text } from '@oppenheimer/design-system-mobile/text';
-import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import type { SessionEntity, StreamStatus } from '@oppenheimer/frontend-consumer';
 import { formatAge } from '@oppenheimer/frontend-mobile';
+import type { TFunction } from 'i18next';
 import { useColorScheme } from 'nativewind';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,12 +37,7 @@ export function SessionPane({ session }: { session: SessionEntity }) {
   const [dockHeight, setDockHeight] = useState(0);
   const now = useNow(AGE_TICK_MS);
   const branch = session.cwdCheckout?.branch ?? session.cloud?.branch ?? null;
-  const status =
-    link.status === 'connecting'
-      ? t('sessions.mobile.connecting')
-      : link.status === 'offline'
-        ? t('sessions.session.hostLink.status.offline')
-        : null;
+  const status = linkNote(link.status, t);
 
   return (
     <KeyboardAvoidingView
@@ -112,4 +108,11 @@ export function SessionPane({ session }: { session: SessionEntity }) {
       </View>
     </KeyboardAvoidingView>
   );
+}
+
+/** What the pane's line says of the link; nothing while it is up. */
+function linkNote(status: StreamStatus, t: TFunction): string | null {
+  if (status === 'connecting') return t('sessions.mobile.connecting');
+  if (status === 'offline') return t('sessions.session.hostLink.status.offline');
+  return null;
 }
