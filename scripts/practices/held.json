@@ -906,7 +906,7 @@
         "lost-answer-is-not-done-twice",
         "listener-runs-twice-and-late"
       ],
-      "in part": "a claim, a slot or a limit under a name that no question knows (`takeOwnership`, `waiting`, `ROOM`)"
+      "in part": "a claim, a slot or a limit under a name that no question knows (`takeOwnership`, `waiting`, `ROOM`), and a count that comes before the lock of its own method, which a question asks about and no check refuses"
     },
     "Mapper": {
       "check": [

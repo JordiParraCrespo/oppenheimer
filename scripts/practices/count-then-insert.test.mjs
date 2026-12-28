@@ -86,6 +86,8 @@ test('a write that is handed the cap counts for itself, so an early answer may s
   const write = `if ((await this.notes.insert(note, NOTES_MAX)) === 'full') throw new NotesFullError();`;
   assert.deepEqual(linesOf([write]), []);
   assert.deepEqual(linesOf([early, write]), []);
+  const beside = 'await this.notes.save(parent);';
+  assert.deepEqual(linesOf([early, beside, write]), [], 'another write of the port needs no cap');
 });
 
 test('a refusal before a step that writes no such row is no race', () => {
@@ -106,7 +108,13 @@ test('a cap on how many rows one action takes is no room for a new one', () => {
     const write = `await this.notes.${act}(scope, open);`;
     assert.deepEqual(linesOf([read, refusal, write]), [], act);
   }
-  for (const adds of ['addCopies', 'closeAndOpenNext', 'updateOrInsert', 'issue']) {
+  for (const adds of [
+    'addCopies',
+    'closeAndOpenNext',
+    'closeAllAndOpenNext',
+    'updateOrInsert',
+    'issue',
+  ]) {
     const write = `await this.notes.${adds}(scope, open);`;
     assert.deepEqual(linesOf([read, refusal, write]), [2], adds);
   }
@@ -144,6 +152,41 @@ test('a handler counts under the lock that a port holds while it runs the work',
   assert.equal(inMethod(locked), 0);
   assert.equal(inMethod(''), 1, 'nobody says who asks for it');
   assert.equal(inMethod(`${locked} async again() { return this.addIn(manager, note); }`), 1);
+});
+
+test('that lock is followed through each method and each const on the way to the count', () => {
+  const hitsOf = (...members) =>
+    hitsIn(practice, { [HANDLER]: `class AddNote { ${members.join(' ')} }` }).length;
+  const count =
+    'if ((await this.notes.countOwn(manager)) >= NOTES_MAX) throw new NotesFullError();';
+  const insert = 'await this.notes.insert(note, manager);';
+
+  const locked =
+    'async execute() { return this.books.serialized((manager) => this.copy(manager)); }';
+  const copy = `async copy(manager) { await this.refuseWhenFull(manager); ${insert} }`;
+  const refuse = `async refuseWhenFull(manager) { ${count} }`;
+  assert.equal(hitsOf(locked, copy, refuse), 0);
+  assert.equal(hitsOf(locked.replace('serialized', 'transaction'), copy, refuse), 1);
+  const apart = 'async again() { return this.copy(manager); }';
+  assert.equal(hitsOf(locked, copy, refuse, apart), 1, 'one of the ways to it has no lock');
+  const itself = `async copy(manager) { ${count} ${insert} await this.copy(manager); }`;
+  assert.equal(hitsOf(itself), 1, 'nobody asks for it but the method itself');
+
+  const work = `const work = async (manager) => { ${count} ${insert} };`;
+  const byConst = `async execute() { ${work} return this.books.serialized(work); }`;
+  assert.equal(hitsOf(byConst), 0);
+  assert.equal(hitsOf(byConst.replace('serialized', 'transaction')), 1);
+  assert.equal(hitsOf(byConst.replace('return', 'if (manager) await work(manager); return')), 1);
+  const another = 'async again() { const work = () => this.books.touch(); return work(); }';
+  assert.equal(hitsOf(byConst, another), 0, 'the const of another method has the same name');
+  const isFull = 'const isFull = (await this.notes.countOwn(scope)) >= NOTES_MAX;';
+  const inWork = `if (isFull) throw new NotesFullError(); ${insert}`;
+  const early = `async execute() { ${isFull} return this.books.serialized(async (manager) => { ${inWork} }); }`;
+  assert.equal(
+    hitsOf(early),
+    1,
+    'the count is taken before the lock, and only its answer read there',
+  );
 });
 
 test('the size of a batch, of a text or of what the request holds is no count of rows', () => {

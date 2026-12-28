@@ -44,8 +44,9 @@ const isInWorkOf = ({ arguments: given }, node) =>
   given.some((work) => ts.isFunctionLike(work) && ts.findAncestor(node, (at) => at === work));
 
 /**
- * Whether a method holds a lock when it comes to a node: its own, or that of a
- * helper of its file, taken by then in the same transaction or held around the work.
+ * Whether a method holds a lock when it comes to a node: that of a helper of its
+ * file, taken by then in the same transaction or held around the work, or its own,
+ * which counts wherever the method takes it, after the node too.
  */
 export function takesLock(method, node) {
   if (locks(method)) return true;
@@ -178,7 +179,7 @@ export function spelledOut(node, names) {
 }
 
 /** Whether an identifier reads a name of this file: `ids`, `{ ids }`, `this.ids`; not a key, nor `other.ids`. */
-function readsName(node) {
+export function readsName(node) {
   if (!ts.isIdentifier(node) || node.parent.propertyName === node) return false;
   if (node.parent.name !== node || ts.isShorthandPropertyAssignment(node.parent)) return true;
   return node.parent.expression?.kind === ts.SyntaxKind.ThisKeyword;

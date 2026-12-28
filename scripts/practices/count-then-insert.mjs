@@ -9,13 +9,15 @@ import { wordsIn } from './support/constants.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
 import {
   calledName,
-  functionAround,
   helperOf,
+  isFunction,
   isHandedManager,
   isOfFile,
+  meaningsOf,
   methodCallsIn,
   namesIn,
   nodesUnder,
+  readsName,
   spelledOut,
   takesLock,
 } from './support/statements.mjs';
@@ -103,13 +105,21 @@ const isInSerialized = (node) =>
     ts.findAncestor(node, (at) => ts.isCallExpression(at) && calledName(at) === 'serialized'),
   );
 
-/** Under that lock: there, or in a method of the class that is asked for nowhere else. */
-function isSerialized(node) {
+/** What a node is in and the file can ask for by name: a method, a function, or `const work = async (manager) => …`. */
+const namedAround = (node) =>
+  ts.findAncestor(
+    node.parent,
+    (at) => isFunction(at) || (ts.isVariableDeclaration(at) && ts.isFunctionLike(at.initializer)),
+  );
+
+/** Under that lock: there, or in what the file asks for under it alone, by as many steps as it takes. */
+function isSerialized(node, names, seen = []) {
   if (isInSerialized(node)) return true;
-  const method = functionAround(node);
-  const isAsk = (at) => ts.isCallExpression(at) && helperOf(at) === method;
-  const asks = method ? nodesUnder(node.getSourceFile(), isAsk) : [];
-  return asks.length > 0 && asks.every(isInSerialized);
+  const named = namedAround(node);
+  if (seen.includes(named)) return false;
+  const isAsk = (at) => readsName(at) && meaningsOf(at.text, at, names).includes(named);
+  const asks = nodesUnder(node.getSourceFile(), isAsk);
+  return asks.length > 0 && asks.every((ask) => isSerialized(ask, names, [...seen, named]));
 }
 
 /** Outside a repository: a refusal at the cap, by a count that the same port's write does not take again. */
@@ -122,7 +132,7 @@ function countsBeforeTheWrite({ source, facts }) {
   // By node: one count is one hit, however many refusals read it.
   return [...new Map(asked)].flatMap(([node, cap]) => {
     const port = portCounted(node, names);
-    const write = port && !isSerialized(node) && writeWithout(cap, port, source);
+    const write = port && !isSerialized(node, names) && writeWithout(cap, port, source);
     if (!write) return [];
     return [[node, `${cap} before \`${port}.${calledName(write)}\`, which is not handed it`]];
   });
@@ -155,7 +165,10 @@ function isWriteUnder(call) {
   return isWrite && Boolean(capIn(call));
 }
 
-/** In a repository: a cap that a method which inserts holds something to, with no lock on it by then. */
+/**
+ * In a repository: a cap that a method which inserts holds something to, with no lock on it by
+ * then. A lock that the method takes itself passes after the count too.
+ */
 function countsWithoutLock({ source, facts }) {
   const names = namesIn(source);
   const writers = nodesUnder(source, isOfFile).filter((at) => INSERTS.test(at.getText()));
