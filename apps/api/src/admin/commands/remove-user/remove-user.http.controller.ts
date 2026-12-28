@@ -30,7 +30,7 @@ export class RemoveUserHttpController {
   @ApiOperation({
     summary: 'Delete a user',
     description:
-      'The same deletion as `DELETE /v1/users/{id}`: the account and what it holds elsewhere, its sessions’ work, hosts, projects, automations and workspace. The account itself goes last, so a delete that failed part way can be asked for again. An administrator cannot delete their own account here. It cannot be undone.',
+      'The same deletion as `DELETE /v1/users/{id}`: the account and what it holds elsewhere, its sessions’ work, hosts, projects, automations and workspace, unless somebody else owns that workspace too. The account itself goes last, so a delete that failed part way can be asked for again. An administrator cannot delete their own account here. It cannot be undone.',
   })
   @ApiResponse({ status: 200, type: AdminSuccessResponseDto })
   removeUser(

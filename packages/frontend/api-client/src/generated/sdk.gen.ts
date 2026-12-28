@@ -252,7 +252,7 @@ export const getMyPermissions = <ThrowOnError extends boolean = false>(options?:
 /**
  * Delete user
  *
- * Deletes the account and what it holds elsewhere: its sessions’ work, hosts, projects, automations and workspace. The account itself goes last, so a delete that failed part way can be asked for again. It cannot be undone.
+ * Deletes the account and what it holds elsewhere: its sessions’ work, hosts, projects, automations and workspace, unless somebody else owns that workspace too. The account itself goes last, so a delete that failed part way can be asked for again. It cannot be undone.
  */
 export const deleteUser = <ThrowOnError extends boolean = false>(options: Options<DeleteUserData, ThrowOnError>): RequestResult<DeleteUserResponses, DeleteUserErrors, ThrowOnError> => (options.client ?? client).delete<DeleteUserResponses, DeleteUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1425,7 +1425,7 @@ export const revokeUserSession = <ThrowOnError extends boolean = false>(options:
 /**
  * Delete a user
  *
- * The same deletion as `DELETE /v1/users/{id}`: the account and what it holds elsewhere, its sessions’ work, hosts, projects, automations and workspace. The account itself goes last, so a delete that failed part way can be asked for again. An administrator cannot delete their own account here. It cannot be undone.
+ * The same deletion as `DELETE /v1/users/{id}`: the account and what it holds elsewhere, its sessions’ work, hosts, projects, automations and workspace, unless somebody else owns that workspace too. The account itself goes last, so a delete that failed part way can be asked for again. An administrator cannot delete their own account here. It cannot be undone.
  */
 export const removeUser = <ThrowOnError extends boolean = false>(options: Options<RemoveUserData, ThrowOnError>): RequestResult<RemoveUserResponses, RemoveUserErrors, ThrowOnError> => (options.client ?? client).delete<RemoveUserResponses, RemoveUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

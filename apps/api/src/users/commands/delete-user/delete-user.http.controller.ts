@@ -23,7 +23,7 @@ export class DeleteUserHttpController {
   @ApiOperation({
     summary: 'Delete user',
     description:
-      'Deletes the account and what it holds elsewhere: its sessions’ work, hosts, projects, automations and workspace. The account itself goes last, so a delete that failed part way can be asked for again. It cannot be undone.',
+      'Deletes the account and what it holds elsewhere: its sessions’ work, hosts, projects, automations and workspace, unless somebody else owns that workspace too. The account itself goes last, so a delete that failed part way can be asked for again. It cannot be undone.',
   })
   @ApiResponse({ status: 200 })
   @ApiProblemResponse({ status: 404, description: 'User not found', code: 'USER_001' })

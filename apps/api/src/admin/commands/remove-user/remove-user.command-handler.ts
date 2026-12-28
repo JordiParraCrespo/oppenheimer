@@ -8,6 +8,7 @@ import type { AdminSuccessResponseDto } from '../../dtos/admin-user.response.dto
 import type { AdminAuthPort } from '../../infrastructure/admin-auth.port';
 import {
   AdminSelfTargetForbiddenError,
+  AdminUpstreamFailedError,
   AdminUserNotFoundError,
 } from '../../infrastructure/admin-error.util';
 import { RemoveUserCommand } from './remove-user.command';
@@ -29,7 +30,9 @@ export class RemoveUserCommandHandler
 
   async execute(command: RemoveUserCommand): Promise<AdminSuccessResponseDto> {
     await this.admin.assertMayDeleteUsers(command.headers);
-    if (command.userId === command.actorId) throw new AdminSelfTargetForbiddenError();
+    // Postgres reads an id in either case.
+    if (command.userId.toLowerCase() === command.actorId.toLowerCase())
+      throw new AdminSelfTargetForbiddenError();
     try {
       await this.commandBus.execute<DeleteUserCommand, void>(
         new DeleteUserCommand({ userId: command.userId }),
@@ -38,7 +41,8 @@ export class RemoveUserCommandHandler
       if (error instanceof AppError && error.code === UserErrors.NOT_FOUND.code) {
         throw new AdminUserNotFoundError();
       }
-      throw error;
+      if (error instanceof AppError) throw error;
+      throw new AdminUpstreamFailedError({ cause: error });
     }
     return { success: true };
   }

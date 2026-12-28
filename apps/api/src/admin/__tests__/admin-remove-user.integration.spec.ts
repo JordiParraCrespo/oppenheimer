@@ -96,7 +96,7 @@ describe('Admin delete-user (integration)', () => {
     // In a workspace that is not theirs, so nothing lets go of it.
     await connectGithub(owner.id, await workspaceOf(admin.id));
 
-    expect((await remove(owner.id)).status).toBeGreaterThanOrEqual(400);
+    expect(await remove(owner.id)).toMatchObject({ status: 502, body: { code: 'ADMIN_008' } });
 
     expect(await countOf('user', 'id', owner.id)).toBe(1);
     expect(await countOf('account', 'userId', owner.id)).toBe(1);
@@ -104,9 +104,9 @@ describe('Admin delete-user (integration)', () => {
   });
 
   it('refuses an administrator their own account, and deletes nothing', async () => {
-    const refused = await remove(admin.id);
-
-    expect(refused).toMatchObject({ status: 403, body: { code: 'ADMIN_004' } });
+    for (const id of [admin.id, admin.id.toUpperCase()]) {
+      expect(await remove(id)).toMatchObject({ status: 403, body: { code: 'ADMIN_004' } });
+    }
     expect((await call('/api/v1/users/me', { token: admin.sessionToken })).status).toBe(200);
   });
 

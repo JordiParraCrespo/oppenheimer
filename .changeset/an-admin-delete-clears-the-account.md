@@ -7,4 +7,4 @@
 does: its automations, hosts, sessions, projects and workspace first, the account
 and its sign-ins last, in one write. It used to answer 502 for a person who had
 started a session or connected GitHub, and leave their account with nobody able
-to sign in to it.
+to sign in to it. No account delete takes a workspace that somebody else owns too.
