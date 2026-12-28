@@ -319,6 +319,7 @@
     "rule": "packages/shared/AGENTS.md#What does not live here",
     "paths": [
       "packages/shared/src/!(guide|protocol)/**/!(*.spec|*.gen).ts",
+      "packages/shared/src/!(*.spec|*.gen).ts",
       "apps/api/src/**/*.request.dto.ts"
     ],
     "adds": [
@@ -333,6 +334,7 @@
     "paths": [
       "packages/frontend/{consumer,core}/src/modules/**/!(*.spec).ts",
       "packages/shared/src/!(protocol|guide|feature-flags)/**/!(*.spec|*.gen).ts",
+      "packages/shared/src/!(*.spec|*.gen).ts",
       "apps/cli/src/lib/!(*.spec).ts",
       "apps/mcp/src/!(*.spec).ts"
     ],

@@ -180,7 +180,8 @@
       "^\\s*'[^']+':( ['\"{\\[A-Z]|$)|^( {6}|  [A-Z]+_)\\w+: (['\"][^'\"]* |[A-Z_]+,$)",
       "^\\s*\\[?'[@/\\w][\\w@./*-]+( [\\w.]+)?',|^\\s*/.*/,$",
       "^const [A-Z_]+ = (new Set\\()?\\['|^var \\w+ = \\[\\]string\\{\"|\\ballow: \\['",
-      "\"[\\w-]+\"(,|\\]|$)|^\\s*\".+\"(: +(\\d+|\\{.*\\}))?,?$"
+      "\"[\\w-]+\"(,|\\]|$)|^\\s*\".+\"(: +(\\d+|\\{.*\\}))?,?$",
+      "\\bcontinue;|\\breturn;|[=!]== '[^']+'|\\.(includes|startsWith|endsWith|test)\\("
     ],
     "ask": "Read each entry that this change adds to the list a check or a spec keeps of what it lets through. Does it let through the one thing it names, and nothing beside it? Is there a reason next to it, is that true, and does it say why the code cannot do what the rule asks? Is no cap higher than it was? A new edge between two modules or packages has no room for a reason: find it in the code that needs the edge."
   },

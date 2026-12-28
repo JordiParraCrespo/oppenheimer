@@ -99,6 +99,7 @@ const ASKED_OF_ANY_CHANGE = {
   'every-client-gets-the-same-answer': [
     'packages/frontend/consumer/src/modules/hosts/host-order.ts',
     SHARED,
+    'packages/shared/src/routes.ts',
     'apps/cli/src/lib/session-words.ts',
     'apps/mcp/src/session-tools.ts',
   ],
@@ -233,7 +234,14 @@ const RAISES = {
         '    if (NOT_OURS.includes(error.name)) return null;',
         '    switch (error?.name) {',
         '    switch ((error as Error).name) {',
+        '    if ((error as HostError).status === 409) return null;',
+        '    const { name } = error;',
+        '    const { code, status } = error;',
       ],
+    ],
+    [
+      'apps/web/src/features/hosts/dialogs/rename-host.tsx',
+      ['      if (error.status === 409) setTaken(true);'],
     ],
   ],
   'two-creates-make-one': [
@@ -245,6 +253,8 @@ const RAISES = {
           'Name Slug Email Title Handle',
           (what) => `    const taken = await this.hosts.findOneBy${what}(scope, wanted);`,
         ),
+        '    const taken = await this.hosts.findNamed(scope, wanted);',
+        '    if (await this.hosts.isNameTaken(scope, wanted)) return Err(taken());',
       ],
     ],
     // The insert that a new limit is for may be there already.
@@ -252,12 +262,14 @@ const RAISES = {
       REPOSITORY,
       [
         '    const held = await manager.count(HostOrmEntity, { where });',
+        '      .getExists();',
+        '      .getCount();',
         ...forEachOf(
-          'HOSTS_MAX HOSTS_LIMIT HOSTS_PER_ACCOUNT MAX_HOSTS max limits.maxHosts',
+          'HOSTS_MAX HOSTS_LIMIT HOSTS_CAP HOSTS_PER_ACCOUNT MAX_HOSTS LIMIT_HOSTS max limits.maxHosts limit cap fence.cap hostsLimit',
           (cap) => `    return held.length >= ${cap};`,
         ),
-        '    if (maxHosts <= held) return false;',
-        '    if (max - held <= 0) return false;',
+        ...forEachOf('maxHosts limit', (cap) => `    if (${cap} <= held) return false;`),
+        ...forEachOf('max cap', (cap) => `    if (${cap} - held <= 0) return false;`),
       ],
     ],
   ],
@@ -267,10 +279,21 @@ const RAISES = {
       MIGRATION,
       [
         '        "code" character varying(64) NOT NULL,',
+        '        code character varying(64) NOT NULL,',
         ...forEachOf(
           'character(6) char(6) varchar(64) text json jsonb bytea',
           (type) => `        "code" ${type} NOT NULL,`,
         ),
+        ...forEachOf(
+          'character(6) char(6) varchar(64) text json jsonb bytea',
+          (type) => `        code ${type}`,
+        ),
+        "        code text DEFAULT 'none',",
+        "        code text CHECK (code <> ''),",
+        '        code varchar(64),',
+        '      ALTER TABLE host ADD code varchar(24)',
+        '      ALTER TABLE host ADD COLUMN code text',
+        '      ALTER TABLE host ADD COLUMN IF NOT EXISTS code text',
       ],
     ],
     [
@@ -299,7 +322,20 @@ const RAISES = {
   'linter-asks-as-much-as-before': [
     ['scripts/practices/questions/api.json', ['      "apps/api/src/**/*.repository.ts"']],
   ],
+  'sql-answer-is-read-by-key': [
+    [
+      REPOSITORY,
+      [
+        '      .values(rows)',
+        '      .values(hosts.map((host) => this.mapper.toPersistence(host)))',
+        '      .orIgnore()',
+        "      .orUpdate(['label'], ['id'])",
+        "      .returning(['id'])",
+      ],
+    ],
+  ],
   'shared-is-read-on-both-sides': [
+    ['packages/shared/src/routes.ts', ["export const HOSTS_ROUTE = '/hosts';"]],
     [
       REQUEST,
       [
@@ -325,6 +361,21 @@ const RAISES = {
     [
       'apps/api/src/__tests__/module-boundary-rules.spec.ts',
       ["  'domain-loads-ddd-domain': 'apps/api/src/__tests__/domain-ddd-entrypoint.spec.ts',"],
+    ],
+    // An exception can be a line of the check itself.
+    [
+      'scripts/check-api-structure.mjs',
+      [
+        "    if (module === 'hosts') fail(path);",
+        "    if (module !== 'hosts') fail(path);",
+        '    if (isOld(module)) continue;',
+        '    if (isOld(module)) return;',
+        ...forEachOf(
+          'includes startsWith endsWith',
+          (asks) => `    const isOld = path.${asks}('hosts');`,
+        ),
+        '    const isOld = /hosts/.test(path);',
+      ],
     ],
   ],
   'state-has-one-home': [
@@ -379,7 +430,15 @@ for (const [id, paths] of Object.entries(ASKED_OF_ANY_CHANGE)) {
 
 /** Lines that a pattern leaves out on purpose: with them, a question would be raised by nearly every file. */
 const RAISES_NOTHING = {
-  'two-creates-make-one': [REPOSITORY, ['    const pages = Math.max(1, wanted);']],
+  'two-creates-make-one': [
+    REPOSITORY,
+    [
+      '    const pages = Math.max(1, wanted);',
+      '      take: limit + 1,',
+      '    const hasMore = rows.length > limit;',
+      '    const name = await this.findName(id);',
+    ],
+  ],
   'read-and-state-sit-where-they-are-drawn': [
     'apps/web/src/features/hosts/sections/host-list.tsx',
     [
@@ -391,7 +450,12 @@ const RAISES_NOTHING = {
   ],
   'secret-stays-inside': [
     `${HOSTS}/infrastructure/host-facts.gateway.ts`,
-    ['  nextPageToken?: string;', '  pageToken: string;'],
+    [
+      '  nextPageToken?: string;',
+      '  pageToken: string;',
+      '    const text = await answer.text();',
+      '    return text;',
+    ],
   ],
 };
 

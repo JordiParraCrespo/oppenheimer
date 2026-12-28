@@ -98,6 +98,7 @@ const MADE_UP = {
   'failed-send-keeps-the-text': ['  void send(draft);'],
   'form-refuses-as-the-api-does': ["  name: z.string().min(1, 'Give it a name'),"],
   'go-error-reaches-the-caller': ['\t\thttp.Error(w, err.Error(), http.StatusNotFound)'],
+  'matched-by-id': ['    const { name } = error;'],
   'no-text-outside-the-catalogs': ['<span>{count} hosts online</span>'],
   'older-answer-changes-nothing': [
     '  const timer = setTimeout(() => rename.mutate(draft), SAVE_AFTER_MS);',
