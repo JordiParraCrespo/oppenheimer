@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
 import type { CredentialOwner } from '../../../auth/domain/scope-context.types';
-import type { SessionShareEntity } from '../../domain/session-share.entity';
+import type { SessionShareEntity } from '../../domain/sharing/session-share.entity';
 
 /** What the query answers: the share, and who it acts as while their account is active. */
 export interface FoundSessionShare {

@@ -17,9 +17,6 @@ const (
 	// subagentListEvery is how often a conversation's subagents are listed
 	// again; their files are read at every check once listed.
 	subagentListEvery = time.Second
-	// subagentsMax bounds how many subagents one conversation follows, the
-	// newest ones, so a session that has run hundreds sends what matters.
-	subagentsMax = 64
 	// subagentHistoryMax bounds how much of a subagent's file an attachment
 	// sends of what it did before: its tail, from a line's start.
 	subagentHistoryMax = 512 << 10
@@ -66,7 +63,7 @@ func newSubagentFollower(source chat.SubagentSource, fresh func() chat.Transcrib
 // holds each line once.
 func (f *follower) checkSubagents() {
 	s := f.subs
-	if s == nil || f.history != historySent || len(f.pending) > 0 || f.path == "" || f.path == "-" {
+	if s == nil || f.History != chat.HistorySent || len(f.Pending) > 0 || f.path == "" || f.path == "-" {
 		return
 	}
 	if s.main != f.path {
@@ -78,7 +75,7 @@ func (f *follower) checkSubagents() {
 		s.list()
 	}
 	for _, read := range s.ordered() {
-		entries, done := s.read(read, f.entryMax)
+		entries, done := s.read(read, f.EntryMax)
 		if len(entries) == 0 {
 			continue
 		}
@@ -106,8 +103,8 @@ func (s *subagentFollower) list() {
 		all = append(all, found{file, info.ModTime()})
 	}
 	slices.SortFunc(all, func(a, b found) int { return b.mod.Compare(a.mod) })
-	if len(all) > subagentsMax {
-		all = all[:subagentsMax]
+	if len(all) > chat.SubagentsMax {
+		all = all[:chat.SubagentsMax]
 	}
 	newest := make(map[string]bool, len(all))
 	for _, f := range all {
@@ -241,12 +238,8 @@ func (s *subagentFollower) advance(r *subagentRead, max int) {
 // emitAll sends entries in batches; whether every one left.
 func (f *follower) emitAll(entries []string) bool {
 	for len(entries) > 0 {
-		n, size := 0, 0
-		for n < len(entries) && n < f.batchMax && (n == 0 || size+len(entries[n]) <= chatBatchBytes) {
-			size += len(entries[n])
-			n++
-		}
-		if f.emit(app.ChatBatch{Entries: entries[:n]}) != nil {
+		n := f.Fits(entries)
+		if f.Emit(app.ChatBatch{Entries: entries[:n]}) != nil {
 			return false
 		}
 		entries = entries[n:]

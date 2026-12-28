@@ -2,7 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotDocumentName } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotDocumentRevision } from '../domain/bot.types';
-import type { BotDocumentEntity } from '../domain/bot-document.entity';
+import type { BotDocumentEntity } from '../domain/documents/bot-document.entity';
 
 /** One page of a document's revisions, and the number to read below for the next; null on the last page. */
 export interface BotDocumentRevisionPage {

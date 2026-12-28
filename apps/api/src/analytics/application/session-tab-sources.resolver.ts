@@ -7,7 +7,7 @@ import type {
 import {
   type SessionActivityReport,
   sessionActivityReport,
-} from '../../sessions/domain/session-activity.policy';
+} from '../../sessions/domain/activity/session-activity.policy';
 import { SESSION_ANALYTICS_READER } from '../../sessions/sessions.di-tokens';
 import type {
   TaskOfSession,

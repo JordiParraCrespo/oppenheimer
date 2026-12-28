@@ -1,4 +1,4 @@
-import type { ReceivedWebhook, RoutineWebhookView } from './domain/routine-webhook.types';
+import type { ReceivedWebhook, RoutineWebhookView } from './domain/routines/routine-webhook.types';
 import {
   IssuedRoutineWebhookResponseDto,
   RoutineWebhookReceivedResponseDto,

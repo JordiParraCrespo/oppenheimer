@@ -372,8 +372,8 @@ export {
   FigureTableRowSkeleton,
 } from './components/figure-table';
 export { FileIcon } from './components/file-icon';
-export type { HostCardOffline, HostCardStatus } from './components/host-card';
-export { HostCard, HostCardSkeleton } from './components/host-card';
+export type { HostCardOffline, HostCardProblem, HostCardStatus } from './components/host-card';
+export { HostCard, HostCardProblems, HostCardSkeleton } from './components/host-card';
 export type { HostLinkForm, HostLinkLabels, HostLinkPhase } from './components/host-link';
 export { HostLinkChrome } from './components/host-link';
 export type { IconButtonProps } from './components/icon-button';
@@ -426,7 +426,6 @@ export type { KpiFamily } from './components/kpi-tile';
 export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
-export { MilestoneCard, MilestoneGrid } from './components/milestone-card';
 export type {
   MilestoneTimelineControls,
   TimelineMilestone,
@@ -439,7 +438,6 @@ export type {
   CalendarEntryKind,
 } from './components/month-calendar';
 export { CALENDAR_KIND_ACCENT, CalendarEntry, MonthCalendar } from './components/month-calendar';
-export { NumberStepper } from './components/number-stepper';
 export {
   PageHeader,
   PageHeaderMeta,
@@ -533,7 +531,6 @@ export {
   SessionList,
   SortableSessionItem,
 } from './components/session-item';
-export { SessionPaneBack, SessionPaneHeader } from './components/session-pane-header';
 export {
   SettingsAddRow,
   SettingsForm,
@@ -623,12 +620,6 @@ export {
   TaskSelectionBar,
   TaskSessionChip,
 } from './components/task-board';
-export {
-  TemplateGrid,
-  TemplateItem,
-  TemplateTile,
-  TemplateTiles,
-} from './components/template-grid';
 export type { TerminalHostLink, TerminalLinkState, TerminalTone } from './components/terminal';
 export {
   Terminal,

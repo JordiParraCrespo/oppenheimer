@@ -1,6 +1,6 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { VoiceStatusDto } from '@oppenheimer/shared';
-import { SpeechProviderRegistry } from '../../application/speech-provider.registry';
+import { SpeechProviderRegistry } from '../../application/transcription/speech-provider.registry';
 import { VoiceTranscriptionMapper } from '../../voice-transcription.mapper';
 import { FindVoiceStatusQuery } from './find-voice-status.query';
 

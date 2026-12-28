@@ -10,8 +10,8 @@ import {
   HostTooManyPairingTokensError,
 } from '../../application/host-errors.factory';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
-import { HostPairingTokenEntity } from '../../domain/host-pairing-token.entity';
-import { generatePairingTokenSecret } from '../../domain/pairing-token-secret.factory';
+import { HostPairingTokenEntity } from '../../domain/pairing/host-pairing-token.entity';
+import { generatePairingTokenSecret } from '../../domain/pairing/pairing-token-secret.factory';
 import { HOST_PAIRING_TOKEN_REPOSITORY } from '../../hosts.di-tokens';
 import { RunnerReleaseConfig } from '../../infrastructure/runner-release.config';
 import { MintPairingTokenCommand } from './mint-pairing-token.command';

@@ -1,0 +1,43 @@
+diff --git a/apps/web/src/features/projects/lib/project-draft.ts b/apps/web/src/features/projects/lib/project-draft.ts
+index 9d5c4965..80436c88 100644
+--- a/apps/web/src/features/projects/lib/project-draft.ts
++++ b/apps/web/src/features/projects/lib/project-draft.ts
+@@ -18,7 +18,7 @@ import { z } from 'zod';
+  */
+ export const projectFormSchema = createProjectSchema.pick({ name: true }).extend({
+   // The API's nullable text is a plain one here: an empty box is no description.
+-  description: createProjectSchema.shape.description.unwrap().unwrap(),
++  description: z.string().trim().max(500),
+   rows: z.array(z.object({ id: z.string(), isDefault: z.boolean(), branch: z.string() })),
+   defaultHostId: z.string().nullable(),
+   defaultAgent: z.enum(CODING_AGENT_IDS).nullable(),
+diff --git a/apps/web/src/features/projects/screens/project.tsx b/apps/web/src/features/projects/screens/project.tsx
+index 02aad722..579f7b6d 100644
+--- a/apps/web/src/features/projects/screens/project.tsx
++++ b/apps/web/src/features/projects/screens/project.tsx
+@@ -65,11 +65,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
+               ) : null
+             }
+           />
+-          {project?.description ? (
+-            <p className="m-0 max-w-prose text-sm text-pretty break-words whitespace-pre-line text-fg-muted">
+-              {project.description}
+-            </p>
+-          ) : null}
++          <p className="m-0 text-sm text-gray-500 dark:text-gray-400">{project?.description ?? '—'}</p>
+         </PageHeader>
+       </div>
+       <div className="flex flex-wrap items-center gap-3">
+diff --git a/packages/shared/src/schemas/project.schema.ts b/packages/shared/src/schemas/project.schema.ts
+index decf59eb..edf39b5a 100644
+--- a/packages/shared/src/schemas/project.schema.ts
++++ b/packages/shared/src/schemas/project.schema.ts
+@@ -79,7 +79,7 @@ const projectFields = {
+ /** `POST /projects`. Name and repositories are required (the list may be empty); the rest is not. */
+ export const createProjectSchema = z.object({
+   name: projectFields.name,
+-  description: projectFields.description.optional(),
++  description: projectFields.description.default(null),
+   repositories: projectFields.repositories,
+   defaultHostId: projectFields.defaultHostId.optional(),
+   defaultAgent: projectFields.defaultAgent.optional(),

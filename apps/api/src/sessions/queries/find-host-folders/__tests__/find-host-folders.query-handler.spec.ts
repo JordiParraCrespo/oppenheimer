@@ -1,8 +1,11 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
-import type { HostFoldersOutcome, HostFoldersPort } from '../../../application/host-folders.port';
+import type {
+  HostFoldersOutcome,
+  HostFoldersPort,
+} from '../../../application/hosts/host-folders.port';
 import { HostFoldersMapper } from '../../../host-folders.mapper';
 import { FindHostFoldersQuery } from '../find-host-folders.query';
 import {

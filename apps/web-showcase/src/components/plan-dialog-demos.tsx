@@ -1,6 +1,5 @@
 'use client';
 
-import { Badge } from '@oppenheimer/design-system-web/badge';
 import { Button } from '@oppenheimer/design-system-web/button';
 import { Chip } from '@oppenheimer/design-system-web/chip';
 import { ChipSelect, type ChipSelectOption } from '@oppenheimer/design-system-web/chip-select';
@@ -12,18 +11,10 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@oppenheimer/design-system-web/dialog';
-import { EyeIcon, PlayIcon } from '@oppenheimer/design-system-web/icons';
+import { PlayIcon } from '@oppenheimer/design-system-web/icons';
 import { Kbd } from '@oppenheimer/design-system-web/kbd';
-import { SessionPaneBack, SessionPaneHeader } from '@oppenheimer/design-system-web/session-pane-header';
 import { dotVariants } from '@oppenheimer/design-system-web/status-dot';
 import { TASK_STATUS_STATE, type TaskStatus } from '@oppenheimer/design-system-web/task-board';
-import {
-  Terminal,
-  TerminalLine,
-  TerminalPrompt,
-  TerminalScrollback,
-} from '@oppenheimer/design-system-web/terminal';
-import { Wordmark } from '@oppenheimer/design-system-web/wordmark';
 import * as React from 'react';
 
 import { COLUMNS, TODAY } from './plan-fixtures';
@@ -200,62 +191,6 @@ export function PlanDialogsDemo() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-// the session pane
-
-/**
- * The bar over a session's terminal: opened from the console, then from a
- * task (the way back leads), in each run state.
- */
-export function SessionPaneHeaderDemo() {
-  return (
-    <div className="flex w-full flex-col gap-4">
-      <div className="overflow-hidden rounded-lg border border-border-subtle">
-        <SessionPaneHeader
-          state="running"
-          name="PR #121 porting to peersyst"
-          stateLabel="Running"
-          meta="claude-code · sonnet 4.6 · xrp-mobile"
-        />
-        <div className="h-28">
-          <Terminal>
-            <TerminalScrollback>
-              <TerminalLine tone="dim">Working on it. Edited 3 files so far.</TerminalLine>
-            </TerminalScrollback>
-            <TerminalPrompt />
-          </Terminal>
-        </div>
-      </div>
-      <div className="overflow-hidden rounded-lg border border-border-subtle">
-        <SessionPaneHeader
-          state="needs-input"
-          name="biometric-unlock"
-          stateLabel="Needs input"
-          meta="claude-code · opus 4.6 · xrp-mobile"
-          back={<SessionPaneBack href="#taskboard">Biometric unlock on Android</SessionPaneBack>}
-        />
-      </div>
-      <div className="overflow-hidden rounded-lg border border-border-subtle">
-        <SessionPaneHeader state="failed" name="retriever eval" stateLabel="Failed" meta="codex · gpt-5 · atlas" />
-      </div>
-      <div className="overflow-hidden rounded-lg border border-border-subtle">
-        <SessionPaneHeader
-          state="running"
-          name="fix-auth-redirect"
-          stateLabel="Running"
-          back={<Wordmark size={14} />}
-          meta="Ends in 23h 41m"
-          actions={
-            <Badge variant="neutral">
-              <EyeIcon />
-              View only
-            </Badge>
-          }
-        />
-      </div>
     </div>
   );
 }

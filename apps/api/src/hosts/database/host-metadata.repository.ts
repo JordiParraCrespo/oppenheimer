@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { type DomainEvent, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource, type EntityManager } from 'typeorm';
-import { inventoryChanges } from '../domain/host-inventory.policy';
+import { inventoryChanges } from '../domain/inventory/host-inventory.policy';
 import type {
   HostInventory,
   HostNetwork,
   HostTimelineEntry,
   StoredHostInventory,
   TimelineCursor,
-} from '../domain/host-metadata.types';
+} from '../domain/inventory/host-metadata.types';
 import { HostMetadataMapper } from '../host-metadata.mapper';
 import { HOST_ONLINE_WINDOW_SECONDS } from './host.repository.port';
 import type { HostEventOrmEntity } from './host-event.orm-entity';

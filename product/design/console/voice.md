@@ -312,7 +312,7 @@ The first build hard-coded "ChatGPT sign-in, then the deployment's key" in
 `VoiceTranscriptionResolver`, and the console decided whether to show the
 mic from a capability and the providers list. Both now ask one list:
 
-- **`SpeechProvider`** (`apps/api/src/voice/application/speech-provider.port.ts`):
+- **`SpeechProvider`** (`apps/api/src/voice/application/transcription/speech-provider.port.ts`):
   an `id`, a cheap `availableFor(organizationId)`, a `grantFor` that hands
   over the provider's credential and the model the polish may run on, and
   `transcribe`.

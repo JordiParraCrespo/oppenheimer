@@ -307,7 +307,7 @@ The bot list already uses group, position, time and ID tie breakers. Memory incl
 
 **Acceptance.** Race two moves and a group deletion. Assert each remaining bot appears once in deterministic order. Two simultaneous revision updates cannot silently replace a newer document. Traverse memory beyond one page.
 
-[bot.repository.ts](../../../../apps/api/src/bots/database/bot.repository.ts) · [bot-document.repository.ts](../../../../apps/api/src/bots/database/bot-document.repository.ts) · [bot-skill-scan.policy.ts](../../../../apps/api/src/bots/domain/bot-skill-scan.policy.ts)
+[bot.repository.ts](../../../../apps/api/src/bots/database/bot.repository.ts) · [bot-document.repository.ts](../../../../apps/api/src/bots/database/bot-document.repository.ts) · [bot-skill-scan.policy.ts](../../../../apps/api/src/bots/domain/skills/bot-skill-scan.policy.ts)
 
 ### 7. Bots Chat · Correct
 

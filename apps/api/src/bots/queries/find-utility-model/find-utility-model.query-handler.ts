@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { LlmService } from '@oppenheimer/backend-llm';
 import { BOT_PROVIDERS, type UtilityModelSettingsDto } from '@oppenheimer/shared';
-import type { TurnCredentialsPort } from '../../application/turn-credentials.port';
+import type { TurnCredentialsPort } from '../../application/model-access/turn-credentials.port';
 import { TURN_CREDENTIALS, UTILITY_MODEL_SETTINGS_REPOSITORY } from '../../bots.di-tokens';
 import type { UtilityModelSettingsRepositoryPort } from '../../database/utility-model-settings.repository.port';
 import { UtilityModelSettingsMapper } from '../../utility-model-settings.mapper';

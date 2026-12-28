@@ -3,18 +3,18 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { AutomationWebhookRoutinePausedError } from '../../application/automation-errors.factory';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
-import { RoutineWebhookResolver } from '../../application/routine-webhook.resolver';
+import { RoutineWebhookResolver } from '../../application/routines/routine-webhook.resolver';
 import {
   AUTOMATION_RUN_REPOSITORY,
   AUTOMATION_WEBHOOK_REPOSITORY,
 } from '../../automations.di-tokens';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import type { AutomationWebhookRepositoryPort } from '../../database/automation-webhook.repository.port';
-import { AutomationRunEntity } from '../../domain/automation-run.entity';
-import { rateGuard } from '../../domain/fire-guard.policy';
-import { webhookPayloadOf } from '../../domain/routine-webhook.policy';
-import type { ReceivedWebhook } from '../../domain/routine-webhook.types';
-import { webhookCauseSummary } from '../../domain/run-launch.policy';
+import { webhookPayloadOf } from '../../domain/routines/routine-webhook.policy';
+import type { ReceivedWebhook } from '../../domain/routines/routine-webhook.types';
+import { AutomationRunEntity } from '../../domain/runs/automation-run.entity';
+import { rateGuard } from '../../domain/runs/fire-guard.policy';
+import { webhookCauseSummary } from '../../domain/runs/run-launch.policy';
 import { ReceiveRoutineWebhookCommand } from './receive-routine-webhook.command';
 
 /** The longest `Idempotency-Key` kept as part of a run's cause key. */

@@ -1,5 +1,5 @@
 import type { Option } from 'oxide.ts';
-import type { SessionShareEntity } from '../domain/session-share.entity';
+import type { SessionShareEntity } from '../domain/sharing/session-share.entity';
 
 /**
  * The share of a session. Unscoped by design: the owner's slices load the

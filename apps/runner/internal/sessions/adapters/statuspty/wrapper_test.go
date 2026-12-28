@@ -120,6 +120,34 @@ func TestWrapperAnswersTheProbeAndKeepsTheReport(t *testing.T) {
 	}
 }
 
+// Moved is true once for what was written since it was last asked. Regresses if
+// the wrapper writes a report in place, which leaves its folder's date alone.
+func TestReportsAreSeenToMoveOnce(t *testing.T) {
+	dir := t.TempDir()
+	reports := statuspty.New(statuspty.Options{Executable: "/unused", Dir: dir})
+	report := reports.Wrap("s1")[3]
+	reports.Moved()
+	for _, state := range []string{"working", "blocked"} {
+		// Two writes a clock tick apart can share a date.
+		time.Sleep(20 * time.Millisecond)
+		cmd := exec.Command(os.Args[0], report, "sh", "-c", `printf '\033]7501;state=`+state+`\007'; sleep 0.1`) //nolint:gosec // the test binary itself
+		cmd.Env = append(os.Environ(), "STATUSPTY_AS_WRAPPER=1")
+		pane, err := pty.Start(cmd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.Copy(io.Discard, pane)
+		_ = cmd.Wait()
+		_ = pane.Close()
+		if !reports.Moved() {
+			t.Fatalf("%s went unseen", state)
+		}
+		if reports.Moved() {
+			t.Fatalf("%s was seen twice", state)
+		}
+	}
+}
+
 // A report file a killed wrapper left behind is nobody's word.
 func TestReportsIgnoreAFileWithNoWrapper(t *testing.T) {
 	dir := t.TempDir()

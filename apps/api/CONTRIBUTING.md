@@ -142,7 +142,7 @@ flowchart LR
 
 - the port: [`project-usage.port.ts`](./src/projects/application/project-usage.port.ts)
 - the registry: [`project-usage.registry.ts`](./src/projects/application/project-usage.registry.ts)
-- the contributor: [`session-project-usage.resolver.ts`](./src/sessions/application/session-project-usage.resolver.ts)
+- the contributor: [`session-project-usage.resolver.ts`](./src/sessions/application/usage/session-project-usage.resolver.ts)
 
 The contributor spreads `contributeUsage([...])` into its own `providers`, so
 the class is built in the injector that has its ports. With nobody registered
@@ -570,7 +570,7 @@ this.logger.warn(runRefusedAtDispatchLog({ runId, target, code }));
 ```
 
 Copy
-[`automation-run-log.factory.ts`](./src/automations/application/automation-run-log.factory.ts).
+[`automation-run-log.factory.ts`](./src/automations/application/runs/automation-run-log.factory.ts).
 The parameter type names every field that may be logged, so a prompt, a
 recipient or an upstream `detail` cannot slip in with a spread. Search for the
 literal message in Loki; treat changing it as changing an interface.
@@ -649,7 +649,7 @@ namespace.
 | at most N entries for one owner | `setWithinLimit` | count, then `set` |
 | a counter or a high-water mark every replica shares | `incrementBy`, `setMax` | a field on a provider |
 
-Copy [`github-user-grant.resolver.ts`](./src/github/application/github-user-grant.resolver.ts)
+Copy [`github-user-grant.resolver.ts`](./src/github/application/credentials/github-user-grant.resolver.ts)
 for a lock (it reads again under it, and keeps the grant when Redis is down)
 and [`cache-parked-file.adapter.ts`](./src/links/infrastructure/cache-parked-file.adapter.ts)
 for a limit.
@@ -767,8 +767,8 @@ flowchart TB
   ([how to use it](../../packages/agents-sdk/README.md)). What it promises a
   host, and what the host must do, is
   [`CONTRACT.md`](../../packages/agents-sdk/CONTRACT.md).
-  `backend-agents/sdk`, which the API imports, and `backend-engine` re-export
-  it under the names it had before.
+  `backend-agents/sdk`, which the API imports, re-exports it under the names
+  it had before.
 - **`backend-agents`** is the port the API speaks, `BotEngine.run(request)`,
   and the only code that imports an agent SDK. `createBotEngine` picks the
   engine; `FakeBotEngine(script)` replays one in a test.

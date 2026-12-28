@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { OutboxMessageSchema } from '@oppenheimer/backend-ddd';
+import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import type { WhatsappChatsBy, WhatsappChatTab } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -101,6 +101,7 @@ describe('whatsapp chats list (integration)', () => {
     await new WhatsappAccountRepository(
       dataSource.getRepository(WhatsappAccountOrmEntity),
       new WhatsappAccountMapper(),
+      new OutboxService(dataSource),
     ).insert(account);
     await dataSource.query(
       `UPDATE whatsapp_account SET phone = $2, "ownerPhone" = $3, "answeringBotId" = $4 WHERE id = $1`,

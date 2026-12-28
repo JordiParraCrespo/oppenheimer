@@ -10,7 +10,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
 import type { ParkedFilePort } from '../../../links/application/parked-file.port';
-import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
+import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { RelayDispatchAdapter } from '../relay-dispatch.adapter';
 

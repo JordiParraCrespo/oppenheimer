@@ -5,7 +5,7 @@ import { None, Some } from 'oxide.ts';
 import { modelProviderCredentialRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import { ModelProviderCredentialEntity } from '../../../../bots/domain/model-provider-credential.entity';
+import { ModelProviderCredentialEntity } from '../../../../bots/domain/model-access/model-provider-credential.entity';
 import {
   botStreamFake,
   botTurnRepositoryFake,

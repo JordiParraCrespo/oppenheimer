@@ -36,9 +36,10 @@ documents. Describe a property only when its name does not say enough.
 `sessions/database/work-session.repository.ts` (1,112 lines),
 `bots-chat/database/bot-turn.repository.ts` (1,029) and
 `automations/database/automation-run.repository.ts` (823) are long and clear, and
-splitting them would spread one transaction over several files. `bots-chat` has its
-`application/` and `domain/` in folders by capability (#1557); `sessions` still has
-55 files directly in `application/`. Three mappers in `bots-chat`
+splitting them would spread one transaction over several files. The modules with a
+crowded `application/` or `domain/` (`bots-chat`, `sessions`, `hosts`, `github`,
+`voice`, `automations`, `bots`) sort it in folders by capability; `database/` and
+`infrastructure/` stay flat, 66 files in `bots-chat/database`. Three mappers in `bots-chat`
 (`bot-product-offer`, `bot-peer-tool`, `bot-plan-tool`) are within seven lines of
 the 300 cap.
 *Accept:* moves alone, in their own pull request, with the same exports, provider
@@ -110,7 +111,7 @@ visible; do not open a second assignment for it from here.
 | --- | --- | --- |
 | D6, exact money | Costs are still numbers on the wire. Stage 1 of the six-stage move to decimal strings is done (#1510); stages 2 to 6 are not started | [`packages/math`](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) |
 | D7, the bot SDK | The bot-memory eval on our own loop passed on the final candidate, `16ff965f`. A later change to the bots needs it again before `main` | [scorecard, "Required before `main`"](./SCORECARD.md#required-before-main) |
-| D7, the bot SDK | No product outside the API uses `packages/agents-sdk`. The API imports it through the older `@oppenheimer/backend-agents/sdk` name, and nothing imports `backend-engine`, a re-export; both are kept for compatibility | REF-063 in the [scorecard](./SCORECARD.md#shipped-and-pending) |
+| D7, the bot SDK | No product outside the API uses `packages/agents-sdk`. The API imports it through the older `@oppenheimer/backend-agents/sdk` name, a re-export kept for compatibility | REF-063 in the [scorecard](./SCORECARD.md#shipped-and-pending) |
 
 ## Compatibility holds
 

@@ -275,12 +275,10 @@ type rolloutPayload struct {
 	Message string   `json:"message"`
 	Images  []string `json:"images"`
 	// Item is what an `item_completed` finished.
-	Item *struct {
-		Type    string     `json:"type"`
-		Content []textPart `json:"content"`
-	} `json:"item"`
-	Model string `json:"model"`
-	Info  *struct {
+	Item *completedItem `json:"item"`
+	// StartedAt is when that began, in milliseconds.
+	StartedAt int64 `json:"started_at_ms"`
+	Info      *struct {
 		LastTokenUsage *struct {
 			InputTokens  int64 `json:"input_tokens"`
 			OutputTokens int64 `json:"output_tokens"`
@@ -308,6 +306,9 @@ type chatReader struct {
 	model string
 	lines int
 	calls map[string][]string
+	// scripts are the `exec` calls still running, and those whose command
+	// still is (`script.go`).
+	scripts []*script
 	// typed is the last thing the person typed, while nothing has followed
 	// it in its turn, so a version that writes the message both ways shows it
 	// once.
@@ -324,13 +325,17 @@ func (c *chatReader) Line(raw []byte, _ int) [][]byte {
 	if json.Unmarshal(raw, &line) != nil {
 		return nil
 	}
+	if line.Type == "turn_context" {
+		c.turn(line.Payload)
+		return nil
+	}
 	var p rolloutPayload
 	if json.Unmarshal(line.Payload, &p) != nil {
 		return nil
 	}
 	id := "codex-" + strconv.Itoa(c.lines)
 	at := line.Timestamp
-	if line.Type == "event_msg" && (p.Type == "user_message" || p.Type == "item_completed") {
+	if line.Type == "event_msg" && (p.Type == "user_message" || p.Type == "item_completed" && p.Item.typed()) {
 		return c.event(id, at, p)
 	}
 	entries := c.entries(id, at, line.Type, p)
@@ -345,13 +350,19 @@ func (c *chatReader) Line(raw []byte, _ int) [][]byte {
 	return entries
 }
 
+// turn keeps the model a turn runs. Only that is read: `summary` is a word
+// here and a list on a reasoning item, so rolloutPayload refuses the line.
+func (c *chatReader) turn(payload json.RawMessage) {
+	var turn struct {
+		Model string `json:"model"`
+	}
+	if json.Unmarshal(payload, &turn) == nil && turn.Model != "" {
+		c.model = turn.Model
+	}
+}
+
 func (c *chatReader) entries(id, at, kind string, p rolloutPayload) [][]byte {
 	switch kind {
-	case "turn_context":
-		if p.Model != "" {
-			c.model = p.Model
-		}
-		return nil
 	case "compacted":
 		return chat.Encode(chat.Entry{
 			Type: "user", UUID: id, Timestamp: at, IsCompactSummary: true,
@@ -370,8 +381,8 @@ func (c *chatReader) event(id, at string, p rolloutPayload) [][]byte {
 	case "user_message":
 		return c.typedBy(id, at, p.Message, len(p.Images))
 	case "item_completed":
-		if p.Item == nil || p.Item.Type != "UserMessage" {
-			return nil
+		if !p.Item.typed() {
+			return c.ran(id, at, p.StartedAt, p.Item)
 		}
 		var parts []string
 		images := 0
@@ -426,6 +437,9 @@ func (c *chatReader) item(id, at string, p rolloutPayload) [][]byte {
 		_ = json.Unmarshal([]byte(p.Arguments), &args)
 		return c.call(id, at, p.CallID, p.Name, args)
 	case "custom_tool_call":
+		if p.Name == scriptTool {
+			return c.startScript(id, at, p.CallID, p.Input)
+		}
 		return c.call(id, at, p.CallID, p.Name, map[string]any{"input": p.Input})
 	case "local_shell_call":
 		var command []string
@@ -435,6 +449,9 @@ func (c *chatReader) item(id, at string, p rolloutPayload) [][]byte {
 		return c.call(id, at, p.CallID, "Bash", map[string]any{"command": commandText(command)})
 	case "function_call_output", "custom_tool_call_output":
 		text, failed := callOutput(p.Output)
+		if script := c.script(p.CallID); script != nil {
+			return c.endScript(at, script, text, failed)
+		}
 		return c.result(at, p.CallID, text, failed)
 	case "web_search_call":
 		if p.Action == nil || (p.Action.Query == "" && p.Action.URL == "") {
@@ -490,7 +507,11 @@ func (c *chatReader) call(id, at, callID, name string, args map[string]any) [][]
 	if callID == "" {
 		callID = id
 	}
-	uses := toolUses(name, args)
+	return c.use(id, at, callID, toolUses(name, args))
+}
+
+// use is a call as the `tool_use` blocks it becomes.
+func (c *chatReader) use(id, at, callID string, uses []chat.ToolUse) [][]byte {
 	blocks := make([]chat.Block, 0, len(uses))
 	ids := make([]string, 0, len(uses))
 	for n, use := range uses {
@@ -509,6 +530,10 @@ func (c *chatReader) call(id, at, callID, name string, args map[string]any) [][]
 // result is a call's output on each entry the call became, as `tool_result`
 // on a user line, which is where the chat pairs it.
 func (c *chatReader) result(at, callID, text string, failed bool) [][]byte {
+	return c.resultAs(callID+":result", at, callID, text, failed)
+}
+
+func (c *chatReader) resultAs(id, at, callID, text string, failed bool) [][]byte {
 	ids := c.calls[callID]
 	if len(ids) == 0 {
 		ids = []string{callID}
@@ -519,7 +544,7 @@ func (c *chatReader) result(at, callID, text string, failed bool) [][]byte {
 	for n, useID := range ids {
 		blocks[n] = chat.Block{Type: "tool_result", ToolUseID: useID, IsError: failed, Content: content, Truncated: cut}
 	}
-	return chat.UserEntry(callID+":result", at, blocks)
+	return chat.UserEntry(id, at, blocks)
 }
 
 // statusEntry is a token count as the chat's status entry (`status.go`'s
@@ -628,9 +653,13 @@ var exitCode = regexp.MustCompile(`(?m)^(?:Exit code|Process exited with code):?
 // callOutput is a call's output as text, and whether it failed: Codex
 // writes it as plain text (a command's with its exit code and wall time
 // ahead of `Output:`), as JSON text holding the output and its exit code, or
-// as `{content, success}`.
+// as `{content, success}`, or a script's as a list of what it printed.
 func callOutput(raw json.RawMessage) (string, bool) {
 	var text string
+	var items []textPart
+	if json.Unmarshal(raw, &items) == nil {
+		return scriptOutput(items)
+	}
 	if json.Unmarshal(raw, &text) != nil {
 		var object struct {
 			Content json.RawMessage `json:"content"`
@@ -674,6 +703,10 @@ func contentText(raw json.RawMessage) string {
 	if json.Unmarshal(raw, &items) != nil {
 		return ""
 	}
+	return joinText(items)
+}
+
+func joinText(items []textPart) string {
 	parts := make([]string, 0, len(items))
 	for _, item := range items {
 		if item.Text != "" {

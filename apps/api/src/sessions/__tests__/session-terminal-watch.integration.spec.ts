@@ -9,7 +9,7 @@ import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
-import { SessionTerminalWatchEntity } from '../domain/session-terminal-watch.entity';
+import { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { SessionTerminalWatchMapper } from '../session-terminal-watch.mapper';
 import { WorkSessionMapper } from '../work-session.mapper';

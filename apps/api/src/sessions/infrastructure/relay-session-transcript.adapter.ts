@@ -11,7 +11,7 @@ import type {
   HostTranscriptRequest,
   SessionTranscriptOutcome,
   SessionTranscriptPort,
-} from '../application/session-transcript.port';
+} from '../application/transcript/session-transcript.port';
 
 /**
  * How long a page may take. The runner reads at most a few megabytes of a

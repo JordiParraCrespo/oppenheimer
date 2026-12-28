@@ -19,7 +19,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotGroupMapper } from '../../bot-group.mapper';
-import type { BotGroupEntity } from '../../domain/bot-group.entity';
+import type { BotGroupEntity } from '../../domain/sidebar/bot-group.entity';
 import { BotGroupResponseDto } from '../../dtos/bot-group.response.dto';
 import { FindBotGroupQuery } from '../../queries/find-bot-group/find-bot-group.query';
 import { UpdateBotGroupCommand } from './update-bot-group.command';

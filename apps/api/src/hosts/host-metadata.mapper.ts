@@ -9,7 +9,7 @@ import type {
   HostVitals,
   StoredHostInventory,
   StoredHostTimelineEntry,
-} from './domain/host-metadata.types';
+} from './domain/inventory/host-metadata.types';
 import type {
   HostMachineResponseDto,
   HostNetworkResponseDto,

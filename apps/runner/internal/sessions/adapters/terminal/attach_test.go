@@ -85,7 +85,7 @@ func (hs *harness) send(t *testing.T, kind string, body map[string]any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hs.h.Handle(link.Message{Type: kind, Raw: raw})
+	linktest.Deliver(t, hs.h, link.Message{Type: kind, Raw: raw})
 }
 
 // frame is the browser's keystrokes under id, dispatched as the link does.
@@ -257,7 +257,7 @@ type heldLanes struct {
 	queued int
 }
 
-func (p *heldLanes) Run(string, func()) {
+func (p *heldLanes) Run(string, link.Body, func()) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.queued++

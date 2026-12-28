@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ComputerAction } from '@oppenheimer/shared/protocol';
-import type { HostComputerOutcome } from '../../../sessions/application/host-computer.port';
+import type { HostComputerOutcome } from '../../../sessions/application/hosts/host-computer.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut } from '../../domain/tools/bot-tool-text.policy';
 

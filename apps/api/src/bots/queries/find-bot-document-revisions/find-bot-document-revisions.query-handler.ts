@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_DOCUMENT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotDocumentRepositoryPort } from '../../database/bot-document.repository.port';
-import { decodeBotRevisionCursor } from '../../domain/bot-revision-cursor.policy';
+import { decodeBotRevisionCursor } from '../../domain/documents/bot-revision-cursor.policy';
 import {
   FindBotDocumentRevisionsQuery,
   type FindBotDocumentRevisionsResult,

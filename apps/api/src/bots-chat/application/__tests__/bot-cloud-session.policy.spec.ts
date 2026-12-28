@@ -1,4 +1,4 @@
-import { SessionCloudRunEntity } from '../../../sessions/domain/session-cloud-run.entity';
+import { SessionCloudRunEntity } from '../../../sessions/domain/cloud/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { projectOf, projectRepositoriesOf } from '../../__tests__/bot-entities.spec-support';

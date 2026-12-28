@@ -11,9 +11,9 @@ The shape, the fallback rule and the tests it owes are
 writing anything, read both rules and the worked example, and copy the
 example's shape:
 
-- `apps/api/src/voice/application/speech-provider.port.ts`
-- `apps/api/src/voice/application/speech-provider.registry.ts`
-- `apps/api/src/voice/application/voice-transcription.resolver.ts`
+- `apps/api/src/voice/application/transcription/speech-provider.port.ts`
+- `apps/api/src/voice/application/transcription/speech-provider.registry.ts`
+- `apps/api/src/voice/application/transcription/voice-transcription.resolver.ts`
 - `apps/api/src/voice/voice.module.ts`
 
 The aim: after this change, the **next** vendor for the same capability is

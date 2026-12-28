@@ -5,7 +5,7 @@
  * Folding one into the other is the regression these cases catch.
  */
 import { describe, expect, it } from 'vitest';
-import { installedToolsOf, probedToolsOf } from '../domain/host-tools.policy';
+import { installedToolsOf, probedToolsOf } from '../domain/inventory/host-tools.policy';
 
 describe('probedToolsOf and installedToolsOf', () => {
   it.each([

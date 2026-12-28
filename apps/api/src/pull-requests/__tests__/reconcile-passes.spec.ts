@@ -10,8 +10,8 @@ import {
   pullRequestDirectoryFake,
   pullRequestReadFake,
 } from '../../github/__tests__/github-ports.spec-support';
-import { PullRequestListingResolver } from '../../github/application/pull-request-listing.resolver';
-import { PullRequestSourceResolver } from '../../github/application/pull-request-source.resolver';
+import { PullRequestListingResolver } from '../../github/application/pull-requests/pull-request-listing.resolver';
+import { PullRequestSourceResolver } from '../../github/application/pull-requests/pull-request-source.resolver';
 import { GithubErrors } from '../../github/domain/github.errors';
 import { RepositoryWalkResolver } from '../application/repository-walk.resolver';
 import { ReconcilePullRequestsCommand } from '../commands/reconcile-pull-requests/reconcile-pull-requests.command';

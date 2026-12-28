@@ -1,13 +1,13 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { SessionSortDto, SessionState } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
-import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
-import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
-import type { SessionLaunchFile } from '../domain/session-launch-file.types';
+import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
+import type { SessionCloudRunEntity } from '../domain/cloud/session-cloud-run.entity';
+import type { SessionLaunchFile } from '../domain/launch/session-launch-file.types';
+import type { ConversationMark } from '../domain/naming/session-name.policy';
 import type { SessionListCursor } from '../domain/session-list-cursor.policy';
-import type { ConversationMark } from '../domain/session-name.policy';
 import type { SessionFold } from '../domain/session-state.policy';
-import type { SessionTurnFold } from '../domain/session-turn.policy';
+import type { SessionTurnFold } from '../domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import type { NewSessionEvent, WorkSessionEventEntity } from '../domain/work-session-event.entity';
 
