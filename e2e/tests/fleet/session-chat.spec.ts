@@ -429,3 +429,61 @@ test('Ctrl+F finds words in the conversation, opens the turn they are folded in 
   await page.keyboard.press('Escape');
   await expect(find).toHaveCount(0);
 });
+
+test("the messages stand in the chat's margin as marks: pointing previews one, pressing goes to it", async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatmarks');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatmarks');
+  const sessionId = await createSession(api, box.id, installationId);
+  // More turns than the host sends at first, or than the chat draws.
+  appendTranscript(box.host, sessionId, longTurns('early', 50));
+
+  await signInAs(page, user);
+  await page.goto(`/sessions/${sessionId}`);
+  const toggle = page.getByRole('group', { name: 'How to read this session' });
+  await expect(toggle).toBeVisible({ timeout: 120_000 });
+  await toggle.getByRole('button', { name: 'Chat' }).click();
+  await expect(page.getByText(/^early answer 49\./)).toBeInViewport();
+
+  const strip = page.getByRole('navigation', { name: 'Messages in this chat' });
+  const mark = (at: number) =>
+    strip.getByRole('button', { name: `early question ${at}`, exact: true });
+  await expect(mark(49)).toHaveAttribute('aria-current', 'location');
+
+  // Going to the first mark reaches the chat's top, which brings the turns before it.
+  await strip.getByRole('button').first().click();
+  await expect(strip.getByRole('button')).toHaveCount(50);
+  await page.getByRole('button', { name: 'Jump to latest' }).click();
+  await expect(mark(49)).toHaveAttribute('aria-current', 'location');
+
+  await expect(page.getByText(/^early answer 2\./)).toHaveCount(0);
+  await mark(2).hover();
+  const card = page.locator('[data-slot="chat-navigator-card"]');
+  await expect(card).toContainText('early question 2');
+  await expect(card).toContainText('early answer 2.');
+  await mark(2).click();
+  await page.mouse.move(700, 300);
+  await expect(card).toBeHidden();
+  await expect(
+    page.locator('[data-slot="chat-user-message"]').getByText('early question 2', { exact: true }),
+  ).toBeInViewport();
+  await expect(mark(2)).toHaveAttribute('aria-current', 'location');
+
+  // The chat does not pull the reader back as the agent goes on, and a wheel
+  // over the marks scrolls the chat.
+  appendTranscript(box.host, sessionId, longTurns('late', 1));
+  await expect(strip.getByRole('button')).toHaveCount(51);
+  await expect(mark(2)).toHaveAttribute('aria-current', 'location');
+  await mark(2).hover();
+  await page.mouse.wheel(0, 1_500);
+  await expect(mark(2)).not.toHaveAttribute('aria-current', 'location');
+});

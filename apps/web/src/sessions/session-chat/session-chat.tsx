@@ -12,9 +12,11 @@ import {
 import type { ChatAttach } from '../lib/chat-blocks';
 import { useChatFind } from './hooks/use-chat-find';
 import { useDrawnTurns } from './hooks/use-drawn-turns';
+import { useJumpToTurn } from './hooks/use-jump-to-turn';
 import { SessionChatAttachingSend } from './session-chat-attaching-send';
 import { SessionChatConversation } from './session-chat-conversation';
 import { SessionChatFind } from './session-chat-find';
+import { SessionChatNavigator } from './session-chat-navigator/session-chat-navigator';
 import { SessionChatSend } from './session-chat-send/session-chat-send';
 
 /**
@@ -36,7 +38,8 @@ import { SessionChatSend } from './session-chat-send/session-chat-send';
  * (`SessionChatActivity`). Ctrl+F (⌘F) opens a find over the conversation
  * the chat holds (`SessionChatFind`): a match in a turn not drawn draws it,
  * a match in a folded turn opens it, and the chat scrolls to it, the matches
- * painted in the words (`useChatFindHighlights`).
+ * painted in the words (`useChatFindHighlights`). In a pane with a margin to
+ * spare, the messages stand there as marks to jump by (`SessionChatNavigator`).
  */
 export function SessionChat({
   chat,
@@ -62,6 +65,8 @@ export function SessionChat({
   const sending = useChatSending(chat).length > 0;
   const { scroller, content, leave, atLatest, toLatest } = useStickToBottom();
   const turns = useDrawnTurns({ chat, ids, atLatest, scroller });
+
+  const jumpTo = useJumpToTurn({ scroller, draw: turns.drawFrom, leave, toLatest });
 
   const root = useRef<HTMLDivElement>(null);
   const { find, found, input, onFind, close } = useChatFind({
@@ -90,8 +95,14 @@ export function SessionChat({
           // The pane's width, so a wheel over the empty sides of a wide pane
           // scrolls too. The gutter on both sides keeps the turns centred over
           // the composer, which has no scrollbar; a phone keeps the width.
-          className="scrollbar-strong min-h-0 flex-1 overflow-y-auto pt-6 pb-4 outline-none [overflow-anchor:none] md:[scrollbar-gutter:stable_both-edges]"
+          className="@container-[size] scrollbar-strong min-h-0 flex-1 overflow-y-auto pt-6 pb-4 outline-none [overflow-anchor:none] md:[scrollbar-gutter:stable_both-edges]"
         >
+          <SessionChatNavigator
+            chat={chat}
+            scroller={scroller}
+            atLatest={atLatest}
+            onJump={jumpTo}
+          />
           <TerminalColumn ref={content} className="flex min-h-full flex-col">
             <SessionChatConversation
               chat={chat}

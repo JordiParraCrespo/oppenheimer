@@ -120,6 +120,41 @@ export function useChatTurnIds(chat: SessionChat): readonly string[] {
   return useSyncExternalStore(chat.subscribe, select, select);
 }
 
+/** One of the person's messages: the turn it opened, and what it says. */
+interface ChatPromptLine {
+  id: string;
+  text: string;
+}
+
+/** Each chat's messages, kept so they change only when one is added or taken away. */
+const sharedPrompts = new WeakMap<SessionChat, () => readonly ChatPromptLine[]>();
+
+/**
+ * What the person sent, in order, for a list of the messages alone: the same
+ * array until one lands, so a line the agent writes does not redraw it. The
+ * work before the first message has none.
+ */
+export function useChatPrompts(chat: SessionChat): readonly ChatPromptLine[] {
+  let select = sharedPrompts.get(chat);
+  if (!select) {
+    const read = sharedRead(chat);
+    let from: readonly ChatTurn[] | null = null;
+    let prompts: readonly ChatPromptLine[] = [];
+    select = () => {
+      const { turns } = read();
+      if (turns === from) return prompts;
+      from = turns;
+      prompts = shareEntities(
+        prompts,
+        turns.flatMap(({ id, prompt }) => (prompt ? [{ id, text: prompt.text }] : [])),
+      );
+      return prompts;
+    };
+    sharedPrompts.set(chat, select);
+  }
+  return useSyncExternalStore(chat.subscribe, select, select);
+}
+
 /** Whether the host holds turns before the first one the chat holds, and whether a page of them is coming. */
 export function useChatOlder(chat: SessionChat): ChatState['older'] {
   const older = () => chat.snapshot().older;
