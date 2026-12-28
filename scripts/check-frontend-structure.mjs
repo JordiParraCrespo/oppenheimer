@@ -421,7 +421,7 @@ const MISPLACED = [
 /** What an install or a build leaves in an app: no code of ours. */
 const LEFT_BY_A_TOOL = /^\.|^(node_modules|android|ios|dist|coverage)$/;
 
-/** Declarations, `vite-env.d.ts`, are no code of ours either. */
+/** Declarations, such as `vite-env.d.ts`, are no code of ours either. */
 const isOwnCode = (file) => /\.tsx?$/.test(file) && !file.endsWith('.d.ts');
 
 for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
@@ -540,7 +540,7 @@ for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
       const files = entry.isDirectory() ? [...walk(path)] : [path];
       if (files.some(isOwnCode)) {
         fail(
-          `${relative(root, path)}: the code of ${relative(root, dir)} is in ${kept.join(', ')} and nowhere else. What one feature uses is in ${features}/<module>/<kind>/, and what two use is in the platform kit. The settings of a new tool have their file's name in \`keeps\` of scripts/check-frontend-structure.mjs`,
+          `${relative(root, path)}: the code of ${relative(root, dir)} is in ${kept.join(', ')} and nowhere else. What one feature uses is in ${features}/<module>/<kind>/, and what two use is in the platform kit. For the settings of a new tool, add the name of their file to \`keeps\` in scripts/check-frontend-structure.mjs`,
         );
       }
     }

@@ -512,7 +512,7 @@ test('an app has its code in its routes, its features and what starts them', () 
     'apps/web/utils.ts',
   ]);
   assert.match(report, /What one feature uses is in src\/features\/<module>\/<kind>\//);
-  assert.match(report, /The settings of a new tool have their file's name in `keeps`/);
+  assert.match(report, /For the settings of a new tool, add the name of their file to `keeps`/);
 });
 
 test("a component in an app's types/ is no declaration and is reported", () => {
