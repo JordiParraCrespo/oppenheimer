@@ -1,9 +1,8 @@
 import { BarList, Link, Panel } from '@oppenheimer/design-system-web';
 import type { BotAnalytics, BotAnalyticsWaiting } from '@oppenheimer/frontend-consumer';
-import { formatPoints } from '@oppenheimer/frontend-web';
+import { formatPoints, shareOf } from '@oppenheimer/frontend-web';
 import { Link as RouterLink } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { shareOf } from '../../lib/analytics-view';
 import { formatMs } from './lib/bots-view';
 
 /** A question and a form are answered, not approved: they share their lines. */

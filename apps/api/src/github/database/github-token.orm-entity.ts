@@ -68,6 +68,10 @@ export class GithubTokenOrmEntity {
   @Column({ type: 'jsonb', default: () => `'[]'` })
   repositories!: GithubTokenRepositoryRecord[];
 
+  /** GitHub held more than the `repositories` kept, so one missing there may still be opened. */
+  @Column({ type: 'boolean', default: false })
+  stoppedShort!: boolean;
+
   @Column({ type: TIMESTAMP_COLUMN_TYPE })
   checkedAt!: Date;
 

@@ -1,9 +1,9 @@
 import { ChipSelect, type ChipSelectOption } from '@oppenheimer/design-system-web';
 import { Cloud, Cpu } from '@oppenheimer/design-system-web/icons';
+import { defaultModelFor } from '@oppenheimer/shared/agents';
 import { AUTOMATION_PLACE_RULES, isVendorPlace } from '@oppenheimer/shared/automations';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { defaultModelFor } from './lib/agent-options';
 import {
   agentFor,
   parseWhere,

@@ -14,6 +14,7 @@ import { GithubTokenProblemResponses } from '../../decorators/github-token-probl
 import type { TokenRepository } from '../../domain/github-token.types';
 import { GithubTokenReadsPageResponseDto } from '../../dtos/github-token.response.dto';
 import { GithubTokenMapper } from '../../github-token.mapper';
+import type { GithubListRead } from '../../infrastructure/github-app.port';
 import { FindGithubTokenReadsPageQuery } from './find-github-token-reads-page.query';
 import { FindGithubTokenReadsPageRequest } from './find-github-token-reads-page.request.dto';
 
@@ -58,7 +59,7 @@ export class FindGithubTokenReadsPageHttpController {
   ): Promise<GithubTokenReadsPageResponseDto> {
     const repositories = await this.queryBus.execute<
       FindGithubTokenReadsPageQuery,
-      TokenRepository[]
+      GithubListRead<TokenRepository>
     >(new FindGithubTokenReadsPageQuery({ userId: scope.userId }));
     return this.mapper.toReadsPage(repositories, query);
   }

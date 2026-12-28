@@ -15,6 +15,7 @@ import {
   useLiveValues,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
+import { agentTakesPermission } from '@oppenheimer/shared/agents';
 import { AUTOMATION_PLACE_RULES } from '@oppenheimer/shared/automations';
 import type { BaseSyntheticEvent, ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -24,7 +25,6 @@ import {
   type StartSessionValues,
   startHolds,
   startReadiness,
-  takesPermission,
 } from './lib/start-session';
 import { StartSessionEngine } from './start-session-engine';
 import { type RepositoryChoices, StartSessionRepository } from './start-session-repository';
@@ -183,7 +183,7 @@ export function StartSessionForm({
             render={({ field }) => <>{branch(picked, field.value, field.onChange)}</>}
           />
         ) : null}
-        {rule.host === 'runs' && takesPermission(agent) ? (
+        {rule.host === 'runs' && agentTakesPermission(agent) ? (
           <Controller
             control={control}
             name="permission"

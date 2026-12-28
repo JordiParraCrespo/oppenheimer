@@ -27,8 +27,12 @@ export class StopImpersonatingHttpController {
   @NoPolicy('ends the caller’s own impersonation session; holding no admin power is the point')
   @Version('1')
   @RequireScopes('admin:write')
-  @ApiOperation({ summary: 'Stop impersonating and restore the admin session' })
-  @ApiResponse({ status: 200, type: AdminUserResponseDto })
+  @ApiOperation({
+    summary: 'Stop impersonating and restore the admin session',
+    description:
+      'Ends the session `POST /v1/admin/users/{id}/impersonate` issued and puts the administrator’s own back, in the cookies of this answer.',
+  })
+  @ApiResponse({ status: 201, type: AdminUserResponseDto })
   async stopImpersonating(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,

@@ -40,11 +40,6 @@ export function measuredTodo(data: WorkAnalytics): WorkTodoDay[] {
   return data.todo.filter((day) => day.planned !== null);
 }
 
-/** A part of a whole, in whole percent. */
-export function shareOf(part: number, whole: number): number {
-  return whole > 0 ? Math.round((part / whole) * 100) : 0;
-}
-
 /** Nothing moved, nothing waits and nothing is planned: the tab has nothing to draw. */
 export function isWorkEmpty(data: WorkAnalytics): boolean {
   const { tiles } = data;

@@ -295,15 +295,15 @@ The organization tables are owned by Better Auth, whose plugin raises its own
 `SCREAMING_SNAKE_CASE` codes. Those are an upstream detail — there are ~60, they
 are grouped by the wording of an English sentence rather than by what a client
 would do about them, and they change between releases. The API folds them onto
-the catalog below and preserves the original as an **`upstreamCode`** extension
-member, so debugging keeps everything Better Auth said:
+the catalog below and preserves the original code as an **`upstreamCode`**
+extension member. The sentence that came with it is in the API's log, never in
+the answer:
 
 ```json
 {
   "type": "https://oppenheimer.dev/errors#org_002",
   "title": "That organization slug is already taken",
   "status": 409,
-  "detail": "Organization slug already taken",
   "code": "ORG_002",
   "upstreamCode": "ORGANIZATION_SLUG_ALREADY_TAKEN"
 }

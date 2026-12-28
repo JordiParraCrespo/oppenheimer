@@ -1,7 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
-import { ProblemDetailsDto } from '@oppenheimer/backend-core';
+import { GUARD_FORBIDDEN, ProblemDetailsDto } from '@oppenheimer/backend-core';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
+import { AuthErrors } from './auth/domain/auth.errors';
 
 /**
  * The API's OpenAPI document, built one way for both readers: Swagger UI in
@@ -39,7 +40,29 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     );
   }
   // A Zod DTO describes itself to Swagger with markers of its own; this resolves them.
-  return asDocumentedTypes(withNullInEnums(withoutJsonSchema2020(cleanupOpenApiDoc(document))));
+  const cleaned = withNullInEnums(withoutJsonSchema2020(cleanupOpenApiDoc(document)));
+  return withGuardRefusals(asDocumentedTypes(cleaned));
+}
+
+/**
+ * A 403 a route documents itself replaces the one its controller class gets
+ * from `@ApiAuthProblemResponses`, so the guards' codes are put back beside it.
+ * That decorator is also what writes the 401 with `AUTH_001`: a route open to
+ * anyone may answer a 401 of its own, and has no guard to speak for.
+ */
+export function withGuardRefusals(document: OpenAPIObject): OpenAPIObject {
+  for (const path of Object.values(document.paths)) {
+    for (const operation of Object.values(path) as {
+      responses?: Record<string, { description: string } | undefined>;
+    }[]) {
+      const { 401: unauthenticated, 403: forbidden } = operation.responses ?? {};
+      if (!forbidden || !unauthenticated?.description.includes(AuthErrors.UNAUTHENTICATED.code))
+        continue;
+      if (forbidden.description.includes(GUARD_FORBIDDEN)) continue;
+      forbidden.description = `${forbidden.description}\n\n${GUARD_FORBIDDEN}`;
+    }
+  }
+  return document;
 }
 
 /**

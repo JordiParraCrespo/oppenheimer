@@ -26,7 +26,11 @@ export class GetMeHttpController {
   @NoPolicy('returns the caller’s own profile')
   @Version('1')
   @RequireScopes('profile:read')
-  @ApiOperation({ summary: 'Get current user profile' })
+  @ApiOperation({
+    summary: 'Get current user profile',
+    description:
+      'The account the credential acts as. `GET /v1/profile` answers the same person with the fields they can edit.',
+  })
   @ApiResponse({ status: 200, type: UserResponseDto })
   async me(@CurrentUser('id') userId: string): Promise<UserResponseDto> {
     const user = await this.queryBus.execute<FindUserByIdQuery, UserEntity>(

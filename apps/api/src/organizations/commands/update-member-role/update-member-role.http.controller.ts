@@ -43,7 +43,11 @@ export class UpdateMemberRoleHttpController {
   @RequireScopes('members:write')
   @OrganizationScoped('orgId')
   @CheckPolicies({ action: 'update', subject: 'Member' })
-  @ApiOperation({ summary: "Change a member's organization role" })
+  @ApiOperation({
+    summary: "Change a member's organization role",
+    description:
+      'Changes the role in the organization and what it lets the member do in the product, or neither.',
+  })
   @ApiResponse({ status: 200, type: MemberResponseDto })
   async updateRole(
     @Req() req: Request,

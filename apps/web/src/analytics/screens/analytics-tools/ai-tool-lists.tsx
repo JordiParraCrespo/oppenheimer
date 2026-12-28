@@ -1,10 +1,10 @@
 import { BarList, Panel, PanelGrid } from '@oppenheimer/design-system-web';
 import type { ToolAnalytics, ToolAnalyticsTool } from '@oppenheimer/frontend-consumer';
-import { formatPoints } from '@oppenheimer/frontend-web';
+import { formatPoints, shareOf } from '@oppenheimer/frontend-web';
 import { TOOL_FAILURE_RATE_MIN_CALLS } from '@oppenheimer/shared/schemas/analytics';
 import { useTranslation } from 'react-i18next';
 import { percentOf } from '../../lib/ai-figures';
-import { shareOf, toolLabelOf } from '../../lib/analytics-view';
+import { toolLabelOf } from '../../lib/analytics-view';
 
 /**
  * The Tools page's ranked lists, as the API ranked them over every tool: the

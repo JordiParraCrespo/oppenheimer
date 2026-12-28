@@ -126,10 +126,12 @@ describe('a page of the repositories a person’s tokens read', () => {
     }));
     const tokens = new GithubTokenMapper();
 
-    const pages = [1, 2, 3].map((page) => tokens.toReadsPage(stored, { page, limit: 100 }));
+    const pages = [1, 2, 3].map((page) =>
+      tokens.toReadsPage(listed(stored, true), { page, limit: 100 }),
+    );
 
     const walked = pages.flatMap((page) => page.data.map((row) => row.fullName));
     expect(walked).toEqual(stored.map((row) => row.fullName).reverse());
-    expect(pages[0].meta).toMatchObject({ total: 250, totalPages: 3 });
+    expect(pages[0].meta).toMatchObject({ total: 250, totalPages: 3, stoppedShort: true });
   });
 });

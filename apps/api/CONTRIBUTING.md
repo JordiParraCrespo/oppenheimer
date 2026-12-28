@@ -271,9 +271,10 @@ events to stage. A write of several statements that may carry none uses
 > **Status:** shipped. Repositories no longer save an existing row from a stale copy:
 > users, roles and settings save under a row lock, feature flags and their
 > segments under one lock for all flag writes, and the rest use one of the
-> writes above. The automation, voice and utility-model settings are the
-> exception: each write replaces the whole row
-> ([backlog](./QUALITY-BACKLOG.md#open-findings), B-04). `HostRepository` is the only caller of the shared
+> writes above. The automation, voice and utility-model settings are one
+> `INSERT … ON CONFLICT` naming only the columns sent, so two saves of
+> different choices both stay; the utility model is a single choice, and the
+> last save of it stands. `HostRepository` is the only caller of the shared
 > `writeVersioned`; `automations`, `tasks` and the conversation summaries
 > version their rows with their own SQL. `TypeOrmRepositoryBase.saveIf` and
 > `saveVersioned` exist and no API repository calls them.
@@ -456,7 +457,9 @@ generated client would otherwise leave out of its type.
 
 > **Enforced by** `check:api-structure` (`response-dto-outside-mapper`,
 > `mapper-over-cap`, `mapper-imports-domain-event`),
-> [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts) and the
+> [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts),
+> [`route-documentation.spec.ts`](./src/__tests__/route-documentation.spec.ts)
+> (a description, a refusal for an id, the codes a use case raises) and the
 > CI step "API document and client are current".
 > **Status:** shipped with no exceptions: no mapper is over the cap and no
 > controller builds a response. The rule is that a command answers an id or
@@ -494,9 +497,8 @@ flowchart LR
 - An upstream error is folded onto the catalog in the gateway, with the
   original kept as `upstreamCode`:
   [`admin-error.util.ts`](./src/admin/infrastructure/admin-error.util.ts).
-- Write the `detail` yourself; the vendor's own words belong in the log and in
-  `cause`. Three places still pass them on
-  ([backlog](./QUALITY-BACKLOG.md#open-findings), B-01).
+- Write the `detail` yourself; the vendor's own words go in `upstreamMessage`,
+  which is logged and never sent, and in `cause`.
 
 **What a route documents.** Each failure its own code can raise, with
 `@ApiProblemResponse`:
@@ -621,11 +623,12 @@ bridge lives in `shared`. An exact sum is several times slower than a float:
 price a tally once, not every row. Where a number still crosses, and the plan
 to end it, is in the [package README](../../packages/math/README.md).
 
-> **Enforced by** the packages' own specs. Nothing rejects `Date.now()`
-> arithmetic or float money.
+> **Enforced by** the packages' own specs, and `check:api-structure`
+> (`clock-arithmetic`, `clock-read-unlisted`): `Date.now()` is read only in the
+> files `CLOCK_READS` names. Nothing rejects float money.
 > **Status:** time is shipped: 127 production files use `Time` or `Duration`.
 > 20 still call `Date.now()`, each to read one instant or for bookkeeping in
-> memory ([why they stay](./QUALITY-BACKLOG.md#open-findings), A-25), and `Clock`
+> memory, with its reason beside its name in the check, and `Clock`
 > is not bound in the API. Money is shipped: 10 production files import
 > the shared helpers.
 > Costs are still JavaScript numbers on the wire. That is temporary, for
@@ -971,6 +974,8 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | the agents SDK imports nothing but itself, in code and in types | its `build` (no Node types), `arch`, `smoke` and `pnpm check:public-api` | none |
 | what the agents SDK exports, by name | `public-api.spec.ts` in the package | [`exports.txt`](../../packages/agents-sdk/api/exports.txt) |
 | `openapi.json` and the generated client are current | the CI step "API document and client are current" ([`check-api-client.mjs`](../../scripts/check-api-client.mjs)) | none |
+| every route described, with the refusals its use case raises | `route-documentation.spec.ts` | two lists in the spec |
+| no arithmetic on `Date.now()`, and who may read it | `pnpm check:api-structure` | `CLOCK_READS` in the script |
 | the API's code and specs type-check | `pnpm --filter @oppenheimer/api typecheck` | none |
 | what becomes of a listener's failure | `event-listener-retry.spec.ts` | `NOT_RETRIED` in the spec |
 | copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/duplication-budget.json) |
@@ -999,8 +1004,8 @@ have no such check: remove a dead one yourself.
 - [ ] An outbound call goes through `fetchUpstream`, and a write whose answer
       can be lost is safe to send again.
 - [ ] An error raised in a `catch` carries its `cause`.
-- [ ] Each failure the route can raise has its `@ApiProblemResponse`, and it
-      is a catalog entry and not a bare Nest exception.
+- [ ] A failure raised below the handler (a policy, a repository) has its
+      `@ApiProblemResponse`, and is a catalog entry and not a bare Nest exception.
 - [ ] A log line carries no prompt, recipient, email or upstream detail, and a
       caught error goes through `loggedError` or `loggedStack`.
 - [ ] A cost is not rounded as a float, and a day is not 24 hours when a

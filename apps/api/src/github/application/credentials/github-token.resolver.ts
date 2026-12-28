@@ -10,10 +10,12 @@ import type { TokenRepository } from '../../domain/github-token.types';
 import { chooseToken, isUsable, type TokenCandidate } from '../../domain/token-key.policy';
 import { GITHUB_TOKEN_REPOSITORY, GITHUB_TOKENS, USER_TOKEN_SEALER } from '../../github.di-tokens';
 import { GithubTokenMapper } from '../../github-token.mapper';
+import type { GithubListRead } from '../../infrastructure/github-app.port';
 import type { GithubCredential } from '../../infrastructure/github-pulls.port';
-import type {
-  GithubTokenInspection,
-  GithubTokensPort,
+import {
+  type GithubTokenInspection,
+  type GithubTokensPort,
+  MAX_TOKEN_REPOSITORIES,
 } from '../../infrastructure/github-tokens.port';
 import type { UserTokenSealerPort } from '../../infrastructure/user-token-sealer.port';
 import {
@@ -99,8 +101,9 @@ export class GithubTokenResolver {
   async pin(userId: string, githubRepoId: number, tokenId: string): Promise<void> {
     const token = await this.requireOwn(userId, tokenId);
     if (!token.repositories.some((repository) => repository.githubRepoId === githubRepoId)) {
+      const detail = `Token ${token.label} does not open repository ${githubRepoId}`;
       throw new GithubNoTokenForRepositoryError({
-        detail: `Token ${token.label} does not open repository ${githubRepoId}`,
+        detail: token.stoppedShort ? `${detail}${PAST_THE_LIMIT}` : detail,
       });
     }
     await this.tokens.pin(userId, { githubRepoId, tokenId });
@@ -114,10 +117,12 @@ export class GithubTokenResolver {
    * Every repository the person's tokens open, archived ones aside, each with
    * the token that reads it now. A repository only a refused or expired token
    * opens is still listed, with no token, so its watch and its rows can say
-   * which token to replace.
+   * which token to replace. `stoppedShort` when one of the tokens opens more
+   * than a check keeps, so a repository missing here may still be opened.
    */
-  async repositoriesOf(userId: string, now: Date): Promise<TokenRepository[]> {
-    return (await this.choices(userId, now)).map(toTokenRepository);
+  async repositoriesOf(userId: string, now: Date): Promise<GithubListRead<TokenRepository>> {
+    const { items, stoppedShort } = await this.choices(userId, now);
+    return { items: items.map(toTokenRepository), stoppedShort };
   }
 
   /** One repository the person's tokens open; `GITHUB_023` when none does. */
@@ -148,7 +153,7 @@ export class GithubTokenResolver {
    * The one place the person's tokens and pins are loaded and the policy asked:
    * each repository they open, archived ones aside, with the token that reads it.
    */
-  private async choices(userId: string, now: Date): Promise<TokenChoice[]> {
+  private async choices(userId: string, now: Date): Promise<GithubListRead<TokenChoice>> {
     const [tokens, pins] = await Promise.all([
       this.tokens.findOwn(userId),
       this.tokens.findPins(userId),
@@ -163,19 +168,19 @@ export class GithubTokenResolver {
         }
       }
     }
-    return [...seen.values()].map((repository) => {
+    const items = [...seen.values()].map((repository) => {
       const pinnedId = pinOf.get(repository.githubRepoId) ?? null;
       const chosen = chooseToken(repository.githubRepoId, candidates, pinnedId, now);
       const token = tokens.find((candidate) => candidate.id === chosen?.id) ?? null;
       return { repository, token, pinned: token !== null && token.id === pinnedId };
     });
+    return { items, stoppedShort: tokens.some((token) => token.stoppedShort) };
   }
 
   private async choiceFor(userId: string, githubRepoId: number, now: Date): Promise<TokenChoice> {
-    const choice = (await this.choices(userId, now)).find(
-      (candidate) => candidate.repository.githubRepoId === githubRepoId,
-    );
-    if (!choice) throw noToken(githubRepoId);
+    const { items, stoppedShort } = await this.choices(userId, now);
+    const choice = items.find((candidate) => candidate.repository.githubRepoId === githubRepoId);
+    if (!choice) throw noToken(githubRepoId, stoppedShort);
     return choice;
   }
 
@@ -218,9 +223,13 @@ function toTokenRepository({ repository, token, pinned }: TokenChoice): TokenRep
   };
 }
 
-function noToken(githubRepoId: number): AppError {
+/** What a refusal adds when the repository may only be past what a check of a token keeps. */
+const PAST_THE_LIMIT = ` among the ${MAX_TOKEN_REPOSITORIES} pushed to last, which is all a check of a token reads`;
+
+function noToken(githubRepoId: number, stoppedShort = false): AppError {
+  const detail = `No GitHub token of yours that still works opens repository ${githubRepoId}`;
   return new GithubNoTokenForRepositoryError({
-    detail: `No GitHub token of yours that still works opens repository ${githubRepoId}`,
+    detail: stoppedShort ? `${detail}${PAST_THE_LIMIT}` : detail,
   });
 }
 

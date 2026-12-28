@@ -20,9 +20,11 @@ import {
 } from '@oppenheimer/frontend-consumer';
 import { effortChoiceFor } from '@oppenheimer/frontend-web';
 import {
+  agentTakesPermission,
   CODING_AGENT_IDS,
   CODING_AGENTS,
   type CodingAgentId,
+  defaultModelFor,
   HOST_CLOUD_AGENT_IDS,
   type HostCloudAgentId,
   isHostCloudAgent,
@@ -376,25 +378,6 @@ export function toEngineAgents(hostCloud: boolean, cloudAgent: AgentOption | nul
   return cloudAgent ? [...agents, cloudAgent] : agents;
 }
 
-export function defaultModelFor(agent: CodingAgentId): string | null {
-  const models = CODING_AGENTS[agent].models;
-  return (models.find((model) => model.default) ?? models[0])?.id ?? null;
-}
-
-/**
- * Whether an agent takes a permission level, read off its catalog entry once:
- * a control the catalog declares nothing for is neither drawn nor sent. The
- * blank terminal takes none. Effort is not here because it is the model's, not
- * the agent's — `effortChoiceFor`.
- */
-export interface LaunchControls {
-  permission: boolean;
-}
-
-export function launchControlsFor(agent: CodingAgentId): LaunchControls {
-  return { permission: CODING_AGENTS[agent].launch.permission !== undefined };
-}
-
 /**
  * The effort level somebody last moved the slider to, per agent, as they left
  * it: each agent's levels are its own, and whether a pick applies depends on
@@ -416,7 +399,7 @@ export function takesPermission(draft: {
 }): boolean {
   if (draft.cloudProvider) return false;
   if (draft.where === 'cloud' && draft.agent === 'antigravity') return false;
-  return launchControlsFor(draft.agent).permission;
+  return agentTakesPermission(draft.agent);
 }
 
 /**

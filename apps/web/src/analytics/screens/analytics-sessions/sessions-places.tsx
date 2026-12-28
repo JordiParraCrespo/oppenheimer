@@ -1,9 +1,8 @@
 import { BarList, ChartRow, Panel } from '@oppenheimer/design-system-web';
 import type { SessionAnalytics } from '@oppenheimer/frontend-consumer';
 import { useSuspenseHosts } from '@oppenheimer/frontend-consumer/react';
-import { formatWorkTime } from '@oppenheimer/frontend-web';
+import { formatWorkTime, shareOf } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { shareOf } from '../../lib/analytics-view';
 
 const PLACE_TONE = { worktree: 'chart-1', folder: 'chart-2', cloud: 'chart-3' } as const;
 

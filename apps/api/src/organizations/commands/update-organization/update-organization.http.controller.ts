@@ -43,7 +43,11 @@ export class UpdateOrganizationHttpController {
   @RequireScopes('organizations:write')
   @OrganizationScoped('id')
   @CheckPolicies({ action: 'update', subject: 'Organization' })
-  @ApiOperation({ summary: 'Update an organization' })
+  @ApiOperation({
+    summary: 'Update an organization',
+    description:
+      'Only the fields sent are written. The provider decides whether the caller’s role in the organization allows it.',
+  })
   @ApiResponse({ status: 200, type: OrganizationResponseDto })
   async update(
     @Req() req: Request,

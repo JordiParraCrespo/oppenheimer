@@ -26,7 +26,11 @@ export class RemoveUserHttpController {
   @Version('1')
   @RequireScopes('admin:write')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: 'Delete a user' })
+  @ApiOperation({
+    summary: 'Delete a user',
+    description:
+      'Deletes the account through the identity provider alone, which fails for one that has started a session or connected GitHub. `DELETE /v1/users/{id}` clears what the account holds first: use it instead. It cannot be undone.',
+  })
   @ApiResponse({ status: 200, type: AdminSuccessResponseDto })
   removeUser(
     @Req() req: Request,

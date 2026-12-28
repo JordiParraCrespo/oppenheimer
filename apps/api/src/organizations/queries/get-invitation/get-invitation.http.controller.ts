@@ -26,7 +26,10 @@ export class GetInvitationHttpController {
   @NoPolicy('an invitation the caller was sent; Better Auth checks the recipient')
   @Version('1')
   @RequireScopes('invitations:read')
-  @ApiOperation({ summary: 'Get an invitation by id' })
+  @ApiOperation({
+    summary: 'Get an invitation by id',
+    description: 'What the invitation page shows before the person answers.',
+  })
   @ApiResponse({ status: 200, type: InvitationResponseDto })
   get(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string): Promise<InvitationResponseDto> {
     return this.queryBus.execute<GetInvitationQuery, InvitationResponseDto>(

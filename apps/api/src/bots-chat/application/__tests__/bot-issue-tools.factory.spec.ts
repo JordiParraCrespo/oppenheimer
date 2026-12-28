@@ -124,6 +124,19 @@ describe('BotIssueToolsFactory reads', () => {
     expect((await answered(false)).content).not.toContain('Not every issue was looked at');
   });
 
+  // Regression: GitHub gives comments oldest first, so the ones a cut-short read missed are the newest.
+  it('says when an issue’s newest comments were not read, and only then', async () => {
+    const answered = (stoppedShort: boolean) =>
+      setup('auto', (query) => {
+        if (query instanceof FindIssueQuery) return { repository: REPOSITORY, issue: issue(3) };
+        const comment = { id: 1, login: 'ana', body: 'ok', createdAt: '2026-10-15T09:00:00Z' };
+        return listed([comment], stoppedShort);
+      }).call('get_issue', { ...REPO, number: 3 });
+
+    expect((await answered(true)).content).toContain('Only the oldest 1 comments could be read');
+    expect((await answered(false)).content).not.toContain('Only the oldest');
+  });
+
   it('reads one issue with its comments fenced, and still answers when the comments are refused', async () => {
     const { call } = setup('auto', (query) => {
       if (query instanceof FindIssueQuery) return { repository: REPOSITORY, issue: issue(3) };

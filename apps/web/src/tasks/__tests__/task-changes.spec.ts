@@ -22,18 +22,19 @@ describe('taskChangesOf', () => {
     expect(taskChangesOf(task(), taskValues(task()))).toEqual({});
   });
 
-  it('sends a new time with its day, which the API refuses it without', () => {
-    expect(taskChangesOf(task(), { ...taskValues(task()), dueTime: '09:30' })).toEqual({
-      dueDate: '2026-12-24',
-      dueTime: '09:30',
-    });
-  });
+  // What breaks this: a time typed here sent with the old day, undoing a move made meanwhile.
+  it.each(['11:00', null])(
+    'sends a time changed to %s alone, so a day moved meanwhile stays',
+    (dueTime) => {
+      const opened = task({ dueTime: '09:30' });
+      expect(taskChangesOf(opened, { ...taskValues(opened), dueTime })).toEqual({ dueTime });
+    },
+  );
 
-  it('sends a cleared time alone, so a day moved meanwhile stays', () => {
-    const opened = task({ dueTime: '09:30' });
-    expect(taskChangesOf(opened, { ...taskValues(opened), dueTime: null })).toEqual({
-      dueTime: null,
-    });
+  it('sends the day picked here with its time', () => {
+    const opened = task({ dueDate: null });
+    const picked = { dueDate: '2026-12-26', dueTime: '09:30' };
+    expect(taskChangesOf(opened, { ...taskValues(opened), ...picked })).toEqual(picked);
   });
 
   it('sends the project and the milestone the move dropped', () => {

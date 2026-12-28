@@ -30,6 +30,7 @@ export class GetOrganizationHttpController {
   @CheckPolicies({ action: 'read', subject: 'Organization' })
   @ApiOperation({
     summary: 'Get an organization with its members, invitations and workspaces',
+    description: 'The organization and its members, invitations and workspaces in one answer.',
   })
   @ApiResponse({ status: 200, type: FullOrganizationResponseDto })
   getFull(
