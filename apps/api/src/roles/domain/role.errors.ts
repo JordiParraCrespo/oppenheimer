@@ -60,7 +60,7 @@ export const RoleErrors = {
   },
   SUPERADMIN_PROTECTED: {
     code: 'ROLE_009',
-    message: 'Only a superadmin can change what a superadmin may do',
+    message: 'Only a superadmin can change the superadmin role',
     httpStatus: 403,
   },
 } as const satisfies Record<string, ErrorDefinition>;

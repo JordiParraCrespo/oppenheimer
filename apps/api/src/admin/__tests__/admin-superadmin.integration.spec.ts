@@ -127,28 +127,54 @@ describe('A superadmin’s account (integration)', () => {
     expect(await stateOf(superadmin.id)).toEqual(before);
   });
 
-  it('keeps its rights when an admin edits the roles it holds', async () => {
-    const roles: { id: string; permissions: object[] }[] = await api.dataSource.query(
-      `SELECT "id", "permissions" FROM "role"
-        WHERE "organizationId" IS NULL AND "name" IN ('superadmin', 'user', 'owner')`,
+  it('keeps its rights whatever an admin writes into a role it holds', async () => {
+    const deny = { action: 'manage', subject: 'all', inverted: true };
+    const [{ organizationId }] = await api.dataSource.query(
+      `SELECT "organizationId" FROM "member" WHERE "userId" = $1`,
+      [superadmin.id],
     );
-    expect(roles).toHaveLength(3);
+    // A role of its own workspace, given before it was promoted.
+    await api.dataSource.query(
+      `WITH "held" AS (
+         INSERT INTO "role" ("id", "name", "permissions", "organizationId")
+         VALUES (gen_random_uuid(), 'crew', $1::jsonb, $2) RETURNING "id")
+       INSERT INTO "user_role" ("userId", "roleId", "organizationId")
+       SELECT $3, "id", $2 FROM "held"`,
+      [JSON.stringify([deny]), organizationId, superadmin.id],
+    );
+    const roles: { id: string; name: string; permissions: object[] }[] = await api.dataSource.query(
+      `SELECT "id", "name", "permissions" FROM "role"
+        WHERE "organizationId" IS NULL AND "name" IN ('superadmin', 'user')`,
+    );
+    const denyIn = (name: string, as: Account) => {
+      const role = roles.find((found) => found.name === name);
+      return call(`/api/v1/roles/${role?.id}/permissions`, {
+        method: 'PUT',
+        token: as.sessionToken,
+        body: { permissions: [...(role?.permissions ?? []), deny] },
+      });
+    };
 
-    for (const { id, permissions } of roles) {
-      const body = {
-        permissions: [...permissions, { action: 'manage', subject: 'all', inverted: true }],
-      };
-      for (const [method, path] of [
-        ['PUT', `/api/v1/roles/${id}/permissions`],
-        ['PATCH', `/api/v1/roles/${id}`],
-      ]) {
-        expect(await call(path, { method, token: admin.sessionToken, body })).toMatchObject({
-          status: 403,
-          body: { code: 'ROLE_009' },
+    try {
+      expect(await denyIn('superadmin', admin)).toMatchObject({
+        status: 403,
+        body: { code: 'ROLE_009' },
+      });
+      // This one takes the API from everybody else, the admin included.
+      expect((await denyIn('user', admin)).status).toBe(200);
+      expect((await call('/api/v1/users', { token: admin.sessionToken })).status).toBe(403);
+
+      expect((await call('/api/v1/users', { token: superadmin.sessionToken })).status).toBe(200);
+    } finally {
+      for (const { id, permissions } of roles) {
+        const restored = await call(`/api/v1/roles/${id}/permissions`, {
+          method: 'PUT',
+          token: superadmin.sessionToken,
+          body: { permissions },
         });
+        expect(restored.status, JSON.stringify(restored.body)).toBe(200);
       }
     }
-    expect((await call('/api/v1/users', { token: superadmin.sessionToken })).status).toBe(200);
   });
 
   it('can still be changed by another superadmin, and an admin can still change others', async () => {

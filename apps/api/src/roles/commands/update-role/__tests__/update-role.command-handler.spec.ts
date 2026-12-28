@@ -90,7 +90,6 @@ describe('UpdateRoleCommandHandler', () => {
     expect(policy.assertCanModify).toHaveBeenCalledWith(
       ACTOR,
       expect.objectContaining({ id: 'role-1' }),
-      expect.any(Array),
     );
     expect(repo.edit).not.toHaveBeenCalled();
   });

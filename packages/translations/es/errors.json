@@ -71,7 +71,7 @@
     "ROLE_006": "Ese rol pertenece a otra organización.",
     "ROLE_007": "A esta instalación le falta un rol de sistema que necesita. Ejecuta las migraciones de la base de datos.",
     "ROLE_008": "Cambia a una organización para crear un rol en ella.",
-    "ROLE_009": "Solo un superadministrador puede cambiar lo que puede hacer un superadministrador.",
+    "ROLE_009": "Solo un superadministrador puede cambiar el rol de superadministrador.",
     "AUTHZ_002": "Hay un problema de configuración en el servidor. Inténtalo más tarde.",
     "AUTHZ_003": "El identificador de esa organización no es válido.",
     "AUTHZ_004": "Hay un problema de configuración en el servidor. Inténtalo más tarde.",

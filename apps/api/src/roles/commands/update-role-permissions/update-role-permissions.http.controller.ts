@@ -57,7 +57,7 @@ export class UpdateRolePermissionsHttpController {
   @ApiProblemResponse({
     status: 403,
     description:
-      'The rules take full access from a system role that has it, or grant more than the caller holds; the role is not the active organization’s to edit; or, for anyone but a superadmin, it is the superadmin role or a deny is added to a global one',
+      'The rules take full access from a system role that has it, or grant more than the caller holds; the role is not the active organization’s to edit; or it is the superadmin role and the caller is not one',
     code: ['ROLE_004', 'ROLE_005', 'ROLE_006', 'ROLE_009'],
   })
   @ApiProblemResponse({ status: 404, description: 'Role not found', code: 'ROLE_001' })

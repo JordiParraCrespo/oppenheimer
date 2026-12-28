@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -9,7 +8,6 @@ import {
 import { type PermissionDefinition, PLATFORM_ROLES } from '@oppenheimer/shared';
 import { isSuperadmin } from '../../auth/domain/superadmin-protection.policy';
 import type { RoleEntity } from '../domain/role.entity';
-import { Permission } from '../domain/value-objects/permission.value-object';
 import { AbilityFactory } from './ability.factory';
 import {
   RoleCrossOrganizationRoleError,
@@ -104,15 +102,10 @@ export class RoleGrantPolicy {
    * roles alongside the tenant's. The tenant `owner`'s `manage Role` is conditioned on
    * `organizationId = ${activeOrganizationId}`, which a global role (`null`) does not
    * match; without this check an organization owner could rewrite the default `user`
-   * role for every tenant. A platform admin's `manage all` matches any row, so what
-   * keeps an `admin` from a superadmin is asked separately, of the new `permissions`
-   * when the write replaces them.
+   * role for every tenant. A platform admin's `manage all` matches any row, the
+   * `superadmin` role's included, so that one is asked separately.
    */
-  async assertCanModify(
-    actor: RoleActor | undefined,
-    role: RoleEntity,
-    permissions: readonly PermissionDefinition[] = [],
-  ): Promise<void> {
+  async assertCanModify(actor: RoleActor | undefined, role: RoleEntity): Promise<void> {
     if (!actor) return;
 
     const ability = await this.abilityFactory.createForUser(
@@ -122,7 +115,7 @@ export class RoleGrantPolicy {
 
     const row = { id: role.id, organizationId: role.organizationId };
     if (canAccessRow(ability, 'update', 'Role', row)) {
-      this.assertSparesSuperadmins(actor, role, permissions);
+      this.assertMayEditSuperadminRole(actor, role);
       return;
     }
 
@@ -134,28 +127,13 @@ export class RoleGrantPolicy {
   }
 
   /**
-   * Only a superadmin edits the `superadmin` role, or adds a deny to any global
-   * one. A deny beats every allow and superadmins hold `user` and `owner` like
-   * everybody else, so one `cannot manage all` there takes the API from all of
-   * them, the route that would undo it included. A deny the role already had
-   * may be sent back with the rest of the set.
+   * An `admin` holds `manage all` too, so nothing above keeps it from the one
+   * role that says what superadmins may do (`AbilityFactory` reads no other).
    */
-  private assertSparesSuperadmins(
-    actor: RoleActor,
-    role: RoleEntity,
-    permissions: readonly PermissionDefinition[],
-  ): void {
-    if (!role.isGlobal()) return;
+  private assertMayEditSuperadminRole(actor: RoleActor, role: RoleEntity): void {
+    if (!role.isGlobal() || role.name !== PLATFORM_ROLES.SUPERADMIN) return;
     if (isSuperadmin(actor, this.config.getOrThrow<string[]>('admin.superadminIds'))) return;
-
-    const existing = role.permissions.map((permission) => permission.toDefinition());
-    const addsDeny = permissions
-      .filter((rule) => rule.inverted)
-      .map((rule) => Permission.fromDefinition(rule).toDefinition())
-      .some((deny) => !existing.some((rule) => isDeepStrictEqual(rule, deny)));
-    if (role.name === PLATFORM_ROLES.SUPERADMIN || addsDeny) {
-      throw new RoleSuperadminProtectedError();
-    }
+    throw new RoleSuperadminProtectedError();
   }
 
   /**
