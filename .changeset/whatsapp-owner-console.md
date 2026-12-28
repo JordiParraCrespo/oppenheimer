@@ -5,8 +5,7 @@
 "@oppenheimer/shared": patch
 ---
 
-Settings → WhatsApp says who answers on a connected number
-(`product/design/channels/answering-on-telegram-and-whatsapp.md`, slice 3).
+Settings → WhatsApp says who answers on a connected number.
 
 - `@oppenheimer/web`: under each connected number, "Answers you" picks the
   bot that answers by default, or none, and "Your number" names the

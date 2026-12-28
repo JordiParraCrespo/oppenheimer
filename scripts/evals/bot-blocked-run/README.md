@@ -5,8 +5,7 @@ sense?
 
 On 2026-11-12 the owner saw Oppie answer its half-hourly Sentry check with
 "the designated session is still closed" for hours, and asked: "if the
-session is closed create a new one, no?". Since then
-(`product/design/bots/bots.md` §1, `product/design/bots/bot-routines.md` §4):
+session is closed create a new one, no?". Since then:
 
 - a blocker is the bot's to solve before it is the bot's to report: it asks
   what the blocked step was for and reaches that end another way, when the

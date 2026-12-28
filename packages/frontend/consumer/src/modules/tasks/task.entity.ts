@@ -108,7 +108,8 @@ export class TaskEntity {
 
 /** The board's order: byte order of the rank, as the API sorts it. */
 export function compareRank(a: TaskEntity, b: TaskEntity): number {
-  return a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0;
+  if (a.rank < b.rank) return -1;
+  return a.rank > b.rank ? 1 : 0;
 }
 
 /**

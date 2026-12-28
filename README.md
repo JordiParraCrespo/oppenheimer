@@ -46,8 +46,7 @@ are still there.
 
 > [!NOTE]
 > Oppenheimer is pre-release and moves fast. What is built, and what is not
-> yet, is written down in [`product/design/`](product/design/README.md); the
-> order of what comes next is the [roadmap](product/roadmap.md).
+> yet, is in the README of each app; the order of what comes next is the [roadmap](product/roadmap.md).
 
 ## Quick start
 

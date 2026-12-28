@@ -1,6 +1,6 @@
 import { TASK_STATUSES, type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
 import { CostTally } from '@oppenheimer/shared/pricing';
-import { Duration } from '@oppenheimer/shared/time';
+import { addCalendarDays, Duration, mondayOf } from '@oppenheimer/shared/time';
 import { shareCost, sumCosts } from '../../sessions/domain/usage/session-cost.policy';
 
 /**
@@ -116,17 +116,6 @@ export function summarize(hours: readonly number[]): DurationSummary {
     p75Hours: quantile(hours, 0.75),
     count: hours.length,
   };
-}
-
-/** The Monday of a day's week, `YYYY-MM-DD`. */
-export function weekOf(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-  return date.toISOString().slice(0, 10);
-}
-
-export function addDays(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 function statusOf(value: unknown): TaskStatus | null {
@@ -300,7 +289,7 @@ export function stageWeeks(
   weeks: readonly string[],
 ): WorkStageWeek[] {
   return weeks.map((weekStart) => {
-    const inWeek = stints.filter((stint) => weekOf(stint.leftDay) === weekStart);
+    const inWeek = stints.filter((stint) => mondayOf(stint.leftDay) === weekStart);
     const of = (stage: WorkStage) =>
       quantile(
         inWeek.filter((stint) => stint.stage === stage).map((stint) => stint.hours),
@@ -346,7 +335,10 @@ export function projectMilestone(
       pacePerWeek,
     };
   }
-  const projectedDate = addDays(today, Math.ceil((remaining * PACE_DAYS) / completedLastFourWeeks));
+  const projectedDate = addCalendarDays(
+    today,
+    Math.ceil((remaining * PACE_DAYS) / completedLastFourWeeks),
+  );
   return {
     projectedDate,
     late: milestone.targetDate !== null && projectedDate > milestone.targetDate,

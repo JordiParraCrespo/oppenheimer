@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  claimSend,
+  OutboxService,
+  type SendClaim,
+  type SendClaimStore,
+} from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository } from 'typeorm';
 import type {
@@ -16,6 +21,15 @@ import type {
   TelegramMessageRepositoryPort,
   TelegramMessagesOwed,
 } from './telegram-message.repository.port';
+import { TelegramSendClaimOrmEntity } from './telegram-send-claim.orm-entity';
+
+/** What spends an account's daily share: the bots' own sends. */
+const BOT_SENDS: SendClaimStore = {
+  claims: TelegramSendClaimOrmEntity,
+  recordedSql: `SELECT count(*) FROM telegram_message
+    WHERE "organizationId" = $1 AND "accountId" = $2 AND "sentAt" >= $3
+      AND "sentByBotId" IS NOT NULL`,
+};
 
 @Injectable()
 export class TelegramMessageRepository implements TelegramMessageRepositoryPort {
@@ -83,14 +97,17 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
     return rows.length > 0;
   }
 
-  async recordBotSend(message: TelegramMessageDraft): Promise<void> {
-    await this.repository
-      .createQueryBuilder()
-      .insert()
-      .into(TelegramMessageOrmEntity)
-      .values(this.mapper.toPersistence(message))
-      .orUpdate(['sentByBotId'], ['organizationId', 'accountId', 'chatId', 'externalId'])
-      .execute();
+  async recordBotSend(message: TelegramMessageDraft, claimId?: string): Promise<void> {
+    await this.repository.manager.transaction(async (manager) => {
+      await manager
+        .createQueryBuilder()
+        .insert()
+        .into(TelegramMessageOrmEntity)
+        .values(this.mapper.toPersistence(message))
+        .orUpdate(['sentByBotId'], ['organizationId', 'accountId', 'chatId', 'externalId'])
+        .execute();
+      if (claimId) await manager.delete(TelegramSendClaimOrmEntity, { id: claimId });
+    });
   }
 
   /**
@@ -248,14 +265,12 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async countBotSendsSince(account: TelegramAccountRef, since: Date): Promise<number> {
-    return this.repository
-      .createQueryBuilder('message')
-      .where('message.organizationId = :organizationId', account)
-      .andWhere('message.accountId = :accountId', account)
-      .andWhere('message.sentAt >= :since', { since })
-      .andWhere('message.sentByBotId IS NOT NULL')
-      .getCount();
+  async claimBotSend(account: TelegramAccountRef, since: Date, cap: number): Promise<SendClaim> {
+    return claimSend(this.repository.manager, BOT_SENDS, account, since, cap);
+  }
+
+  async releaseBotSend(account: TelegramAccountRef, claimId: string): Promise<void> {
+    await this.repository.manager.delete(TelegramSendClaimOrmEntity, { ...account, id: claimId });
   }
 }
 

@@ -6,8 +6,7 @@ On 2026-11-10 Facturas told the owner it would check a session "when it
 pushes" and send the October table after, and nothing woke it: it had only
 read that session, which it had not started. A bot now says it will come
 back to a session only when something will wake it, and `watch_session`s
-any other before its turn ends, with `check_back` for a time it names (`check_in_minutes` until 2026-12-19)
-(`product/design/bots/bot-subscriptions.md` §4.2).
+any other before its turn ends, with `check_back` for a time it names (`check_in_minutes` until 2026-12-19).
 
 ## The cases
 

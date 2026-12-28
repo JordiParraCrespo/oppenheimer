@@ -33,7 +33,7 @@ visible caret, or Ink's inverse cell). One more case counts the cursors in
 every painted frame while twenty keys are typed: exactly one, always, so the
 cursor never blinks out as each echo hands it back to the terminal. The one thing it cannot see is the WebGL
 renderer above 1x, which headless Chromium draws blank;
-`apps/web/src/features/sessions/__tests__/typeahead-webgl-baseline.spec.ts`
+`apps/web/src/sessions/__tests__/typeahead-webgl-baseline.spec.ts`
 holds the rule there. It also clicks a URL the terminal printed, with the
 mouse reported as tmux's `mouse on` asks, and expects a new tab
 (`links.spec.ts`). Run it after any change to the session terminal, the
@@ -137,14 +137,11 @@ running (`stack.mjs up --web`) and skip without it. Two things about the hosts a
 
 The container entrypoint's restart loop is a test recipe standing in for
 launchd `KeepAlive` and systemd `Restart=always`, not a third way to run the
-runner; install, the service units and the signed swap are proved on a real OS
-(`product/design/runner/runner-install-and-update.md`). What the fleet covers
-is recorded in `product/design/foundations/api-implementation-plan.md`, slice 6.
+runner; install, the service units and the signed swap are proved on a real OS.
 
 `tests/fleet/inbox-stress.spec.ts` is the Inbox under load (thirty
 sessions in every scenario it reads, ten bots, two readers; about seven
-minutes) and runs only with `INBOX_STRESS=1`. What it covers and what it
-found is `product/design/console/inbox.md`, "Stress test".
+minutes) and runs only with `INBOX_STRESS=1`.
 
 ```bash
 INBOX_STRESS=1 FLEET_HOSTS=local pnpm --filter @oppenheimer/e2e e2e:fleet tests/fleet/inbox-stress.spec.ts

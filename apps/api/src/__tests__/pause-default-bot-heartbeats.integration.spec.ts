@@ -5,8 +5,8 @@ import { createTestDatabase } from './integration-services';
 import { loadMigrations } from './run-migrations';
 
 /**
- * Migration `PauseDefaultBotHeartbeats` on rows it meets in a deployment
- * (`product/design/bots/bot-routines.md` §6, "Changed 2026-11-15"). What breaks this: a
+ * Migration `PauseDefaultBotHeartbeats` on rows it meets in a deployment.
+ * What breaks this: a
  * heartbeat left running every hour, one moved to twice a day in the wrong
  * zone (another bot's, or none when the owner wrote with one), a heartbeat
  * whose owner chose its times (even only its minute) rewritten, another

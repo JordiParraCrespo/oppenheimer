@@ -6,8 +6,7 @@
 "@oppenheimer/shared": patch
 ---
 
-TODO knows about agents (`product/design/plan/plan-calendar.md` §6,
-"Changed on 2026-11-12").
+TODO knows about agents.
 
 - `@oppenheimer/web`: a task on TODO that an agent is working on (a session
   running or queued, none waiting on the person) moves to a "With agents"

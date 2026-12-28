@@ -9,7 +9,7 @@ the prior art for a **structured chat view** over coding agents. This
 note is the read and decides nothing: the session view is the terminal
 (`design/foundations/scope.md`), and whether a session is also shown as a
 chat is the question
-[`design/sessions/terminal-and-chat.md`](../design/sessions/terminal-and-chat.md)
+[`design/sessions/terminal-and-chat.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/sessions/terminal-and-chat.md)
 owns. Paths in backticks are relative to `product/`.
 
 ## 1. The one fact worth the read

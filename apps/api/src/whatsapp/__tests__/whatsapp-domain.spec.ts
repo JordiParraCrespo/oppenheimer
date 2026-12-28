@@ -6,7 +6,7 @@ import type {
   WhatsappMessage,
   WhatsappMessageDraft,
 } from '../domain/whatsapp-message.types';
-import { pickWhatsappChat, whatsappSendRefusal } from '../domain/whatsapp-send.policy';
+import { pickWhatsappChat } from '../domain/whatsapp-send.policy';
 
 const account = () =>
   WhatsappAccountEntity.link({
@@ -100,14 +100,6 @@ describe('WhatsappAccountEntity', () => {
       expect(never.disconnectedAt).toBeNull();
       expect(never.domainEvents).toHaveLength(0);
     });
-  });
-});
-
-describe('whatsappSendRefusal', () => {
-  it('sends only while connected and under the day’s share', () => {
-    expect(whatsappSendRefusal('connected', 99, 100)).toBeNull();
-    expect(whatsappSendRefusal('connected', 100, 100)).toBe('limit_reached');
-    expect(whatsappSendRefusal('connecting', 0, 100)).toBe('not_connected');
   });
 });
 

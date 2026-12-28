@@ -77,7 +77,7 @@ export function AppShell({ children, ...config }: ShellConfig & { children: Reac
             768px, where it is the column; on a phone the screen gets its room. */}
         <div className={cn('contents', noTabBar && 'max-md:hidden')}>{config.rail}</div>
         {/* A screen without a sidebar still has the phone's menu (`menu`). */}
-        {noSidebar ? config.menu ? <AppSidebar menuOnly /> : null : <AppSidebar />}
+        {noSidebar && !config.menu ? null : <AppSidebar menuOnly={noSidebar} />}
         {/* On a phone the rail is a tab bar floating at the bottom (`Rail`),
             so the column keeps clear of it, on the pane's grey so the room it
             keeps reads as the page running on under the bar. */}
