@@ -3,7 +3,7 @@ import { useCloseSession } from '@oppenheimer/frontend-consumer/react';
 import { ConfirmDialog, ErrorAlert } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { closeRefusalReason } from '../lib/close-refusal';
+import { closeRefusalReason } from './lib/close-refusal';
 
 /** What deleting does, per place. */
 const DESCRIPTION = {

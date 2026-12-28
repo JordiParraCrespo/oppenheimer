@@ -10,7 +10,7 @@ import { canContinueOnHost } from './lib/cloud-continue';
 import { SessionCloudContinue } from './session-cloud-continue';
 
 const DeleteSessionDialog = lazy(() =>
-  import('../../dialogs/delete-session').then((module) => ({
+  import('../../dialogs/delete-session/delete-session').then((module) => ({
     default: module.DeleteSessionDialog,
   })),
 );

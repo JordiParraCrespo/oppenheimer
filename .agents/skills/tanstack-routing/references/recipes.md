@@ -16,8 +16,9 @@ node .agents/skills/tanstack-routing/scripts/generate-route-tree.mjs apps/web
 pnpm turbo run build --filter=@oppenheimer/web
 ```
 
-4. If the route should appear in navigation, add it to `src/lib/nav.ts` (typed
-   `NavTo`, so a URL that does not exist fails the build).
+4. If the route should appear in navigation, add it to the rail
+   (`src/sessions/lib/rail-landing.ts` and `rail-order.ts`); a page of Settings
+   is a row of its sidebar.
 
 ## Add a guarded subtree under an existing layout
 
