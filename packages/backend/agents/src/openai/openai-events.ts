@@ -50,7 +50,7 @@ function inputTokensOf(
   kind: 'cached_tokens' | 'cache_write_tokens',
   details: TokenDetails | TokenDetails[] | undefined,
 ): number {
-  const records = Array.isArray(details) ? details : details ? [details] : [];
+  const records = [details ?? []].flat();
   return records.reduce((sum, record) => {
     const count = record[kind];
     return sum + (typeof count === 'number' ? count : 0);
