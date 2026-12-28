@@ -24,7 +24,9 @@ export const SESSION_UNBLOCK_RULE = promptText('sessions/tools.unblock-rule');
 /**
  * What a permission dialog asks about when it names something that cannot
  * be taken back: a recursive delete, a history rewrite or a forced
- * push, wiping a disk or a database, root. Read on the dialog's title and
+ * push, changes thrown away, wiping a disk or a database, root. Or when it
+ * runs code nobody can judge from the dialog: a script written on an
+ * interpreter's command line, or a download piped into a shell. Read on the dialog's title and
  * the command or file it shows. A command's flags are found anywhere in
  * it, before or after its operands (`rm dir -rf`, `git reset HEAD~3
  * --hard`), and a git command past its global options (`git -C <path>
@@ -32,6 +34,12 @@ export const SESSION_UNBLOCK_RULE = promptText('sessions/tools.unblock-rule');
  */
 const ARGS = String.raw`[^\n;&|]*`;
 const GIT = String.raw`\bgit\b${ARGS}?\s`;
+/** An interpreter's own options, before a script or its code: `-u`, `-W ignore`, never `-m <module>`. */
+const OPTIONS = String.raw`(?:\s+-(?!m\b)\S+(?:\s+[^\s;&|<-]\S*)?)*?`;
+const SHELL = String.raw`\b(?:ba|z|da|k|a|fi)?sh\b`;
+const INTERPRETER = String.raw`(?:python[\d.]*|node|bun|deno|perl|ruby|php)`;
+/** The end of a command, a lone `-` (read the script from stdin) before it or not. */
+const END = String.raw`(?:\s+-)?\s*(?:$|[\n;&|)])`;
 const DESTRUCTIVE: readonly RegExp[] = [
   new RegExp(String.raw`\brm\b${ARGS}\s(?:-[a-z]*r[a-z]*\b|--recursive\b)`, 'i'),
   /\b(?:rimraf|shred|mkfs(?:\.\w+)?|wipefs)\b/i,
@@ -51,6 +59,41 @@ const DESTRUCTIVE: readonly RegExp[] = [
     String.raw`${GIT}branch\b(?=${ARGS}\s(?:-[a-z]*d[a-z]*\b|--delete\b))(?=${ARGS}\s(?:-[a-z]*f[a-z]*\b|--force\b))`,
   ),
   new RegExp(String.raw`${GIT}filter-(?:branch|repo)\b`, 'i'),
+  // Changes thrown away. `git restore --staged` alone only unstages; `-W` with it does not.
+  new RegExp(
+    String.raw`${GIT}restore\b(?!(?=${ARGS}\s(?:--staged|-S)\b)(?!${ARGS}\s(?:--worktree\b|-[A-Za-z]*W)))`,
+  ),
+  // A checkout of paths (after `--`, `.`, or a name with an extension) or a forced one, not of a branch.
+  new RegExp(
+    String.raw`${GIT}checkout\b${ARGS}\s(?:--(?:\s|$)|-[a-z]*f[a-z]*\b|--force\b|\.{1,2}(?:[\s/]|$)|[^\s-]\S*\.[a-z]\w*(?:\s|$))`,
+    'i',
+  ),
+  new RegExp(
+    String.raw`${GIT}switch\b${ARGS}\s(?:-[a-zA-Z]*[fC][a-zA-Z]*\b|--force\b|--discard-changes\b)`,
+  ),
+  new RegExp(String.raw`${GIT}stash\s+(?:drop|clear)\b`, 'i'),
+  new RegExp(String.raw`${GIT}worktree\s+remove\b${ARGS}\s(?:-f+|--force)\b`, 'i'),
+  new RegExp(
+    String.raw`\b(?:find\b${ARGS}\s-(?:exec|ok)(?:dir)?|xargs\b${ARGS})\s(?:\S*/)?rm\b`,
+    'i',
+  ),
+  // Code on an interpreter's command line, or fed to it, whatever it says it does.
+  new RegExp(String.raw`\bpython[\d.]*${OPTIONS}\s+-[bBdEhiIOPqRsSuvVx]*c`),
+  new RegExp(String.raw`\b(?:node|bun)${OPTIONS}\s+(?:-(?:e|p|pe)\b|--eval\b|--print\b)`),
+  /\bdeno\s+eval\b/,
+  new RegExp(String.raw`\b(?:perl|ruby)${OPTIONS}\s+-\w*[eE]`),
+  new RegExp(String.raw`\bphp${OPTIONS}\s+-r`),
+  new RegExp(String.raw`\b${INTERPRETER}\b${ARGS}<[<(]`),
+  new RegExp(
+    String.raw`\|&?\s*(?:(?:\S*/)?(?:env|exec|command|nohup)\s+)?(?:\w+=\S*\s+)*(?:\S*/)?(?:${SHELL}|${INTERPRETER}${END})`,
+  ),
+  // A shell given what another command prints.
+  new RegExp(
+    String.raw`(?:${SHELL}|\bsource\b|(?:^|[\n;&|]\s*)\.)${ARGS}\s(?:<\(|-\w*c\s+(?:\$\(|curl\b|wget\b))`,
+  ),
+  /(?:^|[\n;&|(]\s*)eval\s/,
+  // The same deletes, named in a script's words.
+  /\b(?:rmtree|rmSync|rmdirSync|unlinkSync|os\.remove|os\.unlink)\b/,
   /\bdrop\s+(?:table|database|schema)\b/i,
   /\btruncate\s+table\b/i,
   new RegExp(String.raw`\bdd\b${ARGS}\bof=`, 'i'),
@@ -74,9 +117,20 @@ function commandText(decision: { title: string; detail: string | null }): string
     .replace(/["'`]/g, '');
 }
 
-/** Whether a dialog asks to let something destructive run. */
+/**
+ * A command the runner cut to fit (`…` at its end) and so not all read: what
+ * it ends in could be anything. An edit's long diff is cut too, and what it
+ * does is in its title.
+ */
+function isCutCommand(decision: { title: string; detail: string | null }): boolean {
+  if (/\b(?:edit|create|write|overwrite)\b/i.test(decision.title)) return false;
+  return decision.detail?.trimEnd().endsWith('…') ?? false;
+}
+
+/** Whether a dialog asks to let something destructive run, or something that cannot be read. */
 export function isDestructiveDecision(decision: SessionDecision): boolean {
   if (decision.kind !== 'permission') return false;
+  if (isCutCommand(decision)) return true;
   return DESTRUCTIVE.some((pattern) => pattern.test(commandText(decision)));
 }
 
