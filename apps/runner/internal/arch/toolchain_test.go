@@ -29,7 +29,7 @@ func directive(t *testing.T, path string, line *regexp.Regexp) string {
 // Inside the workspace the go command reads go.work's toolchain and ignores
 // every go.mod's, so a version raised in go.mod alone builds releases with the
 // old compiler and nothing says so. The runner's go.mod repeats the line
-// because its Docker image builds without the workspace.
+// for a build without the workspace.
 func TestTheWorkspaceNamesOneGoVersion(t *testing.T) {
 	workspace := filepath.Join(repoRoot, "go.work")
 	language, toolchain := directive(t, workspace, goLine), directive(t, workspace, toolchainLine)

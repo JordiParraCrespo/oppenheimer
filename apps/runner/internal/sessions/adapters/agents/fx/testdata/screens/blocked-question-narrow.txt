@@ -1,0 +1,40 @@
+  distinct thing about reduce. Sentence 4
+  says a distinct thing about reduce.
+  Sentence 5 says a distinct thing about
+  reduce. Sentence 6 says a distinct thing
+  about reduce. Sentence 7 says a distinct
+  thing about reduce. Sentence 8 says a
+  distinct thing about reduce. Sentence 9
+  says a distinct thing about reduce.
+
+┃ And then this
+
+┃ Tidy
+
+● Ran rm -rf build ✓
+
+  Tidied.
+
+  Ran 1 command · 12s (↑2 ↓144)
+
+┃ Edit
+
+● Wrote two.js +1
+
+  Edited.
+
+  1 file changed +1 · 1s (↑1 ↓19)
+
+┃ Ask me
+
+────────────────────────────────────────────
+  Which currency first?
+
+    1) Euro
+       First
+    2) Dollar
+       Second
+    3) Other
+
+────────────────────────────────────────────
+↑↓ options · enter answer · esc cancel

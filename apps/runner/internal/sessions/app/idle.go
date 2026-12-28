@@ -150,7 +150,7 @@ func (s *Service) line(id string) []string {
 	var line []string
 	var walk func(parent string)
 	walk = func(parent string) {
-		for _, child := range s.sessions {
+		for _, child := range s.recordsLocked() {
 			if child.Parent != parent || !child.State.Live() || child.OutliveParent || seen[child.ID] {
 				continue
 			}
@@ -197,9 +197,9 @@ func (s *Service) idleCandidates(ctx context.Context, after time.Duration) []str
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var ids []string
-	for id, session := range s.sessions {
+	for id, session := range s.recordsLocked() {
 		// A command working on the session keeps it.
-		if s.busy[id] == 0 && s.idleLocked(session, now, after, looks) {
+		if !s.workingLocked(id) && s.idleLocked(session, now, after, looks) {
 			ids = append(ids, id)
 		}
 	}
@@ -207,12 +207,22 @@ func (s *Service) idleCandidates(ctx context.Context, after time.Duration) []str
 }
 
 func (s *Service) stopIfIdle(ctx context.Context, id string, after time.Duration, looks looking) (domain.Session, bool, error) {
-	defer s.hold(id)()
 	s.mu.Lock()
-	session, known := s.sessions[id]
-	// The one hold is this stop's own: any other command still working on
-	// the session keeps it.
-	idle := known && s.busy[id] == 1 && s.idleLocked(session, s.now(), after, looks)
+	// A command at work on the session keeps it, and this pass goes on to the
+	// next rather than wait for that one.
+	free := !s.workingLocked(id)
+	s.mu.Unlock()
+	if !free {
+		return domain.Session{}, false, nil
+	}
+	release, err := s.hold(ctx, id)
+	if err != nil {
+		return domain.Session{}, false, err
+	}
+	defer release()
+	s.mu.Lock()
+	session, known := s.recordLocked(id)
+	idle := known && s.entries[id].working == 1 && s.idleLocked(session, s.now(), after, looks)
 	s.mu.Unlock()
 	if !idle {
 		return domain.Session{}, false, nil
@@ -231,7 +241,7 @@ func (s *Service) idleLocked(session domain.Session, now time.Time, after time.D
 	}
 	// A child answers a parent that may still read it.
 	if session.Parent != "" {
-		if parent, ok := s.sessions[session.Parent]; ok && parent.State.Live() {
+		if parent, ok := s.recordLocked(session.Parent); ok && parent.State.Live() {
 			return false
 		}
 	}
@@ -245,12 +255,12 @@ func (s *Service) idleLocked(session domain.Session, now time.Time, after time.D
 // a family idle through and through stops, parent first and the rest with
 // it. seen guards against a parent link that loops. s.mu is held.
 func (s *Service) descendantsIdleLocked(id string, now time.Time, after time.Duration, looks looking, seen map[string]bool) bool {
-	for _, child := range s.sessions {
+	for _, child := range s.recordsLocked() {
 		if child.Parent != id || !child.State.Live() || child.OutliveParent || seen[child.ID] {
 			continue
 		}
 		seen[child.ID] = true
-		if s.busy[child.ID] > 0 || !s.idleSelfLocked(child, now, after, looks) ||
+		if s.workingLocked(child.ID) || !s.idleSelfLocked(child, now, after, looks) ||
 			!s.descendantsIdleLocked(child.ID, now, after, looks, seen) {
 			return false
 		}
@@ -269,7 +279,7 @@ func (s *Service) idleSelfLocked(session domain.Session, now time.Time, after ti
 	if session.Keep {
 		return false
 	}
-	if _, creating := s.creating[session.ID]; creating {
+	if s.creationLocked(session.ID) != nil {
 		return false
 	}
 	// Only window 0's agent is read for the session's state, and a stop ends

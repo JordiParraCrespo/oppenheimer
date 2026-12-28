@@ -1,0 +1,40 @@
+┃ draft row 6
+┃ Ask me
+
+▪ Cancelled
+
+┃ Tidy
+
+● Cancelled rm -rf build
+
+▪ Cancelled · What can fx do
+  differently?
+
+┃ Ask many
+
+  1) Which currency first?
+     Euro
+  2) Which colour should the wallet
+     be when it is shown to a person
+     who has opened it before?
+     purple
+
+  Euro it is.
+
+  18s (↑2 ↓124)
+
+┃ Err413
+
+┃ Err500
+
+┃ Err400
+
+! stand-in says 400 because the
+  thing is not there
+
+⚠ The provider rejected this request
+  · press Esc
+
+┃
+
+ask · stand-in

@@ -9,15 +9,13 @@ the shared modules under `packages/go/` (the Go counterpart of
 
 ```
 packages/go/                  shared toolkit, one Go module each (see its README)
-  core/problem core/logging   RFC 7807 documents, slog setup
+  core/problem core/logging   RFC 7807 documents, slog setup and log rotation
+  core/crash                  a crash of the process, kept for the next start to tell
   core/wiretext core/batch    text cut as a JS schema counts it, frame-sized batches
   core/atomicfile core/retry  whole-file replacement flushed to disk, backoff between tries
   core/lifecycle              a process's long-lived parts, started in order and stopped in reverse
-  config/                     root .env loader, typed env accessors
   httpx/                      router, middleware, JSON, server lifecycle
-  auth/ auth/scope            Principal, bearer middleware, scope grammar + guard, JWT
-  health/                     /healthz /readyz /health/capabilities
-  ws/                         hub, connection, envelope, upgrade handler, the one writer pump
+  ws/                         the one writer of a WebSocket: frames in order, pings beside them
   selfupdate/                 signed manifests, verified downloads, atomic binary swaps
   execx/                      every run-and-collect subprocess: timeout, output, group kill
 
@@ -25,19 +23,13 @@ apps/runner/
 cmd/runner/main.go            signals and the build stamp, then command.Main
 internal/
   command/                    the command line: one file per command, with its flags, help and action
-  cli/                        composition root of the host agent's subcommands
-  server/                     composition root of `runner serve`
+  cli/                        composition root: every subcommand, and what `runner run` is handed
+  daemon/                     `runner run`: the loops, the links, the local socket
+  layout/                     where the runner keeps things on a host, and its settings
+  localapi/                   what the commands and the daemon say on the local socket
   host/ pairing/ service/ sessions/ telegram/ updates/ whatsapp/   the host-agent contexts
   link/ direct/               the wire: the control-plane link and the direct path
-  config/                     the variables this service reads → Config
-  scopes/                     this service's scope catalog on auth/scope
-  apikeys/                    bounded context: credentials
-    domain/                   aggregate, invariants, error catalog
-    app/                      use cases + ports (Repository, TokenIssuer)
-    adapters/http             REST
-    adapters/memory           in-process Repository
-    adapters/postgres         pgx Repository + migrations
-    module.go                 wires the context's default adapters
+  config/                     what the runner reads from the shell it was started in
   arch/                       import-boundary, module, exception-list and error-catalog tests
 ```
 
@@ -50,9 +42,41 @@ and `product/design/runner/runner-install-and-update.md`. Six of them exist:
 | `pairing` | the registration token, the Ed25519 host key, `config.json`, the boot JWT every dial is signed with |
 | `service` | the launchd agent and the systemd user unit, rendered and controlled |
 | `updates` | the policy: channel, safe window, staging, health gate, rollback — on `packages/go/selfupdate`, which holds the mechanics |
-| `whatsapp` | the host's one WhatsApp linked device, on whatsmeow (`adapters/whatsmeow`, the only package that may import it, and with the transcript adapter the only one that may import the SQLite driver): pairing by QR, the reconnects, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends inside the host's own budget (`product/design/channels/whatsapp.md`) |
+| `whatsapp` | the host's one WhatsApp linked device, on whatsmeow (`adapters/whatsmeow`, the only package that may import it, and with three agents' folders the only one that may import the SQLite driver): pairing by QR, the reconnects, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends inside the host's own budget (`product/design/channels/whatsapp.md`) |
 | `telegram` | the host's one Telegram bot on the Bot API (`adapters/botapi`, four HTTPS calls on `net/http`, no library): its token checked and kept in the state directory, `getUpdates` long-polled with backoff, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends paced to Telegram's own limits (`product/design/channels/telegram.md`) |
 | `sessions` | the lifecycle: the work folder (bare stores, session folders and their markers, `product/design/sessions/session-places.md` §2), worktree or folder sessions, the tmux session and its windows, the screen classifier, adoption after a restart, close |
+
+**One owner per session.** `sessions/app` keeps one `entry` per session, and a
+command that changes a session (stop, close, restart, a window) first takes its
+turn with `hold`: one command at a time, whether it came from a link, the local
+socket, the idle stop or a parent session. What the command writes are edits to
+the record as it stands then (`decide`, `changeWindows`), never the copy it read
+when it began. No command takes a second session's turn while it holds one.
+Reading, attaching and typing take none, and neither do adopting the sessions
+at start and ending every terminal of a host (`EndAll`), which must not wait on
+a stuck command. A command that ends a session says so before it waits
+(`Ending`): a create at work is cut short and left to be finished by a restart,
+and an agent's update is not sat out. The link says it as the frame arrives,
+ahead of the lane.
+
+**One process changes them.** That is the daemon, which holds
+`run/sessions.lock` for as long as it runs. A command typed on the host
+(`cli/sessions_holder.go`) asks it over the local socket
+(`daemon/socket_lifecycle.go`); with no daemon, it takes the lock, reads the
+sessions again (`Reload`) and does the work itself. A command that changes a
+session goes through `changeSessions`, never straight to `a.Sessions`. The
+daemon's work for such a command is a `hostCommands` one: it outlives the
+client, holds an update back, and is cancelled and waited for when the daemon
+stops.
+
+**Each session is a file** (`sessions/adapters/state`):
+`state/sessions/<id>.json`, with a version and the boot of the machine it was
+saved in, which is how a session a reboot ended is told from one whose agent
+exited. A change writes that file. The list every earlier version kept,
+`state/sessions.json`, is written beside them so that a rollback finds its
+sessions; what a rolled back runner wrote there is taken in at the next
+start. A field added to `domain.Session` needs nothing here; one that changes
+its meaning needs a new `recordVersion` and a reader for the old one.
 
 `sessions/adapters/manifest` is the one adapter whose behaviour is **data**:
 one JSON manifest per agent (bundled with `go:embed`, overridable from
@@ -89,15 +113,18 @@ carry a context's domain types (the host's `Facts`) and decide nothing. What a
 message does belongs to the context it is about. A context takes its own
 messages through a `link.Route` in `<ctx>/adapters/linkhandler`, holding the
 link only as a `link.Port` (send, fail a command, run on a lane, the daemon's
-lifetime); `internal/cli` builds each route and dispatches to it by message
-type. `host`, the session reads and a bot's `terminal.drive`
+lifetime). A route is a list of typed takes, `link.On(func(m link.PortOpen)
+{…})`: the struct names its own message type, so the two cannot disagree. All
+of them, `internal/daemon`'s own (`daemon/link_takes.go`) included, sit in one
+`link.Router`, which refuses to start with two takers for one type and answers
+a message nobody takes, or one that does not read, with `command.failed`. `host`, the session reads and a bot's `terminal.drive`
 (`sessions/adapters/linkhandler`, which takes the host's exec policy as an
 injected function, since `host` is another context), the sessions' terminals
 (`sessions/adapters/terminal`: the attachments, their direct path, and the
 capabilities they name in the hello), `devices`, `ports`, `desktop`,
-`telegram` and `whatsapp` are there; the other `cli/link_<feature>.go`
+`telegram` and `whatsapp` are there; the other `daemon/link_<feature>.go`
 files move the same way, one context at a time. The desktop app's local
-terminal (`cli/local_attach.go`) stays in `cli`: it is a WebSocket on the
+terminal (`daemon/local_attach.go`) stays in `daemon`: it is a WebSocket on the
 agent's own Unix socket that pipes one `Sessions.Attach` PTY, with no link,
 lane or credit, so it is wiring of that socket rather than a route.
 
@@ -105,7 +132,7 @@ The attachments the relay opens (terminals, port tunnels, device screens)
 live in one `link.Streams` table, with the link's epoch, the dials still
 running and what arrived before an open, all under one lock; each byte
 stream is paced by a `link.FlowWindow` against the protocol's credit window.
-The relay's frames and credit belong to no one context: `cli`'s dispatcher
+The relay's frames and credit belong to no one context: `daemon`'s dispatcher
 hands them to whichever stream is open under the id (`link.FrameSink`,
 `Streams.Credit`), so no route claims `attachment.credit`.
 Whether a terminal's bytes go over the link or its direct channel, and in
@@ -117,23 +144,26 @@ table hands it the relay's frames and credit.
 
 `credentials` is still to come (the per-session GitHub token the helper hands
 git — the helper's own half is built, and answers "I have none" until the
-link can mint one). `apikeys` is the template's inbound credential surface
-and goes once `link` makes it redundant.
+link can mint one).
 
 Two contexts never import each other. Where one needs another — `updates`
 restarting the service, `link` reading the host's facts — the consumer
-declares a port in its `app` and a composition root supplies the other
+declares a port in its `app` and the composition root supplies the other
 context's service as the implementation.
 
-There are **two composition roots**, because the binary has two jobs:
+The **composition root** is `internal/cli`: it resolves `~/.oppenheimer`, picks
+launchd or systemd by GOOS, wires the contexts, and implements every
+subcommand. `internal/command` parses the flags and calls it.
 
-- `internal/server` builds the HTTP service `runner serve` runs (REST,
-  WebSocket, api keys) — the template, unchanged.
-- `internal/cli` builds the host agent: it resolves `~/.oppenheimer`, picks
-  launchd or systemd by GOOS and wires the contexts. `internal/command` parses
-  the flags and calls its method for the subcommand, which asks the context's
-  `app` and prints the answer. Some older ones, such as `Register` and
-  `Workspaces`, still decide there: do not copy them.
+What `runner run` keeps going is `internal/daemon`, which is not a root: `cli`
+hands it the contexts it wired (`daemon.Deps`) and it never imports `cli`. It
+has two scopes. The machine's is `Daemon`, one for the process. An account's is
+`linkHandler`, one per paired account, with that account's link, channels and
+commands under way. The commands an agent runs inside a session
+(`cli/delegate.go`) reach it over the local socket, and both sides take the
+bodies from `internal/localapi`. `internal/layout` holds the paths under
+`~/.oppenheimer`, the single-instance lock and the settings, which `cli` and
+`daemon` both read.
 
 On a paired host the agent's router is bound to a 0600 Unix socket
 (`~/.oppenheimer/run/runner.sock`) rather than a TCP port, because the host
@@ -144,14 +174,15 @@ on a different `net.Listener`.
 
 | Layer         | May import                                                       | Never imports                    |
 | ------------- | ---------------------------------------------------------------- | -------------------------------- |
-| `domain`      | `core/problem` (its catalog entries), `auth/scope`, `core/wiretext`, `core/batch`, `scopes` | anything else |
-| `app`         | its own `domain`, `auth`, `core/*`, `scopes`                     | adapters, other contexts         |
-| `adapters`    | its own `app` and `domain`, the wire, any `packages/go` module, `scopes` | other contexts, `server`   |
-| `module.go`   | its own context, any `packages/go` module                        | other contexts                   |
-| `scopes`, its tests left out | `auth/scope`                                      | anything else: a `domain` that imports it gets that too |
+| `domain`      | `core/problem` (its catalog entries), `core/wiretext`, `core/batch` | anything else                    |
+| `app`         | its own `domain`, `core/*`                                       | adapters, other contexts         |
+| `adapters`    | its own `app` and `domain`, the wire, any `packages/go` module   | other contexts                   |
+| `module.go`   | its own context, the wire, any `packages/go` module              | other contexts                   |
 | wire (`link`, `direct`) | each other, a context's `domain`, any `packages/go` module | a context's `app` or adapters |
-| `server`, `cli` | everything                                                     | `command`                        |
-| `command`     | `cli`, `server`, `config`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
+| `cli`         | everything                                                       | `command`                        |
+| `daemon`      | a context's module, `app` and `domain`, the wire, `layout`, `localapi`   | `cli`                            |
+| `layout`, `localapi` | a context's `domain` and `app` constants                          | `cli`, `daemon`, any adapter     |
+| `command`     | `cli`, `daemon`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
 | `packages/go` | other `packages/go` modules                                      | any app                          |
 
 `internal/arch/arch_test.go` enforces the table. It reads what every
@@ -160,7 +191,7 @@ file imports, tests included, and what a `domain` uses of `net/http` and
 test is held to its package's row, except that it may import anything in its
 own context (the fakes, the adapters it drives) and any shared module. From
 outside the repository a `domain` and an `app` get no module of somebody
-else's, and a `domain` gets no package of the standard library that is there to
+else's, but for `golang.org/x/sync` in an `app`, and a `domain` gets no package of the standard library that is there to
 reach a disk, a process, the network or a database: of `net/http` it has the
 statuses, of `path/filepath` what works on the text of a path. An `app` may use
 the disk, as `host/app` does, and `net`: `ports/app` and `desktop/app` dial the
@@ -170,11 +201,16 @@ database (`leftToAdapters`): an adapter does that, behind a port. A package that
 row is about fails too, such as a context that is missing from `contexts`. The
 `confined` table also keeps a third-party module in the one adapter that owns
 what it speaks to: whatsmeow in `whatsapp/adapters/whatsmeow`, and
-`modernc.org/sqlite` there and in `sessions/adapters/transcript`, which reads
-ZCode's and Hermes' conversations out of their databases. An
+`modernc.org/sqlite` there and in the folders of the agents that keep their
+conversations in a database (Antigravity, Hermes, ZCode). An
 agent's folder imports the contract and never another agent, and only the
 shared adapters that ask the agents import one. It is the
 Go equivalent of `apps/api/.dependency-cruiser.cjs` and runs under `pnpm test`.
+
+`internal/arch/modules_test.go` holds the shape of `module.go`, and that
+nothing outside a context names its adapters. The linter's `exhaustruct_v5` holds the other half: every
+field of a `Deps` is filled in, or is marked `//exhaustruct:optional`, since a
+forgotten one is a nil found at run time.
 
 `internal/arch/exceptions_test.go` holds three habits the code is leaving:
 reading the environment outside `config`, writing a file by hand instead of
@@ -200,64 +236,29 @@ somebody's client.
 
 | NestJS                              | Here                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------- |
-| `@Module` + DI container            | `module.go` with an `Options` struct; `server.New` calls the constructors |
+| `@Module` + DI container            | `module.go`: `Deps` is `imports`, `Module` is `exports`, `Module.Route` its controllers on the link; the composition root calls each `New(Deps)` in order |
 | `@Injectable` service               | A struct with a `New(opts)` constructor                               |
 | Command / query handlers            | Methods on the context's `app.Service` (split into two types when it grows) |
 | Repository port + DI token          | An interface in `app/ports.go`; the adapter asserts `var _ app.Repository = (*Repository)(nil)` |
 | `AppError` + `AllExceptionsFilter`  | `*problem.Error` returned from handlers; the router writes the document |
-| `@UseGuards(AuthGuard)`             | `auth.Authenticate` on the router group                               |
-| `@RequireScopes`                    | `auth.RequireScopes` on a sub-group                                   |
-| Domain events + outbox              | `app.Publisher` port; the ws adapter fans out. Add an outbox adapter when durability matters |
-| Swagger decorators                  | `api/openapi.yaml` (hand-written; see "Next steps")                   |
 
 ## Request lifecycle
 
-```
-RealIP → RequestID → Recover → Logger → SecurityHeaders → MaxBytes
-   └─ /healthz /readyz /health/capabilities            (public)
-   └─ Authenticate(JWT, api keys)                      (everything under /v1)
-        ├─ RequireScopes(keys:read)  GET /v1/api-keys…
-        ├─ RequireScopes(keys:write) POST/DELETE /v1/api-keys, POST /v1/service-tokens
-        └─ GET /v1/ws → per-topic authorizer (events:read)
-```
+The runner's only HTTP is its Unix socket (`daemon/socket.go`), which its own
+commands and git's credential helper call: `RequestID → Recover → MaxBytes`,
+then the handler. Who may call it is the socket file's mode, 0600.
 
 Handlers are `func(w, r) error`. A returned `*problem.Error` becomes its
 document; any other error becomes an opaque 500 whose cause is logged with
 the correlation id. Handlers therefore never write error bodies.
 
-## Authentication
-
-`auth.Verifier` is the port; the middleware picks the first verifier whose
-`Accepts` matches the token's shape. Two implementations exist:
-
-- `auth.JWT` (platform) — HS256 service tokens. Verifies `exp`, `iss`, `aud`,
-  and the space-separated `scope` claim.
-- `apikeys/app.Service` (context) — minted keys by their `opr_` prefix and
-  the bootstrap key by constant-time hash comparison. Verifying touches
-  `LastUsedAt`.
-
-Both produce an `auth.Principal` on the context; use cases read it with
-`auth.FromContext` when they need the caller (audit fields, scope subset
-checks when minting).
-
-## WebSocket
-
-`ws.Hub` is one shared fan-out: connections subscribe to topics, contexts
-publish to topics. Every connection has a bounded send queue and a dedicated
-writer goroutine; a client that cannot keep up is closed rather than allowed
-to stall a publisher. The hub is domain-agnostic — a context supplies a
-`ws.Authorizer` for the topics it owns, and the composition root chains them
-into the upgrade handler (`server.authorizeEvents` is the placeholder until
-the first context owns a topic). Shutdown closes every
-socket with `1001 Going Away` before the HTTP drain.
-
 ## What the daemon runs
 
 Everything `runner run` keeps going is a `lifecycle.Part`, started in order
 and stopped in reverse; nothing long-lived starts with a bare `go`. There are
-two groups. `App.parts` (`cli/run.go`) is the machine's: the work folder, the
+two groups. `Daemon.parts` (`daemon/run.go`) is the machine's: the work folder, the
 sessions and their loops, the updates, the links, the local socket.
-`App.linkLoop` (`cli/link.go`) is one account's, and runs inside the first:
+`Daemon.linkLoop` (`daemon/link.go`) is one account's, and runs inside the first:
 its WhatsApp device, its Telegram bot, the commands under way, the resends,
 the link. The local socket and the link are critical: the daemon ends without
 its socket, and an account's group ends when the console unpairs it. The
@@ -274,7 +275,7 @@ own. What an identity's link sends and accepts is its account's only: every
 writer on it reads the account's sessions through one
 `sessions/app.AccountSessions` view, and every command that names a session
 another account holds is refused before any route sees it
-(`cli.linkHandler.Message`).
+(`daemon.linkHandler.Message`).
 
 Each account's agents keep homes of their own, logins included, except the
 one account the machine was first paired with, which keeps the person's own
@@ -303,17 +304,16 @@ Each module, as the code stands, and whose it is:
 | Module | Today | Becomes | Why |
 | --- | --- | --- | --- |
 | `pairing` | one `config.json` and `host.key` in the runner home | per identity, `identities/<account>/`; the first identity also carries the machine's settings (channel, pin, work folder, preferences) | the key and the boot assertion are what a link authenticates as, one host per account; the settings are the machine's and are handed to the next identity when the first is unpaired |
-| `link`, and the link handlers in `cli` (`link*.go`) | one socket, one `linkHandler` | one each per identity, reconnecting independently | a host removed in one account ends that account's link only |
+| `link`, and the link handlers in `daemon` (`link*.go`) | one socket, one `linkHandler` | one each per identity, reconnecting independently | a host removed in one account ends that account's link only |
 | `sessions` (and the work folder's layout) | one service; the tenant (`<account>/<workspace>`) already in each worktree session's path | one service for the machine, each session recording the account that created it (`Session.Owner`); each link reads it through its own `AccountSessions` view | tmux, the state file and the refresh loop are the machine's; who a session reports to is the account's |
-| `link.Reporter`, `cli.credentialBroker`, the cloud ledger, `sessions/app.Children` | read the whole runner | the reporter and the broker are per link and refuse a session outside their view; the ledger records each start's account; a child takes its parent's account | an event, a token ask or a cloud status for another account's session would reach the wrong control-plane tenant |
+| `link.Reporter`, `daemon.credentialBroker`, the cloud ledger, `sessions/app.Children` | read the whole runner | the reporter and the broker are per link and refuse a session outside their view; the ledger records each start's account; a child takes its parent's account | an event, a token ask or a cloud status for another account's session would reach the wrong control-plane tenant |
 | `telegram`, `whatsapp` | one bot and one device, state under `state/` | per identity: the first identity keeps `state/telegram` and `state/whatsapp`, each other one gets its own under its identity folder | a channel is an account's: its messages belong to that account's bots |
 | `ports` (previews) | one reader of the session's listening sockets | shared; a listing or a tunnel names a session, so it is reachable only through that session's account's link (the inbound gate) | the sockets are the machine's, the session is the account's |
 | `devices` | one set of simulators and emulators, each held by one session | shared; a device's screen and input name a session, gated the same way | a device is held by one session at a time, which is one account's |
 | `desktop`, `direct` | the host's own screen; the browser's direct path | host-level; the direct path proves the identity's own key | the screen and its sharing switch are the machine's, shared by the one person who owns it; a direct path answers for the link it was offered on |
 | `host` (inventory, policies for exec, computer, browser and remote control) | gathered and kept once | host-level, reported on every link | the switches are files of the machine, set by its one owner (answers.md, 2026-11-24) whichever account's console turns them |
 | `updates`, `service`, `config`, `arch` | one | host-level, one for the machine | one binary, one service unit, one update channel |
-| `cli`'s local socket and single-instance lock | one | one for the machine; each request is keyed by the account of the session that calls it (`OPPENHEIMER_SESSION`) | a session's own commands act for its account; `runner sessions new --account` names one for a session the host's CLI makes |
-| `scopes`, `apikeys`, `server` | `runner serve`'s template surface, not used by the host agent | unchanged | the host agent opens no TCP port and mints no keys |
+| `daemon`'s local socket and single-instance lock | one | one for the machine; each request is keyed by the account of the session that calls it (`OPPENHEIMER_SESSION`) | a session's own commands act for its account; `runner sessions new --account` names one for a session the host's CLI makes |
 
 ## Adding a bounded context
 
@@ -323,27 +323,13 @@ Each module, as the code stands, and whose it is:
    the docs site's error reference.
 2. `internal/<name>/app/ports.go` — the interfaces the use cases need.
    `service.go` — the use cases; map sentinel domain errors to problems here.
-3. `internal/<name>/adapters/<kind>/` — one package per technology. The REST
-   adapter mounts its own scope groups; the memory adapter is the default
-   repository so tests need nothing external.
-4. `internal/<name>/module.go` — `Options` + `New` + `Mount`. A context the
-   control plane drives over the link adds `adapters/linkhandler`, a
-   `link.Route` the composition root registers.
-5. Add the context name to `contexts` in `internal/arch/arch_test.go` and
-   its scopes to `internal/scopes` (the grammar is `packages/go/auth/scope`).
-6. Wire it in `internal/server/server.go`.
-
-## Next steps this template leaves open
-
-- **Persistence**: done for Postgres — `internal/apikeys/adapters/postgres`
-  implements the `Repository` port on `pgx` behind `RUNNER_DATABASE_URL`,
-  with the shared pool and migrator in `packages/go/postgres`; the memory
-  adapter remains the default and the reference behaviour. Embedded SQLite
-  (`modernc.org/sqlite`) is the same pattern if a zero-dependency store is
-  ever wanted, which a host agent installed as the user's account will.
-- **OpenAPI**: write `api/openapi.yaml` by hand or generate it with
-  `oapi-codegen`, then point `pnpm generate:api-client` at it so the NestJS
-  side talks through a typed client.
-- **Metrics/tracing**: add a `/metrics` handler and an OpenTelemetry
-  middleware in `platform`; nothing else changes.
-- **Rate limiting**: a per-principal token bucket as one more `httpx.Middleware`.
+3. `internal/<name>/adapters/<kind>/` — one package per technology. Tests
+   use in-memory fakes, so they need nothing external.
+4. `internal/<name>/module.go` — `Deps`, `New(Deps)` and `Module`, whose
+   exported fields are what the context offers; its zero value is a host that
+   offers none. A context the control plane
+   drives over the link adds `adapters/linkhandler` and `Module.Route`, which
+   returns its `link.Route` and, when something must run for it, its
+   `lifecycle.Part`. The root never imports the context's adapters.
+5. Add the context name to `contexts` in `internal/arch/arch_test.go`.
+6. Wire it in `internal/cli/app.go`.

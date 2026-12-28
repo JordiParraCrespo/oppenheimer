@@ -125,15 +125,16 @@ func (m *Manager) Status(ctx context.Context) (domain.Status, error) {
 		return status, nil //nolint:nilerr // absence is the answer here
 	}
 	status.Detail = "loaded"
-	for _, line := range strings.Split(out, "\n") {
-		field := strings.TrimSpace(line)
-		switch {
-		case strings.HasPrefix(field, "state = "):
-			state := strings.TrimPrefix(field, "state = ")
+	for line := range strings.Lines(out) {
+		// The job's own fields are one tab in. What is deeper is of something
+		// else: its coalitions have a state too, after the job's.
+		field, ok := strings.CutPrefix(strings.TrimRight(line, "\r\n"), "\t")
+		if !ok {
+			continue
+		}
+		if state, ok := strings.CutPrefix(field, "state = "); ok {
 			status.Detail = state
-			status.Running = strings.Contains(state, "running")
-		case strings.HasPrefix(field, "pid = "):
-			status.Running = true
+			status.Running = state == "running"
 		}
 	}
 	return status, nil

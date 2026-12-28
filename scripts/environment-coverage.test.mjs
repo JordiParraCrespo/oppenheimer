@@ -32,7 +32,6 @@ const INTERNAL = {
 
 /** Who else reads a variable the example lists, and where to find the read. */
 const OTHER_READERS = [
-  // First match wins: `RUNNER_IMAGE` is the compose file's, not the runner's.
   { pattern: /_IMAGE$/, reader: 'the compose files', directory: 'docker' },
   { pattern: /^VITE_/, reader: 'the web console', directory: 'apps/web/src' },
   { pattern: /^EXPO_PUBLIC_/, reader: 'the mobile app', directory: 'apps/mobile' },

@@ -1,7 +1,7 @@
 # @oppenheimer/go-httpx
 
 The HTTP toolkit every Go adapter builds on: a router over the standard
-library mux with middleware groups, a handler type that returns errors, JSON
+library mux with a middleware stack, a handler type that returns errors, JSON
 helpers, the cross-cutting middleware chain and the server lifecycle. It stays
 on `net/http` on purpose. Go 1.22 gave the mux method matching and path
 parameters, so handlers remain plain `http.Handler`s testable with `httptest`
@@ -13,7 +13,7 @@ and compatible with any third-party middleware.
 
 - `HandlerFunc` — `func(w, r) error`; the router renders the error as a
   problem document, so handlers never write error bodies.
-- `Router`: `NewRouter(problems)`, `Use`, `Group`, `Handle`, `HandleFunc`,
+- `Router`: `NewRouter(problems)`, `Use`, `Handle`, `HandleFunc`,
   `Wrap`, `ServeHTTP`. Unmatched routes come back as 404/405 problems through
   the root middleware stack, not as the mux's plain text.
 - `Middleware` and `Chain(h, mw...)` (first listed runs outermost).
@@ -21,14 +21,12 @@ and compatible with any third-party middleware.
 `middleware.go`
 
 - `RequestID()` (reads and echoes `RequestIDHeader`, `X-Request-Id`),
-  `Recover(problems, logger)`, `Logger(logger)` (one access-log line per
-  request), `MaxBytes(limit)`, `RealIP(hops)`, `SecurityHeaders()`,
-  `ClientIP(r)`.
+  `Recover(problems, logger)`, `MaxBytes(limit)`.
 
 `json.go`
 
 - `DecodeJSON(r, v)` rejects unknown fields, trailing data and oversized
-  bodies with the right problem; `WriteJSON(w, status, v)`; `NoContent(w)`.
+  bodies with the right problem; `WriteJSON(w, status, v)`.
 
 `server.go`
 
@@ -38,36 +36,19 @@ and compatible with any third-party middleware.
 
 ## How to use it
 
-The composition root in `apps/runner/internal/server/server.go`:
+The runner's local socket, `apps/runner/internal/daemon/socket.go`:
 
 ```go
-root := httpx.NewRouter(problems)
-root.Use(
-	httpx.RealIP(cfg.TrustProxy),
-	httpx.RequestID(),
-	httpx.Recover(problems, logger),
-	httpx.Logger(logger),
-	httpx.SecurityHeaders(),
-	httpx.MaxBytes(cfg.MaxBodyBytes),
-)
-root.Group(func(api *httpx.Router) {
-	api.Use(auth.Authenticate(problems, logger, verifiers...))
-	keys.Mount(api)
-})
-```
+router := httpx.NewRouter(problems)
+router.Use(httpx.RequestID(), httpx.Recover(problems, logger), httpx.MaxBytes(1<<20))
 
-A handler in `apps/runner/internal/apikeys/adapters/http` decodes, calls the
-use case and returns whatever fails:
-
-```go
-func (h *Handler) submit(w http.ResponseWriter, r *http.Request) error {
-	var in submitRequest
-	if err := httpx.DecodeJSON(r, &in); err != nil {
+router.HandleFunc("GET /v1/host", func(w http.ResponseWriter, r *http.Request) error {
+	facts, err := d.Host.Collect(r.Context())
+	if err != nil {
 		return err
 	}
-	// …
-	return httpx.WriteJSON(w, http.StatusAccepted, body)
-}
+	return httpx.WriteJSON(w, http.StatusOK, facts)
+})
 ```
 
 ## How to run it
@@ -80,7 +61,4 @@ pnpm --filter @oppenheimer/go-httpx build   # go build ./...
 
 ## Dependencies
 
-Imports `@oppenheimer/go-core` (`core/problem`). Imported by `@oppenheimer/go-health`,
-`@oppenheimer/go-auth`, `@oppenheimer/go-ws`, and in `apps/runner` by every HTTP adapter
-and the two composition roots. `internal/command/serve.go` and `internal/cli/run.go` call
-`httpx.Serve`.
+Imports `@oppenheimer/go-core` (`core/problem`). Used by `apps/runner`.

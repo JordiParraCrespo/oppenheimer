@@ -372,8 +372,8 @@ export {
   FigureTableRowSkeleton,
 } from './components/figure-table';
 export { FileIcon } from './components/file-icon';
-export type { HostCardOffline, HostCardStatus } from './components/host-card';
-export { HostCard, HostCardSkeleton } from './components/host-card';
+export type { HostCardOffline, HostCardProblem, HostCardStatus } from './components/host-card';
+export { HostCard, HostCardProblems, HostCardSkeleton } from './components/host-card';
 export type { HostLinkForm, HostLinkLabels, HostLinkPhase } from './components/host-link';
 export { HostLinkChrome } from './components/host-link';
 export type { IconButtonProps } from './components/icon-button';

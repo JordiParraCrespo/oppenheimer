@@ -102,29 +102,6 @@ services:
     ports:
       - "3002:80"
 
-  runner:
-    image: ${RUNNER_IMAGE:-ghcr.io/your-org/oppenheimer-runner:latest}
-    restart: always
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      RUNNER_ENV: production
-      RUNNER_PORT: 3006
-      # Empty keeps the in-memory store; set it to persist keys.
-      # A separate database on the same server keeps the runner's tables out
-      # of the API's schema.
-      RUNNER_DATABASE_URL: ${RUNNER_DATABASE_URL:-}
-      # Required by `runner serve` to boot. Nothing in the API calls this
-      # service today: hosts' runners hold their own outbound link.
-      RUNNER_BOOTSTRAP_API_KEY: ${RUNNER_BOOTSTRAP_API_KEY}
-      # Empty keeps service tokens off (see GET /health/capabilities).
-      RUNNER_JWT_SECRET: ${RUNNER_JWT_SECRET:-}
-      ERROR_TYPE_BASE_URL: ${ERROR_TYPE_BASE_URL:-https://oppenheimer.dev/errors}
-    # Not published: only the API (on the compose network) talks to it.
-    expose:
-      - "3006"
-
 volumes:
   postgres_data:
   redis_data:

@@ -1,0 +1,40 @@
+[Extensions]
+  permission-gate.ts, question.ts
+
+
+
+ Tidy up
+
+
+
+ $ rm -rf build
+
+ (no output)
+
+ Took 3.0s
+
+
+ Tidied.
+
+
+ Ask me
+
+
+
+ question Which currency first?
+   Options: 1. Euro, 2. Dollar, 3. Type something.
+
+
+ ⠼ Working...
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Which currency first?
+
+> 1. Euro
+  2. Dollar
+  3. Type something.
+
+ ↑↓ navigate • Enter to select • Esc to cancel
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/pi/work/app (master)
+0.0%/128k (auto)                                                                                                stand-in

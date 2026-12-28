@@ -87,7 +87,7 @@ into `CODING_AGENTS`. The doc comments on `CodingAgentDefinition` and
   catalog spec's install test names the agent and why.
 - A field the catalog lacks is three edits: `catalog.ts`, its line in
   `scripts/emit-agent-catalog.cjs` (emitted only for agents that set it), and
-  the Go that reads it (`internal/sessions/domain/input.go` or `launch.go`),
+  the Go that reads it (`internal/sessions/domain/input.go` or `launch_args.go`),
   with a runner test.
 - `pnpm --filter @oppenheimer/shared generate` writes `launch_catalog.gen.go`,
   `host_tools.gen.go`, `agent_update.gen.go` and the protocol schema. The new
@@ -112,44 +112,45 @@ them.
 
 ## 4. The runner
 
-What the runner knows of one agent goes in that agent's folder,
-`internal/sessions/adapters/agents/<agent>/`, named by the runner's `Agent`
-value. `doc.go` beside the folders says what one holds, and `qwen` is the one
-to copy. Each shared adapter finds it through a line in its own `agents.go`.
-
 - `internal/sessions/domain/session.go`: the `Agent` constant, its
   `agentCatalogIDs` row, the comment listing agents.
-- **The manifest**, `screen.json` in the folder, embedded as `Screen` and listed
-  in `internal/sessions/adapters/manifest/agents.go`. Each rule from the CLI's
-  source or seen live, with a `note` saying where and on which version;
-  `notes` says what is not yet watched. The working rule is anchored to the
-  status line and lists every word it takes; the idle prompt has a rule.
-- **The screens it was read from**, `tmux capture-pane -p` saved as
-  `testdata/screens/<state>.txt` or `<state>-<what>.txt`: at least one `idle`,
-  one `working` and one `blocked`.
+- `internal/host/domain/facts.go`: the `Tool` constant and `ProbedTools`.
+  `internal/arch` counts the agents named outside their folders
+  (`agentNamesLeft` in `agents_test.go`): this constant, when the binary's
+  name is the runner's `Agent` value, and the line in `agentHomes.Files` below
+  each raise their file's count by one. No other count goes up.
+- The runner's help lists the agents from the catalog; nothing to write there.
+- **The agent's folder**, `internal/sessions/adapters/agents/<agent>/`, named
+  by the runner's `Agent` value (`claude` for `claude-code`); the package's
+  `doc.go` lists what goes in one. No other code in the adapters
+  names the agent, except a line in the `agents.go` of each adapter it uses.
+- **The manifest**, the folder's `screen.json`, with a line in
+  `manifest/agents.go`. Save a screen captured from the real CLI for each state
+  it has rules for, in `testdata/screens/` (`<state>-<what>.txt`, and a
+  `.title` when the pane had one). Never type one by hand. Each
+  rule from the CLI's source or seen live, with a `note` saying where and on
+  which version; `notes` says what is not yet watched. The working rule is
+  anchored to the status line and lists every word it takes; the idle prompt
+  has a rule; patterns are checked against `tmux capture-pane -p`.
 - **Folder trust.** A session's folder is one the runner made for the agent,
   so the agent never asks whether to trust it. If the CLI has such a question
-  (search its source for "trust"), the runner answers it before launch: a
-  `trust.Truster` in the folder's `trust.go`, as `codex` has, writing the
-  answer where the CLI keeps it, every other key the person's, a file that
-  does not parse left alone. Its path is an `Options` field and a line in
-  `internal/sessions/adapters/agenttrust/agents.go`, set in
-  `internal/cli/app.go`. Prefer that over a per-launch flag, which a resume or
-  a restart can lose. One with no such question says so in the manifest's
-  `notes`.
-- **Its constant and its id go in no other file.** `internal/arch` counts them
-  there, and a count only goes down. Two files still list every agent by hand,
-  so the next agent changes where they get it from. `ProbedTools`
-  (`internal/host/domain/facts.go`) takes the commands from a list that
-  `emit-agent-catalog.cjs` writes in `host_tools.gen.go`. `agentHomes.Readers`
-  (`internal/cli/agent_homes.go`), which reads an agent with a `configDirEnv` in
-  its account's own home, takes the home by that variable from
-  `agentHomes.Env`, asked before the lock.
-- Tests: `TestBundledManifestsLoad`'s list; for folder trust, a `trust_test.go`
-  in the agent's folder (the session's is trusted, the file kept); a
-  `launch_test.go` case for argv (what it does not take adds nothing, Ask is
-  sent, a restart resumes right); if the runner installs it,
-  `TestInstallScriptsByKindAndPlatform` and
+  (search its source for "trust"), the runner answers it before launch: the
+  agent's folder has a `trust.go` (a `trust.Truster` from
+  `agenttrust/trust`, with a line in `agenttrust/agents.go`) that writes the
+  answer where the CLI keeps it (Claude Code's `.claude.json`, Codex's
+  `config.toml`, agy's `settings.json`), its path wired as in section 5, every
+  other key the person's, a file that does not parse left alone. Prefer that
+  over a per-launch flag, which a resume or a restart can lose. One with no
+  such question says so in the manifest's `notes`.
+- **The model**, when the command line takes none: a `setting.Setter` in the
+  agent's folder, with a line in `agentmodel/agents.go` (`agents/zcode/model.go`)
+  and its path wired as in section 5, into the `agentmodel.Options` of
+  `internal/sessions/module.go`.
+- Tests: `TestBundledManifestsLoad`'s list; for folder trust, a test in the
+  agent's folder that the folder is trusted and the file kept; a
+  `launch_test.go` case for argv
+  (what it does not take adds nothing, Ask is sent, a restart resumes right);
+  if the runner installs it, `TestInstallScriptsByKindAndPlatform` and
   `TestOnlyUnattendedAgentUpdatersAreRun` (`false` for one that updates
   itself).
 - If the runner installs it: `KNOWN_AGENTS` and the usage line in
@@ -161,40 +162,39 @@ to copy. Each shared adapter finds it through a line in its own `agents.go`.
 ## 5. The chat view
 
 The runner turns the agent's conversation into the transcript lines the
-console already draws (`chat.Entry`); the console does not change. The reader
-is `conversation.go` in the agent's folder, written to the contract in
-`internal/sessions/adapters/transcript/chat`: a `Source` or a `Follower`, and
-one small interface for each thing more the agent can do.
+console already draws (`chat.Entry`, in `transcript/chat`); the console does
+not change. The reader is `conversation.go` in the agent's folder, and
+implements the interfaces of `transcript/chat` the agent supports.
 
-| The agent keeps | It offers | Example |
+| The agent keeps | Read it with | Example, under `agents/` |
 | --- | --- | --- |
-| a file per conversation | a `Source` (finder + transcriber) | `agents/qwen`, `agents/codex` |
-| a local API | a `Follower` over the API | `transcript/opencode_api.go` |
-| a database in OpenCode's shapes | a `Follower` over the file | `transcript/zcode.go` |
-| a database of its own | a `Follower` and a `Pager` over the file | `transcript/hermes.go` |
+| a file per conversation | a `chat.Source` (finder + transcriber) | `codex`, `grok`, `qwen` |
+| a local API | a `parts.Store` over the API | `opencode/api.go` |
+| a database in OpenCode's shapes | a `parts.Store` over the file | `zcode` |
+| a database of its own | a `chat.Follower`, and `chat.Pager` when it can page | `hermes` |
 
-The last three have no folder yet. Copy how they read, not where they are: a
-folder imports the contract and never `transcript`, so what a new agent shares
-with one of them moves to `transcript/chat`.
-
-- **Wire it in**: an `Options` field and a line in
-  `internal/sessions/adapters/transcript/agents.go`; the path from
-  `internal/cli/app.go` (`agentHomeFile`, honouring the agent's home
-  variable), and from `agentHomes.Readers` when it has one (step 4).
+- **Wire it in**: an `Options` field and a line in `transcript/agents.go`; a
+  field for the path in `AgentFiles` (`internal/sessions/agents.go`), copied
+  into the adapter's `Options` in `agentReaders.over` there; its value in
+  `systemAgentFiles` (in `internal/cli`, with `agentHomeFile`, honouring the
+  agent's home variable). An agent with a home variable also gets a line in
+  `agentHomes.Files` (`internal/cli/agent_homes.go`), or an account with its
+  own homes reads the system's.
 - **Only this session's conversation**: in its directory, since it launched,
   never a neighbour's or an internal thread the CLI writes beside it.
 - **Hidden rows out, before any window or limit.**
 - **Read-only**: a database opened `mode=ro`, a missing one is "nothing said
   yet", columns read by name, no SQL built from text (a list is one JSON
   parameter with `json_each`), every `Close` checked, compaction copies folded
-  as the agent folds them. `modernc.org/sqlite` is confined: a folder that
-  reads one needs its `confined` row in `internal/arch` and a line in
-  `ARCHITECTURE.md`.
+  as the agent folds them. `modernc.org/sqlite` is confined to
+  the folders that need it: a new one needs its name in the `confined` row in
+  `internal/arch` and in `ARCHITECTURE.md`.
 - **Secrets off argv**: in the session's tmux environment.
-- **Tested on samples a real session wrote**, one with a tool call: the
-  conversation in the folder's `testdata/`, and the chat it reads as beside it
-  in `chat.jsonl` (`chattest.Saved`). Say in the reader when the store's shape
-  is undocumented.
+- **Tested on a conversation a real session wrote**, with a tool call, saved in
+  `testdata` beside the chat it reads as (`chat.jsonl`, checked by
+  `chattest.Saved`, rewritten with `go test <package> -update`).
+  Take tokens and personal paths out before saving. Say in the
+  reader when the store's shape is undocumented.
 - The guide's Sessions page and the runner README name the agents with a chat.
 
 ## 6. The console and the docs

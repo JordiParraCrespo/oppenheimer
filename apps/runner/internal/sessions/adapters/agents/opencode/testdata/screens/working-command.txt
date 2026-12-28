@@ -1,0 +1,40 @@
+  ┃
+  ┃  ask me
+  ┃
+
+     + Thought: 179ms
+
+     Let me look.
+
+  ┃
+  ┃  # Questions
+  ┃
+  ┃  Which total should an empty wallet have?
+  ┃  Zero
+  ┃
+
+     Done with that.
+
+     ▣  Build · Claude Opus 5.6 · 4.1s
+
+  ┃
+  ┃  wait for it
+  ┃
+
+     + Thought: 179ms
+
+     Let me look.
+
+  ┃
+  ┃  ⠼ sleep 60
+  ┃
+
+     ▣  Build · Claude Opus 5.6
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Claude Opus 5.6 Stand-in
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝⬝⬝  esc interrupt                                                        8.4K (4%)  ctrl+p commands
+

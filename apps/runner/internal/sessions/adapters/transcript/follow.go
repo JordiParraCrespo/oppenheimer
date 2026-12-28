@@ -22,9 +22,6 @@ const (
 	// followReadMax bounds one check's read, so a long history arrives over
 	// several checks instead of all at once.
 	followReadMax = 4 << 20
-	// chatBatchBytes keeps one batch well under the link's frame limit: the
-	// batch rides the control queue, ahead of every pane's output.
-	chatBatchBytes = 128 << 10
 )
 
 // Follow implements app.Transcripts: it sends the conversation's chat
@@ -52,7 +49,7 @@ func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, b
 	}
 	f := &follower{
 		find: find, fresh: source.Transcriber,
-		entryMax: entryMax, batchMax: batchMax, emit: emit, reset: true, history: historyComing,
+		Outbox: chat.Outbox{EntryMax: entryMax, BatchMax: batchMax, Emit: emit, Reset: true, History: chat.HistoryComing},
 	}
 	if subs, ok := source.(chat.SubagentSource); ok {
 		f.subs = newSubagentFollower(subs, source.Transcriber)
@@ -99,29 +96,18 @@ type follower struct {
 	fresh func() chat.Transcriber
 	t     chat.Transcriber
 	// grew is when the file last grew, for what the transcriber holds back.
-	grew     time.Time
-	entryMax int
-	batchMax int
-	emit     func(app.ChatBatch) error
+	grew time.Time
+
+	// The outbox holds what was read and not yet sent.
+	chat.Outbox
 
 	path    string
 	offset  int64
 	partial []byte
-	// pending is a batch emit refused, offered again before anything newer.
-	pending []string
-	// reset is owed to the next batch: the history starts (again) with it.
-	reset bool
-	// history is how far the history a reset started has been sent: the
-	// console holds a first load until it is told, since a read slowed by a
-	// screenshot's preview would otherwise look like the end of it.
-	history history
 
 	// opens tells a line that opens a turn, for a transcript sent tail
 	// first; nil sends the whole history (`follow_older.go`).
 	opens func(line []byte) bool
-	// before is where the history the pending reset sends starts: 0 for
-	// the whole of it.
-	before int64
 	// older is the page of older turns asked for, still to send.
 	older olderPage
 
@@ -144,32 +130,6 @@ type follower struct {
 	subs *subagentFollower
 }
 
-// history is how far a follower has sent the history a reset started.
-type history int
-
-const (
-	// historySent: the history is all sent; what follows is live.
-	historySent history = iota
-	// historyComing: more of the history is on its way.
-	historyComing
-	// historyRead: the last read reached the transcript's end, which the
-	// next batch sent says.
-	historyRead
-)
-
-// marker is what a batch says of the history, `last` when it carries the
-// last of the entries pending.
-func (h history) marker(last bool) string {
-	switch {
-	case h == historySent:
-		return ""
-	case h == historyRead && last:
-		return app.HistoryEnd
-	default:
-		return app.HistoryMore
-	}
-}
-
 // statusVersion tells one write of a status file from the next.
 type statusVersion struct {
 	mod  time.Time
@@ -181,7 +141,7 @@ type statusVersion struct {
 // it and the console always holds the latest one. A batch the link refuses
 // is offered again on the next check.
 func (f *follower) checkStatus() {
-	if f.statusDir == "" || f.history != historySent || len(f.pending) > 0 {
+	if f.statusDir == "" || f.History != chat.HistorySent || len(f.Pending) > 0 {
 		return
 	}
 	conversation := f.conversation()
@@ -205,7 +165,7 @@ func (f *follower) checkStatus() {
 	if err != nil || !json.Valid(entry) {
 		return
 	}
-	if f.emit(app.ChatBatch{Entries: []string{string(entry)}}) == nil {
+	if f.Emit(app.ChatBatch{Entries: []string{string(entry)}}) == nil {
 		f.statusSeen = seen
 	}
 }
@@ -215,17 +175,13 @@ func (f *follower) checkStatus() {
 // the conversation by its timestamp. A batch the link refuses is offered
 // again on the next check.
 func (f *follower) checkShared() {
-	if f.shared == "" || f.history != historySent || len(f.pending) > 0 {
+	if f.shared == "" || f.History != chat.HistorySent || len(f.Pending) > 0 {
 		return
 	}
 	entries, names := sharedEntries(f.shared, f.sharedSeen)
 	for len(entries) > 0 {
-		n, size := 0, 0
-		for n < len(entries) && n < f.batchMax && (n == 0 || size+len(entries[n]) <= chatBatchBytes) {
-			size += len(entries[n])
-			n++
-		}
-		if f.emit(app.ChatBatch{Entries: entries[:n]}) != nil {
+		n := f.Fits(entries)
+		if f.Emit(app.ChatBatch{Entries: entries[:n]}) != nil {
 			return
 		}
 		for _, name := range names[:n] {
@@ -236,14 +192,14 @@ func (f *follower) checkShared() {
 }
 
 func (f *follower) check() {
-	if len(f.pending) > 0 && !f.flush() {
+	if len(f.Pending) > 0 && !f.Flush() {
 		return
 	}
 	path := f.find()
 	if path == "" {
 		// Nothing written yet: say so once, so the view can wait for it.
-		if f.reset && f.path == "" && f.emit(app.ChatBatch{Reset: true, History: app.HistoryEnd}) == nil {
-			f.reset, f.history = false, historySent
+		if f.Reset && f.path == "" && f.Emit(app.ChatBatch{Reset: true, History: app.HistoryEnd}) == nil {
+			f.Reset, f.History = false, chat.HistorySent
 			f.path = "-"
 		}
 		return
@@ -255,8 +211,8 @@ func (f *follower) check() {
 	if path != f.path || info.Size() < f.offset {
 		// A new file, or one that shrank: the CLI replaced it, so the
 		// history is read again from its start.
-		f.path, f.offset, f.partial, f.reset = path, 0, nil, true
-		f.history = historyComing
+		f.path, f.offset, f.partial, f.Reset = path, 0, nil, true
+		f.History = chat.HistoryComing
 		f.t = f.fresh()
 		readsFile(f.t, path)
 		f.older = olderPage{}
@@ -265,21 +221,21 @@ func (f *follower) check() {
 			f.subs.main = ""
 		}
 	}
-	if f.reset && f.offset == 0 && f.opens != nil && info.Size() > 0 {
+	if f.Reset && f.offset == 0 && f.opens != nil && info.Size() > 0 {
 		// The history is the tail: the last turns, from the line that opens
 		// the first of them.
 		start, err := pageStart(path, info.Size(), tailTurns, f.opens)
 		if err != nil {
 			return
 		}
-		f.offset, f.before = start, start
+		f.offset, f.Before = start, start
 	}
 	if info.Size() == f.offset {
-		if !f.reset {
-			f.queue(f.t.Quiet(time.Since(f.grew), f.entryMax))
+		if !f.Reset {
+			f.Queue(f.t.Quiet(time.Since(f.grew), f.EntryMax))
 		}
 		f.readTo(true)
-		f.flush()
+		f.Flush()
 		return
 	}
 	file, err := os.Open(path) //nolint:gosec // a conversation file found by the source's finder
@@ -303,61 +259,24 @@ func (f *follower) check() {
 		// A line still being written is left for the next check.
 		f.partial = data
 		f.readTo(atEnd)
-		if f.reset || f.history == historyRead {
-			f.flush()
+		if f.Reset || f.History == chat.HistoryRead {
+			f.Flush()
 		}
 		return
 	}
 	f.partial = append([]byte(nil), data[end+1:]...)
 	for _, line := range bytes.Split(data[:end], []byte{'\n'}) {
-		f.queue(f.t.Line(line, f.entryMax))
+		f.Queue(f.t.Line(line, f.EntryMax))
 	}
 	f.readTo(atEnd)
-	f.flush()
+	f.Flush()
 }
 
 // readTo notes a read of the history that reached the transcript's end,
 // once the transcriber holds nothing back for a later quiet: what it holds
 // is history still to send.
 func (f *follower) readTo(atEnd bool) {
-	if atEnd && f.history != historySent && !f.t.Holds() {
-		f.history = historyRead
+	if atEnd && f.History != chat.HistorySent && !f.t.Holds() {
+		f.History = chat.HistoryRead
 	}
-}
-
-// queue holds entries for the next batch, leaving out one over entryMax.
-func (f *follower) queue(entries [][]byte) {
-	for _, entry := range entries {
-		if len(entry) <= f.entryMax {
-			f.pending = append(f.pending, string(entry))
-		}
-	}
-}
-
-// flush emits the pending entries in batches, and reports whether all of
-// them left. While the history is coming each batch says so, and the last
-// one of a read that reached the transcript's end says that, even with no
-// entries left to carry.
-func (f *follower) flush() bool {
-	for len(f.pending) > 0 || f.reset || f.history == historyRead {
-		n, size := 0, 0
-		for n < len(f.pending) && n < f.batchMax && (n == 0 || size+len(f.pending[n]) <= chatBatchBytes) {
-			size += len(f.pending[n])
-			n++
-		}
-		marker := f.history.marker(n == len(f.pending))
-		batch := app.ChatBatch{Reset: f.reset, History: marker, Entries: f.pending[:n]}
-		if f.reset {
-			batch.Before = f.before
-		}
-		if err := f.emit(batch); err != nil {
-			return false
-		}
-		f.pending, f.reset, f.before = f.pending[n:], false, 0
-		if marker == app.HistoryEnd {
-			f.history = historySent
-		}
-	}
-	f.pending = nil
-	return true
 }

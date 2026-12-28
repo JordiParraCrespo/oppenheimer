@@ -1,3 +1,4 @@
+import { CircleAlertIcon, TriangleAlertIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
@@ -47,6 +48,7 @@ function HostCard({
   action,
   rename,
   offline,
+  problems,
   className,
   ...props
 }: React.ComponentProps<'div'> & {
@@ -64,6 +66,8 @@ function HostCard({
   rename?: React.ReactNode;
   /** An offline host's detail. */
   offline?: HostCardOffline;
+  /** What is wrong with a host that answers: a `HostCardProblems`, or nothing. */
+  problems?: React.ReactNode;
 }) {
   return (
     <div
@@ -129,6 +133,68 @@ function HostCard({
           ) : null}
         </div>
       ) : null}
+      {problems}
+    </div>
+  );
+}
+
+/** One problem on a host: what it is, what was seen, and what to do about it. */
+type HostCardProblem = {
+  key: string;
+  /** `fail` keeps the host from being used; `warn` does not yet. */
+  severity: 'warn' | 'fail';
+  /** The severity in a word, for a reader who does not see the icon's color. */
+  severityLabel: string;
+  title: React.ReactNode;
+  /** What the host said, in its own words. */
+  detail?: React.ReactNode;
+  fix?: React.ReactNode;
+};
+
+/**
+ * What a host's runner found wrong with it, under a hairline in the card's name
+ * column. `note` is a sentence in place of the list, for a check that could not
+ * be made; `action` looks again.
+ */
+function HostCardProblems({
+  problems = [],
+  note,
+  action,
+}: {
+  problems?: HostCardProblem[];
+  note?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div
+      data-slot="host-card-problems"
+      className="col-start-2 flex flex-col gap-3.5 border-t border-border-subtle pt-4 pb-4.5"
+    >
+      {problems.length ? (
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {problems.map((problem) => (
+            <li key={problem.key} className="grid grid-cols-[14px_minmax(0,1fr)] gap-x-2.5">
+              {problem.severity === 'fail' ? (
+                <CircleAlertIcon aria-hidden className="mt-0.75 size-3.5 text-destructive" />
+              ) : (
+                <TriangleAlertIcon aria-hidden className="mt-0.75 size-3.5 text-warning" />
+              )}
+              <div className="flex max-w-[62ch] min-w-0 flex-col gap-0.75 text-[13px] leading-normal text-pretty">
+                <span className="text-fg">
+                  <span className="sr-only">{problem.severityLabel}: </span>
+                  {problem.title}
+                </span>
+                {problem.detail ? (
+                  <span className="wrap-anywhere text-fg-muted">{problem.detail}</span>
+                ) : null}
+                {problem.fix ? <span className="wrap-anywhere text-fg">{problem.fix}</span> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {note ? <p className="m-0 max-w-[62ch] text-[13px] leading-normal text-fg-muted text-pretty">{note}</p> : null}
+      {action ? <div className="flex">{action}</div> : null}
     </div>
   );
 }
@@ -171,5 +237,5 @@ function HostCardSkeleton({ index = 0, className, ...props }: React.ComponentPro
   );
 }
 
-export { HostCard, HostCardSkeleton };
-export type { HostCardOffline, HostCardStatus };
+export { HostCard, HostCardProblems, HostCardSkeleton };
+export type { HostCardOffline, HostCardProblem, HostCardStatus };

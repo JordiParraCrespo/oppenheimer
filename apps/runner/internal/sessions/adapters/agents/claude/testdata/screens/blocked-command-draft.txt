@@ -1,0 +1,40 @@
+
+
+❯ SlowTidy
+
+● Removing the build folder
+  ⎿  $ rm -rf build
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Remove the build folder
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ rm -rf build
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Runs in /tmp/vcc/rig/work/app
+
+ Do you want to proceed?
+   1. Yes
+   2. Yes, and always allow access to /tmp/vcc/rig/work/app from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+  Send or clear your message to answer · ctrl+s to stash
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ row 0 of the draft
+  row 1 of the draft
+  row 2 of the draft
+  row 3 of the draft
+  row 4 of the draft
+  row 5 of the draft
+  row 6 of the draft
+  row 7 of the draft
+  row 8 of the draft
+  row 9 of the draft
+  row 10 of the draft
+  row 11 of the draft
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on
