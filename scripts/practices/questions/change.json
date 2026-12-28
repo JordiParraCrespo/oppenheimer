@@ -162,7 +162,7 @@
     "id": "exception-in-a-check-is-true",
     "rule": "apps/api/CONTRIBUTING.md#18. What is enforced, and what is not",
     "paths": [
-      "apps/api/src/__tests__/{access-log-redaction,event-listener-retry,module-boundary-rules,named-errors,route-auth-coverage,route-scope-coverage}.spec.ts",
+      "apps/api/src/__tests__/{access-log-redaction,event-listener-retry,module-boundary-rules,named-errors,route-auth-coverage,route-documentation,route-scope-coverage}.spec.ts",
       "apps/api/src/__tests__/{schema-rules.ts,schema.inventory.json}",
       "apps/api/src/auth/__tests__/closed-auth-paths.spec.ts",
       "apps/api/module-graph.json",
@@ -175,7 +175,7 @@
     ],
     "adds": [
       "\\b(reason|why):( |$)|\\bcount: \\d|_CAP = \\d|^ +\\w+: \\d+,",
-      "^\\s*'[^']+':( ['\"{\\[A-Z]|$)|^( {6}|  [A-Z]+_)\\w+: (['\"][^'\"]* |[A-Z_]+,$)",
+      "^\\s*'[^']+':( ['\"{\\[A-Z]|$)|^( {6}|  [A-Z]+_)\\w+: (['\"][^'\"]* |[A-Z_]+,$)|^  [a-z]\\w*: '[^']* ",
       "^\\s*\\[?'[@/\\w][\\w@./*-]+( [\\w.]+)?',|^\\s*/.*/,$",
       "^const [A-Z_]+ = (new Set\\()?\\['|^var \\w+ = \\[\\]string\\{\"|: \\['",
       "\"[\\w-]+\"(,|\\]|$)|^\\s*\".+\"(: +(\\d+|\\{.*\\}))?,?$",

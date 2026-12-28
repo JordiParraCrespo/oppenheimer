@@ -12,9 +12,9 @@ of scope. Paths are under `apps/api/src/` unless they start elsewhere.
 counted by a command or a text scan, which is approximate. *Reported*: written
 down by whoever did the work beside it, and not rechecked here.
 
-**Priority.** *P2*: a wrong answer or lost data a person can reach. *P3*: upkeep,
-with no wrong behavior today, or a wrong answer that is rare and recoverable.
-No P1 (a lost or wrong write that touches access) is open.
+**Priority.** *P1*: a lost or wrong write that touches access; B-10 and B-11 are.
+*P2*: a wrong answer or lost data a person can reach. *P3*: upkeep, with no wrong
+behavior today, or a wrong answer that is rare and recoverable.
 
 The structure holds: `check:api-structure` passes over 38 modules, with 22
 violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
@@ -50,7 +50,7 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-16 | Nothing over HTTP deactivates an account: `updateUserSchema` has no `isActive`, so `PATCH /users/{id}` answers 200 and drops it, and the code that ends a deactivated account's sessions is never reached | `users/commands/update-user/update-user.http.controller.ts` | P2, run |
 | B-17 | A plain member cannot leave an organization: the route asks for `read Member`, which that role does not hold | `organizations/commands/leave-organization/leave-organization.http.controller.ts` | P3, run |
 | B-18 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
-| B-19 | A route leaves out a refusal that it can answer with: 69 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
+| B-19 | A route leaves out a refusal that it can answer with: 68 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
 | B-20 | Old code works an instant or a length out by hand, in 41 places in production and many more in specs, and 18 rules or calls leave the instant to the clock. A new one is refused | the ledgers of the practices `raw-time` and `clock-in-domain` | P3, measured |
 
 ## Closed

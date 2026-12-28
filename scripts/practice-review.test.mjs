@@ -534,6 +534,11 @@ describe('the repository’s questions', () => {
       [`${SPECS}/route-scope-coverage.spec.ts`, `  'GET /v1/hosts': "the caller's own",`],
       [`${SPECS}/event-listener-retry.spec.ts`, "  'Mailer.handle:HostPaired': {"],
       [`${SPECS}/access-log-redaction.spec.ts`, "  '/v1/flags/:key': 'the name of a flag',"],
+      [`${SPECS}/route-documentation.spec.ts`, "  renameHost: 'any name will do',"],
+      [
+        `${SPECS}/route-documentation.spec.ts`,
+        "  'renameHost HOST_002': 'the route sends no name',",
+      ],
       [`${SPECS}/schema-rules.ts`, "      'host.ownerId': 'polymorphic over kind',"],
       [`${SPECS}/schema-rules.ts`, "      'host.ownerId': NOT_YET,"],
       [`${SPECS}/schema-rules.ts`, '      host_event: OF_A_HOST,'],

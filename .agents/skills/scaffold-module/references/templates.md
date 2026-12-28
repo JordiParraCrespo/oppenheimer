@@ -546,7 +546,10 @@ export class FindBookmarksHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Bookmark' })
   @RequireScopes('bookmarks:read')
-  @ApiOperation({ summary: 'One page of the bookmarks in the caller’s workspace, newest first' })
+  @ApiOperation({
+    summary: 'One page of the bookmarks in the caller’s workspace',
+    description: 'Newest first. A page past the last one is empty, and `total` counts them all.',
+  })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default 1)' })
   @ApiQuery({
     name: 'limit',
@@ -748,7 +751,11 @@ export class RenameBookmarkHttpController {
   @Version('1')
   @CheckPolicies({ action: 'update', subject: 'Bookmark' })
   @RequireScopes('bookmarks:write')
-  @ApiOperation({ summary: 'Rename a bookmark' })
+  @ApiOperation({
+    summary: 'Rename a bookmark',
+    description:
+      'Answers with the bookmark as it is now. The title it has already is no change, and succeeds.',
+  })
   @ApiResponse({ status: 200, type: BookmarkResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bookmark not found', code: 'BOOKMARK_001' })
   @ApiProblemResponse({

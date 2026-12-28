@@ -28,6 +28,7 @@ export class DeleteUserHttpController {
   @ApiResponse({ status: 200 })
   @ApiProblemResponse({ status: 404, description: 'User not found', code: 'USER_001' })
   async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    // allow(undocumented-failure): the route sends no confirmation; `DELETE /profile` does
     await this.commandBus.execute<DeleteUserCommand, void>(new DeleteUserCommand({ userId: id }));
   }
 }

@@ -62,7 +62,6 @@
   "apps/api/src/tasks/queries/find-milestones/find-milestones.http.controller.ts": 1,
   "apps/api/src/tasks/queries/find-tasks/find-tasks.http.controller.ts": 1,
   "apps/api/src/users/commands/delete-own-account/delete-own-account.http.controller.ts": 1,
-  "apps/api/src/users/commands/delete-user/delete-user.http.controller.ts": 1,
   "apps/api/src/users/queries/get-me/get-me.http.controller.ts": 1,
   "apps/api/src/whatsapp/commands/request-whatsapp-owner/request-whatsapp-owner.http.controller.ts": 1
 }

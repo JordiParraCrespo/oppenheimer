@@ -201,10 +201,10 @@ fails `generate:openapi` and lists the collisions, so a new controller class
 needs a name no other module uses (`FindThingsHttpController`, never
 `ListHttpController`), and a façade method a name unique in the API.
 
-Say what a name does not: the operation's summary says what it does, and it or the
-`description` what it refuses and what it leaves as it was. A response property has a
-description when its unit or its meaning is not plain from the name. One that repeats
-the name is noise. **A nullable response field says when it is null**: "Null until
+Say what a name does not: the operation's `summary` says what it does, and its
+`description`, which every operation has, what it refuses and what it leaves as it
+was. A response property has one when its unit or its meaning is not plain from the
+name. One that repeats the name is noise. **A nullable response field says when it is null**: "Null until
 the runner has reported", not "The note, or null".
 
 ## Validation
