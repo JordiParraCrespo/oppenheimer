@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { consentSearchSchema } from '@/features/auth/lib/consent';
-import { OAuthConsentScreen } from '@/features/auth/screens/oauth-consent';
+import { consentSearchSchema } from '@/auth/lib/consent';
+import { OAuthConsentScreen } from '@/auth/screens/oauth-consent/oauth-consent';
 
 /**
  * Signing in first is required, so an unauthenticated visitor is bounced to

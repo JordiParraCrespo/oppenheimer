@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useGlobalEvent } from '@oppenheimer/design-system-web';
+import { useState } from 'react';
 
 /**
  * The rows (or cards) picked for a bulk action, as keys of the pickable ones
@@ -17,17 +18,14 @@ export function useMultiSelection(shown: readonly string[]) {
   // selected again when a search or filter brings it back.
   if (selected.size !== picked.size) setPicked(selected);
 
-  // Syncs with the document's key events: Escape, while anything is selected.
-  useEffect(() => {
-    if (!any) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      setPicked(new Set());
-      setAnchor(null);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [any]);
+  const clear = () => {
+    setPicked(new Set());
+    setAnchor(null);
+  };
+  const clearOnEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) clear();
+  };
+  useGlobalEvent('document', 'keydown', any ? clearOnEscape : null);
 
   const toggle = (key: string, on: boolean, range = false) => {
     const from = range && anchor !== null ? shown.indexOf(anchor) : -1;
@@ -71,10 +69,7 @@ export function useMultiSelection(shown: readonly string[]) {
       setPicked(new Set(left));
       setAnchor(null);
     },
-    clear() {
-      setPicked(new Set());
-      setAnchor(null);
-    },
+    clear,
   };
 }
 

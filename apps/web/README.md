@@ -40,7 +40,7 @@ pnpm --filter @oppenheimer/e2e e2e:web    # Playwright, against a live API
 src/
 ├── main.tsx, app.tsx     # bootstrap, router, the single <Toaster />
 ├── routes/               # Route + a mount, under 120 lines each
-├── features/             # <module>/{screens,sections,dialogs,forms,components,hooks,lib,__tests__}
+├── <module>/             # sessions/, hosts/, …: screens, tables, dialogs and other units, and what they share
 ├── providers/            # oppenheimer-provider.tsx, query-provider.tsx
 ├── lib/                  # configuration only: oppenheimer.ts, auth-client.ts, nav.ts, console.ts
 ├── styles/
@@ -63,6 +63,6 @@ public/
 
 ## More
 
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — the layers, the kind table, the
-  route contract, the render rules, what the checkers enforce.
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — the layers, a module's
+  layout, the route contract, the render rules, what the checkers enforce.
 - [`AGENTS.md`](./AGENTS.md) — the short version for agents.

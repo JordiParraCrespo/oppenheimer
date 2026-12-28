@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useEffectEvent } from 'react';
+import { useGlobalEvent } from '@oppenheimer/design-system-web';
+import type { RefObject } from 'react';
 
 /** A popup the Escape belongs to: a dialog, a menu or a list open over the field. */
 const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
@@ -36,7 +37,7 @@ export function useEscapeToCancel(
   recorder: RefObject<HTMLElement | null>,
   onCancel: (() => void) | null,
 ): void {
-  const press = useEffectEvent((event: KeyboardEvent) => {
+  const press = (event: KeyboardEvent) => {
     if (!onCancel || event.key !== 'Escape' || event.repeat || event.isComposing) return;
     if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
     const own = recorder.current;
@@ -49,14 +50,6 @@ export function useEscapeToCancel(
     event.preventDefault();
     event.stopImmediatePropagation();
     onCancel();
-  });
-
-  const enabled = onCancel !== null;
-  // Listens to the window's key presses, a DOM event outside React, while a recording is open.
-  useEffect(() => {
-    if (!enabled) return;
-    const onKeyDown = (event: KeyboardEvent) => press(event);
-    window.addEventListener('keydown', onKeyDown, { capture: true });
-    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
-  }, [enabled]);
+  };
+  useGlobalEvent('window', 'keydown', onCancel ? press : null, { capture: true });
 }

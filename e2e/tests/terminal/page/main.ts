@@ -1,5 +1,5 @@
 import '@xterm/xterm/css/xterm.css';
-import { mountSessionTerminal } from '../../../../apps/web/src/features/sessions/lib/terminal-runtime';
+import { mountSessionTerminal } from '../../../../apps/web/src/sessions/session-terminal/lib/terminal-runtime';
 
 type SessionStream = Parameters<typeof mountSessionTerminal>[1];
 
