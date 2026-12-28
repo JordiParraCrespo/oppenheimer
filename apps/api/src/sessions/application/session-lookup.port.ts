@@ -1,5 +1,5 @@
 import { type CacheKey, cacheKey } from '@oppenheimer/backend-cache';
-import type { SessionShareViewer } from '../domain/session-share.entity';
+import type { SessionShareViewer } from '../domain/sharing/session-share.entity';
 
 /** Where an attach ticket is kept in the cache, until it is redeemed. */
 export function attachTicketKey(ticket: string): CacheKey<AttachTicket> {

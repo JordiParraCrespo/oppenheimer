@@ -61,7 +61,7 @@ There is one seam and one path:
 ## 3. The run-target port (automations)
 
 ```ts
-// automations/application/automation-run-target.port.ts
+// automations/application/runs/automation-run-target.port.ts
 export interface AutomationRunTargetPort<TInput = unknown> {
   readonly kind: AutomationRunTargetKind;
   /** Its own guards, then what to launch. */

@@ -1,15 +1,15 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { ClosedSessionWindowResponse } from '@oppenheimer/shared';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import {
   SessionWindowIsAgentError,
   SessionWindowNotFoundError,
 } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
-import type { SessionWindowsPort } from '../../application/session-windows.port';
-import { changedOrThrow } from '../../application/session-windows-refusal.policy';
+import type { SessionWindowsPort } from '../../application/terminal/session-windows.port';
+import { changedOrThrow } from '../../application/terminal/session-windows-refusal.policy';
 import { SESSION_WINDOWS } from '../../sessions.di-tokens';
 import { CloseSessionWindowCommand } from './close-session-window.command';
 

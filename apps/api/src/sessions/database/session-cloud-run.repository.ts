@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
+import type { SessionCloudRunEntity } from '../domain/cloud/session-cloud-run.entity';
 import { SessionCloudRunMapper } from '../session-cloud-run.mapper';
 import { SessionCloudRunOrmEntity } from './session-cloud-run.orm-entity';
 import type { WorkSessionOrmEntity } from './work-session.orm-entity';

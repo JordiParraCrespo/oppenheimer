@@ -6,9 +6,9 @@ import {
 } from '@oppenheimer/shared';
 import { effortLevelFor } from '@oppenheimer/shared/agents';
 import { SESSION_FILE_MEDIA_TYPES, type SessionFileMediaType } from '@oppenheimer/shared/protocol';
-import { cloudRunLogEntries } from './cloud-session-sync.policy';
-import type { CloudRunReport } from './session-cloud-run.entity';
-import type { SessionLaunchFile } from './session-launch-file.types';
+import { cloudRunLogEntries } from './cloud/cloud-session-sync.policy';
+import type { CloudRunReport } from './cloud/session-cloud-run.entity';
+import type { SessionLaunchFile } from './launch/session-launch-file.types';
 import {
   type AgentObservedState,
   launchPermissionFor,

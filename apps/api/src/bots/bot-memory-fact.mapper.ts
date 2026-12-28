@@ -3,9 +3,9 @@ import type { Mapper } from '@oppenheimer/backend-ddd';
 import { BOT_MEMORY_SCOPES, BOT_MEMORY_TIERS, type BotAuthor } from '@oppenheimer/shared';
 import type { ListPage } from '../config/list-page';
 import { toListPageResponse } from '../config/list-page.dto';
-import { botMemoryCursor } from './application/bot-memory-cursor.policy';
+import { botMemoryCursor } from './application/memory/bot-memory-cursor.policy';
 import { BotMemoryFactOrmEntity } from './database/bot-memory-fact.orm-entity';
-import { BotMemoryFactEntity } from './domain/bot-memory-fact.entity';
+import { BotMemoryFactEntity } from './domain/memory/bot-memory-fact.entity';
 import type { BotMemoryFactPageResponseDto } from './dtos/bot-memory-fact.response.dto';
 import { BotMemoryFactResponseDto } from './dtos/bot-memory-fact.response.dto';
 

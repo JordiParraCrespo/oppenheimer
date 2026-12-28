@@ -18,19 +18,19 @@ import { AutomationAccountErasure } from './application/automation-account-erasu
 import { AutomationLimitsResolver } from './application/automation-limits.resolver';
 import { AutomationListingResolver } from './application/automation-listing.resolver';
 import { AutomationPlanFactory } from './application/automation-plan.factory';
-import type { AutomationRunTargetPort } from './application/automation-run-target.port';
-import { AutomationRunTargetRegistry } from './application/automation-run-target.registry';
-import { AutomationWatchedSubjects } from './application/automation-watched-subjects.resolver';
-import { BotRoutineResolver } from './application/bot-routine.resolver';
-import { BranchSessionBotsResolver } from './application/branch-session-bots.resolver';
 import { ExternalEventReceivedDomainEventHandler } from './application/event-handlers/external-event-received.domain-event-handler';
 import { HostUnpairedPausesAutomationsDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
 import { PasswordResetRevokesWebhooksDomainEventHandler } from './application/event-handlers/password-reset.domain-event-handler';
 import { ProjectArchivedPausesAutomationsDomainEventHandler } from './application/event-handlers/project-archived.domain-event-handler';
 import { SlackAccessLostPausesRoutinesDomainEventHandler } from './application/event-handlers/slack-access-lost.domain-event-handler';
-import { OwnerScopeResolver } from './application/owner-scope.resolver';
-import { RoutineWebhookResolver } from './application/routine-webhook.resolver';
-import { RunDispatchResolver } from './application/run-dispatch.resolver';
+import { BotRoutineResolver } from './application/routines/bot-routine.resolver';
+import { RoutineWebhookResolver } from './application/routines/routine-webhook.resolver';
+import type { AutomationRunTargetPort } from './application/runs/automation-run-target.port';
+import { AutomationRunTargetRegistry } from './application/runs/automation-run-target.registry';
+import { OwnerScopeResolver } from './application/runs/owner-scope.resolver';
+import { RunDispatchResolver } from './application/runs/run-dispatch.resolver';
+import { AutomationWatchedSubjects } from './application/triggers/automation-watched-subjects.resolver';
+import { BranchSessionBotsResolver } from './application/triggers/branch-session-bots.resolver';
 import { AutomationMapper } from './automation.mapper';
 import { AutomationRunMapper } from './automation-run.mapper';
 import {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostStartsCloud } from '../domain/host-cloud.policy';
+import { hostStartsCloud } from '../domain/inventory/host-cloud.policy';
 
 describe('hostStartsCloud', () => {
   const ready = {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { MODEL_PROVIDERS } from '@oppenheimer/shared';
-import { ModelProviderCredentialEntity } from '../domain/model-provider-credential.entity';
+import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 import { ModelProviderCredentialMapper } from '../model-provider-credential.mapper';
 
 /**

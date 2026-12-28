@@ -18,7 +18,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotDocumentMapper } from '../../bot-document.mapper';
-import type { BotDocumentEntity } from '../../domain/bot-document.entity';
+import type { BotDocumentEntity } from '../../domain/documents/bot-document.entity';
 import { BotDocumentResponseDto } from '../../dtos/bot-document.response.dto';
 import { FindBotDocumentsQuery } from './find-bot-documents.query';
 

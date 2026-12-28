@@ -1,4 +1,4 @@
-import type { HostFolderSearch } from './application/host-folders.port';
+import type { HostFolderSearch } from './application/hosts/host-folders.port';
 import { HostFolderSearchResponseDto } from './dtos/host-folder-search.response.dto';
 
 /** The folder picker's search, as the console reads it. */

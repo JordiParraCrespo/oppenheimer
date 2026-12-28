@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { TERMINAL_KEYS } from '@oppenheimer/shared/protocol';
-import type { TerminalDriveRequest } from '../sessions/application/session-terminal.port';
+import type { TerminalDriveRequest } from '../sessions/application/terminal/session-terminal.port';
 
 /** How long a drive waits when the call names no wait, in seconds. */
 export const DEFAULT_TERMINAL_WAIT_SECONDS = 2;

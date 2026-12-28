@@ -39,7 +39,7 @@ already on the wire for it.
   is not: a stored status is a second truth that a dead relay leaves
   lying. Unpaired wins over everything; an offline host is never
   "running" on the strength of sessions it cannot hear from
-  (`hosts/domain/host-status.policy.ts`).
+  (`hosts/domain/presence/host-status.policy.ts`).
 - **"Running" means the agent is up**: a session whose lifecycle is
   `starting` or `open` and that nobody has stopped. A stopped session
   keeps its worktrees on the machine but runs nothing, so it does not

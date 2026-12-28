@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { None, Some } from 'oxide.ts';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
-import { ChatgptCredentialResolver } from '../application/chatgpt-credential.resolver';
+import { ChatgptCredentialResolver } from '../application/model-access/chatgpt-credential.resolver';
 import { ChatgptSignInMapper } from '../chatgpt-sign-in.mapper';
 import type { ModelProviderCredentialRepositoryPort } from '../database/model-provider-credential.repository.port';
-import { ModelProviderCredentialEntity } from '../domain/model-provider-credential.entity';
+import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 import {
   type ChatgptAuthPort,
   ChatgptAuthRefusedError,

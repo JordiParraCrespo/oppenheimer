@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { PullRequestDirectoryPort } from '../../application/pull-request-directory.port';
+import type { PullRequestDirectoryPort } from '../../application/pull-requests/pull-request-directory.port';
 import { PULL_REQUEST_DIRECTORY } from '../../github.di-tokens';
 import { FindGithubLoginQuery } from './find-github-login.query';
 

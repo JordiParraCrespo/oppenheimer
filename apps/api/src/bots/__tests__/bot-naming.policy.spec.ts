@@ -4,7 +4,7 @@ import {
   BOT_FIRST_NAMES,
   firstNameFor,
   uniqueBotName,
-} from '../domain/bot-naming.policy';
+} from '../domain/creation/bot-naming.policy';
 
 /**
  * What a new bot is called and drawn on: a name the workspace does not have

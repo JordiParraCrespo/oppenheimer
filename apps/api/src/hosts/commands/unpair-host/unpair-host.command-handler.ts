@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { HostNotFoundError } from '../../application/host-errors.factory';
-import { unpairHost } from '../../application/host-unpair.policy';
+import { unpairHost } from '../../application/unpairing/host-unpair.policy';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { UnpairHostCommand } from './unpair-host.command';

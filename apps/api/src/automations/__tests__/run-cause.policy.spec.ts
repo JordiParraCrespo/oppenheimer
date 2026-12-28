@@ -1,11 +1,11 @@
 import { AutomationRunMapper } from '../automation-run.mapper';
 import type { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
-import { persistedCauseSummaryOf } from '../domain/run-cause.policy';
+import { persistedCauseSummaryOf } from '../domain/runs/run-cause.policy';
 import {
   eventCauseSummary,
   manualCauseSummary,
   webhookCauseSummary,
-} from '../domain/run-launch.policy';
+} from '../domain/runs/run-launch.policy';
 
 /**
  * A stored run's cause, read back from the `causeSummary` jsonb whatever a

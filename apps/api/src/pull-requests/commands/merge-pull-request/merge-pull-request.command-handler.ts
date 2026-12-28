@@ -1,7 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { loggedStack } from '@oppenheimer/backend-core';
-import type { PullRequestWritePort } from '../../../github/application/pull-request-write.port';
+import type { PullRequestWritePort } from '../../../github/application/pull-requests/pull-request-write.port';
 import { PULL_REQUEST_WRITES } from '../../../github/github.di-tokens';
 import { requireApp } from '../../application/app-address.policy';
 import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';

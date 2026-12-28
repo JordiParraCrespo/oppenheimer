@@ -26,8 +26,8 @@ import { BotMemoryFactOrmEntity } from '../../bots/database/bot-memory-fact.orm-
 import { BotMemoryFactRepository } from '../../bots/database/bot-memory-fact.repository';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { type BotActor, userActor } from '../../bots/domain/bot.types';
-import { BotDocumentEntity } from '../../bots/domain/bot-document.entity';
-import { BotMemoryFactEntity } from '../../bots/domain/bot-memory-fact.entity';
+import { BotDocumentEntity } from '../../bots/domain/documents/bot-document.entity';
+import { BotMemoryFactEntity } from '../../bots/domain/memory/bot-memory-fact.entity';
 import { BotMemoryDreamMapper } from '../bot-memory-dream.mapper';
 import { BotMemoryDreamOrmEntity } from '../database/bot-memory-dream.orm-entity';
 import { BotMemoryDreamRepository } from '../database/bot-memory-dream.repository';

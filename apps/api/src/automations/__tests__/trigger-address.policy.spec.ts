@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { subjectsOf } from '../domain/trigger-address.policy';
+import { subjectsOf } from '../domain/triggers/trigger-address.policy';
 import { triggers } from './automation-rows.spec-support';
 
 /**

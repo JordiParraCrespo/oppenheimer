@@ -1,6 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { turnCredentialsFake } from '../../../bots/__tests__/bots-ports.spec-support';
-import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
+import type { TurnCredentialsPort } from '../../../bots/application/model-access/turn-credentials.port';
 import type { PlacesUsageRepositoryPort } from '../../database/places-usage.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';

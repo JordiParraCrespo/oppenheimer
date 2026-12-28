@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { roundHalfUp } from '@oppenheimer/shared/decimal';
-import { sumCosts } from '../sessions/domain/session-cost.policy';
+import { sumCosts } from '../sessions/domain/usage/session-cost.policy';
 import type { PlanEventWeeklyCount } from './database/plan-event.repository.port';
 import {
   PlanStatsModelTokensDto,

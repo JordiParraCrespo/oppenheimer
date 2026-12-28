@@ -3,22 +3,22 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { CLOUD_PROVIDER_AGENT } from '@oppenheimer/shared';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CLOUD_RUNS } from '../../../cloud-agents/cloud-agents.di-tokens';
-import { throwIfRefused } from '../../application/session-create-refusal.policy';
+import { throwIfRefused } from '../../application/launch/session-create-refusal.policy';
+import { SessionPlanFactory } from '../../application/launch/session-plan.factory';
+import { SessionNamingResolver } from '../../application/naming/session-naming.resolver';
 import {
   SessionNoActiveOrganizationError,
   SessionNotFoundError,
 } from '../../application/session-errors.factory';
-import { SessionNamingResolver } from '../../application/session-naming.resolver';
-import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import { cloudSessionIdOf } from '../../domain/cloud-session-id.policy';
+import { cloudSessionIdOf } from '../../domain/cloud/cloud-session-id.policy';
+import { mintSessionSlug } from '../../domain/naming/session-slug.policy';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import {
   cloudRequestEntries,
   cloudRunEntries,
   firstPromptKey,
 } from '../../domain/session-log-entry.factory';
-import { mintSessionSlug } from '../../domain/session-slug.policy';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionCloudRunMapper } from '../../session-cloud-run.mapper';
 import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';

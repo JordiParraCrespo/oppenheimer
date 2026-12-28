@@ -1,7 +1,7 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { automationRunRepositoryFake } from '../../../automations/__tests__/automations-ports.spec-support';
-import { AutomationRunEntity } from '../../../automations/domain/automation-run.entity';
+import { AutomationRunEntity } from '../../../automations/domain/runs/automation-run.entity';
 import { AutomationRunChangesDomainEventHandler } from '../event-handlers/automation-run-changes.domain-event-handler';
 import { BotApprovalChangesDomainEventHandler } from '../event-handlers/bot-approval-changes.domain-event-handler';
 import { BotNoticeChangesDomainEventHandler } from '../event-handlers/bot-notice-changes.domain-event-handler';
