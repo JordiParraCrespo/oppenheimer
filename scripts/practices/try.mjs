@@ -68,7 +68,8 @@ function inTheCheckout(paths) {
 
 const USAGE = `
 node scripts/practices/try.mjs <folder>   each practice that refuses a file in the folder, and each question
-                                          that its new and its missing lines raise, with what it asks
+                                          that is asked about it, with its text: for the lines that are new
+                                          or gone, or, where it has no pattern, for the file alone
 
 Each file has the path in the folder that it would have in the repository: <folder>/apps/api/src/….
 A practice may refuse another file than the one with the breach, as it does the controller of a handler

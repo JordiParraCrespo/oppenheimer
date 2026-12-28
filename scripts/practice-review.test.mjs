@@ -449,40 +449,6 @@ describe('the repository’s questions', () => {
     }
   });
 
-  // Regression: the same list written in `where: [` or handed in by a name says as much as a WHERE does.
-  it('ask whose rule a condition is, and which index serves it, however a query is written', () => {
-    const path = 'apps/api/src/projects/database/project.repository.ts';
-    const isAsked = (id, line) => raised(path, [line]).includes(id);
-    for (const line of [
-      '      where: [',
-      "    const where = [{ ownerId, status: 'open' }, { isShared: true }];",
-      '    const where: FindOptionsWhere<ProjectOrmEntity>[] = [',
-      "      .andWhere('project.isArchived = false')",
-    ]) {
-      assert.ok(isAsked('rule-is-in-the-domain-once', line), line);
-      assert.ok(isAsked('index-and-query-fit', line), line);
-    }
-    // Regression: a list of the open states had a name above the query, and nobody was asked about it.
-    for (const line of [
-      '        status: In(OPEN_STATUSES),',
-      '        status: Raw(OPEN_WORDS),',
-      '    return this.projects.countBy([{ ownerId }, { isShared: true }]);',
-    ]) {
-      assert.ok(isAsked('rule-is-in-the-domain-once', line), line);
-    }
-    for (const line of [
-      "      order: { createdAt: 'DESC' },",
-      '    return this.projects.findBy({ organizationId });',
-      '    return this.projects.existsBy({ organizationId, name });',
-      '    return this.projects.findOneBy({ id, organizationId });',
-      '    return this.projects.countBy({ organizationId });',
-      '    await this.projects.delete({ organizationId });',
-      '    await this.projects.update({ organizationId }, { archivedAt: at });',
-    ]) {
-      assert.ok(isAsked('index-and-query-fit', line), line);
-    }
-  });
-
   // Regression: no check sees that a page kept first and taken apart later was counted, and nobody was asked.
   it('ask what two requests at once make of a row that a handler saves', () => {
     const path = 'apps/api/src/projects/commands/add-note/add-note.command-handler.ts';

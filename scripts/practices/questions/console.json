@@ -3,13 +3,13 @@
     "id": "each-piece-is-in-its-layer",
     "rule": ".agents/rules/frontend-architecture.md#Placement: four questions, in order",
     "paths": [
-      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
-      "packages/frontend/{core,consumer,web,mobile}/src/**/!(*.spec).{ts,tsx}",
-      "packages/frontend/design-system/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
-      "packages/frontend/*/src/**/!(*.spec).tsx",
-      "packages/frontend/core/src/{modules,react}/**/!(*.spec).ts",
-      "apps/web/src/{features,lib,providers}/**/!(*.spec).{ts,tsx}",
-      "apps/web/src/routes/**/!(*.spec).tsx"
+      "apps/mobile/{app,features,lib}/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "packages/frontend/{core,consumer,web,mobile}/src/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "packages/frontend/design-system/{web,mobile}/src/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "packages/frontend/*/src/**/!(*.spec|*.spec-support).tsx",
+      "packages/frontend/core/src/{modules,react}/**/!(*.spec|*.spec-support).ts",
+      "apps/web/src/{features,lib,providers}/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "apps/web/src/routes/**/!(*.spec|*.spec-support).tsx"
     ],
     "ask": "Put the table's questions, in their order, to each new function, hook and component, and to each line that calls the API or decides (`const isLow = …`). Is each that decides something about a record of ours (which ones count, who may act, what a state means) in `core` or `consumer`, and not in a feature's `lib/` or `hooks/`, the kit or the design system? Is none a copy of what another feature has, which now belongs in the kit? Is a new folder of the kit a concern, named after what it does?"
   },
@@ -145,17 +145,17 @@
     "id": "screen-is-true-in-every-state",
     "rule": ".agents/rules/client-state.md#A failure never looks like an answer",
     "paths": [
-      "apps/web/src/features/**/!(*.spec).{ts,tsx}",
-      "apps/mobile/{app,features}/**/!(*.spec).{ts,tsx}",
-      "apps/extension/src/popup/**/!(*.spec).tsx",
-      "packages/frontend/{core,consumer}/src/modules/**/!(*.spec).ts",
-      "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
-      "apps/web/src/{lib,providers,routes}/**/!(*.spec).{ts,tsx}",
-      "apps/extension/src/**/!(*.spec).ts",
-      "packages/frontend/{core,consumer}/src/react/**/!(*.spec).{ts,tsx}",
-      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx"
+      "apps/web/src/features/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "apps/mobile/{app,features}/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "apps/extension/src/popup/**/!(*.spec|*.spec-support).tsx",
+      "packages/frontend/{core,consumer}/src/modules/**/!(*.spec|*.spec-support).ts",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec|*.spec-support).tsx",
+      "apps/web/src/{lib,providers,routes}/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "apps/extension/src/**/!(*.spec|*.spec-support).ts",
+      "packages/frontend/{core,consumer}/src/react/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec|*.spec-support).tsx"
     ],
-    "ask": "Play each read this change draws from (a name's, a count's, a picker's options too), each it now says less about, and each new value: not answered yet, failed, failed later over older or empty data, empty, and a value this build does not know. Is what the screen then says true, beside the part it is about, with a way to try again and the rest still usable? Is nothing missing or unknown mapped or drawn as none, `0`, \"not run yet\" or \"not found\"? Does a mark that the event stream keeps say when the stream is down?"
+    "ask": "Play each read this change draws from (a name's, a count's, a picker's options too), each it now says less about, and each new value: not answered yet, failed, failed later over older or empty data, empty, and a value this build does not know. Is what the screen then says true, beside the part it is about, with a retry and the rest still usable? Is nothing missing or unknown mapped or drawn as none, `0`, a sample, \"not run yet\" or \"not found\"? Does a mark that the event stream keeps say when the stream is down?"
   },
   {
     "id": "placeholder-is-the-shape-that-lands",

@@ -194,11 +194,12 @@
       "knip*.json",
       ".golangci.yml",
       "packages/frontend/design-system/{web,mobile}/oxlint.design.json",
-      "{apps/web/vite.config.ts,apps/mobile/app.config.ts}"
+      "{apps/web/vite.config.ts,apps/mobile/app.config.ts}",
+      "scripts/practices/questions/*.json"
     ],
     "adds": "^\\s*[^\\s/*#]",
     "takesOut": true,
-    "ask": "Read each line that this change adds to the settings of a linter or of the React compiler, or to the import rules, and each one that it takes out of them. What does it let through that was refused before: a rule that is gone, off or only a warning, a folder or a name that is left out, a `pathNot`? Is it as narrow as it can be, and does the change say why the code cannot do what the rule asks?"
+    "ask": "Read each line that this change adds to the settings of a linter or of the React compiler, to the import rules or to a question for reviewers, and each one that it takes out of them. What goes by now that was refused or asked about before: a rule that is gone, off or only a warning, a folder, a kind of file or a word that is left out, a `pathNot`? Is it as narrow as it can be, and does the change say why the code cannot do what the rule asks?"
   },
   {
     "id": "helper-was-searched-for",

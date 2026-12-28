@@ -11,6 +11,7 @@ You look for one thing: a question about the product that this change settles ou
    - the columns a statement sets on its own: an archive that also clears the schedule says what archiving does
    - each `if`, `? :`, `.filter`, `.sort` and `.find` of a handler, a resolver, a factory, a tool, a processor, a mapper and a controller
    - each `??`, and each answer for what is missing: "their own limit, else the workspace's" is a rule, and so is "no limit means no end"
+   - each list of states, kinds or roles that is typed out, and each table keyed by one, also where it is only handed to a port
    - each number with a unit, and each `>=` or `<` beside one
 2. For each question, find the function, the getter or the named group of states in `domain/` that answers it, and open it. Does this place ask it, or settle it by itself? The constant without the comparison is not asking, and neither is a policy that says something close.
 3. Search the rest of `apps/api/src` for another answer, by the field, the state and the constant: in this module's other policies, in the other modules, and in the older code that the change now leans on. A thing that may now wait or stay longer is still cleared by whoever clears by age. A value that may now be missing still has its old default somewhere.

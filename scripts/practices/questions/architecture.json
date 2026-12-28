@@ -83,9 +83,9 @@
     "paths": [
       "apps/api/src/*/{application,infrastructure}/**/*.{policy,resolver,factory,registry,adapter,gateway,util}.ts",
       "apps/api/src/*/*.mapper.ts",
-      "apps/api/src/**/*.{command-handler,query-handler,http.controller,data}.ts"
+      "apps/api/src/**/*.{command-handler,query-handler,domain-event-handler,processor,repository,guard,interceptor,http.controller,data}.ts"
     ],
-    "ask": "Say in one sentence what each new file and method does. Is it the one job its suffix names? A policy is one step of several handlers, in `domain/` unless handed a port. A resolver loads, a factory builds, a mapper copies, a registry holds, a `*.data.ts` decides nothing. A gateway or adapter only speaks to the other system, beside its port, not its transport. A handler copies no shape and names no response DTO; a command answers an id, or what no query can read back. A controller asks the bus for one use case and maps one answer."
+    "ask": "Say in one sentence what each new file and method does. Is it the one job its suffix names? A policy is one step of several handlers, in `domain/` unless handed a port. A resolver loads, a factory builds, a registry holds, a `*.data.ts` decides nothing. Only mappers copy shapes, a row's included. A gateway or adapter only speaks to its system, beside its port, not its transport. A handler names no response DTO; a command answers an id, or what no query can read back. A controller asks the bus for one use case and maps one answer."
   },
   {
     "id": "port-holds-one-job",
@@ -372,8 +372,8 @@
     "id": "turn-is-decided-in-the-engine",
     "rule": "apps/api/CONTRIBUTING.md#13. The bot engine and SDK",
     "paths": [
-      "packages/agents-sdk/src/**/!(*.spec).ts",
-      "packages/backend/agents/src/**/!(*.spec).ts",
+      "packages/agents-sdk/src/**/!(*.spec|*.spec-support).ts",
+      "packages/backend/agents/src/**/!(*.spec|*.spec-support).ts",
       "apps/api/src/bots-chat/{application,domain}/**/!(*.spec|*.spec-support).ts",
       "apps/api/src/bots-chat/infrastructure/*engine*.ts"
     ],

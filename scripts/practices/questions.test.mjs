@@ -177,7 +177,7 @@ const ABOUT_WHAT_GOES = [
 
 // Regression: the flag could go from any of these and no spec failed. Without it a branch that only
 // deletes test cases is read by nobody.
-test('a line that goes raises the questions about what is taken out, and no others', () => {
+test('of the questions with a pattern, a line that goes raises those about what is taken out', () => {
   const isRaisedByItsLoss = (question) => {
     // Only a line like these can raise it, so one file tells for all. To ask each takes half a minute.
     const path = FILES.find((file) =>

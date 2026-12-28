@@ -1,8 +1,8 @@
 /**
  * What went by once, when somebody tried to break the rules without being asked about it. A question
- * on a decision has no pattern, and is asked of each file that changes in its `paths`. Any other names
- * the lines that a file gains. Whoever takes a glob or a pattern out of a question, or gives one to a
- * question on a decision, sees here what goes by again. That each question is about files and lines
+ * on a decision has no pattern, and is asked of each file that changes in its `paths`. Most of the
+ * others name the lines that a file gains or loses. Whoever takes one of these kinds of file or of
+ * line out of a question sees here what goes by again. That each question is about files and lines
  * that are there is in `questions.test.mjs`.
  */
 import assert from 'node:assert/strict';
@@ -23,6 +23,9 @@ const MIGRATION = 'apps/api/src/database/migrations/1790000000000-host.ts';
 const SHARED = 'packages/shared/src/schemas/host.schema.ts';
 const RUNNER = 'apps/runner/internal';
 
+/** A path or a line for each of these words. */
+const forEachOf = (words, said) => words.split(' ').map(said);
+
 /** The questions on a decision, each with the kinds of file that it has to be asked about. */
 const ASKED_OF_ANY_CHANGE = {
   'rule-is-in-the-domain-once': [
@@ -42,14 +45,20 @@ const ASKED_OF_ANY_CHANGE = {
     `${HOSTS}/infrastructure/host-facts.gateway.ts`,
     `${HOSTS}/host.mapper.ts`,
     'apps/api/src/config/mail.config.ts',
+    ...forEachOf(
+      'domain-event-handler processor resolver factory adapter util interceptor decorator',
+      (kind) => `${HOSTS}/application/host-usage.${kind}.ts`,
+    ),
   ],
   'file-does-what-its-suffix-says': [
     HANDLER,
     `${HOSTS}/commands/rename-host/rename-host.http.controller.ts`,
     `${HOSTS}/queries/find-host/find-host.query-handler.ts`,
-    `${HOSTS}/application/host-pairing.factory.ts`,
-    `${HOSTS}/infrastructure/host-facts.gateway.ts`,
     `${HOSTS}/host.mapper.ts`,
+    ...forEachOf(
+      'domain-event-handler processor policy resolver factory registry adapter gateway util data repository guard interceptor',
+      (kind) => `${HOSTS}/application/host-usage.${kind}.ts`,
+    ),
   ],
   'port-holds-one-job': [`${HOSTS}/application/host-usage.port.ts`],
   'reads-of-the-same-rows-agree': [REPOSITORY],
@@ -67,17 +76,25 @@ const ASKED_OF_ANY_CHANGE = {
     `${HOSTS}/decorators/host-read.decorator.ts`,
     'apps/mcp/src/tools/hosts.ts',
   ],
-  'membership-and-role-are-one-write': [
-    'apps/api/src/organizations/commands/add-member/add-member.command-handler.ts',
-    'apps/api/src/roles/database/role.repository.ts',
-  ],
+  'membership-and-role-are-one-write': forEachOf(
+    'organizations roles auth users admin profile',
+    (module) => `apps/api/src/${module}/database/member.repository.ts`,
+  ),
   'turn-is-decided-in-the-engine': [
     'packages/agents-sdk/src/loop/run-turn.ts',
+    'packages/backend/agents/src/claude/claude-engine.ts',
     'apps/api/src/bots-chat/application/turns/bot-turn.ts',
+    'apps/api/src/bots-chat/domain/turns/bot-turn.policy.ts',
   ],
   'guest-gets-only-their-own': [
-    'apps/api/src/bots-chat/application/channels/channel-reply.ts',
-    'apps/api/src/slack/database/slack-account.repository.ts',
+    ...forEachOf(
+      'turns channels messages memory tools',
+      (folder) => `apps/api/src/bots-chat/application/${folder}/channel-reply.ts`,
+    ),
+    ...forEachOf(
+      'slack telegram whatsapp artifacts',
+      (module) => `apps/api/src/${module}/database/account.repository.ts`,
+    ),
   ],
   'every-client-gets-the-same-answer': [
     'packages/frontend/consumer/src/modules/hosts/host-order.ts',
@@ -87,17 +104,27 @@ const ASKED_OF_ANY_CHANGE = {
   ],
   'each-piece-is-in-its-layer': [
     'apps/web/src/routes/_authenticated/hosts.tsx',
-    'apps/web/src/features/hosts/sections/host-list.tsx',
-    'apps/web/src/features/hosts/lib/open-host.ts',
-    'apps/mobile/features/hosts/sections/host-list.tsx',
-    'packages/frontend/consumer/src/modules/hosts/host-order.ts',
-    'packages/frontend/web/src/layout/page-header.tsx',
-    'packages/frontend/design-system/web/src/components/badge.tsx',
+    ...forEachOf('features lib providers', (folder) => `apps/web/src/${folder}/hosts/open-host.ts`),
+    ...forEachOf('app features lib', (folder) => `apps/mobile/${folder}/hosts/host-list.tsx`),
+    ...forEachOf(
+      'core consumer web mobile design-system/web design-system/mobile',
+      (kit) => `packages/frontend/${kit}/src/modules/hosts/host-order.ts`,
+    ),
   ],
   'screen-is-true-in-every-state': [
-    'apps/web/src/features/hosts/sections/host-list.tsx',
-    'apps/mobile/app/(tabs)/index.tsx',
-    'packages/frontend/consumer/src/react/hosts/use-host.ts',
+    ...forEachOf(
+      'features lib providers routes',
+      (folder) => `apps/web/src/${folder}/hosts/host-list.tsx`,
+    ),
+    ...forEachOf('app features', (folder) => `apps/mobile/${folder}/hosts/host-list.tsx`),
+    ...forEachOf('core consumer', (kit) => `packages/frontend/${kit}/src/modules/hosts/order.ts`),
+    ...forEachOf('core consumer', (kit) => `packages/frontend/${kit}/src/react/hosts/use-host.ts`),
+    ...forEachOf('web mobile', (kit) => `packages/frontend/${kit}/src/layout/page-header.tsx`),
+    ...forEachOf(
+      'web mobile',
+      (kit) => `packages/frontend/design-system/${kit}/src/components/badge.tsx`,
+    ),
+    'apps/extension/src/popup/app.tsx',
   ],
   'change-reaches-every-open-screen': ['packages/frontend/consumer/src/react/hosts/use-host.ts'],
   'runner-rule-is-in-its-domain': [
@@ -113,21 +140,22 @@ const ASKED_OF_ANY_CHANGE = {
     `${RUNNER}/command/sessions_close.go`,
     'apps/runner/cmd/runner/main.go',
   ],
-  'account-sees-only-its-own': [
-    `${RUNNER}/command/register.go`,
-    `${RUNNER}/link/link.go`,
-    `${RUNNER}/sessions/app/service.go`,
-  ],
+  'account-sees-only-its-own': forEachOf(
+    'cli command link pairing sessions telegram whatsapp host',
+    (folder) => `${RUNNER}/${folder}/accounts.go`,
+  ),
   'older-runner-is-sent-only-what-it-knows': [
     'packages/shared/src/protocol/messages.ts',
     'apps/api/src/relay/infrastructure/relay.gateway.ts',
     `${RUNNER}/link/link.go`,
   ],
   'shared-go-knows-no-product': ['packages/go/ws/hub.go'],
+  'missing-setting-takes-one-feature-away': [
+    'apps/api/src/config/mail-limits.ts',
+    'apps/api/src/main.ts',
+    'docker/docker-compose.prod.yml',
+  ],
 };
-
-/** A line for each of the words that a pattern lists. */
-const forEachOf = (words, line) => words.split(' ').map(line);
 
 /** Each other question with the files and lines that have to raise it. */
 const RAISES = {
@@ -203,6 +231,7 @@ const RAISES = {
       HANDLER,
       [
         '    if (NOT_OURS.includes(error.name)) return null;',
+        '    switch (error?.name) {',
         '    switch ((error as Error).name) {',
       ],
     ],
@@ -210,20 +239,26 @@ const RAISES = {
   'two-creates-make-one': [
     [
       HANDLER,
-      forEachOf(
-        'Name Slug Email Title Handle',
-        (what) => `    const taken = await this.hosts.findOneBy${what}(scope, wanted);`,
-      ),
+      [
+        '    const taken = await this.hosts.findByName(scope, wanted);',
+        ...forEachOf(
+          'Name Slug Email Title Handle',
+          (what) => `    const taken = await this.hosts.findOneBy${what}(scope, wanted);`,
+        ),
+      ],
     ],
   ],
   'secret-stays-inside': [
     // Under a name that says nothing of a secret, a new column is all there is to see.
     [
       MIGRATION,
-      forEachOf(
-        'varying(64) varchar(64) text jsonb bytea',
-        (type) => `        "code" ${type.replace('varying', 'character varying')} NOT NULL,`,
-      ),
+      [
+        '        "code" character varying(64) NOT NULL,',
+        ...forEachOf(
+          'character(6) char(6) varchar(64) text json jsonb bytea',
+          (type) => `        "code" ${type} NOT NULL,`,
+        ),
+      ],
     ],
     [
       HANDLER,
@@ -233,12 +268,19 @@ const RAISES = {
         '    const link = crypto.getRandomValues(new Uint8Array(32));',
       ],
     ],
-    [ENTITY_OF_TABLE, ['  token!: string;', '  readonly feedToken: string;']],
+    [
+      ENTITY_OF_TABLE,
+      ['  token!: string;', '  readonly feedToken: string;', '  feedToken?: string;'],
+    ],
+    [`${HOSTS}/host.mapper.ts`, ['    response.token = webhook.token;']],
+    ['apps/cli/src/lib/credentials.ts', ['  await writeFile(path, JSON.stringify({ token }));']],
+    ...forEachOf('schemas/host.schema protocol/pairing workspace-events/host', (file) => [
+      `packages/shared/src/${file}.ts`,
+      ['  token: z.string(),'],
+    ]),
   ],
-  'missing-setting-takes-one-feature-away': [
-    ['apps/api/src/config/mail-limits.ts', ['  apiKey: z.string().optional(),']],
-    ['apps/api/src/main.ts', ['  const port = process.env.PORT;']],
-    ['docker/docker-compose.prod.yml', [`      MAIL_API_KEY: \${MAIL_API_KEY:?}`]],
+  'linter-asks-as-much-as-before': [
+    ['scripts/practices/questions/api.json', ['      "apps/api/src/**/*.repository.ts"']],
   ],
   'shared-is-read-on-both-sides': [
     [

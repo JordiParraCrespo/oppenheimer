@@ -289,14 +289,16 @@
     "paths": [
       "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
       "packages/backend/*/src/**/!(*.spec|*.spec-support).ts",
+      "packages/shared/src/{schemas,protocol,workspace-events}/!(*.spec|samples).ts",
       "apps/{cli,mcp,extension}/src/**/!(*.spec).ts"
     ],
     "adds": [
       "([aA]ccess|[rR]efresh|[bB]earer|[sS]ession|[aA]pi|[bB]ot|[iI]nstallation|[pP]airing)_?[tT]oken\\b",
       "\\w[sS]ecret\\b|\\bsecret\\b|[pP]assword|[aA]pi_?[kK]ey\\b|[pP]rivateKey|tokenHash|\\bpresented\\b",
       "[aA]uthorization\\b|[cC]ookie|CredentialResolverPort",
-      "\"\\w+\" (character varying|varchar|text|jsonb|bytea)\\b|\\brandom(Bytes|Int)\\(|getRandomValues\\(",
-      "^\\s+(readonly )?(?!next|page)\\w*[tT]oken[!?]?: string"
+      "\"\\w+\" (character( varying)?|char|varchar|text|jsonb?|bytea)\\b",
+      "\\brandom(Bytes|Int)\\(|getRandomValues\\(",
+      "\\b[tT]oken\\b|^\\s+(readonly )?(?!next|page)\\w*[tT]oken[!?]?: string"
     ],
     "ask": "Follow each secret this change touches (a token, a key, a password, a code, a signed link) into the answer, the log, an error's detail, an event, a job's payload, a cache key, a limiter's bucket and a vendor's URL. Is it in none of them, shown at most once, and stored only as a digest or encrypted? Does a credential that is refused get one answer, whatever was wrong with it?"
   },
