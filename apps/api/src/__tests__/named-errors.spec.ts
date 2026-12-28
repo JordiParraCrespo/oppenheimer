@@ -7,6 +7,7 @@ import {
   type NamedAppErrorClass,
 } from '@oppenheimer/backend-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { moduleOf as moduleAt } from './api-modules.spec-support';
 import { mayRaisePlainly, plainRaisesIn } from './raised-errors.spec-support';
 
 /**
@@ -28,7 +29,7 @@ function filesUnder(directory: string): string[] {
 }
 
 const FILES = filesUnder(SRC);
-const moduleOf = (file: string) => relative(SRC, file).split('/')[0];
+const moduleOf = (file: string) => moduleAt(`src/${relative(SRC, file)}`) ?? '';
 
 /** A module that raises another module's catalog as its own: the bots' chat is half of the bots. */
 const ADOPTED: Readonly<Record<string, string>> = { 'bots-chat': 'bots' };

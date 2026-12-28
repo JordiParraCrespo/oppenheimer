@@ -10,6 +10,7 @@
  * a name to one of those lists needs the same scrutiny as deleting the rule.
  */
 
+const { MODULE, OTHER_MODULE } = require('@oppenheimer/tsconfig/depcruise/api-modules.cjs');
 const { agentSdksLiveInAgents } = require('@oppenheimer/tsconfig/depcruise/backend-package.cjs');
 
 /**
@@ -17,7 +18,7 @@ const { agentSdksLiveInAgents } = require('@oppenheimer/tsconfig/depcruise/backe
  * error-catalog sweeps) deliberately enumerate every controller in the app.
  * Tests are held to the structure contract, not to the dependency direction.
  */
-const TESTS = ['\\.spec\\.ts$', '^src/[^/]+/__tests__/', '^src/__tests__/'];
+const TESTS = ['\\.spec\\.ts$', `^src/${MODULE}/__tests__/`, '^src/__tests__/'];
 
 /** What speaks to a table or to another system, behind a port. */
 const ADAPTERS = '\\.(repository|adapter|gateway)\\.ts$';
@@ -42,16 +43,16 @@ const CROSS_MODULE_PUBLIC_SURFACE = [
   '^src/roles/application/missing-system-role\\.factory\\.ts$',
   '\\.di-tokens\\.ts$', // the token a port is bound to
   '\\.repository\\.port\\.ts$', // the port itself
-  '^src/[^/]+/infrastructure/[^/]+\\.port\\.ts$', // ports for non-database adapters
-  '^src/[^/]+/application/[^/]+\\.port\\.ts$', // ports an application layer publishes
-  '^src/[^/]+/application/[^/]+/[^/]+\\.port\\.ts$', // the same, in a capability folder
-  '^src/[^/]+/domain/', // entities, value objects, events, errors
-  '^src/[^/]+/dtos/', // the response contracts it publishes
+  `^src/${MODULE}/infrastructure/[^/]+\\.port\\.ts$`, // ports for non-database adapters
+  `^src/${MODULE}/application/[^/]+\\.port\\.ts$`, // ports an application layer publishes
+  `^src/${MODULE}/application/[^/]+/[^/]+\\.port\\.ts$`, // the same, in a capability folder
+  `^src/${MODULE}/domain/`, // entities, value objects, events, errors
+  `^src/${MODULE}/dtos/`, // the response contracts it publishes
   '\\.(command|query)\\.ts$', // a bus message, to dispatch it
-  '^src/[^/]+/(guards|decorators|interceptors)/', // the inbound adapters it offers
+  `^src/${MODULE}/(guards|decorators|interceptors)/`, // the inbound adapters it offers
   '\\.resource\\.ts$', // the CASL resource it owns
   '\\.orm-entity\\.ts$', // covered, more tightly, by orm-entity-stays-in-database
-  '^src/[^/]+/[^/]+\\.module\\.ts$', // module wiring imports module wiring
+  `^src/${MODULE}/[^/]+\\.module\\.ts$`, // module wiring imports module wiring
   // The toolkit for writing a Better Auth adapter — request headers, the error
   // invoker, the envelope narrowing. A module that owns records Better Auth
   // keeps needs these to write its own gateway, so they are published, and so
@@ -62,14 +63,17 @@ const CROSS_MODULE_PUBLIC_SURFACE = [
 ];
 
 /** Files that another module may import, and that would hand on to it whatever they pass on themselves. */
-const HANDED_TO_OTHERS = ['\\.(port|di-tokens|command|query|resource)\\.ts$', '^src/[^/]+/dtos/'];
+const HANDED_TO_OTHERS = [
+  '\\.(port|di-tokens|command|query|resource)\\.ts$',
+  `^src/${MODULE}/dtos/`,
+];
 
 /** The request and the response of a route, by either of the names that have their types. */
 const EXPRESS = 'node_modules/(@types/)?express(-serve-static-core)?/';
 
 /** What may name Better Auth. */
 const BETTER_AUTH_ADAPTERS = [
-  '^src/[^/]+/infrastructure/',
+  `^src/${MODULE}/infrastructure/`,
   '^src/(app|auth/auth)\\.module\\.ts$', // what wires the provider
   // A guard is an inbound adapter, and these are the auth module's
   // own: authenticating a request is the integration this module
@@ -103,10 +107,10 @@ module.exports = {
       comment:
         'The domain layer may only depend on @oppenheimer/backend-ddd, @oppenheimer/backend-authz, @oppenheimer/shared and what `domain-does-no-io` allows of node core. No NestJS, TypeORM, oxide.ts, @oppenheimer/backend-core, or any other infrastructure.',
       severity: 'error',
-      from: { path: '^src/[^/]+/domain/' },
+      from: { path: `^src/${MODULE}/domain/` },
       to: {
         dependencyTypesNot: ['core'],
-        pathNot: ['^src/[^/]+/domain/', 'packages/(backend/ddd|backend/authz|shared)/'],
+        pathNot: [`^src/${MODULE}/domain/`, 'packages/(backend/ddd|backend/authz|shared)/'],
       },
     },
     {
@@ -114,7 +118,7 @@ module.exports = {
       comment:
         'A domain loads @oppenheimer/backend-ddd/domain, the pure building blocks, and ./paging. The package root re-exports ./persistence, which loads TypeORM, so a runtime import of the root or of ./persistence brings TypeORM into the domain; a type-only import loads nothing and is allowed. A cursor policy takes the cursor contract (CursorCodec, keysetCursorOf, listCursorOf, isPrintedTimestamptz) from ./paging, which loads nothing either.',
       severity: 'error',
-      from: { path: '^src/[^/]+/domain/' },
+      from: { path: `^src/${MODULE}/domain/` },
       to: {
         path: 'packages/backend/ddd/(dist|src)/(index|persistence)(\\.d)?\\.(js|ts)$',
         dependencyTypesNot: ['type-only'],
@@ -126,7 +130,7 @@ module.exports = {
         'A list’s cursor is written and read in a *-cursor.policy.ts. No other file of a domain needs @oppenheimer/backend-ddd/paging: an entity or another policy knows nothing of pages.',
       severity: 'error',
       from: {
-        path: '^src/[^/]+/domain/',
+        path: `^src/${MODULE}/domain/`,
         pathNot: ['-cursor\\.policy\\.ts$', ...TESTS],
       },
       to: { path: 'packages/backend/ddd/(dist|src)/paging' },
@@ -137,7 +141,7 @@ module.exports = {
         'A domain reads no file, opens no connection and starts no process: an adapter does, behind a port. So of node core it loads only what does none of that, such as crypto, path and util. When it needs another such module, add the module to this rule. A type loads nothing and is allowed.',
       severity: 'error',
       from: {
-        path: '^src/[^/]+/domain/',
+        path: `^src/${MODULE}/domain/`,
         pathNot: [
           ...TESTS,
           // Accepted: it takes `BlockList` and `isIP`, which judge an address and open
@@ -156,7 +160,7 @@ module.exports = {
       comment:
         'The domain must not depend on its own outer layers. It is the centre: everything else may look in, it looks at nothing.',
       severity: 'error',
-      from: { path: '^src/([^/]+)/domain/' },
+      from: { path: `^src/(${MODULE})/domain/` },
       to: {
         path: '^src/$1/(database|infrastructure|commands|queries|application|dtos|guards|decorators|interceptors)/',
       },
@@ -167,7 +171,7 @@ module.exports = {
         'A policy, a resolver or a factory in application/ serves a job or a listener as well as a route, so it names no response DTO, guard, decorator or interceptor and nothing of Express. What one of those shares with it is declared in application/ or domain/, and imported from there. A handler may name a response DTO, since many answer with one: `use-cases-know-no-route` keeps the rest from it.',
       severity: 'error',
       from: {
-        path: '^src/[^/]+/application/',
+        path: `^src/${MODULE}/application/`,
         pathNot: [
           ...TESTS,
           // Accepted: it answers the response DTO, for the controllers of `sessions`. A
@@ -175,14 +179,14 @@ module.exports = {
           '^src/sessions/application/session-response\\.factory\\.ts$',
         ],
       },
-      to: { path: ['^src/[^/]+/(dtos|guards|decorators|interceptors)/', EXPRESS] },
+      to: { path: [`^src/${MODULE}/(dtos|guards|decorators|interceptors)/`, EXPRESS] },
     },
     {
       name: 'use-cases-are-the-outer-layer',
       comment:
         'What is in application/, database/ and infrastructure/ serves the use cases of its module, so it imports no handler, controller or request DTO of theirs. It may dispatch a message, and `import type` what a handler answers.',
       severity: 'error',
-      from: { path: '^src/([^/]+)/(application|database|infrastructure)/', pathNot: TESTS },
+      from: { path: `^src/(${MODULE})/(application|database|infrastructure)/`, pathNot: TESTS },
       to: {
         path: '^src/$1/(commands|queries)/',
         pathNot: '\\.(command|query)\\.ts$',
@@ -195,7 +199,7 @@ module.exports = {
         'A request DTO is the shape of one route, and the controller of that route turns it into a message. So application/, database/, infrastructure/ and a mapper name no request DTO and no controller, not even with `import type`. They declare for themselves what they take, as FindUsersParams in user.repository.port.ts.',
       severity: 'error',
       from: {
-        path: '^src/([^/]+)/((application|database|infrastructure)/|[^/]+\\.mapper\\.ts$)',
+        path: `^src/(${MODULE})/((application|database|infrastructure)/|[^/]+\\.mapper\\.ts$)`,
         pathNot: TESTS,
       },
       to: {
@@ -222,7 +226,7 @@ module.exports = {
       to: {
         path: [
           '\\.(request\\.dto|controller)\\.ts$',
-          '^src/[^/]+/(guards|decorators|interceptors)/',
+          `^src/${MODULE}/(guards|decorators|interceptors)/`,
           EXPRESS,
         ],
       },
@@ -233,7 +237,7 @@ module.exports = {
         'Application and interface layers depend on the port, never on the concrete adapter (*.repository.ts, *.adapter.ts, *.gateway.ts). The adapter is chosen once, in the module.',
       severity: 'error',
       from: {
-        path: '^src/[^/]+/(commands|queries|application)/',
+        path: `^src/${MODULE}/(commands|queries|application)/`,
         pathNot: TESTS,
       },
       to: { path: ADAPTERS },
@@ -251,7 +255,7 @@ module.exports = {
       comment:
         'A guard, a decorator or an interceptor asks a port, never the concrete adapter (*.repository.ts, *.adapter.ts, *.gateway.ts). The adapter is chosen once, in the module.',
       severity: 'error',
-      from: { path: '^src/[^/]+/(guards|decorators|interceptors)/', pathNot: TESTS },
+      from: { path: `^src/${MODULE}/(guards|decorators|interceptors)/`, pathNot: TESTS },
       to: { path: ADAPTERS },
     },
     {
@@ -261,7 +265,7 @@ module.exports = {
       severity: 'error',
       from: { path: '\\.controller\\.ts$' },
       to: {
-        path: '^src/[^/]+/database/',
+        path: `^src/${MODULE}/database/`,
         // A read model's shape may be named in a signature; what a controller
         // may not do is call persistence. Only runtime edges are the offence.
         dependencyTypesNot: ['type-only'],
@@ -303,8 +307,8 @@ module.exports = {
       severity: 'error',
       from: {
         path: [
-          '^src/[^/]+/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
-          '^src/[^/]+/(database|infrastructure)/[^/]+\\.port\\.ts$',
+          `^src/${MODULE}/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/`,
+          `^src/${MODULE}/(database|infrastructure)/[^/]+\\.port\\.ts$`,
         ],
       },
       to: { path: '\\.orm-entity\\.ts$' },
@@ -316,9 +320,9 @@ module.exports = {
       severity: 'error',
       from: {
         path: [
-          '^src/[^/]+/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
+          `^src/${MODULE}/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/`,
           // What a module keeps at its root beside its wiring.
-          '^src/[^/]+/[^/]+\\.(mapper|di-tokens|resource)\\.ts$',
+          `^src/${MODULE}/[^/]+\\.(mapper|di-tokens|resource)\\.ts$`,
         ],
       },
       to: { path: 'node_modules/(typeorm|@nestjs/typeorm)/' },
@@ -330,8 +334,8 @@ module.exports = {
       severity: 'error',
       from: {
         path: [
-          '^src/[^/]+/(commands|queries|application|dtos|guards|decorators|interceptors)/',
-          '^src/[^/]+/[^/]+\\.(mapper|di-tokens|resource)\\.ts$',
+          `^src/${MODULE}/(commands|queries|application|dtos|guards|decorators|interceptors)/`,
+          `^src/${MODULE}/[^/]+\\.(mapper|di-tokens|resource)\\.ts$`,
         ],
         pathNot: [
           ...TESTS,
@@ -430,7 +434,7 @@ module.exports = {
       comment:
         'Use-case slices are vertical and self-contained. Do not import another slice’s internals (handlers, controllers, request DTOs). Reusing another slice’s bus message (*.command.ts / *.query.ts) to dispatch is allowed.',
       severity: 'error',
-      from: { path: '^src/([^/]+)/(commands|queries)/([^/]+)/' },
+      from: { path: `^src/(${MODULE})/(commands|queries)/([^/]+)/` },
       to: {
         path: '^src/$1/(commands|queries)/([^/]+)/',
         pathNot: ['^src/$1/(commands|queries)/$3/', '\\.(command|query)\\.ts$'],
@@ -442,17 +446,17 @@ module.exports = {
         'Only a *.module.ts imports another module’s *.module.ts. The class drags in everything that module binds, so a handler, a resolver or an adapter that needs something of it takes the port or the token it publishes.',
       severity: 'error',
       from: {
-        path: '^src/([^/]+)/',
-        pathNot: ['^src/[^/]+/[^/]+\\.module\\.ts$', ...TESTS],
+        path: `^src/(${MODULE})/`,
+        pathNot: [`^src/${MODULE}/[^/]+\\.module\\.ts$`, ...TESTS],
       },
-      to: { path: '^src/(?!$1/)[^/]+/[^/]+\\.module\\.ts$' },
+      to: { path: `^src/${OTHER_MODULE}/[^/]+\\.module\\.ts$` },
     },
     {
       name: 'no-module-imports-the-root',
       comment:
         'What is at the root of src/ starts the app: main.ts, app.module.ts and the API document. A module that imports from there reaches, through it, what another module keeps to itself.',
       severity: 'error',
-      from: { path: '^src/[^/]+/', pathNot: TESTS },
+      from: { path: `^src/${MODULE}/`, pathNot: TESTS },
       to: { path: '^src/[^/]+\\.ts$' },
     },
     {
@@ -480,7 +484,7 @@ module.exports = {
         'A module publishes its domain, its DTOs, its ports, its DI tokens, its bus messages, its inbound adapters, its resources and its ORM entities. Its handlers, controllers, mappers and concrete adapters are its own. Reaching past that surface couples two modules at the seam that is meant to be replaceable.',
       severity: 'error',
       from: {
-        path: '^src/([^/]+)/',
+        path: `^src/(${MODULE})/`,
         pathNot: [
           ...TESTS,
           // The seed is a composition root of its own: a standalone script
@@ -490,7 +494,7 @@ module.exports = {
         ],
       },
       to: {
-        path: '^src/(?!$1/)[^/]+/',
+        path: `^src/${OTHER_MODULE}/`,
         pathNot: CROSS_MODULE_PUBLIC_SURFACE,
       },
     },

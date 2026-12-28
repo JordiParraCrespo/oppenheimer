@@ -9,7 +9,7 @@
  * `./persistence` passing in any module or in a nested folder, a type-only
  * import, which loads nothing, or the cursor contract in `./paging` being
  * refused, and a cursor policy being let back onto the root by its name. It
- * also runs the rule over every real `src/<module>/domain`, which must find
+ * also runs the rule over every real `domain/` of a module, which must find
  * files and no violation, and loads every cursor policy, compiled, in a
  * process of its own: the rule reads one import deep, and only the loaded
  * modules show that nothing further down brings TypeORM or Nest.
@@ -22,7 +22,6 @@ import {
   globSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -33,6 +32,7 @@ import { cruise, type IForbiddenRuleType, type IReporterOutput } from 'dependenc
 import extractTSConfig from 'dependency-cruiser/config-utl/extract-ts-config';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MODULE, moduleOf, modulesIn } from './api-modules.spec-support';
 
 const API_DIR = resolve(__dirname, '..', '..');
 const RULE = 'domain-loads-ddd-domain';
@@ -46,7 +46,7 @@ const config = createRequire(__filename)(join(API_DIR, '.dependency-cruiser.cjs'
 const rule = config.forbidden.find((candidate) => candidate.name === RULE);
 
 /** The policies built on the package's cursor contract. */
-const CURSOR_POLICIES = globSync('src/*/domain/**/*-cursor.policy.ts', { cwd: API_DIR })
+const CURSOR_POLICIES = globSync('src/**/domain/**/*-cursor.policy.ts', { cwd: API_DIR })
   .filter((file) => readFileSync(join(API_DIR, file), 'utf8').includes(`'${ROOT}`))
   .sort();
 
@@ -54,6 +54,7 @@ const FIXTURES: Record<string, string> = {
   'src/calendar/domain/root-value.ts': `import { AggregateRoot } from '${ROOT}';\nexport const x = AggregateRoot;\n`,
   'src/sessions/domain/root-value.ts': `import { DomainEvent } from '${ROOT}';\nexport const x = DomainEvent;\n`,
   'src/whatsapp/domain/nested/root-value.ts': `import { ValueObject } from '${ROOT}';\nexport const x = ValueObject;\n`,
+  'src/shop/modules/cart/domain/root-value.ts': `import { AggregateRoot } from '${ROOT}';\nexport const x = AggregateRoot;\n`,
   'src/hosts/domain/persistence-value.ts': `import { OutboxService } from '${ROOT}/persistence';\nexport const x = OutboxService;\n`,
   'src/tasks/domain/persistence-cursor.policy.ts': `import { CursorCodec } from '${ROOT}/persistence';\nexport const x = CursorCodec;\n`,
   'src/users/domain/domain-value.ts': `import { AggregateRoot } from '${ROOT}/domain';\nexport const x = AggregateRoot;\n`,
@@ -63,21 +64,17 @@ const FIXTURES: Record<string, string> = {
   'src/mail/domain/paging-value.ts': `import { listCursorOf } from '${ROOT}/paging';\nexport const x = listCursorOf;\n`,
 };
 
+/** The modules under `baseDir` that have a domain, each by its path in `src/`. */
+const modulesWithDomain = (baseDir: string) =>
+  modulesIn(join(baseDir, 'src')).filter((module) =>
+    existsSync(join(baseDir, 'src', module, 'domain')),
+  );
+
 /** The domain files under `baseDir` that the cruise read, and the ones this rule refuses. */
 async function cruiseDomains(baseDir: string): Promise<{ files: string[]; refused: string[] }> {
   if (!rule) throw new Error(`${RULE} is not in .dependency-cruiser.cjs`);
-  const domains = readdirSync(join(baseDir, 'src'), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => `src/${entry.name}/domain`)
-    .filter((dir) => {
-      try {
-        return readdirSync(join(baseDir, dir)).length > 0;
-      } catch {
-        return false;
-      }
-    });
   const result = await cruise(
-    domains,
+    modulesWithDomain(baseDir).map((module) => `src/${module}/domain`),
     {
       ...config.options,
       baseDir,
@@ -95,7 +92,7 @@ async function cruiseDomains(baseDir: string): Promise<{ files: string[]; refuse
   return {
     files: output.modules
       .map((module) => module.source)
-      .filter((source) => /^src\/[^/]+\/domain\//.test(source))
+      .filter((source) => source.startsWith(`src/${moduleOf(source)}/domain/`))
       .sort(),
     refused: [
       ...new Set(
@@ -160,6 +157,7 @@ describe(RULE, () => {
       'src/hosts/domain/persistence-value.ts',
       'src/sessions/domain/root-value.ts',
       'src/sessions/domain/session-list-cursor.policy.ts',
+      'src/shop/modules/cart/domain/root-value.ts',
       'src/tasks/domain/persistence-cursor.policy.ts',
       'src/whatsapp/domain/nested/root-value.ts',
     ]);
@@ -167,21 +165,16 @@ describe(RULE, () => {
 
   it('finds every real domain clean', async () => {
     const { files, refused } = await cruiseDomains(API_DIR);
-    const onDisk = readdirSync(join(API_DIR, 'src'), { withFileTypes: true })
-      .filter(
-        (entry) => entry.isDirectory() && existsSync(join(API_DIR, 'src', entry.name, 'domain')),
-      )
-      .map((entry) => entry.name)
-      .sort();
+    const onDisk = modulesWithDomain(API_DIR);
     expect(onDisk.length).toBeGreaterThanOrEqual(29);
-    expect([...new Set(files.map((file) => file.split('/')[1]))].sort()).toEqual(onDisk);
+    expect([...new Set(files.map(moduleOf))].sort()).toEqual(onDisk.sort());
     expect(refused).toEqual([]);
     // It reads every domain there is. Beside the other jobs of `pnpm ci:local`
     // that has taken longer than the five seconds a case gets.
   }, 60_000);
 
   it('excuses no file by name', () => {
-    expect(rule?.from).toEqual({ path: '^src/[^/]+/domain/' });
+    expect(rule?.from).toEqual({ path: `^src/${MODULE}/domain/` });
   });
 
   it('finds the cursor policies built on the package', () => {

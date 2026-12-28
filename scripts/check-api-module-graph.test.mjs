@@ -107,6 +107,38 @@ test('a cycle through a third module is reported once, and naming a module in an
   );
 });
 
+test('a module inside another needs a line for each it imports, the one around it among them', async () => {
+  const files = {
+    'src/widget/a.ts': 'export const a = 1;',
+    'src/widget/modules/cog/b.ts':
+      "import { a } from '../../a';\nimport { c } from '../gear/c';\nexport const b = [a, c];",
+    'src/widget/modules/gear/c.ts': 'export const c = 1;',
+    'src/gadget/d.ts': "import { b } from '../widget/modules/cog/b';\nexport const d = b;",
+  };
+  const cog = 'widget/modules/cog';
+  const listed = { [cog]: ['widget', 'widget/modules/gear'], gadget: [cog] };
+  assert.deepEqual(await check(files, listed), []);
+  assert.deepEqual(await check(files, { [cog]: ['widget'], gadget: ['widget'] }), [
+    'module-dependency-unlisted',
+    'module-dependency-unlisted',
+    'module-dependency-unused',
+  ]);
+});
+
+test('a module and one inside it that import each other are a cycle', async () => {
+  const [error, ...more] = await failures(
+    {
+      'src/widget/a.ts': "import { b } from './modules/cog/b';\nexport const a = b;",
+      'src/widget/c.ts': 'export const c = 1;',
+      'src/widget/modules/cog/b.ts': 'export const b = 1;',
+      'src/widget/modules/cog/d.ts': "import { c } from '../../c';\nexport const d = c;",
+    },
+    { widget: ['widget/modules/cog'], 'widget/modules/cog': ['widget'] },
+  );
+  assert.match(error.message, /widget → widget\/modules\/cog → widget/);
+  assert.deepEqual(more, []);
+});
+
 test('modules that share a dependency, and one that reaches it by two ways, are no cycle', async () => {
   const files = {
     'src/widget/a.ts':

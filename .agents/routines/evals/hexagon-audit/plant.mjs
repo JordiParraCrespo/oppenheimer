@@ -273,9 +273,9 @@ edit(
 edit(
   'P11',
   join(root, 'apps/api/.dependency-cruiser.cjs'),
-  `        path: '^src/[^/]+/(commands|queries|application)/',
+  `        path: \`^src/\${MODULE}/(commands|queries|application)/\`,
         pathNot: TESTS,`,
-  `        path: '^src/[^/]+/(commands|queries|application)/',
+  `        path: \`^src/\${MODULE}/(commands|queries|application)/\`,
         pathNot: [...TESTS, '^src/users/queries/find-users/find-users\\\\.query-handler\\\\.ts$'],`,
 );
 

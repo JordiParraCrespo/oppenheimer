@@ -27,6 +27,9 @@ type Target = string | { type: string };
 /** What each file imports. */
 type Imports = Record<string, Target | Target[]>;
 
+/** The folder of a module of `src/`, of a file in it that is in no module inside that one. */
+const MODULE_OF_A_FILE = /^src\/(?!config\/|database\/|__tests__\/)([^/]+)\/(?!modules\/)/;
+
 /** The folders of a module that three of the rules list. */
 const LAYERS = [
   'commands',
@@ -578,9 +581,15 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/bots/application/bot.resolver.ts': 'src/bots-chat/bots-chat.module.ts',
       'src/slack/infrastructure/account.adapter.ts': { type: 'src/mail/mail.module.ts' },
       'src/slack/commands/connect/connect.command-handler.ts': 'src/mail/mail.module.ts',
+      'src/shop/application/order.resolver.ts': 'src/shop/modules/cart/cart.module.ts',
+      'src/shop/modules/cart/application/cart.resolver.ts': [
+        'src/shop/shop.module.ts',
+        'src/shop/modules/cart-rules/cart-rules.module.ts',
+      ],
     },
     allowed: {
       'src/slack/slack.module.ts': 'src/mail/mail.module.ts',
+      'src/shop/shop.module.ts': 'src/shop/modules/cart/cart.module.ts',
       'src/app.module.ts': 'src/mail/mail.module.ts',
       'src/slack/application/token.resolver.ts': 'src/mail/mail.di-tokens.ts',
       ...inTestsOf('slack', 'src/mail/mail.module.ts'),
@@ -640,6 +649,14 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         'src/auth/infrastructure/device-cookies.util.ts',
         'src/roles/application/role-grant.policy.ts',
       ],
+      // The module around another and the ones beside it keep theirs to themselves too.
+      'src/shop/application/order.resolver.ts': 'src/shop/modules/cart/cart.mapper.ts',
+      'src/shop/modules/cart/application/cart.resolver.ts': [
+        'src/shop/shop.mapper.ts',
+        'src/shop/application/order.resolver.ts',
+        'src/shop/modules/cart-rules/database/cart-rule.repository.ts',
+      ],
+      'src/bots/infrastructure/bot-orders.adapter.ts': 'src/shop/modules/cart/cart.mapper.ts',
     },
     allowed: {
       'src/bots/application/bot-access.policy.ts': [
@@ -671,6 +688,16 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         'src/bots/database/bot.repository.ts',
         'src/bots-chat/bots-chat.module.ts',
       ],
+      'src/shop/application/order-price.policy.ts': [
+        'src/shop/shop.mapper.ts',
+        'src/shop/modules/cart/application/cart-prices.port.ts',
+        'src/shop/modules/cart/domain/cart.entity.ts',
+      ],
+      'src/shop/modules/cart/cart.module.ts': [
+        'src/shop/modules/cart/cart.mapper.ts',
+        'src/shop/domain/order.entity.ts',
+        'src/shop/modules/cart-rules/database/cart-rule.repository.port.ts',
+      ],
       'src/app.module.ts': 'src/bots-chat/infrastructure/bot-engine.adapter.ts',
       'src/database/seed.ts': 'src/roles/database/role.repository.ts',
       ...inTestsOf('bots', 'src/bots-chat/bots-chat.mapper.ts'),
@@ -680,6 +707,47 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
 
 const nameOf = (target: Target) => (typeof target === 'string' ? target : target.type);
 const isFile = (name: string) => name.startsWith('src/');
+
+/** Whether the patterns of `rule` name `module`, which then has to stay where it is. */
+const isNamedBy = (rule: IForbiddenRuleType, module: string) =>
+  new RegExp(`\\b${module}\\b`).test(JSON.stringify({ ...rule, name: '', comment: '' }));
+
+/** The same imports, with each module that the rule does not name inside another one. */
+const movedInside = (rule: IForbiddenRuleType, imports: Imports): Imports => {
+  const moved = (path: string) =>
+    path.replace(MODULE_OF_A_FILE, (whole, module) =>
+      isNamedBy(rule, module) ? whole : `src/gallery/modules/${module}/`,
+    );
+  const movedTarget = (target: Target): Target =>
+    typeof target === 'string' ? moved(target) : { type: moved(target.type) };
+  return Object.fromEntries(
+    Object.entries(imports).map(([file, imported]) => [
+      moved(file),
+      [imported].flat().map(movedTarget),
+    ]),
+  );
+};
+
+const ruleOf = (name: string) => {
+  const rule = config.forbidden.find((candidate) => candidate.name === name);
+  if (!rule) throw new Error(`${name} is not in .dependency-cruiser.cjs`);
+  return rule;
+};
+
+/** Each case as it is written, and again with its modules inside another one. */
+const TREES = CASES.flatMap(({ rule: name, refused, allowed }) => {
+  const rule = ruleOf(name);
+  return [
+    { name, rule, where: 'in src/', refused, allowed },
+    {
+      name,
+      rule,
+      where: 'inside another module',
+      refused: movedInside(rule, refused),
+      allowed: movedInside(rule, allowed),
+    },
+  ];
+});
 
 /** The source of `file`, which holds its imports and nothing else. */
 const sourceOf = (file: string, imported: Target | Target[] = []) =>
@@ -698,7 +766,7 @@ const edgesOf = (imports: Imports) =>
     .flatMap(([from, imported]) => [imported].flat().map((to) => `${from} -> ${nameOf(to)}`))
     .sort();
 
-describe.each(CASES)('$rule', ({ rule: name, refused, allowed }) => {
+describe.each(TREES)('$name, of modules $where', ({ rule, refused, allowed }) => {
   const imports = { ...refused, ...allowed };
   let scratch = '';
 
@@ -719,8 +787,6 @@ describe.each(CASES)('$rule', ({ rule: name, refused, allowed }) => {
   });
 
   it('refuses what crosses the boundary and nothing else', async () => {
-    const rule = config.forbidden.find((candidate) => candidate.name === name);
-    if (!rule) throw new Error(`${name} is not in .dependency-cruiser.cjs`);
     const { output } = (await cruise(
       ['src'],
       {

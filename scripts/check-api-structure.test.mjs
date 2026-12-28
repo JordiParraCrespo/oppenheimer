@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { cruise } from 'dependency-cruiser';
@@ -81,6 +81,51 @@ test('a module with no aggregate needs no domain/ or database/', () => {
     'gateway/commands/sync/sync.command-handler.ts': 'export class SyncCommandHandler {}',
   });
   assert.deepEqual(result.outstanding, []);
+});
+
+/** The same files, as a module inside another one. */
+const INSIDE = {
+  'gallery/gallery.module.ts': 'export class GalleryModule {}',
+  ...Object.fromEntries(
+    Object.entries(CONFORMING).map(([path, text]) => [`gallery/modules/${path}`, text]),
+  ),
+};
+
+test('a module inside another is held to the same contract, by its own path', () => {
+  assert.deepEqual(check(INSIDE).outstanding, []);
+  assert.deepEqual(check(INSIDE).modules, ['gallery', 'gallery/modules/widget']);
+  const breaches = [
+    ['widget.service.ts', '', 'service-at-module-root'],
+    ['widget.resource.ts', '@Get()\nexport const R = {};', 'route-outside-slice'],
+    ['services/widget.ts', '', 'dissolved-directory'],
+  ];
+  for (const [file, text, kind] of breaches) {
+    const [found, ...more] = check({
+      ...INSIDE,
+      [`gallery/modules/widget/${file}`]: text,
+    }).outstanding;
+    assert.equal(found.kind, kind);
+    assert.ok(found.path.startsWith('src/gallery/modules/widget/'), found.path);
+    // The module around it has nothing to say of it.
+    assert.deepEqual(more, []);
+  }
+});
+
+test('modules/ holds modules, and is one level deep', () => {
+  const [wiring] = Object.keys(INSIDE);
+  const holding = (files) => kinds(check({ [wiring]: INSIDE[wiring], ...files }));
+  assert.deepEqual(holding({ 'gallery/modules/widget/domain/widget.entity.ts': '' }), [
+    'no-module-file',
+  ]);
+  assert.deepEqual(kinds(check({ ...INSIDE, 'gallery/modules/widget.policy.ts': '' })), [
+    'loose-file-among-modules',
+  ]);
+  assert.deepEqual(kinds(check({ ...INSIDE, 'gallery/modules/widget/modules/cog/cog.ts': '' })), [
+    'module-too-deep',
+  ]);
+  assert.deepEqual(kinds(check({ ...CONFORMING, 'widget/domain/modules/cog/cog.entity.ts': '' })), [
+    'layer-too-deep',
+  ]);
 });
 
 test('the dissolved buckets each report their own kind', () => {
@@ -571,6 +616,7 @@ async function cruiseTests(files) {
     'src/widget/__tests__/widget.spec-support.ts': 'export const fake = 1;\nexport type Fake = 1;',
     'src/widget/domain/__tests__/widget.policy.spec.ts': 'export const suite = 1;',
     'src/gadget/__tests__/gadget.spec-support.ts': 'export const fake = 1;',
+    'src/widget/modules/part/__tests__/part.spec-support.ts': 'export const fake = 1;',
     'src/__tests__/integration-services.ts': 'export const servers = 1;',
     'src/widget/domain/inspect.policy.ts': 'export const rule = 1;',
     'src/widget/domain/widget.specs.types.ts': 'export type Specs = 1;',
@@ -646,6 +692,10 @@ test('production code that imports or re-exports test code breaks production-imp
       'src/gadget/__tests__/gadget.spec-support.ts',
     ],
     [
+      "import { fake } from '../modules/part/__tests__/part.spec-support';",
+      'src/widget/modules/part/__tests__/part.spec-support.ts',
+    ],
+    [
       "import { servers } from '../../__tests__/integration-services';",
       'src/__tests__/integration-services.ts',
     ],
@@ -663,12 +713,17 @@ test('production code that imports or re-exports test code breaks production-imp
   }
 });
 
-test('a production file outside a module is held to production-imports-no-tests too', async () => {
-  for (const path of ['src/main.ts', 'src/config/app.config.ts', 'src/database/seed.ts']) {
-    const up = path.split('/').length > 2 ? '../' : './';
+test('a production file is held to production-imports-no-tests wherever it is', async () => {
+  for (const path of [
+    'src/main.ts',
+    'src/config/app.config.ts',
+    'src/database/seed.ts',
+    'src/widget/modules/part/domain/part.policy.ts',
+  ]) {
+    const up = relative(dirname(path), 'src') || '.';
     assert.deepEqual(
       await cruiseTests({
-        [path]: `import { servers } from '${up}__tests__/integration-services';`,
+        [path]: `import { servers } from '${up}/__tests__/integration-services';`,
       }),
       [`${path} -> src/__tests__/integration-services.ts`],
       path,

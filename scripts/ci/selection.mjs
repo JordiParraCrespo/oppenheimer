@@ -49,6 +49,8 @@ const TOOL_PATHS = [
   /^scripts\/(check-dependency-map|evals\/record)\.mjs$/,
   // A practice asks this one in which files no effect may be called.
   /^scripts\/react-effects\.mjs$/,
+  // The practices ask this one, as the import rules do, what a module of the API is.
+  /^packages\/tsconfig\/depcruise\/api-modules\.cjs$/,
   /^scripts\/(check-practices|rules-held)(\.test)?\.mjs$/,
   /^scripts\/(practice-review|practices|stale-sentences|tests-prove)[./]/,
 ];
