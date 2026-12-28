@@ -1,6 +1,6 @@
 import { AuthLayout } from '@oppenheimer/frontend-web';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
-import { AuthPanel } from '@/features/auth/sections/auth-panel';
+import { AuthPanel } from '@/auth/auth-panel/auth-panel';
 
 /**
  * The walk into the console: the sign-in forms under `_public` and the

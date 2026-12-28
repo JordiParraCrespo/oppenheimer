@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useState } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { type RefObject, useState } from 'react';
 
 export interface PointedEmoji {
   emoji: string;
@@ -8,12 +9,12 @@ export interface PointedEmoji {
 /**
  * The emoji last under the pointer or the keyboard's focus inside `root`,
  * read off the cell's `data-emoji` and `data-emoji-name`; null until one
- * is, and again once the pointer leaves `root`. Synchronises with the DOM's pointer and focus events, so the
- * grid that draws the cells never re-renders for it.
+ * is, and again once the pointer leaves `root`. It listens to the grid's own
+ * events from where the answer is drawn, so the grid never re-renders for it.
  */
 export function usePointedEmoji(root: RefObject<HTMLElement | null>): PointedEmoji | null {
   const [pointed, setPointed] = useState<PointedEmoji | null>(null);
-  useEffect(() => {
+  useSubscription(root, () => {
     const box = root.current;
     if (!box) return;
     const read = (event: Event) => {
@@ -33,6 +34,6 @@ export function usePointedEmoji(root: RefObject<HTMLElement | null>): PointedEmo
       box.removeEventListener('focusin', read);
       box.removeEventListener('pointerleave', leave);
     };
-  }, [root]);
+  });
   return pointed;
 }

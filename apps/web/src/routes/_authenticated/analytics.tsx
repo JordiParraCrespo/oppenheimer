@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { analyticsSearchSchema } from '@/features/analytics/lib/analytics-search';
-import { AnalyticsTabsScreen } from '@/features/analytics/screens/analytics-tabs';
+import { analyticsSearchSchema } from '@/analytics/lib/analytics-search';
+import { AnalyticsTabsScreen } from '@/analytics/screens/analytics-tabs/analytics-tabs';
 
 /**
  * Analytics, in tabs (AI, GitHub) listed in its sidebar, each a route under

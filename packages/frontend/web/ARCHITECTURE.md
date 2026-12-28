@@ -2,8 +2,7 @@
 
 The web kit is what `apps/web` builds on below its routes.
 Its top level is **concerns**, not kinds: `src/<concern>/<kind>/`, where the
-kinds are the ones a feature has (`components/`, `dialogs/`, `hooks/`,
-`lib/`). A concern is a subject of the app's UI — the shell, the auth
+kinds are `components/`, `dialogs/`, `hooks/` and `lib/`. A concern is a subject of the app's UI — the shell, the auth
 chrome, the forms — and everything that subject needs sits in one directory.
 
 The package is source-exported: `main` and `exports` point at
@@ -91,8 +90,8 @@ holds no route list: the URLs belong to each app, and the two Vite apps do not
 share them.
 
 The other four are slots, and the console is the app that uses them: `sidebar`
-replaces the nav list between the brand row and the account menu (its own is a
-feature, because it reads a product hook), `brand` replaces the workspace row
+replaces the nav list between the brand row and the account menu (its own is
+`sessions/sessions-sidebar`, because it reads a product hook), `brand` replaces the workspace row
 at the top, `userMenuLinks` are account-menu rows above appearance and
 language, and `workspace` is what the sidebar header names when no `brand` is
 given. `chrome` is the one that takes things away: `false` drops the 56px bar,

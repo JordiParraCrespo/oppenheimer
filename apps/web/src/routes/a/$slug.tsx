@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SharedArtifactScreen } from '@/features/artifacts/screens/shared-artifact';
+import { SharedArtifactScreen } from '@/artifacts/screens/shared-artifact/shared-artifact';
 
 /**
  * A shared artifact, as anyone with its link opens it: `/a/<slug>`. Outside
