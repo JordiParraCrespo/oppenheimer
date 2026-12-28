@@ -2,7 +2,7 @@ import { Global, Module, type Provider, type Type } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CREDENTIAL_OWNER } from '../auth/auth.di-tokens';
-import type { AccountErasurePort } from './application/account-erasure.port';
+import type { AccountErasurePort, AccountHoldPort } from './application/account-erasure.port';
 import { AccountErasureRegistry } from './application/account-erasure.registry';
 import { UserDeactivatedDomainEventHandler } from './application/event-handlers/user-deactivated.domain-event-handler';
 import { UserDeletedDomainEventHandler } from './application/event-handlers/user-deleted.domain-event-handler';
@@ -101,6 +101,21 @@ export class UsersModule {
         inject: [AccountErasureRegistry, ...contributions],
         useFactory: (registry: AccountErasureRegistry, ...contributed: AccountErasurePort[]) => {
           registry.registerAll(contributed);
+          return contributed;
+        },
+      },
+    ];
+  }
+
+  /** The same for what refuses to lose an account ({@link AccountHoldPort}). */
+  static contributeAccountHolds(holds: Type<AccountHoldPort>[]): Provider[] {
+    return [
+      ...holds,
+      {
+        provide: Symbol('ACCOUNT_HOLD_CONTRIBUTION'),
+        inject: [AccountErasureRegistry, ...holds],
+        useFactory: (registry: AccountErasureRegistry, ...contributed: AccountHoldPort[]) => {
+          registry.registerHolds(contributed);
           return contributed;
         },
       },

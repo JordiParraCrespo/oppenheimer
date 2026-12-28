@@ -194,6 +194,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     slugOf: vi.fn().mockResolvedValue('jordi'),
     isMember: vi.fn().mockResolvedValue(true),
     ownedBy: vi.fn().mockResolvedValue([]),
+    ownedOnlyBy: vi.fn().mockResolvedValue([]),
     ownerOf: vi.fn().mockResolvedValue(null),
   };
   const config = new ConfigService({

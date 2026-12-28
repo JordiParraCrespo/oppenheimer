@@ -39,6 +39,7 @@ export function githubInstallationRepositoryFake(
     findOneByIdForTokenMint: vi.fn(
       answers.findOneByIdForTokenMint ?? fake.unexpected('findOneByIdForTokenMint'),
     ),
+    namesUserOutside: vi.fn(answers.namesUserOutside ?? fake.unexpected('namesUserOutside')),
     applyStatusChange: vi.fn(answers.applyStatusChange ?? fake.unexpected('applyStatusChange')),
     findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
   });
