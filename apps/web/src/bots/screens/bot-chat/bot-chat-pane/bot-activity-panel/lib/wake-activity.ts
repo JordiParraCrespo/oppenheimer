@@ -5,7 +5,7 @@ import { isWakeEvent } from '@/bots/lib/chat-turns';
 
 /**
  * What came of a thing that reached the bot under the hood, as the activity
- * panel says it (`product/design/bots/quiet-wakes.md`):
+ * panel says it:
  *
  * - `waiting`: its turn is queued behind other work;
  * - `working`: its turn runs now;

@@ -1,7 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Where a bot's owner turns run (`product/design/bots/bot-homes.md`, slice 1):
+ * Where a bot's owner turns run:
  * `oppenheimer`, the engine in the API, as every bot has until now, or
  * `host`, one headless Claude Code run in the bot's own folder on its home
  * host. A column on `bot` rather than a side table: it is read once a turn

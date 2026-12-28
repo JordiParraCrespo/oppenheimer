@@ -11,8 +11,7 @@
 ---
 
 Hidden sessions: a session can be kept out of the console's sidebar and
-shown again, and it runs the same either way
-(`product/design/sessions/hidden-sessions.md`).
+shown again, and it runs the same either way.
 
 - `@oppenheimer/api`: a `session.visibility_set` log entry folded into
   `work_session.hidden` (migration `AddSessionHidden`).

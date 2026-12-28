@@ -75,7 +75,7 @@ console shows it. `pnpm ci:local` before the push (`/steward`).
 
 ## 6. Write it down
 
-A product note (or a section of the capability's note) naming every vendor,
+A section in the README of the capability's module or package naming every vendor,
 what each receives and keeps, the order and why, and what the first real
 call still has to prove.
 

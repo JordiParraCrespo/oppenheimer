@@ -5,8 +5,8 @@
 "@oppenheimer/translations": minor
 ---
 
-`/schedule`, the fourth built-in command for bots
-(`product/design/bots/bots.md` §4.1): the bot saves a routine from the
+`/schedule`, the fourth built-in command for bots:
+the bot saves a routine from the
 person's words, what to do and when.
 
 - `@oppenheimer/shared`: `schedule` joins `BOT_BUILT_IN_COMMANDS`;

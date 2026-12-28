@@ -104,8 +104,8 @@ each is its own pull request. **Undo them in the order the Rollback column
 gives**: stage 3 before stage 2, and stage 5 before stage 4. A string arrives in a new optional field
 beside the number (`costUsdDecimal` beside `costUsd`), so a reader that does not
 know it is never broken, and no writer drops a number before every reader has
-moved. No existing field changes type. For the runner that is the link's rule
-(`product/design/foundations/protocol.md`), but no spec holds it here:
+moved. No existing field changes type. For the runner that is the link's rule,
+but no spec holds it here:
 `released.schema.json` does not describe the payload of a `turn.ended` event, so
 stage 2 starts by adding one that does.
 

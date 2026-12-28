@@ -7,7 +7,7 @@
 "@oppenheimer/translations": patch
 ---
 
-Gemini as a bot model provider, on a Gemini API key (`product/design/bots/bots.md` §2).
+Gemini as a bot model provider, on a Gemini API key.
 
 - `@oppenheimer/shared`: `gemini` in `BOT_PROVIDERS`, after Grok and before
   GLM in `BOT_PROVIDER_PREFERENCE`, with Gemini 4 Neon (the default), Gemini

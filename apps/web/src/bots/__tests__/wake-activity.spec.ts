@@ -20,7 +20,7 @@ import {
  * What the activity panel says came of each wake. What breaks this: a wake
  * the bot answered reading as "Nothing new", a quiet one reading as "Told
  * you", or one still queued behind the owner's conversation not counted as
- * waiting (product/design/bots/quiet-wakes.md §5).
+ * waiting.
  */
 const NOW = new Date('2026-11-30T12:00:00Z').getTime();
 const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000);
