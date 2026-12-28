@@ -7,9 +7,6 @@ import {
 import { addCalendarDays, Duration, mondayOf, Time } from '@oppenheimer/shared/time';
 import { isSessionBranch } from './pull-request-merge.policy';
 
-/** A UTC calendar day, for stepping dates and labels; an elapsed span is a `Duration`. */
-const DAY_MS = Duration.days(1).toMilliseconds();
-
 /**
  * The most closed pull requests one Analytics read takes in full, newest
  * first: what keeps a page view's cost bounded by the window rather than by
@@ -228,9 +225,8 @@ export function timeToMergeOf(
 /** Each day of the window as `YYYY-MM-DD` in UTC, oldest first; today's one local day. */
 export function daysOf(window: AnalyticsWindow): string[] {
   if (window.localDay) return [window.localDay];
-  return Array.from({ length: window.days }, (_, index) =>
-    new Date(window.from.getTime() + (index + 1) * DAY_MS).toISOString().slice(0, 10),
-  );
+  const before = window.from.toISOString().slice(0, 10);
+  return Array.from({ length: window.days }, (_, index) => addCalendarDays(before, index + 1));
 }
 
 /**
