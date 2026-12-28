@@ -30,12 +30,39 @@ async function run(steps, options = {}) {
   }
 }
 
+/** Announces itself, then passes only once the other step has too: one after the other would wait forever. */
+const meets = (dir, me, other) => `
+  const fs = require('fs');
+  fs.writeFileSync(${JSON.stringify(dir)} + '/${me}', '');
+  setInterval(() => fs.existsSync(${JSON.stringify(dir)} + '/${other}') && process.exit(0), 20);
+  setTimeout(() => process.exit(1), 30_000);`;
+
+async function meet(extra) {
+  const dir = mkdtempSync(join(tmpdir(), 'ci-run-meet-'));
+  try {
+    const [a, b] = extra;
+    return await run([
+      node(a.job, 'one', meets(dir, 'a', 'b'), a),
+      node(b.job, 'two', meets(dir, 'b', 'a'), b),
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 test('jobs run side by side', async () => {
-  const started = Date.now();
-  const rows = await run([node('a', 'one', sleep(600)), node('b', 'one', sleep(600))]);
+  const rows = await meet([{ job: 'a' }, { job: 'b' }]);
   assert.equal(rows['a/one'].status, 'passed');
-  assert.equal(rows['b/one'].status, 'passed');
-  assert.ok(Date.now() - started < 1100, 'two 600ms jobs took as long as one after the other');
+  assert.equal(rows['b/two'].status, 'passed');
+});
+
+test("one job's lanes run side by side", async () => {
+  const rows = await meet([
+    { job: 'lint', lane: 'lint api' },
+    { job: 'lint', lane: 'lint web' },
+  ]);
+  assert.equal(rows['lint/one'].status, 'passed');
+  assert.equal(rows['lint/two'].status, 'passed');
 });
 
 test('maxParallel runs no more steps at once than it allows, and a waiting step holds no slot', async () => {

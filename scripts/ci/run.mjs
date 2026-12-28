@@ -1,8 +1,10 @@
 /**
  * Runs a `plan.mjs` step list: every job at once, each job's steps in order,
  * a step that names others in `after` once they have passed. A job stops at
- * its first failed step. With `maxParallel`, at most that many steps run at
- * once; a step waiting on `after` holds no slot. With `failFast`, the first failure anywhere stops
+ * its first failed step. A job whose steps do not depend on each other splits
+ * them into lanes (`lane`), which run side by side the way jobs do. With
+ * `maxParallel`, at most that many steps run at once; a step waiting on
+ * `after` holds no slot. With `failFast`, the first failure anywhere stops
  * the run: the steps still running are killed (their whole process group)
  * and nothing else starts.
  *
@@ -34,6 +36,9 @@ export const REMARK = '⚠ ';
 /** A step's line in the report. */
 export const rowOf = ({ job, name, status, seconds, remarks = [] }) =>
   `| ${job} | ${name} | ${[MARKS[status], ...remarks].join(' ')} | ${seconds}s |`;
+
+/** Where a step takes its turn: in its lane, or in its whole job. */
+export const laneOf = ({ lane, job }) => lane ?? job;
 
 const TAIL_LINES = 60;
 
@@ -156,9 +161,9 @@ export async function runSteps(
     return row.status;
   }
 
-  async function runJob(jobSteps) {
+  async function runLane(laneSteps) {
     let blocked = false;
-    for (const step of jobSteps) {
+    for (const step of laneSteps) {
       const done = settled.get(step.id);
       if (blocked || stopping) {
         done.resolve('not run');
@@ -185,12 +190,13 @@ export async function runSteps(
     }
   }
 
-  const jobs = new Map();
+  const lanes = new Map();
   for (const step of steps) {
-    if (!jobs.has(step.job)) jobs.set(step.job, []);
-    jobs.get(step.job).push(step);
+    const lane = laneOf(step);
+    if (!lanes.has(lane)) lanes.set(lane, []);
+    lanes.get(lane).push(step);
   }
-  await Promise.all([...jobs.values()].map(runJob));
+  await Promise.all([...lanes.values()].map(runLane));
   signal?.removeEventListener('abort', stopAll);
   return steps.map((s) => rows.get(s.id));
 }

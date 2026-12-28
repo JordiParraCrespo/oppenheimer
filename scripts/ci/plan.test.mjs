@@ -11,7 +11,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { plan as planOf, SKIPPABLE, teardown } from './plan.mjs';
 import { runSteps } from './run.mjs';
-import { classify, isTool } from './selection.mjs';
+import { auditEvalNeeded, classify, isTool } from './selection.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -21,6 +21,7 @@ const affected = (...packages) => ({
   scope: 'affected',
   packages,
   filters: packages.map((name) => `--filter=${name}`),
+  auditEval: false,
 });
 const everything = (...packages) => ({ scope: 'all', packages, filters: [] });
 /** The plan of a branch that changes one file outside every package, by its path alone. */
@@ -39,7 +40,7 @@ test('every step that reads dist/ waits for the one build', () => {
   );
   assert.deepEqual(names(builds), ['test/turbo build']);
   for (const id of ['lint/Architecture boundaries', 'lint/Typecheck', 'services/stack up']) {
-    assert.deepEqual(step(steps, id).after, ['test/turbo build'], id);
+    assert.ok(step(steps, id).after.includes('test/turbo build'), id);
   }
   // The stack is told not to build; the build includes what it starts.
   assert.ok(step(steps, 'services/stack up').args.includes('--no-build'));
@@ -108,11 +109,9 @@ test('a translations change checks the assembled catalogs', () => {
 test('the frontend audit eval runs when its cases change and on a full run, not otherwise', () => {
   const id = 'evals/Frontend audit eval fixtures';
   assert.equal(step(plan(affected('@oppenheimer/web')), id), undefined);
-  const edited = {
-    ...affected(),
-    lintOnly: ['scripts/evals/frontend-audit/cases/u7-slab/case.json'],
-  };
-  assert.ok(step(plan(edited), id));
+  assert.ok(step(plan({ ...affected(), auditEval: true }), id));
+  // A branch that forces a full run without touching the eval leaves it out.
+  assert.equal(step(plan({ ...everything('@oppenheimer/web'), auditEval: false }), id), undefined);
   // After the unit tests: run beside them it starved them past their timeouts.
   assert.deepEqual(step(plan(everything('@oppenheimer/web')), id).after, [
     PUSH_READY,
@@ -245,16 +244,25 @@ test('Go waits for every step that rewrites the generated Go files', () => {
   ]);
 });
 
-// Regression: in a cloud session all packages ran at once, and each run lost another old test to its
-// timeout.
-test("on GitHub's VM and in a cloud session the unit tests run two packages at a time, and a contributor's machine keeps the default", () => {
-  const capIn = (env) => {
-    const { args } = step(plan(everything('@oppenheimer/web'), { env }), 'test/turbo test');
-    return args.filter((arg) => arg.startsWith('--concurrency'));
-  };
-  assert.deepEqual(capIn({ GITHUB_ACTIONS: 'true' }), ['--concurrency=2']);
-  assert.deepEqual(capIn({ CLAUDE_CODE_REMOTE: 'true' }), ['--concurrency=2']);
-  assert.deepEqual(capIn({}), []);
+test("the unit tests take half a machine's cores, two on GitHub's VM, and what TURBO_CONCURRENCY says", () => {
+  const args = (options) =>
+    step(plan(everything('@oppenheimer/web'), options), 'test/turbo test').args;
+  assert.ok(args({ env: { GITHUB_ACTIONS: 'true' }, cores: 16 }).includes('--concurrency=2'));
+  assert.ok(args({ env: {}, cores: 4 }).includes('--concurrency=2'));
+  assert.ok(args({ env: {}, cores: 12 }).includes('--concurrency=6'));
+  const chosen = args({ env: { TURBO_CONCURRENCY: '3' }, cores: 12 });
+  assert.ok(!chosen.some((arg) => arg.startsWith('--concurrency')));
+});
+
+test('a console change leaves out the checks that read the API alone', () => {
+  const ids = ['lint/API structure', 'lint/Prompt strings', 'lint/Unused backend exports'];
+  const has = (steps) => ids.map((id) => Boolean(step(steps, id)));
+  assert.deepEqual(has(plan(affected('@oppenheimer/web'))), [false, false, false]);
+  assert.deepEqual(has(plan(affected('@oppenheimer/api'))), [true, true, true]);
+  assert.deepEqual(has(plan(affected('@oppenheimer/backend-core'))), [true, true, true]);
+  const check = { ...affected(), lintOnly: ['scripts/check-api-structure.mjs'] };
+  assert.deepEqual(has(plan(check)), [true, true, true]);
+  assert.deepEqual(has(plan(everything('@oppenheimer/web'))), [true, true, true]);
 });
 
 const API_CLIENT = 'test/API document and client are current';
@@ -383,14 +391,17 @@ test('every test that waits runs when a tool changes, or what a test of a tool i
     }
 });
 
-test("a change of an eval runs the tests of every eval and of this pipeline, while a tool's wait", () => {
+test("a change of an eval, or of a script that starts one, runs the tests of every eval and of this pipeline, while a tool's wait", () => {
   const waiting = waitingTests();
   const ofNoTool = waiting.filter((file) => !isTool(file));
-  const run = testsIn(planFor('scripts/evals/bot-skills/cases.json'));
-  assert.deepEqual(
-    waiting.filter((file) => run.has(file)),
-    ofNoTool,
-  );
+  for (const lintOnly of [['scripts/evals/bot-skills/cases.json'], ['package.json']]) {
+    const run = testsIn(plan({ ...affected(), lintOnly }));
+    assert.deepEqual(
+      waiting.filter((file) => run.has(file)),
+      ofNoTool,
+      lintOnly[0],
+    );
+  }
 });
 
 test('the tests of the evals run when something that one of them imports changes', () => {
@@ -402,5 +413,42 @@ test('the tests of the evals run when something that one of them imports changes
       [],
       file,
     );
+  }
+});
+
+test("the frontend audit's fixtures run when a check that reads them changes, or a script that one imports", () => {
+  const checks = ['scripts/check-frontend-structure.mjs', 'scripts/check-react-compiler.mjs'];
+  const scripts = [...withImports(checks)].filter((file) => file.startsWith('scripts/'));
+  assert.ok(scripts.length > checks.length);
+  assert.deepEqual(
+    scripts.filter((file) => !auditEvalNeeded([file])),
+    [],
+  );
+});
+
+test('a change to the console alone runs the tests it reaches, not the whole suite', () => {
+  const file = 'apps/web/src/routes/_authenticated/plan/$id.tsx';
+  const steps = plan({ ...affected('@oppenheimer/web'), consoleFiles: [file] });
+  assert.equal(step(steps, 'test/turbo test'), undefined);
+  const { args } = step(steps, 'test/Console tests the change reaches');
+  assert.ok(args.includes('related'));
+  assert.ok(args.at(-1).endsWith(`/${file}`));
+  assert.ok(step(plan(affected('@oppenheimer/web')), 'test/turbo test'));
+  // The audit eval still waits for whichever unit tests there are.
+  const audited = plan({ ...affected('@oppenheimer/web'), consoleFiles: [file], auditEval: true });
+  const { after } = step(audited, 'evals/Frontend audit eval fixtures');
+  assert.deepEqual(after, [PUSH_READY, 'test/Console tests the change reaches']);
+});
+
+test('--all reuses no saved test result; a branch does', () => {
+  const all = everything('@oppenheimer/api', '@oppenheimer/runner');
+  const has = (options, id, flag) => step(plan(all, options), id).args.join(' ').includes(flag);
+  for (const fresh of [true, false]) {
+    assert.equal(has({ fresh }, 'test/turbo test', '--force'), fresh);
+    assert.equal(has({ fresh }, 'integration/pnpm test:integration', '--force'), fresh);
+    // Forcing alone would start a second build of what the tests depend on.
+    assert.equal(has({ fresh }, 'test/turbo test', '--only'), fresh);
+    // Go would reuse a pass after a file outside its module changed.
+    assert.ok(has({ fresh }, 'go/go test', '-count=1'));
   }
 });
