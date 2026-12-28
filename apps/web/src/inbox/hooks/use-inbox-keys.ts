@@ -1,9 +1,5 @@
 import { useGlobalEvent } from '@oppenheimer/design-system-web';
-
-function typing(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-}
+import { inField } from '@oppenheimer/frontend-web';
 
 /** Where the arrows already move focus (a question's options, a toolbar, a menu). */
 const ARROWS_TAKEN =
@@ -35,7 +31,7 @@ export interface InboxKeyHandlers {
 export function useInboxKeys(handlers: InboxKeyHandlers | null): void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (!handlers) return;
-    if (event.defaultPrevented || typing(event.target)) return;
+    if (event.defaultPrevented || inField(event.target)) return;
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
     const key = event.key.toLowerCase();
     if (key.startsWith('arrow') && arrowsTaken(event.target)) return;
@@ -66,7 +62,7 @@ export function useInboxSelectKeys(handlers: {
   const { onToggle, onLeave } = handlers;
   const listening = onToggle !== null || onLeave !== null;
   const press = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || typing(event.target)) return;
+    if (event.defaultPrevented || inField(event.target)) return;
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
     if (event.key.toLowerCase() === 'x' && onToggle) onToggle();
     else if (event.key === 'Escape' && onLeave) onLeave();
