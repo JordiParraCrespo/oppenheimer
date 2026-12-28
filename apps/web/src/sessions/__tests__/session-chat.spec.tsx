@@ -1531,6 +1531,50 @@ describe("the agent's suggestion", () => {
     expect(typed).toEqual([]);
   });
 
+  // What breaks this: Tab in an image opened from the composer, whose keys
+  // reach it through React's tree, filling the draft behind the viewer.
+  it('leaves Tab to move focus in an image opened from the composer', () => {
+    URL.createObjectURL = vi.fn(() => 'blob:a.png');
+    URL.revokeObjectURL = vi.fn();
+    const chat = new Chat();
+    chat.connect(vi.fn());
+    act(() =>
+      chat.apply({
+        reset: true,
+        history: 'end',
+        entries: [
+          entry({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'Write a poem' } }),
+          entry({
+            type: 'assistant',
+            uuid: 'a1',
+            message: { role: 'assistant', content: [{ type: 'text', text: 'Here it is.' }] },
+          }),
+        ],
+      }),
+    );
+    const files = createFileHandOff();
+    render(
+      <SessionChat
+        chat={chat}
+        agent="claude-code"
+        readOnly={false}
+        attach={{ sessionId: 's1', files }}
+      />,
+    );
+    act(() => chat.setSuggestion('save it to a file'));
+    const field = screen.getByPlaceholderText(
+      'sessions.chat.composer.suggestion{"suggestion":"save it to a file"}',
+    ) as HTMLTextAreaElement;
+    act(() => files.deliver([new File(['x'], 'a.png', { type: 'image/png' })]));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'common.chat.images.open{"name":"a.png"}' }),
+    );
+    const close = within(screen.getByRole('dialog')).getByRole('button', { name: 'common.close' });
+    // `fireEvent` answers false when the key was prevented.
+    expect(fireEvent.keyDown(close, { key: 'Tab' })).toBe(true);
+    expect(field.value).toBe('');
+  });
+
   // What breaks this: Claude Code's own placeholder on a fresh session, which
   // Tab does not take there, offered as a prediction.
   it('offers nothing before the first turn has finished', () => {
