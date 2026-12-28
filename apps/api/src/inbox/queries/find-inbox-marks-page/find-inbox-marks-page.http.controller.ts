@@ -10,7 +10,6 @@ import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { InboxMarkPageResponseDto } from '../../dtos/inbox-mark.response.dto';
 import { InboxMarkMapper } from '../../inbox-mark.mapper';
@@ -31,7 +30,6 @@ export class FindInboxMarksPageHttpController {
   @Version('1')
   @NoPolicy('reads the caller’s own Inbox marks')
   @RequireScopes('inbox:read')
-  @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Your Inbox marks, a page at a time',
     description:
