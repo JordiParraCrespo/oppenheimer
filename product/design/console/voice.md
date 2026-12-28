@@ -11,11 +11,11 @@ Version not set; the first open question below is where it lands.
 
 ## What exists to build on
 
-- **The new-session composer.** `apps/web/src/features/sessions/screens/new-session.tsx`
+- **The new-session composer.** `apps/web/src/sessions/screens/new-session/`
   is a page, not a dialog. Its sections pick project, host, agent,
-  branch, effort and permission (`sections/new-session-*.tsx`), the
-  form state is `hooks/use-new-session-form.ts`, and the prompt lives
-  in `components/new-session-composer.tsx` as a `draft` string passed
+  branch, effort and permission (`new-session-form/`), the
+  form state is `new-session-form/hooks/use-new-session-form.ts`, and the prompt lives
+  in `new-session-send/new-session-composer.tsx` as a `draft` string passed
   to the design-system `Composer`. Dictation writes into that `draft`.
 - **The create contract.** `CreateSessionInput`
   (`packages/shared/src/schemas/session.schema.ts`) carries `hostId`,
@@ -25,7 +25,7 @@ Version not set; the first open question below is where it lands.
   passes the prompt to the agent as its first task. A voice-filled form
   ends in this same call; nothing on the runner changes.
 - **Tasks start sessions too.** The Plan board's start-session dialog
-  (`apps/web/src/features/tasks/dialogs/start-session.tsx`) has a plain
+  (`apps/web/src/tasks/dialogs/start-session/start-session.tsx`) has a plain
   prompt `Textarea`, and the board has its own `TaskComposer`. Both are
   more places to dictate into.
 - **The terminal input path.** Keystrokes go `term.onData` →
@@ -265,7 +265,7 @@ from the plan above, the build is the decision; the plan stays as written.
 
 - **The recording is WAV, not `MediaRecorder`.** The browser records with
   Web Audio and encodes 16 kHz mono 16-bit PCM itself
-  (`apps/web/src/features/sessions/lib/wav.ts`), because ChatGPT's
+  (`packages/frontend/web/src/dictation/lib/wav.ts`), because ChatGPT's
   dictation route has refused Ogg/Opus and every OpenAI-compatible server
   takes WAV. The API takes WAV only, judged by its bytes (`VOICE_004`).
 - **No new scope.** `POST /v1/voice/transcriptions` asks what creating a

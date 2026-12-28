@@ -423,7 +423,7 @@ export function AccountMenuDemo() {
         render={
           <button
             type="button"
-            className="flex h-11 w-60 items-center gap-2.5 rounded-sm px-2 text-left text-fg outline-none transition-colors duration-fast hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex h-11 w-60 items-center gap-2.5 rounded-sm px-2 text-left text-fg transition-colors duration-fast hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring"
           />
         }
       >

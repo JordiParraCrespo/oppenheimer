@@ -1,5 +1,5 @@
-import { useErrorMessage } from '@oppenheimer/frontend-core/react';
-import { createContext, type RefObject, use, useId, useLayoutEffect, useRef } from 'react';
+import { useErrorMessage, useLatest, useSubscription } from '@oppenheimer/frontend-core/react';
+import { createContext, type RefObject, use, useId } from 'react';
 
 /**
  * A section's own Try again, read when the scope's is pressed; `null` for a
@@ -21,18 +21,15 @@ export function useOfflineOnce<TError>(error: TError, retry?: () => void): TErro
   const handOver = use(OfflineOnceContext);
   const resolveError = useErrorMessage();
   const id = useId();
-  const latest = useRef(retry);
-  // Keeps the scope's Try again on this section's latest retry.
-  useLayoutEffect(() => {
-    latest.current = retry;
-  });
+  const latest = useLatest(retry);
   const retries = retry !== undefined;
   const handed =
     handOver !== null && error !== null && error !== undefined && resolveError(error).unreachable;
-  // Syncs with the enclosing OfflineOnce, which draws the failure while it is handed
-  // over; before paint, so the section's own alert and the scope's never both show.
-  useLayoutEffect(() => {
-    if (handed && handOver) return handOver(id, retries ? latest : null);
-  }, [handed, handOver, id, retries]);
+  // Before paint, so the section's own alert and the scope's never both show.
+  useSubscription(
+    handed ? `${id}:${retries}` : null,
+    () => handOver?.(id, retries ? latest : null),
+    { beforePaint: true },
+  );
   return handed ? null : error;
 }
