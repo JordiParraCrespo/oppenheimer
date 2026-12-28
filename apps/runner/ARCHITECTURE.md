@@ -174,15 +174,15 @@ on a different `net.Listener`.
 
 | Layer         | May import                                                       | Never imports                    |
 | ------------- | ---------------------------------------------------------------- | -------------------------------- |
-| `domain`      | `core/problem` (its catalog entries), `auth/scope`, `core/wiretext`, `core/batch`, `scopes` | anything else |
-| `app`         | its own `domain`, `auth`, `core/*`, `scopes`                     | adapters, other contexts         |
-| `adapters`    | its own `app` and `domain`, the wire, any `packages/go` module, `scopes` | other contexts, `server`   |
+| `domain`      | `core/problem` (its catalog entries), `core/wiretext`, `core/batch` | anything else                    |
+| `app`         | its own `domain`, `core/*`                                       | adapters, other contexts         |
+| `adapters`    | its own `app` and `domain`, the wire, any `packages/go` module   | other contexts                   |
 | `module.go`   | its own context, the wire, any `packages/go` module              | other contexts                   |
 | wire (`link`, `direct`) | each other, a context's `domain`, any `packages/go` module | a context's `app` or adapters |
-| `server`, `cli` | everything                                                     | `command`                        |
-| `daemon`      | a context's module, `app` and `domain`, the wire, `layout`, `localapi`   | `cli`, `config`                  |
+| `cli`         | everything                                                       | `command`                        |
+| `daemon`      | a context's module, `app` and `domain`, the wire, `layout`, `localapi`   | `cli`                            |
 | `layout`, `localapi` | a context's `domain` and `app` constants                          | `cli`, `daemon`, any adapter     |
-| `command`     | `cli`, `daemon`, `config`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
+| `command`     | `cli`, `daemon`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
 | `packages/go` | other `packages/go` modules                                      | any app                          |
 
 `internal/arch/arch_test.go` enforces the table. It walks every file, tests

@@ -118,8 +118,9 @@ NestJS idioms.
   `chi` is the only acceptable addition if groups outgrow `httpx.Router`.
 - Never set a global write timeout on the server — it kills WebSockets. Bound
   headers (`ReadHeaderTimeout`) and bodies (`httpx.MaxBytes`) instead.
-- `ws.Pump` is what writes a socket's frames once it is running: it takes them
-  from a bounded `Source`. Never block a publisher on a slow consumer.
+- One goroutine writes to a socket. On the link that is `ws.Pump`, which takes
+  its frames from a bounded `Source`; never block a publisher on a slow
+  consumer.
 - Long-lived work takes a `context.Context` and stops when it is cancelled;
   stopping a session is a context cancellation, not a flag the loop polls.
 
