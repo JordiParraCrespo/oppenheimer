@@ -158,7 +158,8 @@ func (c *reading) Quiet(since time.Duration, _ int) [][]byte {
 	}
 	id := c.open
 	c.open, c.stopped = "", false
-	return interrupted(id, c.openAt)
+	// The step says when it began; agy last wrote when it ended.
+	return interrupted(id, time.Now().Add(-since).UTC().Format(time.RFC3339))
 }
 
 func (*reading) Holds() bool { return false }

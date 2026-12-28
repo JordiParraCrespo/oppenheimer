@@ -166,6 +166,20 @@ describe('the other agents’ working lines', () => {
     );
   });
 
+  // Breaks if a phone, whose screen cuts the line inside the hint, shows no title.
+  it('reads a Codex title whose line a narrow screen cut, and no bullet that only ends in one', () => {
+    const read = (row: string) => readActivity([row], 'codex');
+    expect(read('◦ Checking the folder first (0s • esc to …')).toEqual({
+      verb: 'Checking the folder first',
+      detail: '0s',
+    });
+    expect(read('◦ Checking every folder here first (1m 0…')).toEqual({
+      verb: 'Checking every folder here first',
+      detail: null,
+    });
+    expect(read('• Checked the folder (all of it, then so…')).toBeNull();
+  });
+
   it('leaves out Codex’s bare "Working", which the turn’s header already says', () => {
     expect(readActivity(working.codexWide, 'codex')).toBeNull();
   });

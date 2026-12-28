@@ -47,10 +47,12 @@ const HINT = /\s*·?\s*esc to interrupt\s*·?\s*/i;
  * Codex's line (0.180.0): a bullet that blinks, "Working" or the title of its
  * last thought, then how long the turn runs beside the interrupt hint. What
  * follows counts the terminals it runs, the call's own among them, and a
- * narrow screen cuts it, so it is left to the terminal. "Working" alone is
+ * narrow screen cuts the line there, or in the hint or the time itself, so it
+ * is left to the terminal. "Working" alone is
  * what the turn's own header says, with its clock, so it is not said twice.
  */
-const CODEX = /^[•◦]\s+(\S.{0,119}?)\s+\((\d+[hms][^()•]*?)\s+•\s+esc to interrupt\)/u;
+const CODEX =
+  /^[•◦]\s+(\S.{0,119}?)\s+\((?:(\d+[hms][\dhms ]*?)\s+•(?:\s+esc to interrupt\)|[^()]*…\s*$)|\d[\dhms ]*…\s*$)/u;
 /** The line Codex ends a turn on: a spinner line above it is a quote of one. */
 const CODEX_DONE = /^\s*[▸▾]?\s*Worked for \d/u;
 /** Antigravity's line (1.6.4): a braille spinner, what it does, and after a second how long. */

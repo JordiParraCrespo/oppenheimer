@@ -664,6 +664,12 @@ func TestAStoppedCommandEndsItsTurnWithNoPromptAfterIt(t *testing.T) {
 	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
 	chattest.Eventually(t, "the turn's end", func() bool { return interruptedEntries(sink.Entries()) == 1 })
+	// It ended when agy last wrote, not when the command began: "Worked for 0s".
+	got := sink.Entries()
+	said, _ := got[len(got)-1]["timestamp"].(string)
+	if at, err := time.Parse(time.RFC3339, said); err != nil || at.Sub(now).Abs() > 2*time.Second {
+		t.Fatalf("the turn ended at %q, want about %v", said, now)
+	}
 }
 
 // A tool the person declined ends the turn too, and only agy's summary says
