@@ -121,8 +121,8 @@ function readNoteStep(
     head: null,
     detail: [],
     options: [
-      { label: title, kind: 'deny', index: 0, key: '\r' },
-      { label: 'Cancel', kind: 'back', index: 1, key: '\u001b' },
+      { label: title, kind: 'deny', index: 0, key: step.send },
+      { label: 'Cancel', kind: 'back', index: 1, key: step.back },
     ],
     cursor: 0,
     amendKey: '',
@@ -181,6 +181,7 @@ export function readPermissionRow(
     cursor,
     amendKey: null,
     across: true,
+    startsOnly: spec.startsOnly === true,
     step: spec.steps?.some((step) => step.test(titled)) === true,
   };
 }

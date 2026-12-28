@@ -40,6 +40,7 @@ const dozen: SessionDecisionQuestion = {
   options: [...'ABCDEFGHIJKL'].map((label) => ({ label, description: null })),
 };
 const down = (times: number) => Array<string>(times).fill(DOWN);
+const up = (times: number) => Array<string>(times).fill('\u001b[A');
 
 describe('questionKeys', () => {
   it('answers a lone choice with its number, which sends it', () => {
@@ -207,10 +208,13 @@ describe("OpenCode's question picker", () => {
   });
 
   // What breaks this: a row past the ninth typed as two digits, the first of
-  // which picks another option.
+  // which picks another option, or walked to from wherever the person left the
+  // cursor in the terminal.
   it('walks to a row that has no number', () => {
-    expect(keys([dozen], [pick(10)])).toEqual([...down(10), '\r']);
+    expect(keys([dozen], [pick(10)])).toEqual(['\t', ...down(10), '\r']);
     expect(keys([{ ...dozen, multiSelect: true }], [{ picks: [10, 1], other: 'TV' }])).toEqual([
+      '\t',
+      '\t',
       '2',
       ...down(9),
       '\r',
@@ -244,10 +248,12 @@ describe("Antigravity's question picker", () => {
   });
 
   // What breaks this: a row past the ninth typed as two digits, the first of
-  // which picks another option.
+  // which picks another option, or walked to from wherever the person left the
+  // cursor in the terminal.
   it('walks to a row that has no number', () => {
-    expect(keys([dozen], [word('TV')])).toEqual([...down(12), '\r', paste('TV'), '\r']);
+    expect(keys([dozen], [word('TV')])).toEqual([...up(12), ...down(12), '\r', paste('TV'), '\r']);
     expect(keys([{ ...dozen, multiSelect: true }], [pick(10, 1)])).toEqual([
+      ...up(12),
       '2',
       ...down(9),
       ' ',
