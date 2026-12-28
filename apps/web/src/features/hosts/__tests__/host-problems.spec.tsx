@@ -8,14 +8,18 @@ const read = vi.hoisted(() => ({ current: {} as object }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useHostDiagnosis: () => ({
-    isFetched: false,
+    isFetched: true,
     isFetching: false,
     refetch: vi.fn(),
     ...read.current,
   }),
 }));
 
-const KNOWN = ['hosts.problems.title.DOCTOR_033', 'hosts.problems.fix.DOCTOR_033'];
+const KNOWN = [
+  'errors.byCode.HOSTS_012',
+  'hosts.problems.title.DOCTOR_033',
+  'hosts.problems.fix.DOCTOR_033',
+];
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -39,6 +43,8 @@ const finding = (over: Partial<HostFinding>): HostFinding => ({
   ...over,
 });
 
+const UNANSWERED = new AppError({ code: 'HOSTS_012', message: 'no answer' });
+
 const shown = (state: object) => {
   read.current = state;
   return render(<HostProblems hostId="h-1" />).container;
@@ -49,8 +55,9 @@ afterEach(cleanup);
 describe('HostProblems', () => {
   // A well host with a list of what is fine buries the one that is not.
   it('draws nothing for a host that is well, or asked for the first time', () => {
-    for (const data of [[finding({})], undefined])
-      expect(shown({ data, error: null }).textContent).toBe('');
+    const first = { data: undefined, isFetched: false, isFetching: true };
+    for (const state of [{ data: [finding({})] }, first])
+      expect(shown({ ...state, error: null }).textContent).toBe('');
   });
 
   it('puts what stops the host before what does not yet', () => {
@@ -99,10 +106,38 @@ describe('HostProblems', () => {
     expect(screen.getByText('wait').tagName).toBe('CODE');
   });
 
+  // The runner writes in English, whatever language the console is in.
+  it('says in its own words what to do about a problem it knows', () => {
+    const { textContent } = shown({
+      data: [
+        finding({
+          status: 'fail',
+          code: 'DOCTOR_033',
+          says: '1 GiB free',
+          fix: 'Close some sessions',
+        }),
+      ],
+      error: null,
+    });
+    expect(textContent).toContain('hosts.problems.fix.DOCTOR_033');
+    expect(textContent).not.toContain('Close some sessions');
+  });
+
   // Silence means nothing was found: a check that failed must not look like it.
   it('says that a host could not be checked', () => {
-    const error = new AppError({ code: 'HOSTS_012', message: 'no answer' });
-    expect(shown({ data: undefined, error }).textContent).toContain('hosts.problems.checkAgain');
+    const { textContent } = shown({ data: undefined, error: UNANSWERED });
+    expect(textContent).toContain('errors.byCode.HOSTS_012');
+    expect(textContent).toContain('hosts.problems.checkAgain');
+  });
+
+  // The earlier answer stays, and alone it would pass for what the host says now.
+  it('says so over an earlier answer too', () => {
+    const well = shown({ data: [finding({})], error: UNANSWERED });
+    expect(well.textContent).toContain('errors.byCode.HOSTS_012');
+    const sick = finding({ status: 'fail', says: '1 GiB free' });
+    const { textContent } = shown({ data: [sick], error: UNANSWERED });
+    expect(textContent).toContain('1 GiB free');
+    expect(textContent).toContain('errors.byCode.HOSTS_012');
   });
 
   // Asking again drops the error of a query that never had data, and the card
