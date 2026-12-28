@@ -18,9 +18,9 @@ import (
 const sharedFolder = "packages/go/"
 
 // In the workspace the go command finds a sibling through go.work and never
-// says that go.mod leaves it out. The runner's Docker image builds without the
-// workspace, and is the first to fail. Turborepo goes by package.json: without
-// the line there, a change in the sibling runs no test of who uses it.
+// says that go.mod leaves it out: only a build without the workspace fails.
+// Turborepo goes by package.json: without the line there, a change in the
+// sibling runs no test of who uses it.
 func TestEachModuleNamesTheSiblingsItUses(t *testing.T) {
 	for _, missing := range leftOut(t, repoRoot) {
 		t.Error(missing)
