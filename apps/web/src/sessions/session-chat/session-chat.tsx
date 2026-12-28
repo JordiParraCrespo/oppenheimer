@@ -63,10 +63,10 @@ export function SessionChat({
   const older = useChatOlder(chat);
   // Only whether there is any: a first message has no turn to stand under.
   const sending = useChatSending(chat).length > 0;
-  const { scroller, content, leave, atLatest, toLatest } = useStickToBottom();
+  const { scroller, content, leave, jump, atLatest, toLatest } = useStickToBottom();
   const turns = useDrawnTurns({ chat, ids, atLatest, scroller });
 
-  const jumpTo = useJumpToTurn({ scroller, draw: turns.drawFrom, leave, toLatest });
+  const jumpTo = useJumpToTurn({ scroller, draw: turns.drawFrom, jump });
 
   const root = useRef<HTMLDivElement>(null);
   const { find, found, input, onFind, close } = useChatFind({

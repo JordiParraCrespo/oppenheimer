@@ -93,30 +93,39 @@ export function useChatTurn(chat: SessionChat, id: string): ChatTurn | undefined
   return useSyncExternalStore(chat.subscribe, select, select);
 }
 
-/** Each chat's turn ids, kept so they change only when a turn is added or taken away. */
-const sharedIds = new WeakMap<SessionChat, () => readonly string[]>();
-
 /**
- * The chat's turn ids, in order, for the list that lays the turns out: the
- * same array until a turn opens or a reset takes some away, so the list does
- * not redraw on every line the agent writes into a turn it already has.
+ * A list read off each chat's turns, for a component that draws the list and
+ * not the turns: the same array until what `project` takes from them changes, so
+ * a line the agent writes into a turn already there does not redraw it.
  */
-export function useChatTurnIds(chat: SessionChat): readonly string[] {
-  let select = sharedIds.get(chat);
-  if (!select) {
+function turnList<T>(
+  project: (turns: readonly ChatTurn[]) => readonly T[],
+): (chat: SessionChat) => () => readonly T[] {
+  const lists = new WeakMap<SessionChat, () => readonly T[]>();
+  return (chat) => {
+    let select = lists.get(chat);
+    if (select) return select;
     const read = sharedRead(chat);
     let from: readonly ChatTurn[] | null = null;
-    let ids: readonly string[] = [];
+    let list: readonly T[] = [];
     select = () => {
       const { turns } = read();
-      if (turns === from) return ids;
-      from = turns;
-      const next = turns.map((turn) => turn.id);
-      if (next.length !== ids.length || next.some((id, index) => id !== ids[index])) ids = next;
-      return ids;
+      if (turns !== from) {
+        from = turns;
+        list = shareEntities(list, project(turns));
+      }
+      return list;
     };
-    sharedIds.set(chat, select);
-  }
+    lists.set(chat, select);
+    return select;
+  };
+}
+
+const turnIds = turnList((turns) => turns.map((turn) => turn.id));
+
+/** The chat's turn ids, in order, for the list that lays the turns out. */
+export function useChatTurnIds(chat: SessionChat): readonly string[] {
+  const select = turnIds(chat);
   return useSyncExternalStore(chat.subscribe, select, select);
 }
 
@@ -126,32 +135,13 @@ interface ChatPromptLine {
   text: string;
 }
 
-/** Each chat's messages, kept so they change only when one is added or taken away. */
-const sharedPrompts = new WeakMap<SessionChat, () => readonly ChatPromptLine[]>();
+const promptLines = turnList<ChatPromptLine>((turns) =>
+  turns.flatMap(({ id, prompt }) => (prompt ? [{ id, text: prompt.text }] : [])),
+);
 
-/**
- * What the person sent, in order, for a list of the messages alone: the same
- * array until one lands, so a line the agent writes does not redraw it. The
- * work before the first message has none.
- */
+/** What the person sent, in order. The work before the first message has none. */
 export function useChatPrompts(chat: SessionChat): readonly ChatPromptLine[] {
-  let select = sharedPrompts.get(chat);
-  if (!select) {
-    const read = sharedRead(chat);
-    let from: readonly ChatTurn[] | null = null;
-    let prompts: readonly ChatPromptLine[] = [];
-    select = () => {
-      const { turns } = read();
-      if (turns === from) return prompts;
-      from = turns;
-      prompts = shareEntities(
-        prompts,
-        turns.flatMap(({ id, prompt }) => (prompt ? [{ id, text: prompt.text }] : [])),
-      );
-      return prompts;
-    };
-    sharedPrompts.set(chat, select);
-  }
+  const select = promptLines(chat);
   return useSyncExternalStore(chat.subscribe, select, select);
 }
 

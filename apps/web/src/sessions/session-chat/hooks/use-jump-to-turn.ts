@@ -7,25 +7,20 @@ import { flushSync } from 'react-dom';
  * brings the earlier ones, as scrolling to it does.
  */
 const LANDING_PX = 24;
-/** Landing this close to the end is landing on it, as `useStickToBottom` counts it. */
-const END_PX = 80;
 
 /**
  * Takes the reader to a turn, its start at the top of the chat. A turn above
  * the drawn window is drawn first (`draw`), at once, so it can be measured.
- * The chat stops following its end (`leave`), unless the turn is so near it
- * that the end is where the reader lands (`toLatest`), which it then follows.
+ * Whether the chat goes on following its end is `useStickToBottom`'s (`jump`).
  */
 export function useJumpToTurn({
   scroller,
   draw,
-  leave,
-  toLatest,
+  jump,
 }: {
   scroller: RefObject<HTMLElement | null>;
   draw: (turnId: string) => void;
-  leave: () => void;
-  toLatest: () => void;
+  jump: (top: number) => void;
 }): (turnId: string) => void {
   return (turnId) => {
     flushSync(() => draw(turnId));
@@ -33,12 +28,6 @@ export function useJumpToTurn({
     const turn = box?.querySelector(`[data-turn="${CSS.escape(turnId)}"]`);
     if (!box || !turn) return;
     const over = turn.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    const top = box.scrollTop + over - LANDING_PX;
-    if (top > box.scrollHeight - box.clientHeight - END_PX) {
-      toLatest();
-      return;
-    }
-    leave();
-    box.scrollTop = top;
+    jump(box.scrollTop + over - LANDING_PX);
   };
 }
