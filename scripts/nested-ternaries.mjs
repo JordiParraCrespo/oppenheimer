@@ -6,7 +6,6 @@
  * inside a branch's own markup, or in an argument of a call, stands alone and
  * is not one.
  *
- * What was there when the rule landed is `nested-ternary-debt.json`, by file.
  * Used by `check-frontend-structure.mjs`.
  */
 import ts from 'typescript';

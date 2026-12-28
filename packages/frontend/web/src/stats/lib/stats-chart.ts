@@ -10,6 +10,12 @@ export function niceTicks(max: number): number[] {
 
 export type ChangeTone = 'good' | 'bad' | 'flat';
 
+function signOf(change: number): string {
+  if (change > 0) return '+';
+  if (change < 0) return '−';
+  return '';
+}
+
 /**
  * The change from the period before as a signed percentage, and whether it
  * went the good way; none when either side is missing or the period before
@@ -24,10 +30,7 @@ export function changeOf(
     return null;
   const change = Math.round(((current - previous) / previous) * 100);
   if (change === 0 || higherIsBetter === null) {
-    return {
-      value: `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change)}%`,
-      tone: 'flat',
-    };
+    return { value: `${signOf(change)}${Math.abs(change)}%`, tone: 'flat' };
   }
   const better = higherIsBetter ? change > 0 : change < 0;
   return { value: `${change > 0 ? '+' : '−'}${Math.abs(change)}%`, tone: better ? 'good' : 'bad' };

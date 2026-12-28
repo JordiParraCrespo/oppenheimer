@@ -71,6 +71,12 @@ function RunsListHead({
   );
 }
 
+function RunGlyph({ state }: { state: RunState }) {
+  if (state === 'running') return <span className="size-[7px] rounded-pill bg-success motion-safe:animate-pulse-dot" />;
+  if (state === 'failed') return <CircleAlertIcon className="size-4" />;
+  return <CircleCheckIcon className="size-4" />;
+}
+
 function RunRow({
   state,
   title,
@@ -105,13 +111,7 @@ function RunRow({
           aria-hidden
           className={cn('flex w-4 shrink-0 items-center justify-center', state === 'failed' ? 'text-danger' : 'text-fg-subtle')}
         >
-          {state === 'running' ? (
-            <span className="size-[7px] rounded-pill bg-success motion-safe:animate-pulse-dot" />
-          ) : state === 'failed' ? (
-            <CircleAlertIcon className="size-4" />
-          ) : (
-            <CircleCheckIcon className="size-4" />
-          )}
+          <RunGlyph state={state} />
         </span>
         <span className="truncate">{title}</span>
       </span>

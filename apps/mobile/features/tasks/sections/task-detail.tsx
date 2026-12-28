@@ -138,45 +138,70 @@ export function TaskDetail({ task }: { task: TaskEntity }) {
       </DetailCard>
 
       <DetailCard title={t('tasks.mobile.sessions')}>
-        {sessionsState === 'pending' ? (
-          <View className="items-start px-4 py-3" aria-busy>
-            <LoadingIndicator />
-          </View>
-        ) : sessionsState === 'failed' ? (
-          <View className="items-start gap-3 px-4 py-3">
-            <Text variant="caption" tone="destructive">
-              {t('sessions.sidebar.loadFailed')}
-            </Text>
-            <Button variant="outline" size="sm" onPress={() => sessionsRead.refetch()}>
-              <Text>{t('common.retry')}</Text>
-            </Button>
-          </View>
-        ) : working.length === 0 ? (
-          <Text variant="caption" className="px-4 py-3">
-            {t('tasks.mobile.noSessions')}
-          </Text>
-        ) : (
-          working.map(({ session, state }, index) => (
-            <Link key={session.id} href={`/sessions/${session.id}`} asChild>
-              <Pressable
-                accessibilityRole="link"
-                className={
-                  index === 0
-                    ? 'px-4 py-3 active:bg-surface-hover'
-                    : 'border-t border-border-subtle px-4 py-3 active:bg-surface-hover'
-                }
-              >
-                <SessionChip
-                  state={state}
-                  word={t(`tasks.sessionState.${state}`)}
-                  name={session.name}
-                  others={0}
-                />
-              </Pressable>
-            </Link>
-          ))
-        )}
+        <WorkingSessions
+          state={sessionsState}
+          working={working}
+          onRetry={() => sessionsRead.refetch()}
+        />
       </DetailCard>
     </ScrollView>
   );
+}
+
+/** The sessions card's body: waiting, failed, none, or a line per session. */
+function WorkingSessions({
+  state: readState,
+  working,
+  onRetry,
+}: {
+  state: ReturnType<typeof readsState>;
+  working: ReturnType<typeof taskSessionsOf>;
+  onRetry: () => void;
+}) {
+  const { t } = useTranslation();
+  if (readState === 'pending') {
+    return (
+      <View className="items-start px-4 py-3" aria-busy>
+        <LoadingIndicator />
+      </View>
+    );
+  }
+  if (readState === 'failed') {
+    return (
+      <View className="items-start gap-3 px-4 py-3">
+        <Text variant="caption" tone="destructive">
+          {t('sessions.sidebar.loadFailed')}
+        </Text>
+        <Button variant="outline" size="sm" onPress={onRetry}>
+          <Text>{t('common.retry')}</Text>
+        </Button>
+      </View>
+    );
+  }
+  if (working.length === 0) {
+    return (
+      <Text variant="caption" className="px-4 py-3">
+        {t('tasks.mobile.noSessions')}
+      </Text>
+    );
+  }
+  return working.map(({ session, state }, index) => (
+    <Link key={session.id} href={`/sessions/${session.id}`} asChild>
+      <Pressable
+        accessibilityRole="link"
+        className={
+          index === 0
+            ? 'px-4 py-3 active:bg-surface-hover'
+            : 'border-t border-border-subtle px-4 py-3 active:bg-surface-hover'
+        }
+      >
+        <SessionChip
+          state={state}
+          word={t(`tasks.sessionState.${state}`)}
+          name={session.name}
+          others={0}
+        />
+      </Pressable>
+    </Link>
+  ));
 }

@@ -14,7 +14,7 @@ import {
   Users,
 } from '@oppenheimer/design-system-web/icons';
 import { cn } from '@oppenheimer/design-system-web/utils';
-import { type KeyboardEvent, type RefObject, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, type RefObject, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useStoredList, withListedFirst } from '../../platform';
@@ -22,6 +22,7 @@ import { useEmojiCatalog } from '../hooks/use-emoji-catalog';
 import { usePointedEmoji } from '../hooks/use-pointed-emoji';
 import {
   EMOJI_GROUPS,
+  type EmojiEntry,
   type EmojiGroupId,
   RECENT_EMOJI_KEY,
   RECENT_EMOJI_MAX,
@@ -86,7 +87,7 @@ export function EmojiPicker({
           : []),
         ...groups,
       ]
-    : [];
+    : null;
 
   function pick(emoji: string) {
     setRecent((list) => withListedFirst(list, emoji, true).slice(0, RECENT_EMOJI_MAX));
@@ -193,51 +194,74 @@ export function EmojiPicker({
         onScroll={onScroll}
         className="relative h-80 overflow-x-hidden overflow-y-auto px-2 pb-2"
       >
-        {!groups ? (
-          <div className="grid grid-cols-9 gap-0.5 pt-2" aria-hidden>
-            {Array.from({ length: 45 }, (_, index) => (
-              <span
-                // A placeholder grid: the cells have no identity but their place.
-                // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
-                key={index}
-                className="m-1.5 aspect-square animate-pulse rounded-full bg-hover-surface"
-              />
-            ))}
-          </div>
-        ) : found ? (
-          found.length > 0 ? (
-            <>
-              <h3 className="px-1.5 pt-2 pb-1 text-[12px] font-medium text-fg-subtle">
-                {t('common.chat.emoji.results')}
-              </h3>
-              <div className="grid grid-cols-9 gap-0.5">
-                {found.map((entry) => cell(entry.emoji, entry.name))}
-              </div>
-            </>
-          ) : (
-            <p className="px-2 py-10 text-center text-sm text-fg-muted">
-              {t('common.chat.emoji.noResults')}
-            </p>
-          )
-        ) : (
-          sections.map((section) => (
-            <section key={section.id} aria-label={t(`common.chat.emoji.groups.${section.id}`)}>
-              <h3
-                data-emoji-group={section.id}
-                className="sticky top-0 z-1 bg-popover px-1.5 pt-2 pb-1 text-[12px] font-medium text-fg-subtle"
-              >
-                {t(`common.chat.emoji.groups.${section.id}`)}
-              </h3>
-              <div className="grid grid-cols-9 gap-0.5">
-                {section.emoji.map((entry) => cell(entry.emoji, entry.name))}
-              </div>
-            </section>
-          ))
-        )}
+        <EmojiCells sections={sections} found={found} cell={cell} />
       </div>
       <PointedEmojiName root={grid} />
     </div>
   );
+}
+
+/** What the grid holds: a placeholder while the catalog loads, what a search found, or every group. */
+function EmojiCells({
+  sections,
+  found,
+  cell,
+}: {
+  /** Null while the catalog loads. */
+  sections:
+    | readonly { id: EmojiGroupId; emoji: readonly Pick<EmojiEntry, 'emoji' | 'name'>[] }[]
+    | null;
+  /** Null while nothing is searched for. */
+  found: readonly EmojiEntry[] | null;
+  cell: (emoji: string, name: string) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  if (!sections) {
+    return (
+      <div className="grid grid-cols-9 gap-0.5 pt-2" aria-hidden>
+        {Array.from({ length: 45 }, (_, index) => (
+          <span
+            // A placeholder grid: the cells have no identity but their place.
+            // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
+            key={index}
+            className="m-1.5 aspect-square animate-pulse rounded-full bg-hover-surface"
+          />
+        ))}
+      </div>
+    );
+  }
+  if (found?.length === 0) {
+    return (
+      <p className="px-2 py-10 text-center text-sm text-fg-muted">
+        {t('common.chat.emoji.noResults')}
+      </p>
+    );
+  }
+  if (found) {
+    return (
+      <>
+        <h3 className="px-1.5 pt-2 pb-1 text-[12px] font-medium text-fg-subtle">
+          {t('common.chat.emoji.results')}
+        </h3>
+        <div className="grid grid-cols-9 gap-0.5">
+          {found.map((entry) => cell(entry.emoji, entry.name))}
+        </div>
+      </>
+    );
+  }
+  return sections.map((section) => (
+    <section key={section.id} aria-label={t(`common.chat.emoji.groups.${section.id}`)}>
+      <h3
+        data-emoji-group={section.id}
+        className="sticky top-0 z-1 bg-popover px-1.5 pt-2 pb-1 text-[12px] font-medium text-fg-subtle"
+      >
+        {t(`common.chat.emoji.groups.${section.id}`)}
+      </h3>
+      <div className="grid grid-cols-9 gap-0.5">
+        {section.emoji.map((entry) => cell(entry.emoji, entry.name))}
+      </div>
+    </section>
+  ));
 }
 
 /** The foot of the picker: the emoji pointed at in the grid, large, and its `:shortcode:`. */

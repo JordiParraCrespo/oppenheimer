@@ -45,6 +45,7 @@ export function SidebarPinnedGroup({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(true);
+  const rows = items.length === 0 ? <SidebarEmptyRow>{emptyHint}</SidebarEmptyRow> : children;
 
   return (
     <SidebarProjectGroup>
@@ -67,11 +68,7 @@ export function SidebarPinnedGroup({
           onContextMenu={onContextMenu}
           menuOpen={menuOpen}
         />
-        {!open ? null : items.length === 0 ? (
-          <SidebarEmptyRow>{emptyHint}</SidebarEmptyRow>
-        ) : (
-          children
-        )}
+        {open ? rows : null}
       </SortableGroup>
     </SidebarProjectGroup>
   );
