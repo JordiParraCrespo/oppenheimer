@@ -101,24 +101,33 @@ and each that fails.
 
 ### Where a new file goes
 
-Answer in order and stop at the first yes. Each answer is a fact about the
-file, not a judgment, so two people place it in the same folder.
+Answer in order and stop at the first yes. Question 1 takes judgment; the rest
+are facts about the file, so two people place it in the same folder.
 
-1. Is it an entity, a repository, a service, a query or mutation hook, or a
-   calculation a second client could need? The domain package:
-   `packages/frontend/consumer`, or `core` when every product needs it.
+1. Is it an entity, a repository, a service, a hook that declares a query or a
+   mutation, or a rule of the product rather than of one view? The domain
+   package: `packages/frontend/consumer`, or `core` when every product needs
+   it. A module's own hook may still call the package's.
 2. Do two modules use it? The kit (`packages/frontend/web`), or the design
    system when it knows nothing of the kernel.
-3. Does it draw a dialog's frame (`Dialog`, `ConfirmDialog`)? The module's
+3. Is it a search schema a route validates? The module's `lib/`, unless a unit
+   already exposes it.
+4. Does it draw a dialog's frame (`Dialog`, `ConfirmDialog`)? The module's
    `dialogs/`. A step inside another dialog stays in that dialog.
-4. Is it a table? `tables/<table>/<table>.tsx`.
-5. Does a route mount it as its page body? `screens/`.
-6. Does one unit use it? That unit's folder: a component beside the entry, a
-   `use-*.ts` in its `hooks/`, any other `.ts` in its `lib/`. A single-file
-   unit becomes a folder with its first private file.
-7. Do several units of the module use it? The module's `components/`,
-   `forms/`, `hooks/` or `lib/`; when it reads data itself, a unit at the
-   module's root, `<unit>/<unit>.tsx`.
+5. Does a route mount it? `screens/` when it is the page's body; anything else
+   (a sidebar, a count, a gate) is a unit at the module's root,
+   `<unit>/<unit>.tsx`.
+6. Does one unit use it? That unit's folder. A `use-*.ts` goes in its `hooks/`
+   and any other `.ts` in its `lib/`. A component goes beside the entry, or in
+   a `<part>/<part>.tsx` of its own when it has private files or reads data. A
+   single-file unit becomes a folder with its first private file.
+7. Do several units use it? A table goes in `tables/<table>/<table>.tsx`, and a
+   part that only tables share directly in `tables/`. Anything else goes in the
+   module's `components/`, `forms/`, `hooks/` or `lib/`; a component that reads
+   data or the router is a unit at the module's root instead.
+
+A table one screen mounts whole is also in `tables/`; a small one that is part
+of a single view stays in that view.
 
 ### One screen, file by file
 
@@ -132,7 +141,7 @@ hosts-settings/
 ├── host-list-rows.tsx        # reads the list and draws a row for each host
 ├── host-row.tsx              # one host; owns which of its dialogs is open
 ├── host-actions-menu.tsx     # props in, a callback for each action out
-├── host-seen.tsx             # the only line that a clock redraws
+├── host-seen.tsx             # when it was last seen; its clock redraws only this line
 ├── rename-host.tsx           # a form: props in, onSubmit out
 ├── hooks/use-host-rename.ts  # one interaction: open, save, refuse, cancel
 ├── lib/host-card.ts          # HostEntity to the card's status and meta line
@@ -163,15 +172,19 @@ move the body into the module's `screens/`.
 ```tsx
 // src/routes/_auth/_public/forgot-password.tsx
 import { createFileRoute } from '@tanstack/react-router';
+import { forgotPasswordSearchSchema } from '@/auth/lib/search';
 import { ForgotPasswordScreen } from '@/auth/screens/forgot-password/forgot-password';
 
 export const Route = createFileRoute('/_auth/_public/forgot-password')({
+  validateSearch: forgotPasswordSearchSchema,
   component: ForgotPasswordPage,
   staticData: { legalNoteKey: 'auth.forgotPassword.legal' },
 });
 
 function ForgotPasswordPage() {
-  return <ForgotPasswordScreen />;
+  const { add } = Route.useSearch();
+
+  return <ForgotPasswordScreen adding={add === true} />;
 }
 ```
 
@@ -188,8 +201,8 @@ does not have on the same 404 — with the sidebar still beside it.
 `_auth` is the split screen from the artboards, and both halves of the walk
 into the console sit under it: `_auth/_public/` holds the four sign-in screens,
 `_auth/onboarding/` the numbered first-run steps. It is not "everything outside
-the console" — `/`, `/about`, `/privacy`, `/terms` and `/oauth/consent` are
-outside it too, each its own page with no shared chrome.
+the console" — `/`, `/about`, `/privacy`, `/terms`, `/oauth/consent` and the
+pages of a shared artifact or session are outside it too, each its own page with no shared chrome.
 
 The layout route carries no guard, because the two subtrees want opposite ones:
 `_auth/_public.tsx` sends a signed-in visitor to the console,
@@ -240,7 +253,7 @@ node scripts/scaffold-feature.mjs --app web --module <module> [--screen <name>]
 For a module `src/` does not hold yet, it creates a screen and the panel it
 composes, a unit inside the screen's folder that is where the query goes. To a
 module that is there, add a unit by hand. Then: write the screen, add a route in
-`src/routes/` that mounts it, add a nav row in `src/lib/nav.ts` if the screen is a destination (a gated row's
+`src/routes/` that mounts it, add it to the rail (`sessions/lib/rail-landing.ts` and `rail-order.ts`) if it is a place of its own (a gated row's
 `policies` come from `ENDPOINT_POLICIES` in `@oppenheimer/shared/permissions`, keyed
 by the method and route it reads — `ENDPOINT_POLICIES['GET /tokens']`), add the
 translation keys, and
@@ -255,33 +268,36 @@ module makes a new name legal under `src/`. Anything else has to become a module
 
 ## Which check holds each rule
 
-A rule a script can decide fails the build. The last table is what is left for
-a reviewer: `/frontend-audit` walks it.
+A rule a script can decide fails `pnpm ci:local`. The second table is what is
+left for a reviewer; `/frontend-audit` covers part of it.
 
 | Rule | Held by |
 | --- | --- |
-| a module is named after a domain module; it holds no loose file and no `index.ts` | `check:structure` |
+| a module is named after a domain module, or is `public`; it holds no loose file and no `index.ts` | `check:structure` |
 | a folder unit has an entry with its name | `check:structure` |
 | `use-*` only in a `hooks/`, any other `.ts` only in a `lib/` | `check:structure` |
-| a dialog's frame is drawn only in `dialogs/` | `check:structure` |
+| a module draws a dialog's frame only in its `dialogs/` | `check:structure` |
 | no ternary inside another; no call to an effect | `check:structure` |
 | one component per file; a route under 120 lines | `check:structure` |
-| a query a screen holds for one child; a `refetchInterval` outside `live-poll.ts` | `check:structure` |
+| no query held only for one child that could read it itself | `check:structure`, a tripwire on the usual shape |
+| no `refetchInterval` outside `live-poll.ts` | `check:structure` |
 | `units.cjs` names only units and files that exist | `check:structure` |
-| no import between modules, into a private file, or up a layer | `arch` |
-| `components/`, `forms/` and undeclared private files read neither data nor the router | `arch` |
-| a second copy of a file the kit ships (by file name) | `check:structure` |
-| nothing exported or kept that no one uses | `check:unused` |
+| no second copy of a file the kit ships (by file name) | `check:structure` |
+| no import from another module, or of a folder unit's private file | `arch` |
+| no package imports one above it | `arch` |
+| `components/`, `forms/`, the loose files of `tables/` and undeclared private files import neither the query hooks nor the router | `arch`; a local hook that reads is not seen |
+| no unused file, dependency or exported value | `check:unused`; types and class members are not seen |
 | no `useMemo`, `useCallback` or `memo` outside `hooks/` | Biome |
-| a component the React Compiler skipped | `check:compiler`, a list to read; it fails nothing |
+| no component the React Compiler skips | `check:compiler`: alone it lists, in `ci:local` it fails |
 
-| Rule | Held by review |
+| Rule | How a reviewer tells |
 | --- | --- |
-| logic a second client could need is in the domain package | question 1 above |
+| a rule of the product is in the domain package | question 1 above |
 | a hook covers one interaction, no more and no less | read what must fail together |
 | what one unit uses is in that unit, not the module's shared folders | `git grep` its importers |
-| a helper written twice under two names | search by what it does |
-| state in the lowest component that reads it | `*-render.spec.tsx` where cost matters |
+| a helper is not written twice under two names | search by what it does |
+| no component takes a prop only to forward it | read its props |
+| state is in the lowest component that reads it | `*-render.spec.tsx` where cost matters |
 
 ## What the checkers enforce
 
@@ -323,7 +339,7 @@ Biome (`overrides` in `biome.json`) — no
 ## What is deliberately per-app
 
 `src/lib/` holds configuration, never helpers: `oppenheimer.ts`, `auth-client.ts`,
-`nav.ts`, `console.ts`. A fifth file fails `check:structure`.
+`nav.ts`, `console.ts`. `check:structure` holds the list.
 
 - **`oppenheimer.ts`** — `OppenheimerApp.create({ modules: consumerModules })` with the
   kit's `LocalStorageService` and `createWebAnalyticsClient()`. Loading the
@@ -334,11 +350,11 @@ Biome (`overrides` in `biome.json`) — no
   `disableImplicitSignUp`. Its `errorCallbackURL` returns to the screen the reader started on,
   and `getSession` consumes `public/session-preload.js` when the API is
   same-origin.
-- **`nav.ts`** — the workspace's destinations, `/sessions` and
-  `/sessions/new`. The console draws neither as a nav row (its sidebar is the
-  session list), but `useAuthorizedNav` and the landing route still read them.
-  Every row is ungated (`policies: []`);
-  a row that needs a permission takes it from `ENDPOINT_POLICIES` in
+- **`nav.ts`** — the destination the kit's shell reads (`/sessions/new`), the
+  account menu's links, and where a bot's chat opens in each section
+  (`botChatDestination`). The console's own destinations are its rail
+  (`sessions/lib/rail-landing.ts`), which also picks where `/` lands. A row that
+  needs a permission takes its `policies` from `ENDPOINT_POLICIES` in
   `@oppenheimer/shared/permissions`, keyed by method and route
   (`ENDPOINT_POLICIES['GET /tokens']`), never a literal rule list.
 

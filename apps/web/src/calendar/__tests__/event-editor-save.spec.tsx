@@ -2,8 +2,8 @@ import { CalendarEventEntity } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventEditor } from '../dialogs/event/event-editor';
+import { eventChangesOf, eventValues } from '../dialogs/event/lib/event-changes';
 import { SavedEventEditor } from '../dialogs/event/saved-event-editor';
-import { eventChangesOf, eventValues } from '../lib/event-changes';
 
 /**
  * An event left open while someone else edits it. Regressions: a refetch reset

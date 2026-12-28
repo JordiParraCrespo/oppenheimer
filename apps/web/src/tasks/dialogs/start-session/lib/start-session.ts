@@ -1,13 +1,14 @@
 import type { ChipSelectOption } from '@oppenheimer/design-system-web';
 import {
+  HOST_HOME,
   type HostEntity,
   type ProjectEntity,
   type RepositoryEntity,
   repositoryKey,
+  type StartTaskSessionVariables,
   shortName,
   type TaskEntity,
 } from '@oppenheimer/frontend-consumer';
-import { HOST_HOME, type StartTaskSessionVariables } from '@oppenheimer/frontend-consumer/react';
 import { effortChoiceFor } from '@oppenheimer/frontend-web';
 import {
   CODING_AGENTS,
@@ -23,7 +24,7 @@ import {
   type AutomationPlace,
   isVendorPlace,
 } from '@oppenheimer/shared/automations';
-import { defaultModelFor, takesTask } from './agent-options';
+import { defaultModelFor, takesTask } from '../../../lib/agent-options';
 
 /**
  * Where the session runs: on the host, in Claude Code's cloud started from

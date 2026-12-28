@@ -54,8 +54,8 @@ a service fronts it, its repository stay inside the package.
   read their source into `@oppenheimer/shared/schemas/chat-item`.
 - **The other modules** (`analytics`, `artifacts`, `bots`, `calendar`,
   `cloud-agents`, `inbox`, `mail`, `pull-requests`, `slack`, `tasks`,
-  `telegram`, `voice`, `whatsapp`) — the same shape: entities, a repository, a
-  `ContainerModule`. A rule of the product that needs no React is a plain
+  `telegram`, `voice`, `whatsapp`) — the same shape: entities or plain
+  types, a repository, a `ContainerModule`. A rule of the product that needs no React is a plain
   function beside them (`tasks/board.ts`, `bots/bot-group-sections.ts`).
 - **modules/organizations** — `OrganizationEntity`, `OrganizationsService`,
   `OrganizationsModule`, `isProvisionalSlug`.

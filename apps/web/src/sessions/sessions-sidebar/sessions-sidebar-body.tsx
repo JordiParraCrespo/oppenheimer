@@ -45,7 +45,9 @@ import { SidebarDragCopy } from './sidebar-drag-copy';
  * route, so what it imports is the console's first load.
  */
 const DeleteSessionDialog = lazy(() =>
-  import('../dialogs/delete-session').then((module) => ({ default: module.DeleteSessionDialog })),
+  import('../dialogs/delete-session/delete-session').then((module) => ({
+    default: module.DeleteSessionDialog,
+  })),
 );
 const DeleteSessionsDialog = lazy(() =>
   import('../dialogs/delete-sessions').then((module) => ({ default: module.DeleteSessionsDialog })),
