@@ -21,6 +21,9 @@ const GUARD = `${HOSTS}/guards/host.guard.ts`;
 const SHARED = 'packages/shared/src/schemas/host.schema.ts';
 const RUNNER = 'apps/runner/internal';
 
+/** A line for each of the words that a pattern lists. */
+const forEachOf = (words, line) => words.split(' ').map(line);
+
 /** What a use case outside the domain may settle in one line, with no branch. */
 const DECIDES = [
   '    const isMine = host.isOnline && isOwner;',
@@ -34,6 +37,9 @@ const DECIDES = [
   '    const [latest] = runs;',
   '    const left = Math.max(rest, 0);',
   '    const share = used / total;',
+  '    const isLate = seen <',
+  '      isOnline &&',
+  '      isOwner ||',
 ];
 
 /** The same, in what a repository asks the database. */
@@ -79,6 +85,13 @@ const RAISES = {
         '  const age = now - host.lastSeenAt.getTime() - offset;',
         '  const share = used / total;',
         '  limit: z.number().default(LIMIT),',
+        '  return seen <',
+        '    isPaired &&',
+        '    isOwner ||',
+        ...forEachOf(
+          'find some every includes has reduce sort',
+          (how) => `  hosts.${how}(isOnline);`,
+        ),
       ],
     ],
     [SHARED, ["  if (session.endedAt) return 'ended';"]],
@@ -97,9 +110,18 @@ const RAISES = {
     [
       'apps/web/src/features/hosts/sections/host-list.tsx',
       [
+        '  const canMove = allows(host);',
         '  const latest = hosts.toSorted(byLastSeen);',
         '  return seen < limit;',
         '  const left = Math.max(rest);',
+        '  const first = hosts.find(isOnline);',
+        '  const rows = hosts.sort(byName);',
+        '  const mine = host.ownerId === userId;',
+        '  const share = used / total;',
+        "      {member.role === 'owner' && remove}",
+        "  if (host.type === 'cloud') return null;",
+        '      {DONE.includes(session.state) && note}',
+        '      disabled={!OPEN.has(session.state)}',
       ],
     ],
   ],
@@ -112,7 +134,10 @@ const RAISES = {
         '\tif waited > limit {',
         '\twaited := now.Sub(seen)',
         '\tconst grace = 30 * time.Second',
-        '\tlatest := slices.Max(times)',
+        '\tconst grace = 30 * time.Minute',
+        '\tconst grace = 30 * time.Hour',
+        ...forEachOf('Since Before After Compare', (how) => `\tisLate := now.${how}(seen)`),
+        ...forEachOf('Max Min SortFunc', (how) => `\tlatest := slices.${how}(times)`),
       ],
     ],
     [`${RUNNER}/sessions/adapters/tmux/tmux.go`, ['\tif waited > limit {']],
@@ -134,10 +159,17 @@ const RAISES = {
   'outside-data-is-parsed-once': [
     [
       `${HOSTS}/commands/rename-host/rename-host.http.controller.ts`,
-      ['    @Request() request: IncomingMessage,', '    const { name } = request.body;'],
+      [
+        '    @Request() request: IncomingMessage,',
+        ...forEachOf(
+          'query params body rawBody headers cookies',
+          (part) => `    const { name } = request.${part};`,
+        ),
+      ],
     ],
     [GUARD, ['    const caller = context.switchToHttp().getRequest();']],
     [SHARED, ['  facts: z.any(),']],
+    [HANDLER, ['    facts: unknown,', '    facts: Record<string, unknown>,']],
     [
       `${HOSTS}/infrastructure/host-facts.gateway.ts`,
       [
@@ -151,10 +183,21 @@ const RAISES = {
   'two-edits-both-hold': [
     [GUARD, ['    await this.hosts.touch(host);']],
     [`${HOSTS}/application/host-pairing.factory.ts`, ['    await this.hosts.touch(host);']],
-    [HANDLER, ['    const isDone = this.hosts.retire(host, manager);']],
+    [
+      HANDLER,
+      forEachOf(
+        'pause resume finish expire retire spend revoke cancel settle archive',
+        (change) => `    const isDone = this.hosts.${change}(host, manager);`,
+      ),
+    ],
     [
       REPOSITORY,
-      ["    return manager.delete('host', { id });", '         OR "claimedUntil" < now()'],
+      [
+        "    return manager.delete('host', { id });",
+        '         OR "claimedUntil" < now()',
+        '         OR NOT "isClaimed"',
+        '         OR ("claimedUntil" IS NULL)',
+      ],
     ],
   ],
   'row-past-the-last-is-reached': [
@@ -164,7 +207,10 @@ const RAISES = {
     [REPOSITORY, ['    if (page.nextCursor === null) return rows;', '    return { rows, meta };']],
     [
       'packages/frontend/consumer/src/react/hosts/use-host.ts',
-      ['  const host = hosts.find(({ id }) => id === hostId);'],
+      [
+        '  const host = hosts.find(({ id }) => id === hostId);',
+        '  const host = hosts.find((each) => each.id === hostId);',
+      ],
     ],
   ],
   'row-refuses-what-the-product-refuses': [
@@ -205,8 +251,11 @@ const RAISES = {
   ],
   'excuse-is-true': [
     ['apps/api/src/app.module.ts', ["    consumer.apply(rawBody).forRoutes('/hooks');"]],
-    [RESPONSE, ['  @ApiHideProperty()']],
-    ['apps/web/src/features/hosts/components/host-row.tsx', ["  'use no forget';"]],
+    [RESPONSE, ['  @ApiHideProperty()', '  @ApiExcludeEndpoint()']],
+    [
+      'apps/web/src/features/hosts/components/host-row.tsx',
+      ["  'use no forget';", "  'use no memo';"],
+    ],
   ],
   'exception-in-a-check-is-true': [
     [
@@ -236,8 +285,16 @@ const RAISES = {
       [
         '  }, [note]);',
         "    window.addEventListener('online', read);",
+        "    window.removeEventListener('online', read);",
         '      ref={(node) => node?.focus()}',
         '  // Listens to the window, which React does not draw.',
+        '  /* Listens to the window, which React does not draw. */',
+        '   * Listens to the window, which React does not draw.',
+        ...forEachOf(
+          'sync syncs synchronises listener timer timers',
+          (word) => `  // The ${word} of the terminal.`,
+        ),
+        '  // The terminal is outside React.',
       ],
     ],
   ],

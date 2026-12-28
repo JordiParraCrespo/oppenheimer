@@ -13,7 +13,8 @@
     ],
     "adds": [
       "\\bfunction \\w+|\\bclass \\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>",
-      "\\bconst (is|has|can|should|may|must|needs)[A-Z]\\w* = |\\b(status|state|kind|phase)\\b [=!]== '",
+      "\\bconst (is|has|can|should|may|must|needs)[A-Z]\\w* = ",
+      "\\b(status|state|kind|phase|role|type)\\b [=!]== '|\\.(includes|has)\\(\\w+\\.\\w",
       "\\bconst \\w+ = .*(\\.(filter|find|some|every|reduce|sort|toSorted)\\(|[=!]== ['a-z\\d]| && )",
       " [<>]=? [\\w(]|\\bconst \\w+ = .*(Math\\.\\w|\\w\\)? / \\(?[a-z])",
       "^\\s*\\.(filter|some|every|reduce)\\((?!Boolean)",
