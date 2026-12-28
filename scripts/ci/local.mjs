@@ -11,13 +11,15 @@
  *
  *   push-ready   what a push waits for: the review, the stack, the evals and the screenshots
  *                (`.agents/hooks/push-ready.mjs`). Not with `--dirty`, and not on GitHub
- *   lint         every check that reads the checkout: linters, types, structure, the written
- *                rules. The plan lists them. The tests of our own tools too, on a full run or
- *                when one of the tools changed
+ *   lint         the checks that read the checkout: linters, types, structure, the written
+ *                rules. The plan lists them, and says which run only for a change of what they
+ *                read, as the tests of our own tools do. A full run has them all
  *   evals        the frontend audit eval's fixtures (`--all`, or the eval or a check it runs changed)
- *   go           vet, golangci-lint, tests, the runner for every target
+ *   go           vet, golangci-lint, tests, the runner for every target; on a full run, the
+ *                known vulnerabilities
  *   test         build, backend public API, generated files committed, the API document and
- *                its client current, unit tests, bundle budget
+ *                its client current, unit tests, the extension and the agents SDK in Chromium,
+ *                bundle budget
  *   services     the stack's Postgres, Redis and stubs, then the API built here
  *   integration  the API's suite (Testcontainers, so Docker)
  *   e2e          the API suite against the stack
@@ -26,21 +28,22 @@
  * imports reach it. A test result whose inputs did not change is reused by
  * Turborepo; `--all` reuses none and always runs everything.
  *
- * Every job waits for `push-ready`, and then they run side by side (`run.mjs`);
- * the services start while the build runs, and the suites once the API is up.
+ * Every job waits for `push-ready`, and then they run side by side (`run.mjs`):
+ * the services start while the build runs, `go` once it is done, the suites once
+ * the API is up, and `evals` after the unit tests.
  * `--max-parallel <n>` caps how many steps run at once (default: no cap); the
  * scheduled run takes 1 (#595). A stack that serves a console (`stack.mjs up
  * --web`, for the screenshots) stays up with this commit's API in it. One that
  * does not comes down at the end, unless the run ended before `services` began.
  *
  * It runs on the commit checked out, so commit first; it refuses a tree with
- * any uncommitted change, untracked files included. A job stops at its first
- * failed step, and the first failure stops the run (fail-fast), except with
- * `--all` or `--no-fail-fast`, where every job that does not wait for that step
- * runs to its end. The report (HEAD, base, one row per step) is printed and
- * written to `.ci-local/report.md`. Paste it into the pull request, but not one
- * made with `--skip push-ready`. Each step's output is in `.ci-local/logs/`, and
- * the exit code is non-zero when any step failed.
+ * any uncommitted change, untracked files included. The first failed step stops
+ * the run (fail-fast). With `--all` or `--no-fail-fast` it stops the rest of its
+ * job, or of its lane where the job has some, and what waits for it; all else runs
+ * to its end. The report (HEAD, base, one row per step) is printed and written to
+ * `.ci-local/report.md`. Paste it into the pull request, but not one made with
+ * `--skip push-ready`. Each step's output is in `.ci-local/logs/`, and the exit
+ * code is non-zero when any step failed.
  *
  * `--dirty` is the quick check while working: the lint job only, on the tree
  * as it is, uncommitted files included. Its report goes to

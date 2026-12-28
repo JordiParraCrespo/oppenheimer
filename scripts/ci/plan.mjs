@@ -3,9 +3,9 @@
  * and what it waits for. Building the list runs nothing, so the selection is
  * testable (`plan.test.mjs`); `run.mjs` executes it.
  *
- * A step is `{ id, job, name, command, args, env?, after?, lane? }`. Steps of one
- * job run in order and the job stops at its first failure; jobs run side by side,
- * and so do the lanes of a job that has some. `after` names steps of other jobs
+ * A step is `{ id, job, name, command, args, env?, after?, lane? }`. The steps of
+ * a job, or of a lane of it, run in order and stop at the first that fails; jobs
+ * run side by side, and so do the lanes of one. `after` names steps of other jobs
  * this one waits for, and a step whose wait failed does not run. Every job waits
  * for `push-ready`, so nothing starts for a branch that no push guard would let
  * through. The other waits are what keeps two Turborepo runs from building the
@@ -55,12 +55,12 @@ function browserSuite(name, dir, env) {
 }
 
 /**
- * How many packages' tests run at a time. On GitHub's VM two, rather than
- * Turborepo's ten: each runs its own pool of workers, and ten at once starved
- * the VM until a test on the real clock ran past its timeout and the runner was
- * lost (main-red #1066, as #595 was for every job at once). A contributor's
- * machine takes half its cores, unless `TURBO_CONCURRENCY` says otherwise: at
- * Turborepo's fifteen, four cores time tests out too.
+ * How many packages' tests run at a time, rather than the fifteen of `turbo.json`:
+ * each runs its own pool of workers. On GitHub's VM two, since many at once starved
+ * it until a test on the real clock ran past its timeout and the runner was lost
+ * (main-red #1066, as #595 was for every job at once). A contributor's machine takes
+ * half its cores, unless `TURBO_CONCURRENCY` says otherwise: with all fifteen, four
+ * cores time tests out too.
  */
 function testConcurrency(env, cores) {
   if (env.GITHUB_ACTIONS) return ['--concurrency=2'];
@@ -262,9 +262,9 @@ export function plan(
   // The frontend audit's fixtures: each case still typechecks, and the
   // mechanical checks fail only where the case says they should. Slow (a
   // worktree and a typecheck per case, about eight minutes), so it is a job of its
-  // own, and runs when the eval changes and on the scheduled run, which
-  // catches the console moving under a case. What a new practice refuses in one
-  // shows in the eval's own tests, above.
+  // own, and runs when the eval or a check that it uses changed, and with `--all`:
+  // the scheduled run catches the console moving under a case. What a new practice
+  // refuses in one shows in the eval's own tests, above.
   if (!dirty && auditEval) {
     // After the unit tests, not beside them: the two are the run's heaviest
     // CPU, and together on four cores a synchronous 300ms test hit vitest's
@@ -283,7 +283,8 @@ export function plan(
   // packages are read for what they import but not reported on (its `ignore`).
   if (backend)
     add('lint', 'Unused backend exports', 'pnpm', ['check:unused:backend'], { lane: 'lint api' });
-  // Last: both read the workspace packages' `dist/`, so they wait for the build.
+  // These two read the workspace packages' `dist/`, so they wait for the build, where this
+  // run has one, in a lane of their own: the rest of the job does not wait with them.
   if (any) {
     add('lint', 'Architecture boundaries', 'pnpm', ['turbo', 'run', 'arch', ...filters], {
       ...afterBuild(),
@@ -321,7 +322,7 @@ export function plan(
     // (`CGO_ENABLED` is 0 without one); a machine that lacks it says so in the
     // step's log and runs the same tests plain. Always
     // `-count=1`: Go's own cache does not notice a change to a file outside
-    // the module, and tests here read some (the dotenv fixtures, errors.md).
+    // the module, and tests here read some (`errors.md`, the link's schema).
     add('go', 'go test', 'sh', [
       '-c',
       `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race -count=1 github.com/jordiparracrespo/oppenheimer/...`,

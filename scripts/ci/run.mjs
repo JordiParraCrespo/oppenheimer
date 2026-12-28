@@ -1,10 +1,10 @@
 /**
  * Runs a `plan.mjs` step list: every job at once, each job's steps in order,
- * a step that names others in `after` once they have passed. A job stops at
- * its first failed step. A job whose steps do not depend on each other splits
- * them into lanes (`lane`), which run side by side the way jobs do. With
- * `maxParallel`, at most that many steps run at once; a step waiting on
- * `after` holds no slot. With `failFast`, the first failure anywhere stops
+ * a step that names others in `after` once they have passed. A job whose steps
+ * do not depend on each other splits them into lanes (`lane`), which run side
+ * by side the way jobs do. A job, or a lane of it, stops at its first failed
+ * step. With `maxParallel`, at most that many steps run at once; a step waiting
+ * on `after` holds no slot. With `failFast`, the first failure anywhere stops
  * the run: the steps still running are killed (their whole process group)
  * and nothing else starts.
  *
