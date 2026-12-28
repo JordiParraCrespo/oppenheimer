@@ -25,6 +25,7 @@ import { TelegramAccountOrmEntity } from './database/telegram-account.orm-entity
 import { TelegramAccountRepository } from './database/telegram-account.repository';
 import { TelegramMessageOrmEntity } from './database/telegram-message.orm-entity';
 import { TelegramMessageRepository } from './database/telegram-message.repository';
+import { TelegramSendClaimOrmEntity } from './database/telegram-send-claim.orm-entity';
 import { RelayTelegramDeviceAdapter } from './infrastructure/relay-telegram-device.adapter';
 import { FindTelegramAccountsHttpController } from './queries/find-telegram-accounts/find-telegram-accounts.http.controller';
 import { FindTelegramAccountsQueryHandler } from './queries/find-telegram-accounts/find-telegram-accounts.query-handler';
@@ -89,7 +90,11 @@ const queryHandlers: Provider[] = [
     CqrsModule,
     HostsModule,
     LinksModule,
-    TypeOrmModule.forFeature([TelegramAccountOrmEntity, TelegramMessageOrmEntity]),
+    TypeOrmModule.forFeature([
+      TelegramAccountOrmEntity,
+      TelegramMessageOrmEntity,
+      TelegramSendClaimOrmEntity,
+    ]),
     AuthzKernelModule.forFeature([TelegramResource]),
   ],
   controllers: [...httpControllers],

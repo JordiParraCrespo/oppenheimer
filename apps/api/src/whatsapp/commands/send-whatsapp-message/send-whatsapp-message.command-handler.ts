@@ -2,7 +2,10 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { WHATSAPP_SENDS_PER_DAY } from '@oppenheimer/shared';
-import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
+import type {
+  WhatsappDevicePort,
+  WhatsappSendOutcome,
+} from '../../application/whatsapp-device.port';
 import {
   WhatsappAccountNotFoundError,
   WhatsappHostUnsupportedError,
@@ -13,7 +16,6 @@ import { WhatsappSendGuardResolver } from '../../application/whatsapp-send-guard
 import { whatsappSentOrThrow } from '../../application/whatsapp-send-outcome.policy';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
-import { whatsappSendRefusal } from '../../domain/whatsapp-send.policy';
 import {
   WHATSAPP_ACCOUNT_REPOSITORY,
   WHATSAPP_DEVICE,
@@ -24,8 +26,9 @@ import { SendWhatsappMessageCommand } from './send-whatsapp-message.command';
 
 /**
  * Sends a bot's message from one of its owner's numbers: only while the device
- * is connected and under the day's share, through the host's runner, which
- * keeps a budget of its own. What went is kept beside what the number received,
+ * is connected and under the day's share, which a send claims before it goes so
+ * that sends at once cannot pass it together. The host's runner keeps a budget
+ * of its own. What went is kept beside what the number received,
  * marked as the bot's, so the chat reads whole and the day's sends can be
  * counted; a voice note is kept as one, with the text it spoke as its
  * transcript and never its audio. Answers WhatsApp's id for the message.
@@ -53,23 +56,33 @@ export class SendWhatsappMessageCommandHandler
     if (found.isNone()) throw new WhatsappAccountNotFoundError();
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    const since = Time.now().subtract(Duration.days(1)).toDate();
-    const sentToday = await this.messages.countBotSendsSince(ref, since);
-    const refusal = whatsappSendRefusal(account.status, sentToday, WHATSAPP_SENDS_PER_DAY);
-    if (refusal === 'not_connected') {
-      throw new WhatsappNotConnectedError({
-        detail: `The number is ${account.status}.`,
-      });
+    if (account.status !== 'connected') {
+      throw new WhatsappNotConnectedError({ detail: `The number is ${account.status}.` });
     }
-    if (refusal === 'limit_reached') {
-      throw new WhatsappSendLimitReachedError({
-        detail: `Bots sent ${sentToday} messages from it in the last day; ${WHATSAPP_SENDS_PER_DAY} is the most.`,
-      });
-    }
-
     await this.guard.assertMayWrite(account, command.chat.chatId);
 
-    const sent = await this.deliver(account.hostId, command);
+    const claim = await this.messages.claimBotSend(
+      ref,
+      Time.now().subtract(Duration.days(1)).toDate(),
+      WHATSAPP_SENDS_PER_DAY,
+    );
+    if (claim.outcome === 'over_cap') {
+      throw new WhatsappSendLimitReachedError({
+        detail: `Bots sent ${claim.sentInWindow} messages from it in the last day; ${WHATSAPP_SENDS_PER_DAY} is the most.`,
+      });
+    }
+
+    const outcome = await this.deliver(account.hostId, command);
+    // A send nobody answered for may have gone, so it keeps its place in the day.
+    if (outcome.kind !== 'sent' && outcome.kind !== 'timed_out') {
+      await this.messages.releaseBotSend(ref, claim.claimId);
+    }
+    if (outcome.kind === 'not_supported' && command.voice) {
+      throw new WhatsappHostUnsupportedError({
+        detail: 'The host’s runner predates sending voice notes; updating it fixes this.',
+      });
+    }
+    const sent = whatsappSentOrThrow(outcome);
     await this.messages.recordBotSend(
       this.mapper.fromBotSend({
         account,
@@ -79,6 +92,7 @@ export class SendWhatsappMessageCommandHandler
         botId: command.botId,
         voiceSeconds: command.voice?.seconds,
       }),
+      claim.claimId,
     );
     return sent.id;
   }
@@ -88,17 +102,12 @@ export class SendWhatsappMessageCommandHandler
    * Audio too large for one link frame is the link adapter's to refuse
    * (`WA_006`), before it could close the link.
    */
-  private async deliver(
+  private deliver(
     hostId: string,
     { chat, text, voice }: SendWhatsappMessageCommand,
-  ): Promise<{ id: string; sentAt: Date }> {
-    if (!voice) return whatsappSentOrThrow(await this.device.send(hostId, chat.chatId, text));
-    const outcome = await this.device.sendVoice(hostId, chat.chatId, voice.audio, voice.seconds);
-    if (outcome.kind === 'not_supported') {
-      throw new WhatsappHostUnsupportedError({
-        detail: 'The host’s runner predates sending voice notes; updating it fixes this.',
-      });
-    }
-    return whatsappSentOrThrow(outcome);
+  ): Promise<WhatsappSendOutcome> {
+    return voice
+      ? this.device.sendVoice(hostId, chat.chatId, voice.audio, voice.seconds)
+      : this.device.send(hostId, chat.chatId, text);
   }
 }

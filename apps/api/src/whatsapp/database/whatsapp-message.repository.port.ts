@@ -13,6 +13,11 @@ export interface WhatsappAccountRef {
   accountId: string;
 }
 
+/** What came of claiming a send's place in the day's share. */
+export type WhatsappSendClaim =
+  | { outcome: 'claimed'; claimId: string }
+  | { outcome: 'over_cap'; sentInWindow: number };
+
 /**
  * What new messages owe: the owner's are placed in their chat (which only the
  * store can say once the whole batch is in), and each new message may owe an
@@ -50,7 +55,7 @@ export interface WhatsappMessageRepositoryPort {
    * and what it quotes): if the host's own copy of the message arrived first,
    * it gains those rather than a twin.
    */
-  recordBotSend(message: WhatsappMessageDraft): Promise<void>;
+  recordBotSend(message: WhatsappMessageDraft, claimId?: string): Promise<void>;
   /** Deletes up to `limit` of the account's messages sent before `before`; answers how many. */
   pruneBefore(account: WhatsappAccountRef, before: Date, limit: number): Promise<number>;
   /** Deletes up to `limit` of the account's oldest messages past its newest `keep`; answers how many. */
@@ -98,6 +103,13 @@ export interface WhatsappMessageRepositoryPort {
     chatIds: readonly string[],
     after: number,
   ): Promise<Set<string>>;
-  /** How many messages bots sent from the account since `since`; their answers to the owner are not counted. */
-  countBotSendsSince(account: WhatsappAccountRef, since: Date): Promise<number>;
+  /**
+   * Takes a place in the account's share for a send about to go: refused when
+   * the bots' messages since `since` and the sends still under way reach `cap`.
+   * Claims on one account are made one at a time, so two sends at once never
+   * both take the last place.
+   */
+  claimBotSend(account: WhatsappAccountRef, since: Date, cap: number): Promise<WhatsappSendClaim>;
+  /** Gives back the place of a send that did not go. */
+  releaseBotSend(account: WhatsappAccountRef, claimId: string): Promise<void>;
 }

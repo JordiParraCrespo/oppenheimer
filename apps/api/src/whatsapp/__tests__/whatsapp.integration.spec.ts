@@ -13,6 +13,7 @@ import { WhatsappKnownChatRepository } from '../database/whatsapp-known-chat.rep
 import { WhatsappMessageOrmEntity } from '../database/whatsapp-message.orm-entity';
 import { WhatsappMessageRepository } from '../database/whatsapp-message.repository';
 import type { WhatsappMessagesOwed } from '../database/whatsapp-message.repository.port';
+import { WhatsappSendClaimOrmEntity } from '../database/whatsapp-send-claim.orm-entity';
 import { WhatsappContactWroteDomainEvent } from '../domain/events/whatsapp-contact-wrote.domain-event';
 import { WhatsappOwnerWroteDomainEvent } from '../domain/events/whatsapp-owner-wrote.domain-event';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
@@ -68,6 +69,7 @@ describe('whatsapp (integration)', () => {
       entities: [
         WhatsappAccountOrmEntity,
         WhatsappMessageOrmEntity,
+        WhatsappSendClaimOrmEntity,
         WhatsappChatGrantOrmEntity,
         WhatsappKnownChatOrmEntity,
         OutboxMessageSchema,
@@ -419,6 +421,64 @@ describe('whatsapp (integration)', () => {
     });
   });
 
+  // What breaks this: the day's sends counted before a send is written down, so
+  // sends made at once are each counted without the others and all go.
+  it('lets no more sends through at once than the day has left', async () => {
+    const mine = number(ana);
+    await accounts.insert(mine);
+    const ref = { organizationId, accountId: mine.id };
+    const since = new Date(Date.now() - 60_000);
+
+    const claims = await Promise.all(
+      Array.from({ length: 8 }, () => messages.claimBotSend(ref, since, 3)),
+    );
+
+    expect(claims.filter((claim) => claim.outcome === 'claimed')).toHaveLength(3);
+    expect(await messages.claimBotSend(ref, since, 3)).toEqual({
+      outcome: 'over_cap',
+      sentInWindow: 3,
+    });
+  });
+
+  // What breaks this: a send counted twice once it went, a refused one that keeps
+  // its place, or one nobody answered for that holds it past the day.
+  it('counts a send once, gives a refused one’s place back, and forgets a claim past the window', async () => {
+    const mine = number(ana);
+    await accounts.insert(mine);
+    const ref = { organizationId, accountId: mine.id };
+    const botId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
+      [botId, organizationId],
+    );
+    const since = new Date(Date.now() - 60_000);
+    const claimed = async () => {
+      const claim = await messages.claimBotSend(ref, since, 2);
+      if (claim.outcome !== 'claimed') throw new Error('no place left');
+      return claim.claimId;
+    };
+
+    await messages.recordBotSend(
+      message(mine, { externalId: '71', fromMe: true, sentByBotId: botId, sentAt: new Date() }),
+      await claimed(),
+    );
+    await messages.releaseBotSend(ref, await claimed());
+    const unanswered = await claimed();
+    expect(await messages.claimBotSend(ref, since, 2)).toEqual({
+      outcome: 'over_cap',
+      sentInWindow: 2,
+    });
+
+    await dataSource.query(
+      `UPDATE whatsapp_send_claim SET "createdAt" = now() - interval '2 minutes' WHERE id = $1`,
+      [unanswered],
+    );
+    await claimed();
+    expect(
+      await dataSource.query(`SELECT id FROM whatsapp_send_claim WHERE id = $1`, [unanswered]),
+    ).toEqual([]);
+  });
+
   it('stores a message the host sends twice once, and marks a bot’s send on the host’s copy', async () => {
     const mine = number(ana);
     await accounts.insert(mine);
@@ -437,7 +497,10 @@ describe('whatsapp (integration)', () => {
 
     const kept = await messages.findInChat(ref, once.chatId, 10, null);
     expect(kept).toHaveLength(2);
-    expect(await messages.countBotSendsSince(ref, new Date(Date.now() - 60_000))).toBe(1);
+    expect(await messages.claimBotSend(ref, new Date(Date.now() - 60_000), 1)).toEqual({
+      outcome: 'over_cap',
+      sentInWindow: 1,
+    });
   });
 
   // What breaks this: a chat that answered once counted as silent, a chat
@@ -976,7 +1039,10 @@ describe('whatsapp (integration)', () => {
           quotedId: 'A1',
         }),
       );
-      expect(await messages.countBotSendsSince(ref, new Date(Date.now() - 60_000))).toBe(1);
+      expect(await messages.claimBotSend(ref, new Date(Date.now() - 60_000), 1)).toEqual({
+        outcome: 'over_cap',
+        sentInWindow: 1,
+      });
       expect((await messages.findInChat(ref, OWNER, 10, null))[0]?.quotedId).toBe('A1');
     });
 

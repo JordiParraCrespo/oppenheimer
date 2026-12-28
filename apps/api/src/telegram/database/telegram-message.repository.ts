@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
-import { type EntityManager, Repository } from 'typeorm';
+import { type EntityManager, LessThan, Repository } from 'typeorm';
 import type {
   TelegramChat,
   TelegramMessage,
@@ -15,7 +15,9 @@ import type {
   TelegramAccountRef,
   TelegramMessageRepositoryPort,
   TelegramMessagesOwed,
+  TelegramSendClaim,
 } from './telegram-message.repository.port';
+import { TelegramSendClaimOrmEntity } from './telegram-send-claim.orm-entity';
 
 @Injectable()
 export class TelegramMessageRepository implements TelegramMessageRepositoryPort {
@@ -83,14 +85,17 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
     return rows.length > 0;
   }
 
-  async recordBotSend(message: TelegramMessageDraft): Promise<void> {
-    await this.repository
-      .createQueryBuilder()
-      .insert()
-      .into(TelegramMessageOrmEntity)
-      .values(this.mapper.toPersistence(message))
-      .orUpdate(['sentByBotId'], ['organizationId', 'accountId', 'chatId', 'externalId'])
-      .execute();
+  async recordBotSend(message: TelegramMessageDraft, claimId?: string): Promise<void> {
+    await this.repository.manager.transaction(async (manager) => {
+      await manager
+        .createQueryBuilder()
+        .insert()
+        .into(TelegramMessageOrmEntity)
+        .values(this.mapper.toPersistence(message))
+        .orUpdate(['sentByBotId'], ['organizationId', 'accountId', 'chatId', 'externalId'])
+        .execute();
+      if (claimId) await manager.delete(TelegramSendClaimOrmEntity, { id: claimId });
+    });
   }
 
   /**
@@ -248,15 +253,50 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async countBotSendsSince(account: TelegramAccountRef, since: Date): Promise<number> {
-    return this.repository
-      .createQueryBuilder('message')
-      .where('message.organizationId = :organizationId', account)
-      .andWhere('message.accountId = :accountId', account)
-      .andWhere('message.sentAt >= :since', { since })
-      .andWhere('message.sentByBotId IS NOT NULL')
-      .getCount();
+  async claimBotSend(
+    account: TelegramAccountRef,
+    since: Date,
+    cap: number,
+  ): Promise<TelegramSendClaim> {
+    return this.repository.manager.transaction(async (manager) => {
+      // One account's claims queue here; other accounts never wait on it.
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `telegram_send:${account.accountId}`,
+      ]);
+      await manager.delete(TelegramSendClaimOrmEntity, { ...account, createdAt: LessThan(since) });
+      const sentInWindow = await botSendsSince(manager, account, since);
+      if (sentInWindow >= cap) return { outcome: 'over_cap', sentInWindow };
+      const { id } = await manager.save(TelegramSendClaimOrmEntity, { ...account });
+      return { outcome: 'claimed', claimId: id };
+    });
   }
+
+  async releaseBotSend(account: TelegramAccountRef, claimId: string): Promise<void> {
+    await this.repository.manager.delete(TelegramSendClaimOrmEntity, { ...account, id: claimId });
+  }
+}
+
+/**
+ * What the bots spent of an account's share since `since`: the messages that
+ * went, and the sends still under way. One statement, so a send recorded
+ * meanwhile is counted once, as one or the other.
+ */
+async function botSendsSince(
+  manager: EntityManager,
+  account: TelegramAccountRef,
+  since: Date,
+): Promise<number> {
+  const [row]: { spent: number }[] = await manager.query(
+    `SELECT (
+       (SELECT count(*) FROM telegram_message
+         WHERE "organizationId" = $1 AND "accountId" = $2 AND "sentAt" >= $3
+           AND "sentByBotId" IS NOT NULL)
+       + (SELECT count(*) FROM telegram_send_claim
+           WHERE "organizationId" = $1 AND "accountId" = $2 AND "createdAt" >= $3)
+     )::int AS spent`,
+    [account.organizationId, account.accountId, since],
+  );
+  return row?.spent ?? 0;
 }
 
 /**

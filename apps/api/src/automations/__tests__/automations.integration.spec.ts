@@ -21,6 +21,8 @@ import { FireDueSchedulesCommand } from '../commands/fire-due-schedules/fire-due
 import { FireDueSchedulesCommandHandler } from '../commands/fire-due-schedules/fire-due-schedules.command-handler';
 import { FireEventTriggersCommand } from '../commands/fire-event-triggers/fire-event-triggers.command';
 import { FireEventTriggersCommandHandler } from '../commands/fire-event-triggers/fire-event-triggers.command-handler';
+import { UpdateAutomationSettingsCommand } from '../commands/update-automation-settings/update-automation-settings.command';
+import { UpdateAutomationSettingsCommandHandler } from '../commands/update-automation-settings/update-automation-settings.command-handler';
 import { AutomationOrmEntity } from '../database/automation.orm-entity';
 import { AutomationRepository } from '../database/automation.repository';
 import { AutomationRevisionOrmEntity } from '../database/automation-revision.orm-entity';
@@ -344,6 +346,31 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     await run(automation, daysAgo, 'skipped');
     await run(automation, daysAgo, 'expired');
   }
+
+  // What breaks this: a save that writes back the limits it did not name, as it
+  // read them, over one saved meanwhile.
+  it('saves two limits changed at the same moment, and keeps the ones neither named', async () => {
+    const save = new UpdateAutomationSettingsCommandHandler(settings);
+    await settings.upsert(organizationId, { overlap: 'queue' });
+
+    await Promise.all([
+      save.execute(
+        new UpdateAutomationSettingsCommand({
+          scope: scope(),
+          input: { maxRunsPerWorkspaceHour: 7 },
+        }),
+      ),
+      save.execute(
+        new UpdateAutomationSettingsCommand({ scope: scope(), input: { liveRunsPerHost: 2 } }),
+      ),
+    ]);
+
+    expect(await settings.find(organizationId)).toMatchObject({
+      maxRunsPerWorkspaceHour: 7,
+      liveRunsPerHost: 2,
+      overlap: 'queue',
+    });
+  });
 
   describe('the tick', () => {
     it('does not fire past the workspace cap: the batch counts the runs it queued', async () => {

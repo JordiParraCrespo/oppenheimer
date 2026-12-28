@@ -44,12 +44,6 @@ the 300 cap.
 *Accept:* moves alone, in their own pull request, with the same exports, provider
 graph and OpenAPI document. Line count is a reason to look, not a target.
 
-**A-21 · Three risky commands have no spec.** P3. *Measured* by name:
-`sign-out-device-account`, `sign-out-all-device-accounts` and
-`delete-model-provider-credential`. About a third of all use cases are named in no
-spec; most only forward, and need none.
-*Accept:* each of the three has a test that names the behavior it protects.
-
 **A-25 · Nothing holds the clock convention.** P3. *Measured.* The six files that
 worked out a lifetime or an elapsed time by hand are changed (#1512, #1545). The 20
 files that still call `Date.now()` may keep it: they read one instant at the edge
@@ -64,9 +58,8 @@ nowhere in the API: passing `now` as an argument is the way today.
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
 | B-01 | A vendor's own error text reaches the public `detail` of a 4xx | `packages/backend/core/src/upstream/upstream-limiter.ts`, `github/infrastructure/github-http.adapter.ts`, `auth/infrastructure/better-auth.util.ts` | P3, read |
-| B-02 | The daily send limit counts first and records after, so parallel sends can pass it | `whatsapp/commands/send-whatsapp-message`, `telegram/commands/send-telegram-message` | P2, read |
-| B-03 | A name made only of spaces is accepted at sign-up and on the user and admin routes | `packages/shared/src/schemas/{auth,user,admin}.schema.ts` | P3, read |
-| B-04 | Two saves at once of the automation limits, the voice settings or the utility model can lose one: each writes the whole row. The automation limits are the worse case, because a request that names one limit also writes back the others as it read them | `automations/commands/update-automation-settings`, `voice/database/voice-settings.repository.ts`, `bots/database/utility-model-settings.repository.ts` | P2 for the automation limits, P3 for the others; read |
+| B-03 | A name made only of spaces is still taken by Better Auth's own sign-up route when it is called without the console or the app, whose forms refuse it, as the user and admin routes now do | `packages/auth/src/user-fields.ts` | P3, read |
+| B-04 | Two saves at once of the voice settings or the utility model lose one: the form sends every field and the route replaces them all | `voice/database/voice-settings.repository.ts`, `bots/database/utility-model-settings.repository.ts` | P3, read |
 | B-05 | Filing a task into a milestone while it is moved or deleted answers a 500 | `tasks` | P3, reported |
 | B-06 | A bot patching a skill's text can replace a change made to the same text at the same moment | `bots`, `bots-chat` | P3, reported |
 | B-07 | Changing only a task's time, or an event's hours, can undo a move made seconds earlier | `tasks`, `calendar`, the console's forms | P3, reported |
