@@ -146,9 +146,9 @@ NestJS idioms.
 ## Tooling
 
 - `make -C packages/go lint` (golangci-lint, config in the root
-  `.golangci.yml`) and `make -C packages/go test` are what CI runs across
-  the workspace; `make test-race` is local only (the runners have no C
-  compiler). All three must be clean before a push that touches goroutines.
+  `.golangci.yml`) and `make -C packages/go test-race` are what CI runs across
+  the workspace, without the race detector where Go finds no C compiler. Both
+  must be clean before a push that touches goroutines.
 - A doc comment begins with the name of what it sits on.
 - Add a dependency only when the standard library cannot do the job, and pin
   it in `go.mod` with `go mod tidy`.

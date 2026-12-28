@@ -153,9 +153,9 @@ A TCP connection carried over the link (a session's port, the host's
 desktop) is a `link.Tunnel`; a context opens one through its route and the
 table hands it the relay's frames and credit.
 
-`credentials` is still to come (the per-session GitHub token the helper hands
-git — the helper's own half is built, and answers "I have none" until the
-link can mint one).
+The GitHub token that the credential helper hands git is asked of the control
+plane over the link, when git first needs it and one for each session and
+checkout (`daemon/credentials_broker.go`). It is kept in memory alone.
 
 ## The composition root and the daemon
 

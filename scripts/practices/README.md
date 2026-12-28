@@ -1,6 +1,6 @@
 # What holds each rule
 
-A rule of this repository is held by a **check** that fails when it is broken, by a **question** that a fresh reviewer answers about each change it touches, or by its **text** alone. A check is worth most, because nobody has to remember it; the text alone is what agents forget. `scripts/rules-held.mjs` says which of them holds each heading of the rule documents, and `scripts/rules-held.test.mjs` fails when a heading has none, or when nobody said how much of it is held.
+A rule of this repository is held by a **check** that fails when it is broken, by a **question** that a fresh reviewer answers about each change it touches, or by its **text** alone. A check is worth most, because nobody has to remember it; the text alone is what agents forget. `scripts/rules-held.mjs` says which of them holds each heading of the rule documents, and `scripts/rules-held.test.mjs` fails when a heading has none, when nobody said how much of it is held, or when a long text stands under a document's title, where no line can speak of it.
 
 ```bash
 node scripts/rules-held.mjs          # how each document is held

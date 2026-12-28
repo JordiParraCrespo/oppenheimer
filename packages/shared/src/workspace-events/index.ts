@@ -16,7 +16,7 @@
 export const WORKSPACE_EVENT_TYPES = [
   /** A session's row changed: created, a start step landed, opened, failed, stopped, restarted, closed. */
   'session.changed',
-  /** A host's row changed: it came online or went offline, or was paired, renamed or removed. */
+  /** A host was paired, renamed or removed; one that comes online or goes offline sends nothing. */
   'host.changed',
   /** A pairing token was spent; `hostId` is the machine it paired. */
   'pairing.spent',

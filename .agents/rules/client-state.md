@@ -70,8 +70,8 @@ makes the request fail, arrive late or arrive from elsewhere.
   (`usePollWhile`, with a `LIVE_POLL` kind that has `streamCanCover`).
 - **A write refreshes every read that shows what it changed**: the list, the
   count, the detail, in other modules too.
-- **State kept per device in `localStorage` listens to the `storage` event**,
-  so every open tab agrees.
+- **State kept on a device listens to the `storage` event**, so every open tab
+  agrees.
 - **An indicator built from the stream says when the stream is down.** An
   attention dot that reads a cache the stream feeds goes stale silently when
   the stream drops; refetch on reconnect, or mark it unknown.

@@ -329,7 +329,7 @@ export function plan(
     ]);
     // On a full run only: an advisory is published whenever someone finds a
     // hole, whatever a branch changed. The scheduled run on main is the one
-    // meant to find it; a branch that touches no one package runs it too.
+    // meant to find it; a branch that needs a full run has it too.
     if (scope === 'all') {
       add('go', 'known vulnerabilities', 'sh', [
         '-c',
