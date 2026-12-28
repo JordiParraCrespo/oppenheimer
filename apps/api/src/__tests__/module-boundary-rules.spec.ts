@@ -245,9 +245,10 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
   {
     rule: 'use-cases-know-no-route',
     refused: {
-      'src/mail/commands/send-mail/send-mail.command.ts': {
-        type: 'src/mail/commands/send-mail/send-mail.request.dto.ts',
-      },
+      'src/mail/commands/send-mail/send-mail.command.ts': [
+        { type: 'src/mail/commands/send-mail/send-mail.request.dto.ts' },
+        { type: 'express' },
+      ],
       'src/mail/queries/find-mail/find-mail.query-handler.ts': [
         'src/mail/queries/find-mail/find-mail.http.controller.ts',
         'src/auth/guards/api-auth.guard.ts',
@@ -372,6 +373,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     refused: {
       ...inEach(['domain', ...LAYERS], { type: 'src/mail/database/mail.orm-entity.ts' }),
       'src/mail/application/own.resolver.ts': 'src/mail/database/mail.orm-entity.ts',
+      'src/mail/database/mail.repository.port.ts': 'src/mail/database/mail.orm-entity.ts',
       'src/slack/application/__tests__/account.resolver.spec.ts':
         'src/mail/database/mail.orm-entity.ts',
     },

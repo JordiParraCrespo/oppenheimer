@@ -213,11 +213,15 @@ module.exports = {
     {
       name: 'use-cases-know-no-route',
       comment:
-        'A command, a query and their handler are asked by a job, a listener and a bot’s tool as well as by a route, so they name no request DTO, controller, guard, decorator or interceptor, not even with `import type`. A message declares what it carries, with a type of domain/ or of @oppenheimer/shared.',
+        'A command, a query and their handler are asked by a job, a listener and a bot’s tool as well as by a route, so they name no request DTO, controller, guard, decorator or interceptor and nothing of Express, not even with `import type`. A message declares what it carries, with a type of domain/ or of @oppenheimer/shared.',
       severity: 'error',
       from: { path: '\\.(command|query)(-handler)?\\.ts$' },
       to: {
-        path: '\\.(request\\.dto|controller)\\.ts$|^src/[^/]+/(guards|decorators|interceptors)/',
+        path: [
+          '\\.(request\\.dto|controller)\\.ts$',
+          '^src/[^/]+/(guards|decorators|interceptors)/',
+          'node_modules/(@types/)?express/',
+        ],
       },
     },
     {
@@ -292,10 +296,13 @@ module.exports = {
     {
       name: 'orm-entity-stays-in-database',
       comment:
-        'TypeORM persistence models (*.orm-entity.ts) belong to the database layer. Outer layers use the domain entity instead. (The mapper and module wiring are exempt.)',
+        'TypeORM persistence models (*.orm-entity.ts) belong to the database layer. Outer layers use the domain entity instead, and a repository’s port hands out that entity, or a record that it declares itself. (The mapper and module wiring are exempt.)',
       severity: 'error',
       from: {
-        path: '^src/[^/]+/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
+        path: [
+          '^src/[^/]+/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
+          '^src/[^/]+/database/[^/]+\\.port\\.ts$',
+        ],
       },
       to: { path: '\\.orm-entity\\.ts$' },
     },

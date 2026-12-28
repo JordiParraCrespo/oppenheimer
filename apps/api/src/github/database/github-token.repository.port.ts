@@ -1,6 +1,15 @@
 import type { GithubTokenKind } from '@oppenheimer/shared';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
-import type { GithubTokenRepositoryRecord } from './github-token.orm-entity';
+
+/** One repository a token opens, as GitHub listed it when the token was last checked. */
+export interface GithubTokenRepositoryRecord {
+  githubRepoId: number;
+  name: string;
+  fullName: string;
+  defaultBranch: string;
+  private: boolean;
+  archived: boolean;
+}
 
 /** A person's stored GitHub token, its secret still sealed. */
 export interface GithubTokenRecord {
