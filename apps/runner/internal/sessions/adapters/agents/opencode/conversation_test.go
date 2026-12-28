@@ -29,6 +29,8 @@ type server struct {
 	sessions []map[string]any
 	messages map[string][]map[string]any
 	reads    int
+	// refuses is the read of messages that fails, 0 for none.
+	refuses int
 	// asked is the directory the last session list was asked for.
 	asked string
 	// listed is how many times the conversations were listed: one per check.
@@ -60,6 +62,10 @@ func newServer(t *testing.T) *server {
 		oc.mu.Lock()
 		defer oc.mu.Unlock()
 		oc.reads++
+		if oc.reads == oc.refuses {
+			http.Error(w, "busy", http.StatusServiceUnavailable)
+			return
+		}
 		// A conversation OpenCode deleted: it answers for it no more.
 		if strings.HasPrefix(r.PathValue("id"), "ses_gone") {
 			http.NotFound(w, r)

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"sync"
 	"time"
 
@@ -25,6 +26,10 @@ const usageAfterClose = 10 * time.Minute
 // usageRecheckEvery is the soonest a new link has the sessions' totals sent
 // whole again, so a link that keeps dropping does not send them each time.
 const usageRecheckEvery = time.Hour
+
+// measureWait is how long a stop or a close waits for a session's last
+// measure.
+const measureWait = 5 * time.Second
 
 // usageReports is what ReportUsage keeps between passes.
 type usageReports struct {
@@ -167,7 +172,9 @@ func (s *Service) ReportUsage() {
 // measureServed measures a session whose agent serves its conversation
 // (OpenCode) just before its terminal is ended: unlike a file, it cannot be
 // read once the agent is gone, and the next pass reports what was measured.
-func (s *Service) measureServed(session domain.Session) {
+// An agent that does not answer, or a pass waiting on one, holds the end for
+// measureWait at most.
+func (s *Service) measureServed(ctx context.Context, session domain.Session) {
 	if !session.Agent.ServesConversation() || !session.State.Live() {
 		return
 	}
@@ -175,7 +182,16 @@ func (s *Service) measureServed(session domain.Session) {
 	if !ok {
 		return
 	}
-	s.usage.mu.Lock()
-	defer s.usage.mu.Unlock()
-	meter.Usage(session)
+	measured := make(chan struct{})
+	go func() {
+		defer close(measured)
+		s.usage.mu.Lock()
+		defer s.usage.mu.Unlock()
+		meter.Usage(session)
+	}()
+	select {
+	case <-measured:
+	case <-ctx.Done():
+	case <-time.After(measureWait):
+	}
 }

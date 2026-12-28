@@ -201,3 +201,44 @@ func TestAnOpenCodeTurnNobodyHeardIsFoundInTheSessionsOwnWorktree(t *testing.T) 
 	session.Folder = "/home/jordi/shop"
 	wantTokens(t, transcript.New(transcript.Options{}).Usage(session))
 }
+
+// A read cut short goes on, the next time, from where it stopped, and what
+// arrived in between is counted too. Regression: a long conversation on a slow
+// machine read from its end at every pass and never to its start, its
+// subagents never at all.
+func TestAnOpenCodeReadCutShortGoesOnWhereItStopped(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_main", at)
+	for i := range 220 {
+		oc.say("ses_main", replied(fmt.Sprintf("msg_%03d", i), at+int64(i), true))
+	}
+	reader, session := transcript.New(transcript.Options{}), using(t, oc)
+	oc.refuses = 3
+	wantTokens(t, reader.Usage(session), tokensOf("ses_main", 100))
+
+	oc.say("ses_main", replied("msg_new", at+500, true))
+	wantTokens(t, reader.Usage(session), tokensOf("ses_main", 221))
+	oc.mu.Lock()
+	defer oc.mu.Unlock()
+	// Three, one of them refused, then the newest and the three left.
+	if oc.reads != 7 {
+		t.Fatalf("read %d pages, want 7", oc.reads)
+	}
+}
+
+// A reply still being written is waited for however many messages follow it.
+// Regression: one at the edge of a page left at the tokens it had so far.
+func TestAnOpenCodeReplyIsCountedInFullPastAPagesEdge(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_main", at)
+	oc.say("ses_main", replied("msg_open", at+1, false))
+	oc.say("ses_main", userMessage("msg_queued", "and then?"))
+	reader, session := transcript.New(transcript.Options{}), using(t, oc)
+	wantTokens(t, reader.Usage(session))
+
+	oc.say("ses_main", replied("msg_open", at+1, true))
+	for i := range 49 {
+		oc.say("ses_main", replied(fmt.Sprintf("msg_%03d", i), at+10+int64(i), true))
+	}
+	wantTokens(t, reader.Usage(session), tokensOf("ses_main", 50))
+}

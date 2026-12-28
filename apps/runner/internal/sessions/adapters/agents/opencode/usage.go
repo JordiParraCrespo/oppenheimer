@@ -38,12 +38,13 @@ type meter struct {
 // measured is how far one conversation was read.
 type measured struct {
 	counter *parts.Counter
-	settled map[string]bool
-	// whole is whether it was read back to its start, so that a page holding
-	// a settled message has nothing new before it.
-	whole bool
-	// quiet is whether all that was read last is settled, as of updated.
-	quiet   bool
+	// read is every message counted, and whether it was settled.
+	read map[string]bool
+	// open is the newest message still being written, "" for none: OpenCode
+	// writes one reply at a time, so an older one is not going to change.
+	open string
+	// rest is the cursor of the pages a read did not get to, "" for none.
+	rest    string
 	updated int64
 }
 
@@ -89,14 +90,14 @@ func (m *meter) find(ctx context.Context, api api, session domain.Session) {
 func (m *meter) measure(ctx context.Context, api api, conversation parts.Session, since int64, into chat.Tally) {
 	seen := m.conversations[conversation.ID]
 	if seen == nil {
-		seen = &measured{counter: parts.NewCounter(), settled: map[string]bool{}}
+		seen = &measured{counter: parts.NewCounter(), read: map[string]bool{}}
 		m.conversations[conversation.ID] = seen
 	}
-	if !seen.whole || !seen.quiet || seen.updated != conversation.Time.Updated {
-		// A message older than its conversation was copied into it by a fork,
-		// and one older than the session is an earlier session's.
-		from := max(conversation.Time.Created, since)
-		seen.whole = seen.read(ctx, api, conversation.ID, from, into) == nil
+	if seen.open != "" || seen.rest != "" || seen.updated != conversation.Time.Updated {
+		pages := pages{api: api, conversation: conversation.ID, from: max(conversation.Time.Created, since), into: into}
+		if seen.catchUp(ctx, pages) != nil {
+			return
+		}
 		seen.updated = conversation.Time.Updated
 	}
 	children, err := api.Children(ctx, conversation.ID)
@@ -108,28 +109,71 @@ func (m *meter) measure(ctx context.Context, api api, conversation parts.Session
 	}
 }
 
-// read counts the conversation's messages from the newest back to the first
-// page already settled, or to its start.
-func (c *measured) read(ctx context.Context, api api, id string, from int64, into chat.Tally) error {
-	c.quiet = true
-	for before := ""; ; {
-		messages, older, err := api.Page(ctx, id, measurePage, before)
-		if err != nil {
-			return err
-		}
-		known := false
-		for _, message := range messages {
-			known = known || c.settled[message.Info.ID]
-			if message.Info.Time.Created < from {
-				continue
+// pages is what a read of one conversation goes by.
+type pages struct {
+	api          api
+	conversation string
+	// from is when the conversation's own messages begin: one older than the
+	// conversation was copied into it by a fork, and one older than the
+	// session is an earlier session's.
+	from int64
+	into chat.Tally
+}
+
+// catchUp counts what is new since the last read, then the pages that one did
+// not get to, so a conversation too long for one pass is read over a few.
+func (c *measured) catchUp(ctx context.Context, p pages) error {
+	var newest []parts.Message
+	awaited := c.open
+	left, err := c.walk(ctx, p, "", func(page []parts.Message) (last bool) {
+		for _, message := range page {
+			_, known := c.read[message.Info.ID]
+			last = last || known
+			if message.Info.ID == awaited {
+				awaited = ""
 			}
-			settled := c.counter.Count(message, into, id)
-			c.settled[message.Info.ID] = settled
-			c.quiet = c.quiet && settled
 		}
-		if older == "" || (c.whole && known) {
-			return nil
+		if newest == nil {
+			newest = page
 		}
-		before = older
+		return last && awaited == ""
+	})
+	if err != nil && left == "" {
+		return err
+	}
+	c.open = ""
+	for _, message := range newest {
+		if !c.read[message.Info.ID] {
+			c.open = message.Info.ID
+		}
+	}
+	if left != "" {
+		// From here back is also all that an earlier read left.
+		c.rest = left
+	}
+	if err != nil || c.rest == "" {
+		return err
+	}
+	c.rest, err = c.walk(ctx, p, c.rest, func([]parts.Message) bool { return false })
+	return err
+}
+
+// walk counts the conversation's pages from the cursor back, to the one that
+// is the last wanted or to the conversation's start, and answers the cursor
+// of the page it failed to read.
+func (c *measured) walk(ctx context.Context, p pages, cursor string, last func(page []parts.Message) bool) (left string, err error) {
+	for {
+		page, older, err := p.api.Page(ctx, p.conversation, measurePage, cursor)
+		if err != nil {
+			return cursor, err
+		}
+		done := last(page)
+		for _, message := range page {
+			c.read[message.Info.ID] = message.Info.Time.Created < p.from || c.counter.Count(message, p.into, p.conversation)
+		}
+		if done || older == "" {
+			return "", nil
+		}
+		cursor = older
 	}
 }
