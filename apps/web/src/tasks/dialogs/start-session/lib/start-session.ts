@@ -9,7 +9,7 @@ import {
   shortName,
   type TaskEntity,
 } from '@oppenheimer/frontend-consumer';
-import { effortChoiceFor } from '@oppenheimer/frontend-web';
+import { effortChoiceFor, type LiveEdit } from '@oppenheimer/frontend-web';
 import {
   agentTakesPermission,
   type CodingAgentId,
@@ -307,6 +307,17 @@ export function startDefaults(
     branch: null,
     folder: null,
   };
+}
+
+/**
+ * What a launch being filled in keeps when its defaults change (a host sleeps,
+ * a bot renames the task): once anything was edited, every field stays as
+ * shown, since they are one choice (a folder is a host's, a model an agent's)
+ * and what starts must be what was read. Untouched, it follows.
+ */
+export function startHolds({ shown, edited }: LiveEdit<StartSessionValues>) {
+  const names = Object.keys(shown) as (keyof StartSessionValues)[];
+  return names.some(edited) ? names : [];
 }
 
 /**

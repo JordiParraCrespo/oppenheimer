@@ -594,7 +594,7 @@ function SidebarProjectHeader({
         aria-expanded={open}
         onClick={() => onOpenChange?.(!open)}
         className={cn(
-          'flex h-full min-w-0 flex-1 items-center gap-1.5 text-left font-medium text-sidebar-muted outline-none transition-colors duration-fast hover:text-fg group-data-current/project:text-fg focus-visible:text-fg',
+          'flex h-full min-w-0 flex-1 items-center gap-1.5 text-left font-medium text-sidebar-muted transition-colors duration-fast hover:text-fg group-data-current/project:text-fg focus-visible:text-fg rounded-xs focus-visible:-outline-offset-2',
           tone === 'eyebrow'
             ? 'gap-1 text-[11px] tracking-[0.02em] text-fg-subtle uppercase'
             : 'text-[12.5px] tracking-[-0.006em]',
@@ -706,7 +706,8 @@ function SidebarContent({ className, ...props }: React.ComponentProps<'div'>) {
       data-slot="sidebar-content"
       data-sidebar="content"
       className={cn(
-        'no-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden',
+        // The padding is room for the first row's focus outline, which the scroll box would cut.
+        'no-scrollbar -mt-1 flex min-h-0 flex-1 flex-col gap-2 overflow-auto pt-1 group-data-[collapsible=icon]:overflow-hidden',
         className,
       )}
       {...props}
@@ -783,7 +784,7 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  'peer/menu-button group/menu-button flex w-full items-center gap-2.5 overflow-hidden rounded-nav px-2.5 text-left text-operate text-sidebar-foreground outline-hidden transition-[width,height,padding,background-color,color] duration-instant group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-item-hover disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-open:bg-sidebar-item-hover data-active:bg-sidebar-item-active data-active:font-medium [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-sidebar-muted data-active:[&_svg]:text-fg [&>span:last-child]:truncate focus-visible:outline-2 focus-visible:outline-ring',
+  'peer/menu-button group/menu-button flex w-full items-center gap-2.5 overflow-hidden rounded-nav px-2.5 text-left text-operate text-sidebar-foreground transition-[width,height,padding,background-color,color] duration-instant group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-item-hover disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-open:bg-sidebar-item-hover data-active:bg-sidebar-item-active data-active:font-medium [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-sidebar-muted data-active:[&_svg]:text-fg [&>span:last-child]:truncate focus-visible:outline-2 focus-visible:outline-ring',
   {
     variants: {
       variant: {

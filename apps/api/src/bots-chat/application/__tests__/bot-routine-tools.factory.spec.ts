@@ -155,6 +155,23 @@ describe('update_routine', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
+  // What breaks this: "daily at 09:00" is approved as the person's 09:00 when
+  // it is saved in another zone's.
+  it('says whose clock a schedule is on in what it asks', async () => {
+    const asked = async (trigger: Record<string, unknown>) => {
+      const { call, approvals } = setup();
+      await call({ ...create, triggers: [{ source: 'schedule', ...trigger }] });
+      return approvals.request.mock.calls[0][0].summary;
+    };
+    expect(await asked({ frequency: 'daily', hour: 9, minute: 0 })).toContain(
+      'daily at 09:00 (Europe/Madrid)',
+    );
+    expect(
+      await asked({ frequency: 'daily', hour: 9, minute: 0, timezone: 'Asia/Tokyo' }),
+    ).toContain('daily at 09:00 (Asia/Tokyo)');
+    expect(await asked({ frequency: 'cron', cron: '0 9,18 * * *' })).toContain('(Europe/Madrid)');
+  });
+
   it('asks before saving a mail routine, storing the account by its id and naming its address', async () => {
     const { call, execute, approvals } = setup();
     await call({

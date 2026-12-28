@@ -187,6 +187,12 @@ type QuestionReader interface {
 	OpenQuestion(conversation string) (domain.Decision, bool)
 }
 
+// CommandReader is an agent whose transcript says which shell commands it has
+// asked to run and not had a result for: app.Transcripts.OpenCommands.
+type CommandReader interface {
+	OpenCommands(conversation string) []string
+}
+
 // CurrentReader is an agent that moves between conversations and whose
 // files say which one it is in: app.Transcripts.CurrentConversation.
 type CurrentReader interface {

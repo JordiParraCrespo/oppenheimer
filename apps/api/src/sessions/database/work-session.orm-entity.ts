@@ -167,6 +167,13 @@ export class WorkSessionOrmEntity {
   stoppedAt!: Date | null;
 
   /**
+   * Since when a stop is owed to the host: one the API recorded and the host
+   * has not been seen to carry out. A hello and a heartbeat send it again.
+   */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  stopOwedSince!: Date | null;
+
+  /**
    * Where the agent is launched: inside that checkout, with the others as
    * siblings. Null starts it in the session directory with every checkout a peer.
    * A boolean on the checkout row could only express the first.

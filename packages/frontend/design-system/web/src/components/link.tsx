@@ -31,7 +31,7 @@ function Link({
     props: mergeProps<'a'>(
       {
         className: cn(
-          'rounded-xs underline-offset-2 outline-none transition-colors duration-fast hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
+          'rounded-xs underline-offset-2 transition-colors duration-fast hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
           muted ? 'text-fg-muted hover:text-fg' : 'text-link',
           className,
         ),

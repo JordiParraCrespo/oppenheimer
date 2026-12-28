@@ -259,7 +259,7 @@ export function FolderBrowser({
                   type="button"
                   aria-current={index === view.crumbs.length - 1 ? 'location' : undefined}
                   onClick={() => open(folderInput(crumb.dir))}
-                  className="rounded-sm px-1 py-0.5 text-fg-muted outline-none hover:bg-hover-surface focus-visible:bg-hover-surface aria-[current=location]:text-fg"
+                  className="rounded-sm px-1 py-0.5 text-fg-muted hover:bg-hover-surface focus-visible:bg-hover-surface aria-[current=location]:text-fg"
                 >
                   {crumb.name}
                 </button>
