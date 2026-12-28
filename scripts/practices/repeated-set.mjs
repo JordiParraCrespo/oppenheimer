@@ -9,16 +9,10 @@
  * part of a catalog is a choice, not a copy, and so is an array in another order.
  */
 import ts from 'typescript';
-import {
-  keyOf,
-  listsInCheck,
-  originalOf,
-  readCatalogs,
-  wholeInside,
-  withoutComments,
-} from './support/catalogs.mjs';
+import { keyOf, listsInCheck, originalOf, readCatalogs, wholeInside } from './support/catalogs.mjs';
 import { canShare, filesOf, homeOf, packageOf } from './support/constants.mjs';
 import { isProduction } from './support/paths.mjs';
+import { withoutComments } from './support/text.mjs';
 import { isNullish } from './support/types.mjs';
 
 /** Types that take a union to pick from another type, where the compiler holds each member. */

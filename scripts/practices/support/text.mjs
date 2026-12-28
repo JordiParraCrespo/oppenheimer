@@ -9,6 +9,10 @@ export function shortened(text, longest) {
 /** A line without what a formatter decides: its spaces, quotes, commas and semicolons. */
 export const bareOf = (line) => line.replace(/[\s'"`,;]/g, '');
 
+const COMMENT = /\/\/.*|\/\*[\s\S]*?\*\//g;
+/** Code without what is said about it. */
+export const withoutComments = (text) => text.replace(COMMENT, '');
+
 /** `1 file` and `2 files`. */
 export const counted = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 

@@ -19,6 +19,9 @@ import {
 
 /** `TOKENS_MAX`, `MAX_TOKENS`, `WATCHES_PER_BOT`, and the same handed in: `limits.maxRuns`, `max`, `cap`. */
 const CAP = /(^|_)(MAX|LIMIT|CAP|PER)(_|$)|^(max|cap)([A-Z]|$)|(^l|L)imit$/;
+/** A write by one of these names adds no row, so nothing has to find room. */
+const ADDS_NONE =
+  /^(archive|cancel|clear|close|delete|expire|finish|mark|pause|prune|purge|remove|resume|retire|revoke|touch|update)/;
 const READS = /^(find|count|exists|list|get|read|is|has)/;
 const INSERTS = /INSERT\s+INTO|\.(insert|save)\(/;
 /** `notes.count(…)`, `findAndCount(…)` and the `count(*)` of SQL, not `accountOf(…)`. */
@@ -81,14 +84,20 @@ function portCounted(node, names) {
   return (counted ?? found)?.[1];
 }
 
-/** Whether that port is asked to write here, and no write of its is handed the cap. */
-function writesWithout(cap, port, source) {
+/** Whether that port is asked to add a row here, and no write of its is handed the cap. */
+function addsWithout(cap, port, source) {
+  const isAdded = (name) => !READS.test(name) && !ADDS_NONE.test(name);
   const writes = methodCallsIn(source).filter(
-    (call) =>
-      call.expression.expression.getText() === `this.${port}` && !READS.test(calledName(call)),
+    (call) => call.expression.expression.getText() === `this.${port}` && isAdded(calledName(call)),
   );
   return writes.length > 0 && !writes.some((call) => call.getText().includes(cap));
 }
+
+/** `this.flags.serialized(async (manager) => …)`: the port holds its lock while the work runs that it is handed. */
+const isSerialized = (node) =>
+  Boolean(
+    ts.findAncestor(node, (at) => ts.isCallExpression(at) && calledName(at) === 'serialized'),
+  );
 
 /** Outside a repository: a refusal at the cap, by a count that the same port's write does not take again. */
 function countsBeforeTheWrite({ source, facts }) {
@@ -100,7 +109,7 @@ function countsBeforeTheWrite({ source, facts }) {
   // By node: one count is one hit, however many refusals read it.
   return [...new Map(asked)].filter(([node, cap]) => {
     const port = portCounted(node, names);
-    return port && writesWithout(cap, port, source);
+    return port && !isSerialized(node) && addsWithout(cap, port, source);
   });
 }
 
@@ -122,6 +131,10 @@ function isOfTriesOrBatch(node, names) {
   return !isCounted && said.flatMap(wordsNamed).some((word) => TRIES_OR_BATCH.has(word));
 }
 
+/** `grantWithin(manager, grant, maxGrants)`: the write that is handed the cap, whose own method is read for its lock. */
+const isHandedOn = (node) =>
+  asksFunction(node) && node.arguments.some((given) => given.getText() === 'manager');
+
 /** In a repository: a cap that a method which inserts holds something to, and takes no lock. */
 function countsWithoutLock({ source, facts }) {
   const names = namesIn(source);
@@ -130,7 +143,9 @@ function countsWithoutLock({ source, facts }) {
     .flatMap((method) => nodesUnder(method, ts.isIfStatement))
     .flatMap(({ expression }) => spelledOut(expression, names))
     .flatMap((said) => capsAsked(said, facts));
-  return [...new Map(asked)].filter(([node]) => !isOfTriesOrBatch(node, names));
+  return [...new Map(asked)].filter(
+    ([node]) => !isHandedOn(node) && !isOfTriesOrBatch(node, names),
+  );
 }
 
 export default {

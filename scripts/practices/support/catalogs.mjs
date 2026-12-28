@@ -3,12 +3,10 @@
  * them a list typed by hand is a copy of.
  */
 import { canImport, constantsOf, homeOf, namesAround, wordsIn } from './constants.mjs';
+import { withoutComments } from './text.mjs';
 
 /** Four equal values in the same order are never two sets that happen to look alike. */
 const LONG = 4;
-
-const COMMENT = /\/\/.*|\/\*[\s\S]*?\*\//g;
-export const withoutComments = (text) => text.replace(COMMENT, '');
 
 const CATALOG = /^\[([^\]]*)\] as const/;
 

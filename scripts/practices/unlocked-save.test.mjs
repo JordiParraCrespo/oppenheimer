@@ -56,6 +56,11 @@ test('a row locked, changed and saved in one method', () => {
     'await this.lockNote(manager, id);',
   ];
   for (const read of reads) assert.deepEqual(linesOf(inTransaction(read)), [], read);
+  const byHelper = inTransaction('const note = await this.rowFor(manager, id);');
+  const helper = 'async rowFor(manager, id) { return manager.findOne(Note, { lock: { mode } }); }';
+  assert.deepEqual(linesOf(byHelper, helper), []);
+  assert.deepEqual(linesOf(byHelper), [6]);
+  assert.deepEqual(linesOf(inTransaction('// under the lock: nobody else saves it')), [6]);
   assert.deepEqual(linesOf(inTransaction('const note = await repository.findOneBy({ id });')), [6]);
 });
 

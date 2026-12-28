@@ -4,6 +4,7 @@
  * read in place, so a statement written in two steps says the same as in one.
  */
 import ts from 'typescript';
+import { withoutComments } from './text.mjs';
 
 const ADDS = /^(push|where|andWhere)$/;
 const CLASS_NAME = /^[A-Z]\w*[a-z]\w*$/;
@@ -26,9 +27,21 @@ const isDeclaration = (node) =>
 
 /** `lock: { mode }`, `setLock(…)`, `pg_advisory_xact_lock(…)`, `this.lockBot(…)`, `FOR NO KEY UPDATE`. */
 const LOCKS = /\b(lock|lock[A-Z]\w*|setLock|pg_advisory_xact_lock)[:(]|\bFOR (NO KEY )?UPDATE\b/;
+const locks = (node) => LOCKS.test(withoutComments(node.getText()));
+/** `this.rowsOf(…)` and `rowsOf(…)`, which a file may declare itself, not `manager.rowsOf(…)`. */
+const asksOwnFile = (node) =>
+  ts.isCallExpression(node) &&
+  (ts.isIdentifier(node.expression) ||
+    node.expression.expression?.kind === ts.SyntaxKind.ThisKeyword);
 
-/** Whether a method locks a row, or an owner, while it runs. */
-export const takesLock = (method) => LOCKS.test(method.getText());
+/** Whether a method locks a row, or an owner, while it runs: itself, or in a helper of its file that it calls. */
+export function takesLock(method) {
+  if (locks(method)) return true;
+  const asked = new Set(nodesUnder(method, asksOwnFile).map(calledName));
+  return nodesUnder(method.getSourceFile(), isFunction).some(
+    (helper) => asked.has(helper.name?.getText()) && locks(helper),
+  );
+}
 
 /** The tables whose rows SQL adds, changes or takes out; undefined for a name it works out. */
 export const tablesWritten = (sql) =>

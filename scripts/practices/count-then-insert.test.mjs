@@ -97,6 +97,30 @@ test('a refusal before a step that writes no such row is no race', () => {
   assert.deepEqual(linesOf(statements), []);
 });
 
+test('a cap on how many rows one action takes is no room for a new one', () => {
+  const read = 'const open = await this.notes.findOpen(scope);';
+  const refusal = 'if (open.length > ACT_AT_ONCE_MAX) throw new TooManyNotesError();';
+  const acts =
+    'archive cancel clear close delete expire finish mark pause prune purge remove resume retire revoke touch update';
+  for (const act of acts.split(' ')) {
+    const write = `await this.notes.${act}All(scope, open);`;
+    assert.deepEqual(linesOf([read, refusal, write]), [], act);
+  }
+  const copies = 'await this.notes.addCopies(scope, open);';
+  assert.deepEqual(linesOf([read, refusal, copies]), [2]);
+});
+
+test('a handler counts under the lock that a port holds while it runs the work', () => {
+  const inPort = (method) => [
+    `return this.books.${method}(async (manager) => {`,
+    'if ((await this.notes.countOwn(manager)) >= NOTES_MAX) throw new NotesFullError();',
+    'await this.notes.insert(note, manager);',
+    '});',
+  ];
+  assert.deepEqual(linesOf(inPort('serialized')), []);
+  assert.deepEqual(linesOf(inPort('transaction')), [2], 'a transaction alone locks nothing');
+});
+
 test('the size of a batch, of a text or of what the request holds is no count of rows', () => {
   const statements = [
     'const due = await this.notes.findDue(BATCH_MAX);',
@@ -127,6 +151,31 @@ test('the repository counts under a lock', () => {
   assert.deepEqual(inRepository([count.replace('>=', '==='), INSERT]), [1]);
   for (const without of ['max === undefined', 'limit !== null'])
     assert.deepEqual(inRepository([`if (${without}) return 'no cap';`, INSERT]), [], without);
+});
+
+test('a lock in a helper of the file is one, and a sentence about a lock is none', () => {
+  const NOTES = 'apps/api/src/notes/database/note.repository.ts';
+  const hitsOf = (rows, helper) => {
+    const count = `const held = await ${rows}; if (held.length >= max) return 'full'; ${INSERT}`;
+    const text = `class Notes { async add(manager, note, max) { ${count} } } ${helper}`;
+    return hitsIn(practice, { [NOTES]: text }).length;
+  };
+  const locked = 'return manager.find(Note, { lock: { mode } });';
+  const inClass = `class Locked { async rowsOf(manager) { ${locked} } }`;
+  const inFile = `async function rowsOf(manager) { ${locked} }`;
+  assert.equal(hitsOf('this.rowsOf(manager)', inClass), 0);
+  assert.equal(hitsOf('rowsOf(manager)', inFile), 0);
+  assert.equal(hitsOf('rowsOf(manager)', ''), 1, 'nobody says that it locks');
+  assert.equal(hitsOf('rowsOf(manager)', inFile.replace(locked, '')), 1, 'it locks nothing');
+  assert.equal(hitsOf('manager.rowsOf(note)', inFile), 1, 'the method of something else');
+  assert.equal(hitsOf('manager.find(Note)', inFile), 1, 'a helper that is not asked');
+  assert.equal(hitsOf('manager.find(Note) /* under one lock: no other adds */', ''), 1);
+});
+
+test('a write that is handed the cap in the same transaction is read where it is written', () => {
+  const handed = `if (!(await grantWithin(manager, note, maxNotes))) return 'full';`;
+  assert.deepEqual(inRepository([handed, INSERT]), []);
+  assert.deepEqual(inRepository([handed.replace('manager, ', ''), INSERT]), [1]);
 });
 
 test('with no lock, wherever the count comes from', () => {
