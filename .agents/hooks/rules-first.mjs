@@ -696,7 +696,13 @@ function printFor(paths) {
   const documents = paths.flatMap((path) => {
     const file = resolve(path);
     const root = checkoutOf(dirname(file));
-    const own = root === null ? [] : documentsFor(relative(root, file));
+    if (root === null) {
+      // From the folder above a checkout every path of the repository ends up here.
+      console.error(`${path}: ${file} is in no checkout. Ask again from the root of yours.`);
+      process.exitCode = 2;
+      return [];
+    }
+    const own = documentsFor(relative(root, file));
     const there = own.map((document) => join(root, document)).filter(existsSync);
     if (there.length === 0)
       console.error(

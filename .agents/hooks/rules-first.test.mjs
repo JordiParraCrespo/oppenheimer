@@ -779,7 +779,7 @@ describe('the hook', () => {
 
   it('says of a path that it has no document for it, a folder among them', () => {
     rmSync(join(work, GO));
-    const without = ['README.md', 'apps/api/src', '../outside/a.ts', GO_SPEC];
+    const without = ['README.md', 'apps/api/src', GO_SPEC];
     const paths = ['--for', HANDLER, ...without];
     const { status, stdout, stderr } = spawnSync(process.execPath, [HOOK, ...paths], {
       cwd: work,
@@ -789,6 +789,19 @@ describe('the hook', () => {
     assert.deepEqual([status, stdout.trim().split('\n')], [0, [GUIDE, SLICES, READABLE]]);
     const named = stderr.trim().split('\n').map((line) => line.split(':')[0]);
     assert.deepEqual(named, without);
+  });
+
+  it('says of a path in no checkout that it is in none, not that it has no document', () => {
+    const above = dirname(work);
+    const paths = ['--for', HANDLER, join(work, HANDLER)];
+    const { status, stdout, stderr } = spawnSync(process.execPath, [HOOK, ...paths], {
+      cwd: above,
+      encoding: 'utf8',
+    });
+    assert.equal(status, 2);
+    assert.match(stderr, new RegExp(`^${HANDLER}: ${join(above, HANDLER)} is in no checkout\\.`));
+    assert.equal(stderr.trim().split('\n').length, 1);
+    assert.equal(stdout.trim().split('\n').length, 3, 'the other path has its documents');
   });
 
   it('refuses a file that is named without `--for`, and does not wait for a payload', () => {

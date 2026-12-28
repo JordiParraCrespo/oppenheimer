@@ -95,11 +95,12 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
 - **Hooks run only in a session that was started at the root of this checkout.**
   A thread of a cloud project starts in the folder above it, and some tools have
   no hooks. There nothing refuses an edit, a command or a push, and nothing
-  reminds you. Do by hand what the hooks do: `pnpm install --frozen-lockfile`
-  first, `rules-first.mjs --for` before you write, `scripts/stack/cloud-warmup.sh`
-  to start the stack in a cloud session, and the four steps of "Before you call
-  it done" at the end. `pnpm ci:local` fails there too, in its first job
-  (`push-ready`), for a branch that a push guard would refuse.
+  reminds you. Do by hand what the hooks do, in the root of the checkout:
+  `pnpm install --frozen-lockfile` first, `rules-first.mjs --for` before you
+  write, `scripts/stack/cloud-warmup.sh` to start the stack in a cloud session,
+  and the four steps of "Before you call it done" at the end. `pnpm ci:local`
+  fails there too, in its first job (`push-ready`), for a branch that a push
+  guard would refuse.
 - **A rule is held by the strongest thing that can hold it**: a check that
   fails, a question a fresh reviewer answers, or, where neither works, its text
   alone (`scripts/practices/README.md`). Whoever writes a rule says what holds it
