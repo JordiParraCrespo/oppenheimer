@@ -5,6 +5,7 @@ import { type BotToolCallContext, describeToolFailure } from '../tools/bot-tool.
 import {
   BODY_MAX,
   COMMENT_MAX,
+  latestOf,
   TITLE_MAX,
   UNTRUSTED_NOTE,
   untrusted,
@@ -87,22 +88,11 @@ export function describeIssueComments(
       }),
     ];
   }
-  const { items, stoppedShort } = comments.value;
-  if (items.length === 0) return ['Comments: none yet.'];
-  const latest = items.slice(-ISSUE_COMMENTS_SHOWN);
+  if (comments.value.items.length === 0) return ['Comments: none yet.'];
+  const { latest, notes } = latestOf(comments.value, ISSUE_COMMENTS_SHOWN, 'issueComments');
   const entries = latest.map(
     (comment) =>
       `[${formatToolTime(comment.createdAt, context.timeZone)}] ${comment.login}: ${cut(comment.body, COMMENT_MAX)}`,
   );
-  const more = stoppedShort
-    ? [promptText('github/tools.issue-comments-cut-short', { read: String(items.length) })]
-    : items.length > latest.length
-      ? [
-          promptText('github/tools.issue-comments-latest-shown', {
-            latestCount: String(latest.length),
-            valueCount: String(items.length),
-          }),
-        ]
-      : [];
-  return [`Comments (${UNTRUSTED_NOTE}):\n${untrusted(entries.join('\n'))}`, ...more];
+  return [`Comments (${UNTRUSTED_NOTE}):\n${untrusted(entries.join('\n'))}`, ...notes];
 }
