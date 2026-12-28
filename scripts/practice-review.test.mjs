@@ -578,7 +578,7 @@ describe('the repository’s questions', () => {
       ['apps/runner/internal/link/link_test.go', '\tt.Skip("not now")'],
       ['apps/runner/internal/link/link_test.go', '\tt.Skipf("not now: %v", err)'],
       ['apps/runner/internal/link/link_test.go', '\tt.SkipNow()'],
-      ['apps/runner/internal/cli/paths.go', '\t// #nosec G304 -- a path of our own'],
+      ['apps/runner/internal/layout/paths.go', '\t// #nosec G304 -- a path of our own'],
       ['apps/api/src/users/profile.http.controller.ts', "  @NoPolicy('their own profile')"],
       ['apps/api/src/hosts/__tests__/host.spec.ts', "it.skip('pairs a host', () => {"],
       ['apps/api/src/hosts/__tests__/host.spec.ts', "it.skipIf(true)('pairs a host', () => {"],

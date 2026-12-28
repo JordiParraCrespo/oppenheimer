@@ -209,7 +209,7 @@ function hitClock(node, file) {
 
 export default {
   rule: '.agents/rules/nestjs-architecture.md#Mapper',
-  fix: 'Decide it in `domain/` (an entity method or a `*.policy.ts`, as `hostStatusOf` in `hosts/domain/host-status.policy.ts`) and have the mapper copy the answer. What it has to know, `now` and other rows included, is an argument.',
+  fix: 'Decide it in `domain/` (an entity method or a `*.policy.ts`, as `hostStatusOf` in `hosts/domain/presence/host-status.policy.ts`) and have the mapper copy the answer. What it has to know, `now` and other rows included, is an argument.',
   reads: (path) => isApi(path) && isProduction(path) && path.endsWith('.mapper.ts'),
   file: hitChoices,
   on: {

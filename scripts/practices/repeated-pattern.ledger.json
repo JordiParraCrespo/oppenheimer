@@ -18,7 +18,7 @@
   "apps/api/src/organizations/domain/value-objects/organization-slug.value-object.ts": 1,
   "apps/api/src/projects/domain/project-slug.policy.ts": 1,
   "apps/api/src/relay/infrastructure/client-address.util.ts": 1,
-  "apps/api/src/sessions/domain/session-name.policy.ts": 4,
+  "apps/api/src/sessions/domain/naming/session-name.policy.ts": 4,
   "apps/api/src/sessions/domain/session-prompt-text.policy.ts": 1,
   "apps/api/src/users/domain/value-objects/email.value-object.ts": 1,
   "apps/cli/src/commands/automations.ts": 1,

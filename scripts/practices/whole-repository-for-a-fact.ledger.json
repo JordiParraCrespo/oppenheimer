@@ -10,7 +10,7 @@
   "apps/api/src/bots-chat/commands/send-bot-peer-message/send-bot-peer-message.command-handler.ts": 1,
   "apps/api/src/bots-chat/commands/wake-on-job-end/wake-on-job-end.command-handler.ts": 1,
   "apps/api/src/bots-chat/queries/find-workspace-bot-approvals/find-workspace-bot-approvals.query-handler.ts": 1,
-  "apps/api/src/hosts/application/host-remote-control.resolver.ts": 1,
+  "apps/api/src/hosts/application/settings/host-remote-control.resolver.ts": 1,
   "apps/api/src/organizations/application/membership-access.policy.ts": 1,
   "apps/api/src/organizations/commands/provision-personal-workspace/provision-personal-workspace.command-handler.ts": 1,
   "apps/api/src/workspace-events/application/event-handlers/automation-run-changes.domain-event-handler.ts": 1

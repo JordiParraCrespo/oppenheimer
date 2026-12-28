@@ -70,7 +70,7 @@ through a `Symbol` token.
 2. It is what a route does → a slice.
    Example: [`archive-project/`](./src/projects/commands/archive-project/).
 3. It needs a port but no route reaches it → `application/`.
-   Example: [`require-active-project.policy.ts`](./src/sessions/application/require-active-project.policy.ts).
+   Example: [`require-active-project.policy.ts`](./src/sessions/application/launch/require-active-project.policy.ts).
 4. It leaves the process → a port and an adapter or gateway in
    `infrastructure/`.
    Example: [`gmail.gateway.ts`](./src/mail/infrastructure/gmail.gateway.ts).

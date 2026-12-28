@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import practice from './plain-error.mjs';
 import { linesIn } from './support/harness.mjs';
 
-const API = 'apps/api/src/voice/application/speech-provider.registry.ts';
+const API = 'apps/api/src/voice/application/transcription/speech-provider.registry.ts';
 const at = (text, path = API) => linesIn({ ...practice, id: 'plain-error' }, path, text);
 
 test('a plain error thrown, rejected with, or thrown by its name is a hit', () => {

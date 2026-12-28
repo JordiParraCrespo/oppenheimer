@@ -296,7 +296,7 @@ Request logging comes from `LoggingModule` in `@oppenheimer/backend-core`
 - **An event worth searching for has a typed builder** in
   `application/<subject>-log.factory.ts`, with a literal `message` and a
   parameter for each field that may be logged. Copy
-  `automations/application/automation-run-log.factory.ts`. Which events those
+  `automations/application/runs/automation-run-log.factory.ts`. Which events those
   are: `apps/api/CONTRIBUTING.md`, section 9.
 
 - **Errors pass the stack as the second argument, through `loggedStack`.**

@@ -51,7 +51,7 @@ these it is:
 
 A policy in `domain/` decides from what it is handed. One in `application/` is the
 one way several handlers take a step, and may be handed a port: copy
-`sessions/application/require-active-project.policy.ts`.
+`sessions/application/launch/require-active-project.policy.ts`.
 
 The same applies to `entities/`, `utils/`, `helpers/`, `common/`, `types/`,
 `interfaces/`, `constants/` and `models/`. `pnpm check:api-structure` names

@@ -96,7 +96,7 @@ test('the API client check selects the client it reads, not everything', () => {
 });
 
 const TYPED_PROMPTS =
-  'apps/runner/internal/sessions/adapters/transcript/testdata/typed-prompts.json';
+  'apps/runner/internal/sessions/adapters/agents/claude/testdata/typed-prompts.json';
 
 test('a file that tests outside its package read selects the packages of those tests', () => {
   // Otherwise the branch that breaks such a test is green, and `main` is the first to fail.
