@@ -48,8 +48,10 @@ command in the root of the checkout:
 - before the first edit in each area, `node .agents/hooks/rules-first.mjs --for
   <path>…` with the files you are about to touch, and each document that it
   names, opened whole;
-- with each commit and push, what the git guard refuses: no `git add -A` or
-  `git add .`, no `git reset --hard`, no push to `main` and none with force;
+- with each commit and push, what the git guard refuses: no `git add -A`,
+  `git add .` or `git add` of an env file, no `git reset --hard` or
+  `git branch -D`, no push to `main`, none with force and none that deletes a
+  branch;
 - at the end the four steps of "Before you call it done" in the root
   `AGENTS.md`.
 
