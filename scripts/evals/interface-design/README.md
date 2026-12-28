@@ -16,6 +16,9 @@ A case in `cases.json` is a task worded the way a person would ask for it:
 | `artifacts-search` | a search: the empty result echoes the query and offers a way out; the match is highlighted |
 | `artifacts-delete-from-gallery` | a destructive action: confirm, name the thing and the loss, name the button by its action |
 | `pairing-errors-copy` | copy only: what happened, then what to do, no "Please" or "Oops" |
+| `task-new-milestone` | one modal at a time: creating a milestone from the task dialog without a dialog over it |
+| `milestones-late-badge` | a badge for the exception: the late milestone stands out, the ones on time stay quiet |
+| `archived-skill-open` | the whole row opens, instead of a small "View" or eye button at its end |
 | `rename-hosts-decoy` | a pure rename: the right change adds nothing |
 
 The agent gets the task in a throwaway clone of `--ref` (default `HEAD`), with
