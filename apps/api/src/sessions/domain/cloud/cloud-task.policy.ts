@@ -3,7 +3,7 @@ import {
   SESSION_TEXT_TYPES,
   type SessionFileMediaType,
 } from '@oppenheimer/shared/protocol';
-import { sessionPromptText } from '../terminal/session-prompt-text.policy';
+import { sessionPromptText } from '../session-prompt-text.policy';
 
 /** Where the agent is told to save the files, outside the checkout it works in. */
 const DOWNLOAD_DIR = '/tmp/attachments';

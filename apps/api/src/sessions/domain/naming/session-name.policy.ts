@@ -1,5 +1,5 @@
 import type { SessionTranscriptEntry } from '@oppenheimer/shared';
-import { sessionPromptText } from '../terminal/session-prompt-text.policy';
+import { sessionPromptText } from '../session-prompt-text.policy';
 
 /**
  * What a session is called once its first prompt exists: a model's title, cleaned

@@ -52,9 +52,11 @@ import { arg, pool, type Transport, transport, writeReport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..');
-const POLICY = 'apps/api/src/sessions/domain/naming/session-name.policy.ts';
-const PROMPTS = 'apps/api/src/sessions/domain/prompts/prompts.gen.ts';
-const PROMPT_TEXT = 'apps/api/src/sessions/domain/terminal/session-prompt-text.policy.ts';
+const DOMAIN = 'apps/api/src/sessions/domain';
+/** Where the policy is, and where it was before `domain/` had folders. */
+const POLICY_PATHS = ['naming/session-name.policy.ts', 'session-name.policy.ts'];
+const PROMPTS = 'prompts/prompts.gen.ts';
+const PROMPT_TEXT = 'session-prompt-text.policy.ts';
 const LANGUAGES: Record<string, string> = {
   en: 'English',
   es: 'Spanish',
@@ -109,27 +111,21 @@ const FILLER =
   /\b(fix(es|ing)?|add(s|ing)?|help|review(ing)?|investigat\w*|issue|task|bug ?fix|arregl\w*|corregi\w*|revis\w*|investig\w*|afegi\w*|ajout\w*|corrig\w*|revue)\b/iu;
 const TICKET = /\b(?:PR|MR)\s*#?\d+|#\d+/i;
 
-/** The policy as it is at a git ref, loaded from that commit's two files. */
+/** The policy as it is at a git ref, its files laid out as that commit has them. */
 async function policyAt(ref: string): Promise<Policy> {
-  const sha = execFileSync('git', ['rev-parse', '--short', ref], { cwd: ROOT }).toString().trim();
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: ROOT, stdio: 'pipe' }).toString();
+  const sha = git('rev-parse', '--short', ref).trim();
   const dir = join(HERE, '.against', sha);
-  mkdirSync(join(dir, 'prompts'), { recursive: true });
-  for (const [path, to] of [
-    [POLICY, 'session-name.policy.ts'],
-    [PROMPTS, 'prompts/prompts.gen.ts'],
-    [PROMPT_TEXT, 'session-prompt-text.policy.ts'],
-  ] as const) {
-    try {
-      writeFileSync(
-        join(dir, to),
-        execFileSync('git', ['show', `${sha}:${path}`], { cwd: ROOT, stdio: 'pipe' }),
-      );
-    } catch (error) {
-      // The prompt reader came later than the policy; a ref before it has none.
-      if (path !== PROMPT_TEXT) throw error;
-    }
+  const has = (path: string) => git('ls-tree', '--name-only', sha, `${DOMAIN}/${path}`) !== '';
+  const policy = POLICY_PATHS.find(has);
+  if (!policy) throw new Error(`${ref} has no ${POLICY_PATHS[0]}`);
+  // The prompt reader came later than the policy; a ref before it has none.
+  for (const path of [policy, PROMPTS, ...(has(PROMPT_TEXT) ? [PROMPT_TEXT] : [])]) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), git('show', `${sha}:${DOMAIN}/${path}`));
   }
-  const loaded = (await import(join(dir, 'session-name.policy.ts'))) as Omit<Policy, 'label'>;
+  const loaded = (await import(join(dir, policy))) as Omit<Policy, 'label'>;
   if (typeof loaded.conversationTitleRequest !== 'function') {
     throw new Error(`${ref} has no conversation rename to compare against`);
   }

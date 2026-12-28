@@ -3,7 +3,7 @@ import {
   githubRepositoryName,
   pullEventPhrase,
 } from '../../../github/domain/github-pull-event.policy';
-import { sessionPromptText } from '../terminal/session-prompt-text.policy';
+import { sessionPromptText } from '../session-prompt-text.policy';
 
 /**
  * What a GitHub event on a pull request a session watches says to its agent:

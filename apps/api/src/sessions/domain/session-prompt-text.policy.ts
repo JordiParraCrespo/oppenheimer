@@ -1,4 +1,4 @@
-import { PROMPT_TEXT, type PromptId, type PromptSlots } from '../prompts/prompts.gen';
+import { PROMPT_TEXT, type PromptId, type PromptSlots } from './prompts/prompts.gen';
 
 /** A prompt whose words have slots the code fills. */
 type FilledPromptId = keyof PromptSlots;
