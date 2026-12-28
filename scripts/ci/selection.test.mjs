@@ -1,7 +1,7 @@
 // What a changed file outside every package does to a CI run. The regression
 // each case guards: a budget bump or a check's own edit forcing a full run
 // again, or a CI script edit that stops forcing one. One case reads the packages'
-// `turbo.json`, which a branch can change with nothing of the pipeline, so
+// `turbo.json`, which a branch can change without touching the pipeline, so
 // `pnpm check:practices` runs this file on every branch.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -188,7 +188,7 @@ test('a task whose result Turborepo saves has in its inputs what it reads outsid
     const named = [...globalDependencies, ...outside.map((each) => each.slice(FROM_ROOT.length))];
     const those = `the inputs of ${folder}#${task}`;
     assert.ok(isIn(named, file), `${those} do not name ${file}`);
-    // The inputs that a task names replace the package's own files.
+    // The inputs that a task names replace its package's own files.
     assert.ok(inputs.includes(OWN_FILES), `${those} leave out its own files`);
   }
 });

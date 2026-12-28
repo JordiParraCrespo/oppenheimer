@@ -395,7 +395,7 @@ test('an edit of a check, or of a script that it imports, runs that check', () =
     const { id } = ofAFullRun;
     const words = commandOf(ofAFullRun).split(' ');
     const checks = words.filter((word) => word.startsWith('scripts/check-'));
-    // A file of a package selects that package, which its path alone does not say.
+    // What a package's file selects is Turborepo's to say, and `planFor` does not ask it.
     const read = [...withImports(checks)].filter((file) => file.startsWith('scripts/'));
     for (const file of read)
       assert.ok(step(planFor(file), id), `an edit of ${file} does not run ${id}`);
