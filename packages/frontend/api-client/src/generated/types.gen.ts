@@ -1285,11 +1285,11 @@ export type HostFindingResponseDto = {
      */
     says: string;
     /**
-     * What to do about it; null when the check is `ok`, or nothing can be done.
+     * What to do about it, or that there is nothing to do; null when the check is `ok`.
      */
     fix: string | null;
     /**
-     * When it began or happened; null where the runner does not know.
+     * When it began or happened; null when the runner gives no time.
      */
     since: string | null;
 };
