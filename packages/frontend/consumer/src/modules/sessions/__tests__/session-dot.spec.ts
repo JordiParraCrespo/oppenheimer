@@ -28,7 +28,7 @@ describe('sessionDotOf', () => {
     );
     expect(
       sessionDotOf(
-        sessionEntity({ state: 'idle', closeRefusal: { code: 'GIT_003', detail: null } }),
+        sessionEntity({ state: 'waiting-on-you', closeRefusal: { code: 'GIT_003', detail: null } }),
       ),
     ).toBe('failed');
   });
