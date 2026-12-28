@@ -5,6 +5,7 @@ export { useSearchPage } from './hooks/use-search-page';
 export { useStoredBoolean } from './hooks/use-stored-boolean';
 export { useStoredFold } from './hooks/use-stored-fold';
 export { useStoredList } from './hooks/use-stored-list';
+export { setStoredMark, useAllStoredMarks, useStoredMark } from './hooks/use-stored-mark';
 export { useStoredText } from './hooks/use-stored-text';
 export {
   projectIdsOfSlugs,

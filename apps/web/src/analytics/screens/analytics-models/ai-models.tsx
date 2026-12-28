@@ -19,6 +19,7 @@ import {
   modelSeriesOf,
   niceTicks,
   peakOf,
+  shareOf,
   useLocale,
   weeklyPoints,
 } from '@oppenheimer/frontend-web';
@@ -28,7 +29,6 @@ import { AiPageMeta } from '../../ai-page-meta/ai-page-meta';
 import { AnalyticsTile } from '../../components/analytics-tile';
 import { useAnalyticsQuery } from '../../hooks/use-analytics-query';
 import { cacheHitRate, gapPoints, percentOf } from '../../lib/ai-figures';
-import { shareOf } from '../../lib/analytics-view';
 import { MODEL_FIGURES as FIGURES } from '../../lib/kpi-figures';
 import { AiModelTable } from './ai-model-table';
 

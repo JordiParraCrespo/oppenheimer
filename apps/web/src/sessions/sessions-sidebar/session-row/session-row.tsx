@@ -21,7 +21,7 @@ import { useSessionMenuWrites } from '../../hooks/use-session-menu-writes';
 import { useSessionPin } from '../../hooks/use-session-pins';
 import { useSessionSelected } from '../../hooks/use-session-selection';
 import { useSessionUnread } from '../../hooks/use-session-unread';
-import { isWorking, rowAttentionFor, rowGlyphFor } from '../../lib/session-run-state';
+import { rowAttentionFor, rowGlyphFor } from '../../lib/session-run-state';
 import { MoveProjectPicker } from '../../move-project-picker/move-project-picker';
 import { foldedRowAttention } from '../lib/session-tree';
 import { useRowPress } from './hooks/use-row-press';
@@ -69,7 +69,7 @@ function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactN
  * and a failed write, which the sidebar shows because a menu closes on its pick
  * and the row has no room. Its pin is the sidebar's (`SessionPinsContext`),
  * which draws a pinned row under Pinned. Its unread mark is the device's
- * (`session-unread.ts`): a blue dot the reader set to come back to, which
+ * (`use-session-unread.ts`): a blue dot the reader set to come back to, which
  * opening the session takes off. It subscribes to one boolean for being the
  * open session, not the route, so a navigation re-renders only the two rows
  * whose highlight moved; `now` is its group's one-minute clock. The row drags, up or down its project or into
@@ -142,7 +142,7 @@ export function SessionRow({
       state={rowGlyphFor(session)}
       attention={attention}
       attentionLabel={attention === 'unread' ? t('sessions.sidebar.unreadLabel') : undefined}
-      working={isWorking(session)}
+      working={session.isWorking}
       // The branch is the row's own default glyph.
       icon={glyph === 'vendor' ? <AgentMark agent={session.agent} /> : GLYPHS[glyph]}
       depth={depth}

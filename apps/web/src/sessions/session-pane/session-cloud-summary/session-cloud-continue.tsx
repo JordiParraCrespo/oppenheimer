@@ -1,12 +1,12 @@
 import { Button, ChipSelect } from '@oppenheimer/design-system-web';
 import { Cpu } from '@oppenheimer/design-system-web/icons';
-import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import { continueOnHost, type SessionEntity } from '@oppenheimer/frontend-consumer';
 import { useCreateSession, useHosts } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { continueHost, continueOnHost } from './lib/cloud-continue';
+import { continueHost } from './lib/continue-host';
 
 /**
  * Continue a Claude Code cloud session on one of your hosts: a worktree
