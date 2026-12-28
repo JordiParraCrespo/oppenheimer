@@ -637,6 +637,11 @@
         },
         "chatTail": {
           "type": "boolean"
+        },
+        "inputStream": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [
@@ -2533,6 +2538,31 @@
         "type",
         "attachmentId",
         "text"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "attachment.input.received"
+        },
+        "attachmentId": {
+          "$ref": "#/$defs/attachmentId"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "resumed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "attachmentId",
+        "bytes"
       ]
     },
     {
@@ -5376,6 +5406,7 @@
       "attachment.chat",
       "attachment.chat.older",
       "attachment.history",
+      "attachment.input.received",
       "device.screen",
       "port.forward",
       "desktop.stream",

@@ -405,7 +405,7 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		link.CapabilitySessionImage, link.CapabilitySessionCreateImages, link.CapabilitySessionFiles,
 		link.CapabilityRepositoryPrepare, link.CapabilityAttachmentDirect, link.CapabilityAttachmentDirectProof,
 		link.CapabilitySessionFolder, link.CapabilityFsList, link.CapabilityFsFind, link.CapabilityAttachmentChat,
-		link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory,
+		link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory, link.CapabilityAttachmentInputReceived,
 		link.CapabilityDeviceScreen,
 		link.CapabilityPortForward,
 		link.CapabilityDesktopStream,

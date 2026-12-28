@@ -76,6 +76,8 @@ type Handler struct {
 	// interacted is the last time a keystroke was reported for each session,
 	// throttling Interacted across every attachment on it, relay and direct.
 	interacted map[string]time.Time
+	// typed is how much of each browser's typing reached its pane.
+	typed typedStreams
 }
 
 var _ link.Route = (*Handler)(nil)
@@ -93,7 +95,7 @@ func New(opts Options, port link.Port) *Handler {
 // proof, when the host can answer: the relay invites only a runner naming
 // both, since the console refuses an unproved channel.
 func (h *Handler) Capabilities() []string {
-	named := []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory}
+	named := []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory, link.CapabilityAttachmentInputReceived}
 	if h.opts.Answerer == nil {
 		return named
 	}
@@ -118,9 +120,10 @@ func (h *Handler) Takes() []link.Take {
 			// whole of what building the terminal first was meant to avoid.
 			streams := h.port.Streams()
 			epoch := streams.Epoch()
+			arrival := h.typed.arrive()
 			h.port.Go(m, func() {
 				if streams.Live(epoch) {
-					h.attach(h.port.Life(), m, epoch)
+					h.attach(h.port.Life(), m, epoch, arrival)
 				}
 			})
 		}),
@@ -178,7 +181,9 @@ type attachment struct {
 	window    int
 	pty       app.Attachment
 	cancel    context.CancelFunc
-	flow      *link.FlowWindow
+	// done is closed once it ended.
+	done <-chan struct{}
+	flow *link.FlowWindow
 	// epoch is the link that allocated the id, for the log.
 	epoch uint64
 	// input is the keystrokes waiting for the PTY. inputPump writes them, so
@@ -198,6 +203,9 @@ type attachment struct {
 	// the attachment's history reader (`attachment.history`); one at a
 	// time, a second dropped while one is read.
 	history chan int
+	// typed counts what this attachment types, for a browser that asked
+	// (`inputStream`); nil for one that did not.
+	typed *typedStream
 }
 
 var _ link.FrameSink = (*attachment)(nil)
@@ -226,6 +234,16 @@ func (att *attachment) stop() {
 	att.cancel()
 	_ = att.pty.Close()
 	att.path.Close()
+}
+
+// ended reports whether nothing types into its pane any more.
+func (att *attachment) ended() bool {
+	select {
+	case <-att.done:
+		return true
+	default:
+		return false
+	}
 }
 
 // Attachment ids are printed in logs as hex, for a person matching them to

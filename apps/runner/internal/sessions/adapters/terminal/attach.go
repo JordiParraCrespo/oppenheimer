@@ -19,7 +19,7 @@ import (
 // and takes a while, so the link may be gone by the time it is open: an id
 // belongs to the link that allocated it — the next may give it to another
 // browser — so a PTY opened for a link that is gone is closed, not streamed.
-func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch uint64) {
+func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch, arrival uint64) {
 	readOnly := m.ReadOnly
 	pty, err := h.opts.Sessions.Attach(ctx, m.SessionID, m.Window, Size(m.Cols, m.Rows), readOnly)
 	if err != nil {
@@ -28,7 +28,7 @@ func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch uint64
 	}
 	readCtx, cancel := context.WithCancel(context.Background())
 	att := &attachment{
-		h: h, id: m.AttachmentID, sessionID: m.SessionID, window: m.Window, pty: pty, cancel: cancel,
+		h: h, id: m.AttachmentID, sessionID: m.SessionID, window: m.Window, pty: pty, cancel: cancel, done: readCtx.Done(),
 		flow: link.NewFlowWindow(), epoch: epoch, input: make(chan []byte, attachmentInput), readOnly: readOnly,
 		history: make(chan int, 1),
 	}
@@ -48,6 +48,9 @@ func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch uint64
 	}
 	if previous != nil {
 		previous.Stop()
+	}
+	if m.InputStream != "" && !readOnly && !h.countInput(att, m.InputStream, arrival) {
+		return
 	}
 	h.run(readCtx, att, "sending a terminal's output", h.pump)
 	h.run(readCtx, att, "typing into a terminal", h.inputPump)
@@ -262,7 +265,7 @@ func (h *Handler) inputPump(ctx context.Context, att *attachment) {
 			return
 		case frame := <-att.input:
 			// A PTY that failed a write has ended; its read pump reports it.
-			if n, err := att.pty.Write(frame); err == nil && n > 0 {
+			if n, err := att.typed.write(att.pty, frame); err == nil && n > 0 {
 				h.noteInteraction(att.sessionID, frame)
 			}
 		}

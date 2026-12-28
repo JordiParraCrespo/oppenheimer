@@ -1,0 +1,77 @@
+package terminal
+
+import (
+	"testing"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
+)
+
+const streamUnderTest = "66666666-6666-4666-8666-666666666666"
+
+// attachCounting opens id under the browser's stream, and answers what the
+// browser was told of its typing.
+func (hs *harness) attachCounting(t *testing.T, id uint32, stream string) link.AttachmentInputReceived {
+	t.Helper()
+	hs.send(t, link.TypeSessionAttach, map[string]any{
+		"commandId": "55555555-5555-4555-8555-555555555555", "sessionId": sessionUnderTest,
+		"attachmentId": id, "window": 0, "cols": 80, "rows": 24, "inputStream": stream,
+	})
+	return waitSent(t, hs.sent, func(m link.AttachmentInputReceived) bool { return m.AttachmentID == id })
+}
+
+// Keys on their way when a connection dropped were lost, since neither side
+// knew how many arrived. The host says so on the next attach.
+func TestAnAttachSaysHowMuchOfTheTypingArrived(t *testing.T) {
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, nil)
+	if got := hs.attachCounting(t, 7, streamUnderTest); got.Resumed || got.Bytes != 0 {
+		t.Fatalf("a new stream: %+v", got)
+	}
+	hs.frame(7, []byte("git "))
+	hs.frame(7, []byte("pu"))
+	waitWritten(t, pty, "git pu")
+
+	if got := hs.attachCounting(t, 8, streamUnderTest); !got.Resumed || got.Bytes != 6 {
+		t.Fatalf("the same stream again: %+v", got)
+	}
+	if got := hs.attachCounting(t, 9, "77777777-7777-4777-8777-777777777777"); got.Resumed || got.Bytes != 0 {
+		t.Fatalf("another browser's stream: %+v", got)
+	}
+}
+
+// The browser sends again what the count says is missing, so a key still
+// waiting on the attachment before must never be typed after the count.
+func TestALaterAttachEndsTheTypingOfTheOneBefore(t *testing.T) {
+	pty := fake.NewPTY(true)
+	hs := newHarness(t, pty, nil, nil)
+	hs.attachCounting(t, 7, streamUnderTest)
+	late := hs.h.attachmentByID(7)
+	hs.frame(7, []byte("stuck"))
+
+	got := hs.attachCounting(t, 8, streamUnderTest)
+	late.Frame([]byte("late"))
+	if hs.h.attachmentByID(7) != nil {
+		t.Fatal("the attachment before still types")
+	}
+	waitSent(t, hs.sent, func(m link.AttachmentClosed) bool { return m.AttachmentID == 7 })
+	if want := int64(len(pty.Written())); got.Bytes != want {
+		t.Fatalf("told %d bytes, the pane took %d", got.Bytes, want)
+	}
+}
+
+// Two attaches of one stream can finish opening in either order: the one that
+// arrived last is the browser's, whichever is slower.
+func TestAnOlderAttachThatOpensLateGivesWay(t *testing.T) {
+	var streams typedStreams
+	key := typedKey{session: sessionUnderTest, stream: streamUnderTest}
+	open := make(chan struct{})
+	older, newer := streams.arrive(), streams.arrive()
+	current := &attachment{done: open}
+	if stream, _, _ := streams.claim(key, current, newer); stream == nil {
+		t.Fatal("the newer attach was refused")
+	}
+	if stream, _, _ := streams.claim(key, &attachment{done: open}, older); stream != nil {
+		t.Fatal("the older attach took the stream back")
+	}
+}
