@@ -108,12 +108,15 @@ export function classify(changed, { manifest = 'global' } = {}) {
 /**
  * The packages a run covers: Turborepo's, and the owners `classify` named.
  * Turborepo counts every file under `scripts/evals/` as the evals package's,
- * cases included, so the evals stay only for code they compile: their own, or
- * the API's, which every package they import is also a dependency of.
+ * cases included, so the evals stay only for code they compile: their own, the
+ * SDK's, or the API's, which every other package they import is a dependency of.
  */
 export function selectedPackages(affected, owners) {
   const packages = new Set([...affected, ...owners]);
-  if (!owners.includes(EVALS) && !packages.has('@oppenheimer/api')) packages.delete(EVALS);
+  const compiled = ['@oppenheimer/api', '@oppenheimer/evals-sdk'].some((name) =>
+    packages.has(name),
+  );
+  if (!owners.includes(EVALS) && !compiled) packages.delete(EVALS);
   return [...packages];
 }
 

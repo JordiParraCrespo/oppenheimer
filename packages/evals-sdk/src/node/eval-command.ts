@@ -60,6 +60,8 @@ export function exitCodeOf(verdict: Verdict, comparison?: Comparison): 0 | 1 | 2
 export async function evalCommand<C extends { id: string }, V, T, N extends string>(
   command: EvalCommand<C, V, T, N>,
 ): Promise<void> {
+  // Until it ends: Node exits by itself, with 0, when a turn never settles.
+  process.exitCode = 2;
   try {
     process.exitCode = await run(command);
   } catch (error) {

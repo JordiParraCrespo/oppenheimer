@@ -140,6 +140,10 @@ describe('compare', () => {
     expect(outcome({ fix: [U, U, U] }, { fix: [R, R, R] })).toBe('unclear');
     expect(outcome({ fix: [W, W, W] }, { fix: [R, R, U] })).toBe('improved');
     expect(outcome({ fix: [N, N] }, { fix: [R, R] })).toBe('unclear');
+    // `other` passed before if its unread run was right.
+    expect(
+      outcome({ fix: [W, W, W], other: [R, U, W] }, { fix: [R, R, R], other: [R, W, W] }),
+    ).toBe('unclear');
   });
 });
 

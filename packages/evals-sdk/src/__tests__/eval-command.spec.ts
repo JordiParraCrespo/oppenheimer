@@ -44,6 +44,20 @@ it('exits 0 only on a pass, so an eval that showed nothing is never recorded as 
   expect(await exitOf({ only: 'right' }, ['--runs', 'x'])).toBe(2);
 });
 
+it('is not a pass while a turn never settles, which Node ends by exiting', async () => {
+  process.argv = ['node', 'run.ts'];
+  void evalCommand({
+    dir,
+    about: {},
+    cases: [{ id: 'hangs' }],
+    variants: { only: null },
+    turn: () => new Promise<string>(() => undefined),
+    grade: () => [],
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(process.exitCode).toBe(2);
+});
+
 it('runs no case on a judge that is not proven', async () => {
   expect(await exitOf({ only: 'right' }, [], false)).toBe(2);
   expect(readdirSync(dir)).toEqual([]);

@@ -48,9 +48,10 @@ export function compare<T, N extends string>(
 
   let least = 0;
   let most = 0;
-  let undecided = cases.some(
-    (each) => each.before.verdict === 'pass' && each.after.verdict === 'unsure',
-  );
+  // Unread runs on either side may hide a case that passed and now fails.
+  const passed = (verdict: Verdict) => verdict === 'pass' || verdict === 'unsure';
+  const fails = (verdict: Verdict) => verdict === 'fail' || verdict === 'unsure';
+  let undecided = cases.some((each) => passed(each.before.verdict) && fails(each.after.verdict));
   for (const each of cases) {
     const old = shareRight(each.before.tally);
     const fresh = shareRight(each.after.tally);

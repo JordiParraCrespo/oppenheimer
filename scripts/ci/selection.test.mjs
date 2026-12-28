@@ -69,9 +69,11 @@ test("Turborepo counting an eval's case as the evals package's selects nothing",
   const evals = '@oppenheimer/evals';
   assert.deepEqual(selectedPackages([evals], []), []);
   assert.deepEqual(selectedPackages([evals, '@oppenheimer/web'], []), ['@oppenheimer/web']);
-  // Their own code, and the API's, are what they compile.
+  // Their own code, the API's and the SDK's are what they compile.
   assert.deepEqual(selectedPackages([evals], [evals]), [evals]);
-  assert.deepEqual(selectedPackages(['@oppenheimer/api', evals], []), ['@oppenheimer/api', evals]);
+  for (const name of ['@oppenheimer/api', '@oppenheimer/evals-sdk']) {
+    assert.deepEqual(selectedPackages([name, evals], []), [name, evals]);
+  }
 });
 
 test('the bundle check selects the app it weighs, not everything', () => {
