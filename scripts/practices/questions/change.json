@@ -168,7 +168,7 @@
       "apps/api/src/__tests__/{schema-rules.ts,schema.inventory.json}",
       "apps/api/src/auth/__tests__/closed-auth-paths.spec.ts",
       "apps/api/module-graph.json",
-      "apps/runner/internal/arch/{agents,arch,exceptions}_test.go",
+      "apps/runner/internal/arch/{agents,arch,exceptions,sessions}_test.go",
       "packages/frontend/design-system/{web,mobile}/scripts/check-exports.mjs",
       "scripts/check-{api-structure,api-module-graph,backend-public-api,comments,frontend-structure,prompt-strings}.mjs",
       "scripts/{dependency-map.json,environment-coverage.test.mjs}",

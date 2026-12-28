@@ -526,7 +526,6 @@ describe('the repository’s questions', () => {
   // Regression: a fix opened a route to everybody, or skipped a test in Go, and nobody read it.
   it('ask about each new entry in the list that a check keeps, and each excuse beside the code', () => {
     const SPECS = 'apps/api/src/__tests__';
-    const RUNNER_RULES = 'apps/runner/internal/arch';
     for (const [path, line] of [
       [`${SPECS}/route-auth-coverage.spec.ts`, "  'GET /v1/hosts': 'anyone may list them',"],
       [`${SPECS}/route-auth-coverage.spec.ts`, "  'GET /v1/hosts':"],
@@ -543,10 +542,6 @@ describe('the repository’s questions', () => {
       [`${SPECS}/schema.inventory.json`, '    "ALTER TABLE \\"host\\" DROP COLUMN \\"name\\"",'],
       ['scripts/environment-coverage.test.mjs', "  CI_TOKEN: 'set by the script itself',"],
       ['apps/api/src/auth/__tests__/closed-auth-paths.spec.ts', "  '/organization/leave',"],
-      [`${RUNNER_RULES}/agents_test.go`, '\t"sessions/adapters/transcript/pi.go",'],
-      [`${RUNNER_RULES}/exceptions_test.go`, '\t\t\t"cli/app.go":             25,'],
-      [`${RUNNER_RULES}/arch_test.go`, '\t"modernc.org/sqlite": {"host/adapters/store"},'],
-      [`${RUNNER_RULES}/arch_test.go`, 'var contracts = []string{"sessions/a", "sessions/b"}'],
       ['apps/api/module-graph.json', '      "hosts",'],
       ['apps/api/module-graph.json', '      "users"'],
       ['apps/api/module-graph.json', '    "bots": ["hosts", "links"],'],
@@ -567,13 +562,18 @@ describe('the repository’s questions', () => {
       ]),
     ])
       assert.deepEqual(raisedOnExcuses(path, [line]), ['exception-in-a-check-is-true'], line);
-    // Each line of a practice is asked about as well: `linter-asks-as-much-as-before`.
-    const inPractice = '      claimSlot: 1, // ClaimHostCommandHandler';
-    assert.ok(
-      raisedOnExcuses('scripts/practices/unscoped-read.mjs', [inPractice]).includes(
-        'exception-in-a-check-is-true',
-      ),
-    );
+    // Each line of a practice and of the runner's rules is asked about as well:
+    // `linter-asks-as-much-as-before`.
+    const RUNNER_RULES = 'apps/runner/internal/arch';
+    for (const [path, line] of [
+      ['scripts/practices/unscoped-read.mjs', '      claimSlot: 1, // ClaimHostCommandHandler'],
+      [`${RUNNER_RULES}/agents_test.go`, '\t"sessions/adapters/transcript/pi.go",'],
+      [`${RUNNER_RULES}/exceptions_test.go`, '\t\t\t"cli/app.go":             25,'],
+      [`${RUNNER_RULES}/arch_test.go`, '\t"modernc.org/sqlite": {"host/adapters/store"},'],
+      [`${RUNNER_RULES}/arch_test.go`, 'var contracts = []string{"sessions/a", "sessions/b"}'],
+      [`${RUNNER_RULES}/sessions_test.go`, 'var readsOfSessions = []string{"Get", "Rename"}'],
+    ])
+      assert.ok(raisedOnExcuses(path, [line]).includes('exception-in-a-check-is-true'), line);
     for (const [path, line] of [
       ['apps/runner/internal/link/link_test.go', '\tt.Skip("not now")'],
       ['apps/runner/internal/link/link_test.go', '\tt.Skipf("not now: %v", err)'],
