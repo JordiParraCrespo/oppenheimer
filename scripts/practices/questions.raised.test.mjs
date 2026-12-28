@@ -124,6 +124,9 @@ const RAISES = {
   'link-message-is-handled-in-its-context': [
     [`${RUNNER}/command/sessions_close.go`, ['func closeIdle(sessions []Session) {']],
   ],
+  'account-sees-only-its-own': [
+    [`${RUNNER}/command/register.go`, ['\tstore, err := pairing.Open(account)']],
+  ],
   'helper-was-searched-for': [[`${HOSTS}/domain/host.entity.ts`, ['  get isStale(): boolean {']]],
   'value-lives-with-its-owner': [
     ['apps/api/src/config/mail.config.ts', ['  maxPerHour: z.coerce.number().default(60),']],

@@ -457,7 +457,7 @@
     "id": "account-sees-only-its-own",
     "rule": "apps/runner/ARCHITECTURE.md#Accounts: what is the machine's and what is an account's",
     "paths": [
-      "apps/runner/internal/{cli,link,pairing,sessions,telegram,whatsapp,host}/**/!(*_test|*.gen).go"
+      "apps/runner/internal/{cli,command,link,pairing,sessions,telegram,whatsapp,host}/**/!(*_test|*.gen).go"
     ],
     "adds": [
       "AccountSessions|[aA]ccount(ID)?\\b|[oO]wner\\b|[iI]dentit(y|ies)|[rR]eporter|\\.(Sessions|List)\\(",

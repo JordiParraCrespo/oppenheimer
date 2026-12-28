@@ -23,9 +23,14 @@ test('a date whose type is typed by hand is a hit, wherever the type is given', 
 
 // TypeORM then makes it a `timestamp`, which goes out with no zone.
 test('a date with no type at all is a hit, and what is no date needs none', () => {
-  const untyped = ['@CreateDateColumn()', '@Column({ nullable: true })', '@Column()'];
-  assert.deepEqual(declaring(untyped, 'Date'), [2, 3, 4]);
-  assert.deepEqual(declaring(untyped, 'Date | null'), [2, 3, 4]);
+  const untyped = [
+    '@CreateDateColumn()',
+    '@Column({ nullable: true })',
+    '@Column()',
+    '@Column({ ...NULLABLE })',
+  ];
+  assert.deepEqual(declaring(untyped, 'Date'), [2, 3, 4, 5]);
+  assert.deepEqual(declaring(untyped, 'Date | null'), [2, 3, 4, 5]);
   assert.deepEqual(declaring(untyped, 'string'), []);
   const typed = ["@Column({ type: 'date' })", '@Column(TIMESTAMP_COLUMN_TYPE)', '@Column(HELD_AT)'];
   assert.deepEqual(declaring(typed, 'Date'), []);

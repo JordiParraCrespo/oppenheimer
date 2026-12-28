@@ -5,7 +5,7 @@
  * something it follows changes, and no query holds its answer.
  *
  * What a listener, a timer or a promise sets later is what an effect is for, and so
- * is what comes after an `await`.
+ * is state that it sets after an `await`. A read is one there too.
  */
 import ts from 'typescript';
 import { isClient, isProduction } from './support/paths.mjs';
@@ -23,8 +23,8 @@ const runThere = ({ expression: callee }) =>
     ? [callee.expression]
     : [];
 
-/** The calls that a function makes as it runs. Those of a callback in it, or past its first `await`, come later. */
-function callsOf({ body }) {
+/** The calls that a function makes itself, and which of them come after an `await`. Those of a callback in it are not its own. */
+function callsOf({ body }, isPastAwait = false) {
   const calls = [];
   const awaits = [];
   (function walk(node) {
@@ -33,9 +33,11 @@ function callsOf({ body }) {
     if (ts.isAwaitExpression(node)) awaits.push(node);
     ts.forEachChild(node, walk);
   })(body);
-  const [wait] = awaits;
-  const made = calls.filter(({ end }) => !wait || end <= wait.end);
-  return [...made, ...made.flatMap(runThere).flatMap(callsOf)];
+  const [first] = awaits;
+  return calls.flatMap((call) => {
+    const isLater = isPastAwait || (first !== undefined && call.end > first.end);
+    return [{ call, isLater }, ...runThere(call).flatMap((own) => callsOf(own, isLater))];
+  });
 }
 
 /** Whether it is `setUrl` of `const [url, setUrl] = useState()` that is called. */
@@ -57,8 +59,8 @@ export default {
     const effects = nodesUnder(source, (node) => isCall(node) && EFFECT.test(calledName(node)))
       .flatMap(({ arguments: [effect] }) => effect)
       .filter(ts.isFunctionLike);
-    for (const call of effects.flatMap(callsOf)) {
-      if (setsState(call, names) || READS.test(calledName(call)))
+    for (const { call, isLater } of effects.flatMap((effect) => callsOf(effect))) {
+      if ((!isLater && setsState(call, names)) || READS.test(calledName(call)))
         hit(call, `\`${calledName(call)}(…)\` as the effect runs`);
     }
   },

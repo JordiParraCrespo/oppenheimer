@@ -42,6 +42,8 @@ test('data that an effect reads is a hit', () => {
     'void queryClient.ensureQueryData(hostQueries.all());',
     'void queryClient.prefetchQuery(hostQueries.all());',
     "void (async () => { read(await fetch('/api/v1/hosts')); })();",
+    'void (async () => { await wait(); void query.refetch(); })();',
+    'void (async () => { await wait(); void (async () => { await query.refetch(); })(); })();',
   ])
     assert.deepEqual(inEffect(`useEffect(() => { ${read} }, [isOpen]);`), [5], read);
 });
@@ -51,6 +53,7 @@ test('what a callback of the effect does later, or an answer that it waits for, 
     'useEffect(() => { void loadCatalog().then(setText); }, []);',
     'useEffect(() => { void (async () => { setText(await loadCatalog()); })(); }, []);',
     'useEffect(() => { void (async () => { const read = await loadCatalog(); setText(read); })(); }, []);',
+    'useEffect(() => { void (async () => { await wait(); (() => { setText(null); })(); })(); }, []);',
     "useEffect(() => { const stop = listen('online', () => setText(null)); return stop; }, []);",
     'useEffect(() => { const timer = setTimeout(() => setText(null), WAIT_MS); return () => clearTimeout(timer); }, []);',
     'useEffect(() => () => setText(null), []);',

@@ -38,10 +38,11 @@ export default {
       if (!called || !DECLARES.test(called.getText())) return;
       if (called.getText() === 'DeleteDateColumn') hit(node, 'uses the soft delete of TypeORM');
       const types = args.map(typeOf).filter(Boolean);
-      const isUntyped = types.length === 0 && !args.some(spreads);
+      const isUntyped = types.length === 0;
       if (types.some(isTypedDate)) hit(node, 'types the type of a date by hand');
       if (isUntyped && holdsDate(node)) hit(node, 'gives a date no type');
-      else if (isUntyped && holdsUnion(node)) hit(node, 'gives a union no type');
+      else if (isUntyped && holdsUnion(node) && !args.some(spreads))
+        hit(node, 'gives a union no type');
       if (args.some((argument) => propertyOf(argument, 'name'))) {
         hit(node, 'gives its column another name than the property has');
       }

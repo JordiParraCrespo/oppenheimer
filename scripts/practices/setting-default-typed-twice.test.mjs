@@ -40,7 +40,12 @@ test('a fallback for a setting that its schema gives a value, or stops without, 
     "this.config.get('relay.depth') ?? 1",
     "this.config.get<number>('relay.proxy.hops') ?? 0",
     "this.config.get<number>('relay.previewPort', 3011)",
+    "this.config.getOrThrow<number>('relay.previewPort', 3011)",
+    "this.config.getOrThrow<number>('relay.previewPort') ?? 3011",
     "Number(this.config.get('relay.previewPort')) || 3011",
+    "String(this.config.get('relay.previewPort')) || '3011'",
+    "parseInt(this.config.get('relay.previewPort'), 10) || 3011",
+    "parseFloat(this.config.get('relay.previewPort')) || 3011",
     "(this.config.get('relay.previewPort') as number) ?? 3011",
     "this.config.get('relay.iceServers') ?? this.config.get('relay.frontendUrl') ?? ''",
   ])
@@ -65,9 +70,9 @@ test('a setting that may be missing where it is read has its default there', () 
 test('what is no lookup of a named setting with a fallback is left alone', () => {
   for (const read of [
     "this.config.getOrThrow<number>('relay.previewPort')",
-    "this.config.getOrThrow<number>('relay.previewPort') ?? 1",
     "this.config.get<number>('relay.previewPort')",
     "this.config.get<number>('relay.previewPort') + 1",
+    "this.config.get('relay.previewPort', { infer: true })",
     "given ?? this.config.get<number>('relay.previewPort')",
     "Number(this.config.get('relay.previewPort'))",
     "nameOf(this.config.get('relay.previewPort')) ?? 1",
