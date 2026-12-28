@@ -213,6 +213,14 @@ describe('a stopped session opened by its owner', () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 
+  it('waits for the button on one stopped before it ever started', async () => {
+    // Its restart is its first launch: opening it would run the task that was called off.
+    session = stoppedSession({ lifecycle: 'starting' });
+    mountConsole('/sessions/s-1');
+    fireEvent.click(await screen.findByText('sessions.closed.restart'));
+    expect(mutate).toHaveBeenCalledTimes(1);
+  });
+
   it('does not restart a deleted session', async () => {
     session = stoppedSession({ lifecycle: 'resolved', isResolved: true });
     mountConsole('/sessions/s-1');

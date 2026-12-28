@@ -5,9 +5,12 @@ import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
 import { requireActiveProject } from '../../application/require-active-project.policy';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import type {
+  SessionDispatchOutcome,
+  SessionDispatchPort,
+} from '../../application/session-dispatch.port';
 import { SessionLaunchSpecFactory } from '../../application/session-launch.factory';
-import { SessionLoaderResolver } from '../../application/session-loader.resolver';
+import { type HostSession, SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
@@ -61,7 +64,20 @@ export class RestartSessionCommandHandler
         payload: { requestedBy: 'api' },
       },
     ]);
-    const { hints } = await this.dispatch.restart(session, await this.launches.build(session));
+    const { hints } =
+      session.state === 'starting'
+        ? await this.launch(session)
+        : await this.dispatch.restart(session, await this.launches.build(session));
     return { sessionId: session.id, hints };
+  }
+
+  /**
+   * A session its host never started has nothing to restart: it is sent the
+   * launch, with its first task, which the runner answers with the session it
+   * already has when it made one after all.
+   */
+  private async launch(session: HostSession): Promise<SessionDispatchOutcome> {
+    const first = await this.sessions.findFirstPrompt(session);
+    return this.dispatch.create(session, await this.launches.build(session, first));
   }
 }

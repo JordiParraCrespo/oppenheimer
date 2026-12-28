@@ -70,19 +70,25 @@ describe('RestartSessionCommandHandler', () => {
   let dispatch: SessionDispatchFake;
   let handler: RestartSessionCommandHandler;
   let work: WorkSessionEntity;
+  let launches: ReturnType<typeof sessionLaunchSpecFactoryFake>;
 
   beforeEach(() => {
     work = session();
+    work.recordEvent({ seq: 1, kind: 'session.started', payload: {}, occurredAt: new Date() });
     sessions = workSessionRepositoryFake({
       findOneById: async () => Some(work),
       appendEvents: async () => ({ accepted: [], rejected: [], appended: [] }),
+      findFirstPrompt: async () => ({ prompt: 'delete the old branches' }),
     });
     const projects = projectLookupFake({
       findOneById: vi.fn().mockResolvedValue(Some(project())),
     });
     hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
-    dispatch = sessionDispatchFake({ restart: async () => ({ delivered: true, hints: [] }) });
-    const launches = sessionLaunchSpecFactoryFake({
+    dispatch = sessionDispatchFake({
+      restart: async () => ({ delivered: true, hints: [] }),
+      create: async () => ({ delivered: true, hints: [] }),
+    });
+    launches = sessionLaunchSpecFactoryFake({
       build: async () => ({ organizationSlug: 'acme', workspaceId: 'org-acme' }),
     });
     handler = new RestartSessionCommandHandler(
@@ -106,6 +112,18 @@ describe('RestartSessionCommandHandler', () => {
       expect.objectContaining({ kind: SESSION_EVENT_KINDS.RESTART_REQUESTED, source: 'api' }),
     ]);
     expect(dispatch.restart).toHaveBeenCalledOnce();
+  });
+
+  it('launches a session its host never started, with its first task', async () => {
+    // Stopped while the host was away: the host answers a restart of an id it
+    // does not know with a refusal, so the session could never be brought back.
+    work = session();
+
+    await expect(handler.execute(command())).resolves.toEqual({ sessionId: work.id, hints: [] });
+
+    expect(launches.build).toHaveBeenCalledWith(work, { prompt: 'delete the old branches' });
+    expect(dispatch.create).toHaveBeenCalledOnce();
+    expect(dispatch.restart).not.toHaveBeenCalled();
   });
 
   it('refuses with HOSTS_001, and records and dispatches nothing, once the host is out of reach', async () => {

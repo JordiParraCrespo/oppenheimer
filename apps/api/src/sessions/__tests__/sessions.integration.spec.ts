@@ -454,6 +454,38 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(refused.closeRefusalDetail).toBe('rejected');
     });
 
+    /**
+     * What a heartbeat reads to send a stop again. Regression: a stop that missed
+     * its host was kept nowhere, and the agent worked on under "Stopped".
+     */
+    it('persists a stop owed to the host, and reads it back until it is confirmed', async () => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const entry = (kind: string, payload = {}) => ({
+        idempotencyKey: `${kind}:${randomUUID()}`,
+        source: 'api' as const,
+        kind,
+        payload,
+      });
+      const owedOnHost = async () =>
+        (await repository.findStopsOwedForMachine(hostId)).filter((row) => row.id === work.id);
+
+      expect(await owedOnHost()).toEqual([]);
+      await repository.appendEvents(work, [entry(SESSION_EVENT_KINDS.STOPPED, { owed: true })]);
+      const [owed] = await owedOnHost();
+      expect(owed?.stopOwedSince).toBeInstanceOf(Date);
+      expect(owed?.stopOwedSince).toEqual(owed?.stoppedAt);
+
+      // The time read back is the one the lock's read compares, to the millisecond.
+      const since = owed?.stopOwedSince?.getTime();
+      await repository.appendEventsIf(
+        work,
+        [entry(SESSION_EVENT_KINDS.STOP_CONFIRMED)],
+        (fold) => fold.stopOwedSince?.getTime() === since,
+      );
+      expect(await owedOnHost()).toEqual([]);
+    });
+
     it('lets two sessions with no idempotency key both land', async () => {
       // The partial unique is `WHERE "idempotencyKey" IS NOT NULL`: absent header,
       // absent protection — not a constraint several nulls collide on.

@@ -82,8 +82,17 @@ export const SESSION_EVENT_KINDS = {
   STARTED: 'session.started',
   /** The launch or the run failed; the person has to look. */
   FAILED: 'session.failed',
-  /** The agent and the tmux session ended; every checkout stays on disk. */
+  /**
+   * The agent and the tmux session ended; every checkout stays on disk. A stop
+   * the API decided carries `{ owed: true }`: its host has yet to carry it out.
+   */
   STOPPED: 'session.stopped',
+  /**
+   * The host listed what it runs and an owed stop's session was not in it: the
+   * stop is no longer owed. Written by the API, since the runner reports no
+   * stop it was ordered.
+   */
+  STOP_CONFIRMED: 'session.stop_confirmed',
   /**
    * Somebody asked for a restart. It moves no lifecycle: a request is not an outcome,
    * and claiming `open` before a host has built anything is the second truth the log
@@ -316,6 +325,13 @@ export interface SessionFold {
   lastEventAt: Date | null;
   /** When the agent and the tmux session last ended. Null while it is running. */
   stoppedAt: Date | null;
+  /**
+   * Since when a stop is owed to the host: one the API recorded and no host has
+   * been seen to carry out. Null when none is. What the reconciliation sends
+   * again; a session the host started again by itself has none owed, and is
+   * left running.
+   */
+  stopOwedSince: Date | null;
   /** Null until something names the session; the slug stands in until then. */
   name: string | null;
   /** A derived title (`model`, `prompt` or `conversation`) never overwrites one a person typed. */
@@ -400,6 +416,7 @@ export const INITIAL_SESSION_FOLD: SessionFold = {
   agentSessionId: null,
   lastEventAt: null,
   stoppedAt: null,
+  stopOwedSince: null,
   name: null,
   nameSource: null,
   cwdCheckoutId: null,
@@ -500,6 +517,12 @@ function launchOf(payload: unknown): SessionLaunchFold | null {
     teleport: stringField(launch, 'teleport'),
     remoteProject: stringField(launch, 'remoteProject'),
   };
+}
+
+/** Whether a `session.stopped` is the API's own, which its host has yet to carry out. */
+function isOwed(payload: unknown): boolean {
+  if (typeof payload !== 'object' || payload === null) return false;
+  return (payload as { owed?: unknown }).owed === true;
 }
 
 /** Only an explicit `true` accepts losing work: anything else is the safe reading. */
@@ -614,11 +637,11 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // sends it has not heard about the failure. Only an explicit restart reopens
       // a failed session, which is the same reasoning that locks `resolved`.
       if (next.state === 'resolved' || next.state === 'failed') return next;
-      return opened(next, event);
+      return openedUnlessStopOwed(next, event);
     }
     case SESSION_EVENT_KINDS.RESTARTED: {
       if (next.state === 'resolved') return next;
-      return opened(next, event);
+      return openedUnlessStopOwed(next, event);
     }
     case SESSION_EVENT_KINDS.FAILED: {
       // A failure starts the quiet clock once: a repeated report of the same
@@ -637,7 +660,11 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // reminded from then, and a stop reported again moves nothing.
       if (next.stoppedAt === null) markActivity(next, event);
       next.stoppedAt = event.occurredAt;
+      next.stopOwedSince = isOwed(event.payload) ? event.occurredAt : null;
       return withoutAgentFacts(next);
+    case SESSION_EVENT_KINDS.STOP_CONFIRMED:
+      next.stopOwedSince = null;
+      return next;
     case SESSION_EVENT_KINDS.CLOSE_REQUESTED:
       if (next.state === 'resolved') return next;
       // A new request replaces whatever the last one ended in: a refusal is
@@ -652,19 +679,30 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
       // Only a failed start is tried again; on any other state the entry is a
       // replay that already moved it.
       if (next.state !== 'failed') return next;
+      // The new attempt is wanted, whatever stopped the last one.
+      next.stoppedAt = null;
+      next.stopOwedSince = null;
       return markActivity(transition(next, 'starting'), event);
     case SESSION_EVENT_KINDS.RESTART_REQUESTED:
       // Restarting is keeping the session: the person changed their mind, so a
       // close still owed is no longer wanted and a refusal no longer matters.
       next.closeRequest = null;
       next.closeRefusal = null;
+      next.stopOwedSince = null;
+      // Stopped before its host ever started it: there is no agent to bring
+      // back, so what is asked for is the launch the stop called off.
+      if (next.state === 'starting') next.stoppedAt = null;
       return next;
     case SESSION_EVENT_KINDS.COMMAND_FAILED: {
-      // Only a refused close, and only while one is owed: a late refusal of a
+      // Of a close, only while one is owed: a late refusal of a
       // close a restart superseded refuses nothing anybody still wants. The host
       // answered, so the close is no longer owed — sending it again on every
       // hello would be refused again, for ever.
-      if (stringField(event.payload, 'command') !== 'session.close') return next;
+      const refused = stringField(event.payload, 'command');
+      // A stop the host could not carry out is not sent again either. But one
+      // refused while the session is still being built only came too early.
+      if (refused === 'session.stop' && next.state !== 'starting') next.stopOwedSince = null;
+      if (refused !== 'session.close') return next;
       if (!next.closeRequest) return next;
       next.closeRequest = null;
       next.closeRefusal = {
@@ -676,6 +714,7 @@ export function foldSessionEvent(fold: SessionFold, event: SessionLogEntry): Ses
     case SESSION_EVENT_KINDS.CLOSED: {
       const closed = transition(next, 'resolved');
       closed.stoppedAt = closed.stoppedAt ?? event.occurredAt;
+      closed.stopOwedSince = null;
       closed.closeRequest = null;
       closed.closeRefusal = null;
       closed.notice = null;
@@ -871,6 +910,19 @@ function markActivity(fold: SessionFold, event: SessionLogEntry): SessionFold {
   fold.lastActivityAt = event.occurredAt;
   fold.lastActivitySeq = event.seq;
   return fold;
+}
+
+/**
+ * A host that says it started (or restarted) a session whose stop it is still
+ * owed has not heard of the stop: the session exists there now, and it is
+ * stopped here until the stop reaches it. Any restart asked for after the stop
+ * ended what was owed before its answer gets here.
+ */
+function openedUnlessStopOwed(fold: SessionFold, event: SessionLogEntry): SessionFold {
+  const { stoppedAt, stopOwedSince } = fold;
+  const next = opened(fold, event);
+  if (stopOwedSince !== null) next.stoppedAt = stoppedAt;
+  return next;
 }
 
 /** A session that is running again: open, not stopped, and carrying the agent's id. */

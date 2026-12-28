@@ -197,7 +197,10 @@ async function boot(): Promise<World> {
     connectedFrom: vi.fn().mockResolvedValue(undefined),
   };
   const reconciliation: SessionReconciliationPort = {
-    reconcile: vi.fn().mockResolvedValue({ redispatched: [], stopped: [], reclosed: [] }),
+    reconcile: vi
+      .fn()
+      .mockResolvedValue({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
+    settleStops: vi.fn().mockResolvedValue(undefined),
   };
   const lookup: SessionLookupPort = {
     findAttachTarget: async (id) =>

@@ -56,6 +56,18 @@ function deleting(state: 'starting' | 'open', acceptUnpushedWork: boolean): Work
   return entity;
 }
 
+/** A session the API stopped `ago` milliseconds back, which its host has not been seen to do. */
+function stopping(state: 'starting' | 'open', ago = 0): WorkSessionEntity {
+  const entity = session(state);
+  entity.recordEvent({
+    seq: 3,
+    kind: 'session.stopped',
+    payload: { requestedBy: 'api', owed: true },
+    occurredAt: new Date(Date.now() - ago),
+  });
+  return entity;
+}
+
 function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] = []) {
   let minted = 0;
   const cloudFiles = {
@@ -68,6 +80,8 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
   // lock; any other read or write of the sessions is not its to make.
   const sessions = workSessionRepositoryFake({
     findUnresolvedForHostForMachine: async () => rows,
+    findStopsOwedForMachine: async () =>
+      rows.map((row) => row.session).filter((row) => row.stopOwedSince !== null),
     // The row under the lock is the one the resolver read, unless a test says otherwise.
     appendEventsIf: async (row, _events, holds) =>
       holds(row.fold, null) ? { accepted: ['k'], rejected: [], appended: [] } : null,
@@ -75,6 +89,7 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
   const dispatch = sessionDispatchFake({
     create: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
     close: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
+    stop: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
     watchTerminal: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
   });
   const terminalWatches = sessionTerminalWatchRepositoryFake({
@@ -99,7 +114,7 @@ describe('SessionReconciliationResolver', () => {
     const owed = session('starting');
     const h = harness([{ session: owed, prompt: 'fix it' }]);
     const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, []);
-    expect(outcome).toEqual({ redispatched: [owed.id], stopped: [], reclosed: [] });
+    expect(outcome).toEqual({ redispatched: [owed.id], stopped: [], reclosed: [], restopped: [] });
     expect(h.dispatch.create).toHaveBeenCalledWith(owed, {
       organizationSlug: 'jordi',
       workspaceId: 'org',
@@ -149,7 +164,7 @@ describe('SessionReconciliationResolver', () => {
     const lost = session('open');
     const h = harness([{ session: lost }]);
     const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, []);
-    expect(outcome).toEqual({ redispatched: [], stopped: [lost.id], reclosed: [] });
+    expect(outcome).toEqual({ redispatched: [], stopped: [lost.id], reclosed: [], restopped: [] });
     expect(h.sessions.appendEventsIf).toHaveBeenCalledWith(
       lost,
       [
@@ -205,7 +220,7 @@ describe('SessionReconciliationResolver', () => {
     stopped.recordEvent({ seq: 3, kind: 'session.stopped', payload: {}, occurredAt: new Date() });
     const h = harness([{ session: held }, { session: stopped }]);
     const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, [held.id]);
-    expect(outcome).toEqual({ redispatched: [], stopped: [], reclosed: [] });
+    expect(outcome).toEqual({ redispatched: [], stopped: [], reclosed: [], restopped: [] });
     expect(h.dispatch.create).not.toHaveBeenCalled();
     expect(h.sessions.appendEventsIf).not.toHaveBeenCalled();
   });
@@ -219,7 +234,12 @@ describe('SessionReconciliationResolver', () => {
 
     const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, [held.id]);
 
-    expect(outcome).toEqual({ redispatched: [], stopped: [lost.id], reclosed: [lost.id, held.id] });
+    expect(outcome).toEqual({
+      redispatched: [],
+      stopped: [lost.id],
+      reclosed: [lost.id, held.id],
+      restopped: [],
+    });
     expect(h.dispatch.close).toHaveBeenCalledWith(lost, { acceptUnpushedWork: true });
     expect(h.dispatch.close).toHaveBeenCalledWith(held, { acceptUnpushedWork: false });
     expect(h.dispatch.create).not.toHaveBeenCalled();
@@ -231,7 +251,7 @@ describe('SessionReconciliationResolver', () => {
 
     const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, []);
 
-    expect(outcome).toEqual({ redispatched: [], stopped: [], reclosed: [owed.id] });
+    expect(outcome).toEqual({ redispatched: [], stopped: [], reclosed: [owed.id], restopped: [] });
     expect(h.dispatch.create).not.toHaveBeenCalled();
     expect(h.dispatch.close).toHaveBeenCalledWith(owed, { acceptUnpushedWork: false });
   });
@@ -251,7 +271,12 @@ describe('SessionReconciliationResolver', () => {
 
     const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, []);
 
-    expect(outcome).toEqual({ redispatched: [], stopped: [], reclosed: [failed.id] });
+    expect(outcome).toEqual({
+      redispatched: [],
+      stopped: [],
+      reclosed: [failed.id],
+      restopped: [],
+    });
     expect(h.sessions.appendEventsIf).not.toHaveBeenCalled();
     expect(h.dispatch.create).not.toHaveBeenCalled();
   });
@@ -308,5 +333,73 @@ describe('SessionReconciliationResolver', () => {
       pattern: 'FAIL',
       count: 0,
     });
+  });
+});
+
+/**
+ * A stop is sent once, on a link that may be gone or already dead. Before it was
+ * kept as owed, a session stopped while its host was away was launched at the next
+ * hello, and a running one worked on while the console said "Stopped".
+ */
+describe('a stop still owed to its host', () => {
+  it('never launches a session that was stopped before its host had it', async () => {
+    const calledOff = stopping('starting');
+    const h = harness([{ session: calledOff, prompt: 'delete the old branches' }]);
+
+    const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, []);
+
+    expect(outcome.redispatched).toEqual([]);
+    expect(h.dispatch.create).not.toHaveBeenCalled();
+    expect(h.sessions.appendEventsIf).not.toHaveBeenCalled();
+  });
+
+  it('is sent again at the hello of a host that still runs the session', async () => {
+    const running = stopping('open');
+    const h = harness([{ session: running }]);
+
+    const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, [running.id]);
+
+    expect(outcome.restopped).toEqual([running.id]);
+    expect(h.dispatch.stop).toHaveBeenCalledWith(running);
+  });
+
+  it('leaves alone a stopped session started again on its host, with no stop owed', async () => {
+    const back = stopping('open');
+    back.recordEvent({
+      seq: 4,
+      kind: 'session.stop_confirmed',
+      payload: {},
+      occurredAt: new Date(),
+    });
+    const h = harness([{ session: back }]);
+
+    await h.resolver.reconcile(HOST, 'run-1', EPOCH, [back.id]);
+    await h.resolver.settleStops(HOST, [back.id]);
+
+    expect(back.stoppedAt).not.toBeNull();
+    expect(h.dispatch.stop).not.toHaveBeenCalled();
+  });
+
+  it('is confirmed once the host no longer lists the session', async () => {
+    const h = harness([{ session: stopping('open') }]);
+
+    await h.resolver.settleStops(HOST, []);
+
+    expect(h.sessions.appendEventsIf).toHaveBeenCalledTimes(1);
+    expect(h.sessions.appendEventsIf.mock.calls[0]?.[1]).toMatchObject([
+      { kind: 'session.stop_confirmed', source: 'api' },
+    ]);
+    expect(h.dispatch.stop).not.toHaveBeenCalled();
+  });
+
+  it('is sent again by a heartbeat only once the host has had time to act on it', async () => {
+    const justNow = stopping('open', 5_000);
+    const overdue = stopping('open', 60_000);
+    const h = harness([{ session: justNow }, { session: overdue }]);
+
+    await h.resolver.settleStops(HOST, [justNow.id, overdue.id]);
+
+    expect(h.dispatch.stop.mock.calls).toEqual([[overdue]]);
+    expect(h.sessions.appendEventsIf).not.toHaveBeenCalled();
   });
 });

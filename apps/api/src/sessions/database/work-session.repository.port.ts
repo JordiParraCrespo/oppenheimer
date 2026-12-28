@@ -164,6 +164,13 @@ export interface WorkSessionRepositoryPort {
   findUnresolvedForHostForMachine(hostId: string): Promise<HostSessionRow[]>;
 
   /**
+   * The host's unresolved sessions with a stop still owed (`stopOwedSince`),
+   * unscoped for the same reason. Read on every heartbeat, and nearly always
+   * empty.
+   */
+  findStopsOwedForMachine(hostId: string): Promise<WorkSessionEntity[]>;
+
+  /**
    * The sessions on a host whose agent is up — neither resolved nor stopped —
    * unscoped, because the caller is the host's own lifecycle rather than a
    * person: removing a machine stops whatever runs on it, whichever workspace

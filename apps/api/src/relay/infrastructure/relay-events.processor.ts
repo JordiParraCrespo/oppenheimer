@@ -99,6 +99,7 @@ export class RelayEventsProcessor {
       redispatched: outcome.redispatched.length,
       stopped: outcome.stopped.length,
       reclosed: outcome.reclosed.length,
+      restopped: outcome.restopped.length,
     });
   }
 
@@ -119,7 +120,12 @@ export class RelayEventsProcessor {
       // on every other one, within a heartbeat. The same goes for an owner
       // banned or deactivated while it was open, which raises no event here.
       this.closeRefused(link, observed);
+      return;
     }
+    await this.reconciliation.settleStops(
+      link.hostId,
+      heartbeat.sessions.map((session) => session.sessionId),
+    );
   }
 
   private closeRefused(link: RunnerLink, why: 'unpaired' | 'owner_refused'): void {

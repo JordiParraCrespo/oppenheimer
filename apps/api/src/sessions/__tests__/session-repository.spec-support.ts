@@ -28,6 +28,9 @@ export function workSessionRepositoryFake(
     findUnresolvedForHostForMachine: vi.fn(
       answers.findUnresolvedForHostForMachine ?? fake.unexpected('findUnresolvedForHostForMachine'),
     ),
+    findStopsOwedForMachine: vi.fn(
+      answers.findStopsOwedForMachine ?? fake.unexpected('findStopsOwedForMachine'),
+    ),
     findRunningOnHostForSystem: vi.fn(
       answers.findRunningOnHostForSystem ?? fake.unexpected('findRunningOnHostForSystem'),
     ),

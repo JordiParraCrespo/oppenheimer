@@ -489,6 +489,11 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.props.stoppedAt;
   }
 
+  /** Since when a stop is owed to the host, which the reconciliation sends again. */
+  get stopOwedSince(): Date | null {
+    return this.props.stopOwedSince;
+  }
+
   get isResolved(): boolean {
     return this.props.state === 'resolved';
   }
@@ -615,6 +620,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
       agentSessionId: this.props.agentSessionId,
       lastEventAt: this.props.lastEventAt,
       stoppedAt: this.props.stoppedAt,
+      stopOwedSince: this.props.stopOwedSince,
       name: this.props.name,
       nameSource: this.props.nameSource,
       cwdCheckoutId: this.props.cwdCheckoutId,
@@ -653,6 +659,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     this.props.agentSessionId = fold.agentSessionId;
     this.props.lastEventAt = fold.lastEventAt;
     this.props.stoppedAt = fold.stoppedAt;
+    this.props.stopOwedSince = fold.stopOwedSince;
     this.props.name = fold.name;
     this.props.nameSource = fold.nameSource;
     this.props.cwdCheckoutId = fold.cwdCheckoutId;

@@ -10,6 +10,8 @@ export interface HostReconciliationOutcome {
   stopped: string[];
   /** Sessions with a close still owed: sent the close again. */
   reclosed: string[];
+  /** Sessions the host still runs with a stop owed: sent the stop again. */
+  restopped: string[];
 }
 
 export interface SessionReconciliationPort {
@@ -21,4 +23,11 @@ export interface SessionReconciliationPort {
     epoch: number,
     heldSessionIds: readonly string[],
   ): Promise<HostReconciliationOutcome>;
+
+  /**
+   * A heartbeat's half of it: the stops the host is owed, against the sessions
+   * it says it runs. One no longer listed is confirmed; one still listed well
+   * after its stop is sent the stop again.
+   */
+  settleStops(hostId: string, heldSessionIds: readonly string[]): Promise<void>;
 }
