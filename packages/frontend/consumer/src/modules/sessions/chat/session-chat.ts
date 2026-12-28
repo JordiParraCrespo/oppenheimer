@@ -560,13 +560,17 @@ export class SessionChat {
    * `files` says how many of the message's files are already in the prompt
    * (their paths, pasted by the host), so the words may be empty: Enter alone sends
    * the files. Waiting for those paths is the caller's, who sent them.
+   * `images` are the ones among them the chat can draw meanwhile.
    */
-  send(message: string, { files = 0 }: { files?: number } = {}): void {
+  send(
+    message: string,
+    { files = 0, images = [] }: { files?: number; images?: readonly File[] } = {},
+  ): void {
     const type = this.type;
     const empty = message.trim() === '';
     const withFiles = files > 0;
     if (!type || (empty && !withFiles)) return;
-    const sent = this.startSending(empty ? '' : message, files);
+    const sent = this.startSending(empty ? '' : message, files, images);
     const typeMessage = () => {
       // A paste's end in the words would end the paste early: it is dropped.
       if (!empty)
@@ -603,10 +607,10 @@ export class SessionChat {
    * that turn, at the agent's next call, so the turn going on lets it go; a
    * source that cannot stop the turn holds it for a prompt of its own.
    */
-  private startSending(text: string, files: number): string {
+  private startSending(text: string, files: number, images: readonly File[]): string {
     const last = this.state.turns.at(-1);
     const into = last && this.busy() && this.state.interruptible ? last.steps.length : null;
-    const sent = this.sent.start(text, last?.id ?? null, { files, into });
+    const sent = this.sent.start(text, last?.id ?? null, { files, images, into });
     this.publish({ ...this.state, sending: [...this.state.sending, sent] });
     return sent.id;
   }

@@ -10,7 +10,7 @@ export type ChatSendResult = { sent: true } | { sent: false; landed: readonly st
 /**
  * The composer's next message, from its files to its send. When the pane
  * hands files in (`handOff`), the paperclip, a paste on the chat and a drop on
- * the pane all go through `useHeldFiles`, New session's rule, and wait as chips
+ * the pane all go through `useHeldFiles`, New session's rule, and wait
  * over the field until the message goes. While they upload, `sending` holds
  * the send; what did not reach the host stays, with the words, to be sent
  * again.
