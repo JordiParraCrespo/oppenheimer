@@ -99,7 +99,7 @@ to `SKILL.md`.
 - **No first task reaches every picker.** Muse took none, and New session
   still required one, a bot waited on a task Muse never got, and Plan's Start
   session moved the task to In progress beside an idle terminal
-  (`6dd44e03f`, `ba75005b3`). Each now derives from the catalog (`takesTask`,
+  (`6dd44e03f`, `ba75005b3`). Each now derives from the catalog (`agentTakesTask`,
   the bot launch policy, the automation filters); their comments name the
   agents left out.
 - **An agent whose work outlives its terminal needs `quit`.** `hermes chat` is
