@@ -373,8 +373,9 @@ product and kit packages, and fails on an unused file, dependency or export.
 
 ## Patterns agents get wrong
 
-- Creating `components/<screen>/`, `hooks/` or `utils/` beside `features/`. No
-  import rule reads such a folder, so the checker rejects it.
+- Creating `components/<screen>/`, `hooks/` or `utils/` beside `features/` or
+  beside `src/`. No rule on the layers reads such a folder, so the checker rejects
+  it.
 - Naming a feature after the page (`settings`, `team`, `home`) instead of the
   module it renders.
 - Adding a sub-folder inside `components/` when a feature grows. Split the

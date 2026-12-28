@@ -463,30 +463,52 @@ test('an app file the kit already ships is reported', () => {
   );
 });
 
-test('an app has no folder of code beside its routes, its features and what starts them', () => {
+test('an app has its code in its routes, its features and what starts them', () => {
   const code = 'export const x = 1;\n';
-  const ofBoth = ['components/thing.tsx', 'hooks/use-thing.ts', 'utils/dates/format.ts'];
+  const elsewhere = [
+    'components/thing.tsx',
+    'components/thing.svg',
+    'hooks/use-thing.ts',
+    'utils/dates/format.ts',
+    'utils.ts',
+  ];
   const kept = ['lib/nav.ts', '__tests__/fakes.ts', 'types/env.d.ts'];
-  // Neither has code of ours: styles and pictures, and what a tool left there.
-  const noCode = ['styles/globals.css', 'assets/logo.svg'];
+  // No code of ours: settings, styles and pictures, and what a tool wrote or left there.
+  const settings = ['app.config.ts', 'native-sources.d.ts', 'routeTree.gen.ts'];
+  const pictures = ['styles/globals.css', 'assets/logo.svg'];
   const ofATool = ['.expo', 'node_modules', 'android', 'ios', 'dist', 'coverage'].map(
     (folder) => `${folder}/made.ts`,
   );
-  const files = [...ofBoth, ...kept, ...noCode, ...ofATool];
+  const files = [...elsewhere, ...kept, ...settings, ...pictures, ...ofATool];
+  const inWeb = [
+    ...[...files, 'app.tsx', 'main.tsx', 'providers/query.tsx'].map((path) => `src/${path}`),
+    ...['components/thing.tsx', 'utils.ts', ...settings, ...ofATool],
+  ];
   const { report } = check(
-    Object.fromEntries([...files, 'providers/query.tsx'].map((path) => [`src/${path}`, code])),
-    onThePhone(Object.fromEntries([...files, 'app/index.tsx'].map((path) => [path, code]))),
+    Object.fromEntries(inWeb.map((path) => [path, code])),
+    onThePhone(
+      Object.fromEntries([...files, 'index.ts', 'app/index.tsx'].map((path) => [path, code])),
+    ),
   );
-  const refused = [...report.matchAll(/(apps\/\S+): an app has no code beside/g)];
-  assert.deepEqual(refused.map(([, folder]) => folder).sort(), [
+  const refused = [...report.matchAll(/(apps\/\S+): the code of \S+ is in/g)];
+  assert.deepEqual(refused.map(([, path]) => path).sort(), [
     'apps/mobile/components',
     'apps/mobile/hooks',
     'apps/mobile/utils',
+    'apps/mobile/utils.ts',
+    'apps/web/components',
     'apps/web/src/components',
     'apps/web/src/hooks',
     'apps/web/src/utils',
+    'apps/web/src/utils.ts',
+    'apps/web/utils.ts',
   ]);
   assert.match(report, /What one feature uses is in src\/features\/<module>\/<kind>\//);
+});
+
+test("a component in an app's types/ is no declaration and is reported", () => {
+  const { report } = check({ 'src/types/row.tsx': 'export const Row = () => null;\n' });
+  assert.match(report, /apps\/web\/src\/types: the code of apps\/web\/src is in/);
 });
 
 test("a product query hook on TanStack's own useQuery is reported; the core's passes", () => {

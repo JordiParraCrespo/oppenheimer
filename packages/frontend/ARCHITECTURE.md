@@ -278,7 +278,8 @@ in `packages/tsconfig/depcruise/`.
 [`apps/web/ARCHITECTURE.md`](../../apps/web/ARCHITECTURE.md), "What the checkers enforce".
 
 `pnpm check:structure` (`scripts/check-frontend-structure.mjs`) checks the
-shapes the cruiser cannot: feature names against the module lists, the kind
+shapes the cruiser cannot: feature names against the module lists, that an app
+has its code in its routes, its features and what starts them, the kind
 directories of a feature and of a kit's concern, what a file of a kind is (a
 `use-*` name in `hooks/`, no markup in `lib/`, a feature's specs in
 `__tests__/` and its dialogs in `dialogs/`), the `index.ts` of a concern with no
