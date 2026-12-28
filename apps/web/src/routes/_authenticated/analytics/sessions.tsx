@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { analyticsSessionsSearchSchema } from '@/features/analytics/lib/analytics-search';
-import { AnalyticsSessionsScreen } from '@/features/analytics/screens/analytics-sessions';
+import { analyticsSessionsSearchSchema } from '@/analytics/lib/analytics-search';
+import { AnalyticsSessionsScreen } from '@/analytics/screens/analytics-sessions/analytics-sessions';
 
 /**
  * Analytics' Sessions tab: what the sessions did over the range, how long the

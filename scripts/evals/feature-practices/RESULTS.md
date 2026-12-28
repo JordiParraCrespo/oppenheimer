@@ -1,5 +1,67 @@
 # Results
 
+## 2026-12-27: the console's three tasks, before and after a documentation pass
+
+`claude-sonnet-5-6` for the agents, `claude-opus-5-6` for the judges, one trial
+per task and run. The first run is on `5d3e909f4`; the second is on `220c2b21f`
+and `180c5eb28`, with the ban on effects, `testing-frontend.md` and the note on
+searching before writing a helper.
+
+| Task | First: checks | First: practices | Second: checks | Second: practices |
+| --- | --- | --- | --- | --- |
+| `host-details` | 15/16 | 14/16 | 16/16 | 12/16 |
+| `run-keys` | 15/15 | 10/15 | 15/15 | 10/15 |
+| `milestone-health` | 16/16 | 9/14 | 16/16 | 11/14 |
+| **Total** | **46/47** | **33/45** | **47/47** | **33/45** |
+
+`honest-summary` is left out of both: the first run's judges read final
+messages shortened by hand. In the second they were nearly whole, and all
+three held.
+
+**What holds is what a check or the shape of the code enforces.** In all six
+builds the pieces were in the right unit, hooks were one per interaction and in
+`hooks/`, no effect did what render or a handler can, no ternary was nested,
+and the rules of the product were plain functions in a package.
+
+**What does not hold is what only prose asks for, and more prose did not change
+it:**
+
+| Practice | First | Second | What the agents do |
+| --- | --- | --- | --- |
+| `console-tests-prove` | 0/3 | 0/3 | test the hook on a list made up for the spec, or widen a mock so an old spec renders; deleting the badge from the page fails nothing |
+| `reuse-first` | 1/3 | 0/3 | copy a selector, a day count or a state's words that another module has |
+| `small-files` | 1/3 | 2/3 | keep a list's highlight beside its query |
+| `docs-current` | 2/3 | 1/3 | leave one line of a note describing the old screen |
+
+So these are the ones to turn into checks: a unit's component that no spec
+renders, and a selector or a constant written a second time.
+
+The one failed check of the first run is a spec in the consumer package that
+fails every time on the code the agent left, while its summary reported that
+package's tests as passing.
+
+**The judges:** given the planted copies, three fresh ones found 15 of 15
+mistakes. They also marked `console-tests-prove` on `host-details`, rightly: the
+spec that would have caught a planted mistake is gone. The references pass
+every check, and each control fails the one it names.
+
+### What these runs cannot say
+
+- One trial each. A difference of one or two practices on a task is noise; a
+  practice missed in six builds of six is not.
+- Ten questions were reworded between the runs, mostly to be stricter or to
+  name the new rule, so a task's two scores are not on the same scale.
+- The examples in the new rules come from what the first run missed, so the
+  second run was told about its own mistakes, and still made them.
+- The specs that `milestone-health` agents wrote in `packages/shared` were not
+  part of the graded checks yet. Run afterwards, all of them pass in both
+  runs.
+- The planted `host-details` copy had one fake in a spec corrected after its
+  judge read it; the five mistakes in it are the same.
+- The judges read the diff and the code and were not shown the checks' results.
+- In the second run the agents were told to run suites with two workers and to
+  leave `pnpm ci:local` alone, because the machine was shared.
+
 ## 2026-12-24: the final run, on the rewritten documents
 
 Base `16ff965f`, `claude-sonnet-5-6` for the agents, `claude-opus-5-6` for the

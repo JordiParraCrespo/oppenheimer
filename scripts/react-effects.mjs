@@ -1,0 +1,48 @@
+/**
+ * Where React's effects may be called: the console's own effects live in a few
+ * shared hooks, and everything else derives in render, answers an event or
+ * calls one of those. The rule, and which hook answers which need, is "No
+ * effects" in `.agents/rules/frontend-architecture.md`.
+ *
+ * Used by `check-frontend-structure.mjs`.
+ */
+import ts from 'typescript';
+
+/** The shared hooks' files. The design system wraps the DOM, so it is not read at all. */
+const HOMES = ['packages/frontend/core/src/react/effects.ts'];
+
+/** What the rule covers: the console, and the packages it is made of below it. */
+const COVERED = /^(apps\/web|packages\/frontend\/(core|consumer|web))\/src\//;
+
+export const effectsBanned = (name) =>
+  COVERED.test(name) && !HOMES.includes(name) && !/\/__tests__\/|\.spec\.tsx?$/.test(name);
+
+const EFFECTS = new Set(['useEffect', 'useLayoutEffect', 'useInsertionEffect']);
+
+/** The line of every call to a React effect, through `React.` or a renamed import too. */
+export function effectLines(source, name) {
+  const file = ts.createSourceFile(
+    name,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    name.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const local = new Set(EFFECTS);
+  const lines = [];
+  const visit = (node) => {
+    if (ts.isImportSpecifier(node) && node.propertyName && EFFECTS.has(node.propertyName.text)) {
+      local.add(node.name.text);
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const called = ts.isPropertyAccessExpression(callee)
+        ? EFFECTS.has(callee.name.text)
+        : ts.isIdentifier(callee) && local.has(callee.text);
+      if (called) lines.push(file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return lines;
+}

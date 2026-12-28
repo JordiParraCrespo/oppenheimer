@@ -10,7 +10,7 @@ watch, hidden, and the person shows them whenever they want. Proposed
 - **Display only.** A hidden session runs, wakes, notifies the Inbox and
   answers the API like any other. Only the console's sidebar leaves it out.
 - **The API's, not the device's.** Unlike a hidden project
-  (`apps/web/src/features/sessions/lib/hidden-projects.ts`), whether a
+  (`apps/web/src/sessions/sessions-sidebar/lib/hidden-projects.ts`), whether a
   session is hidden is stored on the session, so the person's other devices
   and the bot that started it agree. A bot can only start a session hidden
   if the flag lives on the session.

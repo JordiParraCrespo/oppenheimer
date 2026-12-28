@@ -238,6 +238,16 @@ function modelOf(value: unknown): string | null {
   return model && !model.startsWith('<') ? model : null;
 }
 
+/** The list a call carries: none yet for one task's change, the whole list for a todo call. */
+function todosHeld(
+  kind: ChatToolCall['kind'],
+  task: ChatToolCall['task'],
+  input: Loose,
+): ChatToolCall['todos'] {
+  if (task) return [];
+  return kind === 'todo' ? todosOf(input.todos) : null;
+}
+
 function toolCall(block: Loose): ChatToolCall {
   const name = text(block.name) ?? 'tool';
   const input = record(block.input) ?? {};
@@ -257,7 +267,7 @@ function toolCall(block: Loose): ChatToolCall {
     diff: edits ? diffOf(edits) : null,
     edits,
     editsTruncated: block.truncated === true,
-    todos: task ? [] : kind === 'todo' ? todosOf(input.todos) : null,
+    todos: todosHeld(kind, task, input),
     task,
     plan: kind === 'plan' ? fieldOf(input, ['plan']) : null,
     questions: kind === 'question' ? questionsOf(input.questions) : null,

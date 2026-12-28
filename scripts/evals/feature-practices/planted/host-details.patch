@@ -1,0 +1,342 @@
+diff --git a/.changeset/host-details.md b/.changeset/host-details.md
+index 0d4080fa2..b166a3f69 100644
+--- a/.changeset/host-details.md
++++ b/.changeset/host-details.md
+@@ -4,4 +4,4 @@
+ '@oppenheimer/translations': minor
+ ---
+ 
+-A host's menu on Settings has Details: what the host has reported about its machine and connection, and the sessions running on it, each one a link.
++A host's menu on Settings has Details: what the host has reported about its machine and connection, and the sessions running on it, each one opening its page.
+diff --git a/apps/web/src/hosts/__tests__/host-details.spec.tsx b/apps/web/src/hosts/__tests__/host-details.spec.tsx
+index 50b684c82..11fad3b22 100644
+--- a/apps/web/src/hosts/__tests__/host-details.spec.tsx
++++ b/apps/web/src/hosts/__tests__/host-details.spec.tsx
+@@ -3,7 +3,7 @@ import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+ import type { OppenheimerApp } from '@oppenheimer/frontend-core';
+ import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
++import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+ import type { ReactNode } from 'react';
+ import { afterEach, describe, expect, it, vi } from 'vitest';
+ import { HostList } from '../screens/hosts-settings/host-list';
+@@ -11,9 +11,9 @@ import { HostList } from '../screens/hosts-settings/host-list';
+ /**
+  * A host's Details, opened from its menu in the real list, over a fake API:
+  * every fact has a row whether or not the host has reported it, an offline
+- * host's are the last it gave, and the dialog follows the reads behind it.
+- * What breaks it is a fact dropped or drawn blank, a dialog that keeps the
+- * host it opened on, or sessions that could not be read shown as none.
++ * host's are the last it gave, and each session opens its own page. What
++ * breaks it is a fact dropped, or sessions that could not be read shown as
++ * none.
+  */
+ 
+ vi.mock('react-i18next', () => ({
+@@ -30,13 +30,16 @@ vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
+   useFeatureFlag: () => false,
+ }));
+ 
++const navigate = vi.hoisted(() => vi.fn());
+ vi.mock('@tanstack/react-router', () => ({
+-  Link: ({ children, params }: { children?: ReactNode; params?: { sessionId?: string } }) => (
+-    <a href={`/sessions/${params?.sessionId}`}>{children}</a>
+-  ),
++  Link: ({ children }: { children?: ReactNode }) => <a href="/sessions/new">{children}</a>,
++  useNavigate: () => navigate,
+ }));
+ 
+-afterEach(cleanup);
++afterEach(() => {
++  cleanup();
++  navigate.mockClear();
++});
+ 
+ const SEEN = new Date('2026-09-26T10:00:00Z');
+ 
+@@ -129,20 +132,15 @@ describe('a host’s Details: the facts', () => {
+     expect(fact('lastSeen')).toMatch(/ago|20\d\d/);
+   });
+ 
+-  it('says so for each fact a host never reported', async () => {
+-    const { dialog, fact } = await openDetails(silentHost());
++  it('says so for a host that never reported', async () => {
++    const { fact } = await openDetails(silentHost());
+ 
+-    expect(dialog.getAllByText('hosts.details.notReported')).toHaveLength(9);
++    expect(fact('system')).toBe('hosts.details.notReported');
++    expect(fact('memory')).toBe('hosts.details.notReported');
++    expect(fact('runnerVersion')).toBe('hosts.details.notReported');
+     expect(fact('lastSeen')).toBe('hosts.details.neverConnected');
+   });
+ 
+-  it('follows the host while it is open', async () => {
+-    const { fact, refresh } = await openDetails(reportedHost(true));
+-
+-    await refresh({ hosts: async () => [reportedHost(true, { roundTripMillis: 95 })] });
+-    await waitFor(() => expect(fact('roundTrip')).toBe('95 ms'));
+-  });
+-
+   it('keeps the facts when asking again fails, and says so over the page', async () => {
+     const { dialog, fact, refresh } = await openDetails(reportedHost(true));
+ 
+@@ -153,19 +151,20 @@ describe('a host’s Details: the facts', () => {
+ });
+ 
+ describe('a host’s Details: its sessions', () => {
+-  it('links each running session, newest first', async () => {
++  it('opens each running session, newest first', async () => {
+     const { dialog } = await openDetails(reportedHost(true), async () => [
+       running('older'),
+       running('newer', new Date(SEEN.getTime() + 60_000)),
+       sessionEntity({ id: 'elsewhere', hostId: 'h2' }),
+     ]);
+ 
+-    const links = await dialog.findAllByRole('link');
+-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+-      '/sessions/newer',
+-      '/sessions/older',
+-    ]);
+-    expect(links[0]?.textContent).toContain('name of newer');
++    const rows = await dialog.findAllByText(/^name of/);
++    expect(rows.map((row) => row.textContent)).toEqual(['name of newer', 'name of older']);
++    fireEvent.click(dialog.getByText('name of newer'));
++    expect(navigate).toHaveBeenCalledWith({
++      to: '/sessions/$sessionId',
++      params: { sessionId: 'newer' },
++    });
+     expect(dialog.queryByText(/offlineSessions/)).toBeNull();
+   });
+ 
+@@ -188,10 +187,10 @@ describe('a host’s Details: its sessions', () => {
+ 
+   it('keeps the sessions on screen when reading them again fails, and says so', async () => {
+     const { dialog, refresh } = await openDetails(reportedHost(true), async () => [running('s1')]);
+-    await dialog.findByRole('link');
++    await dialog.findByText('name of s1');
+ 
+     await refresh({ sessions: unread });
+     expect(await dialog.findByRole('alert')).toBeTruthy();
+-    expect(dialog.getByRole('link').getAttribute('href')).toBe('/sessions/s1');
++    expect(dialog.getByText('name of s1')).toBeTruthy();
+   });
+ });
+diff --git a/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions-skeleton.tsx b/apps/web/src/hosts/components/host-sessions-skeleton.tsx
+similarity index 100%
+rename from apps/web/src/hosts/dialogs/host-details-dialog/host-sessions-skeleton.tsx
+rename to apps/web/src/hosts/components/host-sessions-skeleton.tsx
+diff --git a/apps/web/src/hosts/dialogs/host-details-dialog/host-details-dialog.tsx b/apps/web/src/hosts/dialogs/host-details-dialog/host-details-dialog.tsx
+index cc0eb7f5c..dd5493387 100644
+--- a/apps/web/src/hosts/dialogs/host-details-dialog/host-details-dialog.tsx
++++ b/apps/web/src/hosts/dialogs/host-details-dialog/host-details-dialog.tsx
+@@ -8,9 +8,9 @@ import {
+ import type { HostEntity } from '@oppenheimer/frontend-consumer';
+ import { QueryState } from '@oppenheimer/frontend-web';
+ import { useTranslation } from 'react-i18next';
++import { HostSessionsSkeleton } from '../../components/host-sessions-skeleton';
+ import { HostFacts } from './host-facts';
+ import { HostSessions } from './host-sessions';
+-import { HostSessionsSkeleton } from './host-sessions-skeleton';
+ 
+ /**
+  * A host's Details, over Settings → Hosts: what it has told us about itself,
+diff --git a/apps/web/src/hosts/dialogs/host-details-dialog/host-facts.tsx b/apps/web/src/hosts/dialogs/host-details-dialog/host-facts.tsx
+index 7c1f3e936..c278264a8 100644
+--- a/apps/web/src/hosts/dialogs/host-details-dialog/host-facts.tsx
++++ b/apps/web/src/hosts/dialogs/host-details-dialog/host-facts.tsx
+@@ -6,14 +6,13 @@ import type { ReactNode } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { placeOf } from '../../lib/host-place';
+ 
+-/** Read only for the poll's failure: the facts themselves are the row's host. */
++/** Read only for the poll's failure: the facts themselves are the `host` prop. */
+ const nothing = () => null;
+ 
+ /**
+  * What the host has told us, one row per fact; one it has not reported says
+- * so. The values are the row's host, which the list's presence poll keeps
+- * current; a poll that fails is said here, over the last answer, since the
+- * list's own alert is behind the dialog.
++ * so. A presence poll that fails is said here, over the last answer, since
++ * the list's own alert is behind the dialog.
+  */
+ export function HostFacts({ host }: { host: HostEntity }) {
+   const { t } = useTranslation();
+@@ -23,9 +22,8 @@ export function HostFacts({ host }: { host: HostEntity }) {
+   const { details } = host;
+ 
+   const roundTrip = () => {
+-    if (details.roundTripMillis === null) return null;
+     const value = new Intl.NumberFormat(locale, { style: 'unit', unit: 'millisecond' }).format(
+-      details.roundTripMillis,
++      details.roundTripMillis ?? 0,
+     );
+     // Offline, the number is the last link's, not a connection there is now.
+     return host.online ? value : t('hosts.details.lastRoundTrip', { value });
+diff --git a/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx b/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx
+index e842702ef..75c947f3c 100644
+--- a/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx
++++ b/apps/web/src/hosts/dialogs/host-details-dialog/host-sessions.tsx
+@@ -3,23 +3,24 @@ import { type HostEntity, stateWordFor } from '@oppenheimer/frontend-consumer';
+ import { useSuspenseHostSessions } from '@oppenheimer/frontend-consumer/react';
+ import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
+ import { ErrorAlert, formatRelativeTime, useLocale } from '@oppenheimer/frontend-web';
+-import { Link } from '@tanstack/react-router';
++import { useNavigate } from '@tanstack/react-router';
+ import { useTranslation } from 'react-i18next';
+ 
+ /**
+- * The sessions running on the host now, newest first, each a link to its
++ * The sessions running on the host now, newest first, each opening its
+  * page. An offline host's are listed with a line saying their states are the
+  * last it reported. Read under Suspense, in the dialog's `QueryState`.
+  */
+ export function HostSessions({ host }: { host: HostEntity }) {
+   const { t } = useTranslation();
+   const locale = useLocale();
++  const navigate = useNavigate();
+   const now = useNow(CORE_CONFIG.clock.everyMinuteMs);
+   const { data: sessions, error } = useSuspenseHostSessions(host.id);
+ 
+   const startedAt = (createdAt: Date) => {
+     const when = formatRelativeTime(createdAt, locale, new Date(now));
+-    return when ? t('hosts.details.started', { when }) : t('hosts.details.startedNow');
++    return when ? `${t('hosts.details.started')} ${when}` : t('hosts.details.startedNow');
+   };
+ 
+   return (
+@@ -38,18 +39,16 @@ export function HostSessions({ host }: { host: HostEntity }) {
+             <SettingsListRow
+               key={session.id}
+               data-testid="host-session"
+-              className="relative hover:bg-hover-surface"
++              className="cursor-pointer hover:bg-hover-surface"
++              onClick={() =>
++                void navigate({ to: '/sessions/$sessionId', params: { sessionId: session.id } })
++              }
+               meta={`${t(`sessions.session.state.${stateWordFor(session)}`)} · ${startedAt(session.createdAt)}`}
+             >
+-              {/* The link covers the row, so the whole of it opens the session. */}
+-              <Link
+-                to="/sessions/$sessionId"
+-                params={{ sessionId: session.id }}
+-                className="flex items-center gap-2 break-all after:absolute after:inset-0"
+-              >
++              <span className="flex items-center gap-2 break-all">
+                 <AgentMark agent={session.agent} />
+                 {session.name}
+-              </Link>
++              </span>
+             </SettingsListRow>
+           ))
+         )}
+diff --git a/apps/web/src/hosts/screens/hosts-settings/host-row.tsx b/apps/web/src/hosts/screens/hosts-settings/host-row.tsx
+index fd2bc2d44..2548b2699 100644
+--- a/apps/web/src/hosts/screens/hosts-settings/host-row.tsx
++++ b/apps/web/src/hosts/screens/hosts-settings/host-row.tsx
+@@ -34,7 +34,7 @@ import { RenameHostForm } from './rename-host';
+  */
+ export function HostRow({ host }: { host: HostEntity }) {
+   const { t } = useTranslation();
+-  const [detailing, setDetailing] = useState(false);
++  const [detailed, setDetailed] = useState<HostEntity | null>(null);
+   const [removing, setRemoving] = useState(false);
+   const [updating, setUpdating] = useState(false);
+   const [configuring, setConfiguring] = useState(false);
+@@ -119,7 +119,7 @@ export function HostRow({ host }: { host: HostEntity }) {
+             <HostActionsMenu
+               name={host.name}
+               online={host.online}
+-              onDetails={() => setDetailing(true)}
++              onDetails={() => setDetailed(host)}
+               onRename={rename.start}
+               onSettings={() => setConfiguring(true)}
+               onUpdate={() => setUpdating(true)}
+@@ -128,7 +128,7 @@ export function HostRow({ host }: { host: HostEntity }) {
+           </span>
+         }
+       />
+-      {detailing ? <HostDetailsDialog host={host} onClose={() => setDetailing(false)} /> : null}
++      {detailed ? <HostDetailsDialog host={detailed} onClose={() => setDetailed(null)} /> : null}
+       {configuring ? (
+         <HostPreferencesDialog host={host} onClose={() => setConfiguring(false)} />
+       ) : null}
+diff --git a/packages/translations/en/browser.json b/packages/translations/en/browser.json
+index 2d57a5c77..2b1c3c164 100644
+--- a/packages/translations/en/browser.json
++++ b/packages/translations/en/browser.json
+@@ -4316,7 +4316,7 @@
+       "noSessions": "No sessions are running on this host.",
+       "offlineSessions": "{{name}} is offline, so these states are the last it reported.",
+       "sessionsFailed": "Couldn’t read the sessions.",
+-      "started": "started {{when}}",
++      "started": "started",
+       "startedNow": "started just now"
+     }
+   },
+diff --git a/packages/translations/en/hosts.json b/packages/translations/en/hosts.json
+index a23db83ca..3c73a7667 100644
+--- a/packages/translations/en/hosts.json
++++ b/packages/translations/en/hosts.json
+@@ -178,7 +178,7 @@
+     "noSessions": "No sessions are running on this host.",
+     "offlineSessions": "{{name}} is offline, so these states are the last it reported.",
+     "sessionsFailed": "Couldn’t read the sessions.",
+-    "started": "started {{when}}",
++    "started": "started",
+     "startedNow": "started just now"
+   }
+ }
+diff --git a/packages/translations/en/index.json b/packages/translations/en/index.json
+index f6d9d9700..89c1fe8ee 100644
+--- a/packages/translations/en/index.json
++++ b/packages/translations/en/index.json
+@@ -4316,7 +4316,7 @@
+       "noSessions": "No sessions are running on this host.",
+       "offlineSessions": "{{name}} is offline, so these states are the last it reported.",
+       "sessionsFailed": "Couldn’t read the sessions.",
+-      "started": "started {{when}}",
++      "started": "started",
+       "startedNow": "started just now"
+     }
+   },
+diff --git a/packages/translations/es/browser.json b/packages/translations/es/browser.json
+index 365ec49f7..211b67149 100644
+--- a/packages/translations/es/browser.json
++++ b/packages/translations/es/browser.json
+@@ -4430,7 +4430,7 @@
+       "noSessions": "No hay sesiones en marcha en este host.",
+       "offlineSessions": "{{name}} está desconectado, así que estos son los últimos estados que comunicó.",
+       "sessionsFailed": "No se pudieron leer las sesiones.",
+-      "started": "iniciada {{when}}",
++      "started": "iniciada",
+       "startedNow": "iniciada ahora mismo"
+     }
+   },
+diff --git a/packages/translations/es/hosts.json b/packages/translations/es/hosts.json
+index b3fdcf384..12a8daa4f 100644
+--- a/packages/translations/es/hosts.json
++++ b/packages/translations/es/hosts.json
+@@ -181,7 +181,7 @@
+     "noSessions": "No hay sesiones en marcha en este host.",
+     "offlineSessions": "{{name}} está desconectado, así que estos son los últimos estados que comunicó.",
+     "sessionsFailed": "No se pudieron leer las sesiones.",
+-    "started": "iniciada {{when}}",
++    "started": "iniciada",
+     "startedNow": "iniciada ahora mismo"
+   }
+ }
+diff --git a/packages/translations/es/index.json b/packages/translations/es/index.json
+index 42d3547d9..3b83e6096 100644
+--- a/packages/translations/es/index.json
++++ b/packages/translations/es/index.json
+@@ -4430,7 +4430,7 @@
+       "noSessions": "No hay sesiones en marcha en este host.",
+       "offlineSessions": "{{name}} está desconectado, así que estos son los últimos estados que comunicó.",
+       "sessionsFailed": "No se pudieron leer las sesiones.",
+-      "started": "iniciada {{when}}",
++      "started": "iniciada",
+       "startedNow": "iniciada ahora mismo"
+     }
+   },

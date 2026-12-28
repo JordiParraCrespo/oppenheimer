@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { projectsSearchSchema } from '@/features/projects/lib/projects-search';
-import { ProjectsScreen } from '@/features/projects/screens/projects';
+import { projectsSearchSchema } from '@/projects/lib/projects-search';
+import { ProjectsScreen } from '@/projects/screens/projects/projects';
 
 /**
  * Plan's Projects: the workspace's projects, made and edited here rather

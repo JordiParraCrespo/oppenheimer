@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { BotOpenTab } from '@/features/bots/sections/bot-open-tab';
-import { BotSideChat } from '@/features/bots/sections/bot-side-chat';
-import { SessionScreen } from '@/features/sessions/screens/session';
-import { SessionTabs } from '@/features/sessions/sections/session-tabs';
+import { BotOpenTab } from '@/bots/bot-open-tab/bot-open-tab';
+import { BotSideChat } from '@/bots/bot-side-chat/bot-side-chat';
+import { SessionScreen } from '@/sessions/screens/session';
+import { SessionTabs } from '@/sessions/session-tabs/session-tabs';
 
 /**
  * One session. The screen owns the pane — a terminal sizes itself from the box

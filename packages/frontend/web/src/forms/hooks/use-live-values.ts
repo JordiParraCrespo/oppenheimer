@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useRef } from 'react';
 import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form';
 import { changedFields } from '../lib/changed-fields';
 import { KEEP_TYPED } from '../lib/keep-typed';
@@ -28,7 +29,7 @@ export function useLiveValues<T extends FieldValues, C, O>(
   const { getFieldState, getValues, reset, setValue } = form;
   const seen = useRef(values);
 
-  useEffect(() => {
+  useOncePer(values, () => {
     if (Object.keys(changedFields(seen.current, values)).length === 0) return;
     seen.current = values;
     const held = holds({
@@ -38,5 +39,5 @@ export function useLiveValues<T extends FieldValues, C, O>(
     }).map((name) => [name, getValues(name)] as const);
     reset(values, { ...KEEP_TYPED, keepFieldsRef: true });
     for (const [name, value] of held) setValue(name, value, { shouldDirty: true });
-  }, [values, holds, getFieldState, getValues, reset, setValue]);
+  });
 }

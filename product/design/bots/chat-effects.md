@@ -60,7 +60,7 @@ down after it; `wizard`, a wand drawing an arc of sparkles until its spell goes 
   who turns on reduced motion mid-sequence sees nothing more start.
 - **Played once, as it lands.** Nothing is stored beyond the call's step:
   the chat plays a `play_effect` step that ended well when it arrives while
-  the chat is open (`apps/web/src/features/bots/hooks/use-chat-effects.ts`).
+  the chat is open (`apps/web/src/bots/bot-transcript/hooks/use-chat-effects.ts`).
   The history a chat opens on, a reload, and an older page read by
   scrolling up never play. A refused call or an effect the console does not
   know plays nothing.

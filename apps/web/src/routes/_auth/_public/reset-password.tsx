@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { resetPasswordSearchSchema } from '@/features/auth/lib/search';
-import { ResetPasswordScreen } from '@/features/auth/screens/reset-password';
+import { resetPasswordSearchSchema } from '@/auth/lib/search';
+import { ResetPasswordScreen } from '@/auth/screens/reset-password/reset-password';
 
 export const Route = createFileRoute('/_auth/_public/reset-password')({
   validateSearch: resetPasswordSearchSchema,
