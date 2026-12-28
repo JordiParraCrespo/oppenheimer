@@ -412,6 +412,10 @@ const RAISES = {
     ['scripts/module-layout.mjs', ["      if (name === 'hosts') continue;"]],
   ],
   'command-to-a-host-can-come-twice': [
+    [
+      'apps/api/src/sessions/infrastructure/relay-dispatch.adapter.ts',
+      ['        commandId: randomUUID(),'],
+    ],
     [`${RUNNER}/daemon/link_commands.go`, ['\t\tif subject.CommandID == "" {']],
     [`${RUNNER}/link/replays.go`, ['func (r *Replays[T]) Get(commandID string) (T, bool) {']],
     [`${RUNNER}/direct/handshake.go`, ['\tcase m.T == msgHello && !h.proved:']],
