@@ -268,15 +268,18 @@ function withoutSeeds(tag) {
 /**
  * Whether the parent uses `binding` for itself, beside handing it to
  * `<consumer>`: a control of its own waits on the value, as a button's
- * `disabled={!email}` does, or it calls the mutation. Drawing the query's
- * loading or its failure is not a use: the consumer that fetches draws those.
+ * `disabled={!email}` does, it calls the mutation, or it reads what is in the
+ * value, as a title with `bot.name` does. Drawing the query's loading or its
+ * failure is not a use: the consumer that fetches draws those.
  */
 function usedByParent(source, binding, consumer) {
   let own = source;
   for (const tag of jsxUsages(source, consumer)) own = own.replace(tag, '');
   return (
     new RegExp(`\\bdisabled={[^{}]*\\b${binding}\\b[^{}]*}`).test(own) ||
-    new RegExp(`\\b${binding}\\.mutate(?:Async)?\\b`).test(own)
+    new RegExp(`\\b${binding}(?:\\.data)?\\??\\.(?!(?:${QUERY_FIELDS.join('|')}|refetch)\\b)`).test(
+      own,
+    )
   );
 }
 
@@ -306,12 +309,13 @@ function queryHooksOf(source) {
  * The kind is what decides whether handing it a query result is a mistake:
  * `forms/` and `components/` are forbidden to fetch, so the section above them
  * *must* pass the pending flag and the error down. A `sections/`, `dialogs/` or
- * `screens/` sibling has no such excuse.
+ * `screens/` sibling has no such excuse. One from the same directory, `./x`,
+ * goes by.
  */
 function featureComponentsOf(source) {
   const byName = new Map();
   const pattern =
-    /import\s*(?:type\s*)?{([^}]*)}\s*from\s*'[^']*features\/[^'/]+\/([a-z_]+)\/[^']*'/g;
+    /import\s*(?:type\s*)?{([^}]*)}\s*from\s*'(?:[^']*features\/[^'/]+|\.\.)\/([a-z_]+)\/[^']*'/g;
   let match = pattern.exec(source);
   while (match !== null) {
     for (const part of match[1].split(',')) {
@@ -374,10 +378,13 @@ const FETCHING_KINDS = new Set(['screens', 'sections', 'dialogs']);
  * re-renders the rest of the page. Two siblings genuinely sharing one result
  * pass.
  */
-function checkQueryStaysHome(source, label, locals, readTag = (tag) => tag) {
-  const hooks = queryHooksOf(source);
+function checkQueryStaysHome(raw, label, locals) {
+  const hooks = queryHooksOf(raw);
   if (hooks.size === 0) return;
   if (locals.size === 0) return;
+  // A comment and an i18n key say the names of a module too.
+  const source = code(raw).replace(/"[^"\n]*"|'[^'\n]*'/g, "''");
+  checkPartsStayHome(source, label, locals, hooks);
   const bindings = queryBindingsOf(source, hooks);
   if (bindings.size === 0) return;
 
@@ -393,7 +400,7 @@ function checkQueryStaysHome(source, label, locals, readTag = (tag) => tag) {
         if (!consumers.has(binding)) consumers.set(binding, new Map());
         // One that only seeds itself still shares the query with another.
         const readers = consumers.get(binding);
-        const follows = readers.get(component)?.follows || readIn(readTag(tag));
+        const follows = readers.get(component)?.follows || readIn(withoutSeeds(tag));
         readers.set(component, { ...origin, follows });
       }
     }
@@ -403,10 +410,41 @@ function checkQueryStaysHome(source, label, locals, readTag = (tag) => tag) {
     if (readers.size !== 1) continue;
     const [component, { path, reads, follows }] = [...readers][0];
     if (!reads || !follows || usedByParent(source, binding, component)) continue;
-    fail(
-      `${label}: subscribes to \`${binding}\` only to hand it to <${component} /> (${path}), its one consumer. It may fetch — let it call the hook, so a settle of this query stops re-rendering everything beside it. See .agents/rules/frontend-architecture.md`,
-    );
+    failForOneChild(label, binding, component, path);
   }
+}
+
+/**
+ * The same of a query that is taken apart where it is called, as in
+ * `const { data: hosts = [], error } = useHosts()`. The names of one call are
+ * one query, and a parent that says any of them outside the one child's tag
+ * uses it. Here that goes for a skeleton while `isPending` too: the part behind
+ * it may be one that a list draws as well. A pattern inside the pattern goes by.
+ */
+function checkPartsStayHome(source, label, locals, hooks) {
+  const calls = new RegExp(
+    `\\bconst\\s*{([^{}]*)}\\s*=\\s*(?:${[...hooks].join('|')})\\s*\\(`,
+    'g',
+  );
+  for (const [call, pattern] of source.matchAll(calls)) {
+    const names = pattern.split(',').flatMap((part) => part.match(/\w+(?=\s*(?:=|$))/) ?? []);
+    // The names themselves, not a key, an attribute or a field of something else.
+    const held = `(?<![^.]\\.)\\b(?:${names.join('|')})\\b(?![:=])`;
+    // In a callback, the parent is the one that reads it.
+    const isHanded = new RegExp(`={(?:(?!=>)[^{}])*${held}`);
+    for (const [component, { path, reads }] of locals) {
+      const tags = jsxUsages(source, component);
+      if (!reads || !tags.some((tag) => isHanded.test(withoutSeeds(tag)))) continue;
+      const own = tags.reduce((rest, tag) => rest.replace(tag, ''), source.replace(call, ''));
+      if (!new RegExp(held).test(own)) failForOneChild(label, names.join(', '), component, path);
+    }
+  }
+}
+
+function failForOneChild(label, held, component, path) {
+  fail(
+    `${label}: subscribes to \`${held}\` only to hand it to <${component} /> (${path}), its one consumer. It may fetch — let it call the hook, so a settle of this query stops re-rendering everything beside it. See .agents/rules/frontend-architecture.md`,
+  );
 }
 
 /** The root of a dialog: the web design system's, the web kit's and React Native's. */
@@ -538,7 +576,7 @@ for (const { app, keeps, routes, features, src, product, allow, kit } of APPS) {
   if (src) {
     for (const problem of moduleLayoutProblems(appDir, { app, allowed })) fail(problem);
     for (const { file, source, locals, takesProps } of moduleComponents(appDir)) {
-      checkQueryStaysHome(source, relative(root, file), locals, withoutSeeds);
+      checkQueryStaysHome(source, relative(root, file), locals);
       if (takesProps) failIfItReads(file, join(appDir, src));
     }
   }

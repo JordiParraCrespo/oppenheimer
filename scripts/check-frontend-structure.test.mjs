@@ -197,6 +197,27 @@ export function ThingsScreen() {
   assert.doesNotMatch(report, /subscribes to/);
 });
 
+test('a screen that imports its one section from `../sections/` is reported too; one that reads the value itself passes', () => {
+  const screen = (from, title) => `import { useThing } from '@oppenheimer/frontend-consumer/react';
+import { ThingBody } from '${from}';
+export function ThingScreen() {
+  const read = useThing();
+  const thing = read.data ?? null;
+  return <Page title={${title}}><ThingBody thing={thing} /></Page>;
+}
+`;
+  const { report } = checkPhone({
+    'features/things/screens/to-section.tsx': screen('../sections/thing-body', "''"),
+    'features/things/screens/to-component.tsx': screen('../components/thing-body', "''"),
+    'features/things/screens/titled.tsx': screen('../sections/thing-body', 'thing?.name'),
+  });
+  assert.match(
+    report,
+    /screens\/to-section\.tsx: subscribes to `thing` only to hand it to <ThingBody \/> \(sections\/\)/,
+  );
+  assert.match(report, /: 1 problem/, report);
+});
+
 test('a feature named after a page is reported; a module passes', () => {
   const { report } = checkPhone({
     'features/settings/screens/settings.tsx': 'export function SettingsScreen() {}\n',
@@ -567,7 +588,7 @@ export function Things() {
   assert.match(report, /: 2 problems/, report);
 });
 
-test('in a module, a query that only seeds an editor through an initial… prop passes; one it also follows does not', () => {
+test('a query that only seeds an editor through an initial… prop passes; one it also follows does not', () => {
   const editor = (props) => `import { useThing } from '@oppenheimer/frontend-consumer/react';
 import { ThingEditor } from '../dialogs/thing-editor';
 export function EditThing() {
@@ -576,19 +597,15 @@ export function EditThing() {
   return <ThingEditor ${props} />;
 }
 `;
-  const run = (props) => check({ 'src/things/screens/edit-thing.tsx': editor(props) }).report;
-  assert.match(run('initialDraft={toDraft({ ...thing.data })}'), /conform/);
-  assert.match(
-    run('initialDraft={toDraft({ ...thing.data })} stale={thing.isError}'),
-    /edit-thing\.tsx: subscribes to `thing`/,
-  );
-
-  const feature = checkPhone({
-    'features/things/screens/edit-thing.tsx': editor(
-      'initialDraft={toDraft({ ...thing.data })}',
-    ).replace('../dialogs', '@/features/things/dialogs'),
-  });
-  assert.match(feature.report, /edit-thing\.tsx: subscribes to `thing`/);
+  const inModule = (body) => check({ 'src/things/screens/edit-thing.tsx': body });
+  const inFeature = (body) => checkPhone({ 'features/things/screens/edit-thing.tsx': body });
+  for (const run of [inModule, inFeature]) {
+    assert.match(run(editor('initialDraft={toDraft({ ...thing.data })}')).report, /conform/);
+    assert.match(
+      run(editor('initialDraft={toDraft({ ...thing.data })} stale={thing.isError}')).report,
+      /edit-thing\.tsx: subscribes to `thing`/,
+    );
+  }
 });
 
 test('in a module, a query one unit draws and another is seeded from has two consumers', () => {
@@ -606,7 +623,55 @@ export function Things() {
   assert.match(report, /conform/);
 });
 
-test('a query a control of the parent waits on passes; one the parent only draws the failure of does not', () => {
+test('a query taken apart where it is called is one query: it passes when the parent uses any name of it, or shares one', () => {
+  // What the page says of `rows` by itself is not the value: a comment, two longer words, two texts, an attribute, a key and a field.
+  const screen = (parts, body) => `import { useThings } from '@oppenheimer/frontend-consumer/react';
+import { ThingCount } from '../components/thing-count';
+import { usePicked } from '../hooks/use-picked';
+import { ThingList } from '../tables/thing-list/thing-list';
+export function Things({ page }) {
+  // The rows of a page.
+  const { picked } = usePicked();
+  const {
+    ${parts},
+  } = useThings();
+  return (
+    <Page arrows rowsPerPage={9} id="rows" title={t('rows.title')} rows={9} look={{ rows: page.rows }}>
+      ${body}
+    </Page>
+  );
+}
+`;
+  const all = 'data: rows = [], isPending, error';
+  const screens = {
+    'hands-all': ['data: rows = [], isPending', '<ThingList rows={rows} isPending={isPending} />'],
+    'hands-one': ['data: rows', '<ThingList rows={rows ?? []} picked={picked} />'],
+    skeleton: [all, '{isPending ? <Skeleton /> : <ThingList rows={rows} />}'],
+    failure: [all, '<ErrorAlert error={error} /><ThingList rows={rows} />'],
+    spread: [all, '<ThingCount count={[...rows].length} /><ThingList rows={rows} />'],
+    'two-children': [all, '<ThingCount rows={rows} /><ThingList rows={rows} />'],
+    'may-not-read': [all, '<ThingCount rows={rows} />'],
+    callback: [all, '<ThingList onPick={(id) => open(rows.find((row) => row.id === id))} />'],
+    seeds: [all, '<ThingList initialRows={rows} />'],
+  };
+  const { report } = check(
+    Object.fromEntries(
+      Object.entries(screens).map(([name, [parts, body]]) => [
+        `src/things/screens/${name}.tsx`,
+        screen(parts, body),
+      ]),
+    ),
+  );
+  assert.deepEqual(
+    [...report.matchAll(/screens\/(\S+)\.tsx: subscribes to `(.*?)` only to hand it to <(\w+)/g)]
+      .map(([, file, names, child]) => `${file}: ${names} to ${child}`)
+      .sort(),
+    ['hands-all: rows, isPending to ThingList', 'hands-one: rows to ThingList'],
+  );
+  assert.match(report, /: 2 problems/, report);
+});
+
+test('a query a control of the parent waits on, or whose value it reads, passes; one the parent only draws the failure of does not', () => {
   const run = (body, hook = 'useThing') =>
     check({
       'src/things/screens/thing.tsx': `import { ${hook} } from '@oppenheimer/frontend-consumer/react';
@@ -620,6 +685,8 @@ export function Thing() {
   const reported = /thing\.tsx: subscribes to `thing`/;
   const child = '<DeleteThing thing={thing.data} />';
   assert.match(run(`<Page><Button disabled={!thing.data}>x</Button>${child}</Page>`), /conform/);
+  assert.match(run(`<Page title={thing.data?.errorCount}>${child}</Page>`), /conform/);
+  assert.match(run(`<Page title={t('thing.title')}>${child}</Page>`), reported);
   assert.match(run(`<Page><Button>x</Button>${child}</Page>`), reported);
   assert.match(run(`<Page><ErrorAlert error={thing.error} />${child}</Page>`), reported);
   assert.match(
