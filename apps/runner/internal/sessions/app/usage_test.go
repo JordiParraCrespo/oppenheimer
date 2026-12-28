@@ -196,7 +196,7 @@ func TestUsageIsSentWholeAgainOnANewLink(t *testing.T) {
 	link := &usageRecorder{}
 	svc, err := app.New(app.Options{
 		Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
-		Store: state.New(t.TempDir()), Publisher: link, Transcripts: transcripts,
+		Store: state.New(state.Options{Dir: t.TempDir()}), Publisher: link, Transcripts: transcripts,
 		Places: fake.NewPlaces(), Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
 		Now: func() time.Time { return now },
 	})
