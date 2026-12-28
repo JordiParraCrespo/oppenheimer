@@ -71,7 +71,8 @@ function TaskBoard({ className, children, ...props }: React.ComponentProps<'div'
   return (
     <div
       data-slot="task-board"
-      className={cn('overflow-x-auto overscroll-x-contain [scrollbar-width:none]', className)}
+      // The padding is room for a column header's focus outline, which the scroll box would cut.
+      className={cn('-mt-1 overflow-x-auto overscroll-x-contain pt-1 [scrollbar-width:none]', className)}
       {...props}
     >
       <div className="grid auto-cols-[minmax(272px,1fr)] grid-flow-col items-start gap-3">{children}</div>
