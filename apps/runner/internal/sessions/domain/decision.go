@@ -182,7 +182,8 @@ func PermissionDecision(body string) (Decision, bool) {
 // dialogDetail is what a dialog asks about: the lines over its question, up to
 // the rule or the gap that starts it. Claude Code draws a command between two
 // dotted rules, which bound nothing: the dialog's heading is over them. A
-// detail whose top was not reached starts with an ellipsis.
+// detail whose top was not reached, or whose lines cannot be told apart, starts
+// with an ellipsis.
 func dialogDetail(lines, cleaned []string, rules []bool, titleAt int) []string {
 	var detail []string
 	whole := true
@@ -195,7 +196,8 @@ func dialogDetail(lines, cleaned []string, rules []bool, titleAt int) []string {
 			}
 			block := cleaned[open+1 : i]
 			if strings.HasSuffix(cleaned[titleAt], "proceed?") {
-				block = commandLines(lines[open+1:i], lines[i])
+				read, sure := commandLines(lines[open+1:i], lines[i])
+				block, whole = read, whole && sure
 			}
 			detail = append(append([]string{}, block...), detail...)
 			if open < 0 {
@@ -222,28 +224,41 @@ func dialogDetail(lines, cleaned []string, rules []bool, titleAt int) []string {
 // commandLines is a command as it was written, from the rows Claude Code draws
 // it on under a rule as wide as they may get: a row wrapped at the edge goes
 // back to its line, so a flag reads next to the command it belongs to. A row
-// wrapped between words keeps the space it broke at. Rows of a command of
-// several lines start with `│`.
-func commandLines(rows []string, rule string) []string {
+// wrapped between words keeps the space it broke at; only a word longer than a
+// row is broken inside. After a row such a word fills, the next may be its rest
+// or a line of its own, and the screen does not say which: not sure. Rows of a
+// command of several lines start with `│`.
+func commandLines(rows []string, rule string) (out []string, sure bool) {
 	edge := utf8.RuneCountInString(strings.TrimSpace(rule)) - 1
-	var out []string
 	width := 0
+	sure = true
 	for _, row := range rows {
-		text := strings.TrimPrefix(strings.TrimRight(row, " "), " ")
+		row = strings.TrimRight(row, " ")
+		text := strings.TrimPrefix(row, " ")
 		if marked, ok := strings.CutPrefix(text, "│"); ok {
 			text = strings.TrimPrefix(marked, " ")
 		}
+		room := edge - (utf8.RuneCountInString(row) - utf8.RuneCountInString(text))
 		word, _, _ := strings.Cut(strings.TrimLeft(text, " "), " ")
-		wrapped := width >= edge ||
-			strings.HasPrefix(text, " ") && width+1+utf8.RuneCountInString(word) > edge
-		if len(out) > 0 && text != "" && wrapped {
+		wrapped := false
+		switch {
+		case len(out) == 0 || text == "":
+		case strings.HasPrefix(text, " "):
+			wrapped = width+1+utf8.RuneCountInString(word) > edge
+		case width >= edge:
+			last := out[len(out)-1]
+			broken := last[strings.LastIndex(last, " ")+1:] + word
+			wrapped = utf8.RuneCountInString(broken) > room
+			sure = sure && !wrapped
+		}
+		if wrapped {
 			out[len(out)-1] += text
 		} else {
 			out = append(out, text)
 		}
-		width = utf8.RuneCountInString(strings.TrimRight(row, " "))
+		width = utf8.RuneCountInString(row)
 	}
-	return out
+	return out, sure
 }
 
 // dialogOptions reads the options from the line holding option 1: each next

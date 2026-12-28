@@ -76,7 +76,7 @@ func TestACommandBetweenDottedRulesIsReadAsItWasWritten(t *testing.T) {
 		// One line over the twelve that are kept, so its heading gives way.
 		"command-several-lines":         "…\nWrite and test\n\ncat > x.txt <<EOF\none\n\n\nBuild\nEOF\nnpm test\n\nA here-document with an unquoted end marker can run commands of its own",
 		"command-several-lines-wrapped": "Bash command\nTest and push\n\nnpm test\ngit push origin feature/one-very-long-branch-name-for-this feature/other --force\n  indented",
-		"command-long-word":             "Bash command\nInstall\n\ncurl -fsSL " + long + " | sh",
+		"command-long-word":             "…\nBash command\nInstall\n\ncurl -fsSL " + long + " | sh",
 	} {
 		body, err := os.ReadFile("testdata/dialogs/" + name + ".txt")
 		if err != nil {
@@ -86,6 +86,30 @@ func TestACommandBetweenDottedRulesIsReadAsItWasWritten(t *testing.T) {
 		if !ok || decision.Title != "Do you want to proceed?" || deref(decision.Detail) != want {
 			t.Errorf("%s: read %q %q, want %q", name, decision.Title, deref(decision.Detail), want)
 		}
+	}
+}
+
+// A line exactly as wide as the pane allows is not a wrapped one: glued to the
+// next, `user.ts abc` and `rm -rf` read as one word no rule knows.
+func TestALineThatFillsThePaneDoesNotSwallowTheNext(t *testing.T) {
+	const pane = 80
+	dialog := func(rows ...string) string {
+		rule := strings.Repeat("╌", pane)
+		return strings.Repeat("─", pane) + "\n Bash command\n Add and clean\n\n" + rule + "\n │ " +
+			strings.Join(rows, "\n │ ") + "\n" + rule + "\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n"
+	}
+	full := "git add packages/shared/src/index.ts packages/shared/src/schemas/user.ts abc"
+	if len(full) != pane-4 {
+		t.Fatalf("the row is %d wide, want %d", len(full), pane-4)
+	}
+	decision, _ := domain.PermissionDecision(dialog(full, "rm -rf packages/web"))
+	if want := "Bash command\nAdd and clean\n\n" + full + "\nrm -rf packages/web"; deref(decision.Detail) != want {
+		t.Errorf("detail = %q, want %q", deref(decision.Detail), want)
+	}
+	// One word that fills the row may go on in the next or not: said, not guessed.
+	decision, _ = domain.PermissionDecision(dialog("./"+strings.Repeat("a", pane-6), "git restore ."))
+	if !strings.HasPrefix(deref(decision.Detail), "…\n") {
+		t.Errorf("an ambiguous command reads as whole: %q", deref(decision.Detail))
 	}
 }
 
