@@ -105,19 +105,45 @@ describe('typing over a lost connection', () => {
     expect(third.typed()).toBe('ef');
   });
 
-  it('lets go of what was sent when the host cannot say, and sends the rest', async () => {
+  // The end of a command without its middle is another command: `rm -rf .` and
+  // an Enter, for `rm -rf ./build`.
+  it('sends none of it when the host cannot say what became of the start', async () => {
     const stream = terminal();
     const first = await attach({ bytes: 0 });
-    stream.send('rm a\r');
+    stream.send('rm -rf ./build');
     first.drop(ATTACH_CLOSE_CODES.LINK_LOST);
-    stream.send('ls\r');
-    // The runner restarted: it may or may not have typed the first line.
+    stream.send('\r');
+    // The runner restarted: it may or may not have typed the first part.
     const second = await attach({ bytes: 0 });
-    expect(second.typed()).toBe('ls\r');
+    expect(second.typed()).toBe('');
     stream.send('pwd\r');
     second.drop(1006);
-    const third = await attach({ bytes: 3, resumed: true });
-    expect(third.typed()).toBe('pwd\r');
+    const third = await attach({ bytes: 2, resumed: true });
+    expect(third.typed()).toBe('d\r');
+  });
+
+  it('sends none of it when its start was too long ago to be kept', async () => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    stream.send('rm -rf .');
+    for (const key of '/build/tmp') {
+      now += 4_000;
+      stream.send(key);
+    }
+    first.drop(1006);
+    stream.send('\r');
+    expect((await attach({ bytes: 8, resumed: true })).typed()).toBe('');
+  });
+
+  it('sends what was typed to a restarted host that had everything', async () => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    stream.send('a');
+    first.drop(1006);
+    const second = await attach({ bytes: 1, resumed: true });
+    second.drop(1006);
+    stream.send('b');
+    expect((await attach({ bytes: 0 })).typed()).toBe('b');
   });
 
   it('waits for the host to say what it has before a new key goes out', async () => {
@@ -136,13 +162,27 @@ describe('typing over a lost connection', () => {
     expect(second.typed()).toBe('ab');
   });
 
-  it('sends what was typed while it was down to a host that does not count', async () => {
+  it('keeps nothing over a drop for a host that does not count', async () => {
     const stream = terminal();
     const first = await attach(null);
     stream.send('a');
     first.drop(1006);
     stream.send('b');
-    expect((await attach(null)).typed()).toBe('b');
+    expect((await attach(null)).typed()).toBe('');
+  });
+
+  // The host still has the count from before, which these keys are not in.
+  it('trusts no count from before an attachment that did not count', async () => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    stream.send('ab');
+    first.drop(1006);
+    const second = await attach(null);
+    stream.send('cdef\r');
+    second.drop(1006);
+    const third = await attach({ bytes: 0 });
+    expect(third.controls()[0]?.inputStream).not.toBe(first.controls()[0]?.inputStream);
+    expect(third.typed()).toBe('');
   });
 
   it('names the same stream on every attachment', async () => {
@@ -164,16 +204,51 @@ describe('typing over a lost connection', () => {
     expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('');
   });
 
-  it('keeps a long burst whole, and only the last one after a pause', async () => {
+  it('keeps a long burst whole', async () => {
     const stream = terminal();
     (await attach({ bytes: 0 })).drop(1006);
-    stream.send('old');
-    now += heldTypingMs + 1;
     for (const key of 'echo') {
       stream.send(key);
       now += heldTypingMs - 1;
     }
     expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('echo');
+  });
+
+  it('sends nothing typed after a part it let go', async () => {
+    const stream = terminal();
+    (await attach({ bytes: 0 })).drop(1006);
+    stream.send('rm -rf ./build');
+    now += heldTypingMs + 1;
+    stream.send('\r');
+    expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('');
+  });
+
+  it('does not make a key younger by sending it again', async () => {
+    const stream = terminal();
+    let socket = await attach({ bytes: 0 });
+    stream.send('y\r');
+    for (const typed of ['y\r', '']) {
+      socket.drop(1006);
+      now += heldTypingMs - 10_000;
+      socket = await attach({ bytes: 0, resumed: true });
+      expect(socket.typed()).toBe(typed);
+    }
+  });
+
+  // The relay closes a socket that sends more than 64 KB at once, and the paste
+  // was then sent again, whole, for ever.
+  it('sends a long paste in frames the relay takes, the first time and again', async () => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    const paste = 'a'.repeat(70 * 1024);
+    stream.send(paste);
+    first.drop(1009);
+    const second = await attach({ bytes: 0, resumed: true });
+    for (const socket of [first, second]) {
+      expect(socket.typed()).toBe(paste);
+      const frames = socket.sent.filter((item) => typeof item !== 'string') as Uint8Array[];
+      expect(Math.max(...frames.map((frame) => frame.byteLength))).toBeLessThanOrEqual(64 * 1024);
+    }
   });
 
   it('sends no part of a paste too long to keep', async () => {
@@ -192,6 +267,16 @@ describe('typing over a lost connection', () => {
     stream.send('\x1b[<64;10;10M');
     stream.send('é');
     expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('é');
+  });
+
+  it('counts what the terminal says by itself, and does not send it again', async () => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    stream.send('a');
+    stream.send('\x1b[<0;10;10M');
+    stream.send('b');
+    first.drop(1006);
+    expect((await attach({ bytes: 1, resumed: true })).typed()).toBe('b');
   });
 
   it('keeps the pause before an Enter, which an agent takes for a paste’s line without it', async () => {

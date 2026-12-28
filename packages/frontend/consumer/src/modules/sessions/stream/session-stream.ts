@@ -11,7 +11,7 @@ import {
 } from './attach-socket';
 import type { PeerFactory } from './direct-path';
 import { PathSwitch, type RelayPath } from './path-switch';
-import { type InputReceived, TypedKeys } from './typed-keys';
+import { type InputReceived, joined, type Typed, TypedKeys } from './typed-keys';
 
 /**
  * Which way a terminal's bytes travel: the relay or a direct channel,
@@ -273,14 +273,16 @@ export class AttachSessionStream implements SessionStream {
 
   send(data: string): void {
     if (this.disposed || data.length === 0) return;
-    const bytes = this.encoder.encode(data);
-    if (this.typing && this.socket?.readyState === WebSocket.OPEN) this.type(bytes, this.socket);
-    else this.keys.hold(data, bytes);
+    const typed = this.keys.typed(data, this.encoder.encode(data));
+    if (this.typing && this.socket?.readyState === WebSocket.OPEN) {
+      for (const frame of typed) this.type([frame], this.socket);
+    } else this.keys.hold(typed);
   }
 
-  private type(bytes: Uint8Array<ArrayBuffer>, socket: WebSocket): void {
-    this.paths.send(bytes, (onRelay) => socket.send(onRelay));
-    this.keys.record(bytes);
+  private type(frame: Typed[], socket: WebSocket): void {
+    if (frame.length === 0) return;
+    this.paths.send(joined(frame), (onRelay) => socket.send(onRelay));
+    this.keys.record(frame);
   }
 
   /** The host took this attachment: what it has not got of the typing goes first. */
@@ -313,10 +315,10 @@ export class AttachSessionStream implements SessionStream {
   /**
    * A direct path ended under the terminal, with keys on it that may not have
    * arrived. A new attachment is what asks the host, so it dials one; with
-   * nothing typed lately, or a host that does not count, the relay carries on.
+   * nothing sent, or a host that does not count, the relay carries on.
    */
   private redial(): void {
-    if (this.disposed || !this.typing || !this.counted || !this.keys.unsure) return;
+    if (this.disposed || !this.attached || !this.counted || !this.keys.unsure) return;
     const old = this.socket;
     void this.connect();
     old?.close(1000, 'direct path lost');

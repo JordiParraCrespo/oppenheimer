@@ -219,6 +219,23 @@ describe('the direct path', () => {
     expect(second.typed()).toBe('cd');
   });
 
+  // The host's count stood still while the console's went on, and the next drop
+  // then typed a whole command again.
+  it('asks the host again however long ago the keys it swallowed were typed', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const h = harness();
+    await h.attach(true, { bytes: 0 });
+    const channel = await h.prove();
+    h.stream.send('ab');
+    clock.mockReturnValue(1_031_000);
+    channel.close();
+    await h.settle();
+    expect(h.sockets).toHaveLength(2);
+    const second = await h.attach(true, { bytes: 0, resumed: true });
+    expect(second.typed()).toBe('');
+    clock.mockRestore();
+  });
+
   it('stops trying after the channel has failed twice, so a network that cannot hold one costs nothing more', async () => {
     const h = harness();
     let socket = await h.attach();

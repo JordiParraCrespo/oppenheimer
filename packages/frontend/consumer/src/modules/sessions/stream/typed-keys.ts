@@ -6,12 +6,14 @@ type Bytes = Uint8Array<ArrayBuffer>;
 /** The longest pause kept between two keys sent again; the chat's own Enter waits less. */
 const KEY_GAP_MS = 150;
 
-/** The largest frame words are joined into; the relay takes 64 KB. */
+/** The largest frame sent; the relay closes a socket over 64 KB. */
 const FRAME_BYTES = 32 * 1024;
 
-interface Typed {
+export interface Typed {
   bytes: Bytes;
   at: number;
+  /** The terminal's own words (the mouse, the focus): counted, never sent again. */
+  report?: boolean;
 }
 
 /** The host's `input.received`: how much of this terminal's typing it has. */
@@ -26,65 +28,80 @@ export interface InputReceived {
  * says nothing about how many arrived. The host does (`input.received`), so
  * each new attachment starts with exactly the rest, never a key twice.
  *
- * A host that does not know the stream any more cannot say, so what was sent
- * before is let go and only what never left is sent.
- *
- * Typing is kept in bursts. One goes whole or not at all: the end of a command
- * without its start is another command.
+ * All of the rest or none of it: the end of a command without its middle is
+ * another command, and one kept too long answers a screen nobody saw. So once
+ * any of it is too old, too long or unaccounted for, everything typed until
+ * the terminal is back goes with it. A host that does not count, or no longer
+ * knows this terminal, accounts for nothing that was sent.
  */
 export class TypedKeys {
-  /** The name the host counts under, the same on every attachment. */
-  readonly stream = crypto.randomUUID();
+  /** The name the host counts under, the same while its count can be trusted. */
+  private name = crypto.randomUUID();
   /** Sent, oldest first; `sent` is where the last one ends in the host's count. */
   private log: Typed[] = [];
   private logBytes = 0;
   private sent = 0;
+  /** Whether anything was sent since the host last said what it has. */
+  private uncounted = false;
   /** Typed with no attachment to send it on. */
   private waiting: Typed[] = [];
   private waitingBytes = 0;
-  /** A paste too long to keep: the rest of the typing goes with it. */
-  private overflowed = false;
+  /** Some of the typing was let go, and the rest goes with it. */
+  private broken = false;
   /** When the last key `take` handed out was typed. */
   private typedAt: number | null = null;
 
   constructor(private readonly now: () => number = Date.now) {}
 
-  /** `data` went out on the open attachment. */
-  record(bytes: Bytes): void {
+  get stream(): string {
+    return this.name;
+  }
+
+  /** Whether a path that died may have taken something with it. */
+  get unsure(): boolean {
+    return this.uncounted;
+  }
+
+  /** `data` as the frames it is typed in. */
+  typed(data: string, bytes: Bytes): Typed[] {
     const at = this.now();
-    this.log.push({ bytes, at });
-    this.logBytes += bytes.byteLength;
-    this.sent += bytes.byteLength;
+    const report = withoutTerminalReports(data) === '';
+    const frames: Typed[] = [];
+    for (let from = 0; from < bytes.byteLength; from += FRAME_BYTES) {
+      frames.push({ bytes: bytes.slice(from, from + FRAME_BYTES), at, report });
+    }
+    return frames;
+  }
+
+  /** These went out on the open attachment. */
+  record(typed: Typed[]): void {
+    for (const one of typed) {
+      this.log.push(one);
+      this.logBytes += one.bytes.byteLength;
+      this.sent += one.bytes.byteLength;
+      this.uncounted = true;
+    }
     const { heldTypingBytes, heldTypingMs } = CONSUMER_CONFIG.stream;
     let old = 0;
-    for (const { bytes: first, at: typed } of this.log) {
-      if (this.logBytes <= heldTypingBytes && at - typed <= heldTypingMs) break;
-      this.logBytes -= first.byteLength;
+    for (const { bytes, at } of this.log) {
+      if (this.logBytes <= heldTypingBytes && this.now() - at <= heldTypingMs) break;
+      this.logBytes -= bytes.byteLength;
       old += 1;
     }
     if (old > 0) this.log.splice(0, old);
   }
 
-  /** `data` was typed with nowhere to send it yet. */
-  hold(data: string, bytes: Bytes): void {
-    // What the terminal says by itself (the mouse, the focus) is about a
-    // screen that is gone by then.
-    if (withoutTerminalReports(data) === '') return;
-    const at = this.now();
-    const last = this.waiting.at(-1);
-    if (last && at - last.at > CONSUMER_CONFIG.stream.heldTypingMs) this.forgetWaiting();
-    this.waitingBytes += bytes.byteLength;
-    if (this.waitingBytes > CONSUMER_CONFIG.stream.heldTypingBytes) {
-      this.forgetWaiting();
-      this.overflowed = true;
+  /** These were typed with nowhere to send them yet. */
+  hold(typed: Typed[]): void {
+    for (const one of typed) {
+      if (one.report || this.broken) continue;
+      this.waiting.push(one);
+      this.waitingBytes += one.bytes.byteLength;
     }
-    if (!this.overflowed) this.waiting.push({ bytes, at });
-  }
-
-  /** Whether something was sent so recently that a dead path may have swallowed it. */
-  get unsure(): boolean {
-    const last = this.log.at(-1);
-    return last !== undefined && this.now() - last.at <= CONSUMER_CONFIG.stream.heldTypingMs;
+    if (this.waitingBytes > CONSUMER_CONFIG.stream.heldTypingBytes || this.paused(this.waiting)) {
+      this.letGo();
+      this.broken = true;
+    }
   }
 
   /**
@@ -93,14 +110,19 @@ export class TypedKeys {
    * says.
    */
   resume(received: InputReceived | null): void {
-    const lost = received?.resumed ? this.after(received.bytes) : [];
-    const typed = this.fresh([...lost, ...this.waiting]);
+    const lost = this.lost(received);
+    const typed = lost && !this.broken ? [...lost, ...this.waiting] : [];
+    this.letGo();
+    if (!this.paused(typed)) {
+      this.waiting = typed;
+      this.waitingBytes = size(typed);
+    }
     this.log = [];
     this.logBytes = 0;
     this.sent = received?.bytes ?? 0;
-    this.forgetWaiting();
-    this.waiting = typed;
-    this.waitingBytes = typed.reduce((sum, { bytes }) => sum + bytes.byteLength, 0);
+    this.uncounted = false;
+    // What goes out from here is not in the count a host may still keep.
+    if (!received) this.name = crypto.randomUUID();
   }
 
   /**
@@ -109,7 +131,10 @@ export class TypedKeys {
    */
   nextIn(): number | null {
     const first = this.waiting[0];
-    if (!first) return null;
+    if (!first) {
+      this.letGo();
+      return null;
+    }
     return this.typedAt === null ? 0 : Math.min(first.at - this.typedAt, KEY_GAP_MS);
   }
 
@@ -121,59 +146,56 @@ export class TypedKeys {
    * distance from what was typed before it, since an agent reads an Enter that
    * comes with the words as a line of a paste, not as the end of the message.
    */
-  take(): Bytes {
+  take(): Typed[] {
     let count = 1;
-    let size = this.waiting[0]?.bytes.byteLength ?? 0;
+    let length = this.waiting[0]?.bytes.byteLength ?? 0;
     for (const typed of this.waiting.slice(1)) {
       const before = this.waiting[count - 1] as Typed;
-      size += typed.bytes.byteLength;
-      if (size > FRAME_BYTES || (typed.at > before.at && (acts(before) || acts(typed)))) break;
+      length += typed.bytes.byteLength;
+      if (length > FRAME_BYTES || (typed.at > before.at && (acts(before) || acts(typed)))) break;
       count += 1;
     }
     const taken = this.waiting.splice(0, count);
-    const bytes = joined(taken);
-    this.waitingBytes -= bytes.byteLength;
+    this.waitingBytes -= size(taken);
     this.typedAt = taken.at(-1)?.at ?? null;
-    return bytes;
+    return taken;
   }
 
   clear(): void {
     this.log = [];
     this.logBytes = 0;
-    this.forgetWaiting();
+    this.letGo();
   }
 
-  private forgetWaiting(): void {
+  private letGo(): void {
     this.waiting = [];
     this.waitingBytes = 0;
-    this.overflowed = false;
+    this.broken = false;
     this.typedAt = null;
   }
 
-  /** What was sent past the host's count; nothing when its start is no longer kept. */
-  private after(count: number): Typed[] {
+  /** What was sent and never arrived, or null when that cannot be told. */
+  private lost(received: InputReceived | null): Typed[] | null {
+    if (!received?.resumed) return this.uncounted ? null : [];
     let start = this.sent - this.logBytes;
-    if (count < start) return [];
+    if (received.bytes < start || received.bytes > this.sent) return null;
     const lost: Typed[] = [];
-    for (const { bytes, at } of this.log) {
+    for (const { bytes, at, report } of this.log) {
       const end = start + bytes.byteLength;
-      if (end > count) lost.push({ bytes: bytes.slice(Math.max(0, count - start)), at });
+      if (end > received.bytes && !report) {
+        lost.push({ bytes: bytes.slice(Math.max(0, received.bytes - start)), at });
+      }
       start = end;
     }
     return lost;
   }
 
-  /** The last burst, while it is recent: no gap in it longer than typing is kept. */
-  private fresh(typed: Typed[]): Typed[] {
-    let next = this.now();
-    let from = typed.length;
-    while (from > 0) {
-      const { at } = typed[from - 1] as Typed;
-      if (next - at > CONSUMER_CONFIG.stream.heldTypingMs) break;
-      next = at;
-      from -= 1;
-    }
-    return typed.slice(from);
+  /** Whether the typing stopped, before now or in between, for longer than it is kept. */
+  private paused(typed: Typed[]): boolean {
+    const ends = [...typed.slice(1).map(({ at }) => at), this.now()];
+    return typed.some(
+      ({ at }, index) => (ends[index] as number) - at > CONSUMER_CONFIG.stream.heldTypingMs,
+    );
   }
 }
 
@@ -182,10 +204,14 @@ function acts({ bytes: [first = 0] }: Typed): boolean {
   return first < 0x20 || first === 0x7f;
 }
 
-function joined(pieces: Typed[]): Bytes {
-  const whole = new Uint8Array(pieces.reduce((sum, { bytes }) => sum + bytes.byteLength, 0));
+function size(typed: Typed[]): number {
+  return typed.reduce((sum, { bytes }) => sum + bytes.byteLength, 0);
+}
+
+export function joined(typed: Typed[]): Bytes {
+  const whole = new Uint8Array(size(typed));
   let end = 0;
-  for (const { bytes } of pieces) {
+  for (const { bytes } of typed) {
     whole.set(bytes, end);
     end += bytes.byteLength;
   }
