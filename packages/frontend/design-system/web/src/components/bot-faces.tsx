@@ -98,7 +98,7 @@ function BotFaces({
             type="button"
             aria-label={moreLabel(hidden)}
             onClick={onMore}
-            className="figures flex min-w-5 items-center justify-center rounded-xs bg-control px-1 py-0.75 text-micro tracking-normal text-fg-muted normal-case outline-none transition-colors duration-fast hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
+            className="figures flex min-w-5 items-center justify-center rounded-xs bg-control px-1 py-0.75 text-micro tracking-normal text-fg-muted normal-case transition-colors duration-fast hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
           >
             +{hidden}
           </button>
@@ -162,7 +162,7 @@ function BotFaceItem({
         aria-label={label}
         aria-current={active ? 'true' : undefined}
         className={cn(
-          'relative flex shrink-0 rounded-xs outline-none ring-offset-1 ring-offset-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-active:ring-1 data-active:ring-fg',
+          'relative flex shrink-0 rounded-xs ring-offset-1 ring-offset-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-active:ring-1 data-active:ring-fg',
           className,
         )}
         {...props}

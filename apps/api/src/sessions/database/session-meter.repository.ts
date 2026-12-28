@@ -10,6 +10,17 @@ const PLAN_LIMIT_RETENTION_BATCH = 500;
 
 const seconds = (unix: number) => new Date(unix * 1000).toISOString();
 
+/** The buckets a report says are empty, and the usage table they are in. */
+interface EmptiedBuckets {
+  table: 'session_token_usage' | 'session_tool_usage';
+  /** The key's last column: what `name` is matched on. */
+  nameColumn: 'model' | 'tool';
+  organizationId: string;
+  sessionId: string;
+  counting: number;
+  emptied: { source: string; hour: number; name: string }[];
+}
+
 @Injectable()
 export class SessionMeterRepository implements SessionMeterRepositoryPort {
   constructor(private readonly dataSource: DataSource) {}
@@ -38,23 +49,16 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
     sessionId: string,
     { counting, tokens: buckets }: UsageReportedPayload,
   ): Promise<void> {
-    const emptied = buckets.filter((b) => b.messages === 0);
-    if (emptied.length > 0) {
-      await manager.query(
-        `DELETE FROM "session_token_usage" t
-          USING unnest($3::varchar[], $4::timestamptz[], $5::varchar[]) AS b("source", "hourStart", "model")
-          WHERE t."organizationId" = $1 AND t."sessionId" = $2 AND t."source" = b."source"
-            AND t."hourStart" = b."hourStart" AND t."model" = b."model" AND t."counting" < $6`,
-        [
-          organizationId,
-          sessionId,
-          emptied.map((b) => b.source),
-          emptied.map((b) => seconds(b.hour)),
-          emptied.map((b) => b.model),
-          counting,
-        ],
-      );
-    }
+    await this.removeEmptied(manager, {
+      table: 'session_token_usage',
+      nameColumn: 'model',
+      organizationId,
+      sessionId,
+      counting,
+      emptied: buckets
+        .filter((b) => b.messages === 0)
+        .map((b) => ({ source: b.source, hour: b.hour, name: b.model })),
+    });
     const tokens = buckets.filter((b) => b.messages > 0);
     if (tokens.length === 0) return;
     await manager.query(
@@ -93,8 +97,8 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
   }
 
   /**
-   * Q1 on PK_session_tool_usage, as `writeTokens`. `GREATEST` skips a null, so a report that
-   * does not say which calls failed never clears a count one did.
+   * Q1 on PK_session_tool_usage, as `writeTokens`. `GREATEST` skips a null, so
+   * a report that does not say which calls failed never clears a count one did.
    */
   private async writeTools(
     manager: EntityManager,
@@ -102,23 +106,16 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
     sessionId: string,
     { counting, tools: buckets }: UsageReportedPayload,
   ): Promise<void> {
-    const emptied = buckets.filter((b) => b.calls === 0);
-    if (emptied.length > 0) {
-      await manager.query(
-        `DELETE FROM "session_tool_usage" t
-          USING unnest($3::varchar[], $4::timestamptz[], $5::varchar[]) AS b("source", "hourStart", "tool")
-          WHERE t."organizationId" = $1 AND t."sessionId" = $2 AND t."source" = b."source"
-            AND t."hourStart" = b."hourStart" AND t."tool" = b."tool" AND t."counting" < $6`,
-        [
-          organizationId,
-          sessionId,
-          emptied.map((b) => b.source),
-          emptied.map((b) => seconds(b.hour)),
-          emptied.map((b) => b.tool),
-          counting,
-        ],
-      );
-    }
+    await this.removeEmptied(manager, {
+      table: 'session_tool_usage',
+      nameColumn: 'tool',
+      organizationId,
+      sessionId,
+      counting,
+      emptied: buckets
+        .filter((b) => b.calls === 0)
+        .map((b) => ({ source: b.source, hour: b.hour, name: b.tool })),
+    });
     const tools = buckets.filter((b) => b.calls > 0);
     if (tools.length === 0) return;
     await manager.query(
@@ -141,6 +138,31 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
         tools.map((b) => b.tool),
         tools.map((b) => b.calls),
         tools.map((b) => b.errors ?? null),
+        counting,
+      ],
+    );
+  }
+
+  /**
+   * The stored buckets a newer way of counting found empty, by the usage
+   * table's primary key. One counted the same way or a newer one stays.
+   */
+  private async removeEmptied(
+    manager: EntityManager,
+    { table, nameColumn, organizationId, sessionId, counting, emptied }: EmptiedBuckets,
+  ): Promise<void> {
+    if (emptied.length === 0) return;
+    await manager.query(
+      `DELETE FROM "${table}" t
+        USING unnest($3::varchar[], $4::timestamptz[], $5::varchar[]) AS b("source", "hourStart", "name")
+        WHERE t."organizationId" = $1 AND t."sessionId" = $2 AND t."source" = b."source"
+          AND t."hourStart" = b."hourStart" AND t."${nameColumn}" = b."name" AND t."counting" < $6`,
+      [
+        organizationId,
+        sessionId,
+        emptied.map((b) => b.source),
+        emptied.map((b) => seconds(b.hour)),
+        emptied.map((b) => b.name),
         counting,
       ],
     );
