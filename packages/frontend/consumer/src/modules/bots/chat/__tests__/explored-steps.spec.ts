@@ -1,6 +1,6 @@
-import type { BotToolStep } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { stepExplore, traceRuns } from '../lib/explored-steps';
+import type { BotToolStep } from '../../bot-conversation.entity';
+import { stepExplore, traceRuns } from '../explored-steps';
 
 /**
  * Which of a bot's calls fold into its Explored line, and the runs its

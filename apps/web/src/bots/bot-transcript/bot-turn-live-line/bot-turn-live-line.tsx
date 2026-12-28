@@ -1,8 +1,7 @@
+import { type ChatTurnBlock, liveLineFor, runningStep } from '@oppenheimer/frontend-consumer';
 import { BOT_PROVIDER_CATALOG, type BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useToolCallsShownInChat } from '../../hooks/use-tool-calls-shown';
-import { type ChatTurnBlock, liveLineFor } from '../../lib/chat-turns';
-import { runningStep } from '../../lib/tool-activity';
 import { BotTurnLive } from './bot-turn-live';
 
 /**

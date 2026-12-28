@@ -1,26 +1,9 @@
-import type { BotMessageEntity, BotTurnEntity } from '@oppenheimer/frontend-consumer';
 import type {
   BotMessageEvent,
   BotRoutineActivity,
   BotSubagentProgress,
 } from '@oppenheimer/shared/schemas/bot';
 import { describe, expect, it } from 'vitest';
-import {
-  type ChatTurnBlock,
-  chatTurns,
-  compactTokens,
-  greets,
-  isQuietRoutineRun,
-  liveLineFor,
-  markersBefore,
-  newestSentId,
-  replyText,
-  retryContent,
-  turnDurationMs,
-  turnPhase,
-  turnTrail,
-  visibleTurns,
-} from '../lib/chat-turns';
 import {
   botMessage,
   botStep,
@@ -33,7 +16,22 @@ import {
   routineEvent,
   sessionEvent,
   taskEvent,
-} from './bot-entities.spec-support';
+} from '../../../../testing';
+import type { BotMessageEntity, BotTurnEntity } from '../../bot-conversation.entity';
+import {
+  type ChatTurnBlock,
+  chatTurns,
+  greets,
+  isQuietRoutineRun,
+  liveLineFor,
+  markersBefore,
+  newestSentId,
+  replyText,
+  retryContent,
+  turnDurationMs,
+  turnPhase,
+  visibleTurns,
+} from '../chat-turns';
 
 /** How the chat reads the stored conversation: as turns, each your message and the bot's work. */
 
@@ -313,15 +311,6 @@ describe('retryContent', () => {
   });
 });
 
-describe('compactTokens', () => {
-  it('prints thousands with one decimal under ten thousand, whole above', () => {
-    expect(compactTokens(840)).toBe('840');
-    expect(compactTokens(3100)).toBe('3.1k');
-    expect(compactTokens(2000)).toBe('2k');
-    expect(compactTokens(12_400)).toBe('12k');
-  });
-});
-
 describe('markersBefore', () => {
   const at = (iso: string, model: string): ChatTurnBlock => ({
     key: iso,
@@ -489,49 +478,6 @@ describe('a wake of any kind while the tool calls are hidden', () => {
   it('keeps the line of a loop that stopped', () => {
     const hidden = visibleTurns(blocks, false);
     expect(hidden.some((block) => block.asked.some((row) => row.id === 'e4'))).toBe(true);
-  });
-});
-
-describe('turnTrail', () => {
-  const replied = block('completed', [], [said('r', 'assistant', 'Done.')]);
-  const ranTools = block('completed', [], [said('a', 'activity', '')]);
-
-  /**
-   * The two views' trails, decided once. What breaks this: the quiet chat
-   * trailing time, model or tokens, its actions standing under every reply,
-   * or a stopped turn losing its Stopped behind a hover.
-   */
-  it('trails everything, always, while the tool calls are shown', () => {
-    expect(turnTrail(replied, 'completed', true, false)).toEqual({
-      meta: 'full',
-      actions: 'always',
-    });
-    expect(turnTrail(ranTools, 'completed', true, false)).toEqual({
-      meta: 'full',
-      actions: 'always',
-    });
-  });
-
-  it('trails a reply with its actions on hover and no words while they are hidden', () => {
-    expect(turnTrail(replied, 'completed', false, false)).toEqual({
-      meta: 'none',
-      actions: 'onHover',
-    });
-  });
-
-  it('keeps Stopped standing, with its actions, on a stopped turn', () => {
-    expect(turnTrail(block('cancelled', []), 'cancelled', false, true)).toEqual({
-      meta: 'stopped',
-      actions: 'always',
-    });
-  });
-
-  it('trails a turn that only ran tools only when it is the newest, for its Retry', () => {
-    expect(turnTrail(ranTools, 'completed', false, false)).toBeNull();
-    expect(turnTrail(ranTools, 'completed', false, true)).toEqual({
-      meta: 'none',
-      actions: 'onHover',
-    });
   });
 });
 

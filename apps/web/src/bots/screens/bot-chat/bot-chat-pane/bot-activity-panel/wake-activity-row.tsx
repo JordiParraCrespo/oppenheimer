@@ -13,12 +13,11 @@ import {
   Target,
   Terminal,
 } from '@oppenheimer/design-system-web/icons';
+import { isJobFailure, type WakeActivity, type WakeOutcome } from '@oppenheimer/frontend-consumer';
 import type { BotMessageEvent } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OpenSessionButton } from '../../../../components/open-session-button';
-import { isJobFailure } from '../../../../lib/job-event';
-import type { WakeActivity, WakeOutcome } from './lib/wake-activity';
 import { WakeTitle } from './wake-title';
 
 /** How each outcome reads as a dot: waiting amber, working live, told checked, quiet grey. */

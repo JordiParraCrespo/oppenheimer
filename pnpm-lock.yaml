@@ -1358,6 +1358,9 @@ importers:
       inversify:
         specifier: ^8.2.3
         version: 8.2.3(reflect-metadata@0.2.2)
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.5
     devDependencies:
       '@oppenheimer/tsconfig':
         specifier: workspace:^

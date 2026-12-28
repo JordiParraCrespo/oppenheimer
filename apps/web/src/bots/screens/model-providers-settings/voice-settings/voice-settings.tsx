@@ -1,4 +1,5 @@
 import { SettingsGroup } from '@oppenheimer/design-system-web';
+import { voiceSettingsOf } from '@oppenheimer/frontend-consumer';
 import {
   useSuspenseVoiceSettings,
   useUpdateVoiceSettings,
@@ -8,7 +9,7 @@ import type { VoiceSettings } from '@oppenheimer/shared/schemas/voice';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SynthesisVoiceDialog } from '../../../dialogs/synthesis-voice/synthesis-voice';
-import { rowChoicesOf, settingsOf, type VoiceRowId, voiceRows } from '../lib/voice-settings';
+import { rowChoicesOf, type VoiceRowId, voiceRows } from '../lib/voice-settings';
 import { OWN_VOICE, synthesisVoiceSelect } from './lib/voice-options';
 import { VoiceSelect } from './voice-select';
 import { VoiceSettingsRow } from './voice-settings-row';
@@ -30,7 +31,7 @@ export function VoiceSettingsSection() {
   const update = useUpdateVoiceSettings();
   // The settings the voice id dialog opened on: the voice is that provider's.
   const [ownVoiceOf, setOwnVoiceOf] = useState<VoiceSettings | null>(null);
-  const settings = settingsOf(data);
+  const settings = voiceSettingsOf(data);
   const save = (row: VoiceRowId, next: VoiceSettings) => update.mutate(rowChoicesOf(row, next));
   const voice = synthesisVoiceSelect(settings, t);
 

@@ -49,6 +49,7 @@ export {
   type WorkspaceBotApprovalEntity,
   type WorkspaceBotNoticeEntity,
 } from './bot-conversation.entity';
+export { botEffort, botModel, keyedProviderFor } from './bot-engine';
 export { type BotGroupSection, botGroupSections, botMatchesQuery } from './bot-group-sections';
 export type {
   BotPermissionRule,
@@ -56,7 +57,50 @@ export type {
   BotToolGrant,
   BotToolSetting,
 } from './bot-permissions.entity';
+export { type BotUsageTotals, botUsageTotals, modelShares, uncachedInput } from './bot-usage';
 export { BotsModule } from './bots.module';
 export { BotsRepository, type RoutinePage, type RoutinesFilter } from './bots.repository';
+export {
+  type DrawnEventKind,
+  isDrawnEvent,
+  isJobFailure,
+  type RoutineEvent,
+  type RunningApprovedCall,
+  routineNeedsOwner,
+  runningApprovedCalls,
+  showsApprovalLine,
+} from './chat/bot-events';
+export {
+  type ChatTurnBlock,
+  chatTurns,
+  greets,
+  liveLineFor,
+  markersBefore,
+  newestSentId,
+  newestTurn,
+  replyText,
+  retryContent,
+  type TurnPhase,
+  turnDurationMs,
+  turnPhase,
+  visibleTurns,
+} from './chat/chat-turns';
+export { looksAround, type TraceRun, traceRuns } from './chat/explored-steps';
+export { type SearchResult, searchResults } from './chat/search-results';
+export {
+  runningStep,
+  sessionsOf,
+  sharedKind,
+  type ToolAction,
+  toolAction,
+} from './chat/tool-action';
+export {
+  type WakeActivity,
+  type WakeOutcome,
+  type WakeSummary,
+  wakeActivityOf,
+  wakeSummaryOf,
+  wakesNow,
+} from './chat/wake-activity';
 export { type BotSending, isSendingBotTurn } from './sending';
 export type { BotStreamStatus } from './stream/bot-stream';

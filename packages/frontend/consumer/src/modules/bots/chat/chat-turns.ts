@@ -1,11 +1,11 @@
+import type { BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
 import type {
   BotConversationEntity,
   BotMessageEntity,
   BotToolStep,
   BotTurnEntity,
-} from '@oppenheimer/frontend-consumer';
-import type { BotMessageEvent, BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
-import { routineNeedsOwner } from './routine-event';
+} from '../bot-conversation.entity';
+import { isShownEvent, isWakeEvent } from './bot-events';
 
 /**
  * One turn as the chat draws it: what you said, then what the bot did with
@@ -24,37 +24,6 @@ export interface ChatTurnBlock {
   answer: BotMessageEntity[];
   /** Whether an event the chat does not show opened it: a routine's run, which has no line. */
   openedUnseen?: boolean;
-}
-
-/**
- * The kinds of event the chat does not draw: a turn folding what it read into
- * a summary is the engine's housekeeping, not something the reader acts on.
- * The export keeps it (`chat-export.ts`). `BotEventLine` draws only the rest
- * (`DrawnEventKind`), so a kind hidden here has no line to keep there.
- */
-const HIDDEN_EVENT_KINDS = ['compaction'] as const satisfies readonly BotMessageEvent['kind'][];
-
-/** An event kind the chat draws: every kind but `HIDDEN_EVENT_KINDS`. */
-export type DrawnEventKind = Exclude<BotMessageEvent['kind'], (typeof HIDDEN_EVENT_KINDS)[number]>;
-
-/** The one policy for what the chat draws: an event of any kind but a hidden one. */
-export function isDrawnEvent(
-  event: BotMessageEvent,
-): event is Extract<BotMessageEvent, { kind: DrawnEventKind }> {
-  return !(HIDDEN_EVENT_KINDS as readonly string[]).includes(event.kind);
-}
-
-/**
- * Whether the chat shows an event at all. A hidden kind never is, and of a
- * routine's activity only what needs the owner (a run that did not happen, a
- * pause they did not make): a routine's run reads as the bot writing to you,
- * with no line naming the routine above it, and a routine saved, changed,
- * paused or deleted is said by the bot or done by you on its tab. The export
- * keeps them all.
- */
-function isShownEvent(event: BotMessageEvent): boolean {
-  if (!isDrawnEvent(event)) return false;
-  return event.kind !== 'routine' || routineNeedsOwner(event);
 }
 
 /**
@@ -120,41 +89,6 @@ export function turnPhase(turn: BotTurnEntity, wrote: boolean): TurnPhase {
 }
 
 /**
- * What a finished turn's trail draws: which words it says (`meta`), and
- * whether its actions (Copy, React, Retry) stand there or wait for a hover
- * or a focus, as they do under your bubble; `null` for no trail.
- */
-export interface TrailView {
-  /** `full`: Stopped, how long it worked, its model and tokens. `stopped`: Stopped alone. */
-  meta: 'full' | 'stopped' | 'none';
-  actions: 'always' | 'onHover';
-}
-
-/**
- * The one decision of what a finished turn trails, in each of the chat's
- * two views. With the tool calls shown, all of it, always. Hidden, the chat
- * reads like a messenger: no time, model or tokens, the actions on hover;
- * a stopped turn keeps Stopped, standing with its actions, since that is the
- * one thing it has to say. A completed turn that did nothing but run tools
- * has said nothing to trail: only the newest keeps one, for its Retry.
- */
-export function turnTrail(
-  block: ChatTurnBlock,
-  phase: TurnPhase | null,
-  toolCallsShown: boolean,
-  retryable: boolean,
-): TrailView | null {
-  if (toolCallsShown) return { meta: 'full', actions: 'always' };
-  if (phase === 'cancelled') return { meta: 'stopped', actions: 'always' };
-  const onlyRanTools =
-    phase === 'completed' &&
-    block.answer.length > 0 &&
-    block.answer.every((message) => message.role === 'activity');
-  if (onlyRanTools && !retryable) return null;
-  return { meta: 'none', actions: 'onHover' };
-}
-
-/**
  * The one decision of what a running turn's live line shows (`BotTurnLive`),
  * or `null` for none. With the tool calls shown: the running call, its
  * subagents and the turn's clock. Hidden, a messenger's "typing": the
@@ -210,37 +144,6 @@ export function isQuietRoutineRun(block: ChatTurnBlock, toolCallsShown: boolean)
  */
 function stepShowsWithToolsHidden(step: BotToolStep): boolean {
   return Boolean(step.sessionId || step.mailDraft || step.visual);
-}
-
-/**
- * The kinds of event the chat draws only while its tool calls are shown: what
- * woke the bot under the hood (a followed session, pull request or task
- * moving, a look it asked for with `check_back`, a dream of its memory). The
- * bot reads them; the reader reads what the bot says of them, and finds the
- * events themselves in the activity panel beside the chat.
- * Hidden, its turn is opened
- * unseen, as a routine's run is, so a wake the bot answered with nothing to
- * say leaves no gap and one it replied to reads as the bot writing to you.
- */
-const WAKE_EVENT_KINDS = [
-  'task',
-  'session',
-  'pull_request',
-  'check_back',
-  'dream',
-  'job',
-] as const satisfies readonly BotMessageEvent['kind'][];
-
-/**
- * An event that woke the bot under the hood: one of `WAKE_EVENT_KINDS`, a
- * run of its loop or a continuation of its goal. A loop or a goal that
- * stopped, ran out or paused is not: it comes outside any turn and needs the
- * reader, so it keeps its line.
- */
-export function isWakeEvent(event: BotMessageEvent): boolean {
-  if (event.kind === 'loop') return event.activity === 'ran';
-  if (event.kind === 'goal') return event.activity === 'continued';
-  return (WAKE_EVENT_KINDS as readonly string[]).includes(event.kind);
 }
 
 function isToolEvent(message: BotMessageEntity): boolean {
@@ -319,13 +222,6 @@ export function newestTurn(blocks: readonly ChatTurnBlock[]): ChatTurnBlock | un
     if (blocks[index]?.turnId) return blocks[index];
   }
   return undefined;
-}
-
-/** A token count the way the trail prints it: "840", "3.1k", "12k". */
-export function compactTokens(count: number): string {
-  if (count < 1000) return String(count);
-  const thousands = count / 1000;
-  return `${thousands < 10 ? thousands.toFixed(1).replace(/\.0$/, '') : Math.round(thousands)}k`;
 }
 
 /** When a turn was asked: your first message in it, else the turn's own start. */

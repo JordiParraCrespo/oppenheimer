@@ -1,15 +1,15 @@
 import {
-  type BotToolStep,
-  classifyTool,
   cutRuns,
   type ExploredPart,
   type ExploreTarget,
   type ExploreVerb,
   exploredParts,
-} from '@oppenheimer/frontend-consumer';
+} from '../../chat/chat-runs';
+import { classifyTool } from '../../chat/chat-tools';
+import type { BotToolStep } from '../bot-conversation.entity';
 
 /**
- * Which of a bot's calls only look around, for the product package's fold
+ * Which of a bot's calls only look around, for the chats' shared fold
  * (`cutRuns`, `exploredParts`), and the runs its trace draws. A bot has no
  * file tools, so its read-only calls are known by name: a tool whose verb
  * reads (`read`, `get`, `list`, `search`), first as the tools were named
@@ -114,7 +114,7 @@ export function stepExplore(step: Pick<BotToolStep, 'name' | 'input'>): ExploreT
 /**
  * Whether a call only looks around (`stepExplore` names what it read). The
  * one definition for what folds into an "Explored" run and what the live
- * line's orb searches for (`liveOrb`), so the two never drift apart.
+ * line's orb searches for, so the two never drift apart.
  */
 export function looksAround(step: Pick<BotToolStep, 'name' | 'input'>): boolean {
   return stepExplore(step) !== null;
