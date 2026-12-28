@@ -94,6 +94,36 @@ func TestKillGroupEndsAGrandchildHoldingTheOutput(t *testing.T) {
 	}
 }
 
+// With a grace the command ends itself, its cleanup done; one that ignores the
+// request, and a helper that does, are killed once the grace is over.
+func TestGraceLetsTheCommandCleanUpBeforeTheKill(t *testing.T) {
+	for name, tc := range map[string]struct {
+		script string
+		want   string
+	}{
+		"one that listens":              {"trap 'echo cleaned; exit 1' TERM; sleep 30 & wait", "cleaned"},
+		"one that does not":             {"trap '' TERM; echo stuck; sleep 30; sleep 30", "stuck"},
+		"a helper that does not listen": {"(trap '' TERM; echo helper; exec sleep 30) & sleep 30", "helper"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			spec := sh(tc.script)
+			spec.KillGroup, spec.Grace, spec.WaitDelay = true, 300*time.Millisecond, 5*time.Second
+			spec.Timeout = 300 * time.Millisecond
+			start := time.Now()
+			res, err := execx.Run(context.Background(), spec)
+			if e := asError(t, err); !e.TimedOut {
+				t.Fatalf("TimedOut=%v, want a timeout", e.TimedOut)
+			}
+			if !strings.Contains(res.Out, tc.want) {
+				t.Fatalf("printed %q, want %q", res.Out, tc.want)
+			}
+			if took := time.Since(start); took > 3*time.Second {
+				t.Fatalf("returned after %s: the kill after the grace did not land", took)
+			}
+		})
+	}
+}
+
 // Without the group kill only the shell dies; the grandchild keeps the output
 // open and the call returns because WaitDelay stops waiting for it. That is
 // why both exist: the delay bounds the call, the group kill ends the helpers.

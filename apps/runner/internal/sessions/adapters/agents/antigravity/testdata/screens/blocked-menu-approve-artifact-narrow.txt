@@ -1,0 +1,40 @@
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.6.4
+  Gemini API key
+  Gemini 4 Neon (High)
+  /tmp/vfag/work/app
+
+─────────────────────────────────
+> Plan it
+
+  Here is the plan.
+
+● Edited 1 file (ctrl+o to expand)
+
+  I have written a plan for you
+  to review.
+    1 artifact · /artifact to review
+────────────────────────────────────
+>
+────────────────────────────────────
+Action required (1 left)
+› □ new wallet_plan.md   open  appro
+
+Keyboard: ↑/↓ Navigate
+  y/n Approve/reject
+  shift+a Approve all  p Preview
+  ctrl+g open in editor  esc Done
+
+                Gemini 4 Neon · high
+
+
+
+
+
+

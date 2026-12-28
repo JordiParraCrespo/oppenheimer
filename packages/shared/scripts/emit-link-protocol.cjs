@@ -121,6 +121,7 @@ const NESTED_NAMES = {
   'events.append.events[]': 'Event',
   'session.create.launch': 'LaunchOptions',
   'host.settings.preferences': 'HostPreferences',
+  'host.diagnosis.findings[]': 'HostFinding',
   'session.create.checkouts[]': 'Checkout',
   'port.listing.ports[]': 'ListedPort',
   'session.changes.checkouts[]': 'CheckoutChanges',
@@ -186,6 +187,10 @@ const CONSTANT_DOCS = {
     'ExecOutputMaxBytes is how many bytes of each stream `host.exec.result`',
     'keeps: the last ones.',
   ],
+  hostDiagnosisMaxFindings: [
+    'HostDiagnosisMaxFindings is the most findings one `host.diagnosis` carries.',
+  ],
+  hostFindingMaxText: ['HostFindingMaxText is the longest sentence of a finding, in UTF-16 units.'],
   botToolJsonMaxChars: [
     'BotToolJSONMaxChars is the most UTF-16 units of JSON a `bot.tool.call` carries as its arguments.',
   ],
@@ -488,6 +493,12 @@ function render(schema = JSON.parse(renderSchema())) {
     ...comment(CONSTANT_DOCS.chatCommandsMax),
     `const ChatCommandsMax = ${constants.chatCommandsMax}`,
     '',
+    ...comment(CONSTANT_DOCS.hostDiagnosisMaxFindings),
+    `const HostDiagnosisMaxFindings = ${constants.hostDiagnosisMaxFindings}`,
+    '',
+    ...comment(CONSTANT_DOCS.hostFindingMaxText),
+    `const HostFindingMaxText = ${constants.hostFindingMaxText}`,
+    '',
     ...comment(CONSTANT_DOCS.execOutputMaxBytes),
     `const ExecOutputMaxBytes = ${constants.execOutputMaxBytes}`,
     '',
@@ -557,7 +568,17 @@ function render(schema = JSON.parse(renderSchema())) {
     '}',
     '',
   );
-  for (const struct of structs) lines.push(...renderStruct(struct), '');
+  const messageNames = new Set(messages.map(({ name }) => name));
+  for (const struct of structs) {
+    lines.push(...renderStruct(struct), '');
+    if (messageNames.has(struct.name)) {
+      lines.push(
+        '// MessageType implements Body.',
+        `func (${struct.name}) MessageType() string { return Type${struct.name} }`,
+        '',
+      );
+    }
+  }
   return lines.join('\n');
 }
 

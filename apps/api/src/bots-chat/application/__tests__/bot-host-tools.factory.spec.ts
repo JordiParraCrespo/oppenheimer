@@ -652,7 +652,7 @@ describe('BotHostToolsFactory', () => {
 
     /**
      * A reply far over what one answer holds, read the way a bot reads it:
-     * off a host that sends it in pieces (`claude_page.go`), joined and
+     * off a host that sends it in pieces (`agents/claude/page.go`), joined and
      * redacted by the sessions module's own handler, then answer after answer
      * on the resume cursor each one gives. The regression: each part was
      * quoted to 1,500 characters and a page past 12,000 lost its middle, so a

@@ -77,3 +77,6 @@ func AvailableMemory() uint64 { return 0 }
 func BootTime(ctx context.Context) (time.Time, bool) {
 	return DarwinBootTime(sysctl(ctx, "kern.boottime"))
 }
+
+// BootID is the kernel's own name for this boot.
+func BootID(ctx context.Context) string { return sysctl(ctx, "kern.bootsessionuuid") }

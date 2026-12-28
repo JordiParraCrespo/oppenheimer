@@ -143,6 +143,7 @@
   "GET /v1/hosts": ["hosts:read"],
   "GET /v1/hosts/page": ["hosts:read"],
   "GET /v1/hosts/:id": ["hosts:read"],
+  "GET /v1/hosts/:id/diagnosis": ["hosts:read"],
   "GET /v1/hosts/:id/folders": ["hosts:read"],
   "GET /v1/hosts/:id/preferences": ["hosts:read"],
   "GET /v1/hosts/:id/folders/search": ["hosts:read"],

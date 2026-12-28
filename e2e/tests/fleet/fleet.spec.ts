@@ -101,7 +101,10 @@ test('a runner that dies keeps its sessions, and the next one adopts them', asyn
 
   const sessionId = await createSession(api, box.id, installationId);
   const before = await expectRunningOn(api, sessionId, box.host);
-  before.send('export SURVIVOR=still-here\r');
+  // Seen set before the socket closes: what was typed just before a close can
+  // be lost with it, and this test is about the runner.
+  before.send('export SURVIVOR=still-here; echo "set-$((6*7))"\r');
+  await before.waitFor('set-42');
   await before.close();
 
   const tmuxBefore = box.host.exec('tmux -L oppenheimer list-sessions -F "#{session_name}"');

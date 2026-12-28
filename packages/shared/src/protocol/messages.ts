@@ -425,6 +425,11 @@ export const RUNNER_CAPABILITIES = [
    * sessions"). A runner without it is never sent the field.
    */
   'host.remote-control',
+  /**
+   * Answers `host.diagnose` with `host.diagnosis`: what the runner finds wrong
+   * with its host, for the host's card in the console.
+   */
+  'host.diagnose',
 ] as const;
 export type RunnerCapability = (typeof RUNNER_CAPABILITIES)[number];
 
@@ -1071,6 +1076,56 @@ export const hostPreflightSchema = z.object({
 });
 
 export type HostPreflightMessage = z.infer<typeof hostPreflightSchema>;
+
+/**
+ * Ask the runner what is wrong with its host: the checks `runner doctor` makes
+ * (`product/design/runner/runner.md`, "The doctor"). Changes nothing. Sent only
+ * to a runner whose `hello` named `host.diagnose`; answered by `host.diagnosis`
+ * with the same `commandId`.
+ */
+export const hostDiagnoseSchema = z.object({
+  type: z.literal('host.diagnose'),
+  commandId: commandIdSchema,
+});
+
+export type HostDiagnoseMessage = z.infer<typeof hostDiagnoseSchema>;
+
+/** How much a finding matters: `fail` keeps the host from being used or loses something. */
+export const HOST_FINDING_STATUSES = ['ok', 'warn', 'fail'] as const;
+export type HostFindingStatus = (typeof HOST_FINDING_STATUSES)[number];
+
+/** How many findings one `host.diagnosis` carries at most. */
+export const HOST_DIAGNOSIS_MAX_FINDINGS = 100;
+
+/** The longest sentence of a finding, in UTF-16 units; the runner cuts to it. */
+export const HOST_FINDING_MAX_TEXT = 2_000;
+
+/** What each check found, the ones with nothing to say against the host included. */
+export const hostDiagnosisSchema = z.object({
+  type: z.literal('host.diagnosis'),
+  commandId: commandIdSchema,
+  findings: z
+    .array(
+      z.object({
+        /** What was looked at, in a word or two. */
+        check: z.string().min(1).max(64),
+        status: z.enum(HOST_FINDING_STATUSES),
+        /**
+         * Names the problem for good (`DOCTOR_033`), whatever its words; absent
+         * when `ok`. Open: a newer runner finds what this release does not know.
+         */
+        code: z.string().min(1).max(32).optional(),
+        /** One sentence: the state when `ok`, the problem otherwise. */
+        says: z.string().max(HOST_FINDING_MAX_TEXT),
+        /** What to do about it. */
+        fix: z.string().max(HOST_FINDING_MAX_TEXT).optional(),
+        since: wireInstant().optional(),
+      }),
+    )
+    .max(HOST_DIAGNOSIS_MAX_FINDINGS),
+});
+
+export type HostDiagnosisMessage = z.infer<typeof hostDiagnosisSchema>;
 
 /**
  * Get a repository ready for a session that has not been asked for yet: clone
@@ -2133,6 +2188,8 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   sessionStopSchema,
   sessionRestartSchema,
   hostPreflightSchema,
+  hostDiagnoseSchema,
+  hostDiagnosisSchema,
   hostUpdateSchema,
   credentialsTokenSchema,
   credentialsGrantSchema,

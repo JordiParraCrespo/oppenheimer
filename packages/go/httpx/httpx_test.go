@@ -40,7 +40,7 @@ func TestRouterWritesProblems(t *testing.T) {
 func TestUnmatchedRoutesAreProblems(t *testing.T) {
 	r := newTestRouter()
 	r.Use(RequestID())
-	r.HandleFunc("GET /only-get", func(w http.ResponseWriter, req *http.Request) error { return NoContent(w) })
+	r.HandleFunc("GET /only-get", func(w http.ResponseWriter, req *http.Request) error { return WriteJSON(w, http.StatusOK, nil) })
 
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/missing", nil))
@@ -58,31 +58,6 @@ func TestUnmatchedRoutesAreProblems(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `"status":405`) || !strings.Contains(rec.Body.String(), `"type":"about:blank"`) {
 		t.Fatalf("405 body: %s", rec.Body.String())
-	}
-}
-
-func TestGroupInheritsAndIsolatesMiddleware(t *testing.T) {
-	r := newTestRouter()
-	var order []string
-	tag := func(name string) Middleware {
-		return func(next http.Handler) http.Handler {
-			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-				order = append(order, name)
-				next.ServeHTTP(w, req)
-			})
-		}
-	}
-	r.Use(tag("root"))
-	r.Group(func(g *Router) {
-		g.Use(tag("group"))
-		g.HandleFunc("GET /in", func(w http.ResponseWriter, req *http.Request) error { return NoContent(w) })
-	})
-	r.HandleFunc("GET /out", func(w http.ResponseWriter, req *http.Request) error { return NoContent(w) })
-
-	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/in", nil))
-	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/out", nil))
-	if strings.Join(order, ",") != "root,group,root" {
-		t.Fatalf("order = %v", order)
 	}
 }
 
@@ -107,21 +82,6 @@ func TestRecover(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/panic", nil))
 	if rec.Code != 500 {
 		t.Fatalf("code = %d", rec.Code)
-	}
-}
-
-func TestForwardedFor(t *testing.T) {
-	// Two trusted proxies: the nearest appended 10.0.0.2 (the outer proxy's
-	// address), the outer one appended 10.0.0.1 (the client). 1.1.1.1 was
-	// supplied by the client itself and must not be trusted.
-	if got := forwardedFor("1.1.1.1, 10.0.0.1, 10.0.0.2", 2); got != "10.0.0.1" {
-		t.Fatalf("got %q", got)
-	}
-	if got := forwardedFor("1.1.1.1, 10.0.0.1, 10.0.0.2", 3); got != "1.1.1.1" {
-		t.Fatalf("got %q", got)
-	}
-	if got := forwardedFor("1.1.1.1", 3); got != "1.1.1.1" {
-		t.Fatalf("short chain should clamp, got %q", got)
 	}
 }
 

@@ -13,7 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 )
 
 // statusLineTimeout bounds the person's own status line command: Claude Code
@@ -31,7 +32,7 @@ const statusLineNested = "OPPENHEIMER_STATUSLINE"
 
 // StatusLine is `runner statusline`, the status line a session's Claude Code
 // runs (domain.Launch.StatusLine). It keeps the figures the CLI hands it for
-// the chat (transcript.SaveStatus), then draws the line: the person's own
+// the chat (sessions.SaveStatus), then draws the line: the person's own
 // status line when they have one, run on the same payload, or the context
 // and the plan's usage. It never fails the CLI: whatever goes wrong, the
 // line is just shorter.
@@ -47,11 +48,11 @@ func StatusLine(ctx context.Context, args []string, in io.Reader, out io.Writer)
 	session := flags.String("session", "", "the session whose window-0 agent this is")
 	_ = flags.Parse(args)
 	payload, _ := io.ReadAll(io.LimitReader(in, statusLinePayloadMax))
-	paths, err := ResolvePaths()
+	paths, err := layout.ResolvePaths()
 	if err != nil {
 		return nil //nolint:nilerr // a status line has nowhere to report to
 	}
-	status, _ := transcript.SaveStatus(StatusDir(paths), payload, *session)
+	status, _ := sessions.SaveStatus(StatusDir(paths), payload, *session)
 	if os.Getenv(statusLineNested) == "" {
 		if command, dir := ownStatusLine(paths.UserHome, payload); command != "" {
 			runStatusLine(ctx, command, dir, payload, out)
@@ -66,7 +67,7 @@ func StatusLine(ctx context.Context, args []string, in io.Reader, out io.Writer)
 
 // StatusDir is where `runner statusline` keeps each conversation's status
 // for the chat follower.
-func StatusDir(paths Paths) string {
+func StatusDir(paths layout.Paths) string {
 	return filepath.Join(paths.State(), "statusline")
 }
 

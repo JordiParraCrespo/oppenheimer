@@ -5,6 +5,8 @@ export const HOST_ACCESS = Symbol('HOST_ACCESS');
 /** Which hosts share a claude.ai account (`HostClaudeAccountsPort`). */
 export const HOST_CLAUDE_ACCOUNTS = Symbol('HOST_CLAUDE_ACCOUNTS');
 export const HOST_PRESENCE = Symbol('HOST_PRESENCE');
+/** Asks a host's runner what is wrong with the host (`HostDiagnosisPort`). */
+export const HOST_DIAGNOSIS = Symbol('HOST_DIAGNOSIS');
 export const HOST_VITALS = Symbol('HOST_VITALS');
 export const HOST_KEY = Symbol('HOST_KEY');
 export const HOST_METADATA_REPOSITORY = Symbol('HOST_METADATA_REPOSITORY');

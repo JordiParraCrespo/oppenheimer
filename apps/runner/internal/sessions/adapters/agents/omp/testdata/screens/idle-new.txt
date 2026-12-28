@@ -1,0 +1,40 @@
+
+                                            ████████████
+                                               ██  ██       ▄▀▀▄ █▀▄▀▄ █▀▀▄
+                                               ██  ██       ▀▄▄▀ █ █ █ █▄▄▀
+                                               ▒▒  ██                  █
+                                                   ██       v19.8.14
+
+                          Tip: Agent overthinking? Say `chillax` — on models with per-message
+                          effort, thinking drops to the lowest level, even mid-turn — watch it
+                                                    glow as you type
+
+
+ π > ◒ stand-in > 🗑️  omp/work/app > ⑂ master *2 ?1 ▶─────8%────────────────────────────────────────╎──────┃────────128K─
+╰─                                                                                          ⇧⇥ to change thinking effort
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
