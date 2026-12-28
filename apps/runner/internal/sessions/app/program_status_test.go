@@ -213,8 +213,9 @@ func TestOnlyANewStateIsLookedAtBetweenPolls(t *testing.T) {
 			blocked++
 		}
 	}
-	if blocked != 1 {
-		t.Fatalf("told of %d blocks, want only the one that lasted", blocked)
+	// Twice at once: the control plane tells the person from the second.
+	if blocked != 2 {
+		t.Fatalf("told of a block %d times, want 2, and only for the one that lasted", blocked)
 	}
 	if got := events.last(); got.State != domain.StateDone {
 		t.Fatalf("last told %s, want done", got.State)
