@@ -74,8 +74,9 @@ const kernel = modulesOf('core');
 
 /**
  * `folders` hold the app's own code, the ones its `arch` script reads. `keeps`
- * names what has code in a folder of the app: the rules on the layers read
- * these folders by name, and the files start the app.
+ * names what has code in a folder of the app: the folders that the rules on the
+ * layers read by name, `__tests__` with the app's own specs, the files that start
+ * it, and those that a tool reads or writes there.
  * `laterFailure` is how a section there says that a refetch failed over the data
  * it has drawn: `said` finds it, and `unsaid` words what a section without it does.
  */
@@ -84,8 +85,17 @@ const APPS = [
     app: 'apps/web',
     folders: ['src'],
     keeps: {
-      '.': ['src'],
-      src: ['__tests__', 'app.tsx', 'features', 'lib', 'main.tsx', 'providers', 'routes'],
+      '.': ['src', 'vite.config.ts', 'vitest.config.ts', 'vitest.setup.ts'],
+      src: [
+        '__tests__',
+        'app.tsx',
+        'features',
+        'lib',
+        'main.tsx',
+        'providers',
+        'routeTree.gen.ts',
+        'routes',
+      ],
     },
     routes: 'src/routes',
     features: 'src/features',
@@ -102,7 +112,18 @@ const APPS = [
   {
     app: 'apps/mobile',
     folders: ['app', 'features', 'lib'],
-    keeps: { '.': ['__tests__', 'app', 'features', 'index.ts', 'lib'] },
+    keeps: {
+      '.': [
+        '__tests__',
+        'app',
+        'app.config.ts',
+        'features',
+        'index.ts',
+        'lib',
+        'vitest.config.ts',
+        'vitest.setup.ts',
+      ],
+    },
     routes: 'app',
     features: 'features',
     product: 'consumer',
@@ -400,8 +421,8 @@ const MISPLACED = [
 /** What an install or a build leaves in an app: no code of ours. */
 const LEFT_BY_A_TOOL = /^\.|^(node_modules|android|ios|dist|coverage)$/;
 
-/** `vite-env.d.ts`, `vitest.config.ts` and `routeTree.gen.ts` are no code of ours either. */
-const isOwnCode = (file) => /\.tsx?$/.test(file) && !/\.(d|config|gen)\.tsx?$/.test(file);
+/** Declarations, `vite-env.d.ts`, are no code of ours either. */
+const isOwnCode = (file) => /\.tsx?$/.test(file) && !file.endsWith('.d.ts');
 
 for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
   const appDir = join(root, app);
@@ -519,7 +540,7 @@ for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
       const files = entry.isDirectory() ? [...walk(path)] : [path];
       if (files.some(isOwnCode)) {
         fail(
-          `${relative(root, path)}: the code of ${relative(root, dir)} is in ${kept.join(', ')} and nowhere else. What one feature uses is in ${features}/<module>/<kind>/, and what two use is in the platform kit`,
+          `${relative(root, path)}: the code of ${relative(root, dir)} is in ${kept.join(', ')} and nowhere else. What one feature uses is in ${features}/<module>/<kind>/, and what two use is in the platform kit. The settings of a new tool have their file's name in \`keeps\` of scripts/check-frontend-structure.mjs`,
         );
       }
     }

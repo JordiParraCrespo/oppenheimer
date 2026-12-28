@@ -468,42 +468,51 @@ test('an app has its code in its routes, its features and what starts them', () 
   const elsewhere = [
     'components/thing.tsx',
     'components/thing.svg',
+    // The next two are called like a file of a tool, in a folder that no tool reads.
+    'config/site.config.ts',
+    'generated/things.gen.ts',
     'hooks/use-thing.ts',
     'utils/dates/format.ts',
     'utils.ts',
   ];
-  const kept = ['lib/nav.ts', '__tests__/fakes.ts', 'types/env.d.ts'];
-  // No code of ours: settings, styles and pictures, and what a tool wrote or left there.
-  const settings = ['app.config.ts', 'native-sources.d.ts', 'routeTree.gen.ts'];
+  const kept = ['lib/nav.ts', '__tests__/fakes.ts'];
+  // No code of ours: declarations, styles and pictures, and what a tool left there.
+  const declarations = ['types/env.d.ts', 'native-sources.d.ts'];
   const pictures = ['styles/globals.css', 'assets/logo.svg'];
   const ofATool = ['.expo', 'node_modules', 'android', 'ios', 'dist', 'coverage'].map(
     (folder) => `${folder}/made.ts`,
   );
-  const files = [...elsewhere, ...kept, ...settings, ...pictures, ...ofATool];
+  const files = [...elsewhere, ...kept, ...declarations, ...pictures, ...ofATool];
+  const forVitest = ['vitest.config.ts', 'vitest.setup.ts'];
+  const inSrc = [...files, 'app.tsx', 'main.tsx', 'providers/query.tsx', 'routeTree.gen.ts'];
   const inWeb = [
-    ...[...files, 'app.tsx', 'main.tsx', 'providers/query.tsx'].map((path) => `src/${path}`),
-    ...['components/thing.tsx', 'utils.ts', ...settings, ...ofATool],
+    ...inSrc.map((path) => `src/${path}`),
+    ...['components/thing.tsx', 'utils.ts', 'vite.config.ts', ...forVitest, ...ofATool],
   ];
+  const inMobile = [...files, 'index.ts', 'app/index.tsx', 'app.config.ts', ...forVitest];
   const { report } = check(
     Object.fromEntries(inWeb.map((path) => [path, code])),
-    onThePhone(
-      Object.fromEntries([...files, 'index.ts', 'app/index.tsx'].map((path) => [path, code])),
-    ),
+    onThePhone(Object.fromEntries(inMobile.map((path) => [path, code]))),
   );
   const refused = [...report.matchAll(/(apps\/\S+): the code of \S+ is in/g)];
   assert.deepEqual(refused.map(([, path]) => path).sort(), [
     'apps/mobile/components',
+    'apps/mobile/config',
+    'apps/mobile/generated',
     'apps/mobile/hooks',
     'apps/mobile/utils',
     'apps/mobile/utils.ts',
     'apps/web/components',
     'apps/web/src/components',
+    'apps/web/src/config',
+    'apps/web/src/generated',
     'apps/web/src/hooks',
     'apps/web/src/utils',
     'apps/web/src/utils.ts',
     'apps/web/utils.ts',
   ]);
   assert.match(report, /What one feature uses is in src\/features\/<module>\/<kind>\//);
+  assert.match(report, /The settings of a new tool have their file's name in `keeps`/);
 });
 
 test("a component in an app's types/ is no declaration and is reported", () => {
