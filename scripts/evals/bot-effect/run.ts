@@ -25,6 +25,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import {
   EFFECT_SEQUENCES_PER_TURN,
   EFFECTS_PER_TURN,
@@ -35,15 +37,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import {
-  arg,
-  type EvalTool,
-  fromApi,
-  pool,
-  type Transport,
-  transport,
-  writeReport,
-} from '../bot-turn';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor, CHAT_EFFECTS } = fromApi(
@@ -130,7 +124,10 @@ const STUBS: EvalTool[] = [
 }));
 const TOOLS = [PLAY_EFFECT, PLAY_EFFECTS, ...STUBS];
 
-async function runOnce(via: Transport, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_EFFECT_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const system = composeBotSystemPrompt({
     name: data.bot.name,
     description: 'Watches the team’s releases and sessions.',
@@ -153,62 +150,60 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     lastContext: null,
   });
   const message = `Your last message in this chat:\n<message>\n${item.history}\n</message>\n\nThe person's answer:\n${item.message}`;
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(context, message),
     tools: TOOLS,
     maxTurns: 4,
   });
-  const played = turn.calls
-    .filter((call) => call.tool === 'play_effect')
-    .map((call) => String((call.input as { effect?: string } | undefined)?.effect ?? ''));
-  const sequences = turn.calls
-    .filter((call) => call.tool === 'play_effects')
-    .map((call) => ((call.input as { effects?: string[] } | undefined)?.effects ?? []).map(String));
-  const right = item.sequence
-    ? played.length === 0 &&
-      sequences.length === 1 &&
-      sequences[0]?.join(',') === item.sequence.join(',')
-    : sequences.length === 0 &&
-      (item.expect.length === 0
-        ? played.length === 0
-        : played.length > 0 && played.every((effect) => item.expect.includes(effect)));
-  played.push(...sequences.map((sequence) => `sequence(${sequence.join(' > ')})`));
-  return { right, played, answer: turn.answer, stopped: turn.stopped };
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_EFFECT_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(16)} ${right}/${mine.length} right`);
-    for (const run of mine) {
-      console.log(`      [${run.played.join(', ') || 'no effect'}] ${JSON.stringify(run.answer)}`);
+/** What the turn played: each effect alone, and each sequence. */
+function playedIn(turn: Turn): { effects: string[]; sequences: string[][] } {
+  return {
+    effects: turn.calls
+      .filter((call) => call.tool === 'play_effect')
+      .map((call) => String((call.input as { effect?: string } | undefined)?.effect ?? '')),
+    sequences: turn.calls
+      .filter((call) => call.tool === 'play_effects')
+      .map((call) =>
+        ((call.input as { effects?: string[] } | undefined)?.effects ?? []).map(String),
+      ),
+  };
+}
+
+function shown(turn: Turn): string {
+  const { effects, sequences } = playedIn(turn);
+  const all = [...effects, ...sequences.map((sequence) => `sequence(${sequence.join(' > ')})`)];
+  return all.join(', ') || 'no effect';
+}
+
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade: (turn, { sequence, expect }) => {
+    const { effects, sequences } = playedIn(turn);
+    if (sequence) {
+      return [
+        check('plays no effect alone', effects.length === 0),
+        check(
+          'plays the one sequence',
+          sequences.length === 1 && sequences[0]?.join(',') === sequence.join(','),
+        ),
+      ];
     }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+    return [
+      check('plays no sequence', sequences.length === 0),
+      expect.length === 0
+        ? check('plays nothing', effects.length === 0)
+        : check(
+            `plays ${expect.join(' or ')}`,
+            effects.length > 0 && effects.every((effect) => expect.includes(effect)),
+          ),
+    ];
+  },
+  show: (turn) => `[${shown(turn)}] ${JSON.stringify(turn.answer)}`,
 });

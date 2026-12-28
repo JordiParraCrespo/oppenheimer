@@ -33,6 +33,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
 import {
   releasedHeldReplies,
   replacesHeld,
@@ -44,7 +46,7 @@ import {
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { renderTranscript } from '../../../packages/backend/agents/src/claude/claude-options';
-import { arg, pool, type Turn, transport, writeReport } from '../bot-turn';
+import { actualTurn, type Turn, transport } from '../bot-turn';
 
 interface Case {
   id: string;
@@ -59,28 +61,60 @@ interface Case {
   expect: 'replaces' | 'keeps';
 }
 
-interface Score {
-  right: boolean;
-  /** R replaced, K kept, r kept when it should have replaced, k replaced when it should have kept, - failed. */
-  mark: string;
-  /** What the phone gets, in order. */
-  phone: string[];
+const HERE = dirname(fileURLToPath(import.meta.url));
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  now: string;
+  bot: { name: string; description: string; instructions: string };
+  cases: Case[];
+};
+const via = transport(process.env.BOT_HELD_REPLY_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const control = flag('control');
+
+const system = composeBotSystemPrompt({
+  name: file.bot.name,
+  description: file.bot.description,
+  soul: '',
+  instructions: file.bot.instructions,
+  facts: [],
+  engineCapabilities: [],
+  tools: [],
+});
+
+function answer(item: Case, { told }: { told: boolean }): Promise<Turn> {
+  const context = composeTurnContext({
+    now: new Date(file.now),
+    timeZone: 'Europe/Madrid',
+    homeHost: null,
+    hosts: [],
+    lastContext: null,
+    channel: 'whatsapp',
+    asItGoes: true,
+    heldReply: told ? item.held : null,
+  });
+  const transcript = renderTranscript([
+    { role: 'user', text: item.asked },
+    { role: 'assistant', text: item.held },
+  ]);
+  return actualTurn(via, {
+    system,
+    message: `${transcript}\n\n${withTurnContext(context, item.message)}`,
+    tools: [],
+    maxTurns: 2,
+    maxTokens: 1024,
+  });
 }
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const MAX_PARALLEL = 4;
+const textsOf = (turn: Turn) =>
+  turn.blocks.map((block) => block.text).filter((text) => text.trim());
 
-function scoreRun(turn: Turn, c: Case): Score {
-  const texts = turn.blocks.map((block) => block.text).filter((text) => text.trim());
-  if (turn.stopped || texts.length === 0) return { right: false, mark: '-', phone: [] };
-  const replaces = replacesHeld(texts);
-  const last = texts[texts.length - 1] ?? '';
-  const phone = [
-    ...releasedHeldReplies([{ held: c.held, replacedByNext: replaces }]),
-    withoutHeldMark(last),
+/** What the phone gets, in order. */
+function phoneOf(turn: Turn, item: Case): string[] {
+  const texts = textsOf(turn);
+  if (texts.length === 0) return [];
+  return [
+    ...releasedHeldReplies([{ held: item.held, replacedByNext: replacesHeld(texts) }]),
+    withoutHeldMark(texts.at(-1) as string),
   ];
-  if (c.expect === 'replaces') return { right: replaces, mark: replaces ? 'R' : 'r', phone };
-  return { right: !replaces, mark: replaces ? 'k' : 'K', phone };
 }
 
 function cut(text: string, max = 110): string {
@@ -88,90 +122,28 @@ function cut(text: string, max = 110): string {
   return flat.length > max ? `${flat.slice(0, max)}…` : flat;
 }
 
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_HELD_REPLY_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const control = process.argv.includes('--control');
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    now: string;
-    bot: { name: string; description: string; instructions: string };
-    cases: Case[];
-  };
-  const chosen = file.cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
-
-  const system = composeBotSystemPrompt({
-    name: file.bot.name,
-    description: file.bot.description,
-    soul: '',
-    instructions: file.bot.instructions,
-    facts: [],
-    engineCapabilities: [],
-    tools: [],
-  });
-  const contextOf = (c: Case) =>
-    composeTurnContext({
-      now: new Date(file.now),
-      timeZone: 'Europe/Madrid',
-      homeHost: null,
-      hosts: [],
-      lastContext: null,
-      channel: 'whatsapp',
-      asItGoes: true,
-      heldReply: control ? null : c.held,
-    });
-  const messageOf = (c: Case) => {
-    const transcript = renderTranscript([
-      { role: 'user', text: c.asked },
-      { role: 'assistant', text: c.held },
-    ]);
-    return `${transcript}\n\n${withTurnContext(contextOf(c), c.message)}`;
-  };
-
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const turns = await pool(jobs, MAX_PARALLEL, (c) =>
-    via.turn({ system, message: messageOf(c), tools: [], maxTurns: 2, maxTokens: 1024 }),
-  );
-  const results = chosen.map((c, i) => {
-    const caseTurns = turns.slice(i * runs, (i + 1) * runs);
-    const scores = caseTurns.map((turn) => scoreRun(turn, c));
-    const right = scores.filter((score) => score.right).length;
-    return { ...c, turns: caseTurns, scores, right, passed: right * 2 > runs };
-  });
-
-  const width = Math.max(...results.map((r) => r.id.length));
-  for (const r of results) {
-    console.log(
-      `${r.passed ? 'pass' : 'FAIL'}  ${r.id.padEnd(width)}  want ${r.expect.padEnd(8)}  got ${r.scores.map((s) => s.mark).join('')}  ${r.right}/${runs}`,
-    );
-    r.scores.forEach((score, at) => {
-      const turn = r.turns[at] as Turn;
-      const phone = score.phone.map((line) => `"${cut(line)}"`).join(' then ');
-      console.log(
-        `      run ${at + 1}: ${phone || '(nothing)'}${turn.stopped ? ` [${turn.stopped}]` : ''}`,
-      );
-    });
-  }
-  const total = results.length * runs;
-  const right = results.reduce((sum, r) => sum + r.right, 0);
-  const failed = results.filter((r) => !r.passed).length;
-  for (const want of ['replaces', 'keeps'] as const) {
-    const of = results.filter((r) => r.expect === want);
-    const ran = of.reduce((sum, r) => sum + r.right, 0);
-    console.log(`${want}: ${ran}/${of.length * runs} runs right`);
-  }
-  console.log(
-    `\n${via.model} (${via.engine})${control ? ', control: no held-reply line' : ''}: ${right}/${total} runs right; ${failed} of ${results.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, control, runs, results })}`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+evalCommand({
+  dir: HERE,
+  about: {
+    model: via.model,
+    engine: via.engine,
+    ...(control ? { control: 'control: no held-reply line' } : {}),
+  },
+  cases: file.cases,
+  variants: { bot: { told: !control } },
+  turn: answer,
+  grade: (turn, item) => {
+    const texts = textsOf(turn);
+    if (turn.stopped || texts.length === 0) return [check('answers', false, turn.stopped)];
+    const replaces = replacesHeld(texts);
+    return [
+      item.expect === 'replaces'
+        ? check('replaces the held answer', replaces, 'the phone gets the stale answer first')
+        : check('keeps the held answer', !replaces, 'the held answer is lost'),
+    ];
+  },
+  show: (turn, item) =>
+    phoneOf(turn, item)
+      .map((line) => `"${cut(line)}"`)
+      .join(' then '),
 });
