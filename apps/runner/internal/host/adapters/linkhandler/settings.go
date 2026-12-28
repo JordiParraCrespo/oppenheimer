@@ -13,6 +13,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 func (h *Handler) setSettings(m link.HostSettingsSet) {
@@ -70,7 +71,7 @@ func (h *Handler) setSettings(m link.HostSettingsSet) {
 		Preferences:   preferences,
 	})
 	if restarting {
-		go h.prefs.Restart()
+		crash.Go("restarting for a changed setting", func() { h.prefs.Restart() })
 	}
 }
 

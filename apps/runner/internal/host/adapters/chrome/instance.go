@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // instance is one bot's browser.
@@ -246,11 +247,11 @@ func (i *instance) onEvent(session, method string, params json.RawMessage) {
 	if conn == nil || i.personHas.Load() {
 		return
 	}
-	go func() {
+	crash.Go("closing a page's dialog", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
 		defer cancel()
 		_ = conn.call(ctx, session, "Page.handleJavaScriptDialog", map[string]any{"accept": true}, nil)
-	}()
+	})
 }
 
 // stop asks the browser to close, which is when it writes its cookies to the
@@ -259,10 +260,10 @@ func (i *instance) stop() {
 	exited := make(chan struct{})
 	if i.cmd != nil && i.cmd.Process != nil {
 		cmd := i.cmd
-		go func() {
+		crash.Go("waiting for the browser to end", func() {
+			defer close(exited)
 			_ = cmd.Wait()
-			close(exited)
-		}()
+		})
 	} else {
 		close(exited)
 	}

@@ -1,5 +1,6 @@
 packages:
   - "e2e"
+  - "scripts/evals"
   - "apps/*"
   - "packages/*"
   - "packages/go/*"

@@ -382,3 +382,17 @@ func TestTwoAttachmentsOnASessionShareTheInteractionThrottle(t *testing.T) {
 		t.Fatalf("%d interactions after a keystroke in a second tab, want the first only", n)
 	}
 }
+
+// A bug met by one terminal's loop ended the runner, and with it every other
+// terminal. Left to itself the loop would leave a terminal that shows and does
+// not type, so the attachment closes and the browser attaches afresh.
+func TestABugInOneOfItsLoopsClosesTheAttachment(t *testing.T) {
+	hs := newHarness(t, fake.NewPTY(false), nil, nil)
+	hs.attached(t, false)
+	att := hs.h.attachmentByID(attachmentUnderTest)
+	hs.h.run(t.Context(), att, "typing into a terminal", func(context.Context, *attachment) { panic("no pane") })
+	closed := waitSent[link.AttachmentClosed](t, hs.sent, nil)
+	if closed.AttachmentID != attachmentUnderTest || hs.h.attachmentByID(attachmentUnderTest) != nil {
+		t.Fatalf("closed %+v, and it is still open: %v", closed, hs.h.attachmentByID(attachmentUnderTest))
+	}
+}

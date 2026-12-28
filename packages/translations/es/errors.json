@@ -12,6 +12,7 @@
     "USER_001": "No se ha encontrado ese usuario.",
     "USER_002": "Ese nombre de usuario ya está en uso. Prueba con otro.",
     "USER_003": "Escribe tu dirección de correo exactamente para confirmar.",
+    "USER_004": "Esta cuenta aún no se puede eliminar: un espacio de trabajo de otra persona conserva sesiones o una conexión de GitHub que dependen de ella.",
     "TOKEN_001": "No se ha encontrado ese token de API.",
     "TOKEN_002": "No puedes conceder a un token más acceso del que tienes tú.",
     "TOKEN_003": "Ese token de API no es válido o ha caducado.",

@@ -212,6 +212,7 @@ async function boot(): Promise<World> {
     slugOf: vi.fn().mockResolvedValue('jordi'),
     isMember: vi.fn().mockResolvedValue(true),
     ownedBy: vi.fn().mockResolvedValue([]),
+    ownedOnlyBy: vi.fn().mockResolvedValue([]),
     ownerOf: vi.fn().mockResolvedValue(null),
   };
 

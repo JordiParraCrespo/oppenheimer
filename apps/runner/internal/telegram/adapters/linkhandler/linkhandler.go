@@ -14,6 +14,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
@@ -83,7 +84,7 @@ func (h *Handler) LinkUp() {
 	if h.bot == nil {
 		return
 	}
-	go h.bot.LinkUp(h.port.Life())
+	crash.Go("telling a new link of Telegram", func() { h.bot.LinkUp(h.port.Life()) })
 }
 
 func (h *Handler) Takes() []link.Take {

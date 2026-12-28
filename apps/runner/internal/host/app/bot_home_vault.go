@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // homeVaultWait bounds one bundle's trip to or from the control plane.
@@ -26,7 +27,7 @@ func (s *Service) keepHome(home string) {
 	if s.vault == nil || s.homeRepo == nil {
 		return
 	}
-	go func() {
+	crash.Go("keeping a bot's home off the host", func() {
 		s.vaultMu.Lock()
 		defer s.vaultMu.Unlock()
 		ctx, cancel := context.WithTimeout(context.Background(), homeVaultWait)
@@ -34,7 +35,7 @@ func (s *Service) keepHome(home string) {
 		if err := s.sendHome(ctx, home); err != nil {
 			slog.Warn("a bot's home was not kept off the host", "home", home, "error", err)
 		}
-	}()
+	})
 }
 
 func (s *Service) sendHome(ctx context.Context, home string) error {
