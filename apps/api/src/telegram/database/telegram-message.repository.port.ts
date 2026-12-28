@@ -1,4 +1,4 @@
-import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import type { DomainEvent, SendClaim } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type {
   TelegramChat,
@@ -11,11 +11,6 @@ export interface TelegramAccountRef {
   organizationId: string;
   accountId: string;
 }
-
-/** What came of claiming a send's place in the day's share. */
-export type TelegramSendClaim =
-  | { outcome: 'claimed'; claimId: string }
-  | { outcome: 'over_cap'; sentInWindow: number };
 
 /**
  * What new messages owe: an event built from the id of the owner's last
@@ -79,7 +74,7 @@ export interface TelegramMessageRepositoryPort {
    * Claims on one account are made one at a time, so two sends at once never
    * both take the last place.
    */
-  claimBotSend(account: TelegramAccountRef, since: Date, cap: number): Promise<TelegramSendClaim>;
+  claimBotSend(account: TelegramAccountRef, since: Date, cap: number): Promise<SendClaim>;
   /** Gives back the place of a send that did not go. */
   releaseBotSend(account: TelegramAccountRef, claimId: string): Promise<void>;
 }

@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { mayHaveGone } from '@oppenheimer/backend-ddd';
 import {
   CHANNEL_UNANSWERED_AFTER,
   isChannelUnanswered,
@@ -81,10 +82,7 @@ export class SendTelegramMessageCommandHandler
       command.text,
       command.replyToId ?? undefined,
     );
-    // A send nobody answered for may have gone, so it keeps its place in the day.
-    if (outcome.kind !== 'sent' && outcome.kind !== 'timed_out') {
-      await this.messages.releaseBotSend(ref, claim.claimId);
-    }
+    if (!mayHaveGone(outcome)) await this.messages.releaseBotSend(ref, claim.claimId);
     const sent = telegramSentOrThrow(outcome);
     await this.messages.recordBotSend(
       this.mapper.fromBotSend({

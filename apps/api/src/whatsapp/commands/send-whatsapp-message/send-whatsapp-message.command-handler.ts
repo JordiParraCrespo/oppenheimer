@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { mayHaveGone } from '@oppenheimer/backend-ddd';
 import { WHATSAPP_SENDS_PER_DAY } from '@oppenheimer/shared';
 import type {
   WhatsappDevicePort,
@@ -73,10 +74,7 @@ export class SendWhatsappMessageCommandHandler
     }
 
     const outcome = await this.deliver(account.hostId, command);
-    // A send nobody answered for may have gone, so it keeps its place in the day.
-    if (outcome.kind !== 'sent' && outcome.kind !== 'timed_out') {
-      await this.messages.releaseBotSend(ref, claim.claimId);
-    }
+    if (!mayHaveGone(outcome)) await this.messages.releaseBotSend(ref, claim.claimId);
     if (outcome.kind === 'not_supported' && command.voice) {
       throw new WhatsappHostUnsupportedError({
         detail: 'The host’s runner predates sending voice notes; updating it fixes this.',

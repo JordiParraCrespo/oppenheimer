@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
-import { OutboxService } from '@oppenheimer/backend-ddd';
-import { type EntityManager, LessThan, Repository } from 'typeorm';
+import {
+  claimSend,
+  OutboxService,
+  type SendClaim,
+  type SendClaimStore,
+} from '@oppenheimer/backend-ddd';
+import { type EntityManager, Repository } from 'typeorm';
 import type {
   WhatsappChat,
   WhatsappChatPlace,
@@ -16,9 +21,16 @@ import type {
   WhatsappAccountRef,
   WhatsappMessageRepositoryPort,
   WhatsappMessagesOwed,
-  WhatsappSendClaim,
 } from './whatsapp-message.repository.port';
 import { WhatsappSendClaimOrmEntity } from './whatsapp-send-claim.orm-entity';
+
+/** What spends an account's daily share: the bots' own sends, not a reply to the owner. */
+const BOT_SENDS: SendClaimStore = {
+  claims: WhatsappSendClaimOrmEntity,
+  recordedSql: `SELECT count(*) FROM whatsapp_message
+    WHERE "organizationId" = $1 AND "accountId" = $2 AND "sentAt" >= $3
+      AND "sentByBotId" IS NOT NULL AND NOT "isReply"`,
+};
 
 @Injectable()
 export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort {
@@ -317,50 +329,13 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     );
   }
 
-  async claimBotSend(
-    account: WhatsappAccountRef,
-    since: Date,
-    cap: number,
-  ): Promise<WhatsappSendClaim> {
-    return this.repository.manager.transaction(async (manager) => {
-      // One account's claims queue here; other accounts never wait on it.
-      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-        `whatsapp_send:${account.accountId}`,
-      ]);
-      await manager.delete(WhatsappSendClaimOrmEntity, { ...account, createdAt: LessThan(since) });
-      const sentInWindow = await botSendsSince(manager, account, since);
-      if (sentInWindow >= cap) return { outcome: 'over_cap', sentInWindow };
-      const { id } = await manager.save(WhatsappSendClaimOrmEntity, { ...account });
-      return { outcome: 'claimed', claimId: id };
-    });
+  async claimBotSend(account: WhatsappAccountRef, since: Date, cap: number): Promise<SendClaim> {
+    return claimSend(this.repository.manager, BOT_SENDS, account, since, cap);
   }
 
   async releaseBotSend(account: WhatsappAccountRef, claimId: string): Promise<void> {
     await this.repository.manager.delete(WhatsappSendClaimOrmEntity, { ...account, id: claimId });
   }
-}
-
-/**
- * What the bots spent of an account's share since `since`: the messages that
- * went, and the sends still under way. One statement, so a send recorded
- * meanwhile is counted once, as one or the other.
- */
-async function botSendsSince(
-  manager: EntityManager,
-  account: WhatsappAccountRef,
-  since: Date,
-): Promise<number> {
-  const [row]: { spent: number }[] = await manager.query(
-    `SELECT (
-       (SELECT count(*) FROM whatsapp_message
-         WHERE "organizationId" = $1 AND "accountId" = $2 AND "sentAt" >= $3
-           AND "sentByBotId" IS NOT NULL AND NOT "isReply")
-       + (SELECT count(*) FROM whatsapp_send_claim
-           WHERE "organizationId" = $1 AND "accountId" = $2 AND "createdAt" >= $3)
-     )::int AS spent`,
-    [account.organizationId, account.accountId, since],
-  );
-  return row?.spent ?? 0;
 }
 
 /** The owner's `/new`, as `IDX_whatsapp_message_new` holds it (its predicate, on `n`). */
