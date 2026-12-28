@@ -312,24 +312,38 @@ function usedByParent(source, binding, consumer) {
   );
 }
 
+/** What a declaration names: `rows`, `{ items: rows = [], total }`, `[first, ...rest]`. */
+const DECLARED = String.raw`\b(?:const|let)\s+(\w+|{[^{}]*}|\[[^[\]]*\])(?:\s*:[^=;]+)?\s*=`;
+
+const namesIn = (declared) =>
+  declared
+    .replace(/[{}[\]]/g, '')
+    .split(',')
+    .flatMap((part) => part.match(/\w+(?=\s*(?:=|$))/) ?? []);
+
 /** Whether the parent says `name` anywhere but where it declares it and where it hands it to `<consumer>`. */
 function saidByParent(source, name, consumer) {
   const held = saysAnyOf([name]);
-  const declared = new RegExp(`\\b(?:const|let)\\s+${name}\\s*=`, 'g');
-  return new RegExp(held).test(ownOf(source, consumer, handing(held)).replace(declared, ''));
+  const own = ownOf(source, consumer, handing(held)).replace(new RegExp(DECLARED, 'g'), '');
+  return new RegExp(held).test(own);
 }
 
 /**
- * The same for a value that the parent read out of a query. A const made of the
- * value, as in `const rows = byName(hosts.data)`, is a use where the parent uses
- * that. A wait on the value is one too, because no script can tell it from the
- * answer to a record that is not there.
+ * The same for a value that the parent read out of a query. What it makes of the
+ * value first, as in `const rows = byName(hosts.data)`, is a use where the parent
+ * uses that, and so on for what it makes of the rows; a callback or an element made
+ * of it is the parent's own. A wait on the value is a use too, because no script can
+ * tell it from the answer to a record that is not there.
  */
-function valueUsedByParent(source, value, consumer) {
-  const made = new RegExp(`\\bconst\\s+(\\w+)\\s*=[^;={}]*${saysAnyOf([value])}[^;{}]*;`, 'g');
+function valueUsedByParent(source, value, consumer, followed = []) {
+  const beforeAnArrowOrATag = `(?:(?!=>|(?<!\\w)<\\w)[^;])*?${saysAnyOf([value])}[^;]*;`;
+  const made = new RegExp(`${DECLARED}${beforeAnArrowOrATag}`, 'g');
+  const names = [...source.matchAll(made)]
+    .flatMap(([, declared]) => namesIn(declared))
+    .filter((name) => !followed.includes(name));
   return (
     saidByParent(source.replace(made, ''), value, consumer) ||
-    [...source.matchAll(made)].some(([, name]) => saidByParent(source, name, consumer))
+    names.some((name) => valueUsedByParent(source, name, consumer, [...followed, ...names]))
   );
 }
 
@@ -481,7 +495,7 @@ function checkPartsStayHome(source, label, locals, hooks) {
     'g',
   );
   for (const [call, pattern] of source.matchAll(calls)) {
-    const names = pattern.split(',').flatMap((part) => part.match(/\w+(?=\s*(?:=|$))/) ?? []);
+    const names = namesIn(pattern);
     const held = saysAnyOf(names);
     const isHanded = handing(held);
     const isFollowed = (name, value) => !isSeed(name) && isHanded(name, value);

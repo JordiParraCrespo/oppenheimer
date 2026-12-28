@@ -229,7 +229,7 @@ const TRIED_THERE = [
   'shared-go-knows-no-product',
 ];
 
-test('every question on architecture has a file of each kind that it names, here or there', () => {
+test('every question on architecture has its files, here or there', () => {
   const path = new URL('./questions/architecture.json', import.meta.url);
   const ids = JSON.parse(readFileSync(path, 'utf8')).map(({ id }) => id);
   assert.deepEqual(ids.toSorted(), [...Object.keys(ASKED), ...TRIED_THERE].toSorted());

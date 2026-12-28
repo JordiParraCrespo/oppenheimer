@@ -757,6 +757,66 @@ export function Thing({ thingId }) {
   }
 });
 
+test('what a screen makes of the value first goes with it, in as many steps as it takes', () => {
+  const screen = (
+    made,
+    props,
+    page,
+  ) => `import { useThings } from '@oppenheimer/frontend-consumer/react';
+import { ThingList } from '../tables/thing-list/thing-list';
+export function Things() {
+  const read = useThings();
+  ${made}
+  return <Page ${page}><ThingList ${props} isPending={read.isPending} /></Page>;
+}
+`;
+  const makes = {
+    'a-call': 'const shown = byName(read.data);',
+    'a-second-const': 'const rows = read.data ?? []; const shown = byName(rows);',
+    'a-third-const': 'const rows = read.data; const mine = own(rows); const shown = byName(mine);',
+    'a-variable': 'let shown = byName(read.data);',
+    'a-type': 'const shown: Thing[] = read.data ?? [];',
+    'a-generic': 'const shown = toOptions<Thing>(read.data);',
+    'an-option': 'const shown = toOptions(read.data, { offline: true });',
+    'an-object': 'const shown = { rows: read.data, size: 9 };',
+    'a-field': 'const { items: shown = [], total } = read.data ?? {};',
+    'the-first': 'const [shown, ...others] = read.data ?? [];',
+    'a-callback-after-it': 'const shown = byName(read.data).map((thing) => ({ id: thing.id }));',
+    'a-name-again': 'const rows = read.data; const shown = byName(rows); { const rows = shown; }',
+  };
+  const eachWith = (props, page) =>
+    check(
+      Object.fromEntries(
+        Object.entries(makes).map(([name, made]) => [
+          `src/things/screens/${name}.tsx`,
+          screen(made, props, page),
+        ]),
+      ),
+    ).report;
+  const handedOn = eachWith('rows={shown}', '');
+  for (const name of Object.keys(makes)) {
+    assert.match(handedOn, new RegExp(`screens/${name}\\.tsx: subscribes to .*<ThingList />`));
+  }
+  assert.match(eachWith('rows={shown}', 'count={shown.length}'), /conform/);
+  const usedBeside = {
+    'another-field': [makes['a-field'], 'rows={shown}', 'count={total}'],
+    'a-callback': [
+      'const pick = (id) => open(read.data.indexOf(id));',
+      'rows={read.data} onPick={pick}',
+      '',
+    ],
+    'an-element': [
+      'const title = <b>{read.data?.length}</b>;',
+      'rows={read.data} title={title}',
+      '',
+    ],
+  };
+  for (const [name, parts] of Object.entries(usedBeside)) {
+    const { report } = check({ 'src/things/screens/things.tsx': screen(...parts) });
+    assert.match(report, /conform/, name);
+  }
+});
+
 test('a mutation the parent calls too passes; one only its dialog calls does not', () => {
   const run = (button) =>
     check({
