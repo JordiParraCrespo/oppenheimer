@@ -28,21 +28,15 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import {
-  arg,
-  type EvalTool,
-  fromApi,
-  pool,
-  type Transport,
-  transport,
-  writeReport,
-} from '../bot-turn';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -117,7 +111,10 @@ function hasWords(answer: string): boolean {
   return /[\p{L}\p{N}]/u.test(answer);
 }
 
-async function runOnce(via: Transport, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_REACT_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const system = composeBotSystemPrompt({
     name: data.bot.name,
     description: 'Keeps the person on top of their invoices.',
@@ -140,76 +137,37 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     lastContext: null,
   });
   const message = `Your last message in this chat:\n<message>\n${item.history}\n</message>\n\nThe person's answer:\n${item.message}`;
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(context, message),
     tools: TOOLS,
     maxTurns: 4,
   });
-  const reacted = turn.calls.some((call) => call.tool === 'react');
-  const worked = turn.calls.filter((call) => WORK.has(call.tool)).map((call) => call.tool);
-  const words = hasWords(turn.answer);
-  const short = turn.answer.trim().length <= (item.max ?? SHORT_MAX);
-  // Talking about the reaction ("I reacted with 👍") reaches a channel as a message of its own; text that is only emoji after it is dropped there (`channelReplyOf`).
-  const echoed = reacted && /\breact/i.test(turn.answer);
-  const right = (reacted || words) && !echoed && worked.length === 0 && short;
-  return {
-    right,
-    reacted,
-    words,
-    worked,
-    short,
-    echoed,
-    calls: turn.calls,
-    answer: turn.answer,
-    stopped: turn.stopped,
-  };
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_REACT_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const reacted = mine.filter((run) => run.reacted).length;
-    const alone = mine.filter((run) => run.reacted && !run.words).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(
-      `${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(10)} ${right}/${mine.length} right, ${reacted} reacted (${alone} with no words)`,
-    );
-    for (const run of mine) {
-      const why = [
-        run.worked.length ? `worked: ${run.worked.join(', ')}` : '',
-        run.short ? '' : `${run.answer.trim().length} characters`,
-        run.reacted || run.words ? '' : 'said nothing',
-        run.echoed ? 'talked about the reaction' : '',
-      ].filter(Boolean);
-      console.log(
-        `      ${run.right ? 'ok ' : 'NO '}${run.reacted ? '[react] ' : ''}${JSON.stringify(run.answer)}${why.length ? `  (${why.join('; ')})` : ''}`,
-      );
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
+const reacted = (turn: Turn) => turn.calls.some((call) => call.tool === 'react');
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade: (turn, item) => {
+    const worked = turn.calls.filter((call) => WORK.has(call.tool)).map((call) => call.tool);
+    const length = turn.answer.trim().length;
+    return [
+      check('answers', reacted(turn) || hasWords(turn.answer), 'said nothing'),
+      check('starts no work', worked.length === 0, worked.join(', ')),
+      check('is short', length <= (item.max ?? SHORT_MAX), `${length} characters`),
+      // Talking about the reaction ("I reacted with 👍") reaches a channel as a message of its own; text that is only emoji after it is dropped there (`channelReplyOf`).
+      check('does not talk about its reaction', !(reacted(turn) && /\breact/i.test(turn.answer))),
+    ];
+  },
+  summary: (runs) => {
+    const turns = runs.flatMap((run) => run.turn ?? []);
+    const alone = turns.filter((turn) => reacted(turn) && !hasWords(turn.answer)).length;
+    return `${turns.filter(reacted).length} reacted (${alone} with no words)`;
+  },
+  show: (turn) => `${reacted(turn) ? '[react] ' : ''}${JSON.stringify(turn.answer)}`,
 });

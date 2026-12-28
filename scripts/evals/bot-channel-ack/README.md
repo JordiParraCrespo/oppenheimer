@@ -74,7 +74,7 @@ into it.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-channel-ack                             # every case, 3 runs each
 pnpm eval:bot-channel-ack --case thanks-whatsapp      # one case
 pnpm eval:bot-channel-ack --control                   # without the as-it-goes line

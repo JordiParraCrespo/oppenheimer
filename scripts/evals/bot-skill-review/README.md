@@ -23,7 +23,7 @@ must hold (or not hold) the case's words. A case passes on a majority of
 runs.
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once
 pnpm eval:bot-skill-review                              # every case, 3 runs
 pnpm eval:bot-skill-review --case extend-not-create --runs 5
 ```

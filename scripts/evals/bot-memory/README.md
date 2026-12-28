@@ -31,7 +31,7 @@ files a fact in the wrong memory.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-memory                    # every case, 3 runs each
 pnpm eval:bot-memory --case squash      # one case
 pnpm eval:bot-memory --runs 5

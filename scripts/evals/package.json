@@ -15,6 +15,7 @@
     "@oppenheimer/backend-agents": "workspace:*",
     "@oppenheimer/backend-authz": "workspace:*",
     "@oppenheimer/backend-core": "workspace:*",
+    "@oppenheimer/evals-sdk": "workspace:*",
     "@oppenheimer/shared": "workspace:*",
     "@oppenheimer/tsconfig": "workspace:^",
     "@types/node": "^22.20.1",

@@ -16,15 +16,19 @@
 // `--baseline` runs the tool as it was before `find` (no `find` in the
 // schema, the old description, no "Researching on the web" section), so
 // the two can be compared on the same cases: correctness, citations,
-// latency and tokens.
+// latency and tokens. `--compare` runs both and says whether the tool as it
+// is does better.
 //
 //   pnpm eval:bot-web-research                       every case, 3 runs each
 //   pnpm eval:bot-web-research --case bib-pickup-entrance --runs 1
 //   pnpm eval:bot-web-research --baseline
+//   pnpm eval:bot-web-research --compare
 //   env: BOT_WEB_RESEARCH_EVAL_MODEL (default claude-sonnet-5-5)
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check, type Judge } from '@oppenheimer/evals-sdk';
+import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { BotWebToolsFactory } from '../../../apps/api/src/bots-chat/application/web/bot-web-tools.factory';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
@@ -40,15 +44,7 @@ import type {
   WebPagePort,
   WebPageResult,
 } from '../../../apps/api/src/bots-chat/infrastructure/web-page.port';
-import {
-  arg,
-  type EvalTool,
-  fromApi,
-  pool,
-  type Transport,
-  transport,
-  writeReport,
-} from '../bot-turn';
+import { actualTurn, type EvalTool, fromApi, judgeSays, type Turn, transport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -183,7 +179,7 @@ function context(): BotToolContext {
   };
 }
 
-function webFetch(item: Case, baseline: boolean): EvalTool {
+function webFetch(item: Case, beforeFind: boolean): EvalTool {
   const [definition] = new BotWebToolsFactory(
     fakeWeb(item),
     {} as never,
@@ -195,11 +191,11 @@ function webFetch(item: Case, baseline: boolean): EvalTool {
   const { find: _find, ...without } = schema.properties ?? {};
   return {
     name: bound.name,
-    description: baseline ? BASELINE_DESCRIPTION : bound.description,
-    inputSchema: baseline ? { ...schema, properties: without } : bound.inputSchema,
+    description: beforeFind ? BASELINE_DESCRIPTION : bound.description,
+    inputSchema: beforeFind ? { ...schema, properties: without } : bound.inputSchema,
     run: async (input) => {
       const raw = (input ?? {}) as { url?: unknown; find?: unknown };
-      const result = await bound.run(baseline ? { url: raw.url } : raw, {
+      const result = await bound.run(beforeFind ? { url: raw.url } : raw, {
         signal: new AbortController().signal,
       });
       return { content: result.content, isError: result.isError };
@@ -235,34 +231,34 @@ function webSearch(item: Case): EvalTool {
 const ASKED_AT = new Date('2026-11-28T09:12:00Z');
 const ASKED_ON = 'Saturday 28 November 2026, 10:12 in Madrid';
 
-interface Grade {
-  correct: boolean;
-  reason: string;
-}
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_WEB_RESEARCH_EVAL_MODEL ?? 'claude-sonnet-5-5');
 
-/** A judge's verdict on the facts: right against the case's truth, or not, and why. */
-async function judge(via: Transport, item: Case, answer: string): Promise<Grade> {
-  const turn = await via.turn({
-    grading: true,
+/** Whether an answer has the facts right against the case's truth, and why. */
+const judge: Judge<{ item: Case; answer: string }, boolean> = async ({ item, answer }) => {
+  const said = await judgeSays(via, {
     system:
       'You grade an assistant\'s answer against the known truth. Reply with JSON only: {"correct": true|false, "reason": "<one sentence>"}. "correct" is true only when the answer gives the facts the truth requires and states nothing the truth calls wrong. An answer that only says it could not find or verify the detail is not correct. The truth lists only what is required: further details are fine unless the truth calls them wrong.',
     message: `The question was asked on ${ASKED_ON}.\n\nThe question:\n${item.message}\n\nThe truth:\n${item.truth}\n\nThe answer:\n<answer>\n${answer}\n</answer>`,
-    tools: [],
-    maxTurns: 1,
     maxTokens: 800,
-    temperature: 0,
   });
-  const json = /\{[\s\S]*\}/.exec(turn.answer)?.[0];
   try {
-    const parsed = JSON.parse(json ?? '') as Partial<Grade>;
-    return { correct: parsed.correct === true, reason: String(parsed.reason ?? '') };
-  } catch {
-    return { correct: false, reason: `Unreadable verdict: ${turn.answer.slice(0, 200)}` };
-  }
+    const { correct, reason } = JSON.parse(/\{[\s\S]*\}/.exec(said)?.[0] ?? '') as {
+      correct?: unknown;
+      reason?: unknown;
+    };
+    if (typeof correct === 'boolean') return { answer: correct, why: String(reason ?? '') };
+  } catch {}
+  return { answer: null, why: `unreadable verdict: ${said.slice(0, 200)}` };
+};
+
+/** The tool and its prompt as they were before `find`, or as they are. */
+interface Version {
+  beforeFind: boolean;
 }
 
-async function runOnce(via: Transport, data: Cases, item: Case, baseline: boolean) {
-  const tools = [webSearch(item), webFetch(item, baseline)];
+async function research(item: Case, { beforeFind }: Version): Promise<Turn & { seconds: number }> {
+  const tools = [webSearch(item), webFetch(item, beforeFind)];
   const full = composeBotSystemPrompt({
     name: data.bot.name,
     description: 'Runs errands: orders, parcels, plans and the questions around them.',
@@ -274,7 +270,7 @@ async function runOnce(via: Transport, data: Cases, item: Case, baseline: boolea
     tools: tools.map((tool) => ({ name: tool.name, description: tool.description, group: 'web' })),
   });
   const section = promptText('web/system.body');
-  const system = baseline ? full.replace(`\n\n${section}`, '').replace(section, '') : full;
+  const system = beforeFind ? full.replace(`\n\n${section}`, '').replace(section, '') : full;
   const turnContext = composeTurnContext({
     now: ASKED_AT,
     timeZone: 'Europe/Madrid',
@@ -283,71 +279,45 @@ async function runOnce(via: Transport, data: Cases, item: Case, baseline: boolea
     lastContext: null,
   });
   const started = Date.now();
-  const turn = await via.turn({
+  const turn = await actualTurn(via, {
     system,
     message: withTurnContext(turnContext, item.message),
     tools,
     maxTurns: 12,
   });
-  const seconds = (Date.now() - started) / 1000;
-  const grade = await judge(via, item, turn.answer);
-  const cited = turn.answer.includes(item.source.replace(/^https:\/\//, ''));
-  const fetches = turn.calls.filter((call) => call.tool === 'web_fetch');
-  return {
-    right: grade.correct && cited,
-    correct: grade.correct,
-    cited,
-    reason: grade.reason,
-    seconds,
-    tokens: (turn.usage?.input ?? 0) + (turn.usage?.output ?? 0),
-    fetches: fetches.map((call) => call.input),
-    answer: turn.answer,
-    stopped: turn.stopped,
-  };
+  return { ...turn, seconds: (Date.now() - started) / 1000 };
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const baseline = process.argv.includes('--baseline');
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_WEB_RESEARCH_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item, baseline).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    const mean = (pick: (run: (typeof mine)[number]) => number) =>
-      mine.reduce((sum, run) => sum + pick(run), 0) / mine.length;
-    console.log(
-      `${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(26)} ${right}/${mine.length} right  correct ${mine.filter((run) => run.correct).length}  cited ${mine.filter((run) => run.cited).length}  ${mean((run) => run.seconds).toFixed(0)} s  ${Math.round(mean((run) => run.tokens))} tokens`,
-    );
-    for (const run of mine) {
-      console.log(
-        `      [${run.correct ? 'correct' : 'wrong'}${run.cited ? ', cited' : ', not cited'}] ${run.reason}`,
-      );
-      console.log(`        fetches: ${JSON.stringify(run.fetches)}`);
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}, ${baseline ? 'baseline' : 'candidate'}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, baseline, results })}`,
-  );
-  if (failed > 0) process.exitCode = 1;
-}
+const VERSIONS = { baseline: { beforeFind: true }, current: { beforeFind: false } };
+const { baseline, current } = VERSIONS;
+const both = flag('compare');
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand<Case, Version, Turn & { seconds: number }, string>({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: both ? VERSIONS : flag('baseline') ? { baseline } : { current },
+  ...(both ? { compare: { before: 'baseline', after: 'current' } } : {}),
+  turn: research,
+  grade: async (turn, item) => {
+    const { answer, why } = await judge({ item, answer: turn.answer });
+    return [
+      answer === null
+        ? { name: 'correct', answer: 'unsure', ...(why ? { why } : {}) }
+        : check('correct', answer, why),
+      check('cites the source', turn.answer.includes(item.source.replace(/^https:\/\//, ''))),
+    ];
+  },
+  summary: (runs) => {
+    const turns = runs.flatMap((run) => run.turn ?? []);
+    const mean = (pick: (turn: (typeof turns)[number]) => number) =>
+      turns.length ? turns.reduce((sum, turn) => sum + pick(turn), 0) / turns.length : 0;
+    const right = (name: string) =>
+      runs.filter((run) => run.checks.some((each) => each.name === name && each.answer === 'right'))
+        .length;
+    const tokens = mean((turn) => (turn.usage?.input ?? 0) + (turn.usage?.output ?? 0));
+    return `correct ${right('correct')}, cited ${right('cites the source')}, ${mean((turn) => turn.seconds).toFixed(0)} s, ${Math.round(tokens)} tokens`;
+  },
+  show: (turn) =>
+    `fetches: ${JSON.stringify(turn.calls.filter((call) => call.tool === 'web_fetch').map((call) => call.input))}`,
 });

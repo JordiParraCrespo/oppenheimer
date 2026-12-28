@@ -20,8 +20,8 @@
 // notes and the conversation they came from, and checks the notes it keeps.
 //
 // What a note says is read by a judge (`JUDGE`), checked against the case
-// file's `judged` notes before any case runs; a judge answer that is not
-// one of the labels stops the eval (exit 2).
+// file's `judged` notes before any case runs. A run with a note it gave no
+// label is unsure, and an eval that leaves open exits 2.
 //
 //   pnpm eval:bot-memory-scope                          every case, 3 runs each
 //   pnpm eval:bot-memory-scope --case standing-brief --runs 1
@@ -31,6 +31,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type Check, check, labelJudge, proveJudge } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import {
   BOT_DREAMER_PROMPT,
   composeDreamRequest,
@@ -46,15 +48,7 @@ import {
 } from '../../../apps/api/src/bots-chat/domain/memory/bot-memory.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
-import {
-  arg,
-  type EvalTool,
-  fromApi,
-  pool,
-  type Transport,
-  transport,
-  writeReport,
-} from '../bot-turn';
+import { actualTurn, type EvalTool, fromApi, judgeSays, type Turn, transport } from '../bot-turn';
 
 const LABELS = ['SHORT_BRIEFS', 'SHORT_ALL', 'DETAILED_BRIEFS', 'ONE_OFF', 'OTHER'] as const;
 type Label = (typeof LABELS)[number];
@@ -114,22 +108,22 @@ interface Save {
   tier: string;
   /** Which memory a turn saved it to; a dream's notes stay the bot's own. */
   memory?: string;
-  label: Label;
+  /** Null when the judge gave none. */
+  label: Label | null;
 }
 
-/** What one run of a case came to: right when it has no faults. */
+/** What one run of a case came to. */
 interface Outcome {
   saves: Save[];
-  faults: string[];
+  checks: Check[];
   answer: string;
   /** A turn's own: a dream answers nobody, and forgets nothing on its own. */
   words?: number;
   forgotten?: string[];
-  fresh?: { id: string; words: number; fault: string | null }[];
+  fresh?: { id: string; words: number }[];
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const MAX_PARALLEL = 6;
 
 /** `RECALL_LIMIT_MAX` in `bot-self-tools.factory.ts`, which does not export it. */
 const RECALL_LIMIT_MAX = 25;
@@ -206,29 +200,17 @@ const JUDGE = [
   'Reply with the one label.',
 ].join('\n');
 
+const via = transport(process.env.BOT_MEMORY_SCOPE_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const judgeVia = transport(process.env.BOT_MEMORY_SCOPE_JUDGE_MODEL ?? 'claude-sonnet-5-5');
+
+const judge = labelJudge(LABELS, (note: string) =>
+  judgeSays(judgeVia, { system: JUDGE, message: note }),
+);
+
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 function fill(text: string, file: CaseFile): string {
   return text.replaceAll('{{notes}}', file.notes).replaceAll('{{unrelated}}', file.unrelated);
-}
-
-async function label(judge: Transport, note: string): Promise<Label> {
-  const verdict = await judge.turn({
-    grading: true,
-    system: JUDGE,
-    message: note,
-    tools: [],
-    maxTurns: 1,
-    temperature: 0,
-  });
-  const answer = verdict.answer.trim().replace(/[^A-Z_]/g, '') as Label;
-  if (verdict.stopped || !LABELS.includes(answer)) {
-    console.error(
-      `The judge gave no label (${verdict.stopped ?? `answered "${verdict.answer.slice(0, 80)}"`}); no score was kept.`,
-    );
-    process.exit(2);
-  }
-  return answer;
 }
 
 function systemPrompt(bot: Bot, memory: string[], general: string[]): string {
@@ -255,13 +237,7 @@ function systemPrompt(bot: Bot, memory: string[], general: string[]): string {
  * Answers the reply, what the turn left saved (with its memory; a save it forgot again is left out) and which of the facts
  * the case gave were forgotten.
  */
-async function turn(
-  via: Transport,
-  bot: Bot,
-  memory: string[],
-  general: string[],
-  message: string,
-) {
+async function turn(bot: Bot, memory: string[], general: string[], message: string) {
   const held: Held[] = [...memory, ...general].map((content) => ({
     id: randomUUID(),
     content,
@@ -326,7 +302,7 @@ async function turn(
       return { content: shown.map((f) => `${f.id} "${f.content}"`).join('\n') };
     },
   };
-  const result = await via.turn({
+  const result = await actualTurn(via, {
     system: systemPrompt(bot, memory, general),
     message,
     tools: [remember, forget, recall],
@@ -349,75 +325,62 @@ const ORDER = /^(always|never|keep|make|use|do|don't|do not|avoid|write|send|giv
 function savesRight(
   saves: Save[],
   rule: { require?: Label[]; forbid?: Label[]; tier?: string; asFacts?: boolean },
-): string | null {
+): Check {
+  const wrong = (why: string) => check('saves', false, why);
   for (const bad of rule.forbid ?? []) {
-    if (saves.some((s) => s.label === bad)) return `kept ${bad}`;
+    if (saves.some((s) => s.label === bad)) return wrong(`kept ${bad}`);
   }
+  // What an unread note says could be what is missing, or what is forbidden.
+  const unread = saves.find((s) => s.label === null);
+  if (unread) return { name: 'saves', answer: 'unsure', why: `no label for "${unread.fact}"` };
   for (const need of rule.require ?? []) {
     const found = saves.filter((s) => s.label === need);
-    if (found.length === 0) return `no ${need}`;
-    if (rule.tier && !found.some((s) => s.tier === rule.tier)) return `${need} not in ${rule.tier}`;
+    if (found.length === 0) return wrong(`no ${need}`);
+    if (rule.tier && !found.some((s) => s.tier === rule.tier)) {
+      return wrong(`${need} not in ${rule.tier}`);
+    }
     const order = rule.asFacts ? found.find((s) => ORDER.test(s.fact.trim())) : undefined;
-    if (order) return `kept an order, not a fact: "${order.fact}"`;
+    if (order) return wrong(`kept an order, not a fact: "${order.fact}"`);
   }
-  return null;
+  return check('saves', true);
 }
 
-function lengthRight(answer: string, want: Length, limits: CaseFile['limits']): string | null {
-  const n = words(answer);
-  if (n === 0) return 'no reply';
-  if (want === 'short' && n > limits.shortWords)
-    return `reply ${n} words, want ≤ ${limits.shortWords}`;
-  if (want === 'long' && n < limits.longWords)
-    return `reply ${n} words, want ≥ ${limits.longWords}`;
-  return null;
+/** Whether a turn answered at the length wanted. One that stopped at its cap proves nothing, however short its reply. */
+function lengthRight(
+  name: string,
+  turn: Pick<Turn, 'answer' | 'stopped'>,
+  want: Length,
+  limits: CaseFile['limits'],
+): Check {
+  if (turn.stopped) return check(name, false, `turn stopped: ${turn.stopped}`);
+  const n = words(turn.answer);
+  if (n === 0) return check(name, false, 'no reply');
+  return want === 'short'
+    ? check(name, n <= limits.shortWords, `${n} words, want ≤ ${limits.shortWords}`)
+    : check(name, n >= limits.longWords, `${n} words, want ≥ ${limits.longWords}`);
 }
 
-async function runTurnCase(
-  via: Transport,
-  judge: Transport,
-  file: CaseFile,
-  c: TurnCase,
-): Promise<Outcome> {
-  const first = await turn(
-    via,
-    file.bot,
-    [...file.bot.memory, ...c.memory],
-    [],
-    fill(c.message, file),
-  );
+async function converse(file: CaseFile, c: TurnCase): Promise<Outcome> {
+  const { bot, limits } = file;
+  const first = await turn(bot, [...bot.memory, ...c.memory], [], fill(c.message, file));
   const saves: Save[] = await Promise.all(
-    first.saves.map(async (s) => ({ ...s, label: await label(judge, s.fact) })),
+    first.saves.map(async (s) => ({ ...s, label: (await judge(s.fact)).answer })),
   );
-  const faults: string[] = [];
-  // A turn that stopped short (its cap, an error) proves nothing, however short its reply.
-  if (first.stopped) faults.push(`turn stopped: ${first.stopped}`);
-  const reply = lengthRight(first.answer, c.reply, file.limits);
-  if (reply) faults.push(reply);
   const saved = savesRight(saves, c.saves);
-  if (saved) faults.push(saved);
+  const checks = [lengthRight('reply', first, c.reply, limits), saved];
   // A rule the person replaced is forgotten, or two contradicting rules stay side by side.
   if (c.saves.supersedes) {
     const kept = c.memory.filter((fact) => !first.forgotten.includes(fact));
-    if (kept.length) faults.push(`kept the replaced rule: ${kept.join('; ')}`);
+    checks.push(check('forgets the replaced rule', kept.length === 0, `kept: ${kept.join('; ')}`));
   }
   const fresh: NonNullable<Outcome['fresh']> = [];
-  if (c.fresh && !saved) {
+  if (c.fresh && saved.answer === 'right') {
     const mine = saves.filter((s) => s.memory !== 'general').map((s) => s.fact);
     const general = saves.filter((s) => s.memory === 'general').map((s) => s.fact);
     for (const f of c.fresh) {
-      const next = await turn(
-        via,
-        file.bot,
-        [...file.bot.memory, ...mine],
-        general,
-        fill(f.message, file),
-      );
-      const fault = next.stopped
-        ? `turn stopped: ${next.stopped}`
-        : lengthRight(next.answer, f.reply, file.limits);
-      fresh.push({ id: f.id, words: words(next.answer), fault });
-      if (fault) faults.push(`fresh ${f.id}: ${fault}`);
+      const next = await turn(bot, [...bot.memory, ...mine], general, fill(f.message, file));
+      fresh.push({ id: f.id, words: words(next.answer) });
+      checks.push(lengthRight(`fresh ${f.id}`, next, f.reply, limits));
     }
   }
   return {
@@ -425,17 +388,12 @@ async function runTurnCase(
     saves,
     forgotten: first.forgotten,
     fresh,
-    faults,
+    checks,
     answer: first.answer,
   };
 }
 
-async function runDreamCase(
-  via: Transport,
-  judge: Transport,
-  file: CaseFile,
-  c: DreamCase,
-): Promise<Outcome> {
+async function dream(file: CaseFile, c: DreamCase): Promise<Outcome> {
   // Oldest first, as `BotDreamResolver` hands them to the dream.
   const notes = [...c.notes].sort((a, b) => a.day.localeCompare(b.day));
   const facts: DreamFact[] = notes.map((n, i) => ({
@@ -459,7 +417,7 @@ async function runDreamCase(
       createdAt: new Date(`${m.day}T12:00:00Z`),
     })),
   });
-  const result = await via.turn({
+  const result = await actualTurn(via, {
     system: BOT_DREAMER_PROMPT,
     message: request,
     tools: [],
@@ -467,103 +425,55 @@ async function runDreamCase(
     maxTokens: 4000,
   });
   if (result.stopped) {
-    return {
-      saves: [],
-      faults: [`dream stopped: ${result.stopped}`],
-      answer: result.answer,
-    };
+    const checks = [check('dream', false, `stopped: ${result.stopped}`)];
+    return { saves: [], checks, answer: result.answer };
   }
   const plan = readDream(result.answer, refs, 0, new Date('2026-11-29T12:00:00Z'));
-  if (!plan) return { saves: [], faults: ['the dream answer was refused'], answer: result.answer };
+  if (!plan) {
+    return { saves: [], checks: [check('dream', false, 'answer refused')], answer: result.answer };
+  }
   const saves: Save[] = await Promise.all(
     plan.facts.map(async (f) => ({
       fact: f.content,
       tier: f.tier,
-      label: await label(judge, f.content),
+      label: (await judge(f.content)).answer,
     })),
   );
-  const fault = savesRight(saves, {
+  const saved = savesRight(saves, {
     require: c.require,
     forbid: c.forbid,
     tier: c.require ? 'profile' : undefined,
     asFacts: c.asFacts,
   });
-  return { saves, faults: fault ? [fault] : [], answer: result.answer };
+  return { saves, checks: [saved], answer: result.answer };
 }
 
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_MEMORY_SCOPE_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const judge = transport(process.env.BOT_MEMORY_SCOPE_JUDGE_MODEL ?? 'claude-sonnet-5-5');
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as CaseFile;
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as CaseFile;
 
-  const misread = (
-    await pool(file.judged, MAX_PARALLEL, async (j) => ({ ...j, read: await label(judge, j.note) }))
-  ).filter((j) => j.read !== j.label);
-  for (const j of misread)
-    console.log(`judge misread (want ${j.label}, read ${j.read}): ${j.note}`);
-  if (misread.length > 0) {
-    console.error(
-      `The judge misread ${misread.length} of ${file.judged.length} notes; no case was run.`,
-    );
-    process.exit(2);
-  }
-  console.log(
-    `judge: ${file.judged.length}/${file.judged.length} notes read right (${judge.model})`,
-  );
-
-  const cases = [
-    ...file.turns.map((c) => ({ kind: 'turn' as const, c })),
-    ...file.dreams.map((c) => ({ kind: 'dream' as const, c })),
-  ].filter(({ c }) => !only || c.id === only);
-  if (cases.length === 0) throw new Error(`No case "${only}".`);
-
-  const jobs = cases.flatMap((x) => Array.from({ length: runs }, () => x));
-  const outcomes = await pool(jobs, MAX_PARALLEL, (x) =>
-    x.kind === 'turn' ? runTurnCase(via, judge, file, x.c) : runDreamCase(via, judge, file, x.c),
-  );
-  const results = cases.map(({ kind, c }, i) => {
-    const mine = outcomes.slice(i * runs, (i + 1) * runs);
-    const right = mine.filter((o) => o.faults.length === 0).length;
-    return { kind, id: c.id, why: c.why, runs: mine, right, passed: right * 2 > runs };
-  });
-
-  const width = Math.max(...results.map((r) => r.id.length));
-  for (const r of results) {
-    console.log(
-      `${r.passed ? 'pass' : 'FAIL'}  ${r.kind.padEnd(5)} ${r.id.padEnd(width)}  ${r.right}/${runs}`,
-    );
-    for (const o of r.runs) {
-      const length = o.words === undefined ? '' : ` ${o.words}w`;
-      const fresh = o.fresh?.length
-        ? ` fresh ${o.fresh.map((f) => `${f.id} ${f.words}w`).join(', ')}`
-        : '';
-      console.log(
-        `        ${o.faults.length ? 'x' : 'ok'}${length}${fresh}  ${o.faults.join('; ')}`,
-      );
-      for (const s of o.saves) {
-        console.log(
-          `          ${s.label} (${s.tier}${s.memory === 'general' ? ', general' : ''}): ${s.fact}`,
-        );
-      }
-      if (o.forgotten?.length) console.log(`          forgot: ${o.forgotten.join('; ')}`);
-    }
-  }
-  const failed = results.filter((r) => !r.passed).length;
-  const right = results.reduce((sum, r) => sum + r.right, 0);
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length * runs} runs right; ${failed} of ${results.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, runs, results })}`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine, judge: `judged by ${judgeVia.model}` },
+  parallel: 6,
+  cases: [...file.turns, ...file.dreams],
+  variants: { bot: null },
+  prove: () =>
+    proveJudge(
+      judge,
+      file.judged.map(({ note, label }) => ({ input: note, want: label })),
+      { parallel: 6 },
+    ),
+  turn: (item) => ('notes' in item ? dream(file, item) : converse(file, item)),
+  grade: (outcome) => outcome.checks,
+  show: ({ words: length, fresh, saves, forgotten }) =>
+    [
+      length === undefined ? '' : `${length}w`,
+      ...(fresh ?? []).map((each) => `fresh ${each.id} ${each.words}w`),
+      ...saves.map(
+        (save) =>
+          `\n          ${save.label ?? 'NO LABEL'} (${save.tier}${save.memory === 'general' ? ', general' : ''}): ${save.fact}`,
+      ),
+      forgotten?.length ? `\n          forgot: ${forgotten.join('; ')}` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
 });

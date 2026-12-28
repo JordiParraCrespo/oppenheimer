@@ -48,7 +48,7 @@ lost), `-` the turn failed.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-held-reply                               # every case, 3 runs each
 pnpm eval:bot-held-reply --case corrected-entrance     # one case
 pnpm eval:bot-held-reply --control                     # without the held-reply line

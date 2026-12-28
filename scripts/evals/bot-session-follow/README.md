@@ -24,7 +24,7 @@ person about a session the bot did not start:
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-session-follow                          # every case, 3 runs each
 pnpm eval:bot-session-follow --case look-again-20     # one case
 ```

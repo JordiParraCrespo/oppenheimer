@@ -51,7 +51,7 @@ failed one that did not ("the current red run").
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-scope                                  # every case, 3 runs each
 pnpm eval:bot-scope --case improve-automation --runs 5
 BOT_SCOPE_EVAL_MODEL=claude-haiku-5-5 pnpm eval:bot-scope

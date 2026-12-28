@@ -74,7 +74,7 @@ Besides right or wrong, every run reports two things:
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm --filter @oppenheimer/shared build                # sessions: the runner shim reads its dist
 pnpm eval:agentic-ui:bots                              # every case, 3 runs each
 pnpm eval:agentic-ui:bots --case one-number --runs 5

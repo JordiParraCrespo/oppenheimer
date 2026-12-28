@@ -44,8 +44,9 @@ how short; a 160 limit made that case pass or fail on a few words. What a
 saved or dreamed note says is read by a judge (`JUDGE` in `run.ts`,
 `BOT_MEMORY_SCOPE_JUDGE_MODEL`) as one of `SHORT_BRIEFS`, `SHORT_ALL`,
 `DETAILED_BRIEFS`, `ONE_OFF` or `OTHER`. Before any case runs it reads the
-`judged` notes and the eval stops if it misreads one; an answer that is not a
-label stops it too (exit 2). A turn is served `remember`, `forget` and
+`judged` notes and the eval stops if it misreads one (exit 2). In a case, an
+answer that is not a label leaves the run unsure, and an eval that leaves open
+exits 2. A turn is served `remember`, `forget` and
 `recall` as production serves them: the facts in the prompt carry no ids,
 `recall` shows them, `forget` takes one, an input the real tool refuses
 changes nothing, a general save is in the general memory of a fresh
@@ -55,7 +56,7 @@ conversation, and a turn that stopped short (its cap, an error) fails. A dream c
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the packages
 pnpm eval:bot-memory-scope                          # every case, 3 runs each
 pnpm eval:bot-memory-scope --case dream-one-off --runs 5
 ```
