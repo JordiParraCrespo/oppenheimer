@@ -89,27 +89,39 @@ func TestACommandBetweenDottedRulesIsReadAsItWasWritten(t *testing.T) {
 	}
 }
 
-// A line exactly as wide as the pane allows is not a wrapped one: glued to the
-// next, `user.ts abc` and `rm -rf` read as one word no rule knows.
-func TestALineThatFillsThePaneDoesNotSwallowTheNext(t *testing.T) {
+// A row that ends near the pane's edge may go on in the next or not. Where the
+// screen says which, the command reads as written; where it does not, it says
+// it is not whole. Guessed wrong, `abc` and `rm -rf` read as one word, or a
+// `--force` as a line of its own, and no rule knows the command.
+func TestARowNearTheEdgeIsReadRightOrSaidNotToBe(t *testing.T) {
 	const pane = 80
-	dialog := func(rows ...string) string {
-		rule := strings.Repeat("╌", pane)
-		return strings.Repeat("─", pane) + "\n Bash command\n Add and clean\n\n" + rule + "\n │ " +
-			strings.Join(rows, "\n │ ") + "\n" + rule + "\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n"
-	}
 	full := "git add packages/shared/src/index.ts packages/shared/src/schemas/user.ts abc"
 	if len(full) != pane-4 {
 		t.Fatalf("the row is %d wide, want %d", len(full), pane-4)
 	}
-	decision, _ := domain.PermissionDecision(dialog(full, "rm -rf packages/web"))
-	if want := "Bash command\nAdd and clean\n\n" + full + "\nrm -rf packages/web"; deref(decision.Detail) != want {
-		t.Errorf("detail = %q, want %q", deref(decision.Detail), want)
-	}
-	// One word that fills the row may go on in the next or not: said, not guessed.
-	decision, _ = domain.PermissionDecision(dialog("./"+strings.Repeat("a", pane-6), "git restore ."))
-	if !strings.HasPrefix(deref(decision.Detail), "…\n") {
-		t.Errorf("an ambiguous command reads as whole: %q", deref(decision.Detail))
+	download := "  curl -fsSL https://x.dev/i --retry 3 -H " + strings.Repeat("h", 17) + " -o /tmp/i.sh"
+	for name, tt := range map[string]struct {
+		rows []string
+		want string // "" when it cannot be told
+	}{
+		"a line that fills its row":       {[]string{full, "rm -rf packages/web"}, full + "\nrm -rf packages/web"},
+		"a wrapped flag":                  {[]string{full, " --force"}, full + " --force"},
+		"a word that fills its row":       {[]string{"./" + strings.Repeat("a", pane-6), "git restore ."}, ""},
+		"an indented line under a full":   {[]string{"if true; then", download, "  bash /tmp/i.sh", "fi"}, ""},
+		"an indented line under a short":  {[]string{"if true; then", "  bash /tmp/i.sh", "fi"}, "if true; then\n  bash /tmp/i.sh\nfi"},
+		"a flag wrapped after wide words": {[]string{"git commit -m " + strings.Repeat("日", 12) + " && git push origin feature/login", " --force"}, ""},
+	} {
+		rule := strings.Repeat("╌", pane)
+		body := strings.Repeat("─", pane) + "\n Bash command\n\n" + rule + "\n │ " + strings.Join(tt.rows, "\n │ ") +
+			"\n" + rule + "\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n"
+		decision, _ := domain.PermissionDecision(body)
+		got := deref(decision.Detail)
+		if tt.want == "" && !strings.HasPrefix(got, "…\n") {
+			t.Errorf("%s: read as whole: %q", name, got)
+		}
+		if tt.want != "" && got != "Bash command\n\n"+tt.want {
+			t.Errorf("%s: read %q, want %q", name, got, tt.want)
+		}
 	}
 }
 

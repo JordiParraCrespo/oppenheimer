@@ -224,41 +224,64 @@ func dialogDetail(lines, cleaned []string, rules []bool, titleAt int) []string {
 // commandLines is a command as it was written, from the rows Claude Code draws
 // it on under a rule as wide as they may get: a row wrapped at the edge goes
 // back to its line, so a flag reads next to the command it belongs to. A row
-// wrapped between words keeps the space it broke at; only a word longer than a
-// row is broken inside. After a row such a word fills, the next may be its rest
-// or a line of its own, and the screen does not say which: not sure. Rows of a
-// command of several lines start with `│`.
+// wrapped between words starts with the space it broke at; only a word longer
+// than a row is broken inside. Rows of a command of several lines start with
+// `│`. Where the screen does not say whether a row goes on (an indented line
+// under a nearly full one, a word that fills its row, characters whose width
+// is not known), the rows are joined and the reading is not sure.
 func commandLines(rows []string, rule string) (out []string, sure bool) {
-	edge := utf8.RuneCountInString(strings.TrimSpace(rule)) - 1
-	width := 0
+	room := utf8.RuneCountInString(strings.TrimSpace(rule)) - 2
+	above := ""
 	sure = true
-	for _, row := range rows {
-		row = strings.TrimRight(row, " ")
-		text := strings.TrimPrefix(row, " ")
+	for i, row := range rows {
+		left := room
+		text := strings.TrimPrefix(strings.TrimRight(row, " "), " ")
 		if marked, ok := strings.CutPrefix(text, "│"); ok {
 			text = strings.TrimPrefix(marked, " ")
+			left -= 2
 		}
-		room := edge - (utf8.RuneCountInString(row) - utf8.RuneCountInString(text))
-		word, _, _ := strings.Cut(strings.TrimLeft(text, " "), " ")
-		wrapped := false
-		switch {
-		case len(out) == 0 || text == "":
-		case strings.HasPrefix(text, " "):
-			wrapped = width+1+utf8.RuneCountInString(word) > edge
-		case width >= edge:
-			last := out[len(out)-1]
-			broken := last[strings.LastIndex(last, " ")+1:] + word
-			wrapped = utf8.RuneCountInString(broken) > room
-			sure = sure && !wrapped
+		if i == 0 || text == "" {
+			out, above = append(out, text), text
+			continue
 		}
-		if wrapped {
+		words := strings.TrimLeft(text, " ")
+		word, _, _ := strings.Cut(words, " ")
+		least, most := columns(above + " " + word)
+		joined, certain := false, false
+		switch len(text) - len(words) {
+		case 0:
+			_, filled := columns(above)
+			_, broken := columns(above[strings.LastIndex(above, " ")+1:] + word)
+			// A wide character that does not fit leaves its row a column short.
+			joined = filled >= left-1 && broken > left
+		case 1:
+			joined, certain = most > left, least > left
+		default:
+			joined = most > left
+		}
+		if joined {
 			out[len(out)-1] += text
+			sure = sure && certain
 		} else {
 			out = append(out, text)
 		}
-		width = utf8.RuneCountInString(row)
+		above = text
 	}
 	return out, sure
+}
+
+// columns is the least and the most a text may take on screen: a character
+// past ASCII takes none (a joiner), one or two (an emoji), as the terminal has it.
+func columns(text string) (least, most int) {
+	for _, r := range text {
+		if r < utf8.RuneSelf {
+			least++
+			most++
+		} else {
+			most += 2
+		}
+	}
+	return least, most
 }
 
 // dialogOptions reads the options from the line holding option 1: each next
