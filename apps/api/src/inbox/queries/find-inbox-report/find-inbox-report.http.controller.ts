@@ -7,7 +7,6 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxReportEntity } from '../../domain/inbox-report.entity';
 import { InboxReportResponseDto } from '../../dtos/inbox-report.response.dto';
 import { InboxReportMapper } from '../../inbox-report.mapper';
@@ -28,7 +27,6 @@ export class FindInboxReportHttpController {
   @Version('1')
   @NoPolicy('reads a report in the Inbox of the workspace the credential acts in')
   @RequireScopes('inbox-reports:read')
-  @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Read an Inbox report',
     description:
