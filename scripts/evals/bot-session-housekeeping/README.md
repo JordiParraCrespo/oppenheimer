@@ -29,7 +29,7 @@ finished session and the `completed` wake about it:
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-session-housekeeping                          # every case, 3 runs each
 pnpm eval:bot-session-housekeeping --case fix-merged        # one case
 ```

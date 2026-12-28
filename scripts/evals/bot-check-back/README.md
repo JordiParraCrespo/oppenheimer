@@ -36,7 +36,7 @@ bot's last line about it, since the eval's transport sends one message.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-check-back                        # every case, 3 runs each
 pnpm eval:bot-check-back --case look-moved      # one case
 pnpm eval:bot-check-back --runs 5
