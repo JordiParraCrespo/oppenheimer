@@ -9,6 +9,7 @@ import (
 
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // identityRecheck is how often the daemon reads the registry again: an
@@ -66,6 +67,7 @@ func (d *Daemon) syncLinks(ctx context.Context, logger *slog.Logger, running map
 		}
 		want[identity.Account()] = identity
 	}
+	d.linksWanted.set(len(want))
 	primary := ""
 	if len(accounts) > 0 {
 		primary = accounts[0]
@@ -116,11 +118,13 @@ func (d *Daemon) syncLinks(ctx context.Context, logger *slog.Logger, running map
 		r := &runningLink{cancel: cancel, hostID: identity.HostID, key: identity.PublicKey, primary: account == primary, finished: make(chan struct{})}
 		running[account] = r
 		wg.Add(1)
-		go func() {
+		crash.Go("keeping an account's link", func() {
 			defer wg.Done()
 			defer close(r.finished)
-			d.linkLoop(linkCtx, logger, identity, pairing, r.primary)
-		}()
+			crash.Keep(linkCtx, "keeping an account's link", func(ctx context.Context) {
+				d.linkLoop(ctx, logger, identity, pairing, r.primary)
+			})
+		})
 	}
 	for _, identity := range identities {
 		if identity.Revoked() {

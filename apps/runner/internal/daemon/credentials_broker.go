@@ -12,6 +12,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // askTimeout bounds how long git waits on the control plane for a token: a
@@ -132,13 +133,19 @@ func (b *credentialBroker) Get(ctx context.Context, sessionID, path string) (str
 	b.mu.Unlock()
 
 	if !joined {
-		go func() {
-			call.token, call.err = b.ask(context.WithoutCancel(ctx), key, checkout)
+		answered := func() {
 			b.mu.Lock()
 			delete(b.asking, key)
 			b.mu.Unlock()
 			close(call.done)
-		}()
+		}
+		crash.GoOr("asking for a repository's token", func() {
+			call.token, call.err = b.ask(context.WithoutCancel(ctx), key, checkout)
+			answered()
+		}, func(err error) {
+			call.err = err
+			answered()
+		})
 	}
 	select {
 	case <-ctx.Done():

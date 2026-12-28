@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
@@ -188,10 +189,10 @@ func (s AntigravityStarter) attach(ctx context.Context, dir string, args []strin
 
 	out := &transcript{}
 	copied := make(chan struct{})
-	go func() {
+	crash.Go("reading a cloud start", func() {
+		defer close(copied)
 		_, _ = io.Copy(out, term)
-		close(copied)
-	}()
+	})
 
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()

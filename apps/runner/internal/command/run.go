@@ -20,7 +20,14 @@ func run() *Command {
 		Section: sectionService,
 		Summary: "the host agent (what the service unit starts)",
 		Run: func(ctx context.Context, env Env, _ []string) (int, error) {
+			// Reading this host's state can hang too, on a disk that does not
+			// answer; past here the daemon watches over itself.
+			wiring := time.AfterFunc(wiringLimit, func() {
+				panic("the runner was stuck and ended itself to be started again: it could not read this host's state")
+			})
+			defer wiring.Stop()
 			return withApp(ctx, env, func(ctx context.Context, app *cli.App) error {
+				wiring.Stop()
 				out, rotated := serviceLogs(env, app)
 				logger := logging.New(out, logging.Options{
 					Level: envOr("RUNNER_LOG_LEVEL", "info"), Format: envOr("RUNNER_LOG_FORMAT", "text"),
@@ -38,6 +45,9 @@ func run() *Command {
 		},
 	}
 }
+
+// wiringLimit is many times what reading the state takes on a slow disk.
+const wiringLimit = 5 * time.Minute
 
 // logRotation bounds each of the service's two logs to three files of 10 MB:
 // neither launchd nor systemd rotates a file it was told to append to.
