@@ -1,4 +1,4 @@
-import type { InboxItem } from '@oppenheimer/frontend-consumer';
+import type { InboxItem } from './inbox-item';
 
 /**
  * Whether the item's source still waits on the reader's answer: a session

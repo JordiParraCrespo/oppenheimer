@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedFields } from './changed-fields';
+import { changedFields } from '../changed-fields';
 
 /** What breaks this: an edit form sending back a field its person never touched. */
 describe('changedFields', () => {

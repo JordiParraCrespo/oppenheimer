@@ -1,3 +1,4 @@
+export { cacheHitRate, tightestPace, tokensPerMessage } from './ai-figures';
 export type {
   LimitAnalytics,
   LimitAnalyticsQuery,

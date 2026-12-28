@@ -1,6 +1,6 @@
+import type { StartSessionValues } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StartSessionValues } from '../dialogs/start-session/lib/start-session';
 import { StartSessionForm } from '../dialogs/start-session/start-session-form';
 
 /**

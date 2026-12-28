@@ -89,7 +89,6 @@ export {
   hasPlace,
   toCheckouts,
   toCreateInput,
-  toLaunchInput,
   toStartCloudInput,
 } from './launch/launch-input';
 export {

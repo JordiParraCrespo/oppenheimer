@@ -65,7 +65,11 @@ a service fronts it, its repository stay inside the package.
   `cloud-agents`, `inbox`, `mail`, `pull-requests`, `slack`, `tasks`,
   `telegram`, `voice`, `whatsapp`) — the same shape: entities or plain
   types, a repository, a `ContainerModule`. A rule of the product that needs no React is a plain
-  function beside them (`tasks/board.ts`, `bots/bot-group-sections.ts`).
+  function beside them: To do's day (`tasks/todo-day.ts`), what Start session
+  sends (`tasks/start-session.ts`), the automation editor's draft
+  (`automations/automation-draft.ts`), a host's preferences
+  (`hosts/host-preferences.ts`), what waits on you in a project
+  (`projects/project-work.ts`).
 - **modules/organizations** — `OrganizationEntity`, `OrganizationsService`,
   `OrganizationsModule`, `isProvisionalSlug`.
 - **modules/profile** — `ProfileEntity`, `UserSessionEntity`,

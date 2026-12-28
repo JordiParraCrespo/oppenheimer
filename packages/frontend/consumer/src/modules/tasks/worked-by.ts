@@ -1,4 +1,6 @@
-import type { BotEntity, SessionEntity, TaskEntity } from '@oppenheimer/frontend-consumer';
+import type { BotEntity } from '../bots/bot.entity';
+import type { SessionEntity } from '../sessions/session.entity';
+import type { TaskEntity } from './task.entity';
 
 /**
  * The bots working a task, read off its linked sessions: a session a bot

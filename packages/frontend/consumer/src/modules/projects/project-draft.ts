@@ -1,13 +1,8 @@
-import type { RepositoryRowValue } from '@oppenheimer/design-system-web';
-import {
-  type ProjectEntity,
-  parseRepositoryKey,
-  repositoryKey,
-  type UpdateProjectInput,
-} from '@oppenheimer/frontend-consumer';
 import { CODING_AGENT_IDS } from '@oppenheimer/shared/agents';
 import { createProjectSchema } from '@oppenheimer/shared/schemas/project';
 import { z } from 'zod';
+import { parseRepositoryKey, repositoryKey } from '../installations/repository-key';
+import type { ProjectEntity, UpdateProjectInput } from './project.entity';
 
 /**
  * The project dialog's draft: the form's shape, its start, when it can be
@@ -21,6 +16,7 @@ export const projectFormSchema = createProjectSchema.pick({ name: true }).extend
   defaultHostId: z.string().nullable(),
   defaultAgent: z.enum(CODING_AGENT_IDS).nullable(),
 });
+
 export type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
 /** Why Save is off, in the order they are checked; `null` is ready. */
@@ -34,7 +30,7 @@ export type ProjectBlock = 'name' | 'default';
  */
 export function projectBlock(
   name: string,
-  rows: readonly RepositoryRowValue[],
+  rows: readonly Pick<ProjectFormValues['rows'][number], 'isDefault'>[],
 ): ProjectBlock | null {
   if (!name.trim()) return 'name';
   if (rows.length > 0 && !rows.some((row) => row.isDefault)) return 'default';
