@@ -415,7 +415,7 @@ function checkQueryStaysHome(raw, label, locals) {
 }
 
 /**
- * The same of a query that is taken apart where it is called, as in
+ * The same for a query that is taken apart where it is called, as in
  * `const { data: hosts = [], error } = useHosts()`. The names of one call are
  * one query, and a parent that says any of them outside the one child's tag
  * uses it. Here that goes for a skeleton while `isPending` too: the part behind
