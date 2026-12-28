@@ -9,17 +9,12 @@ directives so it stays buildable and tidy-able on its own.
 | Module       | npm name           | Purpose                                                                          |
 | ------------ | ------------------ | -------------------------------------------------------------------------------- |
 | `core`       | `@oppenheimer/go-core`   | `problem`: RFC 7807 documents mirroring the API's; `logging`: slog setup and log rotation; `crash`: what the runtime prints when the process dies, kept for the next start; `wiretext`, `batch`: text cuts and batches for the wire |
-| `config`     | `@oppenheimer/go-config` | Root `.env` loader mirroring `@oppenheimer/env`; typed accessors that collect errors   |
-| `httpx`      | `@oppenheimer/go-httpx`  | `net/http` router with middleware groups, error-returning handlers, JSON, server |
-| `health`     | `@oppenheimer/go-health` | `/healthz`, `/readyz` with registered checkers, `/health/capabilities`           |
-| `auth`       | `@oppenheimer/go-auth`   | Bearer middleware, `Principal`, scope grammar and guard, HS256 service tokens    |
-| `ws`         | `@oppenheimer/go-ws`     | WebSocket hub: topics, backpressure, keepalive, graceful going-away; the one writer pump (`Pump`) |
-| `postgres`   | `@oppenheimer/go-postgres` | Pooled `pgx` connection, forward-only SQL migrator (advisory-locked), readiness checker |
+| `httpx`      | `@oppenheimer/go-httpx`  | `net/http` router with a middleware stack, error-returning handlers, JSON, server |
+| `ws`         | `@oppenheimer/go-ws`     | The one writer of a WebSocket (`Pump`): frames in order, keepalive pings beside them |
 | `selfupdate` | `@oppenheimer/go-selfupdate` | Signed release manifests, digest-checked downloads, atomic versioned binary swaps |
 | `execx`      | `@oppenheimer/go-execx`  | Runs a command to completion: timeout, collected output, bounded wait, process-group kill after an optional grace |
 
-Dependency flow: `core` ← `httpx` ← `health`, `auth` ← `ws`; `config`,
-`postgres`, `selfupdate` and `execx` stand alone. A module never imports an app.
+Dependency flow: `core` ← `httpx`; `ws`, `selfupdate` and `execx` stand alone. A module never imports an app.
 
 ## How Turborepo sees them
 
@@ -29,7 +24,7 @@ modules it imports as `workspace:*` devDependencies. That declaration is
 what gives Turborepo the graph: `apps/runner` lists all of them, so
 `turbo run build --filter=@oppenheimer/runner` builds them first, `--affected`
 re-runs dependents when a module changes, and a change in `core`
-invalidates the cache of everything above it while `config` stays cached.
+invalidates the cache of everything above it while `ws` stays cached.
 The per-package `turbo.json` adds `go.work` (and `.golangci.yml` for lint)
 to the hashed inputs, since adding a module changes what `./...` resolves
 to. Library builds produce no files; only the runner's `dist/**` is cached.

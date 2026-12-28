@@ -88,18 +88,18 @@ only the standard library.
 ## How to use it
 
 A bounded context declares its errors once and returns them with detail; the
-router renders them (from `apps/runner/internal/apikeys/domain/errors.go` and
-the composition root):
+router renders them (from `apps/runner/internal/updates/domain/errors.go` and
+the local socket):
 
 ```go
-var ErrScopeEscalation = problem.New("APIKEY_003", http.StatusForbidden, "Cannot grant scopes you do not hold")
+var ErrBlocked = problem.New("UPD_004", http.StatusConflict, "This host will not take that update")
 
-return ErrScopeEscalation.WithDetail("key holds %v", granted)
+return ErrBlocked.WithDetail("pinned to %s", pin)
 ```
 
 ```go
-problems := &problem.Writer{TypeBaseURL: cfg.ErrorTypeBaseURL, Logger: logger}
-logger := logging.New(os.Stdout, logging.Options{Level: cfg.LogLevel, Format: cfg.LogFormat, Service: "runner", Version: cfg.Version})
+logger := logging.New(out, logging.Options{Level: "info", Format: "text", Service: "runner", Version: version})
+problems := &problem.Writer{TypeBaseURL: errorTypeBaseURL, Logger: logger}
 ```
 
 ## How to run it

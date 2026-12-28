@@ -6,7 +6,6 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -47,7 +46,7 @@ func TestEveryContextIsListed(t *testing.T) {
 	}
 }
 
-// The composition roots reach a context through its module only.
+// The composition root reaches a context through its module only.
 func TestNothingOutsideAModuleNamesItsAdapters(t *testing.T) {
 	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
@@ -64,7 +63,7 @@ func TestNothingOutsideAModuleNamesItsAdapters(t *testing.T) {
 			if !internal || ctx == "" || sameContext(filepath.ToSlash(filepath.Dir(rel)), target) {
 				continue
 			}
-			if strings.HasPrefix(layer, "adapters/") && !slices.Contains(rootAdapters, target) {
+			if strings.HasPrefix(layer, "adapters/") {
 				t.Errorf("%s imports %s: go through the %s module", rel, target, ctx)
 			}
 		}
@@ -74,10 +73,6 @@ func TestNothingOutsideAModuleNamesItsAdapters(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-
-// rootAdapters are the adapters a composition root picks itself, because
-// which one it is depends on the service's configuration.
-var rootAdapters = []string{"apikeys/adapters/postgres"}
 
 // moduleProblems is what keeps a module.go from the contract.
 func moduleProblems(file *ast.File, onLink bool) []string {

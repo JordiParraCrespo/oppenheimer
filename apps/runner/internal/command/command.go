@@ -3,8 +3,7 @@
 // `runner help` and every `--help` read the same tree, so a command cannot be
 // documented one way and parsed another.
 //
-// It wires nothing: a command hands its flags to internal/cli (the host
-// agent) or internal/server (the HTTP service).
+// It wires nothing: a command hands its flags to internal/cli.
 package command
 
 import (

@@ -1,7 +1,5 @@
-// Package cli is the composition root for everything the runner does outside
-// the HTTP server: the subcommands a person types and the installer runs. It
-// is the CLI's counterpart to internal/server, and the only other place that
-// wires the contexts. What `runner run` keeps going is internal/daemon.
+// Package cli is the runner's composition root: the subcommands a person
+// types and the installer runs, and the only place that wires the contexts. What `runner run` keeps going is internal/daemon.
 package cli
 
 import (

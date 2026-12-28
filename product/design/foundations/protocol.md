@@ -60,8 +60,7 @@ runner does with it and point back.
   control plane may replay-check.
 - The runner pins the control plane's key fingerprint, received at
   registration, and refuses any other (F6).
-- EdDSA is a **new verifier on the control plane**: `packages/go/auth`
-  ships HS256 service tokens today and the API verifies its own
+- EdDSA is a **new verifier on the control plane**: the API verifies its own
   sessions. Where that verifier lives and what it checks is `control-plane.md`.
 - Job payloads carrying secrets are encrypted to the runner's public
   key (F7). Attach tickets are single-use and seconds-lived (F1).

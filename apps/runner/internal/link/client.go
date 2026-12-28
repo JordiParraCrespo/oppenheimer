@@ -398,7 +398,7 @@ func (c *Client) readLoop(ctx context.Context, conn *websocket.Conn) error {
 // writeLoop writes everything the link sends: every send is queued, so a PTY
 // reader and a heartbeat never interleave a frame, and the outbox decides the
 // order (control first, then attachments in turn). Pings go out between two
-// frames, by the same pump as `packages/go/ws/conn.go`'s.
+// frames.
 //
 // A ping waits for its pong without holding the frames up; on a link that has
 // died it waits until the timeout, which is what ends the link. The read loop

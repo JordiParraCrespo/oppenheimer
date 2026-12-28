@@ -397,7 +397,6 @@ one is keyed by identity:
 | Module | Today | Becomes |
 | --- | --- | --- |
 | `link`, `pairing`, and the link handlers in `cli` (`link_*.go`) | one | per identity |
-| `scopes`, `apikeys` (the local HTTP server's key catalog) | one | host-level; a key's grants name the account they act in |
 | `sessions` (and its layout) | tenant in the path | per identity, already split on disk |
 | `telegram`, `whatsapp` | one | per identity (they are an account's channels) |
 | `ports` (previews) | one | shared allocator, each port owned by one identity's session; a preview is reachable only through its account's link |

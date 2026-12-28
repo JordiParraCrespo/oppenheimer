@@ -1,3 +1,4 @@
+// Package config reads the environment the runner was started from.
 package config
 
 import "os"

@@ -31,7 +31,6 @@ func root() *Command {
 			pty(),
 			statusLine(),
 			selfCheck(),
-			serve(),
 			version(),
 		},
 	}

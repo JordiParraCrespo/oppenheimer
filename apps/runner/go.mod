@@ -9,14 +9,9 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/ebitengine/purego v0.11.2
 	github.com/golang-jwt/jwt/v5 v5.3.1
-	github.com/jackc/pgx/v5 v5.9.2
-	github.com/jordiparracrespo/oppenheimer/packages/go/auth v0.0.0
-	github.com/jordiparracrespo/oppenheimer/packages/go/config v0.0.0
 	github.com/jordiparracrespo/oppenheimer/packages/go/core v0.0.0
 	github.com/jordiparracrespo/oppenheimer/packages/go/execx v0.0.0
-	github.com/jordiparracrespo/oppenheimer/packages/go/health v0.0.0
 	github.com/jordiparracrespo/oppenheimer/packages/go/httpx v0.0.0
-	github.com/jordiparracrespo/oppenheimer/packages/go/postgres v0.0.0
 	github.com/jordiparracrespo/oppenheimer/packages/go/selfupdate v0.0.0
 	github.com/jordiparracrespo/oppenheimer/packages/go/ws v0.0.0
 	github.com/pelletier/go-toml/v2 v2.2.4
@@ -35,9 +30,6 @@ require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/elliotchance/orderedmap/v3 v3.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/jackc/pgpassfile v1.0.0 // indirect
-	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
-	github.com/jackc/puddle/v2 v2.2.2 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/ncruces/go-strftime v0.1.9 // indirect
@@ -73,13 +65,9 @@ require (
 )
 
 replace (
-	github.com/jordiparracrespo/oppenheimer/packages/go/auth => ../../packages/go/auth
-	github.com/jordiparracrespo/oppenheimer/packages/go/config => ../../packages/go/config
 	github.com/jordiparracrespo/oppenheimer/packages/go/core => ../../packages/go/core
 	github.com/jordiparracrespo/oppenheimer/packages/go/execx => ../../packages/go/execx
-	github.com/jordiparracrespo/oppenheimer/packages/go/health => ../../packages/go/health
 	github.com/jordiparracrespo/oppenheimer/packages/go/httpx => ../../packages/go/httpx
-	github.com/jordiparracrespo/oppenheimer/packages/go/postgres => ../../packages/go/postgres
 	github.com/jordiparracrespo/oppenheimer/packages/go/selfupdate => ../../packages/go/selfupdate
 	github.com/jordiparracrespo/oppenheimer/packages/go/ws => ../../packages/go/ws
 )
