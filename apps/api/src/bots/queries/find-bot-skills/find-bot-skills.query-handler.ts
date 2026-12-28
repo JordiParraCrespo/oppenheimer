@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_SKILL_REPOSITORY } from '../../bots.di-tokens';
 import type { BotSkillRepositoryPort } from '../../database/bot-skill.repository.port';
-import type { BotSkillEntity } from '../../domain/bot-skill.entity';
+import type { BotSkillEntity } from '../../domain/skills/bot-skill.entity';
 import { FindBotSkillsQuery } from './find-bot-skills.query';
 
 /** Settings → Skills and the composer's slash menu: every skill of the bot, by name. */

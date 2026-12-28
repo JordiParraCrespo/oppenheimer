@@ -1,10 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { HostPairingTokenNotFoundError } from '../../application/host-errors.factory';
-import { type HostRead, HostReadResolver } from '../../application/host-read.resolver';
+import { type HostRead, HostReadResolver } from '../../application/overview/host-read.resolver';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
-import type { HostPairingTokenEntity } from '../../domain/host-pairing-token.entity';
+import type { HostPairingTokenEntity } from '../../domain/pairing/host-pairing-token.entity';
 import { HOST_PAIRING_TOKEN_REPOSITORY, HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { FindPairingTokenQuery } from './find-pairing-token.query';
 

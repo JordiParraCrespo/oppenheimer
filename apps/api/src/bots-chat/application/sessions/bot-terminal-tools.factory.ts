@@ -9,7 +9,7 @@ import {
   TERMINAL_WATCH_PATTERN_MAX,
 } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
-import type { SessionTerminalOutcome } from '../../../sessions/application/session-terminal.port';
+import type { SessionTerminalOutcome } from '../../../sessions/application/terminal/session-terminal.port';
 import { CreateSessionCommand } from '../../../sessions/commands/create-session/create-session.command';
 import { DriveSessionTerminalCommand } from '../../../sessions/commands/drive-session-terminal/drive-session-terminal.command';
 import type { SessionCommandResult } from '../../../sessions/domain/session-command.types';

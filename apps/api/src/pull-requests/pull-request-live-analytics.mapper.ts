@@ -5,7 +5,7 @@ import type {
   PullRequestRead,
   PullRequestSnapshot,
   RepositoryPulls,
-} from '../github/application/pull-request-access.port';
+} from '../github/application/pull-requests/pull-request-access.port';
 import { addressKeyOf } from '../github/domain/repository-address.policy';
 import type { GithubPullRequestSummary } from '../github/infrastructure/github-pulls.port';
 import {

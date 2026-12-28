@@ -4,7 +4,10 @@ import type { HostDiagnoseMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
 import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
-import type { HostDiagnosisOutcome, HostDiagnosisPort } from '../application/host-diagnosis.port';
+import type {
+  HostDiagnosisOutcome,
+  HostDiagnosisPort,
+} from '../application/diagnosis/host-diagnosis.port';
 
 /** The runner gives each of its checks ten seconds and makes them side by side. */
 export const HOST_DIAGNOSIS_REPLY_MS = 15_000;

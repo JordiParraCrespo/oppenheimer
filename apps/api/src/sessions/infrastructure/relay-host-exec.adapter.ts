@@ -5,7 +5,11 @@ import type { HostExecMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
 import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
-import type { HostExecOutcome, HostExecPort, HostExecRequest } from '../application/host-exec.port';
+import type {
+  HostExecOutcome,
+  HostExecPort,
+  HostExecRequest,
+} from '../application/hosts/host-exec.port';
 
 /**
  * How long past the run's own timeout the answer may take: the runner kills

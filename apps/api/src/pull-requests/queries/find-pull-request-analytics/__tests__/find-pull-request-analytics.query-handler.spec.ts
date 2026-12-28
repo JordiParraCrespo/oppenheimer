@@ -6,8 +6,8 @@ import {
   pullRequestDirectoryFake,
   pullRequestListingFake,
 } from '../../../../github/__tests__/github-ports.spec-support';
-import type { WorkspaceRepository } from '../../../../github/application/pull-request-access.port';
-import type { PullRequestListingPort } from '../../../../github/application/pull-request-listing.port';
+import type { WorkspaceRepository } from '../../../../github/application/pull-requests/pull-request-access.port';
+import type { PullRequestListingPort } from '../../../../github/application/pull-requests/pull-request-listing.port';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import type { ProjectRepositoryProps } from '../../../../projects/domain/project-repositories.policy';

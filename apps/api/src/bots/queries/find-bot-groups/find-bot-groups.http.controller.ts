@@ -11,7 +11,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotGroupMapper } from '../../bot-group.mapper';
-import type { BotGroupEntity } from '../../domain/bot-group.entity';
+import type { BotGroupEntity } from '../../domain/sidebar/bot-group.entity';
 import { BotGroupPageResponseDto } from '../../dtos/bot-page.response.dto';
 import { FindBotGroupsQuery } from './find-bot-groups.query';
 import { FindBotGroupsRequest } from './find-bot-groups.request.dto';

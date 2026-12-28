@@ -1,5 +1,5 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { GithubTokenResolver } from '../../application/github-token.resolver';
+import { GithubTokenResolver } from '../../application/credentials/github-token.resolver';
 import { AddGithubTokenCommand } from './add-github-token.command';
 
 @CommandHandler(AddGithubTokenCommand)

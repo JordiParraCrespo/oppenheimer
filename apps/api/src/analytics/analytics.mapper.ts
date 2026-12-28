@@ -3,7 +3,7 @@ import { toPageMeta } from '@oppenheimer/backend-core';
 import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
 import { roundHalfUp } from '@oppenheimer/shared/decimal';
 import type { SessionLabel } from '../sessions/database/session-analytics.repository.port';
-import type { SessionActivityReport } from '../sessions/domain/session-activity.policy';
+import type { SessionActivityReport } from '../sessions/domain/activity/session-activity.policy';
 import type { AnalyticsBreakdownPage } from './domain/analytics-breakdown.policy';
 import type {
   AnalyticsPeriod,

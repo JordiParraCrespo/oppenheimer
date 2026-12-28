@@ -8,7 +8,7 @@ import {
   PrimaryGeneratedColumn,
   Unique,
 } from 'typeorm';
-import type { CheckoutMode } from '../domain/session-checkout.entity';
+import type { CheckoutMode } from '../domain/checkouts/session-checkout.entity';
 
 /**
  * One repository, checked out for one session, and the only place a repository is

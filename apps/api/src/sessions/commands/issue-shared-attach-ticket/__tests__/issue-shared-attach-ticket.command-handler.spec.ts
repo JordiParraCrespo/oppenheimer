@@ -9,9 +9,9 @@ import {
   type SessionShareRepositoryFake,
   sessionShareRepositoryFake,
 } from '../../../__tests__/sessions-ports.spec-support';
-import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
-import { SessionShareAccessResolver } from '../../../application/session-share-access.resolver';
-import { SessionShareEntity } from '../../../domain/session-share.entity';
+import { SessionShareAccessResolver } from '../../../application/sharing/session-share-access.resolver';
+import { AttachTicketFactory } from '../../../application/terminal/attach-ticket.factory';
+import { SessionShareEntity } from '../../../domain/sharing/session-share.entity';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { IssueSharedAttachTicketCommand } from '../issue-shared-attach-ticket.command';
 import { IssueSharedAttachTicketCommandHandler } from '../issue-shared-attach-ticket.command-handler';

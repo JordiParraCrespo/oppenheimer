@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
+import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
 import { SessionCheckoutMapper } from '../session-checkout.mapper';
 import { SessionCheckoutOrmEntity } from './session-checkout.orm-entity';
 

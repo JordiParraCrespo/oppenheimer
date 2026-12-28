@@ -9,8 +9,8 @@ import {
   type VoiceSettings,
   type VoiceSettingsDto,
 } from '@oppenheimer/shared';
-import type { SpeechProvider } from './application/speech-provider.port';
-import type { Synthesizer } from './application/synthesis-provider.port';
+import type { Synthesizer } from './application/synthesis/synthesis-provider.port';
+import type { SpeechProvider } from './application/transcription/speech-provider.port';
 import type { VoiceSettingsOrmEntity } from './database/voice-settings.orm-entity';
 
 /** What the workspace can use now: the providers each registry has for it, and which bot providers it holds a credential for, in `BOT_PROVIDERS` order. */

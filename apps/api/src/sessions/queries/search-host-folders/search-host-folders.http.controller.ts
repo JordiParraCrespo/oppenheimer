@@ -19,7 +19,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import type { HostFolderSearch } from '../../application/host-folders.port';
+import type { HostFolderSearch } from '../../application/hosts/host-folders.port';
 import { HostFolderSearchResponseDto } from '../../dtos/host-folder-search.response.dto';
 import { HostFolderSearchMapper } from '../../host-folder-search.mapper';
 import { SearchHostFoldersQuery } from './search-host-folders.query';

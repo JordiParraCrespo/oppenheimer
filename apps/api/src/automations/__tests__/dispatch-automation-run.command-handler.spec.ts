@@ -11,15 +11,15 @@ import { AutomationLimitsResolver } from '../application/automation-limits.resol
 import type {
   AutomationRunTargetPort,
   RunTargetDecision,
-} from '../application/automation-run-target.port';
-import { AutomationRunTargetRegistry } from '../application/automation-run-target.registry';
-import { RunDispatchResolver } from '../application/run-dispatch.resolver';
+} from '../application/runs/automation-run-target.port';
+import { AutomationRunTargetRegistry } from '../application/runs/automation-run-target.registry';
+import { RunDispatchResolver } from '../application/runs/run-dispatch.resolver';
 import { DispatchAutomationRunCommand } from '../commands/dispatch-automation-run/dispatch-automation-run.command';
 import { DispatchAutomationRunCommandHandler } from '../commands/dispatch-automation-run/dispatch-automation-run.command-handler';
 import { AutomationEntity } from '../domain/automation.entity';
-import { AutomationRunEntity } from '../domain/automation-run.entity';
-import { runRefusalOf } from '../domain/run-refusal.policy';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { runRefusalOf } from '../domain/runs/run-refusal.policy';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
 import {
   automationRepositoryFake,

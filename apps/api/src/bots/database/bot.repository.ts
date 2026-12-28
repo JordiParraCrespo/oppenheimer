@@ -13,9 +13,9 @@ import { BotSkillMapper } from '../bot-skill.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotEntity } from '../domain/bot.entity';
 import type { Placement } from '../domain/bot.types';
-import type { BotDocumentEntity } from '../domain/bot-document.entity';
 import { comparableBotName } from '../domain/bot-list.policy';
-import { placeInOrder } from '../domain/bot-order.policy';
+import type { BotDocumentEntity } from '../domain/documents/bot-document.entity';
+import { placeInOrder } from '../domain/sidebar/bot-order.policy';
 import { BotOrmEntity } from './bot.orm-entity';
 import type {
   BotDeleteBinding,

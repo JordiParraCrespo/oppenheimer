@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { CredentialOwner } from '../auth/domain/scope-context.types';
 import { SessionShareOrmEntity } from './database/session-share.orm-entity';
-import { SessionShareEntity } from './domain/session-share.entity';
+import { SessionShareEntity } from './domain/sharing/session-share.entity';
 import type { WorkSessionEntity } from './domain/work-session.entity';
 import {
   SessionShareResponseDto,

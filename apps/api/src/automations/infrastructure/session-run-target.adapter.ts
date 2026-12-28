@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, type ICommand } from '@nestjs/cqrs';
 import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { hostHeldBy, isVendorPlace } from '@oppenheimer/shared/automations';
-import type { HostVitalsPort } from '../../hosts/application/host-vitals.port';
+import type { HostVitalsPort } from '../../hosts/application/presence/host-vitals.port';
 import { HOST_VITALS } from '../../hosts/hosts.di-tokens';
 import type { StartCloudSessionCommand } from '../../sessions/commands/start-cloud-session/start-cloud-session.command';
 import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
@@ -13,22 +13,27 @@ import type {
   RunRecovery,
   RunTargetContext,
   RunTargetDecision,
-} from '../application/automation-run-target.port';
+} from '../application/runs/automation-run-target.port';
 import {
   toLaunchCommand,
   toRecoveryCommand,
   toSessionLaunch,
-} from '../application/run-session-launch.factory';
+} from '../application/runs/run-session-launch.factory';
 import { sessionTargetOf } from '../application/session-target.policy';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { RunDispatchRef, RunSessionLaunch } from '../domain/automation.types';
-import type { AutomationRunEntity } from '../domain/automation-run.entity';
-import { capacityGuard, diskGuard, firstRefusal, overlapGuard } from '../domain/fire-guard.policy';
-import { composeRunPrompt, runCheckout, runSessionKey } from '../domain/run-launch.policy';
-import { type RunRefusal, runRefusalOf } from '../domain/run-refusal.policy';
+import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import {
+  capacityGuard,
+  diskGuard,
+  firstRefusal,
+  overlapGuard,
+} from '../domain/runs/fire-guard.policy';
+import { composeRunPrompt, runCheckout, runSessionKey } from '../domain/runs/run-launch.policy';
+import { type RunRefusal, runRefusalOf } from '../domain/runs/run-refusal.policy';
 
 /**
  * How long a run waits after losing the race for a slot. Short, because what it

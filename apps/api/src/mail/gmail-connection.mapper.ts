@@ -22,6 +22,7 @@ export class GmailConnectionMapper
     record.refreshTokenSealed = entity.refreshTokenSealed;
     record.scopes = entity.scopes;
     record.status = entity.status;
+    record.disconnectedAt = entity.disconnectedAt;
     return record;
   }
 
@@ -39,6 +40,7 @@ export class GmailConnectionMapper
         refreshTokenSealed: record.refreshTokenSealed,
         scopes: record.scopes ?? [],
         status: record.status,
+        disconnectedAt: record.disconnectedAt,
         historyId: record.historyId,
         watchCheck: record.watchCheck
           ? {
@@ -59,6 +61,7 @@ export class GmailConnectionMapper
     dto.accountEmail = entity.accountEmail;
     dto.label = entity.label;
     dto.status = entity.status;
+    dto.disconnectedAt = entity.disconnectedAt?.toISOString() ?? null;
     dto.connectedAt = entity.createdAt.toISOString();
     const check = entity.watchCheck;
     dto.watch = Object.assign(new GmailWatchResponseDto(), {

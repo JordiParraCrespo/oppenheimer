@@ -10,7 +10,7 @@ import {
 } from '../../../__tests__/sessions-collaborators.spec-support';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import { SessionCheckoutEntity } from '../../../domain/session-checkout.entity';
+import { SessionCheckoutEntity } from '../../../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { AddCheckoutCommand } from '../add-checkout.command';
 import { AddCheckoutCommandHandler } from '../add-checkout.command-handler';

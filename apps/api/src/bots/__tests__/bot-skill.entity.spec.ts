@@ -1,4 +1,4 @@
-import { BotSkillEntity } from '../domain/bot-skill.entity';
+import { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 
 /**
  * A skill's invariants: a name that can be typed as a command, the

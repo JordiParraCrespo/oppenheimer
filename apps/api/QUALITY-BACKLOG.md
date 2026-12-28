@@ -36,9 +36,10 @@ documents. Describe a property only when its name does not say enough.
 `sessions/database/work-session.repository.ts` (1,112 lines),
 `bots-chat/database/bot-turn.repository.ts` (1,029) and
 `automations/database/automation-run.repository.ts` (823) are long and clear, and
-splitting them would spread one transaction over several files. `bots-chat` has its
-`application/` and `domain/` in folders by capability (#1557); `sessions` still has
-55 files directly in `application/`. Three mappers in `bots-chat`
+splitting them would spread one transaction over several files. The modules with a
+crowded `application/` or `domain/` (`bots-chat`, `sessions`, `hosts`, `github`,
+`voice`, `automations`, `bots`) sort it in folders by capability; `database/` and
+`infrastructure/` stay flat, 66 files in `bots-chat/database`. Three mappers in `bots-chat`
 (`bot-product-offer`, `bot-peer-tool`, `bot-plan-tool`) are within seven lines of
 the 300 cap.
 *Accept:* moves alone, in their own pull request, with the same exports, provider

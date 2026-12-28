@@ -2,7 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { pullRequestReadFake } from '../../../../github/__tests__/github-ports.spec-support';
-import type { PullRequestReadPort } from '../../../../github/application/pull-request-read.port';
+import type { PullRequestReadPort } from '../../../../github/application/pull-requests/pull-request-read.port';
 import type { ReviewSessionRepositoryPort } from '../../../database/review-session.repository.port';
 import { StartReviewSessionCommand } from '../start-review-session.command';
 import { StartReviewSessionCommandHandler } from '../start-review-session.command-handler';

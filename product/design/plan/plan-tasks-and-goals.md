@@ -195,7 +195,7 @@ sessions module's read model is unchanged.
 
 "Queued" is a console label, not session state. A session created for
 an offline host is saved `starting`, the dispatch returns the hint
-`host_offline`, and `sessions/application/session-reconciliation.resolver.ts`
+`host_offline`, and `sessions/application/runner-events/session-reconciliation.resolver.ts`
 re-sends it when the host reconnects. The console already has both
 facts, the session's state and its host's status, so it computes the
 label where Plan shows it:
@@ -210,7 +210,7 @@ New session or its stepper; whether they adopt the same label is a
 console question outside Plan.
 
 Open: a queued session that waits for days. Automations expire a
-deferred run after a TTL (`automations/domain/fire-guard.policy.ts`); a
+deferred run after a TTL (`automations/domain/runs/fire-guard.policy.ts`); a
 person's session should probably not expire silently. Proposed: no
 expiry.
 

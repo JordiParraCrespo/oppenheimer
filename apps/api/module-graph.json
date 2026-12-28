@@ -94,10 +94,12 @@
       "feature-flags",
       "hosts",
       "inbox",
+      "mail",
       "projects",
       "redis",
       "sessions",
-      "tasks"
+      "tasks",
+      "whatsapp"
     ]
   }
 }

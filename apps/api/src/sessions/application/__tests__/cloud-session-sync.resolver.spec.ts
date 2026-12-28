@@ -5,10 +5,10 @@ import { cloudRunsFake } from '../../../cloud-agents/__tests__/cloud-agents-port
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../cloud-agents/domain/cloud-agents.errors';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
-import { SessionCloudRunEntity } from '../../domain/session-cloud-run.entity';
-import { mintSessionSlug } from '../../domain/session-slug.policy';
+import { SessionCloudRunEntity } from '../../domain/cloud/session-cloud-run.entity';
+import { mintSessionSlug } from '../../domain/naming/session-slug.policy';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import { CloudSessionSyncResolver } from '../cloud-session-sync.resolver';
+import { CloudSessionSyncResolver } from '../cloud/cloud-session-sync.resolver';
 
 /**
  * A read brings cloud sessions up to date with their vendor on a budget, on

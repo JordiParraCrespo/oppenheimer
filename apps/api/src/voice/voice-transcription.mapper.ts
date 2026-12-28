@@ -1,6 +1,6 @@
 import type { VoiceStatusDto, VoiceTranscriptionDto } from '@oppenheimer/shared';
-import type { SpeechProvider } from './application/speech-provider.port';
-import type { HeardClip } from './application/voice-transcription.resolver';
+import type { SpeechProvider } from './application/transcription/speech-provider.port';
+import type { HeardClip } from './application/transcription/voice-transcription.resolver';
 
 /** What dictation answers: a transcription, and whether a workspace can dictate at all. */
 export class VoiceTranscriptionMapper {

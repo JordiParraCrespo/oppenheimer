@@ -1,5 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { SessionShareViewer } from '../../domain/session-share.entity';
+import type { SessionShareViewer } from '../../domain/sharing/session-share.entity';
 
 export class IssueSharedAttachTicketCommand extends CommandBase {
   readonly slug: string;
