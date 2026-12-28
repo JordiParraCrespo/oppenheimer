@@ -35,6 +35,7 @@ import { SessionNamingResolver } from './application/naming/session-naming.resol
 import { RecordSessionEventsResolver } from './application/runner-events/record-session-events.resolver';
 import { SessionReconciliationResolver } from './application/runner-events/session-reconciliation.resolver';
 import { SessionAccountErasure } from './application/session-account-erasure.resolver';
+import { SessionAccountHold } from './application/session-account-hold.resolver';
 import { SessionLoaderResolver } from './application/session-loader.resolver';
 import { SessionLookupResolver } from './application/session-lookup.resolver';
 import { SessionOwnerGithubResolver } from './application/session-owner-github.resolver';
@@ -472,6 +473,7 @@ const relayAdapters: Provider[] = [
     // The same shape for hosts: what runs on a machine, for its row in Settings.
     ...HostsModule.contributeUsage([SessionHostUsage]),
     ...UsersModule.contributeAccountErasure([SessionAccountErasure]),
+    ...UsersModule.contributeAccountHolds([SessionAccountHold]),
     HostUnpairedStopsSessionsDomainEventHandler,
     SessionTerminalMatchedDomainEventHandler,
     GithubPullWakesDomainEventHandler,

@@ -27,6 +27,11 @@ export class DeleteUserHttpController {
   })
   @ApiResponse({ status: 200 })
   @ApiProblemResponse({ status: 404, description: 'User not found', code: 'USER_001' })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'A workspace that stays still has sessions or a GitHub connection of theirs',
+    code: 'USER_004',
+  })
   async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     await this.commandBus.execute<DeleteUserCommand, void>(new DeleteUserCommand({ userId: id }));
   }

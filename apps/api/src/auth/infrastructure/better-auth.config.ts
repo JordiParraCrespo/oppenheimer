@@ -29,7 +29,11 @@ import { authRateLimit } from './auth-rate-limit.util';
 import { splitName } from './better-auth.util';
 import { betterAuthSecondaryStorage, sessionStore } from './better-auth-secondary-storage.adapter';
 import { refuseBlankName } from './blank-name-gate.util';
-import { CLOSED_MULTI_SESSION_PATHS, CLOSED_ORGANIZATION_PATHS } from './closed-auth-paths.util';
+import {
+  CLOSED_ADMIN_PATHS,
+  CLOSED_MULTI_SESSION_PATHS,
+  CLOSED_ORGANIZATION_PATHS,
+} from './closed-auth-paths.util';
 import { emailQueue, enqueueEmailBestEffort } from './email-queue.util';
 import { buildInvitationUrl } from './invitation-url.util';
 import { mobileAppAuth } from './mobile-app-auth.util';
@@ -120,8 +124,13 @@ export const auth = betterAuth({
   // the one door, so the roster never changes without the application role
   // that goes with it (`closed-auth-paths.util.ts`). `multiSession`'s routes
   // too: they hand session tokens to the page, and the device's accounts are
-  // the auth façade's (`/v1/auth/device-accounts`). `auth.api.*` is unaffected.
-  disabledPaths: [...CLOSED_ORGANIZATION_PATHS, ...CLOSED_MULTI_SESSION_PATHS],
+  // the auth façade's (`/v1/auth/device-accounts`). And the admin plugin's
+  // account delete. `auth.api.*` is unaffected.
+  disabledPaths: [
+    ...CLOSED_ORGANIZATION_PATHS,
+    ...CLOSED_MULTI_SESSION_PATHS,
+    ...CLOSED_ADMIN_PATHS,
+  ],
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
   // Sessions are cached in Redis in front of the `session` table, so an

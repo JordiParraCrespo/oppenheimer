@@ -91,16 +91,35 @@ describe('Admin delete-user (integration)', () => {
     expect((await call('/api/v1/users/me', { token: owner.sessionToken })).status).toBe(401);
   });
 
-  it('leaves the sign-ins of an account it could not delete', async () => {
-    const owner = await signUp('held-elsewhere@example.com');
-    // In a workspace that is not theirs, so nothing lets go of it.
-    await connectGithub(owner.id, await workspaceOf(admin.id));
+  it.each([
+    ['a session', startSession],
+    ['a GitHub installation', connectGithub],
+  ])('refuses one that %s in another’s workspace names, and erases nothing', async (what, hold) => {
+    const owner = await signUp(`${what.replaceAll(' ', '-')}@example.com`);
+    const workspace = await workspaceOf(owner.id);
+    const other = await signUp(`keeps-${what.replaceAll(' ', '-')}@example.com`);
+    await hold(owner.id, await workspaceOf(other.id));
 
-    expect(await remove(owner.id)).toMatchObject({ status: 502, body: { code: 'ADMIN_008' } });
+    expect(await remove(owner.id)).toMatchObject({ status: 409, body: { code: 'USER_004' } });
 
-    expect(await countOf('user', 'id', owner.id)).toBe(1);
+    expect(await countOf('organization', 'id', workspace)).toBe(1);
     expect(await countOf('account', 'userId', owner.id)).toBe(1);
     expect((await call('/api/v1/users/me', { token: owner.sessionToken })).status).toBe(200);
+  });
+
+  it('closes the identity provider’s own delete, which strips the sign-ins first', async () => {
+    const owner = await signUp('raw-route@example.com');
+    const answer = await fetch(`${api.baseUrl}/api/auth/admin/remove-user`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${admin.sessionToken}`,
+      },
+      body: JSON.stringify({ userId: owner.id }),
+    });
+
+    expect(answer.status).toBe(404);
+    expect(await countOf('account', 'userId', owner.id)).toBe(1);
   });
 
   it('refuses an administrator their own account, and deletes nothing', async () => {

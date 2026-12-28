@@ -230,6 +230,11 @@ export interface WorkSessionRepositoryPort {
    * a session is otherwise never hard-deleted.
    */
   eraseWorkspace(organizationId: string): Promise<void>;
+  /**
+   * Whether a row names `userId` as who started it, in any workspace but
+   * `organizationIds`. Unscoped: it is asked for deleting the account.
+   */
+  namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean>;
 
   /**
    * Insert the session, its checkouts and its first log entries in one transaction,

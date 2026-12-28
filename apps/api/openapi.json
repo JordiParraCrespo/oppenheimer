@@ -929,6 +929,16 @@
               }
             }
           },
+          "409": {
+            "description": "USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "429": {
             "description": "RATE_001 — Rate limit reached",
             "content": {
@@ -1319,6 +1329,16 @@
           },
           "404": {
             "description": "USER_001 — User not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9404,7 +9424,7 @@
             }
           },
           "409": {
-            "description": "ADMIN_002 — A user with that email already exists",
+            "description": "USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs",
             "content": {
               "application/problem+json": {
                 "schema": {

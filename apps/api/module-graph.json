@@ -44,7 +44,7 @@
       "voice",
       "whatsapp"
     ],
-    "github": ["inbound-events"],
+    "github": ["inbound-events", "organizations", "users"],
     "health": ["redis"],
     "hosts": ["feature-flags", "links", "profile", "queue", "redis", "users"],
     "inbound-events": ["queue"],

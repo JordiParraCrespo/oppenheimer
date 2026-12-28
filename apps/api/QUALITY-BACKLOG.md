@@ -48,7 +48,8 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-15 | Banning without an end an account whose ban is timed keeps the old end | `admin/infrastructure/admin-auth.gateway.ts` | P2, run |
 | B-16 | Nothing over HTTP deactivates an account: `updateUserSchema` has no `isActive`, so `PATCH /users/{id}` answers 200 and drops it, and the code that ends a deactivated account's sessions is never reached | `users/commands/update-user/update-user.http.controller.ts` | P2, run |
 | B-17 | A plain member cannot leave an organization: the route asks for `read Member`, which that role does not hold | `organizations/commands/leave-organization/leave-organization.http.controller.ts` | P3, run |
-| B-18 | Neither account delete lets go of a session the person started, or a GitHub installation they connected, in an organization they do not own: both are refused by the foreign key, with the account and its sign-ins kept but the person's own workspace already gone | `users/commands/delete-user/delete-user.command-handler.ts` | P2, run |
+| B-18 | An account cannot be deleted (`USER_004`, nothing erased) while a workspace somebody else owns has a session they started or a GitHub installation they connected: nothing hands those rows to the owner who stays, and no route removes them | `users/application/account-erasure.port.ts` | P3, run |
+| B-19 | An owner whose member role is stored as a list (`owner,admin`) is not counted as one by `ownedBy` or `ownedOnlyBy`, so deleting their account leaves the workspace with no members | `organizations/database/workspace-lookup.repository.ts` | P3, run |
 
 ## Closed
 
