@@ -1,11 +1,7 @@
 // @vitest-environment node
 import type { BotUsage } from '@oppenheimer/shared/schemas/bot';
 import { describe, expect, it } from 'vitest';
-import {
-  botUsageTotals,
-  modelShares,
-  uncachedInput,
-} from '../bot-chat-body/bot-usage-card/lib/bot-usage';
+import { botUsageTotals, modelShares, uncachedInput } from '../bot-usage';
 
 /**
  * What the `/usage` card reads off a bot's usage. What breaks this: the

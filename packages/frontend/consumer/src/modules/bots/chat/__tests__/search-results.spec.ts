@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  claudeWebSearchResults,
-  searchResults,
-  zaiWebSearchResults,
-} from '../bot-transcript/bot-activity/lib/search-results';
+import { claudeWebSearchResults, searchResults, zaiWebSearchResults } from '../search-results';
 
 /**
  * A search step's pages come from structured data its output carries, read

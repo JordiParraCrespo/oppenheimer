@@ -1,7 +1,7 @@
-import type { BotConversationEntity, BotMessageEntity } from '@oppenheimer/frontend-consumer';
 import type { BotMessageEvent } from '@oppenheimer/shared/schemas/bot';
 import { Duration, Time } from '@oppenheimer/shared/time';
-import { isWakeEvent } from '@/bots/lib/chat-turns';
+import type { BotConversationEntity, BotMessageEntity } from '../bot-conversation.entity';
+import { isWakeEvent } from './bot-events';
 
 /**
  * What came of a thing that reached the bot under the hood, as the activity
@@ -79,7 +79,7 @@ export interface WakeSummary {
  * The things of the last day, summed by kind; `now` is the reader's clock.
  * `items` is newest first, as `wakeActivityOf` answers it.
  */
-export function summaryOf(items: readonly WakeActivity[], now: number): WakeSummary {
+export function wakeSummaryOf(items: readonly WakeActivity[], now: number): WakeSummary {
   const summary: WakeSummary = {
     merged: 0,
     pullRequests: 0,
@@ -122,25 +122,9 @@ export function summaryOf(items: readonly WakeActivity[], now: number): WakeSumm
 }
 
 /** How many wakes wait behind other work, and whether one runs now. */
-export function nowOf(items: readonly WakeActivity[]): { waiting: number; working: boolean } {
+export function wakesNow(items: readonly WakeActivity[]): { waiting: number; working: boolean } {
   return {
     waiting: items.filter((item) => item.outcome === 'waiting').length,
     working: items.some((item) => item.outcome === 'working'),
   };
-}
-
-/**
- * When something happened or is due, as short as the reader needs: the time
- * alone on the reader's day, with the weekday otherwise. `today` and `other`
- * are the two formatters, made once by the caller.
- */
-export function shortWhen(
-  date: Date,
-  now: number,
-  today: Intl.DateTimeFormat,
-  other: Intl.DateTimeFormat,
-): string {
-  return new Date(now).toDateString() === date.toDateString()
-    ? today.format(date)
-    : other.format(date);
 }

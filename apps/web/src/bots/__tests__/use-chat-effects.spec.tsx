@@ -1,8 +1,8 @@
 import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
+import { botMessage, botStep } from '@oppenheimer/frontend-consumer/testing';
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatEffects } from '../bot-transcript/hooks/use-chat-effects';
-import { botMessage, botStep } from './bot-entities.spec-support';
 
 /**
  * The open chat plays what lands in it. What breaks this: an effect missed
