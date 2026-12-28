@@ -105,7 +105,7 @@ describe('invokeOrganizationApi', () => {
       (error: AppError) => error,
     );
 
-  it('raises a known code as its entry, keeping the upstream code, message and cause', async () => {
+  it('raises a known code as its entry, keeping the upstream code and cause but not its words', async () => {
     const upstream = new APIError('CONFLICT', {
       code: 'ORGANIZATION_SLUG_ALREADY_TAKEN',
       message: 'Better Auth says so',
@@ -119,7 +119,6 @@ describe('invokeOrganizationApi', () => {
       type: 'https://oppenheimer.dev/errors#org_002',
       title: OrganizationErrors.SLUG_TAKEN.message,
       status: OrganizationErrors.SLUG_TAKEN.httpStatus,
-      detail: 'Better Auth says so',
       instance: '/api/v1/organizations',
       code: 'ORG_002',
       upstreamCode: 'ORGANIZATION_SLUG_ALREADY_TAKEN',

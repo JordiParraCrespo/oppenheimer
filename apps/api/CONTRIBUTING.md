@@ -494,9 +494,8 @@ flowchart LR
 - An upstream error is folded onto the catalog in the gateway, with the
   original kept as `upstreamCode`:
   [`admin-error.util.ts`](./src/admin/infrastructure/admin-error.util.ts).
-- Write the `detail` yourself; the vendor's own words belong in the log and in
-  `cause`. Three places still pass them on
-  ([backlog](./QUALITY-BACKLOG.md#open-findings), B-01).
+- Write the `detail` yourself; the vendor's own words go in `upstreamMessage`,
+  which is logged and never sent, and in `cause`.
 
 **What a route documents.** Each failure its own code can raise, with
 `@ApiProblemResponse`:

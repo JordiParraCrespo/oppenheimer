@@ -52,13 +52,14 @@ const GITHUB_MAX_FILES = 3_000;
  */
 function autoMergeEnabled(errors: readonly { type?: string; message?: string }[]): boolean {
   if (!errors.length) return true;
-  const detail = errors.map((error) => error.message ?? error.type ?? 'unknown').join('; ');
+  const said = errors.map((error) => error.message ?? error.type ?? 'unknown').join('; ');
   if (errors.some((error) => error.type === 'RATE_LIMITED')) {
-    throw new GithubRateLimitedError({ detail });
+    throw new GithubRateLimitedError({ upstreamMessage: said });
   }
   if (errors.every((error) => error.type === 'UNPROCESSABLE')) return false;
   throw new GithubUpstreamFailedError({
-    detail: `GitHub did not turn on auto-merge: ${detail}`,
+    detail: 'GitHub did not turn on auto-merge.',
+    upstreamMessage: said,
     extensions: { upstreamStatus: 200 },
   });
 }
