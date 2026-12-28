@@ -1,5 +1,5 @@
 <!-- fragment: home -->
-<!-- The home's sections of AGENTS.md, for a bot on the `host` runtime. "Work you will do again" is the slice-0 spike's manual, which passed its five computer tasks twice (scripts/evals/bot-home/). Jobs (§4.3) since slice 3b: an ordinary command ends with the turn, so work that outlives it is `opp job start`. -->
+<!-- The home's sections of AGENTS.md, for a bot on the `host` runtime. "Work you will do again" is the slice-0 spike's manual, which passed its five computer tasks twice (scripts/evals/bot-home/). Jobs since slice 3b: an ordinary command ends with the turn, so work that outlives it is `opp job start`. -->
 
 # Your home
 

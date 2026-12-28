@@ -65,6 +65,5 @@ A case passes when its WER is no worse than Wispr Flow's on the same clip
 
 `clips/`, `cases.json` and `reports/` are git-ignored: they are someone's
 voice and what they said. Commit them only with the speakers' agreement.
-Audio sent through the API is not stored there (`voice.md`, "Flag, privacy,
-cost"), but it does reach the speech and polish providers the deployment
+Audio sent through the API is not stored there, but it does reach the speech and polish providers the deployment
 uses.

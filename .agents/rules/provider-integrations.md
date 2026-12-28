@@ -134,5 +134,5 @@ find out why.
   workspace's choice is data (which credentials it has), never code loaded
   at run time.
 - **Not a reason to hide the vendor.** The response names the provider that
-  answered, and its README says which vendors exist and what each one
+  answered, and the README of the capability's module or package says which vendors exist and what each one
   keeps, so privacy statements stay true.

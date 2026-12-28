@@ -7,7 +7,6 @@
 ---
 
 Lay the ground for a bot answering its owner on WhatsApp,
-
 with Telegram answering exactly as before.
 
 - `@oppenheimer/api`: the `AnswerOnWhatsapp` migration gives a linked

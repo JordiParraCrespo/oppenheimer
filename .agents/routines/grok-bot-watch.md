@@ -111,7 +111,7 @@ looked at:
 Then ask what §9 asked: what does this version do that our bots (`apps/api/src/bots-chat`) do not, and would it be worth having? Rank
 the answers by value for cost, in §9's table shape: what it does, the
 evidence (a schema name, a quoted string, a docs page), what ours does
-today, and the note where it would land. Say what you leave and why, as §9
+today, and the module where it would land. Say what you leave and why, as §9
 does. A finding needs evidence from the read; drop anything you cannot
 point at.
 
@@ -144,7 +144,7 @@ Skip this step under `--no-fix`, or when the read has no row worth taking.
 
 Take at most two rows from the table, the highest ranked among those that:
 - are small (a policy, a prompt line, one read-only tool, one setting);
-- fit the boundaries the notes set (the coding stays in a session on a
+- fit these boundaries (the coding stays in a session on a
   host, the owner's permissions stay the ceiling);
 - have no open pull request already (search for the `grok-bot-watch` label);
 - were not declined in the issue or on an earlier pull request.

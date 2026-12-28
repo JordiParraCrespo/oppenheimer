@@ -6,7 +6,6 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * Control. Off for every account, existing rows included, until the person
  * turns it on.
  *
- *
  * Access pattern: read with the account's other preferences, by its primary
  * key, when a host connects and when the switch changes. No index of its own.
  */
