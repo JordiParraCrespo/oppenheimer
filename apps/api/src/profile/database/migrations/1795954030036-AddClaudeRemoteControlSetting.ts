@@ -4,8 +4,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * "Show sessions in the Claude app": `user_settings."claudeRemoteControl"`,
  * whether the account's hosts start their Claude Code sessions with Remote
  * Control. Off for every account, existing rows included, until the person
- * turns it on (`product/design/sessions/cloud-agents.md`, "Remote Control for
- * host sessions").
+ * turns it on.
+ *
  *
  * Access pattern: read with the account's other preferences, by its primary
  * key, when a host connects and when the switch changes. No index of its own.

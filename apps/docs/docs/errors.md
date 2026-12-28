@@ -184,8 +184,7 @@ the link expires after an hour, and the console's alert for this code offers
 production without declaring what it requires is a programming error, and
 reporting it as a permission problem would send whoever hits it looking in the
 wrong place. `AUTHZ_004` is the same kind of fault: `@OrganizationScoped`
-names a path parameter the route does not have. Which organization a request
-is authorized in is `product/design/foundations/auth.md`.
+names a path parameter the route does not have.
 
 ## Access grants
 
@@ -523,8 +522,7 @@ A project is a saved scope a person creates — the repositories its sessions us
 work on and the defaults a new session is offered. It is metadata only: a session's
 directory and branch never name it. Its `slug` is a stable handle derived once from
 its first name and never reissued. Every workspace also has one **Unassigned**
-project, where a session that names no project is listed. See
-`product/design/foundations/api-modules-and-data-model.md`.
+project, where a session that names no project is listed.
 
 | Code                                   | Title                              | HTTP |
 | -------------------------------------- | ---------------------------------- | ---- |
@@ -645,8 +643,8 @@ are never reissued.
 `SESSIONS_001` is also returned for a session that exists in another workspace: the
 scoped read cannot see it, and distinguishing the two would confirm the id.
 
-`SESSIONS_021`–`SESSIONS_023` belong to sharing a session
-(`product/design/sessions/session-share-links.md`). `SESSIONS_022` comes first, for
+`SESSIONS_021`–`SESSIONS_023` belong to sharing a session.
+`SESSIONS_022` comes first, for
 anybody signed out, before the address is looked up, so a signed-out caller learns
 nothing about it. `SESSIONS_021` is one answer for an address that was never shared,
 a share stopped or expired, and a share of a closed session: the guest can only ask
@@ -655,8 +653,8 @@ is its own — ask to be named; a list of people matches a verified email only.
 `SESSIONS_024` was twenty live share links on one session; since 2026-10-13 a
 session has one share, and the code stays reserved so it is never reused.
 
-`SESSIONS_025`–`SESSIONS_031` belong to sessions in a folder already on the host
-(`product/design/sessions/session-places.md`). `025` is a create with a `folder` for a
+`SESSIONS_025`–`SESSIONS_031` belong to sessions in a folder already on the host.
+`025` is a create with a `folder` for a
 host whose live runner did not announce `session.folder`: it would refuse a session with
 no checkouts, and updating the runner is the fix. A host with no link right now is not
 refused: the session is recorded and its next hello is sent it. `026`–`031` answer the
@@ -668,13 +666,13 @@ a runner gives reads as `030`.
 
 `SESSIONS_039` is something only a session a host started has — its terminal, a checkout, a
 restart or stop, a share, a prompt or an answer typed into it — asked of a cloud session
-the control plane launched at its vendor (Cursor's), which no host started
-(`product/design/sessions/cloud-agents.md`). Open it at the vendor, from its `cloud.url`, and
+the control plane launched at its vendor (Cursor's), which no host started.
+Open it at the vendor, from its `cloud.url`, and
 do it there.
 
 `SESSIONS_032`–`SESSIONS_034` answer `POST /sessions/{id}/decision`, which answers
-what the session's agent waits on — a question it asked or a permission dialog
-(`product/design/console/inbox.md`, slice 4). `032` is an answer whose `id` is not
+what the session's agent waits on — a question it asked or a permission dialog.
+`032` is an answer whose `id` is not
 the decision pending now: it was answered already, at the terminal or from another
 tab, or the agent moved on to another. `033` is an answer that does not fit the
 pending decision (an option it lacks, several picks for one choice). `034` is a host
@@ -795,7 +793,7 @@ in the acknowledgement the runner reads, so one bad entry does not refuse a batc
 
 An automation is a saved prompt, where it runs, and the triggers — a schedule or a
 GitHub event — that start it. Every run is a session started as the automation's
-owner. See `product/design/automations/automations-architecture.md`.
+owner.
 
 | Code                                         | Title                                       | HTTP |
 | -------------------------------------------- | ------------------------------------------- | ---- |
@@ -864,7 +862,6 @@ pauses the automation with a `pausedReason`.
 
 A bot is a worker you talk to: who it is, its soul and instructions with their
 history, and what it remembers, kept in the API; its turns run on its home host.
-See `product/design/bots/bots.md`.
 
 | Code                                 | Title                                        | HTTP |
 | ------------------------------------ | -------------------------------------------- | ---- |
@@ -1074,7 +1071,7 @@ instead, and `BOTS_056` only when the host did not answer in time.
 
 Dictation: a recording in, the text it says out, heard by the workspace's
 ChatGPT sign-in or the deployment's own speech-to-text server
-(`VOICE_STT_*`). See `product/design/console/voice.md`.
+(`VOICE_STT_*`).
 
 | Code                                 | Title                                                        | HTTP |
 | ------------------------------------ | ------------------------------------------------------------ | ---- |
@@ -1107,8 +1104,7 @@ at most two minutes, or Ogg/Opus that decodes to silence; `VOICE_010` is it rate
 
 ## Artifacts
 
-Pages a bot published to the workspace's Artifacts. See
-`product/design/bots/artifacts.md`.
+Pages a bot published to the workspace's Artifacts.
 
 | Code                                 | Title                                                        | HTTP |
 | ------------------------------------ | ------------------------------------------------------------ | ---- |
@@ -1131,8 +1127,7 @@ it opened was stopped, so one approval opens one link.
 ## Inbox
 
 The marks a person leaves on Inbox items: done, low, snoozed until a time,
-or deleted, and the reports an agent sends there with pictures. See
-`product/design/console/inbox.md`.
+or deleted, and the reports an agent sends there with pictures.
 
 | Code                                 | Title                                                        | HTTP |
 | ------------------------------------ | ------------------------------------------------------------ | ---- |
@@ -1159,7 +1154,7 @@ another workspace. A report is answered once: `INBOX_006` on a second answer.
 ## Tasks
 
 Plan's board: tasks, the milestones over them, and the sessions a task started or
-links. See `product/design/plan/plan.md`.
+links.
 
 | Code                                 | Title                                    | HTTP |
 | ------------------------------------ | ---------------------------------------- | ---- |
@@ -1192,7 +1187,7 @@ both hold, and still moves the version on.
 ## Calendar
 
 Plan's calendar: the workspace's own events, and a person's Google Calendar read
-through to Google and never stored. See `product/design/plan/plan-calendar.md`.
+through to Google and never stored.
 
 | Code                                     | Title                                               | HTTP |
 | ---------------------------------------- | --------------------------------------------------- | ---- |
@@ -1228,7 +1223,7 @@ Remove one, or reconnect one already listed, which does not count again.
 ## Mail
 
 A person's own Gmail accounts, worked by their bots: the grant is kept sealed,
-and every read goes to Gmail when a bot asks. See `product/design/channels/mail.md`.
+and every read goes to Gmail when a bot asks.
 
 | Code                             | Title                                                  | HTTP |
 | -------------------------------- | ------------------------------------------------------ | ---- |
@@ -1298,8 +1293,7 @@ files Gmail holds can wait with it. Attach files from mail, or send it now.
 ## WhatsApp
 
 A number a person owns, joined as a WhatsApp linked device by the runner on
-one of their hosts, and the messages it sees, kept for their bots. See
-`product/design/channels/whatsapp.md`.
+one of their hosts, and the messages it sees, kept for their bots.
 
 | Code                                   | Title                                                       | HTTP |
 | -------------------------------------- | ----------------------------------------------------------- | ---- |
@@ -1365,8 +1359,7 @@ which is always theirs, or the number's chat with itself. A number allows
 ## Telegram
 
 A bot a person made with @BotFather, long-polled on the Bot API by the runner
-on one of their hosts, and the messages it receives, kept for their bots. See
-`product/design/channels/telegram.md`.
+on one of their hosts, and the messages it receives, kept for their bots.
 
 | Code                                   | Title                                                             | HTTP |
 | -------------------------------------- | ----------------------------------------------------------------- | ---- |
@@ -1404,7 +1397,7 @@ checked yet answers `TELEGRAM_007`: its Telegram name is not known until then.
 
 A bot's own Slack app, created from the manifest in the bot's Slack settings,
 whose events reach `POST /v1/slack/events?bot=<id>` and which answers its
-owner in the thread they asked in. See `product/design/channels/slack-for-bots.md`.
+owner in the thread they asked in.
 
 | Code                             | Title                                         | HTTP |
 | -------------------------------- | --------------------------------------------- | ---- |
@@ -1430,8 +1423,7 @@ or signed more than five minutes ago.
 
 A vendor's cloud (Cursor's Cloud Agents), where a cloud session runs on each
 person's own key for the vendor: the key, what the vendor offers, and its
-refusals of a launch (`POST /sessions/cloud`). See
-`product/design/sessions/cloud-agents.md`.
+refusals of a launch (`POST /sessions/cloud`).
 
 | Code                                       | Title                                               | HTTP |
 | ------------------------------------------ | --------------------------------------------------- | ---- |
@@ -1678,7 +1670,7 @@ control plane counts it sent and never hands it to the Stop hook as well.
 
 `HOST_009` is `runner agents update` reporting that at least one agent CLI's
 updater failed; the service only logs it and retries. What to do about it is
-open question 4 of `product/design/runner/runner-install-and-update.md`.
+still open.
 
 `HOST_010` is `runner agents install` or `runner tools install` asked for
 something it does not install: a name in neither catalog, a platform with no

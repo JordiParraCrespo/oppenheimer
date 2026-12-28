@@ -4,8 +4,7 @@ The engines a bot's turn runs on: one `BotEngine` port over the Claude Agent
 SDK (`anthropic`, `glm`, `deepseek`) and the OpenAI Agents SDK (`openai`, and `chatgpt`,
 the same engine pointed at ChatGPT's Codex backend on a subscription sign-in,
 `xai` at xAI's Responses API, and `gemini` at the Gemini API's
-OpenAI-compatible Chat Completions). Designed in
-`product/design/bots/bots.md` §2.
+OpenAI-compatible Chat Completions).
 
 > Read the root [`CLAUDE.md`](../../../CLAUDE.md) and
 > [`.agents/rules/backend-packages.md`](../../../.agents/rules/backend-packages.md).

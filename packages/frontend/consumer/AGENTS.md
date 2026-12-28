@@ -8,8 +8,8 @@ worktree with a terminal on a host), `projects` (what sessions belong to),
 start sessions on a schedule or an event, and the runs they made)
 are the product; `organizations`, `profile` and `permissions` are the account
 chrome it keeps. `organizations` is the *personal workspace* only — read it,
-rename it, create one for an account that has none. Workspaces have no roster
-(`product/design/foundations/auth.md`): there is no member or invitation hook
+rename it, create one for an account that has none. Workspaces have no roster:
+there is no member or invitation hook
 here, on purpose, and the teams slice adds them when it arrives. Platform-free
 logic only; the UI that renders it lives in `apps/web` or the web kit. The layer model
 and the full "add a module" cookbook are

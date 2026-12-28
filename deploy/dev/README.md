@@ -235,8 +235,8 @@ key's public half) and `RUNNER_RELEASE_BASE_URL`
 (`https://dev.example.com/releases`); it fails without them.
 
 The macOS archives carry `OppenheimerRunner.app`, which the workflow signs with
-a Developer ID and notarizes (product/design/runner/runner-install-and-update.md
-§2), so a Mac keeps the runner's permissions across updates. It needs three
+a Developer ID and notarizes,
+so a Mac keeps the runner's permissions across updates. It needs three
 repository secrets from an Apple Developer Program account, and fails without
 them:
 
@@ -355,8 +355,8 @@ or bots cannot answer (Settings → Model providers says so). `SECRETS_MASTER_KE
 is another: with `SECRETS_MASTER_KEY=<openssl rand -base64 32>` the calendar,
 Gmail, Cloud agents and Slack can keep what they connect, each under a key
 derived from it. The direct terminal path's STUN server is one such line,
-`RELAY_ICE_SERVERS=stun:stun.cloudflare.com:3478`
-(`product/design/runner/direct-terminal-path.md`): without it, a terminal
+`RELAY_ICE_SERVERS=stun:stun.cloudflare.com:3478`:
+without it, a terminal
 goes direct only for a browser on the host's own network.
 
 `api.env` is not part of a release, so `oppctl rollback` does not bring the

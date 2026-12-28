@@ -6,8 +6,8 @@
 "@oppenheimer/runner": patch
 ---
 
-Lay the ground for a bot answering its owner on WhatsApp
-(`product/design/channels/answering-on-telegram-and-whatsapp.md`, slice 3),
+Lay the ground for a bot answering its owner on WhatsApp,
+
 with Telegram answering exactly as before.
 
 - `@oppenheimer/api`: the `AnswerOnWhatsapp` migration gives a linked

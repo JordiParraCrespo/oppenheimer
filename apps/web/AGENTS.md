@@ -108,8 +108,8 @@ admits no inline script.
 
 ## Sign-up
 
-Sign-up creates the account and its personal workspace in one go
-(`product/design/foundations/auth.md`). The `/onboarding` screen is only the
+Sign-up creates the account and its personal workspace in one go.
+The `/onboarding` screen is only the
 recovery path for an account that ended up with no workspace. Only
 `/register` passes the social `sign-up` intent.
 
@@ -125,10 +125,10 @@ recovery path for an account that ended up with no workspace. Only
   pairs a machine in a dialog, `hosts/dialogs/add-host.tsx`, from the
   composer's host chip; the one pairing page, `AddHostScreen`, is Settings'
   own at `/settings/hosts/new`. New project, Project settings and the
-  automation editor are dialogs too, not pages
-  (`product/design/console/screens.md`, `product/design/automations/automations.md`). Plan's task,
+  automation editor are dialogs too, not pages.
+  Plan's task,
   milestone and Start session dialogs open from the address (`?task=`, `?start=`)
-  so each is a link someone can send (`product/design/plan/plan-product.md`).
+  so each is a link someone can send.
 - Putting `useWatch` or a query in the page and threading the value down.
   Subscribe at the leaf — `src/projects/dialogs/project/project-editor/project-save-button.tsx`
   for a form value, `src/sessions/screens/session.tsx` for a query:

@@ -4,8 +4,8 @@
 > kernel the Flama starter shipped with, and it describes the starter's
 > imagined products (a CRM with leads, a WMS, a support desk). Oppenheimer
 > is none of those: the MVP is a single-user terminal orchestrator with a
-> personal workspace per account, and its auth model fits on one page:
-> [`product/design/foundations/auth.md`](product/design/foundations/auth.md).
+> personal workspace per account, with no roster, invitations or teams
+> (`AGENTS.md`, "Product notes").
 > The kernel's mechanics (resource registry, fail-closed `PoliciesGuard`,
 > scopes, grants) are still what runs in `apps/api`, so this stays as the
 > reference for *how* they work. Nothing below is a product decision for
