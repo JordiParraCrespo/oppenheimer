@@ -54,7 +54,9 @@ while [ -e "$TMPDIR/held" ] && [ $naps -lt 600 ]; do
 done
 rm -f "$TMPDIR/held"
 echo "ends $*" >> "$TMPDIR/ran"
-[ "$1" != "$(cat "$TMPDIR/fails" 2>/dev/null)" ]
+# A test names the whole command, or its first word.
+fails=$(cat "$TMPDIR/fails" 2>/dev/null)
+[ "$1" != "$fails" ] && [ "$*" != "$fails" ]
 `;
 
 /** The machine's own, on a machine that has one: a test may say that this one has none. */
@@ -437,7 +439,7 @@ describe('the checks of a ticket', () => {
   let ran;
   before(async () => {
     const work = await prepared();
-    write(work.dir, OF_THE_CONSOLE);
+    write(work.dir, { ...OF_THE_CONSOLE, 'apps/api/src/hosts/a.ts': '' });
     for (const task of [TASK, CONSOLE, BOTH]) rows[task] = (await graded(work, task)).names;
     ran = textAt(work.folder, 'ran').trim().split('\n');
   });
@@ -459,6 +461,15 @@ describe('the checks of a ticket', () => {
     assert.deepEqual([...onlyIn(TASK, BOTH), ...onlyIn(CONSOLE, BOTH)], []);
   });
 
+  it('run the specs of the API’s module that was touched, beside the repository-wide ones', () => {
+    const specs = ran.filter((line) =>
+      line.startsWith('starts --filter @oppenheimer/api exec vitest '),
+    );
+    assert.ok(specs.length > 0);
+    // The integration specs are among them only where Postgres and Redis listen.
+    for (const command of specs) assert.match(command, / src\/__tests__\S* src\/hosts\/$/);
+  });
+
   it('end with the console’s suites, once each, one at a time and beside nothing', () => {
     assert.deepEqual(
       ran.slice(-4),
@@ -471,11 +482,13 @@ describe('the checks of a ticket', () => {
   it('are fewer where the build fails: what cannot be compiled fails once', async () => {
     const work = await prepared();
     write(work.dir, OF_THE_CONSOLE);
-    write(work.folder, { fails: 'turbo' });
-    for (const [task, needBuild] of [
-      [TASK, [TYPECHECK, CLIENT]],
-      [CONSOLE, [TYPECHECK]],
+    for (const [fails, task, needBuild] of [
+      ['turbo', TASK, [TYPECHECK, CLIENT]],
+      ['turbo', CONSOLE, [TYPECHECK]],
+      // The packages build, and the API does not.
+      ['turbo run build --filter=@oppenheimer/api', TASK, [TYPECHECK, CLIENT]],
     ]) {
+      write(work.folder, { fails });
       const { names } = await graded(work, task);
       assert.deepEqual(
         rows[task].filter((name) => !names.includes(name)),
