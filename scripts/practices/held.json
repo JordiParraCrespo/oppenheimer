@@ -252,6 +252,16 @@
       ],
       "in part": "the feed mounted twice in the phone app, and a viewer who is not told of a device another one switched"
     },
+    "Nothing of one account reaches the next": {
+      "check": [
+        "packages/frontend/core/src/react/__tests__/active-account.spec.tsx",
+        "packages/frontend/core/src/modules/active-account/__tests__/active-account.service.spec.ts#scopes every key by the tab’s account, so no account reads another’s",
+        "packages/frontend/web/src/shell/hooks/use-leave-guard.spec.ts",
+        "biome-plugins/storage-through-the-account.grit"
+      ],
+      "review": ["browser-keeps-only-what-is-safe", "line-that-went-is-not-missed"],
+      "in part": "a way out that does not ask, as Log out, Sign out of all accounts and each one in the phone app, a `let` or a Zustand store at the top of a module, and a promise of a hook’s own that writes after the switch"
+    },
     "Selection and visibility agree": {
       "review": ["change-reaches-every-open-screen", "last-record-is-found-by-typing"],
       "in part": "a selection under a name of its own (`marks`) whose first value is a constant, or that sits in a store"
@@ -957,7 +967,8 @@
     "Event-driven async processing (transactional outbox)": {
       "check": [
         "apps/api/src/__tests__/event-listener-retry.spec.ts",
-        "scripts/practices/row-stops-the-rest.mjs"
+        "scripts/practices/row-stops-the-rest.mjs",
+        "scripts/check-api-module-graph.mjs"
       ],
       "review": [
         "listener-runs-twice-and-late",
@@ -965,7 +976,7 @@
         "half-done-work-is-finished",
         "old-data-and-jobs-still-load"
       ],
-      "in part": "a getter or a method on an event’s class, which the payload that a listener gets does not have"
+      "in part": "a getter or a method on an event’s class, which the payload that a listener gets does not have, and a row that an adapter writes itself, of which no open screen hears"
     },
     "Cross-cutting concerns": {
       "check": [
@@ -1601,6 +1612,18 @@
       "review": ["file-does-what-its-suffix-says", "vendor-fault-becomes-ours"],
       "in part": "a row of another system dressed up as an aggregate"
     },
+    "How a browser reaches a host": {
+      "check": [
+        "scripts/check-api-module-graph.mjs",
+        "apps/api/src/relay/__tests__/relay.gateways.spec.ts",
+        "apps/api/src/relay/__tests__/preview-proxy.spec.ts",
+        "apps/api/src/sessions/commands/issue-shared-attach-ticket/__tests__/issue-shared-attach-ticket.command-handler.spec.ts",
+        "apps/api/src/hosts/commands/issue-desktop-ticket/__tests__/issue-desktop-ticket.command-handler.spec.ts",
+        "apps/runner/internal/sessions/adapters/terminal/direct_test.go#TestADroppedLinkStopsItsAttachmentsAndTheirDirectPeers"
+      ],
+      "review": ["line-that-went-is-not-missed"],
+      "in part": "a stream from a host that a route of another module gives out, a handler that sends on the link itself, as `update-host-runner` does, `delivered` taken for done, as at a restart, and a table in `links/`"
+    },
     "Enforcement": {
       "check": [
         "package.json#check:api-structure",
@@ -1652,7 +1675,7 @@
         "apps/api/.dependency-cruiser.cjs#no-circular"
       ],
       "review": ["port-holds-one-job", "file-does-what-its-suffix-says"],
-      "in part": "a cycle between modules that goes through `auth` or `authz`, which the graph leaves out"
+      "in part": "a cycle between modules that goes through `auth` or `authz`, which the graph leaves out, a trigger that does the work itself, the end of a run’s session copied onto the run, and a vendor’s webhook in `automations/` that runs a routine through a command that is there"
     },
     "3. Query boundaries": {
       "check": [
@@ -1789,6 +1812,7 @@
       "check": [
         "packages/tsconfig/depcruise/backend-package.cjs#agent-sdks-live-in-agents",
         "apps/api/src/__tests__/prompt-files.spec.ts",
+        "apps/api/src/bots-chat/application/__tests__/bot-tool.factory.spec.ts",
         ".agents/hooks/verify-guard.mjs"
       ],
       "review": [
@@ -1796,7 +1820,7 @@
         "tool-runs-the-use-case-of-its-route",
         "stopped-call-gets-one-result"
       ],
-      "in part": "a model provider given a class of its own though it speaks a wire format we have, and an agent SDK that the import rule does not name"
+      "in part": "a model provider given a class of its own though it speaks a wire format we have, an agent SDK that the import rule does not name, a tool in a file with no `tool` in its name or whose command learns to reach outside, and a new file that the runner keeps in a bot’s home"
     },
     "14. Tests": {
       "check": [
@@ -2388,18 +2412,28 @@
         "apps/runner/internal/arch/agents_test.go",
         "apps/runner/internal/link/protocol_test.go#TestHostFactsMatchesTheSchema"
       ],
-      "review": [
-        "command-to-a-host-can-come-twice",
-        "left-out-is-not-null",
-        "shared-is-read-on-both-sides",
-        "helper-was-searched-for"
-      ],
+      "review": ["left-out-is-not-null", "shared-is-read-on-both-sides", "helper-was-searched-for"],
       "in part": "a flag read in a browser through `feature-flags` and its Zod, a function in `agents/catalog.ts` that does more than look up, and a message of the wire typed by hand in the runner’s `internal/link`"
     },
     "What does not live here": {
       "check": ["packages/tsconfig/depcruise/shared-package.cjs#declares-what-it-imports"],
       "review": ["each-piece-is-in-its-layer"],
       "in part": "an export that one side alone reads once the other has stopped"
+    },
+    "What the link promises": {
+      "check": [
+        "apps/runner/internal/link/outbox_test.go",
+        "apps/runner/internal/link/flow_test.go",
+        "apps/runner/internal/link/link_test.go#TestSendsAnAttachmentsCloseAfterTheFramesQueuedBeforeIt",
+        "apps/runner/internal/link/streams_test.go#TestAStreamBelongsToTheLinkThatOpenedIt",
+        "apps/runner/internal/sessions/adapters/terminal/attach_test.go#TestACreditReleasesTheAttachmentsOutput",
+        "apps/runner/internal/sessions/adapters/linkhandler/drive_test.go#TestARetriedDriveIsNotTypedTwice",
+        "apps/runner/internal/daemon/link_exec_test.go#TestARetriedCommandIsAnsweredWithoutRunningItAgain",
+        "apps/api/src/relay/__tests__/socket-runner-link.spec.ts",
+        "apps/api/src/sessions/application/__tests__/session-reconciliation.resolver.spec.ts"
+      ],
+      "review": ["line-that-went-is-not-missed"],
+      "in part": "a new step of a command in the runner’s `internal/daemon`, which a second delivery runs again, a frame that the pane’s pump in `sessions/adapters/terminal` learns to skip, and a host’s answer kept by a module other than `sessions/` and `hosts/`"
     },
     "Schemas carry no message strings": {
       "check": ["scripts/practices/message-in-schema.mjs"],

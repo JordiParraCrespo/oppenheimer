@@ -450,7 +450,7 @@
   },
   {
     "id": "outward-tool-asks",
-    "rule": "product/design/bots/bots.md#5. Permissions",
+    "rule": "apps/api/CONTRIBUTING.md#13. The bot engine and SDK",
     "paths": ["apps/api/src/bots-chat/application/**/*tool*.factory.ts"],
     "adds": "defineBotTool|\\basks\\b|readOnly|\\brun\\b",
     "ask": "Does each new or changed bot tool that sends, posts, starts or changes something outside Oppenheimer declare `asks`, with a card that says what the call will do and to whom? Is each one declared `readOnly` really without effect?"

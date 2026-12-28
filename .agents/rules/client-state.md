@@ -78,6 +78,28 @@ makes the request fail, arrive late or arrive from elsewhere.
 - **Every viewer of a shared object hears its change.** When one viewer
   switches a session's device, the others are told too.
 
+## Nothing of one account reaches the next
+
+A device holds several accounts, and a tab or the phone app acts as one of them
+(`modules/active-account` in `packages/frontend/core`). A switch cancels the
+queries under way, clears the cache (`clear`, not `invalidateQueries`, which
+draws the old account's rows until the answer comes) and unmounts every screen,
+with its stream and its sockets, while the session is read again
+(`useActiveAccountSync`). What outlives a screen is yours to keep apart:
+
+- **An answer that lands after the switch is dropped.** The query client does it
+  for a query and for a mutation's own callbacks. A promise of your own reads
+  `tabAccountId()` when it starts, and compares before it sends or writes again.
+- **Text that is saved nowhere asks first.** Its editor calls `useUnsavedInput`,
+  and a way out of the page goes through `useLeaveGuard`, as a switch, Add
+  another account and Sign in again do.
+- **What a device keeps is kept by account**, through `accountStorage` or the
+  container's `IStorageService`, never `localStorage` itself. `deviceStorage`
+  holds what is the device's own: the theme, the language, the account it was
+  last on.
+- **A timer, a socket and a store at the top of a module** are stopped, or kept
+  under the account they began with.
+
 ## Selection and visibility agree
 
 - **Rows hidden by a filter or a search leave the selection**, or come back

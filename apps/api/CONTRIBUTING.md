@@ -174,6 +174,14 @@ account erasure, host usage, inbound event sources, the subjects routines watch
 (`InboundEventsModule.contributeWatchedSubjects`), automation run targets and
 bot copies.
 
+**A trigger records why it fired, and the owner of the work runs it.**
+`automations/` keeps the firing: the cause, what its guards decided, and the id
+of the session or the bot's turn it dispatched. Nothing of the run is copied
+back: the runs list joins it. An outside event of a new kind comes in through a
+source of `inbound-events/` (`contributeSources`), which refuses the same signed
+body twice and says who caused it. Only a routine's own webhook posts to
+`automations/`.
+
 **An adapter lives with the port it implements**, not with the transport it
 uses. The adapters that reach a host over its link are in their owners'
 `infrastructure/` (`relay-*.adapter.ts`), so `links/` imports no module.
@@ -882,6 +890,20 @@ Where a change goes:
 
 Bot tools, MCP tools and `opp` run the use case the route runs, and have no rule of
 their own.
+
+**A tool that reaches outside Oppenheimer declares `asks`**: it starts or stops
+work on a host, posts to GitHub, sends mail. `summarize` writes its card: what
+the call will do, and to whom. `asks: true` lets the reviewer clear a call under
+Auto, `'always'` leaves it to the person there too, and `'pinned'` also runs
+only the call that `normalize` wrote out. `readOnly` is for a tool with no
+effect at all, and `defineBotTool` refuses it beside `asks`.
+
+**Who a bot is, what it remembers and what it can do is kept in Oppenheimer's
+database**: its persona and job (`bot_document`), its memory (`bot_memory_fact`)
+and its skills (`bot_skill`). Its home on a host keeps what a program needs
+beside it: projects, commands, state and files. A bot whose turns run in that
+home still has the first four there, as files (`HOME_OWNED_TOOLS`); nothing new
+of a bot goes there.
 
 > **Enforced by** `arch` (`agent-sdks-live-in-agents`), `pnpm check:public-api`,
 > `pnpm check:prompt-strings`,

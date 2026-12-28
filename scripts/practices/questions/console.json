@@ -54,7 +54,7 @@
       "apps/{web/src,mobile}/features/*/{screens,sections,dialogs}/!(*.spec).tsx"
     ],
     "adds": "createFileRoute\\(|^export function [A-Z]|<Dialog\\b|useConsoleDialog",
-    "ask": "Open the note in `product/design/` for this area. Is each new surface the kind it names: a page, a pane, a dialog, a menu, or a dialog with an address of its own (`?task=`)? Is it the only one that does this job, with no second way beside the first? Is each dialog a file of `dialogs/` that runs its own mutation?"
+    "ask": "Open the text that describes this area: a note in `product/`, or the `README.md`, `ARCHITECTURE.md` or `AGENTS.md` beside the code. Is each new surface the kind it names: a page, a pane, a dialog, a menu, or a dialog with an address of its own (`?task=`)? Is it the only one that does this job, with no second way beside the first? Is each dialog a file of `dialogs/` that runs its own mutation?"
   },
   {
     "id": "address-and-guard-still-hold",
@@ -585,7 +585,7 @@
   },
   {
     "id": "nothing-crosses-to-the-next-account",
-    "rule": "product/design/foundations/accounts.md#4.2 Switching",
+    "rule": ".agents/rules/client-state.md#Nothing of one account reaches the next",
     "paths": [
       "apps/web/src/**/!(*.spec).{ts,tsx}",
       "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",

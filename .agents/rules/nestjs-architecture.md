@@ -525,6 +525,14 @@ a processor's `onApplicationBootstrap`, once for all replicas. No `@Cron`, and n
 keeps for itself says so on the line above: `// allow(recurring-work): <why>`. Copy
 `outbox/infrastructure/outbox-retention.processor.ts`.
 
+**An open screen hears of a change through `workspace-events/`.** Its handlers
+take the events that the owner staged with the write, and send a type and an id,
+never the row: the console reads that again through the route that authorises
+it. No repository and no other module publishes there. A host that comes or goes
+is not on it, because whether it is online is worked out from `lastSeenAt`,
+which the console polls; an open chat with a bot has a stream of its own
+(`BOT_STREAM`).
+
 ## Cross-cutting concerns
 
 - DDD building blocks (entity/value-object/aggregate/event/command/query bases,

@@ -559,6 +559,21 @@ through one `UpstreamLimiter.exchange`, with buckets named for what the
 provider counts, and a rate limit answers the module's own `429` code. The
 rule is `.agents/rules/integrations.md`.
 
+## How a browser reaches a host
+
+A browser opens a terminal, a desktop, a device's screen or a preview with a
+ticket that is good once, for sixty seconds. `relay/` redeems it, joins the
+browser to its host's link, and judges it again every minute while it is open:
+the session, the membership, the account, the host. When it closes the
+attachment, the runner ends the direct path to that browser too.
+
+`links/` holds the live links, owns no table and imports no other module.
+`delivered` means queued on a live link, never done: what became of it is what
+the host reports. A module that asks something of a host declares a port of its
+own and implements it over `links/`, in a `relay-*.adapter.ts`, so no module
+imports `relay/`. What the link promises both sides is in
+[`packages/shared/AGENTS.md`](../../packages/shared/AGENTS.md).
+
 ## Enforcement
 
 Three checks, and they answer different questions. The structure check says

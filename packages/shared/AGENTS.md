@@ -161,6 +161,37 @@ The test is whether both tiers would need the thing if the other were replaced
 wholesale. A DTO shape, a role name, an endpoint's rules: yes. A screen, a
 sidebar row, a URL: no.
 
+## What the link promises
+
+The control plane and a host speak over one link, in the messages of
+`src/protocol/`. Whoever adds or handles one, on either side, keeps three
+promises:
+
+- **A command can come twice.** The link drops before the answer, or the runner
+  restarts, and the control plane sends it again: a launch and a close at the
+  host's next `hello`, an approved call when its job runs again. The second
+  delivery does nothing new and answers as the first did, because the runner
+  knows a session's command by what that session already is on the host, and a
+  call by its `commandId` (`link.Replays`, in memory, so a restart forgets it).
+  A launch and a close stay owed on the session's row until the host says how
+  they ended; a stop is the control plane's own decision, and is recorded at
+  once.
+- **The host is the record of what only it knows**: its windows, its changes,
+  its files, a transcript. Its answer goes to whoever asked, and into no table
+  and no cache. What is kept is what a host reports by itself (its facts in a
+  `hello` and a `heartbeat`, a session's log, a channel's messages, the backup
+  of a bot's home) and, in a bot's chat, what came back to its turn. Another
+  copy is a decision, with a line in `product/decisions.md`.
+- **A terminal's bytes are never dropped**, on either side: one frame lost cuts
+  an escape sequence in half and never comes back as credit, so the pane stalls
+  for good. A pane whose browser cannot keep up is not read until credit comes
+  back, and a socket that is too far behind is closed: no frame is skipped. The
+  runner's one writer sends every control frame first, then one frame of each
+  attachment in turn, with an `attachment.closed` behind that attachment's own
+  frames. Each link of a host has a higher `epoch` than the one before: the
+  control plane closes the older socket, and the runner opens nothing that was
+  asked for on it.
+
 ## Schemas carry no message strings
 
 ```ts

@@ -136,7 +136,7 @@
   },
   {
     "id": "command-to-a-host-can-come-twice",
-    "rule": "product/design/foundations/protocol.md#What rides the link",
+    "rule": "packages/shared/AGENTS.md#What the link promises",
     "paths": [
       "packages/shared/src/protocol/!(*.spec|samples|json-schema|compatibility).ts",
       "apps/api/src/{relay,links}/**/!(*.spec|*.spec-support|*.gen).ts",
@@ -145,11 +145,11 @@
       "apps/runner/internal/**/linkhandler/**/!(*_test).go"
     ],
     "adds": "commandId|CommandID|\\btype: '|\\bcase |[dD]ispatch|\\.[sS]end\\(",
-    "ask": "Deliver each new command to a host twice, again after its runner restarts, and once with the link dropped before the answer. Does the second delivery do nothing new and answer as the first did, and does the row hold what was asked as owed until the host itself says it is done?"
+    "ask": "Deliver each new command to a host twice, again after its runner restarts, and once with the link dropped before the answer. Does the second delivery do nothing new and answer as the first did? Does a command that has to arrive, such as a launch or a close, stay owed on a row until the host itself says how it ended?"
   },
   {
     "id": "terminal-bytes-stay-whole",
-    "rule": "product/design/foundations/protocol.md#Flow control and reconnect",
+    "rule": "packages/shared/AGENTS.md#What the link promises",
     "paths": [
       "apps/api/src/{relay,links}/**/!(*.spec|*.spec-support|*.gen).ts",
       "apps/runner/internal/{link,direct}/!(*_test|*.gen).go",
@@ -163,17 +163,17 @@
   },
   {
     "id": "host-stays-the-record",
-    "rule": "product/design/foundations/protocol.md#What rides the link",
+    "rule": "packages/shared/AGENTS.md#What the link promises",
     "paths": [
       "apps/api/src/{relay,links,hosts,sessions}/**/!(*.spec|*.spec-support|*.gen).ts",
       "apps/api/src/**/relay-*.adapter.ts"
     ],
     "adds": "INSERT INTO|CREATE TABLE|ADD (COLUMN\\b|\")|cache\\.(set|getOrSet)\\(|cacheKey<",
-    "ask": "Does what only the host knows (its windows, its changes, its files, a transcript) go from the host's answer to whoever asked, and into no table and no cache, unless a design note names that copy?"
+    "ask": "Does what only the host knows (its windows, its changes, its files, a transcript) go from the host's answer to whoever asked, and into no table and no cache, unless the rule or `product/decisions.md` names that copy?"
   },
   {
     "id": "browser-reaches-a-host-by-ticket",
-    "rule": "product/design/foundations/control-plane.md#The relay, as built",
+    "rule": "apps/api/ARCHITECTURE.md#How a browser reaches a host",
     "paths": [
       "apps/api/src/relay/**/!(*.spec|*.spec-support).ts",
       "apps/runner/internal/direct/!(*_test).go"
@@ -344,7 +344,7 @@
   },
   {
     "id": "open-screens-hear-of-it",
-    "rule": "product/design/foundations/control-plane.md#The workspace event stream",
+    "rule": ".agents/rules/nestjs-architecture.md#Event-driven async processing (transactional outbox)",
     "paths": [
       "apps/api/src/**/*.{entity,repository,command-handler}.ts",
       "apps/api/src/workspace-events/application/event-handlers/*.ts"
@@ -354,7 +354,7 @@
       "addEvent\\(|stageEvents\\(|@OnEvent\\("
     ],
     "takesOut": true,
-    "ask": "Keep the same screen open on a second device while each new write happens, a job's and a host's included. Does an event that the owner stages in the write's own transaction reach that screen through `workspace-events/`, or is the value one that a poll of that screen reads again? Where an event or its listener is taken out, what brings each screen that heard of it up to date now?"
+    "ask": "Keep the same screen open on a second device while each new write happens, a job's and a host's included. Does an event that the owner stages in the write's own transaction reach that screen through `workspace-events/`, or is the value one that a poll of that screen or an open chat's own stream brings? Where an event or its listener is taken out, what brings each screen that heard of it up to date now?"
   },
   {
     "id": "replicas-agree",
@@ -385,7 +385,7 @@
   },
   {
     "id": "bot-is-kept-in-the-database",
-    "rule": "product/design/bots/bot-homes.md#1. What a bot is now",
+    "rule": "apps/api/CONTRIBUTING.md#13. The bot engine and SDK",
     "paths": [
       "apps/api/src/{bots,bots-chat}/**/!(*.spec|*.spec-support|*.gen).ts",
       "apps/runner/internal/host/**/!(*_test).go"
@@ -395,13 +395,13 @@
   },
   {
     "id": "trigger-records-and-sessions-run",
-    "rule": "product/design/automations/automations-architecture.md#Q4. Execution belongs to sessions; the automation only records why",
+    "rule": "apps/api/CONTRIBUTING.md#2. Dependencies between modules",
     "paths": ["apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts"],
     "adds": [
       "implements ExternalEventSourcePort|contributeSources|ExternalTriggerSource|new ExternalEvent",
       "new CreateSessionCommand|AutomationRunEntity\\.\\w+\\("
     ],
-    "ask": "Does each new trigger only record why it fired and have `sessions/` run the work, with nothing of the run copied back? Does each new kind of outside event come in through a source of `inbound-events/`, which refuses the same signed body twice and says who caused it?"
+    "ask": "Does each new trigger only record why it fired and leave the work to a session or a bot's turn, with nothing of the run copied back? Does each new kind of outside event come in through a source of `inbound-events/`, which refuses the same signed body twice and says who caused it?"
   },
   {
     "id": "agent-is-described-in-one-place",

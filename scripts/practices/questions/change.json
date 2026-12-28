@@ -139,7 +139,7 @@
       "product/decisions.md",
       ".changeset/!(README).md"
     ],
-    "ask": "Find the note in `product/design/` that covers what this change alters. Does it say what a person now sees and can do? Where the change replaces something decided before, does `product/decisions.md` have a dated line that says what and why, in the log that decision belongs to, with every line before it left as it was? Does the changeset say what a person will notice: a new limit, a changed default, what it does not do yet?"
+    "ask": "Find the text that describes what this change alters: a note in `product/`, or the `README.md`, `ARCHITECTURE.md` or `AGENTS.md` beside the code. Does it say what a person now sees and can do? Where the change replaces something decided before, does `product/decisions.md` have a dated line that says what and why, in the log that decision belongs to, with every line before it left as it was? Does the changeset say what a person will notice: a new limit, a changed default, what it does not do yet?"
   },
   {
     "id": "excuse-is-true",
