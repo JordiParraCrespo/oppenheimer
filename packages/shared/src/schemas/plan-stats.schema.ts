@@ -46,7 +46,8 @@ export function previousPlanStatsPeriod(from: string, to: string): { from: strin
 
 /** The Mondays of the weeks that touch `from`..`to`, oldest first. */
 export function planStatsWeeks(from: string, to: string): string[] {
-  const weeks: string[] = [];
-  for (let day = mondayOf(from); day <= to; day = addCalendarDays(day, 7)) weeks.push(day);
-  return weeks;
+  const first = mondayOf(from);
+  // Counted first: past 9999 a day no longer sorts as text, so a loop up to `to` would not end.
+  const weeks = Math.floor(calendarDaysBetween(first, to) / 7) + 1;
+  return Array.from({ length: weeks }, (_, index) => addCalendarDays(first, index * 7));
 }
