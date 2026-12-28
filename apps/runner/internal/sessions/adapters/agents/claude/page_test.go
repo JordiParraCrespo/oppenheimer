@@ -3,6 +3,7 @@ package claude_test
 import (
 	"encoding/json"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -184,18 +185,30 @@ func TestAPageOfEscapesFitsTheLinksFrame(t *testing.T) {
 // split never encodes more than an entry's worth per try, and stops at what a
 // page could keep. Regression: each piece encoded the whole rest of the text,
 // so a 21 MB line took 75 s of the host's CPU for a 256 KB page. The bound
-// is far from both: about 3 s now, under 30 s with the race detector on, 45 s allowed.
+// is far from both: about 3 s now, under 30 s with the race detector on, 45 s
+// allowed. It is the CPU's time that counts: beside the other jobs of a full
+// run, the clock shows twice as much.
 func TestAReplyOfMegabytesIsSplitInBoundedTime(t *testing.T) {
 	text := strings.Repeat("ñandú 🧪 informe ", 1_000_000)
 	projects := write(t, longReply("a0", text))
-	began := time.Now()
+	began := cpuTime(t)
 	page := pageOf(t, projects, app.TranscriptPageRequest{})
-	if took := time.Since(began); took > 45*time.Second {
-		t.Fatalf("a %d-byte reply took %v to page", len(text), took)
+	if took := cpuTime(t) - began; took > 45*time.Second {
+		t.Fatalf("a %d-byte reply took %v of CPU to page", len(text), took)
 	}
 	joined, pieces := joinPieces(t, page.Entries)
 	last := pieces[len(pieces)-1].Message.Content[0]
 	if !strings.HasPrefix(text, joined) || !last.Truncated || page.Dropped == 0 {
 		t.Fatalf("joined %d of %d bytes, last truncated %v, dropped %d", len(joined), len(text), last.Truncated, page.Dropped)
 	}
+}
+
+// cpuTime is how long the CPU has worked for this process.
+func cpuTime(t *testing.T) time.Duration {
+	t.Helper()
+	var usage syscall.Rusage
+	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
+		t.Fatal(err)
+	}
+	return time.Duration(usage.Utime.Nano() + usage.Stime.Nano())
 }
