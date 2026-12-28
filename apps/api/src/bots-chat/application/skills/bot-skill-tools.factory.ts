@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { retryOnVersionConflict } from '@oppenheimer/backend-ddd';
 import {
   BOT_SKILL_BODY_MAX,
   BOT_SKILL_DESCRIPTION_MAX,
@@ -40,6 +41,9 @@ import {
   BotToolRefusal,
   defineBotTool,
 } from '../tools/bot-tool.factory';
+
+/** How often a fix is made again over text that changed under it. */
+const PATCH_ATTEMPTS = 3;
 
 const skillName = z
   .string()
@@ -216,29 +220,35 @@ export class BotSkillToolsFactory implements BotToolArea {
           .optional()
           .describe(promptText('skills/tools.patch-skill-asked-by-person')),
       }),
-      run: async (input, context) => {
-        const own = (await this.skills(context)).find((skill) => skill.name === input.name);
-        if (isOppenheimersSkillName(input.name, own !== undefined)) {
-          throw new BotToolRefusal(oppenheimersSkillRefusal(input.name, 'changed'));
-        }
-        const skill = own ?? (await this.skill(context, input.name));
-        const askedByPerson = input.asked_by_person === true;
-        if (!skillChangeAllowed({ source: skill.source, askedByPerson })) {
-          throw new BotToolRefusal(theirSkillRefusal(skill.name, 'changed'));
-        }
-        const patch = patchSkillBody(skill.body, input.old_text, input.new_text);
-        if (!patch.ok) throw new BotToolRefusal(skillPatchRefusal(skill.name, patch.reason));
-        await this.commandBus.execute(
-          new UpdateBotSkillCommand({
-            scope: context.owner,
-            botId: context.botId,
-            skillId: skill.id,
-            change: { body: patch.body },
-            author: 'bot',
-          }),
-        );
-        return promptText('skills/tools.patch-skill-fixed-skill-say', { name: skill.name });
-      },
+      // Fixed over the text just read; when that text changed meanwhile, over the new one.
+      run: (input, context) =>
+        retryOnVersionConflict(
+          async () => {
+            const own = (await this.skills(context)).find((skill) => skill.name === input.name);
+            if (isOppenheimersSkillName(input.name, own !== undefined)) {
+              throw new BotToolRefusal(oppenheimersSkillRefusal(input.name, 'changed'));
+            }
+            const skill = own ?? (await this.skill(context, input.name));
+            const askedByPerson = input.asked_by_person === true;
+            if (!skillChangeAllowed({ source: skill.source, askedByPerson })) {
+              throw new BotToolRefusal(theirSkillRefusal(skill.name, 'changed'));
+            }
+            const patch = patchSkillBody(skill.body, input.old_text, input.new_text);
+            if (!patch.ok) throw new BotToolRefusal(skillPatchRefusal(skill.name, patch.reason));
+            await this.commandBus.execute(
+              new UpdateBotSkillCommand({
+                scope: context.owner,
+                botId: context.botId,
+                skillId: skill.id,
+                change: { body: patch.body },
+                author: 'bot',
+                expected: { body: skill.body, source: skill.source },
+              }),
+            );
+            return promptText('skills/tools.patch-skill-fixed-skill-say', { name: skill.name });
+          },
+          { attempts: PATCH_ATTEMPTS },
+        ),
     });
   }
 

@@ -61,8 +61,6 @@ nowhere in the API: passing `now` as an argument is the way today.
 | B-01 | A vendor's own error text reaches the public `detail` of a 4xx | `packages/backend/core/src/upstream/upstream-limiter.ts`, `github/infrastructure/github-http.adapter.ts`, `auth/infrastructure/better-auth.util.ts` | P3, read |
 | B-03 | A name made only of spaces is still taken by Better Auth's own sign-up route when it is called without the console or the app, whose forms refuse it, as the user and admin routes now do | `packages/auth/src/user-fields.ts` | P3, read |
 | B-04 | Two saves at once of the voice settings or the utility model lose one: the form sends every field and the route replaces them all | `voice/database/voice-settings.repository.ts`, `bots/database/utility-model-settings.repository.ts` | P3, read |
-| B-05 | Filing a task into a milestone while it is moved or deleted answers a 500 | `tasks` | P3, reported |
-| B-06 | A bot patching a skill's text can replace a change made to the same text at the same moment | `bots`, `bots-chat` | P3, reported |
 | B-07 | Changing only a task's time, or an event's hours, can undo a move made seconds earlier | `tasks`, `calendar`, the console's forms | P3, reported |
 | B-08 | A bot is not told when a pull request's files, comments or activity were cut short, and the note for a cut-short repository list does not name the 10,000 limit, so some replies blame permissions | `bots-chat/application/github` | P3, reported |
 | B-09 | A GitHub token's scope stops at 1,000 repositories and cannot say so without a new column | `github` | P3, reported |
