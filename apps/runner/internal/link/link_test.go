@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/coder/websocket"
@@ -30,6 +31,8 @@ type controlPlane struct {
 	gone        bool
 	// strangerGone answers a bare 410, as a proxy in front of the control
 	// plane might: not the control plane's verdict.
+	// drops is the code every link is closed with as soon as it is up.
+	drops        websocket.StatusCode
 	strangerGone bool
 	// unreadable refuses every hello as one it cannot read.
 	unreadable bool
@@ -90,6 +93,10 @@ func newControlPlane(t *testing.T) *controlPlane {
 		epochs++
 		body, _ := json.Marshal(link.Welcome{Type: "welcome", Protocol: link.ProtocolVersion, KeyFingerprint: cp.fingerprint, HostID: "host-1", Epoch: epochs})
 		_ = conn.Write(ctx, websocket.MessageText, body)
+		if cp.drops != 0 {
+			conn.Close(cp.drops, "dropped")
+			return
+		}
 		cp.conns <- conn
 	}))
 	t.Cleanup(cp.server.Close)
@@ -324,6 +331,8 @@ func TestCountsTheTriesThisVersionFailsItself(t *testing.T) {
 		"a token it does not take": {func(*controlPlane) {}, func(context.Context) (string, error) { return "bad", nil }, true},
 		"a bug on the way":         {func(*controlPlane) {}, func(context.Context) (string, error) { panic("no key") }, true},
 		"a protocol too old":       {func(cp *controlPlane) { cp.refuse = &link.Hint{Type: "hint", Kind: link.HintUpdateRequired} }, good, false},
+		"a link it drops as wrong": {func(cp *controlPlane) { cp.drops = link.CloseHelloExpected }, good, true},
+		"a link it drops, leaving": {func(cp *controlPlane) { cp.drops = websocket.StatusGoingAway }, good, false},
 		"a proxy with nobody home": {func(cp *controlPlane) { cp.strangerGone = true }, good, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -738,4 +747,39 @@ func TestABugWhileALinkIsUpDropsTheLinkAndDialsAgain(t *testing.T) {
 	if state := c.State(); state.Faults != 1 {
 		t.Fatalf("%d faults counted, want the bug", state.Faults)
 	}
+}
+
+// An update was called healthy on a link that lasted three seconds, and on
+// every next one too: a version the control plane drops each time stayed.
+func TestALinkHoldsOnlyOnceItLasted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, err := link.New(link.Options{
+			ControlPlaneURL: "http://localhost", Handler: &recorder{},
+			Token: func(context.Context) (string, error) { return "", nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dropped := errors.New("closed")
+		for range 5 {
+			c.Note(true, nil)
+			time.Sleep(30 * time.Second)
+			if c.State().Held {
+				t.Fatal("held while it had been up for 30 seconds")
+			}
+			c.Note(false, dropped)
+		}
+		if c.State().Held {
+			t.Fatal("held after five links of 30 seconds")
+		}
+		c.Note(true, nil)
+		time.Sleep(time.Minute)
+		if !c.State().Held {
+			t.Fatal("not held after a minute up")
+		}
+		c.Note(false, dropped)
+		if !c.State().Held {
+			t.Fatal("a link that held was forgotten once it ended")
+		}
+	})
 }

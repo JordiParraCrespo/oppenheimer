@@ -6,7 +6,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
@@ -84,33 +83,35 @@ func (l *accountLinks) commandsUnderWay() int {
 	return n
 }
 
-// reached is how this version gets on with the control plane. It is reached
-// once any account's link was served and did not fail since, or with no account
-// to serve one for. failing is every link failing on this version's own
-// account, again and again, and away every link's last try ended by something
-// else.
-func (l *accountLinks) reached() (reached, failing, away bool) {
+// reached is how this version gets on with the control plane, wanted being
+// whether any account should have a link. It is reached once any account's
+// link has held and did not fail since, or with no account to have one for.
+// failing is every link failing on this version's own account, again and
+// again, and away every link's last try ended by something else. A link that
+// is wanted and missing is none of the three: something is wrong here before a
+// link is even tried.
+func (l *accountLinks) reached(wanted bool) (reached, failing, away bool) {
 	links := l.all()
 	failing, away = len(links) > 0, len(links) > 0
 	for _, h := range links {
-		client, ok := h.client.(interface{ State() link.State })
+		client, ok := h.client.(linkHealth)
 		if !ok {
 			continue
 		}
 		state := client.State()
-		if state.Served && state.Faults == 0 {
+		if state.Held && state.Faults == 0 {
 			return true, false, false
 		}
 		failing = failing && state.Faults >= upddomain.MaxLinkFaults
 		away = away && state.Faults == 0 && state.Err != nil
 	}
-	return len(links) == 0, failing, away
+	return !wanted, failing, away
 }
 
 // progress is what every link's client did so far, and whether one is served.
 func (l *accountLinks) progress() (steps uint64, serving bool) {
 	for _, h := range l.all() {
-		if client, ok := h.client.(interface{ Progress() (uint64, bool) }); ok {
+		if client, ok := h.client.(linkHealth); ok {
 			n, up := client.Progress()
 			steps, serving = steps+n, serving || up
 		}

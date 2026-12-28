@@ -49,7 +49,7 @@ func TestAStandstillStartsOverWhenSomethingMoves(t *testing.T) {
 	var s standstill
 	for round := range uint64(5) {
 		for look := range hungAfter - 1 {
-			if s.look(round + 1) {
+			if s.look(true, round+1) {
 				t.Fatalf("stuck in round %d at look %d", round, look)
 			}
 		}

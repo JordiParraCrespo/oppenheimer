@@ -120,8 +120,9 @@ type State struct {
 	// Err is how the last try or link ended, nil while it is up and before
 	// the first try ended.
 	Err error
-	// Served is whether a link was ever up and read.
-	Served bool
+	// Held is whether a link ever lasted long enough (held) to say that this
+	// version can link. One that comes up and is dropped again each time is not.
+	Held bool
 	// Faults is how many tries and links in a row ended on this version's own
 	// account (errFault). One that ended for another reason does not count,
 	// and a link that held starts it over.
@@ -171,7 +172,7 @@ func New(opts Options) (*Client, error) {
 	if _, err := dialURL(opts.ControlPlaneURL); err != nil {
 		return nil, err
 	}
-	return &Client{opts: opts, logger: opts.Logger, state: State{Up: false, Since: time.Now(), Err: nil, Served: false, Faults: 0}}, nil
+	return &Client{opts: opts, logger: opts.Logger, state: State{Up: false, Since: time.Now(), Err: nil, Held: false, Faults: 0}}, nil
 }
 
 // dialURL turns the paired origin into the link's WebSocket URL.
@@ -205,7 +206,7 @@ func (c *Client) State() State {
 	defer c.mu.Unlock()
 	state := c.state
 	if state.Up && time.Since(state.Since) >= held {
-		state.Faults = 0
+		state.Held, state.Faults = true, 0
 	}
 	return state
 }
@@ -215,7 +216,7 @@ func (c *Client) note(up bool, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.state.Up && !up && time.Since(c.state.Since) >= held {
-		c.state.Faults = 0
+		c.state.Held, c.state.Faults = true, 0
 	}
 	if c.state.Up != up {
 		c.state.Up, c.state.Since = up, time.Now()
@@ -385,9 +386,6 @@ func (c *Client) dialAndServe(ctx context.Context) error {
 	c.logger.Info("control-plane link up", slog.String("host", welcome.HostID), slog.Uint64("epoch", epoch))
 	c.opts.Handler.Connected(linkCtx, epoch)
 	c.serving.Store(true)
-	c.mu.Lock()
-	c.state.Served = true
-	c.mu.Unlock()
 
 	errc := make(chan error, 3)
 	// A bug in one ends this link, as any error does, and the next dial starts
@@ -446,6 +444,9 @@ func (c *Client) readWelcome(ctx context.Context, conn *websocket.Conn) (Welcome
 func (c *Client) readLoop(ctx context.Context, conn *websocket.Conn) error {
 	for {
 		kind, data, err := conn.Read(ctx)
+		if websocket.CloseStatus(err) == CloseHelloExpected {
+			return fault(fmt.Errorf("the control plane did not take what this runner sent: %w", err))
+		}
 		if err != nil {
 			return fmt.Errorf("read: %w", err)
 		}

@@ -92,7 +92,7 @@ func (d *Daemon) commandsUnderWay() int { return d.commands.underWay() + d.links
 //
 // Up is not enough: a version the control plane does not take, or that fails
 // on its way there, leaves the host offline however long it runs. A link that
-// came up closes the update, and tries that keep failing on the version's own
+// held closes the update, and tries that keep failing on the version's own
 // account undo it. A control plane that cannot be reached says nothing about
 // the version, so the update waits, and so does one the control plane calls
 // too old, which the next check replaces.
@@ -100,7 +100,7 @@ func (d *Daemon) passHealthGate(ctx context.Context, logger *slog.Logger) bool {
 	if !d.Updates.Pending() {
 		return true
 	}
-	reached, failing, away := d.links.reached()
+	reached, failing, away := d.links.reached(!d.linksWanted.none())
 	switch {
 	case reached:
 		if err := d.Updates.MarkHealthy(); errors.Is(err, updapp.ErrApplying) {

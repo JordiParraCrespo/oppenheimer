@@ -148,6 +148,8 @@ func (l *standingLink) State() link.State {
 	return l.state
 }
 
+func (l *standingLink) Progress() (uint64, bool) { return 0, l.State().Up }
+
 func (l *standingLink) becomes(state link.State) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -160,25 +162,31 @@ func TestAnUpdateIsHealthyOnlyOnceTheRunnerConnects(t *testing.T) {
 	const gate = upddomain.HealthGate + time.Second
 	var (
 		pending   = upddomain.State{From: "0.9.0", To: "1.0.0", Phase: upddomain.PhasePending, Attempts: 1}
-		connected = link.State{Up: true, Served: true}
+		connected = link.State{Up: true, Held: true}
 		away      = link.State{Err: errors.New("connection refused")}
 		failing   = link.State{Err: errors.New("bug"), Faults: upddomain.MaxLinkFaults}
 	)
 	for name, tc := range map[string]struct {
 		links []link.State
+		// wanted is how many accounts are paired beyond those with a link.
+		wanted int
 		// later is what the first link becomes after the first look.
 		later    *link.State
 		want     upddomain.Phase
 		attempts int
 	}{
 		"connected":                 {links: []link.State{connected}, want: upddomain.PhaseHealthy, attempts: 1},
-		"connected, now away":       {links: []link.State{{Served: true, Err: away.Err}}, want: upddomain.PhaseHealthy, attempts: 1},
+		"connected, now away":       {links: []link.State{{Held: true, Err: away.Err}}, want: upddomain.PhaseHealthy, attempts: 1},
+		"up a moment, then dropped": {links: []link.State{{Err: errors.New("closed")}}, want: upddomain.PhasePending},
+		"up, not for long yet":      {links: []link.State{{Up: true}}, want: upddomain.PhasePending, attempts: 1},
+		// Its link could not even be set up.
+		"an account and no link":    {wanted: 1, want: upddomain.PhasePending, attempts: 1},
 		"no account to connect for": {want: upddomain.PhaseHealthy, attempts: 1},
 		"the control plane is away": {links: []link.State{away}, want: upddomain.PhasePending},
 		"it connects in the end":    {links: []link.State{away}, later: &connected, want: upddomain.PhaseHealthy},
 		"it fails a few times":      {links: []link.State{{Err: failing.Err, Faults: 1}}, want: upddomain.PhasePending, attempts: 1},
 		"it fails every time":       {links: []link.State{failing}, want: upddomain.PhaseRolled, attempts: 1},
-		"up and failing each time":  {links: []link.State{{Up: true, Served: true, Faults: upddomain.MaxLinkFaults}}, want: upddomain.PhaseRolled, attempts: 1},
+		"up and failing each time":  {links: []link.State{{Up: true, Faults: upddomain.MaxLinkFaults}}, want: upddomain.PhaseRolled, attempts: 1},
 		"one of two connects":       {links: []link.State{failing, connected}, want: upddomain.PhaseHealthy, attempts: 1},
 		// The runner ends itself soon after, and the start that follows is
 		// the attempt that rolls back: these must still be counted.
@@ -195,6 +203,7 @@ func TestAnUpdateIsHealthyOnlyOnceTheRunnerConnects(t *testing.T) {
 					links = append(links, standing(l))
 					app.links.add(string(rune('a'+i)), &linkHandler{client: links[i]})
 				}
+				app.linksWanted.set(len(links) + tc.wanted)
 				ctx, stop := context.WithCancel(t.Context())
 				defer stop()
 				go app.updateLoop(ctx, quietLogger())
@@ -232,7 +241,7 @@ func TestTheHealthGateWaitsForAnUpdateBeingLookedFor(t *testing.T) {
 		app := &Daemon{links: newAccountLinks(nil), Deps: Deps{Version: "1.0.0", Homes: personsHomes{}, Updates: updapp.New(updapp.Options{
 			Releases: slowRelease{}, Binaries: &installing{}, State: state, Version: "1.0.0",
 		})}}
-		app.links.add("a", &linkHandler{client: standing(link.State{Up: true, Served: true})})
+		app.links.add("a", &linkHandler{client: standing(link.State{Up: true, Held: true})})
 		go app.updateLoop(t.Context(), quietLogger())
 		time.Sleep(upddomain.HealthGate - 5*time.Second)
 		_, _ = app.Updates.Apply(t.Context(), updapp.ApplyOptions{Force: true})

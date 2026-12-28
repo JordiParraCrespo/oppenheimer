@@ -37,6 +37,9 @@ type wantedLinks struct {
 	n     atomic.Int64
 }
 
+// none reports whether the registry was read and holds no account.
+func (w *wantedLinks) none() bool { return w.known.Load() && w.n.Load() == 0 }
+
 func (w *wantedLinks) set(n int) {
 	w.n.Store(int64(n))
 	w.known.Store(true)
@@ -48,9 +51,10 @@ type standstill struct {
 	same int
 }
 
-// look reports whether progress has stood still for hungAfter looks.
-func (s *standstill) look(progress uint64) bool {
-	if progress != s.last {
+// look reports whether progress has stood still for hungAfter looks in which
+// it was due to move.
+func (s *standstill) look(due bool, progress uint64) bool {
+	if !due || progress != s.last {
 		s.last, s.same = progress, 0
 		return false
 	}
@@ -61,8 +65,6 @@ func (s *standstill) look(progress uint64) bool {
 // hangWatch is what the watch saw so far.
 type hangWatch struct {
 	start, links, sessions standstill
-	// moves makes a stage that is fine for now count as progress.
-	moves uint64
 }
 
 // sight is one look at the daemon.
@@ -80,21 +82,17 @@ type sight struct {
 
 // look says what is stuck, and nothing while nothing is.
 func (w *hangWatch) look(now sight) string {
-	w.moves++
-	start, links := uint64(0), now.steps
-	if now.started || now.waiting || now.serving {
-		start = w.moves
-	}
-	if now.serving || now.alone || !now.started {
-		// Never the number of steps the client is at, which it could stay at.
-		links = ^w.moves
-	}
+	// Each is looked at every time, so none misses a look because another is
+	// stuck. A start has no progress to show: it is over, or it is not.
+	starting := w.start.look(!now.started && !now.waiting && !now.serving, 0)
+	linking := w.links.look(now.started && !now.serving && !now.alone, now.steps)
+	answering := w.sessions.look(now.started, now.answers)
 	switch {
-	case w.start.look(start):
+	case starting:
 		return "it did not finish starting"
-	case w.links.look(links):
+	case linking:
 		return "no link to the control plane is up and none is being tried"
-	case w.sessions.look(now.answers) && now.started:
+	case answering:
 		return "its sessions do not answer"
 	}
 	return ""
@@ -125,7 +123,7 @@ func (d *Daemon) watchHangs(ctx context.Context) {
 			steps, serving := d.links.progress()
 			if stuck := watch.look(sight{
 				waiting: d.starting.waiting.Load(), started: d.starting.started.Load(),
-				serving: serving, alone: d.linksWanted.known.Load() && d.linksWanted.n.Load() == 0,
+				serving: serving, alone: d.linksWanted.none(),
 				steps: steps, answers: answers.Load(),
 			}); stuck != "" {
 				panic("the runner was stuck and ended itself to be started again: " + stuck)
