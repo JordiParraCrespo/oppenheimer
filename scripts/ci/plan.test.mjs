@@ -328,6 +328,7 @@ test('a change of the console runs those tests of our tools that read the reposi
     '.agents/hooks/arch-check.packages.test.mjs',
     '.agents/hooks/cloud-chat.copies.test.mjs',
     '.agents/hooks/rules-first.tables.test.mjs',
+    'scripts/ci/selection.test.mjs',
     'scripts/practices/ledgers.test.mjs',
     'scripts/practices/questions.test.mjs',
     'scripts/practices/samples.test.mjs',

@@ -1,13 +1,18 @@
 // What a changed file outside every package does to a CI run. The regression
 // each case guards: a budget bump or a check's own edit forcing a full run
-// again, or a CI script edit that stops forcing one.
+// again, or a CI script edit that stops forcing one. One case reads the packages'
+// `turbo.json`, which a branch can change with nothing of the pipeline, so
+// `pnpm check:practices` runs this file on every branch.
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { isIn } from '../../.agents/hooks/verification.mjs';
 import {
   apiSuitesNeeded,
   auditEvalNeeded,
   classify,
   consoleFilesToFollow,
+  OWNED_PATHS,
   readsFromDisk,
   rootManifestChange,
 } from './selection.mjs';
@@ -128,6 +133,64 @@ test('a file that tests outside its package read selects the packages of those t
     lintOnly: [both],
     owners: ['@oppenheimer/api'],
   });
+});
+
+/**
+ * A file, the folder of a package that reads it from outside, and the task of that package
+ * that does: null where the plan starts the step itself, so no result is saved.
+ */
+const READ_OUTSIDE = [
+  ['tsconfig.base.json', 'apps/web', 'typecheck'],
+  ['scripts/check-bundle-size.mjs', 'apps/web', null],
+  ['.env.example', 'apps/api', 'test:integration'],
+  ['scripts/check-api-client.mjs', 'packages/frontend/api-client', null],
+  ['apps/docs/docs/errors.md', 'apps/api', 'test'],
+  ['apps/docs/docs/errors.md', 'apps/runner', 'test'],
+  ['apps/web/nginx.conf', 'apps/api', 'test'],
+  ['deploy/dev/monitoring/prometheus/api.rules.yaml', 'apps/api', 'test'],
+  [TYPED_PROMPTS, 'apps/api', 'test'],
+  ['apps/mobile/global.css', 'packages/frontend/mobile', 'test'],
+  ['apps/web-showcase/src/lib/toc.ts', 'packages/frontend/design-system/web', 'test'],
+  ['packages/shared/package.json', 'packages/tsconfig', 'test'],
+  ['scripts/check-api-structure.test.mjs', 'apps/api', 'test'],
+  ['packages/shared/src/sessions/question-keys.ts', 'e2e', 'typecheck'],
+  ['apps/web/src/features/sessions/lib/terminal-runtime.ts', 'e2e', 'typecheck'],
+  ['packages/frontend/api-client/src/index.ts', 'e2e', 'typecheck'],
+  ['packages/frontend/consumer/src/index.ts', 'e2e', 'typecheck'],
+  ['packages/frontend/core/src/kernel.ts', 'e2e', 'typecheck'],
+  ['scripts/chromium.d.mts', 'e2e', 'typecheck'],
+];
+const ROOT = new URL('../../', import.meta.url);
+const readJson = (path) => JSON.parse(readFileSync(new URL(path, ROOT), 'utf8'));
+/** The settings of a package's task: the root's, and over them the package's own. */
+const settingsOf = (folder, task) => {
+  const own = `${folder}/turbo.json`;
+  const files = ['turbo.json', ...(existsSync(new URL(own, ROOT)) ? [own] : [])];
+  return Object.assign({}, ...files.map((file) => readJson(file).tasks[task]));
+};
+const OWN_FILES = '$TURBO_DEFAULT$';
+const FROM_ROOT = '$TURBO_ROOT$/';
+
+// Regression: the type check of `e2e` came back from the cache after an edit of a file that it reads.
+test('a task whose result Turborepo saves has in its inputs what it reads outside its package', () => {
+  for (const [pattern, ...readers] of OWNED_PATHS) {
+    const rows = READ_OUTSIDE.filter(([file]) => pattern.test(file));
+    const packages = rows.map(([, folder]) => readJson(`${folder}/package.json`).name);
+    const missing = `READ_OUTSIDE needs a row for each reader of ${pattern}`;
+    assert.deepEqual(packages.sort(), readers.sort(), missing);
+  }
+  const { globalDependencies } = readJson('turbo.json');
+  for (const [file, folder, task] of READ_OUTSIDE) {
+    if (task === null) continue;
+    const { cache = true, inputs = [OWN_FILES] } = settingsOf(folder, task);
+    if (!cache) continue;
+    const outside = inputs.filter((input) => input.startsWith(FROM_ROOT));
+    const named = [...globalDependencies, ...outside.map((each) => each.slice(FROM_ROOT.length))];
+    const those = `the inputs of ${folder}#${task}`;
+    assert.ok(isIn(named, file), `${those} do not name ${file}`);
+    // The inputs that a task names replace the package's own files.
+    assert.ok(inputs.includes(OWN_FILES), `${those} leave out its own files`);
+  }
 });
 
 test('a check the test job runs is not taken for a lint-only one', () => {

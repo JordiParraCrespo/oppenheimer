@@ -80,13 +80,15 @@ export const LINT_ONLY_PATHS = [
 /**
  * What a package's steps run or read outside that package, and each package that
  * does. Without a row the branch that breaks such a step is green, and `main` is not.
- * One has none: the type check of `e2e` reads the console's `terminal-runtime.ts`,
- * and a row would start the API's whole e2e suite for it.
+ * Where Turborepo saves the result of the task that reads the file, the task's `inputs`
+ * (`turbo.json` of the package) name it too, or even a full run replays the old result.
+ * One has no row: the type check of `e2e` reads the console's `terminal-runtime.ts`
+ * and what that imports, and a row would start the API's whole e2e suite for it.
  */
 export const OWNED_PATHS = [
   // `First-load budgets` and `One copy of each React singleton`, two steps of the web app's.
   [/^scripts\/check-(bundle-size|singletons)(\.test)?\.mjs$/, '@oppenheimer/web'],
-  // Read by the API's own tests and by the stack its suites run against.
+  // Where there is no `.env`, the stack that the API's suites run against takes its values from this.
   [/^\.env\.example$/, '@oppenheimer/api'],
   // `API document and client are current`. The client's, not the API's: the
   // plan runs it for the API only when `apiSuites` holds, which this file never sets.
