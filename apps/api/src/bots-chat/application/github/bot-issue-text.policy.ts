@@ -1,3 +1,4 @@
+import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
 import { type BotToolCallContext, describeToolFailure } from '../tools/bot-tool.factory';
@@ -76,7 +77,7 @@ export function describeIssue(
 }
 
 export function describeIssueComments(
-  comments: PromiseSettledResult<IssueCommentView[]>,
+  comments: PromiseSettledResult<GithubListRead<IssueCommentView>>,
   context: BotToolCallContext,
 ): string[] {
   if (comments.status === 'rejected') {
@@ -86,18 +87,20 @@ export function describeIssueComments(
       }),
     ];
   }
-  if (comments.value.length === 0) return ['Comments: none yet.'];
-  const latest = comments.value.slice(-ISSUE_COMMENTS_SHOWN);
+  const { items, stoppedShort } = comments.value;
+  if (items.length === 0) return ['Comments: none yet.'];
+  const latest = items.slice(-ISSUE_COMMENTS_SHOWN);
   const entries = latest.map(
     (comment) =>
       `[${formatToolTime(comment.createdAt, context.timeZone)}] ${comment.login}: ${cut(comment.body, COMMENT_MAX)}`,
   );
-  const more =
-    comments.value.length > latest.length
+  const more = stoppedShort
+    ? [promptText('github/tools.issue-comments-cut-short', { read: String(items.length) })]
+    : items.length > latest.length
       ? [
           promptText('github/tools.issue-comments-latest-shown', {
             latestCount: String(latest.length),
-            valueCount: String(comments.value.length),
+            valueCount: String(items.length),
           }),
         ]
       : [];

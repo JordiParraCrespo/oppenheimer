@@ -1,3 +1,4 @@
+import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
 import { type BotToolCallContext, describeToolFailure } from '../tools/bot-tool.factory';
@@ -47,8 +48,8 @@ export function authorTag(author: string, insider: boolean | null | undefined): 
 }
 
 export function describeConversation(
-  activity: PromiseSettledResult<PullRequestActivityView[]>,
-  comments: PromiseSettledResult<PullRequestCommentView[]>,
+  activity: PromiseSettledResult<GithubListRead<PullRequestActivityView>>,
+  comments: PromiseSettledResult<GithubListRead<PullRequestCommentView>>,
   context: BotToolCallContext,
 ): string[] {
   const entries: string[] = [];
@@ -60,12 +61,15 @@ export function describeConversation(
       }),
     );
   } else {
-    const latest = activity.value.slice(-ACTIVITY_SHOWN);
-    if (activity.value.length > latest.length) {
+    const { items, stoppedShort } = activity.value;
+    const latest = items.slice(-ACTIVITY_SHOWN);
+    if (stoppedShort) {
+      notes.push(promptText('github/tools.conversation-cut-short', { read: String(items.length) }));
+    } else if (items.length > latest.length) {
       notes.push(
         promptText('github/tools.conversation-latest-shown', {
           latestCount: String(latest.length),
-          valueCount: String(activity.value.length),
+          valueCount: String(items.length),
         }),
       );
     }
@@ -78,12 +82,17 @@ export function describeConversation(
       }),
     );
   } else {
-    const latest = comments.value.slice(-LINE_COMMENTS_SHOWN);
-    if (comments.value.length > latest.length) {
+    const { items, stoppedShort } = comments.value;
+    const latest = items.slice(-LINE_COMMENTS_SHOWN);
+    if (stoppedShort) {
+      notes.push(
+        promptText('github/tools.line-comments-cut-short', { read: String(items.length) }),
+      );
+    } else if (items.length > latest.length) {
       notes.push(
         promptText('github/tools.line-comments-latest-shown', {
           latestCount: String(latest.length),
-          valueCount: String(comments.value.length),
+          valueCount: String(items.length),
         }),
       );
     }
@@ -100,7 +109,7 @@ export function describeConversation(
           untrusted: untrusted(entries.join('\n')),
         }),
       ]
-    : activity.status === 'fulfilled' && comments.status === 'fulfilled'
+    : notes.length === 0
       ? [promptText('github/tools.conversation-empty')]
       : [];
   return [...block, ...notes];
