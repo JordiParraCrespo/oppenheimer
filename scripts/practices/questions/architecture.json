@@ -82,7 +82,7 @@
     "rule": "AGENTS.md#Before you call it done",
     "paths": [
       "apps/runner/internal/*/{app,adapters}/**/!(*_test|*.gen).go",
-      "apps/runner/internal/{cli,link,direct}/!(*_test|*.gen).go"
+      "apps/runner/internal/{cli,command,link,direct}/!(*_test|*.gen).go"
     ],
     "adds": [
       " [!=]= (?!nil\\b|\"\")[\\w\"]|\\bcase \\w+\\.[A-Z]\\w+",
@@ -468,9 +468,11 @@
   {
     "id": "link-message-is-handled-in-its-context",
     "rule": ".agents/rules/go.md#Layout and boundaries",
-    "paths": ["apps/runner/{internal/cli,internal/server,cmd/runner}/!(*_test).go"],
+    "paths": [
+      "apps/runner/{internal/cli,internal/command,internal/server,cmd/runner}/!(*_test).go"
+    ],
     "adds": "\\bfunc |\\bcase ",
-    "ask": "Is what a new link message or subcommand does in its context (`<ctx>/app`, and `<ctx>/adapters/linkhandler` for a message), with `internal/cli` only building it, registering it and calling it?"
+    "ask": "Is what a new link message or subcommand does in its context (`<ctx>/app`, and `<ctx>/adapters/linkhandler` for a message), with `internal/command` reading its flags and `internal/cli` only building it, registering it and calling it?"
   },
   {
     "id": "shared-go-knows-no-product",
