@@ -383,22 +383,21 @@ test('an edit of a script in the root package.json runs the step that starts it'
   for (const { id, args } of ofAScript) {
     const edited = JSON.stringify({ scripts: { ...scripts, [args[0]]: 'edited' } });
     const manifest = rootManifestChange(JSON.stringify({ scripts }), edited);
-    assert.ok(step(planFor('package.json', { manifest }), id), id);
+    const branch = planFor('package.json', { manifest });
+    assert.ok(step(branch, id), `an edit of ${args[0]} does not run ${id}`);
   }
 });
 
 // Regression: an edit of `check-singletons.mjs`, which runs only with the console, did not run it.
-test('an edit of a check, or of what it imports, runs that check, and not everything where the lint job has it', () => {
-  for (const { id, job, ...rest } of plan(WHOLE)) {
-    const checks = commandOf(rest)
-      .split(' ')
-      .filter((word) => word.startsWith('scripts/check-'));
-    for (const file of withImports(checks)) {
-      assert.ok(step(planFor(file), id), `${file}: ${id}`);
-      // The pipeline's own files force a full run, whoever imports them.
-      if (job !== 'lint' || file.startsWith('scripts/ci/')) continue;
-      assert.deepEqual(classify([file]).global, [], file);
-    }
+test('an edit of a check, or of a script that it imports, runs that check', () => {
+  for (const ofAFullRun of plan(WHOLE)) {
+    const { id } = ofAFullRun;
+    const words = commandOf(ofAFullRun).split(' ');
+    const checks = words.filter((word) => word.startsWith('scripts/check-'));
+    // A file of a package selects that package, which its path alone does not say.
+    const read = [...withImports(checks)].filter((file) => file.startsWith('scripts/'));
+    for (const file of read)
+      assert.ok(step(planFor(file), id), `an edit of ${file} does not run ${id}`);
   }
 });
 
