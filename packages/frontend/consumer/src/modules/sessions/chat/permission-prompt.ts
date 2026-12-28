@@ -22,6 +22,8 @@ export interface ChatPermissionPrompt extends KeyedPermission {
   head: string | null;
   /** The lines between that and the question: the command, the file, the URL. */
   detail: string[];
+  /** The dialog is taller than the screen, so its first lines are not in `detail`. */
+  cut?: boolean;
   options: PermissionOption[];
   /** A choice in the dialog before opened it, so it asks about that choice and not about the call. */
   step?: boolean;
@@ -29,7 +31,7 @@ export interface ChatPermissionPrompt extends KeyedPermission {
 
 /** How much of the bottom of the screen a dialog is looked for in. */
 const DIALOG_ROWS = 40;
-/** How many lines over its question are kept as what it asks about. */
+/** How many lines under its question may be what it asks about. */
 const DETAIL_ROWS = 12;
 /** How many rows its question may take, wrapped on a narrow screen. */
 const TITLE_ROWS = 3;
@@ -160,13 +162,15 @@ export function readPermissionPrompt(
 
   const said: string[] = [];
   let over: string | null = null;
+  let cut = spec.detailAt === 'above';
   if (spec.detailAt === 'below') {
     for (const raw of rows.slice(titleEnd + 1, first)) said.push(clean(raw));
   } else {
-    for (let at = titleAt - 1; at >= 0 && said.length < DETAIL_ROWS + 1; at--) {
+    for (let at = titleAt - 1; at >= 0; at--) {
       const raw = rows[at] ?? '';
       if (RULE.test(raw)) {
         over = clean(rows[at - 1] ?? '') || null;
+        cut = false;
         break;
       }
       if (!DOTTED.test(raw)) said.unshift(clean(raw));
@@ -182,7 +186,7 @@ export function readPermissionPrompt(
     0,
     found.findIndex((row) => row.cursor),
   );
-  const headed = spec.detailAt === 'above' && !spec.headOverRule;
+  const headed = spec.detailAt === 'above' && !spec.headOverRule && !cut;
   const overRule = spec.headOverRule ? over : null;
   const head = headed ? (lines[0] ?? null) : overRule;
   const detail = headed ? lines.slice(1) : lines;
@@ -194,6 +198,7 @@ export function readPermissionPrompt(
     title,
     head,
     detail,
+    cut,
     options,
     cursor,
     amendKey,
@@ -233,55 +238,68 @@ function openCalls(steps: ChatTurn['steps']): ChatToolCall[] {
   });
 }
 
-/** Words without the spaces a dialog wraps and indents them with, nor the prompt it draws a command after. */
-const bare = (text: string) => text.replace(/^\s*\$\s/u, '').replace(/\s+/gu, '');
+/** Words without the spaces a dialog wraps and indents them with. */
+const bare = (text: string) => text.replace(/\s+/gu, '');
 
-/** Whether some of the dialog's lines, one after another, are the command and nothing else. */
-function saysCommand(lines: readonly string[], command: string): boolean {
-  return lines.some((_, from) => {
-    let said = '';
-    for (const line of lines.slice(from)) {
-      said += line;
-      if (said === command) return true;
-      if (!command.startsWith(said)) return false;
-    }
-    return false;
-  });
+/** What a command's dialog calls it, in its head, its question or its first line. */
+const COMMAND = /\bcommand\b/iu;
+/** The prompt Codex and OpenCode draw a command after; what is over it says why it runs. */
+const PROMPT = /^\$\s/u;
+
+const asksCommand = ({ title, head, detail }: ChatPermissionPrompt) =>
+  [title, head ?? '', detail[0]?.startsWith('#') ? detail[0] : ''].some((said) =>
+    COMMAND.test(said),
+  ) || detail.some((line) => PROMPT.test(line));
+
+/** The command a dialog asks about, spaces aside: all it says but why it runs. */
+function commandOf({ detail }: ChatPermissionPrompt, description: string | null): string {
+  const from = detail.findIndex((line) => PROMPT.test(line));
+  if (from >= 0) return bare(detail.slice(from).join(' ').replace(PROMPT, ''));
+  const said = bare(detail.join(' '));
+  const why = bare(description ?? '');
+  return why !== '' && said.startsWith(why) ? said.slice(why.length) : said;
 }
 
-/** Whether a dialog that names something says it of this call. */
+/** Whether the dialog says it is about this file, by its path or its name, before what it would put there. */
+function namesFile({ title, head, detail }: ChatPermissionPrompt, path: string): boolean {
+  const said = [title, head ?? '', detail[0] ?? ''];
+  if (said.some((line) => bare(line).includes(bare(path)))) return true;
+  const name = path.split('/').at(-1) ?? '';
+  return said.some((line) =>
+    line.split(/[\s/"'`()]+/u).some((word) => word === name || word === `${name}?`),
+  );
+}
+
+/** Whether the dialog's words are this call's, and all of it: a part of a command is another command. */
 function asksAbout(prompt: ChatPermissionPrompt, call: ChatToolCall): boolean {
-  const target = bare(call.target ?? '');
-  if (target === '') return false;
-  if (call.kind === 'command') return saysCommand(prompt.detail.map(bare), target);
-  const said = bare([prompt.title, prompt.head ?? '', ...prompt.detail].join(' '));
-  if (said.includes(target)) return true;
-  // A dialog may name a file from its own folder.
-  const name = target.split('/').at(-1) ?? '';
-  return (call.kind === 'edit' || call.kind === 'write') && name !== '' && said.includes(name);
+  const { kind, target } = call;
+  if (!target) return false;
+  if (kind === 'command') return commandOf(prompt, call.description) === bare(target);
+  if (kind === 'edit' || kind === 'write') return namesFile(prompt, target);
+  return bare([prompt.title, prompt.head ?? '', ...prompt.detail].join(' ')).includes(bare(target));
 }
 
 /**
  * Which open call the dialog asks about, by its own words: an agent that
- * makes several calls at once asks about them one after another, the first
- * first, with every one of them open. Two it could be are none, unless they
+ * makes several calls at once asks about them one after another, in any
+ * order, with every one of them open. Two it could be are none, unless they
  * are the same command. A lone call is it too where the dialog says nothing of
- * its own, or only part of the command, cut to fit the screen.
+ * its own, or shows only part of the command.
  */
-function askedCall(prompt: ChatPermissionPrompt, calls: ChatToolCall[]): ChatToolCall | null {
+function askedCall(prompt: ChatPermissionPrompt, open: ChatToolCall[]): ChatToolCall | null {
+  const command = asksCommand(prompt);
+  const calls = open.filter((call) => (call.kind === 'command') === command);
+  const [only] = calls;
+  if (prompt.cut || prompt.detail.length === 0) {
+    if (!only || open.length > 1) return null;
+    const target = bare(only.target ?? '');
+    return prompt.detail.every((line) => target.includes(bare(line))) ? only : null;
+  }
   const named = calls.filter((call) => asksAbout(prompt, call));
   const [first] = named;
-  if (first) {
-    const same = named.every((call) => call.kind === 'command' && call.target === first.target);
-    return named.length === 1 || same ? first : null;
-  }
-  const [only] = calls;
-  if (!only || calls.length > 1) return null;
-  if (prompt.detail.length === 0) return only;
-  const target = bare(only.target ?? '');
-  const lines = prompt.detail.filter((line) => line !== only.description).map(bare);
-  const part = lines.length > 0 && lines.every((line) => target.includes(line));
-  return only.kind === 'command' && part ? only : null;
+  if (!first) return null;
+  const same = named.every((call) => call.kind === 'command' && call.target === first.target);
+  return named.length === 1 || same ? first : null;
 }
 
 /**

@@ -107,9 +107,9 @@ function readNoteStep(
 ): ChatPermissionPrompt | null {
   const step = spec.noteStep;
   if (!step) return null;
-  const at = titleOver(rows, rows.length, [step.title]);
   const hintAt = lowest(rows, (row) => step.hint.test(row.text));
-  if (at < 0 || hintAt < at || !endsWith(rows.slice(hintAt), step.hint)) return null;
+  const at = titleOver(rows, hintAt, [step.title]);
+  if (at < 0 || !endsWith(rows.slice(hintAt), step.hint)) return null;
   const title = words(rows[at]?.text ?? '');
   return {
     id: title,

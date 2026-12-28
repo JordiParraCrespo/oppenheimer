@@ -19,7 +19,8 @@ export function ChatPermissionDetail({ pending }: { pending: ChatPendingPermissi
   const { call, prompt } = pending;
 
   if (!call) {
-    const said = prompt.detail.join('\n');
+    // Its first lines are off the terminal's screen, so the card says some are missing.
+    const said = [...(prompt.cut ? ['…'] : []), ...prompt.detail].join('\n');
     return said ? <ApprovalCommand>{said}</ApprovalCommand> : null;
   }
 

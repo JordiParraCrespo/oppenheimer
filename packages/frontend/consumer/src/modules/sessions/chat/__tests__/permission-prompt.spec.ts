@@ -226,6 +226,7 @@ const OPENCODE_REJECT = [
   '  ┃',
   `  ┃${' '.repeat(87)}enter confirm  esc cancel`,
   '  ┃',
+  '',
 ];
 
 /** The colour behind each character, the option at `label` on the one the cursor has. */
@@ -606,6 +607,56 @@ describe('pendingPermission', () => {
     expect(pending?.prompt.detail).toEqual(['rm -rf ~/work']);
     const both = [run('t1', 'rm -rf ~/work'), run('t2', 'ls')];
     expect(askedOf(both, agyAsks('git push'))?.call).toBeNull();
+  });
+
+  // What breaks this: a long script allowed as the last line of it, or as the
+  // file written beside it, which are calls of their own.
+  it('is never the call that is only part of a long command', () => {
+    const lines = ['rm -rf ~/work', ...Array.from({ length: 15 }, (_, n) => `echo step ${n}`)];
+    const long = run('t1', [...lines, 'cat src/app.ts', 'git status'].join('\n'));
+    const dialog = agyAsks(...lines, 'cat src/app.ts', 'git status');
+    const write = {
+      type: 'tool_use',
+      id: 't2',
+      name: 'Write',
+      input: { file_path: '/w/src/app.ts', content: 'x' },
+    };
+    expect(askedOf([long, run('t2', 'git status')], dialog)?.call?.id).toBe('t1');
+    expect(askedOf([write, long], dialog)?.call?.id).toBe('t1');
+    expect(askedOf([run('t2', 'git status')], dialog)?.call).toBeNull();
+    expect(askedOf([write], dialog)?.call).toBeNull();
+    expect(askedOf([write], dialog)?.prompt.detail[0]).toBe('rm -rf ~/work');
+  });
+
+  // What breaks this: a dialog taller than the screen, its first lines gone,
+  // taken for the whole of what it asks.
+  it('says a dialog is cut where its top is off the screen, and names no call of several', () => {
+    const cut = readPermissionPrompt(antigravity, [
+      '   echo two',
+      '   ls',
+      '',
+      'Run this command?',
+      '> 1. Yes, run command',
+      '  2. No, cancel',
+    ]);
+    expect(cut).toMatchObject({ cut: true, detail: ['echo two', 'ls'] });
+    const long = run('t1', 'rm -rf ~/work\necho two\nls');
+    expect(askedOf([long, run('t2', 'ls')], cut)?.call).toBeNull();
+    expect(askedOf([long], cut)?.call?.id).toBe('t1');
+  });
+
+  // What breaks this: two files written at once, and the card shows the other.
+  it('is the file the dialog names, by its whole name', () => {
+    const write = (id: string, file_path: string) => ({
+      type: 'tool_use',
+      id,
+      name: 'Write',
+      input: { file_path, content: 'first' },
+    });
+    const prompt = readPermissionPrompt(claude, WRITE);
+    const both = [write('t1', '/w/notes.md'), write('t2', '/w/old-notes.md')];
+    expect(askedOf(both, prompt)?.call?.id).toBe('t1');
+    expect(askedOf([write('t2', '/w/es.md')], prompt)?.call).toBeNull();
   });
 
   // What breaks this: the answer to a question asked with a command typed
