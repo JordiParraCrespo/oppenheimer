@@ -72,19 +72,22 @@ This is the part that is local to writing code, rather than to laying it out:
 - Handlers (`commands/`, `queries/`, `application/`), guards, decorators and
   interceptors inject the **port** via its DI token — never a `*.repository.ts`,
   `*.adapter.ts` or `*.gateway.ts`.
-- `application/` names no response DTO, guard, decorator or interceptor. Like
-  `database/` and `infrastructure/`, it imports no handler, and names no
-  controller or request DTO, not even with `import type`.
+- A command, a query and their handlers name no controller, request DTO, guard,
+  decorator or interceptor, not even with `import type`. Neither does
+  `application/`, which names no response DTO and imports no handler either.
+  `database/` and `infrastructure/` import no handler, controller or request DTO.
 - In a module, only `database/`, `infrastructure/`, `probes/` and its wiring
-  name TypeORM; only `infrastructure/` (and the auth module's own guards) name
-  Better Auth.
+  name TypeORM or run a statement: a use case hands the `manager` of its
+  transaction on to its ports. Only `infrastructure/` (and the auth module's own
+  guards) name Better Auth.
 - A controller dispatches on the bus and maps; it calls no handler, injects no
   port and never touches `database/` at runtime. It is capped at 110 lines, a
   handler at 120.
 - Slices do not import each other's internals. Reusing another slice's
   `*.command.ts` / `*.query.ts` to dispatch is fine.
 - A module publishes its `domain/`, `dtos/`, ports, DI tokens, bus messages,
-  inbound adapters, resources and ORM entities. Everything else is its own.
+  inbound adapters, resources and ORM entities. Everything else is its own, and
+  no module imports a file at the root of `src/`.
 
 ### Reads
 

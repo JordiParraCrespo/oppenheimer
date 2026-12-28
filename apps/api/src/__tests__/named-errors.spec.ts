@@ -36,11 +36,8 @@ const ADOPTED: Readonly<Record<string, string>> = { 'bots-chat': 'bots' };
 const NAMED_IN =
   /(-errors\.factory|admin-error\.util|organization-error\.util|profile-error\.mapper)\.ts$/;
 
-/** An entry the raising code is handed and cannot name: GitHub's own refusal, and a default. */
-const PLAIN_BY_DESIGN = [
-  'auth/infrastructure/better-auth.util.ts definition',
-  'pull-requests/application/app-address.policy.ts app.error',
-];
+/** An entry the raising code is handed and cannot name: GitHub's own refusal. */
+const PLAIN_BY_DESIGN = ['pull-requests/application/app-address.policy.ts app.error'];
 
 type Catalog = Readonly<Record<string, ErrorDefinition>>;
 
@@ -170,7 +167,8 @@ function plainlyRaised(node: ts.Node): string | null {
   return position === undefined ? null : entryIn(node.arguments?.[position]);
 }
 
+/** An entry by its catalog, also one of two that a condition chooses, or by the bare key taken out of it. */
 function entryIn(node: ts.Expression | undefined): string | null {
-  const text = node?.getText() ?? '';
-  return /^\w+Errors\.\w+$/.test(text) ? text : null;
+  const [entry = null] = /\b\w+Errors\.\w+|^[A-Z][A-Z\d_]+$/.exec(node?.getText() ?? '') ?? [];
+  return entry;
 }

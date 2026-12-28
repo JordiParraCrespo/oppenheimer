@@ -40,8 +40,10 @@ what is described here. When they disagree, fix the code or update both together
   TypeORM half, so a domain imports the `/domain` entrypoint, and a cursor
   policy `/paging`; a type-only import of the root is allowed.)
 - **Application** (handlers) depends on the domain and on **repository ports**,
-  never on the concrete repository. What handlers share in `application/` names
-  no response DTO, guard, decorator or interceptor.
+  never on the concrete repository, and runs no statement of its own: it hands the
+  `manager` of a transaction on to its ports. A command, a query or a handler names no
+  controller, request DTO, guard, decorator or interceptor. Neither does what
+  handlers share in `application/`, which names no response DTO either.
 - **Infrastructure** (`database/`) implements the ports and maps domain ↔ ORM.
   Like `application/`, it imports no handler, and names no controller or
   request DTO, not even with `import type`.

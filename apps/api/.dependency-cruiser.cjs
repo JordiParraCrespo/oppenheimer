@@ -184,12 +184,30 @@ module.exports = {
       },
     },
     {
+      name: 'ports-hand-out-no-error-class',
+      comment:
+        'A port is what another module may import. A class of an errors factory handed on through one lets that module raise or match an error of a catalog that is not its own: it tells it by its `code`, or raises the entry itself.',
+      severity: 'error',
+      from: { path: '\\.port\\.ts$' },
+      to: { path: '-errors\\.factory\\.ts$' },
+    },
+    {
+      name: 'use-cases-know-no-route',
+      comment:
+        'A command, a query and their handler are asked by a job, a listener and a bot’s tool as well as by a route, so they name no request DTO, controller, guard, decorator or interceptor, not even with `import type`. A message declares what it carries, with a type of domain/ or of @oppenheimer/shared.',
+      severity: 'error',
+      from: { path: '\\.(command|query)(-handler)?\\.ts$' },
+      to: {
+        path: '\\.(request\\.dto|controller)\\.ts$|^src/[^/]+/(guards|decorators|interceptors)/',
+      },
+    },
+    {
       name: 'handlers-depend-on-port-not-adapter',
       comment:
-        'Application and interface layers depend on the port, never on the concrete adapter (*.repository.ts, *.adapter.ts, *.gateway.ts). The adapter is chosen once, in the module.',
+        'Application and interface layers depend on the port, never on the concrete adapter (*.repository.ts, *.adapter.ts, *.gateway.ts). The adapter is chosen once, in the module. A port, or a file of tokens, that names one would hand it on.',
       severity: 'error',
       from: {
-        path: '^src/[^/]+/(commands|queries|application)/',
+        path: ['^src/[^/]+/(commands|queries|application)/', '\\.(di-tokens|port)\\.ts$'],
         pathNot: TESTS,
       },
       to: { path: ADAPTERS },
@@ -326,6 +344,8 @@ module.exports = {
           // own: authenticating a request is the integration this module
           // exists for. No other module's guards are admitted here.
           '^src/auth/guards/',
+          // Accepted: these three read what Better Auth answers or throws, with the toolkit's readers.
+          '^src/(admin/admin-user|organizations/organization|profile/profile-error)\\.mapper\\.ts$',
           ...TESTS,
           // The seed is a composition root of its own: a standalone script
           // that signs its accounts up through Better Auth, as the app does.
@@ -339,7 +359,7 @@ module.exports = {
           // The configured instance is the same dependency wearing a local
           // path. Without this the rule is vacuously true: nothing imports the
           // library directly, everything imports `auth` from here.
-          '^src/auth/infrastructure/better-auth\\.config\\.ts$',
+          '^src/auth/infrastructure/better-auth\\.(config|util)\\.ts$',
         ],
       },
     },
@@ -389,6 +409,14 @@ module.exports = {
         pathNot: ['^src/[^/]+/[^/]+\\.module\\.ts$', ...TESTS],
       },
       to: { path: '^src/(?!$1/)[^/]+/[^/]+\\.module\\.ts$' },
+    },
+    {
+      name: 'no-module-imports-the-root',
+      comment:
+        'What is at the root of src/ starts the app: main.ts, app.module.ts and the API document. A module that imports from there reaches, through it, what another module keeps to itself.',
+      severity: 'error',
+      from: { path: '^src/[^/]+/', pathNot: TESTS },
+      to: { path: '^src/[^/]+\\.ts$' },
     },
     {
       name: 'config-imports-no-module',

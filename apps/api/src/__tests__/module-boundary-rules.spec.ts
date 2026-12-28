@@ -218,6 +218,44 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     },
   },
   {
+    rule: 'ports-hand-out-no-error-class',
+    refused: {
+      'src/hosts/application/host-access.port.ts': 'src/hosts/application/host-errors.factory.ts',
+      'src/hosts/database/host.repository.port.ts': {
+        type: 'src/hosts/application/host-errors.factory.ts',
+      },
+    },
+    allowed: {
+      'src/hosts/application/host-lookup.resolver.ts':
+        'src/hosts/application/host-errors.factory.ts',
+      'src/hosts/application/host-usage.port.ts': 'src/hosts/domain/host.errors.ts',
+    },
+  },
+  {
+    rule: 'use-cases-know-no-route',
+    refused: {
+      'src/mail/commands/send-mail/send-mail.command.ts': {
+        type: 'src/mail/commands/send-mail/send-mail.request.dto.ts',
+      },
+      'src/mail/queries/find-mail/find-mail.query-handler.ts': [
+        'src/mail/queries/find-mail/find-mail.http.controller.ts',
+        'src/auth/guards/api-auth.guard.ts',
+        'src/auth/decorators/require-scopes.decorator.ts',
+        'src/authz/interceptors/access-scope.interceptor.ts',
+      ],
+    },
+    allowed: {
+      'src/mail/commands/send-mail/send-mail.http.controller.ts': [
+        'src/mail/commands/send-mail/send-mail.request.dto.ts',
+        'src/auth/guards/api-auth.guard.ts',
+      ],
+      'src/mail/commands/send-mail/send-mail.command-handler.ts': [
+        'src/mail/commands/send-mail/send-mail.command.ts',
+        'src/mail/dtos/mail.response.dto.ts',
+      ],
+    },
+  },
+  {
     rule: 'handlers-depend-on-port-not-adapter',
     refused: {
       'src/mail/commands/send-mail/send-mail.command-handler.ts':
@@ -225,6 +263,11 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/mail/queries/find-mail/find-mail.query-handler.ts':
         'src/mail/infrastructure/gmail.gateway.ts',
       'src/mail/application/mail.resolver.ts': {
+        type: 'src/mail/infrastructure/mail-cache.adapter.ts',
+      },
+      // Each hands on what it names, to a handler that then imports no adapter.
+      'src/mail/mail.di-tokens.ts': { type: 'src/mail/database/mail.repository.ts' },
+      'src/mail/infrastructure/mail-cache.port.ts': {
         type: 'src/mail/infrastructure/mail-cache.adapter.ts',
       },
     },
@@ -409,8 +452,10 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         '@oppenheimer/auth',
       ],
       'src/users/users.module.ts': 'src/auth/infrastructure/better-auth.config.ts',
+      'src/users/application/user.resolver.ts': 'src/auth/infrastructure/better-auth.util.ts',
     },
     allowed: {
+      'src/admin/admin-user.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
       'src/users/infrastructure/account-sessions.gateway.ts': [
         'better-auth',
         '@oppenheimer/auth',
@@ -490,6 +535,17 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/app.module.ts': 'src/mail/mail.module.ts',
       'src/slack/application/token.resolver.ts': 'src/mail/mail.di-tokens.ts',
       ...inTestsOf('slack', 'src/mail/mail.module.ts'),
+    },
+  },
+  {
+    rule: 'no-module-imports-the-root',
+    refused: {
+      'src/mail/queries/find-mail/find-mail.query-handler.ts': 'src/shared-parts.ts',
+      'src/config/mail.config.ts': { type: 'src/app.module.ts' },
+    },
+    allowed: {
+      'src/main.ts': 'src/app.module.ts',
+      ...inTestsOf('mail', 'src/app.module.ts'),
     },
   },
   {
@@ -651,6 +707,8 @@ describe.each(CASES)('$rule', ({ rule: name, refused, allowed }) => {
       return way.slice(1).map((step, index) => edge(way[index], step));
     });
     expect([...new Set(steps)].sort()).toEqual(edgesOf(refused));
+    // A case that refuses nothing says nothing of a rule that matches nothing.
+    expect(edgesOf(refused)).not.toEqual([]);
   });
 });
 
