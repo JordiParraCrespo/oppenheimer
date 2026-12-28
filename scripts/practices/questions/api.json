@@ -79,8 +79,8 @@
     "adds": [
       "INSERT INTO|CREATE (UNIQUE|TABLE)|\\bUNIQUE\\b|insertWithin",
       "\\.(insert\\w*|save)\\(|\\.count(?!By\\()\\w*\\(|\\.exists\\w*\\(",
-      "\\bfind\\w*(By(Email|Title|Handle)|Named|Existing|\\w(Name|Slug))\\(",
-      "\\b(is\\w*Taken|has\\w*Name|\\w+Exists|getCount)\\(",
+      "\\bfind\\w*(By(Email|Title|Handle)|Named|Existing|Duplicate|\\w(Name|Slug))\\(",
+      "\\b(is\\w*Taken|is\\w+InUse|has\\w*Name|\\w+Exists|getCount)\\(|\\.\\w+Taken\\(",
       "\\w_(MAX|LIMIT|CAP|PER)(_|\\b)|\\b(MAX|LIMIT)_\\w",
       "[<>=] (\\w+\\.)*max([A-Z]\\w*)?\\b(?!\\()|\\bmax([A-Z]\\w*)? [-<>=]",
       "(>=|<=|<|===) (\\w+\\.)*(cap|limit|\\w+(Cap|Limit))\\b(?!\\()|\\b(cap|limit) (-|<=?|>=) "
@@ -153,7 +153,8 @@
     "adds": [
       "ON CONFLICT|RETURNING|= ANY\\(|IN \\(:\\.\\.\\.|\\bunnest\\(|\\bIn\\(|\\.query\\(",
       "\\.insert\\((?!this\\b)(\\w+s\\b|\\w+\\.map\\(|\\[)|\\bfor \\(.* of .*\\) await .*\\.(insert|save|update|upsert|delete)\\(",
-      "\\.(returning|orIgnore|orUpdate)\\(|\\.values\\((\\[|\\w*(s|[bB]atch|[cC]hunk)\\b|\\w+\\.map\\()"
+      "\\.(returning|orIgnore|orUpdate)\\(|\\.values\\((\\[|\\w*(s|[bB]atch|[cC]hunk|Insert)\\b|\\w+\\.map\\()",
+      "\\.insert\\((\\w+OrmEntity, )?(\\w*(s|[bB]atch|[cC]hunk|Insert)\\)|\\w+\\.map\\(|\\[)"
     ],
     "ask": "Take each statement over many ids or rows, and each raw one that gives rows back. Are the rows matched to what was asked by their key and never by their place, with a repeated id, a missing one and an empty list each answered rightly? Are many rows written at most 500 a statement, with an event only for each that landed? Is an `UPDATE` or `DELETE … RETURNING` read as `[rows, affected]` (`typeorm.md`), and faked so in its spec?"
   },
@@ -301,10 +302,11 @@
       "(?<!page|Page)[tT]oken\\b",
       "\\w[sS]ecret\\b|\\bsecret\\b|[pP]assword|[aA]pi_?[kK]ey\\b|[pP]rivateKey|tokenHash|\\bpresented\\b",
       "[aA]uthorization\\b|[cC]ookie|CredentialResolverPort",
-      "\"\\w+\" +(char(acter)?( varying)?|varchar|text|jsonb?|bytea)\\b",
-      "\\bADD (COLUMN )?(IF .* )?\"?\\w+\"? +(char(acter)?( varying)?|varchar|text|jsonb?|bytea)\\b",
-      "^\\s+(?!return )\\w+ +(char(acter)?( varying)?|varchar|text|jsonb?|bytea)(\\(|\\[|,|$| +[A-Z])",
-      "\\w\"? +(CHAR(ACTER)?|VARCHAR|TEXT|JSONB?|BYTEA)(\\(|\\[|,|$| +[A-Z])",
+      "\"\\w+\" +(char(acter)?( varying)?|varchar|(ci)?text|jsonb?|bytea)\\b",
+      "\\bADD (COLUMN )?(IF .* )?\"?\\w+\"? +(char(acter)?( varying)?|varchar|(ci)?text|jsonb?|bytea)\\b",
+      "^\\s+(?!return )\\w+ +(char(acter)?( varying)?|varchar|(ci)?text|jsonb?|bytea)(\\(|\\[|,|$| +[A-Z])",
+      "\\w\"? +(CHAR(ACTER)?|VARCHAR|(CI)?TEXT|JSONB?|BYTEA)(\\(|\\[|,|$| +[A-Z])",
+      "\\bADD .* ((CI)?TEXT|JSONB?|BYTEA)\\b",
       "\\brandom(Bytes|Int)\\(|getRandomValues\\("
     ],
     "ask": "Follow each secret this change touches (a token, a key, a password, a code, a signed link) into the answer, the log, an error's detail, an event, a job's payload, a cache key, a limiter's bucket and a vendor's URL. Is it in none of them, shown at most once, and stored only as a digest or encrypted? Does a credential that is refused get one answer, whatever was wrong with it?"
@@ -409,9 +411,9 @@
       "\\b(name|title|label|branch)\"? = [:$]\\w|\\bwhere: \\{[^}]*\\b(name|title|label|branch)\\b",
       "\\.([nN]ame|[tT]itle|[lL]abel|[bB]ranch) == [a-z]\\w*\\b",
       "\\b([eE]rror|cause|reason|failure|refusal)\\.message( [=!]==|\\.(includes|startsWith|match|test)\\()",
-      "getStatus\\(\\) [=!]==|\\.name [=!]== '(?!Abort|Timeout|Type|Syntax|Zod)\\w+Error'",
-      "\\b([eE]rr(or)?|cause|reason|failure|refusal)(\\??| as \\w+\\))\\.(name\\b|status( [=!]==|\\)))",
-      "\\{ .*\\b(name|status)\\b.*\\} = \\w*([eE]rr(or)?|cause)\\b"
+      "getStatus\\(\\)( [=!]==|\\))|\\.name [=!]== '(?!Abort|Timeout|Type|Syntax|Zod)\\w+Error'",
+      "\\b([eE]rr(or)?|cause|reason|failure|refusal)(\\??| as \\w+\\))\\.(name\\b|status(Code)?( [=!]==|\\)))",
+      "\\{ .*\\b(name|status(Code)?)\\b.*\\} = \\w*([eE]rr(or)?|cause)\\b"
     ],
     "ask": "Give two rows the same name, label, branch and text. Does every lookup, match, resume and log line of this change still mean the right one, by its id? Is a refusal of ours told by its class or its `code`, and never by its name, its status or its words?"
   },

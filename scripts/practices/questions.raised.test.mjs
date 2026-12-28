@@ -242,8 +242,12 @@ const RAISES = {
         '    if ((error as HostError).status === 409) return null;',
         '    switch (error.status) {',
         '    if ([404, 409].includes(error.status)) return null;',
+        '    if (error.getStatus() === 409) return null;',
+        '    switch (error.getStatus()) {',
+        '    if (error.statusCode === 409) return null;',
         '    const { name } = error;',
         '    const { code, status } = error;',
+        '    const { code, statusCode } = error;',
       ],
     ],
     [
@@ -262,7 +266,7 @@ const RAISES = {
         ),
         '    const taken = await this.hosts.findNamed(scope, wanted);',
         ...forEachOf(
-          'isNameTaken hasName hasSameName nameExists findExisting',
+          'isNameTaken nameTaken isNameInUse hasName hasSameName nameExists findExisting findDuplicate',
           (asks) => `    if (await this.hosts.${asks}(scope, wanted)) return Err(taken());`,
         ),
       ],
@@ -291,11 +295,11 @@ const RAISES = {
         '        "code" character varying(64) NOT NULL,',
         '        code character varying(64) NOT NULL,',
         ...forEachOf(
-          'character(6) char(6) varchar(64) text json jsonb bytea',
+          'character(6) char(6) varchar(64) text citext json jsonb bytea',
           (type) => `        "code" ${type} NOT NULL,`,
         ),
         ...forEachOf(
-          'character(6) char(6) varchar(64) text json jsonb bytea',
+          'character(6) char(6) varchar(64) text citext json jsonb bytea',
           (type) => `        code ${type}`,
         ),
         "        code text DEFAULT 'none',",
@@ -304,16 +308,26 @@ const RAISES = {
         '      ALTER TABLE host ADD code varchar(24)',
         '      ALTER TABLE host ADD COLUMN code text',
         '      ALTER TABLE host ADD COLUMN IF NOT EXISTS code text',
+        '      ALTER TABLE host ADD COLUMN code citext',
         // Most migrations line their columns up.
         '        "code"           varchar(64) NOT NULL,',
         '        code             varchar(64) NOT NULL,',
+        '        code text         NOT NULL,',
+        '        "code"           TEXT NOT NULL,',
+        '        "code" TEXT           NOT NULL,',
         '      ALTER TABLE host ADD COLUMN code   text',
         ...forEachOf('text[] varchar(8)[]', (type) => `        codes ${type} NOT NULL,`),
         ...forEachOf('text TEXT', (type) => `        code ${type},`),
         ...forEachOf(
-          'CHAR(6) CHARACTER(6) VARCHAR(64) TEXT TEXT[] JSON JSONB BYTEA',
+          'CHAR(6) CHARACTER(6) VARCHAR(64) TEXT TEXT[] CITEXT JSON JSONB BYTEA',
           (type) => `        "code" ${type} NOT NULL,`,
         ),
+        // At the end of the statement, where neither a comma nor the line's end follows the type.
+        ...forEachOf(
+          'TEXT CITEXT JSON JSONB BYTEA',
+          (type) => `      \`ALTER TABLE "host" ADD COLUMN "code" ${type}\`,`,
+        ),
+        '      ALTER TABLE host ADD code TEXT;',
         '        code CHARACTER VARYING(64),',
         '      ALTER TABLE host ADD COLUMN code TEXT',
       ],
@@ -351,17 +365,33 @@ const RAISES = {
     [
       HANDLER,
       forEachOf(
-        'provider provider.id providerId vendor (await_this.provider())',
+        'provider provider.id provider?.id provider.name providerId vendor (await_this.provider())',
         (named) => `    if (${named.replace('_', ' ')} === 'groq') return null;`,
       ),
     ],
-    [HANDLER, ["    if (provider !== 'groq') return null;"]],
+    [
+      HANDLER,
+      [
+        "    if (provider !== 'groq') return null;",
+        "    if ('groq' === provider.id) return null;",
+        "    if ('groq' !== this.vendor) return null;",
+        ...forEachOf('chatgpt deepseek gemini glm xai', (vendor) => `      case '${vendor}':`),
+      ],
+    ],
   ],
   'sql-answer-is-read-by-key': [
     [
       REPOSITORY,
       [
-        ...forEachOf('rows [...rows] batch chunk', (many) => `      .values(${many})`),
+        ...forEachOf('rows [...rows] batch chunk toInsert', (many) => `      .values(${many})`),
+        ...forEachOf(
+          'rows [...rows] rows.map((row)=>row) batch chunk toInsert',
+          (many) => `    await manager.insert(HostOrmEntity, ${many});`,
+        ),
+        ...forEachOf(
+          'rowBatch rowChunk toInsert',
+          (many) => `    await manager.getRepository(HostOrmEntity).insert(${many});`,
+        ),
         '      .values(found.map((host) => this.mapper.toPersistence(host)))',
         '      .orIgnore()',
         "      .orUpdate(['label'], ['id'])",
@@ -530,6 +560,15 @@ const RAISES_NOTHING = {
       '      take: limit + 1,',
       '    const hasMore = rows.length > limit;',
       '    const name = await this.findName(id);',
+      '    const isOpen = await this.usage.isInUse(scope, projectId);',
+      '    throw nameTaken(wanted);',
+    ],
+  ],
+  'sql-answer-is-read-by-key': [
+    REPOSITORY,
+    [
+      '    await manager.insert(HostOrmEntity, this.mapper.toPersistence(host));',
+      '    await manager.insert(HostOrmEntity, records.host);',
     ],
   ],
   'read-and-state-sit-where-they-are-drawn': [
@@ -550,6 +589,7 @@ const RAISES_NOTHING = {
       '    return text;',
       '    return text',
       '    return text, false',
+      `      detail: \`\${vendor} answered with a body that is not JSON\`,`,
     ],
   ],
   'session-is-changed-in-its-turn': [

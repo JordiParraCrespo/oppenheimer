@@ -231,8 +231,10 @@
     ],
     "adds": [
       "implements \\w*(Provider|Source)(Port)?\\b|\\bclass \\w*(Provider|Source)\\w*Registry",
-      "[A-Z]_(PROVIDERS|SOURCES|VENDORS) = \\[|([pP]rovider|[vV]endor)(\\.id|Id)?[()]* [!=]== '",
+      "[A-Z]_(PROVIDERS|SOURCES|VENDORS) = \\[|([pP]rovider|[vV]endor)(\\??\\.(id|name)|Id)?[()]* [!=]== '",
+      "' [!=]== \\S*([pP]rovider|[vV]endor)",
       "\\bcase '(openai|anthropic|google|zai|groq|elevenlabs|slack|telegram|whatsapp)",
+      "\\bcase '(chatgpt|deepseek|gemini|glm|xai)",
       "message: '[^']*\\b(OpenAI|Anthropic|Google|Groq|ElevenLabs|Z\\.ai)\\b",
       "new (UpstreamLimiter|WebSocket\\()",
       "^(import (?!type).*|\\} )from '(?!node:|nestjs-|oxide|typeorm|zod|rxjs|ioredis|bullmq|ws'|better-auth|@(oppenheimer|nestjs|bull-board|better-auth)/)[@a-z]"

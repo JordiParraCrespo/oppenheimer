@@ -99,6 +99,10 @@ const MADE_UP = {
   'form-refuses-as-the-api-does': ["  name: z.string().min(1, 'Give it a name'),"],
   'go-error-reaches-the-caller': ['\t\thttp.Error(w, err.Error(), http.StatusNotFound)'],
   'matched-by-id': ['    const { name } = error;'],
+  'next-vendor-is-one-class': [
+    "    if ('groq' === provider.id) return null;",
+    "      case 'deepseek':",
+  ],
   'no-text-outside-the-catalogs': ['<span>{count} hosts online</span>'],
   'older-answer-changes-nothing': [
     '  const timer = setTimeout(() => rename.mutate(draft), SAVE_AFTER_MS);',
@@ -111,6 +115,7 @@ const MADE_UP = {
     '    const text = await this.groq.transcribe(audio);',
   ],
   'refusal-says-why-and-what-next': ["  const canEdit = permissions.includes('hosts:write');"],
+  'secret-stays-inside': ['      `ALTER TABLE "host" ADD COLUMN "code" TEXT`,'],
   'shell-draws-the-frame': ['<header className="sticky top-0">'],
 };
 

@@ -1684,7 +1684,7 @@
         "half-done-work-is-finished",
         "spec-holds-the-row-that-must-not-match"
       ],
-      "in part": "many rows written by a loop with one statement for each, and a limit under a name that says nothing of one (`ROOM`) before an insert that was there already"
+      "in part": "many rows written by a loop with one statement for each, a list written under a name that does not say it is one (`.values(fresh)`), and a limit under a name that says nothing of one (`ROOM`) before an insert that was there already"
     },
     "5. Migrations": {
       "check": [
@@ -1747,7 +1747,7 @@
         "apps/api/.dependency-cruiser.cjs#no-cross-module-internals"
       ],
       "review": ["every-refusal-is-on-the-route", "matched-by-id", "excuse-is-true"],
-      "in part": "a not-found thrown by hand instead of through `requireFound`"
+      "in part": "a not-found thrown by hand instead of through `requireFound`, and a refusal told by a status that was put into a variable first"
     },
     "9. Logs and metrics": {
       "review": ["text-is-safe-where-it-lands", "secret-stays-inside"],
