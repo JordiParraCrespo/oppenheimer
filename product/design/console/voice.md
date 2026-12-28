@@ -265,7 +265,7 @@ from the plan above, the build is the decision; the plan stays as written.
 
 - **The recording is WAV, not `MediaRecorder`.** The browser records with
   Web Audio and encodes 16 kHz mono 16-bit PCM itself
-  (`apps/web/src/features/sessions/lib/wav.ts`), because ChatGPT's
+  (`packages/frontend/web/src/dictation/lib/wav.ts`), because ChatGPT's
   dictation route has refused Ogg/Opus and every OpenAI-compatible server
   takes WAV. The API takes WAV only, judged by its bytes (`VOICE_004`).
 - **No new scope.** `POST /v1/voice/transcriptions` asks what creating a
