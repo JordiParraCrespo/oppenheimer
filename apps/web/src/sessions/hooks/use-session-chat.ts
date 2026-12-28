@@ -1,7 +1,7 @@
 import type { ChatState, ChatTurn, SessionChat } from '@oppenheimer/frontend-consumer';
 import { shareEntities, useFeatureFlag, useOnUnmount } from '@oppenheimer/frontend-core/react';
 import { useState, useSyncExternalStore } from 'react';
-import type { PaneReading } from '../lib/chat-blocks';
+import type { PaneReading } from '../lib/chat-view';
 import { sessionChatFor } from '../lib/session-chats';
 
 /**

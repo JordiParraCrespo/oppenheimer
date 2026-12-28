@@ -1,6 +1,7 @@
 // @vitest-environment node
+
 import { describe, expect, it } from 'vitest';
-import { patchOfEdits } from '../lib/file-patch';
+import { patchOfEdits } from '../file-patch';
 
 /**
  * The diff the chat's file viewer draws from a turn's edits. What breaks

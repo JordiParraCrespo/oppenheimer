@@ -1,8 +1,7 @@
 import { SubagentRunCard } from '@oppenheimer/design-system-web';
-import type { ChatToolCall } from '@oppenheimer/frontend-consumer';
+import { type ChatToolCall, subagentStateOf } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
 import { ChatSubagentRow, type SubagentBlock } from './chat-subagent-row';
-import { subagentStateOf } from './lib/chat-subagents';
 
 /**
  * The subagents a run of calls started (Claude Code's `Agent`, Codex's

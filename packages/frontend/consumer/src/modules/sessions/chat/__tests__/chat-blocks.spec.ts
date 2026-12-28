@@ -1,23 +1,12 @@
-import { SessionChat } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { echoTranslator } from '@/__tests__/support/echo-translator';
-import {
-  answerTextOf,
-  blocksOf,
-  type ChatBlock,
-  elapsedOf,
-  foldedBlocks,
-  modelName,
-  planParts,
-  summaryOf,
-  tailLinesOf,
-} from '../lib/chat-blocks';
+import { answerTextOf, blocksOf, type ChatBlock, foldedBlocks } from '../chat-blocks';
+import { modelName, planParts, tailLinesOf } from '../chat-text';
+import { SessionChat } from '../session-chat';
 
 /**
- * How the chat view lays out a turn: a run of calls folds into one group
- * with a verb summary, only the turn's last task list is kept (for the
- * composer), a plan is its own card, and the header's clock and model read
- * the way people say them.
+ * How a turn reads as blocks: a run of calls folds into one group, only the
+ * turn's last task list is kept (for the composer), a plan is its own card,
+ * and a model reads the way people say it.
  */
 
 const tool = (id: string, name: string, input: Record<string, unknown> = {}) => ({
@@ -50,8 +39,6 @@ function turnOf(content: unknown[]) {
   if (!turn) throw new Error('no turn');
   return turn;
 }
-
-const t = echoTranslator((key, values) => `${key.split('.').at(-1)}×${values?.count}`);
 
 describe('blocksOf', () => {
   it('puts the images a run of calls read after the run, which they do not split, and leaves out one the host only named', () => {
@@ -118,9 +105,7 @@ describe('blocksOf', () => {
       blocks.flatMap((block) => ('calls' in block ? block.calls : [])).map((call) => call.name),
     ).toEqual(['Read', 'Grep', 'Bash']);
   });
-});
 
-describe('summaryOf', () => {
   it('ends a settled turn on the files it changed, each with its edits in order, cut only when the host cut what was written', () => {
     // What breaks this: the viewer a row opens shows another file's edits,
     // or says an edit is cut because the call's result was.
@@ -193,24 +178,10 @@ describe('summaryOf', () => {
       },
     ]);
   });
-
-  it('counts the calls by verb, looked-at before changed', () => {
-    const turn = turnOf([
-      tool('1', 'Bash', { command: 'ls' }),
-      tool('2', 'Edit', { file_path: 'a' }),
-      tool('3', 'Read', { file_path: 'a' }),
-      tool('4', 'Read', { file_path: 'b' }),
-    ]);
-    const calls = turn.steps.flatMap((step) => (step.kind === 'tool' ? [step.call] : []));
-    expect(summaryOf(calls, t)).toBe('Read×2, edit×1, command×1');
-  });
 });
 
-describe('the turn header', () => {
-  it('says how long the turn ran and on which model, as people say them', () => {
-    expect(elapsedOf(turnOf([{ type: 'text', text: 'ok' }]))).toBe('1m 13s');
-    // The hours a turn sat settled before the host woke its agent are not work.
-    expect(elapsedOf({ ...turnOf([{ type: 'text', text: 'ok' }]), idleMs: 60_000 })).toBe('13s');
+describe('modelName', () => {
+  it('names a model as people say it', () => {
     expect(modelName('claude-opus-5-5')).toBe('Opus 5.5');
     expect(modelName('claude-haiku-5')).toBe('Haiku 5');
     expect(modelName('gpt-5.6')).toBe('gpt-5.6');

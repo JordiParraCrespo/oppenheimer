@@ -1,6 +1,5 @@
-import type { SessionChat } from '@oppenheimer/frontend-consumer';
+import { type SessionChat, tailLinesOf } from '@oppenheimer/frontend-consumer';
 import { createContext, useContext, useSyncExternalStore } from 'react';
-import { tailLinesOf } from '../../lib/chat-blocks';
 
 /**
  * The chat whose terminal reads a running command's output off the screen,

@@ -8,10 +8,9 @@ import {
   DiffStat,
   DiffView,
 } from '@oppenheimer/design-system-web';
+import { type ChangedFile, patchOfEdits, pathParts } from '@oppenheimer/frontend-consumer';
 import { useTheme } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { type ChangedFile, pathParts } from '../lib/chat-blocks';
-import { patchOfEdits } from '../lib/file-patch';
 import { insideTree } from '../lib/short-paths';
 
 /**

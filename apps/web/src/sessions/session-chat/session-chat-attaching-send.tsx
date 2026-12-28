@@ -1,6 +1,6 @@
 import type { SessionChat as Chat, SessionAgent } from '@oppenheimer/frontend-consumer';
 import { usePasteSessionFile } from '@oppenheimer/frontend-consumer/react';
-import type { ChatAttach } from '../lib/chat-blocks';
+import type { ChatAttach } from '../lib/chat-view';
 import { SessionChatSend } from './session-chat-send/session-chat-send';
 
 /** Window 0 is the agent's: the chat is that window's. */

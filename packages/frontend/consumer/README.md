@@ -45,6 +45,10 @@ a service fronts it, its repository stay inside the package.
   `SessionStream` (the attach socket, its reconnect ladder, a fresh ticket per
   dial and the byte credit), and `createResizeCoalescer` sits beside it. The
   app only renders what the stream delivers.
+  How a session's chat reads is here as well, in `chat/`: a turn as blocks
+  (`blocksOf`, `foldedBlocks`), the calls that only look around, what waits
+  for an answer (`pendingQuestion`, `permissionChoices`), the model and
+  context it is on. An app draws them.
 - **modules/chat** — what both chats share, with no repository of its own:
   `classifyTool` (a tool call's kind, chat item type, glyph name, name in
   words and target, for a coding agent's tools and a bot's), `toolIcon`,

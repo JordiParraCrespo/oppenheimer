@@ -1,8 +1,7 @@
 import { FileIcon, Link } from '@oppenheimer/design-system-web';
-import type { ChatSharedFile } from '@oppenheimer/frontend-consumer';
+import { type ChatSharedFile, pathParts } from '@oppenheimer/frontend-consumer';
 import { ChatImageGallery, fileSize, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { pathParts } from '../../lib/chat-blocks';
 import { ChatCommandOutput } from './chat-command-output';
 
 /**
