@@ -186,6 +186,8 @@ describe('isDestructiveDecision', () => {
     ['Bash command\nPush\n\ngit push origin feature/a feature/b --force', true],
     ['…\necho line 59\necho line 60', true],
     ['Bash command\nRun the tests\n\npnpm test\n\nRuns in /srv/app', false],
+    ['Bash command · from the general-purpose agent\nRun the tests\n\npnpm test', false],
+    ['Bash command · from the general-purpose agent\nTidy\n\nrm -rf build', true],
     ['Bash command\nSwitch to main\n\ngit checkout main\n\nRuns in /srv/app/', false],
   ])('reads the dialog %j as destructive: %s', (detail, destructive) => {
     expect(isDestructiveDecision(permission(detail))).toBe(destructive);

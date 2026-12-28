@@ -130,8 +130,8 @@ function commandText(decision: { title: string; detail: string | null }): string
     .replace(/["'`]/g, '');
 }
 
-/** The dialog's own heading over what it asks about: "Bash command", "Fetch". */
-const DIALOG_HEADING = /^[A-Z][\w ()-]{0,60}$/;
+/** The dialog's own heading over what it asks about: "Bash command", "Bash command · from the general-purpose agent". */
+const DIALOG_HEADING = /^[A-Z][\w ()·-]{0,60}$/;
 
 /** The runner keeps the 12 lines over the question, and drops a blank one at the top. */
 const DETAIL_LINES_KEPT = 11;
