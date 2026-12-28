@@ -25,8 +25,9 @@
  *   e2e          the API suite against the stack
  *
  * A change to the console's own sources alone runs the console's tests whose
- * imports reach it. A test result whose inputs did not change is reused by
- * Turborepo; `--all` reuses none and always runs everything.
+ * imports reach it. Turborepo reuses a result whose inputs did not change, of a
+ * build, a type check, the import rules or a test. `--all` always selects
+ * everything, and reuses no result of a test.
  *
  * Every job waits for `push-ready`, and then they run side by side (`run.mjs`):
  * the services start while the build runs, `go` once it is done, the suites once
