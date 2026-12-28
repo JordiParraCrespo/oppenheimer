@@ -42,10 +42,9 @@ export function automationDot(automation: AutomationEntity): AutomationStatus {
   return automation.status;
 }
 
-/** The same for a bot's routine: a run under way first, though its triggers may be paused. */
+/** The same for a bot's routine. */
 export function routineDot(routine: BotRoutineEntity): AutomationStatus {
-  if (routine.isRunning) return 'running';
-  return routine.isPaused ? 'paused' : 'active';
+  return routine.status;
 }
 
 /** A bot routine's next run, as `nextRunText` says an automation's. */
