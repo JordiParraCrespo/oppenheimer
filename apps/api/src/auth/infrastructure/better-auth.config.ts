@@ -26,6 +26,7 @@ import { authIpAddressOptions } from './auth-client-ip.util';
 import { dispatchFromAuthHook, dispatchFromAuthHookOrFail } from './auth-command-bus.util';
 import { authFaultLog } from './auth-log.util';
 import { authRateLimit } from './auth-rate-limit.util';
+import { splitName } from './better-auth.util';
 import { betterAuthSecondaryStorage, sessionStore } from './better-auth-secondary-storage.adapter';
 import { CLOSED_MULTI_SESSION_PATHS, CLOSED_ORGANIZATION_PATHS } from './closed-auth-paths.util';
 import { emailQueue, enqueueEmailBestEffort } from './email-queue.util';
@@ -100,21 +101,6 @@ const adminUserIds = (process.env.BETTER_AUTH_ADMIN_USER_IDS ?? '')
   .split(',')
   .map((id) => id.trim())
   .filter(Boolean);
-
-/**
- * Splits a provider-supplied display name into first/last name parts so that
- * OAuth sign-ups populate the same `firstName` / `lastName` fields used by the
- * email/password flow and the rest of the app.
- */
-function splitName(name?: string | null): {
-  firstName: string;
-  lastName: string;
-} {
-  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return { firstName: 'User', lastName: '' };
-  const [firstName, ...rest] = parts;
-  return { firstName, lastName: rest.join(' ') };
-}
 
 const sessionDeletion = sessionDeleteHooks({
   tokensOf: async (userId) =>

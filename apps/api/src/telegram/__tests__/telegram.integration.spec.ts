@@ -8,6 +8,7 @@ import { TelegramAccountOrmEntity } from '../database/telegram-account.orm-entit
 import { TelegramAccountRepository } from '../database/telegram-account.repository';
 import { TelegramMessageOrmEntity } from '../database/telegram-message.orm-entity';
 import { TelegramMessageRepository } from '../database/telegram-message.repository';
+import { TelegramSendClaimOrmEntity } from '../database/telegram-send-claim.orm-entity';
 import { hashTelegramOwnerCode, TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramMessageDraft } from '../domain/telegram-message.types';
 import { TelegramAccountMapper } from '../telegram-account.mapper';
@@ -46,7 +47,7 @@ describe('telegram (integration)', () => {
     dataSource = new DataSource({
       type: 'postgres',
       url: db.url,
-      entities: [TelegramAccountOrmEntity, TelegramMessageOrmEntity],
+      entities: [TelegramAccountOrmEntity, TelegramMessageOrmEntity, TelegramSendClaimOrmEntity],
       synchronize: false,
     });
     await dataSource.initialize();
@@ -221,6 +222,64 @@ describe('telegram (integration)', () => {
     });
   });
 
+  // What breaks this: the day's sends counted before a send is written down, so
+  // sends made at once are each counted without the others and all go.
+  it('lets no more sends through at once than the day has left', async () => {
+    const mine = telegramBot(ana);
+    await accounts.insert(mine);
+    const ref = { organizationId, accountId: mine.id };
+    const since = new Date(Date.now() - 60_000);
+
+    const claims = await Promise.all(
+      Array.from({ length: 8 }, () => messages.claimBotSend(ref, since, 3)),
+    );
+
+    expect(claims.filter((claim) => claim.outcome === 'claimed')).toHaveLength(3);
+    expect(await messages.claimBotSend(ref, since, 3)).toEqual({
+      outcome: 'over_cap',
+      sentInWindow: 3,
+    });
+  });
+
+  // What breaks this: a send counted twice once it went, a refused one that keeps
+  // its place, or one nobody answered for that holds it past the day.
+  it('counts a send once, gives a refused one’s place back, and forgets a claim past the window', async () => {
+    const mine = telegramBot(ana);
+    await accounts.insert(mine);
+    const ref = { organizationId, accountId: mine.id };
+    const botId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
+      [botId, organizationId],
+    );
+    const since = new Date(Date.now() - 60_000);
+    const claimed = async () => {
+      const claim = await messages.claimBotSend(ref, since, 2);
+      if (claim.outcome !== 'claimed') throw new Error('no place left');
+      return claim.claimId;
+    };
+
+    await messages.recordBotSend(
+      message(mine, { externalId: '71', fromBot: true, sentByBotId: botId, sentAt: new Date() }),
+      await claimed(),
+    );
+    await messages.releaseBotSend(ref, await claimed());
+    const unanswered = await claimed();
+    expect(await messages.claimBotSend(ref, since, 2)).toEqual({
+      outcome: 'over_cap',
+      sentInWindow: 2,
+    });
+
+    await dataSource.query(
+      `UPDATE telegram_send_claim SET "createdAt" = now() - interval '2 minutes' WHERE id = $1`,
+      [unanswered],
+    );
+    await claimed();
+    expect(
+      await dataSource.query(`SELECT id FROM telegram_send_claim WHERE id = $1`, [unanswered]),
+    ).toEqual([]);
+  });
+
   it('stores a message the host sends twice once, and marks a bot’s send recorded twice once', async () => {
     const mine = telegramBot(ana);
     await accounts.insert(mine);
@@ -239,7 +298,10 @@ describe('telegram (integration)', () => {
 
     const kept = await messages.findInChat(ref, once.chatId, 10, null);
     expect(kept).toHaveLength(2);
-    expect(await messages.countBotSendsSince(ref, new Date(Date.now() - 60_000))).toBe(1);
+    expect(await messages.claimBotSend(ref, new Date(Date.now() - 60_000), 1)).toEqual({
+      outcome: 'over_cap',
+      sentInWindow: 1,
+    });
   });
 
   it('lists chats newest first with their last message and the name last seen', async () => {

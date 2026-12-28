@@ -25,16 +25,16 @@ export const listUsersQuerySchema = z.object({
 
 export const adminCreateUserSchema = z.object({
   email: z.string().email(),
-  name: z.string().min(1),
+  name: z.string().trim().min(1),
   password: z.string().min(8).optional(),
   role: platformRolesSchema.optional(),
 });
 
 /** Arbitrary profile fields the admin may update (Better Auth merges `data`). */
 export const adminUpdateUserSchema = z.object({
-  name: z.string().min(1).optional(),
-  firstName: z.string().min(1).optional(),
-  lastName: z.string().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
+  firstName: z.string().trim().min(1).optional(),
+  lastName: z.string().trim().min(1).optional(),
   image: absoluteUrlSchema.optional(),
 });
 
