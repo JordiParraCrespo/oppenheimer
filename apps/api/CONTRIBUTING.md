@@ -486,8 +486,9 @@ Markup arrives as typed, so escape it wherever text is written into HTML.
 **Responses.** A hand-written class with Swagger decorators in
 `dtos/*.response.dto.ts`. **Only a mapper builds one**, a page's `meta` included:
 `new XResponseDto()`, `as XResponseDto` or `satisfies XResponseDto` anywhere else
-fails the check. An object literal of two or more fields under a response's type
-counts as building one; a probe's answer does not.
+fails the check. An object literal of two or more fields that becomes a response
+counts as building one, whether its type is written down, cast, or named by the
+route's `@ApiResponse` alone. A probe's answer does not.
 A request class name ends in `Request` and a response class name in `Dto`, or
 the generated client does not export it.
 

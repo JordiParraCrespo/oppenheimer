@@ -2,22 +2,14 @@
  * The generated client expects the status and the class that a route's `@ApiResponse` describes,
  * and nothing compares the two with what the route sends: the client is wrong, and compiles.
  */
-import { ANSWER, answersOf, classSaid, decoratorsOf, optionOf } from './support/decorators.mjs';
+import { answersOf, classSaid, decoratorsOf, optionOf, statusOf } from './support/decorators.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
-import { calledName } from './support/statements.mjs';
 import { STATUSES } from './support/statuses.mjs';
 
 /** What a route sends that no class describes: nothing, a file's bytes, a stream of events. */
 const SHAPELESS = /^(void|StreamableFile|Observable)\b/;
 
 const CLASS_OF_ANSWERS = /^\w+Dto(\[\])?$/;
-
-/** The status an answer is described with: `200`, `HttpStatus.OK`, or the one in `ApiOkResponse`. */
-function statusOf(answer) {
-  const [, named] = calledName(answer).match(ANSWER);
-  const phrase = named.replaceAll(/(?<=[a-z])(?=[A-Z])/g, '_').toUpperCase();
-  return STATUSES.get(named ? `HttpStatus.${phrase}` : optionOf(answer, 'status'));
-}
 
 /** The status Nest sends: a `@Post` creates something, unless it says otherwise. */
 function statusSent(decorators) {
@@ -69,7 +61,7 @@ export default {
   reads: (path) => isApi(path) && isProduction(path),
   on: {
     MethodDeclaration(node, file) {
-      const answers = answersOf(node).filter((answer) => statusOf(answer) < 300);
+      const answers = answersOf(node);
       if (answers.length === 0) return;
       const untrue = [
         untrueStatus(answers, statusSent(decoratorsOf(node))),

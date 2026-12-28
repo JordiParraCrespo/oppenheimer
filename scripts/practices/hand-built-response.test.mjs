@@ -45,8 +45,26 @@ test('a route that writes no type down answers what it is described with', () =>
   const inCallback = 'return runs.map((run) => ({ id: run.id, name: run.name }));';
   assert.deepEqual(route('@ApiResponse({ status: 200, type: [RunResponseDto] })', inCallback), [6]);
   assert.deepEqual(route('@ApiResponse({ status: 200, description: "The runs" })'), []);
-  assert.deepEqual(route('@ApiProblemResponse(404, "RUN_001", { type: RunPageResponseDto })'), []);
+  assert.deepEqual(route('@ApiResponse({ status: 404, type: RunPageResponseDto })'), []);
   assert.deepEqual(route('@ApiBody({ type: RunPageResponseDto })'), []);
+  const [ok, unchanged] = [
+    '@ApiResponse({ status: 200, type: RunPageResponseDto })',
+    '@ApiResponse({ status: 304 })',
+  ];
+  assert.deepEqual(route(`${ok} ${unchanged}`), [6]);
+  assert.deepEqual(route(`${unchanged} ${ok}`), [6]);
+  assert.deepEqual(route(`@ApiNoContentResponse() ${ok}`), [6]);
+  assert.deepEqual(route(ok, 'const page = { data: runs, meta }; return page;'), [6]);
+});
+
+test('what a route declares goes before what it is described with', () => {
+  const text = `class C {
+  @ApiResponse({ status: 200, type: RunPageResponseDto })
+  async find(): Promise<ListRead<RunPageResponseDto>> {
+    return { data, readAt };
+  }
+}`;
+  assert.deepEqual(at(text), []);
 });
 
 test('an answer put together under a name of its own is still written out here', () => {
@@ -57,6 +75,22 @@ test('an answer put together under a name of its own is still written out here',
   assert.deepEqual(at(named('return page;')), [3]);
   assert.deepEqual(at(named('return this.mapper.toPageResponse(page);')), []);
   assert.deepEqual(at('const page = { data: runs, meta: toPageMeta(runs) };'), []);
+  assert.deepEqual(at(named('if (page.data.length > 0) { return page; }')), [3]);
+  const another =
+    'const all = pages.map((id) => { const page = this.pages.get(id); return page; });';
+  assert.deepEqual(at(named(`${another}\n  return this.mapper.toPageResponse(page, all);`)), []);
+});
+
+test('a callback answers for the call it is in, and not for the function around it', () => {
+  const lines = 'runs.map((run) => { const line = { id: run.id, name: run.name }; return line; })';
+  const answering = (...statements) =>
+    at(`function find(): Promise<RunPageResponseDto> {\n${statements.join('\n')}\n}`);
+  assert.deepEqual(answering(`return ${lines};`), [3]);
+  assert.deepEqual(answering(`const all = ${lines};`, 'return all;'), [3]);
+  assert.deepEqual(
+    answering(`const all = ${lines};`, 'return this.mapper.toPageResponse(all);'),
+    [],
+  );
 });
 
 test('one field wraps an answer and copies nothing', () => {

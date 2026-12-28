@@ -7,7 +7,7 @@ import ts from 'typescript';
 import { answersOf, classSaid } from './support/decorators.mjs';
 import { importedPaths } from './support/imports.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
-import { functionAround, nodesUnder } from './support/statements.mjs';
+import { nodesUnder } from './support/statements.mjs';
 
 /** One field alone wraps an answer, `{ accounts }`, and copies nothing. */
 const FIELDS_MIN = 2;
@@ -33,10 +33,12 @@ const nameOf = (type) =>
 const answerOf = (answering) =>
   answering.type ? nameOf(answering.type) : answersOf(answering).map(classSaid).find(Boolean);
 
-/** Whether a function answers a constant by its name: `const page = { … }; return page;`. */
+/** Whether a function answers a constant of its own by its name: `const page = { … }; return page;`. */
 const returnsIt = (answering, { name }) =>
   nodesUnder(answering, ts.isReturnStatement).some(
-    ({ expression }) => expression?.getText() === name.getText(),
+    (answer) =>
+      answer.expression?.getText() === name.getText() &&
+      ts.findAncestor(answer, ts.isFunctionLike) === answering,
   );
 
 /**
@@ -46,14 +48,12 @@ const returnsIt = (answering, { name }) =>
  */
 function declaredFor(node) {
   const { parent } = node;
+  if (isPassedOn(parent)) return declaredFor(parent);
+  const answering = ts.findAncestor(parent, ts.isFunctionLike);
   if (ts.isVariableDeclaration(parent)) {
     if (parent.type) return nameOf(parent.type);
-    const around = functionAround(parent);
-    return around && returnsIt(around, parent) ? answerOf(around) : undefined;
-  }
-  if (isPassedOn(parent)) return declaredFor(parent);
-  if (!ts.isReturnStatement(parent) && !ts.isArrowFunction(parent)) return undefined;
-  const answering = ts.findAncestor(parent, ts.isFunctionLike);
+    if (!answering || !returnsIt(answering, parent)) return undefined;
+  } else if (!ts.isReturnStatement(parent) && !ts.isArrowFunction(parent)) return undefined;
   const isCallback = !answering.type && ts.isCallExpression(answering.parent);
   return isCallback ? declaredFor(answering.parent) : answerOf(answering);
 }
