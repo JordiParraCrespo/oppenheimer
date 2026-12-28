@@ -810,6 +810,7 @@ export function Things() {
       'rows={read.data} title={title}',
       '',
     ],
+    'a-fragment': ['const title = <>{read.data?.length}</>;', 'rows={read.data} title={title}', ''],
   };
   for (const [name, parts] of Object.entries(usedBeside)) {
     const { report } = check({ 'src/things/screens/things.tsx': screen(...parts) });

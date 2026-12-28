@@ -336,7 +336,7 @@ function saidByParent(source, name, consumer) {
  * tell it from the answer to a record that is not there.
  */
 function valueUsedByParent(source, value, consumer, followed = []) {
-  const beforeAnArrowOrATag = `(?:(?!=>|(?<!\\w)<\\w)[^;])*?${saysAnyOf([value])}[^;]*;`;
+  const beforeAnArrowOrATag = `(?:(?!=>|(?<!\\w)<[\\w>])[^;])*?${saysAnyOf([value])}[^;]*;`;
   const made = new RegExp(`${DECLARED}${beforeAnArrowOrATag}`, 'g');
   const names = [...source.matchAll(made)]
     .flatMap(([, declared]) => namesIn(declared))

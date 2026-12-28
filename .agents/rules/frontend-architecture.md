@@ -191,8 +191,8 @@ name the jobs and split *those*.
   screen that waits on the value itself (`if (!rows) return <RowsSkeleton />`),
   which no script can tell from its answer to a record that is not there; one
   that takes the query apart, and draws its wait or its failure or makes a list
-  of a part of it first; one that hands on nothing of the query but what a
-  function made of it (`const rows = byName(hosts.data)`); and a prop that a
+  of a part of it first; one that hands on nothing of the query but what it
+  made of it first (`const rows = byName(hosts.data)`); and a prop that a
   component only forwards (`/frontend-audit`'s `R2`).
 
 - **A live input value is never a prop of a component that renders a list.**
