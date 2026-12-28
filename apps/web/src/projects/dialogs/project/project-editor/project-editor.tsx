@@ -10,7 +10,15 @@ import {
   DisclosurePanel,
   DisclosureTrigger,
 } from '@oppenheimer/design-system-web';
-import type { ProjectEntity } from '@oppenheimer/frontend-consumer';
+import {
+  type ProjectEntity,
+  type ProjectFormValues,
+  projectBlock,
+  projectChangesOf,
+  projectDraftOf,
+  projectFormSchema,
+  projectInputOf,
+} from '@oppenheimer/frontend-consumer';
 import { useCreateProject, useUpdateProject } from '@oppenheimer/frontend-consumer/react';
 import { lastFailure, useErrorMessage } from '@oppenheimer/frontend-core/react';
 import {
@@ -23,14 +31,6 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { DeleteProjectDialog } from '../../delete-project';
-import {
-  type ProjectFormValues,
-  projectBlock,
-  projectChangesOf,
-  projectDraftOf,
-  projectFormSchema,
-  projectInputOf,
-} from './lib/project-draft';
 import { ProjectAgentField } from './project-agent-field';
 import { ProjectClonedField } from './project-cloned-field';
 import { ProjectDefaultsSummary } from './project-defaults-summary';

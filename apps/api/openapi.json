@@ -929,6 +929,16 @@
               }
             }
           },
+          "409": {
+            "description": "USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "429": {
             "description": "RATE_001 — Rate limit reached",
             "content": {
@@ -1281,7 +1291,7 @@
         ]
       },
       "delete": {
-        "description": "Deletes the account and what it holds elsewhere: its sessions’ work, hosts, projects, automations and workspace. The account itself goes last, so a delete that failed part way can be asked for again. It cannot be undone.",
+        "description": "Deletes the account and what it holds elsewhere: its sessions’ work, hosts, projects, automations and workspace, unless somebody else owns that workspace too. The account itself goes last, so a delete that failed part way can be asked for again. It cannot be undone.",
         "operationId": "deleteUser",
         "parameters": [
           {
@@ -1319,6 +1329,16 @@
           },
           "404": {
             "description": "USER_001 — User not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9340,7 +9360,7 @@
         ]
       },
       "delete": {
-        "description": "Deletes the account through the identity provider alone, which fails for one that has started a session or connected GitHub. `DELETE /v1/users/{id}` clears what the account holds first: use it instead. It cannot be undone.",
+        "description": "The same deletion as `DELETE /v1/users/{id}`: the account and what it holds elsewhere, its sessions’ work, hosts, projects, automations and workspace, unless somebody else owns that workspace too. The account itself goes last, so a delete that failed part way can be asked for again. An administrator cannot delete their own account here. It cannot be undone.",
         "operationId": "removeUser",
         "parameters": [
           {
@@ -9404,7 +9424,7 @@
             }
           },
           "409": {
-            "description": "ADMIN_002 — A user with that email already exists",
+            "description": "USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs",
             "content": {
               "application/problem+json": {
                 "schema": {

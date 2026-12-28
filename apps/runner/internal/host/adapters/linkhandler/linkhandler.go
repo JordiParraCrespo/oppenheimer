@@ -10,6 +10,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // Lanes. A command runs off the read loop on the lane its kind needs.
@@ -104,8 +105,10 @@ func (h *Handler) Capabilities() []string { return nil }
 // takes it.
 func (h *Handler) LinkUp() {
 	h.turns.stopAll()
-	h.jobsWatched.Do(func() { go h.watchJobs(h.port.Life()) })
-	go h.retellJobs()
+	h.jobsWatched.Do(func() {
+		crash.Go("watching the bots' jobs", func() { crash.Keep(h.port.Life(), "watching the bots' jobs", h.watchJobs) })
+	})
+	crash.Go("telling a new link of the bots' jobs", h.retellJobs)
 }
 
 // Takes is the host's commands, each run on the daemon's context, not the

@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -560,4 +562,25 @@ func TestASavedOpenCodeConversationReadsAsItsSavedChat(t *testing.T) {
 	follow(t, domain.AgentServer{Port: oc.port(t), Password: password, Directory: "/home/dev/src/app"}, sink)
 	oc.checked(t)
 	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
+}
+
+// An image sent to OpenCode, which its API answers as a data URL, reaches the
+// chat as a picture; one at another address is never fetched. Regression: "1
+// file attached" in place of the image.
+func TestAnImageSentToOpenCodeReachesTheChatAsAPreview(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_1", 1)
+	message := userMessage("msg_1", "Match this")
+	parts, _ := message["parts"].([]any)
+	message["parts"] = append(parts,
+		map[string]any{"id": "prt_a", "type": "file", "mime": "image/png", "url": "data:image/png;base64," + chattest.Picture(t, 40, 10)},
+		map[string]any{"id": "prt_b", "type": "file", "mime": "image/png", "url": "https://example.com/a.png"})
+	oc.say("ses_1", message)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+
+	chattest.Eventually(t, "the message", func() bool { return len(sink.Entries()) == 1 })
+	if previews := chattest.Previews(t, sink.Entries()[0]); !slices.Equal(previews, []image.Point{{X: 40, Y: 10}, {}}) {
+		t.Fatalf("previews = %v, want the pasted image's and none for the other", previews)
+	}
 }

@@ -1,7 +1,7 @@
+import { projectDraftOf } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { projectDraftOf } from '../dialogs/project/project-editor/lib/project-draft';
 import { ProjectRepositoriesField } from '../dialogs/project/project-editor/project-repositories-field';
 
 /**

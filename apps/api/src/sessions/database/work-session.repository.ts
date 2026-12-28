@@ -774,6 +774,19 @@ export class WorkSessionRepository
       .getCount();
   }
 
+  async namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean> {
+    const [row]: { held: boolean }[] = await this.dataSource.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM "work_session"
+          WHERE ("createdByUserId" = $1
+                 OR "hostId" IN (SELECT "id" FROM "host" WHERE "ownerUserId" = $1))
+            AND NOT ("organizationId" = ANY($2::uuid[]))
+       ) AS "held"`,
+      [userId, organizationIds],
+    );
+    return row.held;
+  }
+
   async eraseWorkspace(organizationId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // The locks the writers take, in their order and in id order: the projects

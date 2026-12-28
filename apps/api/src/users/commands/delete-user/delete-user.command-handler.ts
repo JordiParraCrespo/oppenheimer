@@ -15,7 +15,8 @@ import { DeleteUserCommand } from './delete-user.command';
 /**
  * An admin's `DELETE /users/{id}` and a person's own `DELETE /profile`.
  *
- * What the account holds elsewhere goes first, through the owning modules'
+ * An account that a workspace staying behind still names is refused before anything
+ * goes. Then what it holds elsewhere goes, through the owning modules'
  * contributions (`AccountErasureRegistry`). The user row goes last, and its sign-ins,
  * tokens, grants, hosts and preferences cascade from it in that one write, so no
  * failure leaves an account without its sign-ins. Every step is idempotent, so a
@@ -47,6 +48,7 @@ export class DeleteUserCommandHandler implements ICommandHandler<DeleteUserComma
       throw new UserDeleteConfirmationMismatchError();
     }
 
+    await this.erasure.assertErasable(user.id);
     await this.sessionCache.evictUser(user.id);
     await this.erasure.eraseFor(user.id);
     user.delete();

@@ -253,6 +253,8 @@ type rolloutLine struct {
 type textPart struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
+	// ImageURL is an image's bytes, as a data URL.
+	ImageURL string `json:"image_url"`
 }
 
 type rolloutPayload struct {
@@ -274,6 +276,9 @@ type rolloutPayload struct {
 	} `json:"action"`
 	Message string   `json:"message"`
 	Images  []string `json:"images"`
+	// LocalImages are the paths of the images attached by path, which is how
+	// Codex takes one pasted into its prompt.
+	LocalImages []string `json:"local_images"`
 	// Item is what an `item_completed` finished.
 	Item *completedItem `json:"item"`
 	// StartedAt is when that began, in milliseconds.
@@ -313,13 +318,17 @@ type chatReader struct {
 	// it in its turn, so a version that writes the message both ways shows it
 	// once.
 	typed string
+	// sent are the images of the last user message written for the model, one
+	// source each. Codex writes that line, with the images' bytes, just before
+	// the one the chat shows, which has only their paths.
+	sent []json.RawMessage
 }
 
 func (c *chatReader) Quiet(time.Duration, int) [][]byte { return nil }
 
 func (c *chatReader) Holds() bool { return false }
 
-func (c *chatReader) Line(raw []byte, _ int) [][]byte {
+func (c *chatReader) Line(raw []byte, max int) [][]byte {
 	c.lines++
 	var line rolloutLine
 	if json.Unmarshal(raw, &line) != nil {
@@ -336,7 +345,11 @@ func (c *chatReader) Line(raw []byte, _ int) [][]byte {
 	id := "codex-" + strconv.Itoa(c.lines)
 	at := line.Timestamp
 	if line.Type == "event_msg" && (p.Type == "user_message" || p.Type == "item_completed" && p.Item.typed()) {
-		return c.event(id, at, p)
+		return c.typedIn(id, at, p, max)
+	}
+	if line.Type == "response_item" && p.Type == "message" && p.Role == "user" {
+		c.sent = imagesOf(p.Content)
+		return nil
 	}
 	entries := c.entries(id, at, line.Type, p)
 	// A turn's start or end, or anything the chat shows bar the status, means
@@ -378,23 +391,8 @@ func (c *chatReader) entries(id, at, kind string, p rolloutPayload) [][]byte {
 
 func (c *chatReader) event(id, at string, p rolloutPayload) [][]byte {
 	switch p.Type {
-	case "user_message":
-		return c.typedBy(id, at, p.Message, len(p.Images))
 	case "item_completed":
-		if !p.Item.typed() {
-			return c.ran(id, at, p.StartedAt, p.Item)
-		}
-		var parts []string
-		images := 0
-		for _, part := range p.Item.Content {
-			switch part.Type {
-			case "text":
-				parts = append(parts, part.Text)
-			case "image", "local_image":
-				images++
-			}
-		}
-		return c.typedBy(id, at, strings.Join(parts, ""), images)
+		return c.ran(id, at, p.StartedAt, p.Item)
 	case "turn_aborted":
 		return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
 	case "token_count":
@@ -471,9 +469,40 @@ func (c *chatReader) item(id, at string, p rolloutPayload) [][]byte {
 	return nil
 }
 
+// imagesOf is the source of each image in a message for the model, nil for
+// one it names some other way than by its bytes.
+func imagesOf(content []textPart) []json.RawMessage {
+	var images []json.RawMessage
+	for _, part := range content {
+		if part.Type == "input_image" {
+			images = append(images, chat.DataURLImage(part.ImageURL))
+		}
+	}
+	return images
+}
+
+// typedIn is the message the person typed, off either line Codex writes it as.
+func (c *chatReader) typedIn(id, at string, p rolloutPayload, max int) [][]byte {
+	if p.Type == "user_message" {
+		return c.typedBy(id, at, p.Message, len(p.Images)+len(p.LocalImages), max)
+	}
+	var parts []string
+	images := 0
+	for _, part := range p.Item.Content {
+		switch part.Type {
+		case "text":
+			parts = append(parts, part.Text)
+		case "image", "local_image":
+			images++
+		}
+	}
+	return c.typedBy(id, at, strings.Join(parts, ""), images, max)
+}
+
 // typedBy is a message the person typed, with the images they attached; ""
-// for the one just shown.
-func (c *chatReader) typedBy(id, at, message string, images int) [][]byte {
+// for the one just shown. The images are drawn only when the line for the
+// model had as many, so one is never drawn as another.
+func (c *chatReader) typedBy(id, at, message string, images, max int) [][]byte {
 	if strings.TrimSpace(message) == "" && images == 0 {
 		return nil
 	}
@@ -482,15 +511,20 @@ func (c *chatReader) typedBy(id, at, message string, images int) [][]byte {
 		return nil
 	}
 	c.typed = key
+	sent := c.sent
+	if len(sent) != images {
+		sent = make([]json.RawMessage, images)
+	}
+	c.sent = nil
 	blocks := []chat.Block{}
 	if message != "" {
 		text, cut := chat.Truncate(message, chat.TextMax)
 		blocks = append(blocks, chat.Block{Type: "text", Text: text, Truncated: cut})
 	}
-	for range images {
-		blocks = append(blocks, chat.Block{Type: "image"})
+	for _, source := range sent {
+		blocks = append(blocks, chat.ImageBlock(source))
 	}
-	return chat.UserEntry(id, at, blocks)
+	return chat.PromptEntry(id, at, blocks, max)
 }
 
 // say is one assistant entry.

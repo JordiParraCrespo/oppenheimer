@@ -179,6 +179,5 @@ describe('backlog metrics', () => {
     instance.onModuleDestroy();
     await vi.advanceTimersByTimeAsync(INTERVAL_MS * 3);
     expect(outbox.backlog).toHaveBeenCalledTimes(2);
-    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 )
 
 // noteBoot counts this start against an update still waiting for its health
@@ -55,8 +57,8 @@ type hostActivity struct {
 		List() []sessionsdomain.Session
 	}
 	clients sessionsapp.TerminalClients
-	// commands counts what shells on this host asked for and is not done yet:
-	// a close that is pushing a branch, say.
+	// commands counts what shells on this host and the consoles asked for and
+	// is not done yet: a close that is pushing a branch, say.
 	commands func() int
 }
 
@@ -82,11 +84,78 @@ func (h hostActivity) Snapshot(ctx context.Context) upddomain.Activity {
 	return activity
 }
 
+// commandsUnderWay counts what the host was asked to do and is still at,
+// from its own shells and from every account's console.
+func (d *Daemon) commandsUnderWay() int { return d.commands.underWay() + d.links.commandsUnderWay() }
+
+// passHealthGate settles an update still pending once this process has been up
+// for upddomain.HealthGate, and reports whether nothing is left to settle.
+//
+// Up is not enough: a version the control plane does not take, or that fails
+// on its way there, leaves the host offline however long it runs. A link that
+// held closes the update, and tries that keep failing on the version's own
+// account undo it. A control plane that cannot be reached says nothing about
+// the version, so the update waits, and so does one the control plane calls
+// too old, which the next check replaces.
+//
+// wentBack says that this version was rolled back, so this process is to end.
+func (d *Daemon) passHealthGate(ctx context.Context, logger *slog.Logger) (settled, wentBack bool) {
+	if !d.Updates.Pending() {
+		return true, false
+	}
+	reached, failing, away := d.links.reached(!d.linksWanted.none())
+	switch {
+	case reached:
+		if err := d.Updates.MarkHealthy(); errors.Is(err, updapp.ErrApplying) {
+			return false, false
+		} else if err != nil {
+			logger.Error("could not close the pending update", slog.Any("error", err))
+			return false, false
+		}
+		return true, false
+	case failing:
+		logger.Error("this version cannot link to the control plane; going back to the one before")
+		err := d.Updates.RollBackUnlinked(ctx)
+		if errors.Is(err, updapp.ErrApplying) {
+			return false, false
+		}
+		if err != nil {
+			logger.Error("could not go back to the version before", slog.Any("error", err))
+		}
+		// Whether or not the service manager took the restart (noteBoot).
+		after, readErr := d.Updates.State()
+		return err == nil, readErr == nil && after.Phase == upddomain.PhaseRolled
+	}
+	if !away {
+		// Nothing says that it is the control plane: a try that hangs looks
+		// like this too, and the attempts are what rolls that back.
+		return false, false
+	}
+	if err := d.Updates.NoteStayedUp(); err != nil && !errors.Is(err, updapp.ErrApplying) {
+		logger.Warn("could not record that the new version stayed up", slog.Any("error", err))
+	}
+	return false, false
+}
+
+// updatePart is the update loop as a part of the daemon. It is critical
+// because the loop ends to end the process.
+func (d *Daemon) updatePart(logger *slog.Logger) lifecycle.Part {
+	return lifecycle.Part{Name: "updates", Critical: true, Run: func(ctx context.Context) error {
+		d.updateLoop(ctx, logger)
+		return nil
+	}}
+}
+
 // updateLoop keeps the host current: the health gate first, then a check at
-// boot and every CheckInterval. It looks again sooner while an update waits
+// boot and every CheckInterval. An update that has not passed the gate does
+// not hold the checks up: a newer release may be what gets the host back. It
+// looks again sooner while an update waits
 // for a quiet moment, and when the control plane refuses this version. A check
 // that fails is logged and retried at the next tick — an unreachable release
 // server is not an incident.
+//
+// It returns before ctx ends only when this version was rolled back, which
+// ends the process: the service manager then starts the version before.
 func (d *Daemon) updateLoop(ctx context.Context, logger *slog.Logger) {
 	gate := time.NewTimer(upddomain.HealthGate)
 	defer gate.Stop()
@@ -94,9 +163,16 @@ func (d *Daemon) updateLoop(ctx context.Context, logger *slog.Logger) {
 	case <-ctx.Done():
 		return
 	case <-gate.C:
-		if err := d.Updates.MarkHealthy(); err != nil {
-			logger.Error("could not close the pending update", slog.Any("error", err))
+	}
+	settle := func() (wentBack bool) {
+		settled, wentBack := d.passHealthGate(ctx, logger)
+		if !settled {
+			gate.Reset(upddomain.UnlinkedInterval)
 		}
+		return wentBack
+	}
+	if settle() {
+		return
 	}
 
 	next := time.NewTimer(0)
@@ -108,6 +184,11 @@ func (d *Daemon) updateLoop(ctx context.Context, logger *slog.Logger) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-gate.C:
+			if settle() {
+				return
+			}
+			continue
 		case <-d.Updates.Refused():
 			refused = true
 			next.Reset(time.Until(checked.Add(upddomain.RefusedInterval)))
@@ -142,8 +223,8 @@ func (d *Daemon) checkForUpdate(ctx context.Context, logger *slog.Logger, refuse
 	if !d.downloads.take(ctx) {
 		return upddomain.Plan{}
 	}
+	defer d.downloads.release()
 	plan, err := d.Updates.Apply(ctx, opts)
-	d.downloads.release()
 	switch {
 	case plan.Action == upddomain.ActionBlocked:
 		logger.Info("update available but not applied", slog.String("to", plan.To), slog.String("reason", plan.Reason))

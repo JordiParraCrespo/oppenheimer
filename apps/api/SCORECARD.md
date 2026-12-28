@@ -174,7 +174,7 @@ What each one left behind:
 | REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
 | REF-063 bot SDK | #1463 | [the live eval](#required-before-main) passed; no product outside the API uses the SDK yet. It is `packages/agents-sdk` now, and its specs, its browser suite and a packed consumer do |
 | REF-064 this guide | #1467 | what this page lists |
-| REF-065 time | #1469 | `Clock` is bound nowhere in the API. #1512 moved the hand-written expiries and elapsed times that it found; B-20 is what is left, and the practice `raw-time` refuses new ones |
+| REF-065 time | #1469 | `Clock` is bound nowhere in the API. #1512 moved the hand-written expiries and elapsed times that it found; B-23 is what is left, and the practice `raw-time` refuses new ones |
 | REF-066 money | #1470 | costs are numbers on the wire, a temporary compatibility measure. The [six-stage move to decimal strings](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) has its first stage done, with the whole-response parity specs (#1510); the other five are planned |
 | REF-067 one Zod | #1476 | text limits now count code points, so an emoji counts as one |
 | REF-068 test doubles | #1482 | ports with no typed fake, and specs that cast or write a port out by hand, in the ledgers of `port-without-a-fake` and `faked-by-cast` |

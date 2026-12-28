@@ -8,6 +8,7 @@ import (
 	"image/draw"
 	"image/jpeg"
 	"math"
+	"strings"
 
 	// The formats an agent keeps an image in that the standard library
 	// reads; a WebP is named in the chat and not previewed.
@@ -102,6 +103,70 @@ func PreviewBytes(data []byte, budget int) *ImageSource {
 		target = min(target, int(float64(longest)*math.Sqrt(float64(limit)/float64(got))))
 	}
 	return nil
+}
+
+// InlineImage is an image's base64 bytes as the source PreviewImage reads, for
+// an agent whose transcript keeps them in another shape. None for no bytes.
+func InlineImage(data string) json.RawMessage {
+	if data == "" {
+		return nil
+	}
+	source, err := json.Marshal(ImageSource{Type: "base64", Data: data})
+	if err != nil {
+		return nil
+	}
+	return source
+}
+
+// DataURLImage is InlineImage of a `data:<type>;base64,<bytes>` URL; none
+// for any other address, which is never fetched.
+func DataURLImage(url string) json.RawMessage {
+	head, data, ok := strings.Cut(url, ",")
+	if !ok || !strings.HasPrefix(head, "data:image/") || !strings.HasSuffix(head, ";base64") {
+		return nil
+	}
+	return InlineImage(data)
+}
+
+// ImageBlock is an image of a message, with the source its preview is made
+// from, when the transcript has one.
+func ImageBlock(source json.RawMessage) Block {
+	block := Block{Type: "image"}
+	if source != nil {
+		block.Sources = []json.RawMessage{source}
+	}
+	return block
+}
+
+// WithPreviews is entry, whose message's content is blocks and whose
+// encoding without previews is bare, with the previews of its images filled
+// in: the room it has left under max is shared between them. An entry the
+// previews took over max (they cannot, by their budget) goes without them.
+func WithPreviews(entry Entry, blocks []Block, bare []byte, max int) []byte {
+	images := 0
+	for i := range blocks {
+		images += len(blocks[i].Sources)
+	}
+	if images == 0 {
+		return bare
+	}
+	share := (max - len(bare) - images*PreviewOverhead) / images
+	if share < PreviewMinBytes {
+		return bare
+	}
+	for i := range blocks {
+		if len(blocks[i].Sources) == 0 {
+			continue
+		}
+		for n, slot := range blocks[i].Slots() {
+			*slot = PreviewImage(blocks[i].Sources[n], share)
+		}
+	}
+	encoded, err := json.Marshal(entry)
+	if err != nil || len(encoded) > max {
+		return bare
+	}
+	return encoded
 }
 
 // onWhite is img as RGBA pixels, laid over white where it was transparent,

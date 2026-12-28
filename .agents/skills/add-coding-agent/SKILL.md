@@ -71,8 +71,8 @@ into `CODING_AGENTS`. The doc comments on `CodingAgentDefinition` and
 - `launch.permission` / `effort` / `prompt` / `conversation` as read, with a
   `launch_test.go` case for a task that starts with `-`. No first
   task means no `prompt`. New session, bots, `sessions run`, Plan's Start
-  session (`takesTask` in
-  `apps/web/src/tasks/dialogs/start-session/lib/agent-options.ts`) and automations (`automation-agent.policy.ts`, `automation-draft.ts`) derive
+  session (`agentTakesTask` in `packages/shared/src/agents/catalog.ts`)
+  and automations (`automation-agent.policy.ts`, `automation-draft.ts`) derive
   from it; add the agent to their comments. `taskIsNote` is the blank
   terminal's alone.
 - `input`: `TYPED_INPUT`; `clear` when the prompt can hold text nobody left

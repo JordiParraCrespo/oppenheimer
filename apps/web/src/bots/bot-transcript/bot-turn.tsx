@@ -1,7 +1,8 @@
+import { type ChatTurnBlock, turnPhase } from '@oppenheimer/frontend-consumer';
 import { type BotAttachment, type BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
-import { type ChatTurnBlock, turnPhase, turnTrail } from '../lib/chat-turns';
+import { turnTrail } from '../lib/turn-trail';
 import { BotAnswerMessage } from './bot-answer-message';
 import { BotAskedMessage } from './bot-asked-message';
 import { BotReply } from './bot-reply';

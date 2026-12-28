@@ -1,9 +1,9 @@
 import { Trace, TraceGroup } from '@oppenheimer/design-system-web';
 import { Search } from '@oppenheimer/design-system-web/icons';
+import { sharedKind, type TraceRun, toolAction } from '@oppenheimer/frontend-consumer';
 import { useExploredLine } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import type { TraceRun } from '../../lib/explored-steps';
-import { groupSummary, sharedKind, toolAction } from '../../lib/tool-activity';
+import { groupSummary } from '../../lib/tool-activity';
 import { BotTraceStep } from './bot-trace-step';
 import { STEP_VIEWS } from './step-views';
 

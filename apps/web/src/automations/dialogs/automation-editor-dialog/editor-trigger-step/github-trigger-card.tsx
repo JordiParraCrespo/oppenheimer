@@ -5,7 +5,7 @@ import {
   TriggerCard,
   useNow,
 } from '@oppenheimer/design-system-web';
-import { eventLabel } from '@oppenheimer/frontend-consumer';
+import { defaultTriggerFilter, eventLabel, type GithubCard } from '@oppenheimer/frontend-consumer';
 import { useTriggerPreview } from '@oppenheimer/frontend-consumer/react';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { formatShortDuration } from '@oppenheimer/frontend-web';
@@ -16,7 +16,6 @@ import {
 } from '@oppenheimer/shared/automations';
 import { useTranslation } from 'react-i18next';
 import { ChoiceToken } from '../../../components/choice-token';
-import { defaultFilter, type GithubCard } from '../lib/automation-draft';
 import { FilterToken } from './filter-token';
 import { listeningText, reposLabelOf } from './lib/github-card-text';
 import { MultiToken } from './multi-token';
@@ -109,7 +108,7 @@ export function GithubTriggerCard({
           }))}
           onValueChange={(value) => {
             const event = value as GithubEventType;
-            onChange({ ...card, event, filter: defaultFilter(event) });
+            onChange({ ...card, event, filter: defaultTriggerFilter(event) });
           }}
         />
         <span>{t('automations.editor.in')}</span>

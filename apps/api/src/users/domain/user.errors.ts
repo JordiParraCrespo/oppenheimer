@@ -25,4 +25,13 @@ export const UserErrors = {
     message: 'The confirmation does not match your email address',
     httpStatus: 400,
   },
+  /**
+   * Sessions the person started, or GitHub installations they connected, stay
+   * in a workspace somebody else owns, and those rows name the account.
+   */
+  HELD_ELSEWHERE: {
+    code: 'USER_004',
+    message: 'The account still has sessions or a GitHub connection in a workspace that stays',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

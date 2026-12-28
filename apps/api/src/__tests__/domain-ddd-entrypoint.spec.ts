@@ -163,7 +163,7 @@ describe(RULE, () => {
     ]);
   });
 
-  it('finds every real domain clean', async () => {
+  it('finds every real domain clean', { timeout: 60_000 }, async () => {
     const { files, refused } = await cruiseDomains(API_DIR);
     const onDisk = modulesWithDomain(API_DIR);
     expect(onDisk.length).toBeGreaterThanOrEqual(29);

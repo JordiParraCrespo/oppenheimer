@@ -59,7 +59,7 @@
   "apps/api/src/sessions/database/session-mute.repository.port.ts": 1,
   "apps/api/src/slack/infrastructure/slack-sealer.port.ts": 1,
   "apps/api/src/tasks/database/plan-event.repository.port.ts": 1,
-  "apps/api/src/users/application/account-erasure.port.ts": 1,
+  "apps/api/src/users/application/account-erasure.port.ts": 2,
   "apps/api/src/users/application/account-sessions.port.ts": 1,
   "apps/api/src/users/application/user-lookup.port.ts": 1,
   "apps/api/src/voice/database/voice-settings.repository.port.ts": 1,

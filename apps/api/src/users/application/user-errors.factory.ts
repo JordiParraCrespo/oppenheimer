@@ -10,4 +10,5 @@ const { classes } = namedCatalogErrors('User', UserErrors);
  */
 export const UserNotFoundError = classes.NOT_FOUND;
 export const UserUsernameTakenError = classes.USERNAME_TAKEN;
+export const UserHeldElsewhereError = classes.HELD_ELSEWHERE;
 export const UserDeleteConfirmationMismatchError = classes.DELETE_CONFIRMATION_MISMATCH;

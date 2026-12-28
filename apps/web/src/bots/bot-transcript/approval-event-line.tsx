@@ -1,11 +1,12 @@
 import { TranscriptDivider } from '@oppenheimer/design-system-web';
 import { Check, CircleAlert, OctagonX, X } from '@oppenheimer/design-system-web/icons';
+import { showsApprovalLine } from '@oppenheimer/frontend-consumer';
 import type { BotApprovalEvent } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OpenSessionButton } from '../components/open-session-button';
 import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
-import { approvalLineKey, showsApprovalLine } from '../lib/approval-event';
+import { approvalLineKey } from '../lib/approval-event';
 
 const ICONS: Record<BotApprovalEvent['outcome'], ReactNode> = {
   approved: <Check />,

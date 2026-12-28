@@ -12,7 +12,7 @@ of scope. Paths are under `apps/api/src/` unless they start elsewhere.
 counted by a command or a text scan, which is approximate. *Reported*: written
 down by whoever did the work beside it, and not rechecked here.
 
-**Priority.** *P1*: a lost or wrong write that touches access; B-10 and B-11 are.
+**Priority.** *P1*: a lost or wrong write that touches access; B-11 and B-20 are.
 *P2*: a wrong answer or lost data a person can reach. *P3*: upkeep, with no wrong
 behavior today, or a wrong answer that is rare and recoverable.
 
@@ -41,7 +41,6 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
 | B-09 | A repository past the thousand a GitHub token's check keeps is still treated as one the token does not open: its stored pull requests are cleared. The API now says the list was cut short; asking GitHub for that one repository, as an installation's listing does, is what is left | `github/application/pull-requests/pull-request-directory.resolver.ts` | P3, read |
-| B-10 | `DELETE /admin/users/{id}` goes to the identity provider alone and never runs `AccountErasureRegistry`. Two foreign keys restrict it (a session the person created, a GitHub installation they connected), and the provider deletes the sessions and sign-ins before the user row with no transaction, so a refused delete leaves an account nobody can sign in to | `admin/commands/remove-user/remove-user.command-handler.ts` | P1, run |
 | B-11 | Deleting an organization that holds sessions is refused after the provider has deleted its members and invitations, with no transaction | `organizations/commands/delete-organization/delete-organization.command-handler.ts` | P1, read |
 | B-12 | A new organization gets two workspaces: the provider's own, because `teams.defaultTeam` is not switched off, and then General | `auth/infrastructure/better-auth.config.ts` | P3, run |
 | B-13 | The unpaged list of an organization's invitations reads 100 of any status and then keeps the pending ones, so some can go missing | `organizations/infrastructure/invitation-auth.gateway.ts` | P2, read |
@@ -49,9 +48,12 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-15 | Banning without an end an account whose ban is timed keeps the old end | `admin/infrastructure/admin-auth.gateway.ts` | P2, run |
 | B-16 | Nothing over HTTP deactivates an account: `updateUserSchema` has no `isActive`, so `PATCH /users/{id}` answers 200 and drops it, and the code that ends a deactivated account's sessions is never reached | `users/commands/update-user/update-user.http.controller.ts` | P2, run |
 | B-17 | A plain member cannot leave an organization: the route asks for `read Member`, which that role does not hold | `organizations/commands/leave-organization/leave-organization.http.controller.ts` | P3, run |
-| B-18 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
-| B-19 | A route leaves out a refusal that it can answer with: 68 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
-| B-20 | Old code works an instant or a length out by hand, in 41 places in production and many more in specs, and 18 rules or calls leave the instant to the clock. A new one is refused | the ledgers of the practices `raw-time` and `clock-in-domain` | P3, measured |
+| B-18 | An account cannot be deleted (`USER_004`, nothing erased) while a workspace somebody else owns has a session they started or that ran on a host of theirs, or a GitHub installation they connected: nothing hands those rows to the owner who stays, and short of deleting that workspace no route removes them | `users/application/account-erasure.port.ts` | P3, run |
+| B-19 | An owner whose member role is stored as a list (`owner,admin`) is not counted as one by `ownedBy` or `ownedOnlyBy`, so deleting their account leaves the workspace with no members, or is refused with `USER_004` when it has a session of theirs | `organizations/database/workspace-lookup.repository.ts` | P3, run |
+| B-20 | A platform `admin` may delete, ban or set the password of a `superadmin`: the admin plugin checks what the caller may do, never whom to, so setting that password and signing in with it gains the `set-role` that `adminRoleAc` withholds. Who may act on whom is a product decision | `auth/infrastructure/better-auth.config.ts` | P1, read |
+| B-21 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
+| B-22 | A route leaves out a refusal that it can answer with: 68 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
+| B-23 | Old code works an instant or a length out by hand, in 41 places in production and many more in specs, and 18 rules or calls leave the instant to the clock. A new one is refused | the ledgers of the practices `raw-time` and `clock-in-domain` | P3, measured |
 
 ## Closed
 
@@ -80,8 +82,8 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | Text between `<` and `>` was deleted, and a NUL answered a 500 | #1561 |
 | A preview hung when its host went away | #1560 |
 | A one-time schedule took days that do not exist | #1563 |
-| A-19 · Routes with no description, or an error they do not document | `route-documentation.spec.ts`, and the practices `undescribed-operation`, `misdescribed-answer` and `undocumented-failure`; B-19 is what is left |
-| A-25 · Nothing held the clock convention | `check:api-structure` (`clock-arithmetic`, `clock-read-unlisted`), and the practices `raw-time` and `clock-in-domain`; B-20 is what is left |
+| A-19 · Routes with no description, or an error they do not document | `route-documentation.spec.ts`, and the practices `undescribed-operation`, `misdescribed-answer` and `undocumented-failure`; B-22 is what is left |
+| A-25 · Nothing held the clock convention | `check:api-structure` (`clock-arithmetic`, `clock-read-unlisted`), and the practices `raw-time` and `clock-in-domain`; B-23 is what is left |
 
 ## Tracked elsewhere
 
@@ -136,6 +138,6 @@ From the repository root:
 node scripts/check-api-structure.mjs                 # modules, and the 22 holds
 pnpm --filter @oppenheimer/api arch                  # boundaries
 node scripts/check-duplication.mjs --list            # copied code, largest first
-node scripts/check-practices.mjs --only undocumented-failure --list    # B-19, and --only undescribed-null
-node scripts/check-practices.mjs --only raw-time --list                # B-20, and --only clock-in-domain
+node scripts/check-practices.mjs --only undocumented-failure --list    # B-22, and --only undescribed-null
+node scripts/check-practices.mjs --only raw-time --list                # B-23, and --only clock-in-domain
 ```

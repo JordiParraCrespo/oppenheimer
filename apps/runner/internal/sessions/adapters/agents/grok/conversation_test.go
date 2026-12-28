@@ -2,9 +2,11 @@ package grok_test
 
 import (
 	"encoding/json"
+	"image"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -154,5 +156,36 @@ func TestASilentCommandShowsNoOutput(t *testing.T) {
 		"rawOutput": map[string]any{"type": "Bash", "output": []int{}, "output_for_prompt": "exit: 0\n", "exit_code": 0, "command": "mkdir notes"}})), 0)
 	if len(got) != 1 || strings.Contains(string(got[0]), `"content":"`) || strings.Contains(string(got[0]), "is_error") {
 		t.Fatalf("result = %s, want one with no output", got)
+	}
+}
+
+// An image sent to Grok, which its session keeps as an ACP image block,
+// reaches the chat as a picture; a linked file stays counted. Regression:
+// "1 file attached" in place of the image.
+func TestAnImageSentToGrokReachesTheChatAsAPreview(t *testing.T) {
+	sessions := t.TempDir()
+	dir := filepath.Join(sessions, url.PathEscape("/w/sessions/xrp"), conversation)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	file := func(content map[string]any) string {
+		return acpLine(map[string]any{"sessionUpdate": "user_message_chunk", "content": content})
+	}
+	lines := []string{
+		chunk("user_message_chunk", "Match this"),
+		file(map[string]any{"type": "image", "mimeType": "image/png", "data": chattest.Picture(t, 40, 10)}),
+		file(map[string]any{"type": "resource_link", "uri": "file:///w/notes.pdf"}),
+		chunk("agent_message_chunk", "Done."),
+	}
+	if err := os.WriteFile(filepath.Join(dir, "updates.jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{GrokSessions: sessions}),
+		domain.Session{Agent: domain.AgentGrok, Launch: domain.Launch{Conversation: conversation}}, sink)
+
+	chattest.Eventually(t, "the prompt", func() bool { return len(sink.Entries()) > 0 })
+	if previews := chattest.Previews(t, sink.Entries()[0]); !slices.Equal(previews, []image.Point{{X: 40, Y: 10}, {}}) {
+		t.Fatalf("previews = %v, want the image's and none for the file", previews)
 	}
 }

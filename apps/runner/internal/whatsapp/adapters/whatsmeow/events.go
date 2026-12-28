@@ -11,6 +11,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // onEvent handles what client reports. An event of a client another has
@@ -35,18 +36,18 @@ func (d *Device) onEvent(client *whatsmeow.Client, raw any) {
 		// Never online: presence is what makes a linked device look like a
 		// person at a keyboard, and a bot that never sleeps is what gets
 		// numbers flagged.
-		go func() {
+		crash.Go("saying that WhatsApp is not read here", func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			_ = client.SendPresence(ctx, types.PresenceUnavailable)
-		}()
+		})
 		phone, name := "", client.Store.PushName
 		if client.Store.ID != nil {
 			phone = client.Store.ID.ToNonAD().String()
 		}
 		listener.Connected(phone, name)
 		d.readChatsSoon(client, listener)
-		go d.sendIdentities(listener)
+		crash.Go("sending WhatsApp identities", func() { d.sendIdentities(listener) })
 	case *events.GroupInfo:
 		// Only a rename changes the list; joins, leaves and settings do not.
 		if evt.Name != nil {
@@ -80,7 +81,7 @@ func (d *Device) onEvent(client *whatsmeow.Client, raw any) {
 		// While pairing, Pair's QR channel reports the failure instead.
 		listener.Disconnected()
 		if client.Store.ID != nil {
-			go d.reconnectOutdated(client)
+			crash.Go("connecting WhatsApp again", func() { d.reconnectOutdated(client) })
 		}
 	case *events.HistorySync:
 		// Asked for none; dropped unread.

@@ -193,7 +193,13 @@ func (a *App) addUpdates() error {
 	}
 	if machine, err := a.Pairing.Identity(); err == nil {
 		updateDeps.Follows = &updates.ReleaseLine{
-			BaseURL: releaseBaseURL(machine), Channel: string(machine.Channel), Pinned: machine.PinnedVersion,
+			BaseURL: releaseBaseURL(machine), Channel: string(machine.Channel),
+			Pinned: func() string {
+				if now, err := a.Pairing.Identity(); err == nil {
+					return now.PinnedVersion
+				}
+				return machine.PinnedVersion
+			},
 		}
 	}
 	updating, err := updates.New(updateDeps)

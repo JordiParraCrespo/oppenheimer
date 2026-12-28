@@ -39,3 +39,6 @@ func FitHello(h Hello) (Hello, SnapshotFit, int) { return fitHello(h) }
 
 // FitHeartbeat is the heartbeat the client would send for b.
 func FitHeartbeat(b Heartbeat) (Heartbeat, SnapshotFit, int) { return fitHeartbeat(b) }
+
+// Note records that the link came up or ended.
+func (c *Client) Note(up bool, err error) { c.note(up, err) }

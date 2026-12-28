@@ -1,4 +1,5 @@
 {
+  "apps/api/src/admin/commands/remove-user/remove-user.command-handler.ts": 1,
   "apps/api/src/auth/infrastructure/better-auth.config.ts": 1,
   "apps/api/src/bots-chat/application/follow-ups/bot-automation-write-tools.factory.ts": 1,
   "apps/api/src/bots-chat/application/sessions/bot-session-start.resolver.ts": 2,

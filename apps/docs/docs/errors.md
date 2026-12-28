@@ -103,6 +103,7 @@ account named is `AUTH_005`.
 | `USER_001` <a id="user_001" /> | User not found                                     | 404  |
 | `USER_002` <a id="user_002" /> | That username is already taken                     | 409  |
 | `USER_003` <a id="user_003" /> | The confirmation does not match your email address | 400  |
+| `USER_004` <a id="user_004" /> | The account still has sessions or a GitHub connection in a workspace that stays | 409  |
 
 ## Profile
 
