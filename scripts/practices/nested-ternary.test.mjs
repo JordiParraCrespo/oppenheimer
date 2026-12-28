@@ -30,9 +30,10 @@ test('a chain in JSX is a hit for each ternary after the first', () => {
   assert.deepEqual(at(text), [3, 3]);
 });
 
-test('two ternaries side by side, and one inside an element another draws, are not', () => {
+test('two ternaries side by side, and one inside an element or a call that another gives, are not', () => {
   assert.deepEqual(at('const a = [x ? 1 : 2, y ? 3 : 4];'), []);
   assert.deepEqual(at('const A = () => (open ? <p>{x ? 1 : 2}</p> : null);'), []);
+  assert.deepEqual(at("const a = x ? String(y ? 1 : 2) : 'none';"), []);
 });
 
 test('one that a condition asks beside something else is not', () => {
