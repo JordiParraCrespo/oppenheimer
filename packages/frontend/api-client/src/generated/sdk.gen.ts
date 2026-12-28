@@ -263,7 +263,7 @@ export const deleteUser = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Get user by ID
  *
- * Any account on this deployment, whatever organization it belongs to.
+ * An administrator reads any account on this deployment; anyone else reads only their own.
  */
 export const findUserById = <ThrowOnError extends boolean = false>(options: Options<FindUserByIdData, ThrowOnError>): RequestResult<FindUserByIdResponses, FindUserByIdErrors, ThrowOnError> => (options.client ?? client).get<FindUserByIdResponses, FindUserByIdErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -562,7 +562,7 @@ export const listOrganizations = <ThrowOnError extends boolean = false>(options?
 /**
  * Create an organization
  *
- * The caller becomes its owner, and it opens as their active organization with a first workspace, General. Without a `slug`, one is made from the name.
+ * The caller becomes its owner, and it becomes their active organization, open on a workspace named General. Without a `slug`, one is made from the name.
  */
 export const createOrganization = <ThrowOnError extends boolean = false>(options: Options<CreateOrganizationData, ThrowOnError>): RequestResult<CreateOrganizationResponses, CreateOrganizationErrors, ThrowOnError> => (options.client ?? client).post<CreateOrganizationResponses, CreateOrganizationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -603,7 +603,7 @@ export const checkSlug = <ThrowOnError extends boolean = false>(options: Options
 /**
  * Delete an organization
  *
- * Deletes it for every member and answers with what was deleted. It cannot be undone.
+ * Deletes it for every member and answers with what was deleted. One that still holds sessions cannot be deleted. It cannot be undone.
  */
 export const deleteOrganization = <ThrowOnError extends boolean = false>(options: Options<DeleteOrganizationData, ThrowOnError>): RequestResult<DeleteOrganizationResponses, DeleteOrganizationErrors, ThrowOnError> => (options.client ?? client).delete<DeleteOrganizationResponses, DeleteOrganizationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -703,7 +703,7 @@ export const updateMemberRole = <ThrowOnError extends boolean = false>(options: 
 /**
  * Remove a member from an organization
  *
- * Ends the membership, the roles and access that came with it, and the member’s sessions. The account itself stays. The last owner cannot be removed.
+ * Ends the membership and the roles, access and API tokens that came with it. The person stays signed in, in another of their organizations if they have one. The last owner cannot be removed.
  */
 export const removeMember = <ThrowOnError extends boolean = false>(options: Options<RemoveMemberData, ThrowOnError>): RequestResult<RemoveMemberResponses, RemoveMemberErrors, ThrowOnError> => (options.client ?? client).delete<RemoveMemberResponses, RemoveMemberErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -725,7 +725,7 @@ export const leaveOrganization = <ThrowOnError extends boolean = false>(options:
 /**
  * List pending invitations for an organization
  *
- * Those nobody has answered or cancelled yet, all in one answer. `GET /v1/organizations/{orgId}/invitations/page` answers them a page at a time.
+ * Those nobody has answered or cancelled yet, found among 100 of the organization’s invitations: one that has sent more can miss some. `GET /v1/organizations/{orgId}/invitations/page` reads every one.
  */
 export const listOrganizationInvitations = <ThrowOnError extends boolean = false>(options: Options<ListOrganizationInvitationsData, ThrowOnError>): RequestResult<ListOrganizationInvitationsResponses, ListOrganizationInvitationsErrors, ThrowOnError> => (options.client ?? client).get<ListOrganizationInvitationsResponses, ListOrganizationInvitationsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1373,7 +1373,7 @@ export const updateHostRunner = <ThrowOnError extends boolean = false>(options: 
 /**
  * List users
  *
- * The identity provider’s list of accounts, with their role and any ban. At most 100 at a time: `limit` and `offset` read further.
+ * The identity provider’s list of accounts, with their role and any ban. It answers 100 unless `limit` says otherwise, and `offset` reads further.
  */
 export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1425,7 +1425,7 @@ export const revokeUserSession = <ThrowOnError extends boolean = false>(options:
 /**
  * Delete a user
  *
- * Deletes the account and its sign-ins through the identity provider. `DELETE /v1/users/{id}` also clears what the account holds elsewhere, such as its hosts and projects. It cannot be undone.
+ * Deletes the account through the identity provider alone, which fails for one that has started a session or connected GitHub. `DELETE /v1/users/{id}` clears what the account holds first: use it instead. It cannot be undone.
  */
 export const removeUser = <ThrowOnError extends boolean = false>(options: Options<RemoveUserData, ThrowOnError>): RequestResult<RemoveUserResponses, RemoveUserErrors, ThrowOnError> => (options.client ?? client).delete<RemoveUserResponses, RemoveUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1477,7 +1477,7 @@ export const setUserRole = <ThrowOnError extends boolean = false>(options: Optio
 /**
  * Ban a user
  *
- * Signs the account out everywhere and refuses its sign-ins until the ban ends. `banExpiresIn` is in seconds; without it the ban stays until it is lifted.
+ * Signs the account out everywhere and refuses its sign-ins until the ban ends. `banExpiresIn` is in seconds; without it a new ban stays until it is lifted, and one already timed keeps its end.
  */
 export const banUser = <ThrowOnError extends boolean = false>(options: Options<BanUserData, ThrowOnError>): RequestResult<BanUserResponses, BanUserErrors, ThrowOnError> => (options.client ?? client).post<BanUserResponses, BanUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -5025,7 +5025,7 @@ export const check = <ThrowOnError extends boolean = false>(options?: Options<Ch
 /**
  * Client-facing capabilities of this deployment
  *
- * What a client can offer here before anyone signs in: the sign-in providers, the GitHub App and pairing a host. It needs no credential.
+ * What this deployment has set up, so a client offers only what works: sign-in providers, the GitHub App, Google Calendar and Gmail, pairing a host and previews. It needs no credential, because the sign-in page reads it.
  */
 export const deploymentCapabilities = <ThrowOnError extends boolean = false>(options?: Options<DeploymentCapabilitiesData, ThrowOnError>): RequestResult<DeploymentCapabilitiesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<DeploymentCapabilitiesResponses, unknown, ThrowOnError>({ url: '/api/v1/health/capabilities', ...options });
 

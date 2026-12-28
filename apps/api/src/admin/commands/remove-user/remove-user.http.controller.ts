@@ -29,7 +29,7 @@ export class RemoveUserHttpController {
   @ApiOperation({
     summary: 'Delete a user',
     description:
-      'Deletes the account and its sign-ins through the identity provider. `DELETE /v1/users/{id}` also clears what the account holds elsewhere, such as its hosts and projects. It cannot be undone.',
+      'Deletes the account through the identity provider alone, which fails for one that has started a session or connected GitHub. `DELETE /v1/users/{id}` clears what the account holds first: use it instead. It cannot be undone.',
   })
   @ApiResponse({ status: 200, type: AdminSuccessResponseDto })
   removeUser(

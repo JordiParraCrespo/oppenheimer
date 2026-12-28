@@ -78,6 +78,11 @@ function errorCodes(sources: readonly string[]): Codes {
         ),
       ].map(([, alias, catalog]) => [alias ?? 'classes', catalog]),
     );
+    // A façade re-exports its classes under a name of their own, and picks from that.
+    for (const [, alias, from] of source.matchAll(/export const (\w+) = (\w+);/g)) {
+      const catalog = catalogOf.get(from);
+      if (catalog) catalogOf.set(alias, catalog);
+    }
     for (const [, name, from, key] of source.matchAll(/export const (\w+Error) = (\w+)\.(\w+);/g)) {
       const code = codes.get(`${catalogOf.get(from)}.${key}`);
       if (code) codes.set(name, code);
@@ -91,7 +96,9 @@ function raisedBy(source: string, codes: Codes): string[] {
   const body = source.replace(/^import[\s\S]*?;$/gm, '');
   const named = [
     ...[...body.matchAll(/\b([A-Z]\w*Error)\b/g)].map(([, name]) => name),
-    ...[...body.matchAll(/new AppError\(\s*(\w+Errors\.\w+)/g)].map(([, entry]) => entry),
+    ...[...body.matchAll(/(?:new AppError\(\s*|requireFound\([^;]*?,\s*)(\w+Errors\.\w+)/g)].map(
+      ([, entry]) => entry,
+    ),
     ...(/\brequire(?:Tenant|Organization)\(/.test(body)
       ? ['TenancyErrors.NO_ACTIVE_ORGANIZATION']
       : []),
@@ -195,10 +202,10 @@ describe('the checks themselves', () => {
     const codes = errorCodes([
       `export const WidgetErrors = {\n  NOT_FOUND: {\n    code: 'WIDGET_001',\n  },\n  FULL: {\n    code: 'WIDGET_002',\n  },\n} as const;`,
       `export const TenancyErrors = {\n  NO_ACTIVE_ORGANIZATION: {\n    code: 'TENANT_001',\n  },\n} as const;`,
-      `const { classes } = namedCatalogErrors('Widget', WidgetErrors);\nexport const WidgetNotFoundError = classes.NOT_FOUND;`,
+      `const { classes } = namedCatalogErrors('Widget', WidgetErrors);\nexport const WidgetNotFoundError = classes.NOT_FOUND;\nexport const WIDGET_CLASSES = classes;\nexport const WidgetFullError = WIDGET_CLASSES.FULL;`,
     ]);
     const raised = raisedBy(
-      `import { WidgetNotFoundError } from './x';\nrequireTenant(scope);\nrequireFound(found, WidgetNotFoundError);\nthrow new AppError(WidgetErrors.FULL);`,
+      `import { WidgetNotFoundError } from './x';\nrequireTenant(scope);\nrequireFound(found, WidgetNotFoundError);\nthrow new WidgetFullError();`,
       codes,
     );
 
@@ -207,6 +214,12 @@ describe('the checks themselves', () => {
       ['WIDGET_002', 'TENANT_001'].sort(),
     );
     expect(undocumented({ responses: REFUSES }, ['WIDGET_001'])).toEqual([]);
+    for (const line of [
+      'throw new AppError(WidgetErrors.FULL);',
+      'requireFound(await find(id), WidgetErrors.FULL);',
+    ]) {
+      expect(raisedBy(line, codes), line).toEqual(['WIDGET_002']);
+    }
     expect(raisedBy(`if (error.code === WidgetErrors.FULL.code) return null;`, codes)).toEqual([]);
     expect(raisedBy(`import { WidgetNotFoundError } from './x';`, codes)).toEqual([]);
   });

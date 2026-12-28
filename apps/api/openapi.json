@@ -1141,7 +1141,7 @@
     },
     "/api/v1/users/{id}": {
       "get": {
-        "description": "Any account on this deployment, whatever organization it belongs to.",
+        "description": "An administrator reads any account on this deployment; anyone else reads only their own.",
         "operationId": "findUserById",
         "parameters": [
           {
@@ -2802,7 +2802,7 @@
     },
     "/api/v1/organizations": {
       "post": {
-        "description": "The caller becomes its owner, and it opens as their active organization with a first workspace, General. Without a `slug`, one is made from the name.",
+        "description": "The caller becomes its owner, and it becomes their active organization, open on a workspace named General. Without a `slug`, one is made from the name.",
         "operationId": "createOrganization",
         "parameters": [],
         "requestBody": {
@@ -3339,7 +3339,7 @@
         ]
       },
       "delete": {
-        "description": "Deletes it for every member and answers with what was deleted. It cannot be undone.",
+        "description": "Deletes it for every member and answers with what was deleted. One that still holds sessions cannot be deleted. It cannot be undone.",
         "operationId": "deleteOrganization",
         "parameters": [
           {
@@ -3907,7 +3907,7 @@
     },
     "/api/v1/organizations/{orgId}/members/{memberIdOrEmail}": {
       "delete": {
-        "description": "Ends the membership, the roles and access that came with it, and the member’s sessions. The account itself stays. The last owner cannot be removed.",
+        "description": "Ends the membership and the roles, access and API tokens that came with it. The person stays signed in, in another of their organizations if they have one. The last owner cannot be removed.",
         "operationId": "removeMember",
         "parameters": [
           {
@@ -4194,7 +4194,7 @@
         ]
       },
       "get": {
-        "description": "Those nobody has answered or cancelled yet, all in one answer. `GET /v1/organizations/{orgId}/invitations/page` answers them a page at a time.",
+        "description": "Those nobody has answered or cancelled yet, found among 100 of the organization’s invitations: one that has sent more can miss some. `GET /v1/organizations/{orgId}/invitations/page` reads every one.",
         "operationId": "listOrganizationInvitations",
         "parameters": [
           {
@@ -8704,7 +8704,7 @@
     },
     "/api/v1/admin/users": {
       "get": {
-        "description": "The identity provider’s list of accounts, with their role and any ban. At most 100 at a time: `limit` and `offset` read further.",
+        "description": "The identity provider’s list of accounts, with their role and any ban. It answers 100 unless `limit` says otherwise, and `offset` reads further.",
         "operationId": "listUsers",
         "parameters": [
           {
@@ -9340,7 +9340,7 @@
         ]
       },
       "delete": {
-        "description": "Deletes the account and its sign-ins through the identity provider. `DELETE /v1/users/{id}` also clears what the account holds elsewhere, such as its hosts and projects. It cannot be undone.",
+        "description": "Deletes the account through the identity provider alone, which fails for one that has started a session or connected GitHub. `DELETE /v1/users/{id}` clears what the account holds first: use it instead. It cannot be undone.",
         "operationId": "removeUser",
         "parameters": [
           {
@@ -9544,7 +9544,7 @@
     },
     "/api/v1/admin/users/{id}/ban": {
       "post": {
-        "description": "Signs the account out everywhere and refuses its sign-ins until the ban ends. `banExpiresIn` is in seconds; without it the ban stays until it is lifted.",
+        "description": "Signs the account out everywhere and refuses its sign-ins until the ban ends. `banExpiresIn` is in seconds; without it a new ban stays until it is lifted, and one already timed keeps its end.",
         "operationId": "banUser",
         "parameters": [
           {
@@ -34289,7 +34289,7 @@
     },
     "/api/v1/health/capabilities": {
       "get": {
-        "description": "What a client can offer here before anyone signs in: the sign-in providers, the GitHub App and pairing a host. It needs no credential.",
+        "description": "What this deployment has set up, so a client offers only what works: sign-in providers, the GitHub App, Google Calendar and Gmail, pairing a host and previews. It needs no credential, because the sign-in page reads it.",
         "operationId": "deploymentCapabilities",
         "parameters": [],
         "responses": {

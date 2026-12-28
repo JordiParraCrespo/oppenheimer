@@ -29,7 +29,7 @@ export class ListUsersHttpController {
   @ApiOperation({
     summary: 'List users',
     description:
-      'The identity provider’s list of accounts, with their role and any ban. At most 100 at a time: `limit` and `offset` read further.',
+      'The identity provider’s list of accounts, with their role and any ban. It answers 100 unless `limit` says otherwise, and `offset` reads further.',
   })
   @ApiQuery({ name: 'searchValue', required: false })
   @ApiQuery({ name: 'searchField', required: false, enum: ['email', 'name'] })

@@ -31,7 +31,7 @@ export class DeleteOrganizationHttpController {
   @ApiOperation({
     summary: 'Delete an organization',
     description:
-      'Deletes it for every member and answers with what was deleted. It cannot be undone.',
+      'Deletes it for every member and answers with what was deleted. One that still holds sessions cannot be deleted. It cannot be undone.',
   })
   @ApiResponse({ status: 200, type: OrganizationResponseDto })
   remove(

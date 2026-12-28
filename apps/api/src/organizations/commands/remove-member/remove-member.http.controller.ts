@@ -31,7 +31,7 @@ export class RemoveMemberHttpController {
   @ApiOperation({
     summary: 'Remove a member from an organization',
     description:
-      'Ends the membership, the roles and access that came with it, and the member’s sessions. The account itself stays. The last owner cannot be removed.',
+      'Ends the membership and the roles, access and API tokens that came with it. The person stays signed in, in another of their organizations if they have one. The last owner cannot be removed.',
   })
   @ApiResponse({ status: 200, type: MemberResponseDto })
   remove(

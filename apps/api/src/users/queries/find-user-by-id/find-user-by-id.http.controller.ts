@@ -30,7 +30,8 @@ export class FindUserByIdHttpController {
   @RequireScopes('users:read')
   @ApiOperation({
     summary: 'Get user by ID',
-    description: 'Any account on this deployment, whatever organization it belongs to.',
+    description:
+      'An administrator reads any account on this deployment; anyone else reads only their own.',
   })
   @ApiResponse({ status: 200, type: UserResponseDto })
   @ApiProblemResponse({

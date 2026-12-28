@@ -31,7 +31,7 @@ export class ListOrganizationInvitationsHttpController {
   @ApiOperation({
     summary: 'List pending invitations for an organization',
     description:
-      'Those nobody has answered or cancelled yet, all in one answer. `GET /v1/organizations/{orgId}/invitations/page` answers them a page at a time.',
+      'Those nobody has answered or cancelled yet, found among 100 of the organization’s invitations: one that has sent more can miss some. `GET /v1/organizations/{orgId}/invitations/page` reads every one.',
   })
   @ApiResponse({ status: 200, type: [InvitationResponseDto] })
   list(

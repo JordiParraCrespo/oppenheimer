@@ -36,7 +36,7 @@ export class CreateOrganizationHttpController {
   @ApiOperation({
     summary: 'Create an organization',
     description:
-      'The caller becomes its owner, and it opens as their active organization with a first workspace, General. Without a `slug`, one is made from the name.',
+      'The caller becomes its owner, and it becomes their active organization, open on a workspace named General. Without a `slug`, one is made from the name.',
   })
   @ApiResponse({ status: 201, type: OrganizationResponseDto })
   async create(

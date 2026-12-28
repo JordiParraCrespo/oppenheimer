@@ -53,7 +53,7 @@ export class HealthProbeController {
   @ApiOperation({
     summary: 'Client-facing capabilities of this deployment',
     description:
-      'What a client can offer here before anyone signs in: the sign-in providers, the GitHub App and pairing a host. It needs no credential.',
+      'What this deployment has set up, so a client offers only what works: sign-in providers, the GitHub App, Google Calendar and Gmail, pairing a host and previews. It needs no credential, because the sign-in page reads it.',
   })
   @ApiResponse({
     status: 200,
