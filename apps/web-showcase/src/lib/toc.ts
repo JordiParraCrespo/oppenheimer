@@ -241,7 +241,7 @@ export const TOC: TocGroup[] = [
       { id: 'chatstack', label: 'Above the composer', icon: LayersIcon, components: ['chat-composer-stack'] },
       { id: 'chatdecisions', label: 'Decisions', icon: ShieldCheckIcon, components: ['chat-decisions'] },
       { id: 'chatcomposer', label: 'Composer extras', icon: MicIcon, components: ['chat-composer-extras'] },
-      { id: 'chatchrome', label: 'Header, find, empty', icon: PanelTopIcon, components: ['chat-header'] },
+      { id: 'chatchrome', label: 'Header, find, empty', icon: PanelTopIcon, components: ['chat-header', 'chat-navigator'] },
     ],
   },
   {

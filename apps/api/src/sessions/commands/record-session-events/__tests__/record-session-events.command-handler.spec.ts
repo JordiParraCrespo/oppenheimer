@@ -104,6 +104,7 @@ describe('RecordSessionEventsCommandHandler', () => {
       rejected: [],
     });
     expect(meter.recordForHost).toHaveBeenCalledWith('h1', 's1', {
+      counting: 1,
       tokens: [],
       tools: [{ source: 'c', hour: 3600, tool: 'Bash', calls: 1 }],
       limits: [],

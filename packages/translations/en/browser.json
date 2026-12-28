@@ -1773,6 +1773,10 @@
         "next": "Next match",
         "close": "Close find"
       },
+      "navigator": {
+        "label": "Messages in this chat",
+        "working": "Working on it"
+      },
       "feedback": {
         "label": "Drafted feedback",
         "review": "Review in terminal",

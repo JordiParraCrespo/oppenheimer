@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import type { HeldFile } from '../../hooks/use-held-files';
 import { useChatState } from '../../hooks/use-session-chat';
 import type { FileHandOff } from '../../lib/file-hand-off';
+import { isPictureFile } from '../../lib/session-files';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';
 import { ChatPermissionCard } from './chat-permission-card';
 import type { ChatSendResult } from './hooks/use-chat-message';
@@ -100,11 +101,12 @@ export function SessionChatSend({
   const permission = question || !agent ? null : answer.permission;
   const blocked = question !== null || permission !== null;
 
-  function deliver(text: string, files: number): ChatSendResult {
+  function deliver(text: string, files: readonly File[]): ChatSendResult {
     // Words alone wait their turn while the agent works; with files, they
     // follow the paths the host already pasted, which cannot wait.
-    if (files > 0) chat.send(text, { files });
-    else chat.post(text);
+    if (files.length > 0) {
+      chat.send(text, { files: files.length, images: files.filter(isPictureFile) });
+    } else chat.post(text);
     onSent();
     return { sent: true };
   }
@@ -117,7 +119,7 @@ export function SessionChatSend({
       setRefusal(t('sessions.session.file.needsText', { agent: sessionAgentLabel(agent) }));
       return { sent: false, landed: [] };
     }
-    return held.length > 0 && upload ? sendWithFiles(text, held, upload) : deliver(text, 0);
+    return held.length > 0 && upload ? sendWithFiles(text, held, upload) : deliver(text, []);
   }
 
   async function sendWithFiles(
@@ -137,7 +139,10 @@ export function SessionChatSend({
     }
     // The paths are on their way, not yet in the prompt: see FILES_SETTLE_MS.
     await new Promise((settled) => setTimeout(settled, FILES_SETTLE_MS));
-    return deliver(text, landed.length);
+    return deliver(
+      text,
+      held.map(({ file }) => file),
+    );
   }
 
   return (

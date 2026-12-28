@@ -458,6 +458,7 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
         ...usage,
         input_tokens_details: {
           cached_tokens: 4,
+          cache_write_tokens: 5,
           cache_write_tokens_details: { ephemeral_5m_input_tokens: 7 },
         },
       };
@@ -497,6 +498,8 @@ describe('OpenAiBotEngine on the Agents SDK', () => {
         inputTokens: 11,
         outputTokens: 3,
         cacheReadTokens: 4,
+        // Charged at a rate of its own; regression: counted as plain input.
+        cacheWriteTokens: 5,
       });
       expect(events.at(-1)).toEqual({ type: 'done', reason: 'completed' });
     },
