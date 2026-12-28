@@ -26,7 +26,7 @@ refused, raised a question or were named in the map. One of the six was a list o
 states typed in a handler, in the row that says 0 above: the words that raise the
 question were not in that line. So the twenty questions on decisions have no list of
 words any more, and are asked of every change to a file of their kind. Over the last
-89 merged pull requests that makes 26.2 questions for each. It was 24.7 before the
+89 merged pull requests that makes 26.3 questions for each. It was 24.7 before the
 four agents, and 25.1 after their mends.
 
 **Does a reviewer who is asked see it?** Each of the 56 in the last row raises a
