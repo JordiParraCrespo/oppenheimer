@@ -42,12 +42,25 @@ const RIGHT = '\u001b[C';
 const LEFT = '\u001b[D';
 const ENTER = '\r';
 const SPACE = ' ';
+const TAB = '\t';
 
 /** The person's own words for a picker's field, or none. A newline in them would be Enter, so it becomes a space. */
 const ownWords = (answer: ChatAnswer): string | null =>
   answer.other?.replace(/\s*\n\s*/g, ' ').trim() || null;
 
 const UNANSWERED: ChatAnswer = { picks: [], other: null };
+
+const PASTE_START = '\u001b[200~';
+const PASTE_END = '\u001b[201~';
+
+/**
+ * Words given to a field as one paste, whose end is its brackets'. Typed, an
+ * agent may hold them back to see if more come, and an Enter in that moment
+ * does something else: Codex 0.180.0 sent the question without its answer at
+ * a gap of 120 ms, and with it at 200.
+ */
+export const pasted = (words: string): string =>
+  `${PASTE_START}${words.replaceAll(PASTE_END, '')}${PASTE_END}`;
 
 /**
  * The keys that answer Claude Code's `AskUserQuestion` picker the way a
@@ -133,6 +146,73 @@ function qwenQuestionKeys(
   return keys;
 }
 
+/**
+ * The keys that answer Codex's `request_user_input`, one write each. Played
+ * into 0.180.0 in tmux: every question is one choice, and its number picks it
+ * and moves on; the last one's sends them all, with no review. Codex adds a
+ * last row of its own, "None of the above", whose notes (Tab) are where the
+ * person's words go: Down to it, Tab, the words, Enter.
+ */
+function codexQuestionKeys(
+  questions: readonly KeyedQuestion[],
+  answers: readonly ChatAnswer[],
+): string[] {
+  return questions.flatMap((question, index) => {
+    const answer = answers[index] ?? UNANSWERED;
+    const other = ownWords(answer);
+    if (!other) return [String((answer.picks[0] ?? 0) + 1)];
+    return [...Array<string>(question.options.length).fill(DOWN), TAB, pasted(other), ENTER];
+  });
+}
+
+/**
+ * The keys that answer OpenCode's `question`, one write each. Played into
+ * 1.19.6 in tmux:
+ *
+ * - one choice: its number picks it and moves on; an answer of the person's
+ *   own is the row after the options, its number, the words, Enter;
+ * - several: a number ticks its option, and the row after them takes words
+ *   the same way, ticked as Enter saves them. Tab moves on;
+ * - then the review ("Confirm"), where Enter sends, unless the only question
+ *   was one choice, which the pick already sent.
+ */
+function openCodeQuestionKeys(
+  questions: readonly KeyedQuestion[],
+  answers: readonly ChatAnswer[],
+): string[] {
+  const keys = questions.flatMap((question, index) => {
+    const answer = answers[index] ?? UNANSWERED;
+    const other = ownWords(answer);
+    const own = other ? [String(question.options.length + 1), pasted(other), ENTER] : [];
+    if (question.multiSelect) return [...answer.picks.map((pick) => String(pick + 1)), ...own, TAB];
+    return other ? own : [String((answer.picks[0] ?? 0) + 1)];
+  });
+  const reviewed = questions.length > 1 || questions[0]?.multiSelect === true;
+  return reviewed ? [...keys, ENTER] : keys;
+}
+
+/**
+ * The keys that answer Antigravity's `ask_question`, one write each. Played
+ * into 1.6.4 in tmux: one choice is answered by its number, which moves on;
+ * several are ticked by their numbers, and Enter moves on. The row after the
+ * options ("Write-in...") takes the person's words in both, its number, the
+ * words, Enter, which moves on too. The last question sends: no review.
+ */
+function antigravityQuestionKeys(
+  questions: readonly KeyedQuestion[],
+  answers: readonly ChatAnswer[],
+): string[] {
+  return questions.flatMap((question, index) => {
+    const answer = answers[index] ?? UNANSWERED;
+    const other = ownWords(answer);
+    const own = other ? [String(question.options.length + 1), pasted(other), ENTER] : null;
+    if (question.multiSelect) {
+      return [...answer.picks.map((pick) => String(pick + 1)), ...(own ?? [ENTER])];
+    }
+    return own ?? [String((answer.picks[0] ?? 0) + 1)];
+  });
+}
+
 const CLAUDE_CODE_QUESTIONS: QuestionPicker = {
   keys: questionKeys,
   gapMs: QUESTION_KEY_GAP_MS,
@@ -147,6 +227,9 @@ const QWEN_QUESTIONS: QuestionPicker = { keys: qwenQuestionKeys, gapMs: 250 };
 
 const QUESTION_PICKERS: Partial<Record<CodingAgentId, QuestionPicker>> = {
   'claude-code': CLAUDE_CODE_QUESTIONS,
+  codex: { keys: codexQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
+  opencode: { keys: openCodeQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
+  antigravity: { keys: antigravityQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
   qwen: QWEN_QUESTIONS,
 };
 

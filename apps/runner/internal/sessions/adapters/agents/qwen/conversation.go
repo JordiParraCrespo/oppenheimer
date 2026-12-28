@@ -366,8 +366,7 @@ func answers(display json.RawMessage) (string, bool) {
 	for _, one := range shown.Answers {
 		given[one.Question] = one.Answer
 	}
-	said, err := json.Marshal(map[string]any{"answers": given})
-	return string(said), err == nil
+	return chat.AnswersText(given)
 }
 
 // tool is a call as the chat knows it, by Qwen's tool names
@@ -405,7 +404,7 @@ func tool(name string, args map[string]any) (string, map[string]any) {
 		// keys of the dialog named here (`questionPickerOf`): Claude Code's
 		// unless one is.
 		args["dialog"] = "qwen"
-		return "AskUserQuestion", args
+		return chat.QuestionTool, args
 	case "exit_plan_mode":
 		return "ExitPlanMode", args
 	}

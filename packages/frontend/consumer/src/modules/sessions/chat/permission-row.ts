@@ -1,0 +1,155 @@
+import type { PermissionOption, PermissionPromptSpec } from '@oppenheimer/shared/sessions';
+import type { ChatPermissionPrompt } from './permission-prompt';
+
+/**
+ * A dialog whose options are one row under its question (`Allow once   Allow
+ * always   Reject`), the way OpenCode draws it: read apart from the numbered
+ * lists because nothing in its words says where the cursor is, or where the
+ * options start.
+ */
+
+/** The colour behind a character, by its row and column on the screen: how a row of options shows its cursor. */
+export type ScreenShade = (row: number, column: number) => number | string | undefined;
+
+/** How many rows of the bottom of the screen a dialog may take. */
+const DIALOG_ROWS = 40;
+/** The bar down a dialog's left side, and what pads a line after it. */
+const BAR = /^[\s│┃]+/u;
+const GAP = / {2,}/;
+
+type AcrossSpec = PermissionPromptSpec & Required<Pick<PermissionPromptSpec, 'across'>>;
+
+interface Row {
+  /** Where it is on the screen. */
+  at: number;
+  raw: string;
+  text: string;
+}
+
+/** The bottom of the screen, its bar and the column drawn beside the dialog taken off. */
+function dialogRows(spec: AcrossSpec, screen: readonly string[]): Row[] {
+  const from = Math.max(0, screen.length - DIALOG_ROWS);
+  const bottom = screen.slice(from);
+  const side = Math.max(...bottom.map((row) => row.search(spec.across.beside)));
+  return bottom.map((row, index) => {
+    const raw = (side > 0 ? row.slice(0, side) : row).trimEnd();
+    return { at: from + index, raw, text: raw.replace(BAR, '') };
+  });
+}
+
+/** The options a row starts with, each with where its label is; what follows them is hints. */
+function optionsOf(spec: AcrossSpec, row: Row): Array<PermissionOption & { column: number }> {
+  const options: Array<PermissionOption & { column: number }> = [];
+  let column = row.raw.length - row.text.length;
+  for (const cell of row.text.split(GAP)) {
+    const rule = spec.choices.find((choice) => choice.label.test(cell));
+    if (!rule) break;
+    column = row.raw.indexOf(cell, column);
+    options.push({
+      label: cell,
+      kind: rule.kind,
+      index: options.length,
+      key: rule.key ?? null,
+      column,
+    });
+    column += cell.length;
+  }
+  return options;
+}
+
+/** The index of the lowest row that is one of these, or -1. */
+function lowest(rows: readonly Row[], is: (row: Row) => boolean): number {
+  for (let at = rows.length - 1; at >= 0; at--) {
+    const row = rows[at];
+    if (row && is(row)) return at;
+  }
+  return -1;
+}
+
+/** Whether everything under a dialog's last row is its own hints: a dialog is the last thing on the screen. */
+const endsWith = (rows: readonly Row[], hint: RegExp) =>
+  rows.some((row) => hint.test(row.text)) &&
+  rows.every((row) => row.text === '' || hint.test(row.text));
+
+/** The row its question is on, the nearest over `under`. */
+const titleOver = (rows: readonly Row[], under: number, titles: readonly RegExp[]) =>
+  lowest(rows.slice(0, under), (row) => titles.some((title) => title.test(row.text)));
+
+const words = (title: string) => title.replace(/^\P{L}+/u, '');
+
+/** The field a refusal opened, which takes the person's words or none. */
+function readNoteStep(
+  spec: PermissionPromptSpec,
+  rows: readonly Row[],
+): ChatPermissionPrompt | null {
+  const step = spec.noteStep;
+  if (!step) return null;
+  const at = titleOver(rows, rows.length, [step.title]);
+  const hintAt = lowest(rows, (row) => step.hint.test(row.text));
+  if (at < 0 || hintAt < at || !endsWith(rows.slice(hintAt), step.hint)) return null;
+  const title = words(rows[at]?.text ?? '');
+  return {
+    id: title,
+    title,
+    head: null,
+    detail: [],
+    options: [
+      { label: title, kind: 'deny', index: 0, key: '\r' },
+      { label: 'Cancel', kind: 'back', index: 1, key: '\u001b' },
+    ],
+    cursor: 0,
+    amendKey: '',
+    pastesNote: spec.pastesNote === true,
+    step: true,
+  };
+}
+
+/** The dialog with its options in a row at the bottom of a screen; none when none is drawn. */
+export function readPermissionRow(
+  spec: AcrossSpec,
+  screen: readonly string[],
+  shade: ScreenShade,
+): ChatPermissionPrompt | null {
+  const rows = dialogRows(spec, screen);
+  const optionsAt = lowest(rows, (row) => optionsOf(spec, row).length > 1);
+  const row = rows[optionsAt];
+  // The hints may share the options' row, or have one of their own on a narrow screen.
+  const hinted = row !== undefined && spec.across.hint.test(row.text);
+  const under = rows.slice(optionsAt + 1);
+  if (
+    !row ||
+    !(hinted ? under.every(({ text }) => text === '') : endsWith(under, spec.across.hint))
+  )
+    return readNoteStep(spec, rows);
+  const titleAt = titleOver(rows, optionsAt, spec.titles);
+  if (titleAt < 0) return null;
+
+  const found = optionsOf(spec, row);
+  const kinds = found.map((option) => option.kind);
+  const allows = kinds.includes('once') || kinds.includes('always');
+  const refuses = kinds.includes('deny') || kinds.includes('back');
+  if (!allows || !refuses) return null;
+
+  // The option under the cursor has a colour behind it that the gap past its
+  // padding has not.
+  const cursor = found.findIndex(
+    ({ column, label }) => shade(row.at, column) !== shade(row.at, column + label.length + 1),
+  );
+  const titled = rows[titleAt]?.text ?? '';
+  const title = words(titled);
+  const detail = rows
+    .slice(titleAt + 1, optionsAt)
+    .map(({ text }) => text)
+    .filter((text) => text !== '');
+  return {
+    id: [title, ...detail, ...found.map((option) => option.label)].join('\u0000'),
+    title,
+    head: null,
+    detail,
+    options: found.map(({ column: _column, ...option }) => option),
+    cursor: Math.max(0, cursor),
+    amendKey: null,
+    across: true,
+    step: spec.steps?.some((step) => step.test(titled)) === true,
+  };
+}

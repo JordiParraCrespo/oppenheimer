@@ -17,6 +17,7 @@ import type { ChatCommand } from '@oppenheimer/shared/protocol';
 import {
   type ChatAnswer,
   PERMISSION_KEY_GAP_MS,
+  pasted,
   permissionChoiceKeys,
   questionPickerOf,
 } from '@oppenheimer/shared/sessions';
@@ -153,9 +154,6 @@ const EMPTY: ChatState = {
   commands: null,
 };
 
-/** Several lines go to the agent as one bracketed paste, so a newline in them is not Enter. */
-const PASTE_START = '\u001b[200~';
-const PASTE_END = '\u001b[201~';
 /** The key that stops Claude Code's turn. */
 const ESCAPE = '\u001b';
 /** How long the agent's prompt takes the text before Enter submits it. */
@@ -568,13 +566,8 @@ export class SessionChat {
     if (!type || (empty && !withFiles)) return;
     const sent = this.startSending(empty ? '' : message, files);
     const typeMessage = () => {
-      // A paste's end in the words would end the paste early: it is dropped.
-      if (!empty)
-        type(
-          this.bracketed || message.includes('\n')
-            ? `${PASTE_START}${message.replaceAll(PASTE_END, '')}${PASTE_END}`
-            : message,
-        );
+      // Several lines go as one paste, so a newline in them is not Enter.
+      if (!empty) type(this.bracketed || message.includes('\n') ? pasted(message) : message);
       setTimeout(() => type('\r', sent), SUBMIT_AFTER_TEXT_MS);
     };
     // A prompt can hold text nobody left there (ZCode recalls its last one on
@@ -718,7 +711,7 @@ export class SessionChat {
       setTimeout(() => type(key), index * PERMISSION_KEY_GAP_MS);
     });
     const words = note?.trim();
-    if (words && !this.state.permission.amendKey) {
+    if (words && this.state.permission.amendKey === null) {
       setTimeout(
         () => this.send(words),
         keys.length * PERMISSION_KEY_GAP_MS + NOTE_AFTER_REFUSAL_MS,

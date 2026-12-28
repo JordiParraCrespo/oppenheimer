@@ -12,7 +12,8 @@ import { permissionRow, permissionStatus, permissionTitle } from './lib/permissi
  * Allow once, Always allow where the agent offers it (in its own words for
  * what it would stop asking about) and Deny. Focus lands on Allow once as
  * the card appears, so 1, 2, 3 pick a row, Enter takes the one focused and
- * Escape denies, as in the agent's terminal. Deny with a note opens a field
+ * Escape denies (or goes back, where that is all the dialog offers), as in the
+ * agent's terminal. Deny with a note opens a field
  * for what the agent should do instead. A command that can delete or
  * overwrite work tints the card amber, a hint and not a gate.
  *
@@ -39,6 +40,7 @@ export function ChatPermissionCard({
   const { call, prompt } = pending;
   const choices = permissionChoices(prompt);
   const refusal = choices.find((choice) => choice.kind === 'deny') ?? null;
+  const dismissal = refusal ?? choices.find((choice) => choice.kind === 'back');
   const answered = picked !== null;
   const caution = call?.kind === 'command' && call.target ? riskyCommand(call.target) : false;
 
@@ -59,7 +61,7 @@ export function ChatPermissionCard({
       picked={answered ? choices.findIndex((choice) => choice.option === picked) : null}
       disabled={answered || noting}
       onChoose={(index) => choose(choices[index])}
-      onDismiss={() => choose(refusal ?? undefined)}
+      onDismiss={() => choose(dismissal)}
       foot={
         noting && refusal ? (
           <div className="flex w-full flex-col gap-2">

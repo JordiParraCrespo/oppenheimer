@@ -79,6 +79,19 @@ func (a api) Sessions(ctx context.Context, directory string) ([]parts.Session, e
 	return sessions, nil
 }
 
+// Idle is whether OpenCode runs no turn in a conversation: its status lists
+// those it does, one that waits on the person included, and no other.
+func (a api) Idle(ctx context.Context, session string) (bool, error) {
+	var statuses map[string]struct {
+		Type string `json:"type"`
+	}
+	if err := a.get(ctx, "/session/status", nil, &statuses); err != nil {
+		return false, err
+	}
+	status, listed := statuses[session]
+	return !listed || status.Type == "idle", nil
+}
+
 // Messages is a conversation's messages through OpenCode's API, which pages
 // from the newest when asked for a limit.
 func (a api) Messages(ctx context.Context, session string, limit int) ([]parts.Message, error) {

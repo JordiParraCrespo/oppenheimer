@@ -1767,6 +1767,7 @@
         "deny": "Denegar",
         "denyHint": "Detener y decirle a {{agent}} qué hacer en su lugar",
         "keys": "{{first}}–{{last}} para elegir · Esc para denegar",
+        "keysBack": "{{first}}–{{last}} para elegir · Esc para volver",
         "withNote": "Denegar con una nota",
         "note": "¿Qué debería hacer {{agent}} en su lugar?",
         "noteLabel": "Tu nota para {{agent}}",

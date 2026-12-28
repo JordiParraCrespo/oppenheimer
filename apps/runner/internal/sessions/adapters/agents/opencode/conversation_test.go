@@ -39,6 +39,8 @@ type server struct {
 	events    []chan string
 	listening int
 	done      chan struct{}
+	// busy are the conversations it says it runs a turn in.
+	busy map[string]bool
 }
 
 func newServer(t *testing.T) *server {
@@ -55,6 +57,15 @@ func newServer(t *testing.T) *server {
 		oc.asked = r.URL.Query().Get("directory")
 		oc.listed++
 		_ = json.NewEncoder(w).Encode(oc.sessions)
+	})
+	mux.HandleFunc("GET /session/status", func(w http.ResponseWriter, _ *http.Request) {
+		oc.mu.Lock()
+		defer oc.mu.Unlock()
+		statuses := map[string]any{}
+		for id := range oc.busy {
+			statuses[id] = map[string]any{"type": "busy"}
+		}
+		_ = json.NewEncoder(w).Encode(statuses)
 	})
 	mux.HandleFunc("GET /session/{id}/message", func(w http.ResponseWriter, r *http.Request) {
 		oc.mu.Lock()
@@ -270,6 +281,7 @@ func lastText(sink *chattest.Recorder) string {
 // know them.
 func TestAnOpenCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 	oc := newServer(t)
+	oc.busy = map[string]bool{"ses_a": true}
 	oc.conversation("ses_a", 1_700_000_000_000)
 	oc.say("ses_a", userMessage("msg_1", "run the tests"))
 	oc.say("ses_a", assistantMessage("msg_2", false,
@@ -347,6 +359,39 @@ func TestOpenCodeEditsAndStopsReadAsTheChatKnowsThem(t *testing.T) {
 	}
 	if stop := chattest.Block(got[3]); got[3]["type"] != "user" || stop["text"] != "[Request interrupted by user]" {
 		t.Fatalf("last entry = %v, want the interrupted note", got[3])
+	}
+}
+
+// A permission refused ends the turn, though OpenCode leaves the reply as one
+// that goes on (1.19.6): only its status says it is idle. Regression: the chat
+// drew the turn as still working, and queued every message sent after it. A
+// turn that waits on the person, or goes on, is not ended.
+func TestAnOpenCodeTurnRefusedAPermissionEnds(t *testing.T) {
+	refused := bashCall("error")
+	refused["state"].(map[string]any)["error"] = "The user rejected permission to use this specific tool call."
+	reply := assistantMessage("msg_2", true, refused)
+	reply["info"].(map[string]any)["finish"] = "tool-calls"
+	oc := newServer(t)
+	oc.busy = map[string]bool{"ses_1": true}
+	oc.conversation("ses_1", 10)
+	oc.say("ses_1", userMessage("msg_1", "Run the tests"))
+	oc.say("ses_1", reply)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+
+	oc.checked(t)
+	if got := sink.Entries(); len(got) != 3 {
+		t.Fatalf("entries = %v, want the prompt, the call and its refusal while the turn is busy", got)
+	}
+	oc.mu.Lock()
+	oc.busy = nil
+	oc.mu.Unlock()
+	chattest.Eventually(t, "the turn's end", func() bool { return len(sink.Entries()) == 4 })
+	oc.checked(t)
+	got := sink.Entries()
+	last, _ := got[len(got)-1]["message"].(map[string]any)
+	if len(got) != 4 || last["content"] != "[Request interrupted by user]" {
+		t.Fatalf("entries = %v, want the turn ended once", got)
 	}
 }
 

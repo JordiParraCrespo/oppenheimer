@@ -8,6 +8,7 @@ const LABELS = {
   always: 'sessions.chat.permission.alwaysAllow',
   decline: 'sessions.chat.permission.deny',
   deny: 'sessions.chat.permission.deny',
+  back: 'sessions.chat.permission.back',
   mode: 'sessions.chat.permission.allowOnce',
 } as const;
 
@@ -16,6 +17,7 @@ const TONES = {
   always: 'default',
   decline: 'default',
   deny: 'danger',
+  back: 'default',
   mode: 'default',
 } as const;
 
@@ -68,12 +70,15 @@ export function permissionStatus(
   },
   t: TFunction,
 ): string {
-  if (picked !== null) {
-    const kind = choices.find((choice) => choice.option === picked)?.kind;
+  const kind = choices.find((choice) => choice.option === picked)?.kind;
+  if (kind && kind !== 'back') {
     return kind === 'once' || kind === 'always'
       ? t('sessions.chat.permission.allowed', { agent })
       : t('sessions.chat.permission.denied', { agent });
   }
   if (caution) return t('sessions.chat.permission.caution');
-  return t('sessions.chat.permission.keys', { first: 1, last: choices.length });
+  const keys = { first: 1, last: choices.length };
+  return choices.some((choice) => choice.kind === 'deny')
+    ? t('sessions.chat.permission.keys', keys)
+    : t('sessions.chat.permission.keysBack', keys);
 }

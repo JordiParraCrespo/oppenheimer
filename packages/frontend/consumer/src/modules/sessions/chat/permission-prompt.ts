@@ -3,6 +3,7 @@ import type {
   PermissionOption,
   PermissionPromptSpec,
 } from '@oppenheimer/shared/sessions';
+import { readPermissionRow, type ScreenShade } from './permission-row';
 import type { ChatToolCall, ChatTurn } from './session-chat-types';
 
 /**
@@ -22,12 +23,16 @@ export interface ChatPermissionPrompt extends KeyedPermission {
   /** The lines between that and the question: the command, the file, the URL. */
   detail: string[];
   options: PermissionOption[];
+  /** A choice in the dialog before opened it, so it asks about that choice and not about the call. */
+  step?: boolean;
 }
 
 /** How much of the bottom of the screen a dialog is looked for in. */
 const DIALOG_ROWS = 40;
 /** How many lines over its question are kept as what it asks about. */
 const DETAIL_ROWS = 12;
+/** How many rows its question may take, wrapped on a narrow screen. */
+const TITLE_ROWS = 3;
 /** How many rows under its last option its footer may be. */
 const FOOTER_ROWS = 3;
 
@@ -65,6 +70,34 @@ function optionRow(row: string): OptionRow | null {
 const clean = (row: string) => row.replace(SIDES, '');
 
 /**
+ * The question over the options, which start at `first`: the line right over
+ * them, or, where the dialog says what it asks about under it, the first line
+ * over that which reads as one. On a narrow screen it goes on for a row or
+ * two more, so each place is read with the rows under it joined.
+ */
+function titleOver(
+  spec: PermissionPromptSpec,
+  rows: readonly string[],
+  first: number,
+): { title: string; at: number; end: number } | null {
+  let passed = 0;
+  for (let at = first - 1; at >= 0 && first - at <= DETAIL_ROWS + TITLE_ROWS; at--) {
+    if (RULE.test(rows[at] ?? '')) return null;
+    if (clean(rows[at] ?? '') === '') continue;
+    let title = '';
+    for (let end = at; end < Math.min(first, at + TITLE_ROWS); end++) {
+      const line = clean(rows[end] ?? '');
+      if (line === '') break;
+      title = title ? `${title} ${line}` : line;
+      if (spec.titles.some((pattern) => pattern.test(title))) return { title, at, end };
+    }
+    passed += 1;
+    if (spec.detailAt === 'above' && passed >= TITLE_ROWS) return null;
+  }
+  return null;
+}
+
+/**
  * The permission dialog at the bottom of a screen, read with the agent's
  * spec (`permissionPromptOf`), given as its rows top to bottom; none when
  * none is drawn. The dialog is its question, then options numbered from 1 in
@@ -73,11 +106,15 @@ const clean = (row: string) => row.replace(SIDES, '');
  * spec does not know, an option it cannot tell, or a dialog with no way to
  * allow or to refuse is no dialog: the console never answers what it cannot
  * read. Only the lowest one counts, so one left in the scrollback is not.
+ * `shade` is the colour behind each character, the one thing that shows the
+ * cursor of an agent whose options are a row (`permission-row.ts`).
  */
 export function readPermissionPrompt(
   spec: PermissionPromptSpec,
   screen: readonly string[],
+  shade: ScreenShade = () => undefined,
 ): ChatPermissionPrompt | null {
+  if (spec.across) return readPermissionRow({ ...spec, across: spec.across }, screen, shade);
   const rows = screen.slice(-DIALOG_ROWS).map((row) => row.trimEnd());
   let first = -1;
   for (let at = rows.length - 1; at >= 0; at--) {
@@ -100,26 +137,15 @@ export function readPermissionPrompt(
     }
     const last = found.at(-1);
     const indent = raw.length - raw.trimStart().length;
-    if (option || !last || raw.trim() === '' || indent < last.column) break;
+    if (option || !last || raw.trim() === '' || (indent < last.column && !spec.flushLabels)) break;
     last.label = `${last.label} ${raw.trim()}`;
     end = at;
   }
   if (found.length < 2) return null;
 
-  // The question is the line over the options, or, where the dialog says
-  // what it asks about under it, the first line over that it reads as one.
-  let titleAt = -1;
-  for (let at = first - 1; at >= 0 && first - at <= DETAIL_ROWS + 1; at--) {
-    const line = clean(rows[at] ?? '');
-    if (RULE.test(rows[at] ?? '')) break;
-    if (spec.titles.some((pattern) => pattern.test(line))) {
-      titleAt = at;
-      break;
-    }
-    if (line !== '' && spec.detailAt === 'above') break;
-  }
-  if (titleAt < 0) return null;
-  const title = clean(rows[titleAt] ?? '');
+  const titled = titleOver(spec, rows, first);
+  if (!titled) return null;
+  const { title, at: titleAt, end: titleEnd } = titled;
 
   const options: PermissionOption[] = [];
   for (const [index, row] of found.entries()) {
@@ -133,12 +159,16 @@ export function readPermissionPrompt(
   if (!allows || !refuses) return null;
 
   const said: string[] = [];
+  let over: string | null = null;
   if (spec.detailAt === 'below') {
-    for (const raw of rows.slice(titleAt + 1, first)) said.push(clean(raw));
+    for (const raw of rows.slice(titleEnd + 1, first)) said.push(clean(raw));
   } else {
     for (let at = titleAt - 1; at >= 0 && said.length < DETAIL_ROWS + 1; at--) {
       const raw = rows[at] ?? '';
-      if (RULE.test(raw)) break;
+      if (RULE.test(raw)) {
+        over = clean(rows[at - 1] ?? '') || null;
+        break;
+      }
       if (!DOTTED.test(raw)) said.unshift(clean(raw));
     }
   }
@@ -152,16 +182,22 @@ export function readPermissionPrompt(
     0,
     found.findIndex((row) => row.cursor),
   );
-  const head = spec.detailAt === 'above' ? (lines[0] ?? null) : null;
-  const detail = spec.detailAt === 'above' ? lines.slice(1) : lines;
+  const headed = spec.detailAt === 'above' && !spec.headOverRule;
+  const overRule = spec.headOverRule ? over : null;
+  const head = headed ? (lines[0] ?? null) : overRule;
+  const detail = headed ? lines.slice(1) : lines;
+  // Not what the card leaves to the terminal: Antigravity adds two such
+  // options while its cursor is on No, and it is the same dialog.
+  const offered = options.filter((option) => option.kind !== 'mode');
   return {
-    id: [title, ...lines, ...options.map((option) => option.label)].join('\u0000'),
+    id: [title, ...lines, ...offered.map((option) => option.label)].join('\u0000'),
     title,
     head,
     detail,
     options,
     cursor,
     amendKey,
+    pastesNote: spec.pastesNote === true,
   };
 }
 
@@ -181,7 +217,8 @@ export interface ChatPendingPermission {
   /**
    * The call the dialog asks about: the last one in the turn with no result
    * yet, inside the subagent that made it when one did; none while the
-   * transcript has not caught up with the screen.
+   * transcript has not caught up with the screen, and for a dialog that asks
+   * about the choice before it (`ChatPermissionPrompt.step`).
    */
   call: ChatToolCall | null;
 }
@@ -212,7 +249,7 @@ export function pendingPermission(
   if (!prompt) return null;
   const call = turn ? openCall(turn.steps) : null;
   if (call?.kind === 'question') return null;
-  return { prompt, call };
+  return { prompt, call: prompt.step ? null : call };
 }
 
 /** One command of a line, between the operators that join several. */

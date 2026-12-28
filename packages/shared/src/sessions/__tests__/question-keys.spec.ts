@@ -143,6 +143,82 @@ describe("Qwen Code's question picker", () => {
   });
 });
 
+/**
+ * Codex's, OpenCode's and Antigravity's pickers. Each case was played into the
+ * CLI in tmux (Codex 0.180.0, OpenCode 1.19.6, Antigravity 1.6.4) and its
+ * conversation kept the answers said here.
+ */
+const paste = (words: string) => `\u001b[200~${words}\u001b[201~`;
+const word = (other: string) => ({ picks: [], other });
+const pick = (...picks: number[]) => ({ picks, other: null });
+
+describe("Codex's question picker", () => {
+  const { keys } = questionPickerOf('codex');
+
+  // What breaks this: a key after the last pick lands in Codex's prompt.
+  it('answers each question with its number, the last of which sends them all', () => {
+    expect(keys([scope], [pick(1)])).toEqual(['2']);
+    expect(keys([scope, scope], [pick(1), pick(0)])).toEqual(['2', '1']);
+  });
+
+  // What breaks this: typed words, which Codex still holds back as the Enter
+  // comes, so it asks to send the question with no answer.
+  it('pastes words of the person’s own into the notes of the row Codex adds', () => {
+    expect(keys([scope, scope], [word('use\nduckdb'), pick(0)])).toEqual([
+      DOWN,
+      DOWN,
+      DOWN,
+      '\t',
+      paste('use duckdb'),
+      '\r',
+      '1',
+    ]);
+  });
+});
+
+describe("OpenCode's question picker", () => {
+  const { keys } = questionPickerOf('opencode');
+
+  it('answers a lone choice by number or in words, which sends it with no review', () => {
+    expect(keys([scope], [pick(1)])).toEqual(['2']);
+    expect(keys([scope], [word('Only icons')])).toEqual(['4', paste('Only icons'), '\r']);
+  });
+
+  it('leaves a question that takes several with Tab, and confirms the review', () => {
+    expect(keys([platforms, scope], [{ picks: [0, 2], other: 'TV' }, pick(1)])).toEqual([
+      '1',
+      '3',
+      '4',
+      paste('TV'),
+      '\r',
+      '\t',
+      '2',
+      '\r',
+    ]);
+    expect(keys([platforms], [pick(1)])).toEqual(['2', '\t', '\r']);
+  });
+});
+
+describe("Antigravity's question picker", () => {
+  const { keys } = questionPickerOf('antigravity');
+
+  it('answers one choice by number or in words, with no review after the last', () => {
+    expect(keys([scope, scope], [pick(1), word('Only icons')])).toEqual([
+      '2',
+      '4',
+      paste('Only icons'),
+      '\r',
+    ]);
+  });
+
+  // What breaks this: a second Enter after the words, which answers the next
+  // question with whatever its cursor is on.
+  it('sends the ticks with one Enter, the words’ own when there are some', () => {
+    expect(keys([platforms], [pick(0, 2)])).toEqual(['1', '3', '\r']);
+    expect(keys([platforms], [{ picks: [0], other: 'TV' }])).toEqual(['1', '4', paste('TV'), '\r']);
+  });
+});
+
 describe('questionPickerOf', () => {
   it('answers any agent without a picker of its own as Claude Code', () => {
     const claude = questionPickerOf('claude-code');

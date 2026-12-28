@@ -47,6 +47,8 @@ type reading struct {
 	lines       int
 	seenPlanner bool
 	pending     []string
+	// asked are the questions waiting for the person, by their call.
+	asked map[string][]chat.Question
 	// conversation is the id of the conversation read, from its file's path.
 	conversation string
 	// prompt is the step index of the last prompt, and open the id of the
@@ -201,6 +203,9 @@ func (c *reading) plannerResponse(id string, step record, max int) [][]byte {
 	for i, tc := range step.ToolCalls {
 		callID := id + ":" + strconv.Itoa(i)
 		name, input := toolUse(tc.Name, tc.Args)
+		if tc.Name == questionTool {
+			c.asked = map[string][]chat.Question{callID: questionsOf(tc.Args)}
+		}
 		compact, cut := chat.CompactValue(input, chat.ToolInputMax)
 		blocks = append(blocks, chat.Block{
 			Type: "tool_use", ID: callID, Name: name, Input: compact, Truncated: cut,
@@ -311,6 +316,15 @@ func (c *reading) toolResult(id string, step record, max int) [][]byte {
 	if text == "" && step.Error != "" {
 		text = step.Error
 	}
+	if questions, ok := c.asked[callID]; ok {
+		delete(c.asked, callID)
+		// Every question skipped is the person's Escape: dismissed.
+		said, answered := answersOf(questions, text)
+		if answered {
+			text = said
+		}
+		failed = failed || !answered
+	}
 	cut, truncated := chat.Truncate(text, chat.ToolResultMax)
 
 	imagePaths := imagesOf(c.home, step.Media)
@@ -381,11 +395,15 @@ func userText(content string) string {
 }
 
 // cleanResult strips the leading `Created At:` / `Completed At:` timestamp
-// header lines Antigravity prepends to tool result content.
+// header lines Antigravity prepends to tool result content, and the
+// `Duration:` that follows them for a call that took a while.
 func cleanResult(content string) string {
+	completed := false
 	for {
 		trimmed := strings.TrimLeft(content, "\r\n")
-		if strings.HasPrefix(trimmed, "Created At:") || strings.HasPrefix(trimmed, "Completed At:") {
+		done := strings.HasPrefix(trimmed, "Completed At:")
+		if done || strings.HasPrefix(trimmed, "Created At:") || completed && strings.HasPrefix(trimmed, "Duration:") {
+			completed = done
 			idx := strings.IndexByte(trimmed, '\n')
 			if idx < 0 {
 				return ""

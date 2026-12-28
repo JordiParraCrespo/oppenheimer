@@ -1,0 +1,97 @@
+import type { ChatPermissionPrompt } from '@oppenheimer/frontend-consumer';
+import type { PermissionChoiceKind } from '@oppenheimer/shared/sessions';
+import { describe, expect, it } from 'vitest';
+import { permissionChoices } from '../session-chat/session-chat-send/lib/permission-choices';
+import { permissionStatus } from '../session-chat/session-chat-send/lib/permission-copy';
+
+/** The rows the card offers for an agent's dialog, and the line under them. */
+
+const prompt = (
+  options: Array<[PermissionChoiceKind, string]>,
+  step = false,
+): ChatPermissionPrompt => ({
+  id: 'dialog',
+  title: 'Run this command?',
+  head: null,
+  detail: [],
+  options: options.map(([kind, label], index) => ({ kind, label, index, key: null })),
+  cursor: 0,
+  amendKey: null,
+  step,
+});
+
+const words = (of: ChatPermissionPrompt) => permissionChoices(of).map((choice) => choice.words);
+
+describe('permissionChoices', () => {
+  // What breaks this: two rows that both read "Always allow", with nothing to
+  // tell this conversation from every one after it.
+  it('says what each "always" covers, in the agent\'s words after the card\'s own', () => {
+    expect(
+      words(
+        prompt([
+          ['once', 'Yes, run command'],
+          [
+            'always',
+            "Yes, and always allow in this conversation for commands that start with 'touch'",
+          ],
+          [
+            'always',
+            "Yes, and always allow for commands that start with 'touch' (Persist to settings.json)",
+          ],
+          ['deny', 'No, cancel'],
+        ]),
+      ),
+    ).toEqual([
+      null,
+      "In this conversation for commands that start with 'touch'",
+      "For commands that start with 'touch' (Persist to settings.json)",
+      null,
+    ]);
+  });
+
+  it('adds no words where the agent has none of its own', () => {
+    expect(
+      words(
+        prompt([
+          ['once', 'Allow once'],
+          ['always', 'Allow always'],
+          ['deny', 'Reject'],
+        ]),
+      ),
+    ).toEqual([null, null, null]);
+    expect(
+      words(
+        prompt(
+          [
+            ['always', 'Confirm'],
+            ['back', 'Cancel'],
+          ],
+          true,
+        ),
+      ),
+    ).toEqual([null, null]);
+  });
+});
+
+describe('permissionStatus', () => {
+  const t = ((key: string) => key) as never;
+
+  // What breaks this: "Esc to deny" over a step whose Escape only goes back,
+  // or "Denied" once it has.
+  it('says that Escape goes back where nothing on the dialog refuses', () => {
+    const choices = permissionChoices(
+      prompt(
+        [
+          ['always', 'Confirm'],
+          ['back', 'Cancel'],
+        ],
+        true,
+      ),
+    );
+    const said = (picked: number | null) =>
+      permissionStatus({ choices, picked, caution: false, agent: 'OpenCode' }, t);
+    expect(said(null)).toBe('sessions.chat.permission.keysBack');
+    expect(said(1)).toBe('sessions.chat.permission.keysBack');
+    expect(said(0)).toBe('sessions.chat.permission.allowed');
+  });
+});

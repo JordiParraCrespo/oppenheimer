@@ -668,6 +668,7 @@
       "deny": "Deny",
       "denyHint": "Stop, and tell {{agent}} what to do instead",
       "keys": "{{first}}–{{last}} to choose · Esc to deny",
+      "keysBack": "{{first}}–{{last}} to choose · Esc to go back",
       "withNote": "Deny with a note",
       "note": "What should {{agent}} do instead?",
       "noteLabel": "Your note for {{agent}}",

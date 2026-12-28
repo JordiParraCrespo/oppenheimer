@@ -18,6 +18,9 @@ var idPattern = regexp.MustCompile(`^[0-9A-Za-z_-]{1,128}$`)
 // Aborted is the name of the error on a reply the person stopped.
 const Aborted = "MessageAbortedError"
 
+// ToolCalls is how a reply finishes that another is to follow.
+const ToolCalls = "tool-calls"
+
 // Store is where an agent's conversations are read: its API, or its database.
 type Store interface {
 	// Sessions is the conversations kept for directory, or every one when it
@@ -30,6 +33,13 @@ type Store interface {
 	// ends or the store stops saying; one that says nothing is read on the
 	// follower's slower poll.
 	Events(ctx context.Context, changed func(conversation string)) error
+}
+
+// Idler is a Store that says whether an agent is at work in a conversation.
+type Idler interface {
+	// Idle reports that no turn runs in the conversation: none waits on a
+	// tool, a permission or an answer either.
+	Idle(ctx context.Context, session string) (bool, error)
 }
 
 // Roots is the root conversations the store has in directory touched
@@ -101,7 +111,10 @@ type (
 			Completed int64 `json:"completed"`
 		} `json:"time"`
 		ModelID string `json:"modelID"`
-		Tokens  *struct {
+		// Finish is why the model stopped: ToolCalls when it means to go on
+		// with what its calls answer.
+		Finish string `json:"finish"`
+		Tokens *struct {
 			Input  int64 `json:"input"`
 			Output int64 `json:"output"`
 			Cache  struct {
@@ -137,16 +150,19 @@ type (
 			// the conversation its subagent runs in; a command, how it
 			// exited (OpenCode) or whether it failed (ZCode), which its
 			// status does not say.
-			Metadata *struct {
-				Exit            json.RawMessage `json:"exit"`
-				ProviderIsError bool            `json:"providerIsError"`
-				SessionID       string          `json:"sessionId"`
-				Model           *struct {
-					ModelID string `json:"modelID"`
-				} `json:"model"`
-			} `json:"metadata"`
+			Metadata *Metadata `json:"metadata"`
 		} `json:"state"`
 		Mime string `json:"mime"`
+	}
+	Metadata struct {
+		Exit            json.RawMessage `json:"exit"`
+		ProviderIsError bool            `json:"providerIsError"`
+		SessionID       string          `json:"sessionId"`
+		Model           *struct {
+			ModelID string `json:"modelID"`
+		} `json:"model"`
+		// Answers is what each question of a `question` was answered with.
+		Answers json.RawMessage `json:"answers"`
 	}
 	Span struct {
 		Start int64 `json:"start"`

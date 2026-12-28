@@ -9,7 +9,8 @@ import { SessionChat } from '../session-chat';
  * waits on read off the transcript. The Claude Code screens are
  * `tmux capture-pane -p` of Claude Code 2.1.331 asking in default permission
  * mode (the working directory shortened); the Codex one is drawn from its
- * TUI's source (`approval_overlay.rs`), not yet captured live.
+ * TUI's source (`approval_overlay.rs`), the narrow one captured from 0.180.0.
+ * Antigravity's are 1.6.4's and OpenCode's 1.19.6's, captured the same way.
  */
 
 function specOf(agent: string): PermissionPromptSpec {
@@ -19,6 +20,8 @@ function specOf(agent: string): PermissionPromptSpec {
 }
 const claude = specOf('claude-code');
 const codex = specOf('codex');
+const antigravity = specOf('antigravity');
+const openCode = specOf('opencode');
 
 const RULE = '─'.repeat(110);
 const DOTS = '╌'.repeat(110);
@@ -97,6 +100,140 @@ const CODEX = [
   '  Press enter to confirm or esc to cancel',
 ];
 
+const CODEX_NARROW = [
+  '    ▸ Running touch /etc/oc-probe',
+  '',
+  '  Would you like to run the following',
+  '  command?',
+  '',
+  '  Environment: local',
+  '',
+  '  Reason: Create a probe file in /etc?',
+  '',
+  '  $ touch /etc/oc-probe',
+  '',
+  '› 1. Yes, proceed (y)',
+  "  2. Yes, and don't ask again for commands",
+  '     that start with `touch /etc/oc-probe`',
+  '     (p)',
+  '  3. No, and tell Codex what to do',
+  '     differently (esc)',
+  '',
+  '  Press enter to confirm or esc to cancel',
+];
+
+const AGY_NARROW = [
+  '● Ran (node -e "re...) (ctrl+o to expand)',
+  '',
+  'Command',
+  '─'.repeat(44),
+  '',
+  'Requesting permission for:',
+  '   node -e "require(\'./src/missing\')"',
+  '',
+  'Run this command?',
+  '> 1. Yes, run command',
+  '  2. Yes, and always allow in this',
+  'conversation for commands that start with',
+  "'node -e \"require('./src/missing')\"'",
+  '  3. Yes, and always allow for commands that',
+  "start with 'node -e",
+  "\"require('./src/missing')\"' (Persist to",
+  'settings.json)',
+  '  4. No, cancel',
+  '',
+  '  ↑/↓ Navigate · tab Amend · ctrl+g edit/exp',
+  'esc to cancel   ⚑ 1 needs you · alt+[ agents',
+];
+
+const AGY_AMENDING = [
+  'Command',
+  RULE,
+  '',
+  'Requesting permission for:',
+  '   rm -rf build',
+  '',
+  'Run this command?',
+  '> 1. Yes, and tell Antigravity CLI what to do next',
+  '    > but keep the logs',
+  "  2. Yes, and always allow in this conversation for commands that start with 'rm'",
+  "  3. Yes, and always allow for commands that start with 'rm' (Persist to settings.json)",
+  '  4. No, cancel',
+  '',
+  '  enter Submit',
+];
+
+const AGY_FILE = [
+  'File access',
+  RULE,
+  '',
+  'Read: /etc/hostname',
+  'Reason: outside workspace',
+  '',
+  'Allow access to this file?',
+  '> 1. Yes, allow access',
+  '  2. Yes, and always allow non-workspace access',
+  '  3. No, deny access',
+  '',
+  '  ↑/↓ Navigate',
+  'esc to cancel                     Gemini 4 Neon · high · ⚑ 1 needs you · alt+[ agents',
+];
+
+/** OpenCode at 170 columns: its dialog ends where the column on the right starts. */
+const wide = (left: string, right = '') => left.padEnd(127) + right;
+const OPENCODE_WIDE = [
+  wide('     $ touch oc-probe', 'LSPs are disabled'),
+  '',
+  wide('  ┃'),
+  wide('  ┃  △ Permission required'),
+  wide('  ┃    # Shell command'),
+  wide('  ┃'),
+  wide('  ┃  $ touch oc-probe'),
+  wide('  ┃'),
+  wide('  ┃', '/tmp/lab/oc-work:master'),
+  wide(
+    `  ┃   Allow once   Allow always   Reject${' '.repeat(41)}ctrl+f fullscreen  ⇆ select  enter confirm`,
+  ),
+  wide('  ┃', '• OpenCode 1.19.6'),
+];
+
+const OPENCODE_ALWAYS = [
+  '     ▣  Build · m',
+  '',
+  '  ┃',
+  '  ┃  △ Always allow',
+  '  ┃',
+  '  ┃  This will allow the following',
+  '  ┃  patterns until OpenCode is',
+  '  ┃  restarted',
+  '  ┃',
+  '  ┃  - touch *',
+  '  ┃',
+  '  ┃',
+  '  ┃   Confirm   Cancel',
+  '  ┃',
+  '  ┃  ⇆ select  enter confirm',
+  '  ┃',
+];
+
+const OPENCODE_REJECT = [
+  '     ▣  Build · m',
+  '',
+  '  ┃',
+  '  ┃  △ Reject permission',
+  '  ┃',
+  '  ┃  Tell OpenCode what to do differently',
+  '  ┃',
+  `  ┃${' '.repeat(87)}enter confirm  esc cancel`,
+  '  ┃',
+];
+
+/** The colour behind each character, the option at `label` on the one the cursor has. */
+const lit = (screen: string[], label: string) => (row: number, column: number) => {
+  const at = screen[row]?.indexOf(label) ?? -1;
+  return at >= 0 && column >= at - 1 && column <= at + label.length ? 215 : 234;
+};
+
 describe('readPermissionPrompt', () => {
   // What breaks this: the card never shows for the dialog Claude Code draws
   // most, or a digit lands on "switch to auto mode" when the person meant No.
@@ -159,6 +296,132 @@ describe('readPermissionPrompt', () => {
       ['always', 'p'],
       ['deny', 'n'],
     ]);
+  });
+
+  // What breaks this: a phone, where the question takes two rows, says only
+  // that Codex waits.
+  it("reads Codex's question when it wrapped", () => {
+    const prompt = readPermissionPrompt(codex, CODEX_NARROW);
+    expect(prompt?.title).toBe('Would you like to run the following command?');
+    expect(prompt?.detail).toEqual([
+      'Environment: local',
+      'Reason: Create a probe file in /etc?',
+      '$ touch /etc/oc-probe',
+    ]);
+    expect(prompt?.options.map((option) => option.key)).toEqual(['y', 'p', 'n']);
+  });
+
+  // What breaks this: a label that goes on at the screen's edge ends the
+  // list, so the last option read is not No and the card never shows.
+  it("reads Antigravity's command dialog, its labels wrapped to the screen's edge", () => {
+    expect(readPermissionPrompt(antigravity, AGY_NARROW)).toMatchObject({
+      title: 'Run this command?',
+      head: 'Command',
+      detail: ['node -e "require(\'./src/missing\')"'],
+      cursor: 0,
+      amendKey: '\t',
+      options: [
+        { kind: 'once', label: 'Yes, run command' },
+        {
+          kind: 'always',
+          label:
+            "Yes, and always allow in this conversation for commands that start with 'node -e \"require('./src/missing')\"'",
+        },
+        { kind: 'always' },
+        { kind: 'deny', label: 'No, cancel' },
+      ],
+    });
+  });
+
+  // What breaks this: a refusal with a note walks to No, the dialog grows by
+  // two options, and the card takes it for a new one that waits for an answer.
+  it('is one Antigravity dialog wherever its cursor is', () => {
+    const first = readPermissionPrompt(antigravity, AGY_NARROW);
+    const onNo = AGY_NARROW.flatMap((row) =>
+      row === '> 1. Yes, run command'
+        ? ['  1. Yes, run command']
+        : row === '  4. No, cancel'
+          ? [
+              '> 4. No, cancel',
+              "  5. No, and always deny for commands that start with 'node' in this conversation",
+              "  6. No, and always deny for commands that start with 'node' (Persist to settings.json)",
+            ]
+          : [row],
+    );
+    const moved = readPermissionPrompt(antigravity, onNo);
+    expect(moved?.cursor).toBe(3);
+    expect(moved?.id).toBe(first?.id);
+  });
+
+  it("reads Antigravity's file dialog, which takes no note", () => {
+    const prompt = readPermissionPrompt(antigravity, AGY_FILE);
+    expect(prompt).toMatchObject({
+      head: 'File access',
+      detail: ['Read: /etc/hostname', 'Reason: outside workspace'],
+      amendKey: null,
+    });
+    expect(prompt?.options.map((option) => option.kind)).toEqual(['once', 'always', 'deny']);
+  });
+
+  // What breaks this: a digit typed into the words a person is writing there.
+  it('answers nothing while a field is open on one of its options in the terminal', () => {
+    expect(readPermissionPrompt(antigravity, AGY_AMENDING)).toBeNull();
+  });
+
+  it("reads OpenCode's row of options, without the column beside it", () => {
+    const prompt = readPermissionPrompt(openCode, OPENCODE_WIDE);
+    expect(prompt).toMatchObject({
+      title: 'Permission required',
+      detail: ['# Shell command', '$ touch oc-probe'],
+      across: true,
+      step: false,
+      cursor: 0,
+    });
+    expect(prompt?.options.map(({ kind, label }) => [kind, label])).toEqual([
+      ['once', 'Allow once'],
+      ['always', 'Allow always'],
+      ['deny', 'Reject'],
+    ]);
+  });
+
+  // What breaks this: an answer walked from the wrong option, so Allow once
+  // takes the one the person left the cursor on.
+  it("finds OpenCode's cursor by the colour behind an option", () => {
+    const at = (label: string) =>
+      readPermissionPrompt(openCode, OPENCODE_WIDE, lit(OPENCODE_WIDE, label))?.cursor;
+    expect([at('Allow once'), at('Allow always'), at('Reject')]).toEqual([0, 1, 2]);
+  });
+
+  it('reads the dialogs a choice in OpenCode opens as steps of their own', () => {
+    expect(readPermissionPrompt(openCode, OPENCODE_ALWAYS)).toMatchObject({
+      title: 'Always allow',
+      detail: [
+        'This will allow the following',
+        'patterns until OpenCode is',
+        'restarted',
+        '- touch *',
+      ],
+      step: true,
+      options: [{ kind: 'always' }, { kind: 'back', key: '\u001b' }],
+    });
+    expect(readPermissionPrompt(openCode, OPENCODE_REJECT)).toMatchObject({
+      title: 'Reject permission',
+      step: true,
+      amendKey: '',
+      options: [
+        { kind: 'deny', key: '\r' },
+        { kind: 'back', key: '\u001b' },
+      ],
+    });
+  });
+
+  // What breaks this: Enter typed into OpenCode's prompt, for a dialog that
+  // is only quoted in its reply.
+  it('is nothing for an OpenCode dialog with the prompt under it', () => {
+    const composer = ['', '  ┃', '  ┃  Build · m fake', '  ╹▀▀▀▀▀▀▀▀', '   /tmp  ctrl+p commands'];
+    for (const screen of [OPENCODE_WIDE, OPENCODE_ALWAYS, OPENCODE_REJECT]) {
+      expect(readPermissionPrompt(openCode, [...screen, ...composer])).toBeNull();
+    }
   });
 
   // What breaks this: a numbered Yes / No in the agent's reply, a question
@@ -238,6 +501,14 @@ describe('pendingPermission', () => {
   it('is nothing while no dialog is on screen, the call running or not', () => {
     const chat = chatWith([user('u1', 'Make the folder'), assistant('a1', [bash])]);
     expect(pendingPermission(chat.snapshot().turns.at(-1), null)).toBeNull();
+  });
+
+  // What breaks this: "Always allow" asked again over the command, so the
+  // person never sees that it allows every `touch`.
+  it('asks about the choice before it, not the call, for a step', () => {
+    const chat = chatWith([user('u1', 'Make the folder'), assistant('a1', [bash])]);
+    const prompt = readPermissionPrompt(openCode, OPENCODE_ALWAYS);
+    expect(pendingPermission(chat.snapshot().turns.at(-1), prompt)).toEqual({ prompt, call: null });
   });
 
   it('asks about no call once its result is in, while the transcript catches up with the screen', () => {
