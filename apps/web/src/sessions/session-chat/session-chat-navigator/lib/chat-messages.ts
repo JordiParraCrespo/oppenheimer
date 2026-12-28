@@ -17,5 +17,6 @@ export function firstLine(text: string): string {
 export function replyStart(turn: ChatTurn): string {
   const answer = turn.working ? '' : answerTextOf(blocksOf(turn));
   const said = turn.steps.flatMap((step) => (step.kind === 'reply' ? [step.text] : []));
-  return (answer || said.at(-1) || '').slice(0, PREVIEW_CHARS);
+  // By code points, so an emoji at the cut is kept or dropped whole.
+  return [...(answer || said.at(-1) || '')].slice(0, PREVIEW_CHARS).join('');
 }

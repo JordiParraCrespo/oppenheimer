@@ -87,6 +87,12 @@ describe('SessionChatNavigator', () => {
     expect(card()?.textContent).toBe('Look at thissessions.chat.navigator.working');
   });
 
+  it('cuts a long answer without splitting an emoji', () => {
+    open([...talk(1), prompt(1), reply(1, `${'a'.repeat(599)}😀 and more`)]);
+    fireEvent.pointerEnter(marks()[1]);
+    expect(card()?.textContent).toBe(`Question 1${'a'.repeat(599)}😀`);
+  });
+
   it('draws a message above the window when its mark is pressed, and scrolls to it', () => {
     open(talk(TURNS_SHOWN + 5));
     const box = document.querySelector<HTMLElement>('.overflow-y-auto:has([data-slot])');
