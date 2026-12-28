@@ -25,6 +25,7 @@ internal/
   command/                    the command line: one file per command, with its flags, help and action
   cli/                        composition root: every subcommand, and what `runner run` is handed
   daemon/                     `runner run`: the loops, the links, the local socket
+  doctor/                     what is wrong with a host and how to put it right
   layout/                     where the runner keeps things on a host, and its settings
   localapi/                   what the commands and the daemon say on the local socket
   host/ pairing/ service/ sessions/ telegram/ updates/ whatsapp/   the host-agent contexts
@@ -187,17 +188,21 @@ on a different `net.Listener`.
 | `adapters`    | its own `app` and `domain`, the wire, any `packages/go` module   | other contexts                   |
 | `module.go`   | its own context, the wire, any `packages/go` module              | other contexts                   |
 | wire (`link`, `direct`) | each other, a context's `domain`, any `packages/go` module | a context's `app` or adapters |
-| `cli`         | everything                                                       | `command`                        |
-| `daemon`      | a context's module, `app` and `domain`, the wire, `layout`, `localapi`   | `cli`                            |
-| `layout`, `localapi` | a context's `domain` and `app` constants                          | `cli`, `daemon`, any adapter     |
+| `cli`         | everything but an adapter                                        | `command`                        |
+| `daemon`      | a context's module, `app` and `domain`, the wire, `doctor`, `layout`, `localapi`, `config`, any `packages/go` module | `cli` |
+| `doctor`      | `layout`, a context's `app` and `domain`, any `packages/go` module | `cli`, `daemon`, the wire, any adapter |
+| `layout`, `localapi` | a context's `domain` and `app` constants, any `packages/go` module | `cli`, `daemon`, any adapter     |
+| `config`      | a context's `domain`, any `packages/go` module                   | anything else of `internal/`     |
 | `command`     | `cli`, `daemon`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
+| `arch`        | everything: it is tests alone                                    | `command`                        |
 | `packages/go` | other `packages/go` modules                                      | any app                          |
 
 `internal/arch/arch_test.go` enforces the table. It reads what every
 file imports, tests included, and what a `domain` uses of `net/http` and
 `path/filepath`, and fails with the offending file and rule. A
 test is held to its package's row, except that it may import anything in its
-own context (the fakes, the adapters it drives) and any shared module. From
+own context (the fakes, the adapters it drives) and any shared module, and one
+of `cli` or `daemon` any adapter. From
 outside the repository a `domain` and an `app` get no module of somebody
 else's, but for `golang.org/x/sync` in an `app`, and a `domain` gets no package of the standard library that is there to
 reach a disk, a process, the network or a database: of `net/http` it has the

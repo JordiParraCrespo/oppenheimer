@@ -37,6 +37,7 @@
 //   - `doctor` reads the contexts through their use cases.
 //   - `layout` (where the runner keeps things) and `localapi` (what is said on
 //     its local socket) sit under both, and import neither.
+//   - `config` reads the environment, and imports a context's domain at most.
 //   - `command` is the command line: it imports the composition root and a
 //     context's domain types, never an app or an adapter, and only
 //     `cmd/runner` imports it.
@@ -295,6 +296,9 @@ func TestTheRulesSeeABreach(t *testing.T) {
 		{from: "layout", target: modulePrefix + "daemon", refused: true},
 		{from: "localapi", target: modulePrefix + "sessions/domain"},
 		{from: "localapi", target: modulePrefix + "cli", refused: true},
+		{from: "config", target: modulePrefix + "sessions/domain"},
+		{from: "config", target: modulePrefix + "sessions/app", refused: true},
+		{from: "config", target: modulePrefix + "layout", refused: true},
 		{from: "command", target: modulePrefix + "sessions/domain"},
 		{from: "command", target: modulePrefix + "sessions/app", refused: true},
 	} {
@@ -322,6 +326,41 @@ func TestAPackageNoRuleIsAboutIsSeen(t *testing.T) {
 			t.Errorf("internal/%s: held %t, want %t", pkg, got, held)
 		}
 	}
+}
+
+const layersHeading = "## Layers and the rule between them"
+
+// A person looks up in ARCHITECTURE.md what a package may import, so a package
+// that this file knows by its name has a row there.
+func TestEveryPackageAroundTheContextsHasARow(t *testing.T) {
+	for _, pkg := range withoutARow(readFile(t, "../../ARCHITECTURE.md")) {
+		t.Errorf("internal/%s has no row in ARCHITECTURE.md, %q: say there what it may import, as violatesInternal has it", pkg, layersHeading)
+	}
+}
+
+func TestAPackageWithoutARowIsSeen(t *testing.T) {
+	got := withoutARow("| `arch` | tests |\n\n" + layersHeading + "\n\n| Layer | May import |\n| --- | --- |\n" +
+		"| wire (`link`) | `direct` |\n| `cli` | everything |\n| doctor | `layout` |\n\n## Accounts\n\n| `config` | one |\n")
+	if want := []string{"arch", "command", "config", "daemon", "doctor", "layout", "localapi", "direct"}; !slices.Equal(got, want) {
+		t.Fatalf("saw %q, want %q", got, want)
+	}
+}
+
+// withoutARow lists the packages around the contexts that the table of layers
+// in document names in no first cell.
+func withoutARow(document string) []string {
+	_, section, _ := strings.Cut(document, layersHeading+"\n")
+	section, _, _ = strings.Cut(section, "\n## ")
+	var layers string
+	for line := range strings.Lines(section) {
+		if row, ok := strings.CutPrefix(line, "|"); ok {
+			layer, _, _ := strings.Cut(row, "|")
+			layers += layer
+		}
+	}
+	return slices.DeleteFunc(slices.Concat(around, wire), func(pkg string) bool {
+		return strings.Contains(layers, "`"+pkg+"`")
+	})
 }
 
 func TestOnlyADomainIsTakenForOne(t *testing.T) {
@@ -441,6 +480,12 @@ func violatesInternal(from, to string) string {
 			return ""
 		}
 		return "layout and localapi sit under the composition root and the daemon, and import neither"
+
+	case from == "config":
+		if toCtx != "" && toLayer == "domain" {
+			return ""
+		}
+		return "config reads the variables that it is named, as Shell does, and imports no more than a context's domain"
 
 	case fromCtx != "" && slices.Contains([]string{"cli", "daemon", "doctor", "layout", "localapi"}, to):
 		return "a context is handed what it needs by whoever wires it"
