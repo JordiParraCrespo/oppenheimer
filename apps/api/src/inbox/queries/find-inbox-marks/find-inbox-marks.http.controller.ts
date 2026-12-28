@@ -9,7 +9,6 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { InboxMarkResponseDto } from '../../dtos/inbox-mark.response.dto';
 import { InboxMarkMapper } from '../../inbox-mark.mapper';
@@ -30,7 +29,6 @@ export class FindInboxMarksHttpController {
   @Version('1')
   @NoPolicy('reads the caller’s own Inbox marks')
   @RequireScopes('inbox:read')
-  @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Your latest Inbox marks',
     description: `What you did to Inbox items in this workspace lately: the newest changed first, at most ${INBOX_MARKS_MAX}. A snooze whose end has passed is left out: its item is back. An older mark still holds; to know whether an item is marked, ask for it by key (\`POST /inbox/marks/lookup\`).`,

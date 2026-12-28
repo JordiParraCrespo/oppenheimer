@@ -33,13 +33,9 @@ export interface FormatOptions {
   now?: Date;
 }
 
-/** The coarse day headings `Formatter.dayBucket` sorts an instant into. */
-export type DayBucket = 'today' | 'yesterday' | 'earlier';
-
 /**
- * A relative time decomposed into a unit and a count, so the *label* can live
- * in the copy tree (`{{count}}m`) rather than being assembled here. Spanish may
- * want `12min` where English wants `12m`, and that is a translator's call.
+ * A relative time decomposed into the unit and count `Formatter.relative` hands
+ * to `Intl`.
  */
 export interface RelativeParts {
   unit: 'now' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';

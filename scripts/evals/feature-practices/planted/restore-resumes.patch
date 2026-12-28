@@ -1,0 +1,121 @@
+diff --git a/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts b/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
+index 3dc61c6f..1766d471 100644
+--- a/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
++++ b/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
+@@ -1,9 +1,6 @@
+ import { Inject, Injectable, Logger } from '@nestjs/common';
+ import { OnEvent } from '@nestjs/event-emitter';
+-import { emptyScope } from '@oppenheimer/backend-authz';
+-import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
+ import { ProjectRestoredDomainEvent } from '../../../projects/domain/events/project-restored.domain-event';
+-import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
+ import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
+ import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
+ import { AutomationVersionConflictError } from '../automation-errors.factory';
+@@ -11,10 +8,7 @@ import { AutomationVersionConflictError } from '../automation-errors.factory';
+ /**
+  * Restoring a project resumes the automations its archive paused, each schedule
+  * from its next slot. The stored reason tells them apart: one paused by a person,
+- * or for anything else, stays paused. One that cannot be saved does not hold back
+- * the rest; its failure is thrown after them, and the next delivery reads it again.
+- *
+- * A delivery can come after the project was archived again: it resumes nothing.
++ * or for anything else, stays paused.
+  */
+ @Injectable()
+ export class ProjectRestoredResumesAutomationsDomainEventHandler {
+@@ -23,36 +17,25 @@ export class ProjectRestoredResumesAutomationsDomainEventHandler {
+   constructor(
+     @Inject(AUTOMATION_REPOSITORY)
+     private readonly automations: AutomationRepositoryPort,
+-    @Inject(PROJECT_LOOKUP)
+-    private readonly projects: ProjectLookupPort,
+   ) {}
+ 
+   @OnEvent(ProjectRestoredDomainEvent.name, { suppressErrors: false })
+   async handle(
+     event: Pick<ProjectRestoredDomainEvent, 'aggregateId' | 'organizationId'>,
+   ): Promise<void> {
+-    // Every member of a workspace sees its projects, so no person has to be named.
+-    const scope = emptyScope('', event.organizationId);
+-    if ((await this.projects.findOneById(scope, event.aggregateId)).isNone()) return;
+     const now = new Date();
+     const affected = await this.automations.findLiveInProjectForSystem(
+       event.organizationId,
+       event.aggregateId,
+     );
+     let resumed = 0;
+-    const failures: unknown[] = [];
+     for (const automation of affected) {
+       if (automation.pausedReason !== 'project_archived') continue;
+       automation.resume(now);
+-      try {
+-        // Not `saveForSystem`, which drops a lost race: nothing else would resume this one.
+-        if ((await this.automations.save(automation, automation.version)) === 'conflict') {
+-          throw new AutomationVersionConflictError();
+-        }
+-        resumed += 1;
+-      } catch (error) {
+-        failures.push(error);
++      if ((await this.automations.save(automation, automation.version)) === 'conflict') {
++        throw new AutomationVersionConflictError();
+       }
++      resumed += 1;
+     }
+     if (resumed > 0) {
+       this.logger.log({
+@@ -61,6 +44,5 @@ export class ProjectRestoredResumesAutomationsDomainEventHandler {
+         resumed,
+       });
+     }
+-    if (failures.length > 0) throw failures[0];
+   }
+ }
+diff --git a/apps/api/src/workspace-events/application/__tests__/workspace-event-handlers.spec.ts b/apps/api/src/workspace-events/application/__tests__/workspace-event-handlers.spec.ts
+index 604fd740..39a63306 100644
+--- a/apps/api/src/workspace-events/application/__tests__/workspace-event-handlers.spec.ts
++++ b/apps/api/src/workspace-events/application/__tests__/workspace-event-handlers.spec.ts
+@@ -186,11 +186,11 @@ describe('InboxReportChangesDomainEventHandler', () => {
+ });
+ 
+ /**
+- * A project a bot made, renamed, archived or restored from chat reaches the sidebar
++ * A project a bot made, renamed or archived from chat reaches the sidebar
+  * without a reload only through this announcement.
+  */
+ describe('ProjectChangesDomainEventHandler', () => {
+-  it.each(['changed', 'archived', 'restored'] as const)(
++  it.each(['changed', 'archived'] as const)(
+     "announces a project %s to its workspace's console",
+     async (kind) => {
+       const events = bus();
+diff --git a/apps/api/src/workspace-events/application/event-handlers/project-changes.domain-event-handler.ts b/apps/api/src/workspace-events/application/event-handlers/project-changes.domain-event-handler.ts
+index fdc8ad1c..1d35daef 100644
+--- a/apps/api/src/workspace-events/application/event-handlers/project-changes.domain-event-handler.ts
++++ b/apps/api/src/workspace-events/application/event-handlers/project-changes.domain-event-handler.ts
+@@ -2,12 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
+ import { OnEvent } from '@nestjs/event-emitter';
+ import { ProjectArchivedDomainEvent } from '../../../projects/domain/events/project-archived.domain-event';
+ import { ProjectChangedDomainEvent } from '../../../projects/domain/events/project-changed.domain-event';
+-import { ProjectRestoredDomainEvent } from '../../../projects/domain/events/project-restored.domain-event';
+ import { WORKSPACE_EVENT_BUS } from '../../workspace-events.di-tokens';
+ import type { WorkspaceEventBusPort } from '../workspace-event-bus.port';
+ 
+ /**
+- * A project was made, changed, archived or restored, by a person or a bot acting for
++ * A project was made, changed or archived, by a person or a bot acting for
+  * one: tell its workspace's console, which re-reads its projects, so the
+  * sidebar and the project pickers show what a bot did from chat.
+  */
+@@ -28,11 +27,6 @@ export class ProjectChangesDomainEventHandler {
+     await this.announce(event);
+   }
+ 
+-  @OnEvent(ProjectRestoredDomainEvent.name, { suppressErrors: false })
+-  async restored(event: Pick<ProjectRestoredDomainEvent, 'aggregateId' | 'organizationId'>) {
+-    await this.announce(event);
+-  }
+-
+   private async announce(event: { aggregateId: string; organizationId: string }) {
+     await this.bus.publish(
+       { organizationId: event.organizationId },

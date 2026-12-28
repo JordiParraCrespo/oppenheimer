@@ -1,0 +1,10 @@
+diff --git a/packages/frontend/consumer/src/modules/projects/project.entity.ts b/packages/frontend/consumer/src/modules/projects/project.entity.ts
+index 7954a88b..035e42dc 100644
+--- a/packages/frontend/consumer/src/modules/projects/project.entity.ts
++++ b/packages/frontend/consumer/src/modules/projects/project.entity.ts
+@@ -121,3 +121,5 @@ export interface ProjectWalk {
+   items: ProjectEntity[];
+   stoppedShort: Error | null;
+ }
++
++export const broken = (): number => 'no';
