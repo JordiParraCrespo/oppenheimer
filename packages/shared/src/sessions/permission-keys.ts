@@ -68,8 +68,12 @@ export interface PermissionPromptSpec {
   };
   /** The titles of a dialog that a choice in the one before opened: it asks about that choice. */
   steps?: readonly RegExp[];
-  /** A step that is only a field for the person's words: Enter refuses with them, or without. */
-  noteStep?: { title: RegExp; hint: RegExp };
+  /** A step that is only a field for the person's words: `send` refuses with them, or without, and `back` leaves it. */
+  noteStep?: { title: RegExp; hint: RegExp; send: string; back: string };
+  /** The line it draws for the lines of a long command it leaves out, their count in its group. */
+  hidden?: RegExp;
+  /** It draws the start of a long command and does not say that it goes on. */
+  startsOnly?: boolean;
 }
 
 const TAB = '\t';
@@ -168,6 +172,7 @@ const ANTIGRAVITY: PermissionPromptSpec = {
   pastesNote: true,
   detailAt: 'above',
   noise: /^Requesting permission for:$/,
+  hidden: /^⋯ \((\d+) lines? hidden\)$/u,
   headOverRule: true,
   flushLabels: true,
 };
@@ -201,7 +206,13 @@ const OPENCODE: PermissionPromptSpec = {
   across: { hint: /⇆ select/, beside: /• OpenCode \d/, rows: 15 },
   steps: [/^△ Always allow$/, /^△ Reject permission$/],
   pastesNote: true,
-  noteStep: { title: /^△ Reject permission$/, hint: /^enter confirm\s+esc cancel$/ },
+  noteStep: {
+    title: /^△ Reject permission$/,
+    hint: /^enter confirm\s+esc cancel$/,
+    send: ENTER,
+    back: ESCAPE,
+  },
+  startsOnly: true,
 };
 
 const PERMISSION_PROMPTS: Partial<Record<CodingAgentId, PermissionPromptSpec>> = {

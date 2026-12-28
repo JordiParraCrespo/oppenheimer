@@ -37,6 +37,7 @@ export interface QuestionPicker {
  */
 export const QUESTION_KEY_GAP_MS = 120;
 
+const UP = '\u001b[A';
 const DOWN = '\u001b[B';
 const RIGHT = '\u001b[C';
 const LEFT = '\u001b[D';
@@ -173,6 +174,11 @@ function codexQuestionKeys(
 const rowKeys = (row: number, cursor: number, press: string): string[] =>
   row < 9 ? [String(row + 1)] : [...Array<string>(row - cursor).fill(DOWN), press];
 
+/** Whether an answer walks to a row, which counts from the first one. */
+const walks = (question: KeyedQuestion, answer: ChatAnswer): boolean =>
+  answer.picks.some((pick) => pick >= 9) ||
+  (ownWords(answer) !== null && question.options.length >= 9);
+
 /** The keys that tick several rows, from the first down, and then the own answer's row. */
 function tickKeys(picks: readonly number[], own: number | null, press: string): string[] {
   let cursor = 0;
@@ -196,21 +202,25 @@ function tickKeys(picks: readonly number[], own: number | null, press: string): 
  * - then the review ("Confirm"), where Enter sends, unless the only question
  *   was one choice, which the pick already sent.
  *
- * A row past the ninth has no number: Down to it, then Enter.
+ * A row past the ninth has no number: Down to it, then Enter. A person may
+ * have left the cursor of the question on screen anywhere, and Up goes round,
+ * so Tab goes once round the questions first, back to this one's first row.
  */
 function openCodeQuestionKeys(
   questions: readonly KeyedQuestion[],
   answers: readonly ChatAnswer[],
 ): string[] {
+  const reviewed = questions.length > 1 || questions[0]?.multiSelect === true;
+  const tabs = questions.length + (reviewed ? 1 : 0);
   const keys = questions.flatMap((question, index) => {
     const answer = answers[index] ?? UNANSWERED;
     const other = ownWords(answer);
     const row = other ? question.options.length : null;
     const words = other ? [pasted(other), ENTER] : [];
-    if (question.multiSelect) return [...tickKeys(answer.picks, row, ENTER), ...words, TAB];
-    return [...rowKeys(row ?? answer.picks[0] ?? 0, 0, ENTER), ...words];
+    const top = index === 0 && walks(question, answer) ? Array<string>(tabs).fill(TAB) : [];
+    if (question.multiSelect) return [...top, ...tickKeys(answer.picks, row, ENTER), ...words, TAB];
+    return [...top, ...rowKeys(row ?? answer.picks[0] ?? 0, 0, ENTER), ...words];
   });
-  const reviewed = questions.length > 1 || questions[0]?.multiSelect === true;
   return reviewed ? [...keys, ENTER] : keys;
 }
 
@@ -220,7 +230,9 @@ function openCodeQuestionKeys(
  * several are ticked by their numbers, and Enter moves on. The row after the
  * options ("Write-in...") takes the person's words in both, its number, the
  * words, Enter, which moves on too. The last question sends: no review. A row
- * past the ninth has no number: Down to it, then Space to tick it, or Enter.
+ * past the ninth has no number: Down to it, then Space to tick it, or Enter;
+ * Up first, which stops at the first row, since a person may have left the
+ * cursor of the question on screen anywhere.
  */
 function antigravityQuestionKeys(
   questions: readonly KeyedQuestion[],
@@ -231,10 +243,12 @@ function antigravityQuestionKeys(
     const other = ownWords(answer);
     const row = other ? question.options.length : null;
     const words = other ? [pasted(other), ENTER] : [];
+    const top =
+      index === 0 && walks(question, answer) ? Array<string>(question.options.length).fill(UP) : [];
     if (question.multiSelect) {
-      return [...tickKeys(answer.picks, row, SPACE), ...(other ? words : [ENTER])];
+      return [...top, ...tickKeys(answer.picks, row, SPACE), ...(other ? words : [ENTER])];
     }
-    return [...rowKeys(row ?? answer.picks[0] ?? 0, 0, ENTER), ...words];
+    return [...top, ...rowKeys(row ?? answer.picks[0] ?? 0, 0, ENTER), ...words];
   });
 }
 
