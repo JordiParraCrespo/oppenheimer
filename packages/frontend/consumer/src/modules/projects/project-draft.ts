@@ -1,3 +1,4 @@
+import { changedFields } from '@oppenheimer/frontend-core/kernel';
 import { CODING_AGENT_IDS } from '@oppenheimer/shared/agents';
 import { createProjectSchema } from '@oppenheimer/shared/schemas/project';
 import { z } from 'zod';
@@ -85,14 +86,5 @@ export function projectChangesOf(
   values: ProjectFormValues,
   options: { fixed?: boolean } = {},
 ): UpdateProjectInput {
-  const before = projectInputOf(opened, options);
-  const { name, repositories, defaultHostId, defaultAgent } = projectInputOf(values, options);
-  return {
-    ...(name !== before.name ? { name } : {}),
-    ...(JSON.stringify(repositories) !== JSON.stringify(before.repositories)
-      ? { repositories }
-      : {}),
-    ...(defaultHostId !== before.defaultHostId ? { defaultHostId } : {}),
-    ...(defaultAgent !== before.defaultAgent ? { defaultAgent } : {}),
-  };
+  return changedFields(projectInputOf(opened, options), projectInputOf(values, options));
 }
