@@ -5,6 +5,7 @@ import {
   CODING_AGENTS,
   type CodingAgentId,
   DEFAULT_SESSION_PERMISSION,
+  defaultModelFor,
   isCodingAgentId,
   SESSION_PERMISSIONS,
   type SessionPermission,
@@ -14,7 +15,7 @@ import {
   type CloudAgentProviderId,
 } from '@oppenheimer/shared/schemas/cloud-agent';
 import { SESSION_PLACES, type SessionPlace } from '@oppenheimer/shared/schemas/session';
-import { defaultModelFor, type EffortPicks, engineForPlace } from './session-options';
+import { type EffortPicks, engineForPlace } from './session-options';
 
 /**
  * What New session has been set to and remembers between visits, every chip

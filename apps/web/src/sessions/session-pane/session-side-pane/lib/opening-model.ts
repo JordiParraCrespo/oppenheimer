@@ -1,5 +1,4 @@
-import type { CodingAgentId } from '@oppenheimer/shared/agents';
-import { defaultModelFor } from '../../../lib/session-options';
+import { type CodingAgentId, defaultModelFor } from '@oppenheimer/shared/agents';
 
 /**
  * The model the Agent pick opens on: the session's own where the pick opens

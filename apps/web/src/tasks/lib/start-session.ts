@@ -10,9 +10,10 @@ import {
 import { HOST_HOME, type StartTaskSessionVariables } from '@oppenheimer/frontend-consumer/react';
 import { effortChoiceFor } from '@oppenheimer/frontend-web';
 import {
-  CODING_AGENTS,
+  agentTakesPermission,
   type CodingAgentId,
   DEFAULT_SESSION_PERMISSION,
+  defaultModelFor,
   isCodingAgentId,
   type SessionEffort,
   type SessionPermission,
@@ -23,7 +24,7 @@ import {
   type AutomationPlace,
   isVendorPlace,
 } from '@oppenheimer/shared/automations';
-import { defaultModelFor, takesTask } from './agent-options';
+import { takesTask } from './agent-options';
 
 /**
  * Where the session runs: on the host, in Claude Code's cloud started from
@@ -374,14 +375,9 @@ function hostLaunch(
   const effort = effortChoiceFor(agent, values.model, values.effort ?? undefined);
   return {
     model: values.model,
-    ...(takesPermission(agent) ? { permission: values.permission } : {}),
+    ...(agentTakesPermission(agent) ? { permission: values.permission } : {}),
     ...(effort?.chosen ? { effort: effort.value } : {}),
   };
-}
-
-/** Whether the agent takes a permission level: the menu is drawn, and the level sent, only then. */
-export function takesPermission(agent: CodingAgentId): boolean {
-  return CODING_AGENTS[agent].launch.permission !== undefined;
 }
 
 export function asAgent(value: string): CodingAgentId | null {

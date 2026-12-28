@@ -27,9 +27,3 @@ export function toAgentOptions(): AgentOption[] {
     })),
   }));
 }
-
-/** The model an agent runs when nobody picks one: the catalog's default, else its first. */
-export function defaultModelFor(agent: CodingAgentId): string | null {
-  const models = CODING_AGENTS[agent].models;
-  return (models.find((model) => model.default) ?? models[0])?.id ?? null;
-}
