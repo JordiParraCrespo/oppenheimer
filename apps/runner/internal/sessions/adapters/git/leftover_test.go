@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -70,5 +71,18 @@ func TestAnAddAfterAKilledRunnerIsNotDisturbedByItsGit(t *testing.T) {
 	}
 	if out := git(t, path, "status", "--porcelain"); out != "" {
 		t.Fatalf("the worktree is not whole:\n%s", out)
+	}
+}
+
+// A git at a path with a space reads as another program in the process table,
+// so the one a killed runner left was never ended.
+func TestALeftoverGitIsKnownByAPathWithSpaces(t *testing.T) {
+	const mark = "oppenheimer.checkout=/w/one"
+	table := "  41    41 /Applications/My Tools/git -c advice.detachedHead=false -c " + mark + " checkout\n" +
+		"  42    42 /usr/bin/git -c " + mark + " checkout\n" +
+		"  43    41 /Applications/My Tools/git -c " + mark + " checkout\n" +
+		"  44    44 claude why does /Applications/My Tools/git -c " + mark + " hang\n"
+	if got := gitadapter.MarkedGroups(table, "/Applications/My Tools/git", mark); !slices.Equal(got, []int{41, 42}) {
+		t.Fatalf("ends %v, want the two gits that lead their groups", got)
 	}
 }

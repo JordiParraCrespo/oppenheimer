@@ -37,7 +37,7 @@ func (c *Client) endLeftover(ctx context.Context, path string) {
 	if err != nil {
 		return
 	}
-	for _, group := range markedGroups(res.Out, checkoutMark(path)) {
+	for _, group := range markedGroups(res.Out, c.binary, checkoutMark(path)) {
 		// Asked first: git takes its lock files with it.
 		_ = syscall.Kill(-group, syscall.SIGTERM)
 		if !groupGone(group, endGrace) {
@@ -49,8 +49,9 @@ func (c *Client) endLeftover(ctx context.Context, path string) {
 
 // markedGroups reads from ps the process groups led by a git that carries
 // mark: an agent asked about one carries the words too. The runner starts each
-// git as the leader of its own (KillGroup).
-func markedGroups(table, mark string) []int {
+// git as the leader of its own (KillGroup), as binary, whose path may have
+// spaces that ps does not quote.
+func markedGroups(table, binary, mark string) []int {
 	var groups []int
 	for _, line := range strings.Split(table, "\n") {
 		if !strings.Contains(line, mark) {
@@ -58,7 +59,8 @@ func markedGroups(table, mark string) []int {
 		}
 		fields := strings.Fields(line)
 		pid, err := strconv.Atoi(fields[0])
-		if err == nil && pid > 1 && len(fields) > 2 && fields[1] == fields[0] && filepath.Base(fields[2]) == "git" {
+		if err == nil && pid > 1 && len(fields) > 2 && fields[1] == fields[0] &&
+			(filepath.Base(fields[2]) == "git" || strings.Contains(line, " "+fields[1]+" "+binary+" ")) {
 			groups = append(groups, pid)
 		}
 	}
