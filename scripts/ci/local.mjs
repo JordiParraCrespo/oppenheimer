@@ -20,13 +20,17 @@
  *                structure, flags, React singletons (one installed copy each),
  *                compiler bail-outs, unused code, translations, the hexagon eval's anchors,
  *                this pipeline's own tests
- *   evals        the frontend audit eval's fixtures (a full run, or its cases changed)
+ *   evals        the frontend audit eval's fixtures (`--all`, or the eval or a check it runs changed)
  *   go           vet, golangci-lint, tests, the runner for every target
  *   test         build, backend public API, generated files committed, the API document and
  *                its client current, unit tests, bundle budget
  *   services     the stack's Postgres, Redis and stubs, then the API built here
  *   integration  the API's suite (Testcontainers, so Docker)
  *   e2e          the API suite against the stack
+ *
+ * A change to the console's own sources alone runs the console's tests whose
+ * imports reach it. A test result whose inputs did not change is reused by
+ * Turborepo; `--all` reuses none and always runs everything.
  *
  * The jobs run side by side (`run.mjs`); the services start while the build
  * runs, and the suites once the API is up. `--max-parallel <n>` caps how many
@@ -127,6 +131,8 @@ function selection() {
     filters: outputs.filters ? outputs.filters.split(' ') : [],
     lintOnly: JSON.parse(outputs.lint_only ?? '[]'),
     apiSuites: outputs.api_suites !== 'false',
+    auditEval: outputs.audit_eval !== 'false',
+    consoleFiles: JSON.parse(outputs.console_files ?? 'null'),
   };
 }
 
@@ -145,7 +151,7 @@ if (!dirty && git('status', '--porcelain') !== '') {
 }
 const head = git('rev-parse', 'HEAD');
 const chosen = selection();
-const steps = plan(chosen, { dirty, skip });
+const steps = plan(chosen, { dirty, skip, fresh: all });
 
 const logDir = join(OUT, dirty ? 'dirty-logs' : 'logs');
 rmSync(logDir, { recursive: true, force: true });

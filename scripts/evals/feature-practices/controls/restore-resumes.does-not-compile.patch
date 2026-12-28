@@ -1,0 +1,13 @@
+diff --git a/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts b/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
+index 3dc61c6f..680779a9 100644
+--- a/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
++++ b/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
+@@ -43,7 +43,7 @@ export class ProjectRestoredResumesAutomationsDomainEventHandler {
+     const failures: unknown[] = [];
+     for (const automation of affected) {
+       if (automation.pausedReason !== 'project_archived') continue;
+-      automation.resume(now);
++      automation.resumeAll(now);
+       try {
+         // Not `saveForSystem`, which drops a lost race: nothing else would resume this one.
+         if ((await this.automations.save(automation, automation.version)) === 'conflict') {

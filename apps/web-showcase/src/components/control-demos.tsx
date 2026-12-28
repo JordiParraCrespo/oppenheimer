@@ -4,7 +4,6 @@ import * as React from 'react';
 
 import { Avatar, AvatarFallback } from '@oppenheimer/design-system-web/avatar';
 import { Field, FieldDescription, FieldLabel } from '@oppenheimer/design-system-web/field';
-import { NumberStepper } from '@oppenheimer/design-system-web/number-stepper';
 import { PillGroup, PillGroupItem } from '@oppenheimer/design-system-web/pill-group';
 import { Switch } from '@oppenheimer/design-system-web/switch';
 
@@ -135,30 +134,6 @@ export function PillGroupDemo() {
           ))}
         </PillGroup>
       </Field>
-    </div>
-  );
-}
-
-// NumberStepper
-
-export function NumberStepperDemo() {
-  const [parallel, setParallel] = React.useState(3);
-  const [hops, setHops] = React.useState(1);
-  return (
-    <div className="w-full max-w-120 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-card">
-      <Row label="Parallel sessions" hint="Most it runs at the same time">
-        <NumberStepper value={parallel} onValueChange={setParallel} min={1} max={8} aria-label="Parallel sessions" />
-      </Row>
-      <Row label="Hop limit" hint="How many bots a request may pass through">
-        <NumberStepper
-          value={hops}
-          onValueChange={setHops}
-          min={1}
-          max={6}
-          aria-label="Hop limit"
-          labels={{ decrement: 'Fewer hops', increment: 'More hops' }}
-        />
-      </Row>
     </div>
   );
 }

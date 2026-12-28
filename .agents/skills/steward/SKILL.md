@@ -79,7 +79,9 @@ reviewer can read alone.
    change to a file no package owns (the workflow, the lockfile, the CI
    scripts) selects everything on its own; a repo check the lint job runs,
    an eval's cases, or `apps/web/bundle-budget.json` does not
-   (`scripts/ci/selection.mjs`). The jobs run side by side and the first
+   (`scripts/ci/selection.mjs`). A change to the console's own sources
+   alone runs the console tests whose imports reach it, and a test result
+   whose inputs did not change is reused; `--all` runs everything afresh. The jobs run side by side and the first
    failure stops the run; `--no-fail-fast` finishes every job, and each
    step's output is in `.ci-local/logs/`.
 2. Push only on a green run. A red step is yours to fix. Never skip a job
