@@ -2,33 +2,25 @@ import type {
   AgentOption,
   ChipSelectOption,
   RepositoryOption,
-  RepositoryScope,
 } from '@oppenheimer/design-system-web';
 import {
   type BranchEntity,
   type CloudAgentModel,
   type CloudAgentStatusEntity,
-  type CreateSessionCheckout,
-  type CreateSessionInput,
+  cannotStartCloud,
+  DEFAULT_HOST_CLOUD_AGENT,
   type HostEntity,
   type ProjectEntity,
-  parseRepositoryKey,
   type RepositoryEntity,
   repositoryKey,
-  type StartCloudSessionInput,
   shortName,
 } from '@oppenheimer/frontend-consumer';
-import { effortChoiceFor } from '@oppenheimer/frontend-web';
 import {
-  agentTakesPermission,
   CODING_AGENT_IDS,
   CODING_AGENTS,
   type CodingAgentId,
-  defaultModelFor,
-  HOST_CLOUD_AGENT_IDS,
   type HostCloudAgentId,
   isHostCloudAgent,
-  type SessionPermission,
 } from '@oppenheimer/shared/agents';
 import {
   CLOUD_AGENT_LABELS,
@@ -36,12 +28,7 @@ import {
   type CloudAgentId,
   type CloudAgentProviderId,
 } from '@oppenheimer/shared/schemas/cloud-agent';
-import { MAX_SESSION_CHECKOUTS, type SessionPlace } from '@oppenheimer/shared/schemas/session';
-import type { NewSessionDraft } from './new-session-draft';
-
-// The key a picker's row is named by is the console's, kept in the product
-// package; re-exported so the chips beside this file read one vocabulary.
-export { parseRepositoryKey, repositoryKey } from '@oppenheimer/frontend-consumer';
+import { type SessionPlace } from '@oppenheimer/shared/schemas/session';
 
 // Entities in, option shapes out. Nothing here renders, and nothing here
 // fetches: this is the one place that knows both the console's vocabulary and
@@ -158,12 +145,6 @@ export function toHostOptions(
   }));
 }
 
-/**
- * The agent a host's cloud place falls back to when the engine picked runs in
- * no vendor's cloud: Claude Code, the first that did.
- */
-const DEFAULT_HOST_CLOUD_AGENT = HOST_CLOUD_AGENT_IDS[0];
-
 /** A host cloud's words in New session, under `sessions.new.where.<key>`. */
 function whereCopy<K extends 'claudeCloud' | 'codexCloud' | 'antigravityCloud'>(key: K) {
   return {
@@ -234,37 +215,6 @@ export function placeLabelKey(place: SessionPlace, agent: CodingAgentId | null) 
     : (`sessions.new.where.${place}.label` as const);
 }
 
-/**
- * Whether a draft's place is a cloud a host starts — Claude Code's or Codex's
- * — rather than a vendor's the console launches. It runs an agent of
- * `HOST_CLOUD_AGENT_IDS` alone (`createSessionSchema` refuses another there).
- */
-export function isHostCloud(place: {
-  where: SessionPlace;
-  cloudProvider: CloudAgentProviderId | null;
-}): boolean {
-  return place.where === 'cloud' && place.cloudProvider === null;
-}
-
-/**
- * The engine a place takes: in a host's cloud, the engine as it is when it
- * runs in its vendor's cloud (Claude Code, Codex), else Claude Code with its
- * default model; anywhere else, the engine as it is. The one rule the draft,
- * the place chip and the engine button all read.
- */
-export function engineForPlace(
-  place: { where: SessionPlace; cloudProvider: CloudAgentProviderId | null },
-  engine: { agent: CodingAgentId; model: string | null },
-): { agent: CodingAgentId; model: string | null } {
-  if (!isHostCloud(place) || isHostCloudAgent(engine.agent)) return engine;
-  return engineFor(DEFAULT_HOST_CLOUD_AGENT);
-}
-
-/** An agent with its default model. */
-export function engineFor(agent: CodingAgentId): { agent: CodingAgentId; model: string | null } {
-  return { agent, model: defaultModelFor(agent) };
-}
-
 /** Why `host` cannot start `agent`'s cloud; null when it can. */
 function startRefusal(
   host: HostEntity,
@@ -272,7 +222,7 @@ function startRefusal(
   labels: { offline: string; cannot: string },
 ): string | null {
   if (!host.online) return labels.offline;
-  return host.details.startsCloud[agent] === false ? labels.cannot : null;
+  return cannotStartCloud(host, agent) ? labels.cannot : null;
 }
 
 /**
@@ -299,28 +249,6 @@ export function toStartFromOptions(
       description: reason ?? account ?? host.summary,
     };
   });
-}
-
-/**
- * The host the place chip's row for `agent`'s cloud starts a session from.
- * Online hosts the API says can start it come first, then ones it could not
- * vouch for either way (`null`: online, its link held by another replica),
- * and within each the picked host before the rest. Null when none qualifies,
- * which greys the row out; a host the API says cannot is never chosen.
- */
-export function hostCloudHost(
-  hosts: readonly HostEntity[],
-  pickedId: string | null,
-  agent: HostCloudAgentId,
-): HostEntity | null {
-  const picked = hosts.find((host) => host.id === pickedId);
-  for (const verdict of [true, null] as const) {
-    const fits = (host: HostEntity) => host.online && host.details.startsCloud[agent] === verdict;
-    if (picked && fits(picked)) return picked;
-    const other = hosts.find(fits);
-    if (other) return other;
-  }
-  return null;
 }
 
 /**
@@ -379,184 +307,6 @@ export function toEngineAgents(hostCloud: boolean, cloudAgent: AgentOption | nul
 }
 
 /**
- * The effort level somebody last moved the slider to, per agent, as they left
- * it: each agent's levels are its own, and whether a pick applies depends on
- * the model, which is `effortChoiceFor`'s to decide at display time.
- */
-export type EffortPicks = Partial<Record<CodingAgentId, string>>;
-
-/**
- * Whether the draft's session is launched at a permission level the person
- * picks. The blank terminal takes none, nor does a vendor's cloud agent, which
- * runs under the vendor's rules, nor Antigravity in Google's cloud: a remote
- * conversation asks as the account's Remote Agents settings say, and no flag
- * sets them.
- */
-export function takesPermission(draft: {
-  where?: SessionPlace;
-  cloudProvider?: CloudAgentProviderId | null;
-  agent: CodingAgentId;
-}): boolean {
-  if (draft.cloudProvider) return false;
-  if (draft.where === 'cloud' && draft.agent === 'antigravity') return false;
-  return agentTakesPermission(draft.agent);
-}
-
-/**
- * The foot row as `POST /sessions` takes it: only the controls this agent and
- * model have. A level the composer still holds from the last agent is dropped
- * rather than sent, so a blank terminal records no permission at all, and an
- * effort nobody picked is left to the CLI.
- */
-export function toLaunchInput(draft: {
-  where?: SessionPlace;
-  cloudProvider?: CloudAgentProviderId | null;
-  agent: CodingAgentId;
-  model: string | null;
-  permission: SessionPermission;
-  efforts: EffortPicks;
-}): CreateSessionInput['launch'] {
-  const effort = effortChoiceFor(draft.agent, draft.model, draft.efforts[draft.agent]);
-  return {
-    model: draft.model,
-    ...(takesPermission(draft) ? { permission: draft.permission } : {}),
-    ...(effort?.chosen ? { effort: effort.value } : {}),
-  };
-}
-
-/**
- * A row whose id no longer parses is dropped rather than sent: it would name a
- * repository this workspace cannot reach, and the API would refuse it with a
- * 404 that says nothing useful to whoever is looking at the screen.
- */
-export function toCheckouts(scope: readonly RepositoryScope[]): CreateSessionCheckout[] {
-  return scope.flatMap((selected) => {
-    const ref = parseRepositoryKey(selected.id);
-    return ref ? [{ ...ref, baseBranch: selected.branch }] : [];
-  });
-}
-
-/**
- * Whether the draft names somewhere to run, as the create would carry it: a
- * repository `toCheckouts` keeps for a new worktree or Claude Code's cloud
- * (the cloud takes the first), a folder for a folder session.
- */
-export function hasPlace(draft: Pick<NewSessionDraft, 'where' | 'scope' | 'folder'>): boolean {
-  return draft.where === 'folder' ? draft.folder !== null : toCheckouts(draft.scope).length > 0;
-}
-
-/**
- * The draft as `POST /sessions/cloud` takes it, or null while it cannot be
- * sent: no vendor picked, no repository, or no task — a vendor's agent runs
- * on one. The project is the caller's to have checked, as for a host session.
- */
-export function toStartCloudInput(
-  draft: Pick<NewSessionDraft, 'cloudProvider' | 'cloudModel' | 'projectId' | 'scope'>,
-  prompt: string,
-  /** The person's name for the session, trimmed; empty sends none. */
-  name = '',
-): StartCloudSessionInput | null {
-  if (!draft.cloudProvider || !prompt.trim()) return null;
-  const [checkout] = toCheckouts(draft.scope);
-  if (!checkout) return null;
-  return {
-    provider: draft.cloudProvider,
-    checkout,
-    prompt,
-    ...(draft.projectId ? { projectId: draft.projectId } : {}),
-    ...(name.trim() ? { name: name.trim() } : {}),
-    ...(draft.cloudModel ? { model: draft.cloudModel } : {}),
-  };
-}
-
-/**
- * The draft as `POST /sessions` takes it, or null while it cannot be sent: no
- * host, no place, or a vendor's cloud picked. A folder session carries its folder and no checkouts; a
- * worktree session a checkout per picked repository and no folder — never
- * both. The project
- * is the caller's to have checked against the workspace's list: an id it
- * leaves out lands the session in Unassigned.
- */
-export function toCreateInput(
-  draft: Pick<
-    NewSessionDraft,
-    | 'where'
-    | 'cloudProvider'
-    | 'hostId'
-    | 'projectId'
-    | 'scope'
-    | 'folder'
-    | 'agent'
-    | 'model'
-    | 'permission'
-    | 'efforts'
-    | 'codexEnvironment'
-  >,
-  extras: { prompt: string; attachmentIds: readonly string[]; name?: string },
-): CreateSessionInput | null {
-  // A vendor's cloud is launched by `POST /sessions/cloud`, with no host.
-  if (!draft.hostId || draft.cloudProvider) return null;
-  const common = {
-    hostId: draft.hostId,
-    agent: draft.agent,
-    ...(draft.projectId ? { projectId: draft.projectId } : {}),
-    ...(extras.name?.trim() ? { name: extras.name.trim() } : {}),
-    launch: toLaunchInput(draft),
-    ...(extras.prompt ? { prompt: extras.prompt } : {}),
-    ...(extras.attachmentIds.length > 0 ? { attachmentIds: [...extras.attachmentIds] } : {}),
-  };
-  if (draft.where === 'folder') return draft.folder ? { ...common, folder: draft.folder } : null;
-  const [first, ...rest] = toCheckouts(draft.scope);
-  if (!first) return null;
-  // A host's cloud takes a task, one repository and its files: the API keeps
-  // the files and the task links them, since the cloud never sees the host. It
-  // runs Claude Code or Codex, whichever the draft holds (`engineForPlace`).
-  if (draft.where === 'cloud') {
-    if (!extras.prompt) return null;
-    const { agent } = engineForPlace(draft, draft);
-    const environment = codexEnvironmentFor({ ...draft, agent });
-    return {
-      ...common,
-      agent,
-      launch: toLaunchInput({ ...draft, agent }),
-      checkouts: [first],
-      cloud: true,
-      ...(environment ? { codexEnvironment: environment } : {}),
-    };
-  }
-  return { ...common, checkouts: [first, ...rest] };
-}
-
-/**
- * The Codex environment a Codex cloud session is sent with: the one picked on
- * its host, or none — Codex's default environment, with the repository. A
- * pick made on another host is another ChatGPT account's.
- */
-function codexEnvironmentFor(
-  draft: Pick<NewSessionDraft, 'where' | 'agent' | 'hostId' | 'codexEnvironment'>,
-): string | null {
-  if (draft.where !== 'cloud' || draft.agent !== 'codex') return null;
-  return pickedEnvironment(draft.codexEnvironment, draft.hostId)?.id ?? null;
-}
-
-/** The environment picked on `hostId`, or null when none was. */
-export function pickedEnvironment(
-  pick: NewSessionDraft['codexEnvironment'],
-  hostId: string | null,
-): NonNullable<NewSessionDraft['codexEnvironment']> | null {
-  return pick && pick.hostId === hostId ? pick : null;
-}
-
-/**
- * The repository selection capped at `MAX_SESSION_CHECKOUTS`, keeping what was
- * just picked: a row added past the cap takes the place of the oldest ones.
- */
-export function capRepositories(next: RepositoryScope[]): RepositoryScope[] {
-  // The picker appends a pick, so the oldest rows are the first ones.
-  return next.length <= MAX_SESSION_CHECKOUTS ? next : next.slice(-MAX_SESSION_CHECKOUTS);
-}
-
-/**
  * The projects, as the project chip's rows: the name, and under it the
  * repositories every new session clones — or the word for a project that
  * holds none.
@@ -581,60 +331,4 @@ export function toProjectOptions(
       keywords: project.repositories.map((repository) => repository.fullName).join(' '),
     };
   });
-}
-
-/**
- * What picking a project sets on the draft: the host from its default when
- * that host is still in the list, the first default repository with its
- * base branch, and the agent with that agent's default model. A default the
- * workspace no longer has is skipped rather than written, so the chip never
- * names a machine that is gone.
- */
-export function projectPrefill(
-  project: ProjectEntity,
-  hostIds: readonly string[],
-): Partial<Pick<NewSessionDraftShape, 'hostId' | 'scope' | 'agent' | 'model'>> {
-  const patch: Partial<Pick<NewSessionDraftShape, 'hostId' | 'scope' | 'agent' | 'model'>> = {};
-  if (project.defaultHostId && hostIds.includes(project.defaultHostId)) {
-    patch.hostId = project.defaultHostId;
-  }
-  const [first] = project.defaultRepositories;
-  if (first) {
-    patch.scope = [
-      {
-        id: repositoryKey({
-          installationId: first.installationId,
-          githubRepoId: first.githubRepoId,
-        }),
-        branch: first.baseBranch ?? '',
-      },
-    ];
-  }
-  if (project.defaultAgent) {
-    patch.agent = project.defaultAgent;
-    patch.model = defaultModelFor(project.defaultAgent);
-  }
-  return patch;
-}
-
-/** The slice of the draft a project prefills; the whole shape is `NewSessionDraft`. */
-export interface NewSessionDraftShape {
-  hostId: string | null;
-  scope: RepositoryScope[];
-  agent: CodingAgentId;
-  model: string | null;
-}
-
-/**
- * A pick over a carried selection (`NewSessionDraft.scopeChosen`): the
- * repositories just added replace it. An untick or a branch change adds none,
- * so it passes through as the picker made it.
- */
-export function pickOverCarried(
-  current: readonly RepositoryScope[],
-  next: RepositoryScope[],
-): RepositoryScope[] {
-  // Read by id, not by length: past the cap a pick also drops the oldest row.
-  const added = next.filter((scope) => !current.some((carried) => carried.id === scope.id));
-  return added.length > 0 ? added : next;
 }

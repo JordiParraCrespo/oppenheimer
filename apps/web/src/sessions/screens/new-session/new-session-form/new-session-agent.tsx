@@ -1,3 +1,4 @@
+import { isHostCloud } from '@oppenheimer/frontend-consumer';
 import { useCloudAgentModels, useCloudAgentStatus } from '@oppenheimer/frontend-consumer/react';
 import {
   AgentSelect,
@@ -13,7 +14,6 @@ import { useTranslation } from 'react-i18next';
 import { AGENT_CHOICES_KEY, withoutHidden } from '../../../lib/agent-choices';
 import {
   CLOUD_DEFAULT_MODEL,
-  isHostCloud,
   toCloudAgentOption,
   toEngineAgents,
 } from '../../../lib/session-options';
