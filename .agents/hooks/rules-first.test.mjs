@@ -41,6 +41,11 @@ describe('what a change is asked for', () => {
       'apps/api/ARCHITECTURE.md',
       '.agents/rules/integrations.md',
     ],
+    'apps/api/src/links/application/link-registry.port.ts': [
+      GUIDE,
+      'apps/api/ARCHITECTURE.md',
+      SLICES,
+    ],
     'apps/api/src/bots/domain/__tests__/bot.entity.spec.ts': [
       '.agents/rules/testing-backend.md',
       READABLE,
@@ -58,6 +63,11 @@ describe('what a change is asked for', () => {
     'apps/web/src/bots/dialogs/rename-bot/rename-bot-form.tsx': [
       'apps/web/ARCHITECTURE.md',
       '.agents/rules/forms.md',
+      '.agents/rules/frontend-ui.md',
+    ],
+    'apps/web/src/routes/_authenticated/inbox.tsx': [
+      'apps/web/ARCHITECTURE.md',
+      '.agents/rules/frontend-architecture.md',
       '.agents/rules/frontend-ui.md',
     ],
     'apps/web/src/bots/__tests__/bot-list.spec.tsx': [
@@ -78,6 +88,16 @@ describe('what a change is asked for', () => {
       '.agents/rules/go.md',
     ],
     'apps/runner/internal/link/client.go': [
+      'apps/runner/ARCHITECTURE.md',
+      'packages/shared/AGENTS.md',
+      GO,
+    ],
+    'apps/runner/internal/daemon/link_sessions.go': [
+      'apps/runner/ARCHITECTURE.md',
+      'packages/shared/AGENTS.md',
+      GO,
+    ],
+    'apps/runner/internal/sessions/adapters/linkhandler/drive.go': [
       'apps/runner/ARCHITECTURE.md',
       'packages/shared/AGENTS.md',
       GO,
