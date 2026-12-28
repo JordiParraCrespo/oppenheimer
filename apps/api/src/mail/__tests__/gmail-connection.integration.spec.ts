@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { GmailConnectionOrmEntity } from '../database/gmail-connection.orm-entity';
@@ -28,12 +29,13 @@ describe('Gmail connection history marks (integration)', () => {
     dataSource = new DataSource({
       type: 'postgres',
       url: db.url,
-      entities: [GmailConnectionOrmEntity, GmailWatchCheckOrmEntity],
+      entities: [GmailConnectionOrmEntity, GmailWatchCheckOrmEntity, OutboxMessageSchema],
     });
     await dataSource.initialize();
     connections = new GmailConnectionRepository(
       dataSource.getRepository(GmailConnectionOrmEntity),
       new GmailConnectionMapper(),
+      new OutboxService(dataSource),
     );
   }, 180000);
 
@@ -106,6 +108,65 @@ describe('Gmail connection history marks (integration)', () => {
 
     await expect(connections.markHistory(loaded, '500')).resolves.toBe(false);
     expect(await markOf(id)).toBeNull();
+  });
+
+  describe('a grant Google dropped', () => {
+    const scope = (): AccessScope => ({
+      userId,
+      organizationId,
+      teamIds: [],
+      grants: new Map(),
+      bypass: false,
+    });
+    const load = async (id: string) => (await connections.findOwnById(scope(), id)).unwrap();
+    async function announced(id: string): Promise<number> {
+      const [{ count }]: { count: string }[] = await dataSource.query(
+        `SELECT count(*) FROM "outbox_message"
+          WHERE "aggregateId" = $1 AND "eventName" = 'GmailConnectionChangedDomainEvent'`,
+        [id],
+      );
+      return Number(count);
+    }
+
+    // What breaks this: two calls that fail together each writing the loss,
+    // so the Inbox sees two and a mark on the first no longer holds.
+    it('is written and announced once, however many calls fail on it', async () => {
+      const id = await insertConnection(null);
+      const [first, second] = [await load(id), await load(id)];
+      first.revoke();
+      await connections.markRevoked(first);
+      const lostAt = (await load(id)).disconnectedAt;
+      expect(lostAt).toBeInstanceOf(Date);
+
+      second.revoke();
+      await connections.markRevoked(second);
+
+      expect(await load(id)).toMatchObject({ status: 'revoked', disconnectedAt: lostAt });
+      expect(await announced(id)).toBe(1);
+    });
+
+    // What breaks this: a call still running on the old grant when the person
+    // reconnects, reporting the account they just fixed as lost.
+    it('never undoes a reconnect made while the failing call ran', async () => {
+      const id = await insertConnection(null);
+      const stale = await load(id);
+      const fresh = await load(id);
+      fresh.revoke();
+      await connections.markRevoked(fresh);
+      fresh.reconnect({
+        googleSubject: fresh.googleSubject,
+        accountEmail: fresh.accountEmail,
+        refreshTokenSealed: Buffer.from('new grant'),
+        scopes: [],
+      });
+      await connections.saveGrant(fresh);
+
+      stale.revoke();
+      await connections.markRevoked(stale);
+
+      expect(await load(id)).toMatchObject({ status: 'active', disconnectedAt: null });
+      expect(await announced(id)).toBe(2);
+    });
   });
 
   describe('watch health', () => {

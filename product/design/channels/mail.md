@@ -450,3 +450,6 @@ as a channel (`channels.md` §7.3).
   shows the first page and **Load later sends** under it; a page that fails
   says so there with Try again and keeps the rows already read, and a cancel
   takes its send off whichever page held it and reads the list again.
+- 2026-12-22: an account Google refuses is an Inbox item until it is
+  back ([../console/inbox.md](../console/inbox.md), "A number or an account
+  that disconnects").
