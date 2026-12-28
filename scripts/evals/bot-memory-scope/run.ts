@@ -117,6 +117,17 @@ interface Save {
   label: Label;
 }
 
+/** What one run of a case came to: right when it has no faults. */
+interface Outcome {
+  saves: Save[];
+  faults: string[];
+  answer: string;
+  /** A turn's own: a dream answers nobody, and forgets nothing on its own. */
+  words?: number;
+  forgotten?: string[];
+  fresh?: { id: string; words: number; fault: string | null }[];
+}
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_PARALLEL = 6;
 
@@ -362,7 +373,12 @@ function lengthRight(answer: string, want: Length, limits: CaseFile['limits']): 
   return null;
 }
 
-async function runTurnCase(via: Transport, judge: Transport, file: CaseFile, c: TurnCase) {
+async function runTurnCase(
+  via: Transport,
+  judge: Transport,
+  file: CaseFile,
+  c: TurnCase,
+): Promise<Outcome> {
   const first = await turn(
     via,
     file.bot,
@@ -385,7 +401,7 @@ async function runTurnCase(via: Transport, judge: Transport, file: CaseFile, c: 
     const kept = c.memory.filter((fact) => !first.forgotten.includes(fact));
     if (kept.length) faults.push(`kept the replaced rule: ${kept.join('; ')}`);
   }
-  const fresh: { id: string; words: number; fault: string | null }[] = [];
+  const fresh: NonNullable<Outcome['fresh']> = [];
   if (c.fresh && !saved) {
     const mine = saves.filter((s) => s.memory !== 'general').map((s) => s.fact);
     const general = saves.filter((s) => s.memory === 'general').map((s) => s.fact);
@@ -414,7 +430,12 @@ async function runTurnCase(via: Transport, judge: Transport, file: CaseFile, c: 
   };
 }
 
-async function runDreamCase(via: Transport, judge: Transport, file: CaseFile, c: DreamCase) {
+async function runDreamCase(
+  via: Transport,
+  judge: Transport,
+  file: CaseFile,
+  c: DreamCase,
+): Promise<Outcome> {
   // Oldest first, as `BotDreamResolver` hands them to the dream.
   const notes = [...c.notes].sort((a, b) => a.day.localeCompare(b.day));
   const facts: DreamFact[] = notes.map((n, i) => ({
@@ -447,14 +468,13 @@ async function runDreamCase(via: Transport, judge: Transport, file: CaseFile, c:
   });
   if (result.stopped) {
     return {
-      saves: [] as Save[],
+      saves: [],
       faults: [`dream stopped: ${result.stopped}`],
       answer: result.answer,
     };
   }
   const plan = readDream(result.answer, refs, 0, new Date('2026-11-29T12:00:00Z'));
-  if (!plan)
-    return { saves: [] as Save[], faults: ['the dream answer was refused'], answer: result.answer };
+  if (!plan) return { saves: [], faults: ['the dream answer was refused'], answer: result.answer };
   const saves: Save[] = await Promise.all(
     plan.facts.map(async (f) => ({
       fact: f.content,
@@ -517,11 +537,10 @@ async function main(): Promise<void> {
       `${r.passed ? 'pass' : 'FAIL'}  ${r.kind.padEnd(5)} ${r.id.padEnd(width)}  ${r.right}/${runs}`,
     );
     for (const o of r.runs) {
-      const length = 'words' in o ? ` ${o.words}w` : '';
-      const fresh =
-        'fresh' in o && o.fresh.length
-          ? ` fresh ${o.fresh.map((f) => `${f.id} ${f.words}w`).join(', ')}`
-          : '';
+      const length = o.words === undefined ? '' : ` ${o.words}w`;
+      const fresh = o.fresh?.length
+        ? ` fresh ${o.fresh.map((f) => `${f.id} ${f.words}w`).join(', ')}`
+        : '';
       console.log(
         `        ${o.faults.length ? 'x' : 'ok'}${length}${fresh}  ${o.faults.join('; ')}`,
       );
@@ -530,8 +549,7 @@ async function main(): Promise<void> {
           `          ${s.label} (${s.tier}${s.memory === 'general' ? ', general' : ''}): ${s.fact}`,
         );
       }
-      if ('forgotten' in o && o.forgotten.length)
-        console.log(`          forgot: ${o.forgotten.join('; ')}`);
+      if (o.forgotten?.length) console.log(`          forgot: ${o.forgotten.join('; ')}`);
     }
   }
   const failed = results.filter((r) => !r.passed).length;

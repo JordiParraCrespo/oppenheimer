@@ -87,6 +87,11 @@ pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's package
 pnpm eval:bot-memory --case name --runs 1
 ```
 
+The evals are a workspace package, `@oppenheimer/evals`, typechecked against
+the API's own sources: `pnpm --filter @oppenheimer/evals typecheck`, and
+`pnpm ci:local` when an eval or the API changes. A constructor or a port that
+moves fails there instead of leaving a tool that answers every call with an error.
+
 A bot eval runs on the Messages API with `ANTHROPIC_API_KEY`, else through
 the Claude Agent SDK on the machine's Claude Code login, which works in a
 cloud session as it is. `BOT_EVAL_ENGINE=own` runs it on Oppenheimer's own

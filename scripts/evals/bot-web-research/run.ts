@@ -134,6 +134,7 @@ function pageResult(spec: PageSpec): WebPageResult {
       status: 200,
       contentType: 'text/html',
       ...readPage(html, 'text/html'),
+      structuredData: [],
       truncated: false,
     },
   };
@@ -170,14 +171,16 @@ function context(): BotToolContext {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'Europe/Madrid',
     permission: 'auto',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
     approvals: { request: async () => ({ status: 'requested', approvalId: 'approval-1' }) },
-  } as BotToolContext;
+  };
 }
 
 function webFetch(item: Case, baseline: boolean): EvalTool {

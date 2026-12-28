@@ -271,14 +271,14 @@ function toolSearchMode(): 'engine' | 'true' | 'false' {
 function ownToolNames(): ReadonlySet<string> {
   const none = undefined as never;
   return alwaysLoaded([
-    new BotSelfToolsFactory(none, none, none),
-    new BotSkillToolsFactory(none, none),
+    new BotSelfToolsFactory(none, none),
+    new BotSkillToolsFactory(none, none, none),
     new BotGuideToolsFactory(none),
-    new BotGoalToolsFactory(none, none),
-    new BotLoopToolsFactory(none, none),
+    new BotGoalToolsFactory(none, none, none),
+    new BotLoopToolsFactory(none, none, none),
     new BotQuestionToolsFactory(none, none),
     new BotNoticeToolsFactory(none, none),
-    new BotCheckBackToolsFactory(none, none),
+    new BotCheckBackToolsFactory(none, none, none),
     new BotVisualToolsFactory(none),
     new BotFormToolsFactory(none, none),
   ]);

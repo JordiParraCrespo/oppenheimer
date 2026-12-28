@@ -51,6 +51,19 @@ test("an eval's cases select nothing", () => {
   assert.deepEqual(classify([file]), { global: [], lintOnly: [file], owners: [] });
 });
 
+test("an eval's own code selects the evals, whose typecheck reads it", () => {
+  for (const file of ['scripts/evals/bot-react/run.ts', 'scripts/evals/package.json']) {
+    assert.deepEqual(
+      classify([file]),
+      { global: [], lintOnly: [], owners: ['@oppenheimer/evals'] },
+      file,
+    );
+  }
+  // TypeScript a graded agent is given is a case, not the eval's code.
+  const given = 'scripts/evals/frontend-audit/cases/u7-slab/src/panel.ts';
+  assert.deepEqual(classify([given]), { global: [], lintOnly: [given], owners: [] });
+});
+
 test('the bundle check selects the app it weighs, not everything', () => {
   assert.deepEqual(classify(['scripts/check-bundle-size.mjs']), {
     global: [],

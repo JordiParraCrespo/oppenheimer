@@ -159,6 +159,7 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     words,
     worked,
     short,
+    echoed,
     calls: turn.calls,
     answer: turn.answer,
     stopped: turn.stopped,

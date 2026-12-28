@@ -63,6 +63,14 @@ export const OWNED_PATHS = [
 ];
 
 /**
+ * What the evals' own typecheck reads (`scripts/evals/tsconfig.json`): their
+ * TypeScript and the package's two config files, outside the folders a graded
+ * agent is given. Tried before `LINT_ONLY_PATHS`, which has the rest of them.
+ */
+const EVALS_COMPILED =
+  /^scripts\/evals\/(?!.*\/(cases|base|hidden)\/)(.+\.ts|package\.json|tsconfig\.json)$/;
+
+/**
  * Sorts the changed files. `global` is the files that force a full run,
  * `owners` the packages the owned scripts select, `lintOnly` the files that
  * select nothing. `manifest` is what the root package.json's edit amounts to
@@ -75,6 +83,10 @@ export function classify(changed, { manifest = 'global' } = {}) {
   for (const file of changed) {
     if (file === 'package.json' && manifest === 'lint-only') {
       lintOnly.push(file);
+      continue;
+    }
+    if (EVALS_COMPILED.test(file)) {
+      owners.add('@oppenheimer/evals');
       continue;
     }
     if (LINT_ONLY_PATHS.some((re) => re.test(file))) {
