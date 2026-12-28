@@ -66,8 +66,8 @@ const SUMMARY_ROWS = 3;
 const WATCHED = { status: 'active', limit: 3 } as const;
 
 /**
- * What the bot is doing and what happened under the hood, beside its chat
- * (`product/design/bots/quiet-wakes.md`): Now (a wake running, or waiting
+ * What the bot is doing and what happened under the hood, beside its chat:
+ * Now (a wake running, or waiting
  * behind your conversation), Activity (the last day summed up, opening the
  * feed), Watching (what it promised to check back on) and Routines (the two
  * that run next, and how many more). Each section is left out when it has nothing to say. It reads

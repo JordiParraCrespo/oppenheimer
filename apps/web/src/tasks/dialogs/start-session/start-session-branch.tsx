@@ -1,7 +1,7 @@
 import { useRepositoryBranchesFor } from '@oppenheimer/frontend-consumer/react';
 import { BranchSelect, toBranchOptions } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import type { StartRepository } from '../../lib/start-session';
+import type { StartRepository } from './lib/start-session';
 
 /**
  * Start session's branch chip, New session's: the branch the worktree starts

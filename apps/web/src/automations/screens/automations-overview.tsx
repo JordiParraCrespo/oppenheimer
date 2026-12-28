@@ -3,11 +3,11 @@ import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useListFilters } from '../hooks/use-list-filters';
 import { automationColumns } from '../lib/automation-view';
+import { OverviewTop } from '../overview-top/overview-top';
 import { RunHistoryCard } from '../run-history-card/run-history-card';
 import { RunHistorySkeleton } from '../run-history-card/run-history-card-skeleton';
 import { AutomationsTable } from '../tables/automations-table/automations-table';
 import { TableSkeleton } from '../tables/table-skeleton';
-import { OverviewTop } from './overview-top';
 
 /**
  * The overview on its Automations tab: the tabs, the run history (whose

@@ -2,8 +2,8 @@ import { AgentSelect, effortChoiceFor } from '@oppenheimer/frontend-web';
 import type { AutomationPlace } from '@oppenheimer/shared/automations';
 import { AUTOMATION_PLACE_RULES } from '@oppenheimer/shared/automations';
 import { type Control, useController } from 'react-hook-form';
-import { toAgentOptions } from '../../lib/agent-options';
-import { asAgent, type StartSessionValues } from '../../lib/start-session';
+import { toAgentOptions } from './lib/agent-options';
+import { asAgent, type StartSessionValues } from './lib/start-session';
 
 /**
  * Start session's engine button, bound to the form: the agent, its model and,

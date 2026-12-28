@@ -1036,7 +1036,7 @@ describe('bots chat (integration)', () => {
     expect(await bots.delete(bot)).toBe('deleted');
   });
 
-  describe('answering on Telegram (answering-on-telegram-and-whatsapp.md)', () => {
+  describe('answering on Telegram', () => {
     const chatId = '123456789';
     let bot: BotEntity;
     let accountId: string;
@@ -1259,7 +1259,7 @@ describe('bots chat (integration)', () => {
     });
   });
 
-  describe('a WhatsApp chat as a channel (answering-on-telegram-and-whatsapp.md)', () => {
+  describe('a WhatsApp chat as a channel', () => {
     /** A linked number of the test's person, on a host of theirs. */
     async function insertWhatsappAccount(): Promise<string> {
       const hostId = randomUUID();
@@ -3434,7 +3434,7 @@ describe('bots chat (integration)', () => {
     expect(lastMessagePreview).toBe('Show me a chart');
   });
 
-  describe('subscriptions (bot-subscriptions.md)', () => {
+  describe('subscriptions', () => {
     const SESSION = '7b1c4f9e-0000-4000-8000-0000000000aa';
 
     function watching(
@@ -3829,7 +3829,7 @@ describe('bots chat (integration)', () => {
   // What breaks this: a turn's cache tokens lost on the way to the row; a
   // queued turn that never ran counted; a sum read as a string; what a goal
   // review spent missing from /usage, or outliving the chat it was for.
-  describe('usage (bots.md §4.1, /usage)', () => {
+  describe('usage (/usage)', () => {
     it('sums the turns that ran by model, and the calls outside them by purpose', async () => {
       const bot = await create('Spender');
       const ran = await runningTurn(bot);
@@ -3917,7 +3917,7 @@ describe('bots chat (integration)', () => {
     });
   });
 
-  describe('goals (bots.md §4.1)', () => {
+  describe('goals', () => {
     function goalFor(bot: BotEntity, originTurnId: string, objective = 'Ship it') {
       return BotGoalEntity.set({
         organizationId: bot.organizationId,
@@ -4345,7 +4345,7 @@ describe('bots chat (integration)', () => {
       expect(await goals.findForBot(bot.organizationId, bot.id)).toBeNull();
     });
   });
-  describe('loops (bots.md §4.1, /loop)', () => {
+  describe('loops (/loop)', () => {
     function loopFor(bot: BotEntity, originTurnId: string, intervalMinutes: number | null = 5) {
       return BotLoopEntity.set(
         {

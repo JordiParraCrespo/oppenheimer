@@ -437,8 +437,8 @@ describe('a task wake while the tool calls are hidden', () => {
 
 describe('a wake of any kind while the tool calls are hidden', () => {
   // What breaks this: the quiet chat filling with "Checked on session" and
-  // "Pull request merged" lines for wakes the bot said nothing to
-  // (product/design/bots/quiet-wakes.md §4); or a loop that stopped losing
+  // "Pull request merged" lines for wakes the bot said nothing to;
+  // or a loop that stopped losing
   // its line, which is the one notice the owner gets that it stopped.
   const event = (id: string, turnId: string | null, payload: BotMessageEvent) =>
     botMessage({ id, turnId, role: 'event', event: payload });

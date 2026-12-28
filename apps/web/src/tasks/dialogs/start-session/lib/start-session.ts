@@ -1,13 +1,14 @@
 import type { ChipSelectOption } from '@oppenheimer/design-system-web';
 import {
+  HOST_HOME,
   type HostEntity,
   type ProjectEntity,
   type RepositoryEntity,
   repositoryKey,
+  type StartTaskSessionVariables,
   shortName,
   type TaskEntity,
 } from '@oppenheimer/frontend-consumer';
-import { HOST_HOME, type StartTaskSessionVariables } from '@oppenheimer/frontend-consumer/react';
 import { effortChoiceFor, type LiveEdit } from '@oppenheimer/frontend-web';
 import {
   CODING_AGENTS,

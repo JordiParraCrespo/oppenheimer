@@ -414,15 +414,14 @@ export const RUNNER_CAPABILITIES = [
    * Takes the preference fields on `host.settings.set` and answers
    * `host.settings` with `preferences`: what idle stop, agent updates,
    * WhatsApp, Telegram, the device screen width and the release channel are
-   * on this host, set from the console (`product/design/runner/runner.md`,
-   * "A host's preferences"). A runner without it is sent none of them.
+   * on this host, set from the console.
+   * A runner without it is sent none of them.
    */
   'host.preferences',
   /**
    * Takes `remoteControl` on `host.settings.set`: the account's "Show sessions
-   * in the Claude app" switch, sent at each hello and whenever it changes
-   * (`product/design/sessions/cloud-agents.md`, "Remote Control for host
-   * sessions"). A runner without it is never sent the field.
+   * in the Claude app" switch, sent at each hello and whenever it changes.
+   * A runner without it is never sent the field.
    */
   'host.remote-control',
   /**
@@ -1078,8 +1077,8 @@ export const hostPreflightSchema = z.object({
 export type HostPreflightMessage = z.infer<typeof hostPreflightSchema>;
 
 /**
- * Ask the runner what is wrong with its host: the checks `runner doctor` makes
- * (`product/design/runner/runner.md`, "The doctor"). Changes nothing. Sent only
+ * Ask the runner what is wrong with its host: the checks `runner doctor` makes.
+ * Changes nothing. Sent only
  * to a runner whose `hello` named `host.diagnose`; answered by `host.diagnosis`
  * with the same `commandId`.
  */

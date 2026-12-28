@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { StartSessionValues } from '../dialogs/start-session/lib/start-session';
 import { StartSessionForm } from '../dialogs/start-session/start-session-form';
-import type { StartSessionValues } from '../lib/start-session';
 
 /**
  * The Start button, ⌘↩ and the form's own submit start a session under one

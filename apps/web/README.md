@@ -1,9 +1,9 @@
 # @oppenheimer/web
 
-The console: sign-up and sign-in, the first-run flow, and then one screen —
-a sidebar of sessions beside the pane a session opens in. There is no settings
-page and no profile page; the version-1 artboards have neither, and the account
-menu at the foot of the sidebar holds appearance, language and log out.
+The console: sign-up and sign-in, the first-run flow, and then a rail, a
+sidebar and a pane. The rail leads to the Inbox, bots, sessions, automations,
+Plan and analytics; Settings is its own chrome beside them, one route per
+page.
 
 ## Stack
 
@@ -57,12 +57,14 @@ public/
   `@oppenheimer/frontend-web` (`packages/frontend/web`).
 - Primitives are in `@oppenheimer/design-system-web`.
 - Domain logic is in `@oppenheimer/frontend-core` (session, users, user settings,
-  capabilities, analytics) and `@oppenheimer/frontend-consumer` (sessions,
-  hosts, and the account chrome: organizations, profile, and the permission
-  catalog OAuth consent reads).
+  capabilities, analytics) and `@oppenheimer/frontend-consumer` (the
+  product, one directory per module in its `src/modules/`, and the account
+  chrome: organizations, profile, and the permission catalog OAuth consent
+  reads).
 
 ## More
 
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — the layers, a module's
-  layout, the route contract, the render rules, what the checkers enforce.
+  layout, where a new file goes, one screen file by file, the route contract,
+  the render rules, and which check holds each rule.
 - [`AGENTS.md`](./AGENTS.md) — the short version for agents.

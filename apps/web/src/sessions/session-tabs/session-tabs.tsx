@@ -30,7 +30,9 @@ import { ShownSessionTab } from './shown-session-tab';
 
 /** Loads when first opened, as the sidebar's does: the strip is on every session page. */
 const DeleteSessionDialog = lazy(() =>
-  import('../dialogs/delete-session').then((module) => ({ default: module.DeleteSessionDialog })),
+  import('../dialogs/delete-session/delete-session').then((module) => ({
+    default: module.DeleteSessionDialog,
+  })),
 );
 
 /** The `SortableGroup` the open tabs sit in. */

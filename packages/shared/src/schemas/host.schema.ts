@@ -131,8 +131,8 @@ export const hostFolderSearchQuerySchema = z.object({
 export type HostFolderSearchQuery = z.infer<typeof hostFolderSearchQuerySchema>;
 
 /**
- * `PUT /hosts/{id}/preferences`: the host's settings chosen from the console
- * (`product/design/runner/runner.md`, "A host's preferences"). Each field
+ * `PUT /hosts/{id}/preferences`: the host's settings chosen from the console.
+ * Each field
  * given replaces the host's choice, `default` clears it; one the runner's
  * environment sets on the host stays as it is. The forms are the ones the
  * runner's variables take. The browser, screen and exec switches are not

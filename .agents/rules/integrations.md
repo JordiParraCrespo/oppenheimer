@@ -27,7 +27,7 @@ This rule covers any code that calls a system we do not run, whether through
 
 ## Before writing the adapter: know the budget
 
-Write these down in the adapter's doc comment, or in the module's product note
+Write these down in the adapter's doc comment, or in the module's README
 when it has one. A reviewer should not have to look them up.
 
 1. **What is counted, and against what.** Per App, per installation, per

@@ -8,7 +8,7 @@
 > [`archive/reuse-gha-runner.md`](../archive/reuse-gha-runner.md) and
 > [`archive/sleep-wake-and-pricing.md`](../archive/sleep-wake-and-pricing.md) for
 > VMs and cloud hosts,
-> [`design/foundations/scope.md`](../design/foundations/scope.md) for what the
+> [`design/foundations/scope.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/foundations/scope.md) for what the
 > MVP runs, and [`roadmap.md`](../roadmap.md), where
 > VMs are not yet placed in the order after the MVP. Its
 > cross-references (`design/runner/runner.md` §14, `design/foundations/control-plane.md` §Cloud hosts and the like) point at
