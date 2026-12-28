@@ -11,7 +11,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { plan as planOf, SKIPPABLE, teardown } from './plan.mjs';
 import { runSteps } from './run.mjs';
-import { auditEvalNeeded, classify, isTool } from './selection.mjs';
+import { auditEvalNeeded, classify, isTool, rootManifestChange } from './selection.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -24,10 +24,11 @@ const affected = (...packages) => ({
   auditEval: false,
 });
 const everything = (...packages) => ({ scope: 'all', packages, filters: [] });
+const WHOLE = everything('@oppenheimer/api', '@oppenheimer/web');
 /** The plan of a branch that changes one file outside every package, by its path alone. */
-const planFor = (file, options) => {
-  const { global, lintOnly } = classify([file]);
-  return plan({ ...(global.length > 0 ? everything() : affected()), lintOnly }, options);
+const planFor = (file, { manifest, ...options } = {}) => {
+  const { global, lintOnly, owners } = classify([file], { manifest });
+  return plan({ ...(global.length > 0 ? WHOLE : affected(...owners)), lintOnly }, options);
 };
 const names = (steps) => steps.map((s) => s.id);
 const step = (steps, id) => steps.find((s) => s.id === id);
@@ -106,7 +107,7 @@ test('a translations change checks the assembled catalogs', () => {
   assert.deepEqual(step(steps, 'lint/Translations assembled').args.at(-1), '--check');
 });
 
-test('the frontend audit eval runs when its cases change and on a full run, not otherwise', () => {
+test('the frontend audit eval runs when the selection asks for it: a full run alone is no reason', () => {
   const id = 'evals/Frontend audit eval fixtures';
   assert.equal(step(plan(affected('@oppenheimer/web')), id), undefined);
   assert.ok(step(plan({ ...affected(), auditEval: true }), id));
@@ -169,7 +170,8 @@ test('what a push waits for is not asked of uncommitted work, on GitHub, or when
 });
 
 test('--dirty is the lint job alone, nothing that waits for a build or reads HEAD', () => {
-  const steps = plan(affected('@oppenheimer/api', '@oppenheimer/web'), { dirty: true });
+  const selection = { ...affected('@oppenheimer/api', '@oppenheimer/web'), auditEval: true };
+  const steps = plan(selection, { dirty: true });
   assert.deepEqual([...new Set(steps.map((s) => s.job))], ['lint']);
   assert.ok(steps.every((s) => s.after === undefined));
   assert.equal(step(steps, 'lint/Audit evals stay plantable'), undefined);
@@ -250,6 +252,9 @@ test("the unit tests take half a machine's cores, two on GitHub's VM, and what T
   assert.ok(args({ env: { GITHUB_ACTIONS: 'true' }, cores: 16 }).includes('--concurrency=2'));
   assert.ok(args({ env: {}, cores: 4 }).includes('--concurrency=2'));
   assert.ok(args({ env: {}, cores: 12 }).includes('--concurrency=6'));
+  // A half that is no whole number is rounded down, and never to fewer than two.
+  assert.ok(args({ env: {}, cores: 11 }).includes('--concurrency=5'));
+  assert.ok(args({ env: {}, cores: 1 }).includes('--concurrency=2'));
   const chosen = args({ env: { TURBO_CONCURRENCY: '3' }, cores: 12 });
   assert.ok(!chosen.some((arg) => arg.startsWith('--concurrency')));
 });
@@ -290,12 +295,13 @@ test('the API client check runs after the one build, which includes the API it r
 });
 
 const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+/** What a step runs: where it starts a script of the root package.json, what that one says. */
+const commandOf = ({ command, args }) =>
+  (command === 'pnpm' ? scripts[args[0]] : args.join(' ')) ?? '';
 /** The test files that these steps run, as their commands name them. */
 function testsIn(steps) {
-  const commands = steps.map(({ command, args }) =>
-    command === 'pnpm' ? scripts[args[0]] : args.join(' '),
-  );
-  const globs = commands
+  const globs = steps
+    .map(commandOf)
     .join(' ')
     .split(' ')
     .filter((word) => word.endsWith('.test.mjs'));
@@ -367,6 +373,34 @@ function withImports(files) {
   }
   return loaded;
 }
+
+// Regression: an edit of `check:hooks` counted for the lint job alone, which runs it only when a tool changed.
+test('an edit of a script in the root package.json runs the step that starts it', () => {
+  const ofAScript = plan(WHOLE).filter(
+    ({ command, args }) => command === 'pnpm' && scripts[args[0]],
+  );
+  assert.ok(step(ofAScript, 'lint/Agent hooks'));
+  for (const { id, args } of ofAScript) {
+    const edited = JSON.stringify({ scripts: { ...scripts, [args[0]]: 'edited' } });
+    const manifest = rootManifestChange(JSON.stringify({ scripts }), edited);
+    assert.ok(step(planFor('package.json', { manifest }), id), id);
+  }
+});
+
+// Regression: an edit of `check-singletons.mjs`, which runs only with the console, did not run it.
+test('an edit of a check, or of what it imports, runs that check, and not everything where the lint job has it', () => {
+  for (const { id, job, ...rest } of plan(WHOLE)) {
+    const checks = commandOf(rest)
+      .split(' ')
+      .filter((word) => word.startsWith('scripts/check-'));
+    for (const file of withImports(checks)) {
+      assert.ok(step(planFor(file), id), `${file}: ${id}`);
+      // The pipeline's own files force a full run, whoever imports them.
+      if (job !== 'lint' || file.startsWith('scripts/ci/')) continue;
+      assert.deepEqual(classify([file]).global, [], file);
+    }
+  }
+});
 
 test('every test that waits runs when a tool changes, or what a test of a tool imports', () => {
   const waiting = waitingTests();

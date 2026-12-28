@@ -31,7 +31,9 @@ test('a repo check the lint job runs, or its test, forces no full run', () => {
     'scripts/check-feature-flags.test.mjs',
     'scripts/check-api-structure.mjs',
     'scripts/check-dependency-map.test.mjs',
+    'scripts/check-comments.mjs',
     'scripts/dependency-map.json',
+    'scripts/duplication-budget.json',
     'scripts/environment-coverage.test.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
@@ -48,6 +50,7 @@ test("the frontend's checks and their helpers select nothing", () => {
     'scripts/query-state-slots.test.mjs',
     'scripts/reading-hooks.mjs',
     'scripts/ui-catalog.mjs',
+    'scripts/control-heights.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
@@ -75,12 +78,15 @@ test("an eval's cases select nothing", () => {
   assert.deepEqual(classify([file]), { global: [], lintOnly: [file], owners: [] });
 });
 
-test('the bundle check selects the app it weighs, not everything', () => {
-  assert.deepEqual(classify(['scripts/check-bundle-size.mjs']), {
-    global: [],
-    lintOnly: [],
-    owners: ['@oppenheimer/web'],
-  });
+test('the checks that run only with the console select it, not everything', () => {
+  const owners = ['@oppenheimer/web'];
+  for (const file of [
+    'scripts/check-bundle-size.mjs',
+    'scripts/check-singletons.mjs',
+    'scripts/check-singletons.test.mjs',
+  ]) {
+    assert.deepEqual(classify([file]), { global: [], lintOnly: [], owners }, file);
+  }
 });
 
 test('the API client check selects the client it reads, not everything', () => {
@@ -196,6 +202,15 @@ test('a new eval or repo check in the root package.json runs lint, and any other
   assert.equal(rootManifestChange(before, with_({ test: 'b' })), 'global');
   // Lint runs this one only with the web app, so lint alone could skip it.
   assert.equal(rootManifestChange(before, with_({ 'check:singletons': 'b' })), 'global');
+  // And these only when one of our tools changed.
+  for (const name of ['check:hooks', 'check:tests-prove', 'test:practices']) {
+    assert.equal(rootManifestChange(before, with_({ [name]: 'b' })), 'global', name);
+  }
+  // This one runs whatever changed, as most checks do.
+  assert.equal(rootManifestChange(before, with_({ 'lint:design': 'b' })), 'lint-only');
+  // A name that only begins like one of these is of another script.
+  assert.equal(rootManifestChange(before, with_({ 'check:hooks:new': 'b' })), 'lint-only');
+  assert.equal(rootManifestChange(before, with_({ 'lint:design:new': 'b' })), 'global');
   const dependency = manifest(JSON.parse(before).scripts, { devDependencies: { turbo: '3' } });
   assert.equal(rootManifestChange(before, dependency), 'global');
 

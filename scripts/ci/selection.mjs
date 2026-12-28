@@ -66,7 +66,7 @@ export const isTool = (file) =>
 export const LINT_ONLY_PATHS = [
   ...TOOL_PATHS,
   /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
-  /^scripts\/check-(dependency-map|frontend-structure|react-compiler|singletons)(\.test)?\.mjs$/,
+  /^scripts\/check-(dependency-map|frontend-structure|react-compiler)(\.test)?\.mjs$/,
   /^scripts\/check-(api-module-graph|changesets|comments|duplication)(\.test)?\.mjs$/,
   /^scripts\/(dependency-map\.json|environment-coverage\.test\.mjs)$/,
   /^scripts\/(frontend-structure-debt|skeleton-slab-debt)\.mjs$/,
@@ -84,8 +84,8 @@ export const LINT_ONLY_PATHS = [
  * and a row would start the API's whole e2e suite for it.
  */
 export const OWNED_PATHS = [
-  // `First-load budgets`, a step of the web app's.
-  [/^scripts\/check-bundle-size\.mjs$/, '@oppenheimer/web'],
+  // `First-load budgets` and `One copy of each React singleton`, two steps of the web app's.
+  [/^scripts\/check-(bundle-size|singletons)(\.test)?\.mjs$/, '@oppenheimer/web'],
   // Read by the API's own tests and by the stack its suites run against.
   [/^\.env\.example$/, '@oppenheimer/api'],
   // `API document and client are current`. The client's, not the API's: the
@@ -140,11 +140,14 @@ export function classify(changed, { manifest = 'global' } = {}) {
 }
 
 /**
- * Root scripts no job but lint runs, whatever the diff: the repo checks, and
- * the evals run by hand. The three left out run only with the web app, or in
- * the test job.
+ * Root scripts whose edit needs the lint job alone: the repo checks and the
+ * design-system lint, which it then runs, and the evals, which a person runs. The
+ * checks left out, and `test:practices`, run only in the test job, with the web
+ * app, or for a change of one of our tools. An edit of the script alone would start
+ * none of them, so it forces a full run.
  */
-const LINT_ONLY_SCRIPT = /^(eval:|check:(?!bundle$|public-api$|singletons$))/;
+const LINT_ONLY_SCRIPT =
+  /^(eval:|lint:design$|check:(?!(bundle|hooks|public-api|singletons|tests-prove)$))/;
 
 /**
  * What an edit to the root package.json means: `lint-only` when all that
