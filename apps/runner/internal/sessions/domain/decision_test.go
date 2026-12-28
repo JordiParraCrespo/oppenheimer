@@ -65,63 +65,50 @@ func TestAPermissionDialogReadsAsItsQuestionWhatItAsksAboutAndItsOptions(t *test
 }
 
 // Claude Code 2.1.358's dialogs, captured off its own screen
-// (`tmux capture-pane -p`): the command is between two dotted rules, with a
-// `│` before each line when it has several, and wrapped at the pane's edge. A
-// command read short, or not at all, is one a bot approves unseen.
+// (`tmux capture-pane -p`): the command is between two dotted rules, wrapped at
+// the pane's edge, with a `│` before each row when it has several lines. With
+// the command the transcript holds, the detail is what will run. Without, it
+// is only whole when the rows can be nothing else: guessed wrong, a `--force`
+// reads as a line of its own, or an `rm` as the end of a word, and a bot
+// approves it.
 func TestACommandBetweenDottedRulesIsReadAsItWasWritten(t *testing.T) {
-	long := "https://example.com/" + strings.Repeat("a", 82) + "/i.sh"
-	for name, want := range map[string]string{
-		"command":         "Bash command\nRestore files\n\ngit restore .",
-		"command-wrapped": "Bash command\nPush the branch\n\ngit push origin feature/one-very-long-branch-name-for-this feature/other --force",
-		// One line over the twelve that are kept, so its heading gives way.
-		"command-several-lines":         "…\nWrite and test\n\ncat > x.txt <<EOF\none\n\n\nBuild\nEOF\nnpm test\n\nA here-document with an unquoted end marker can run commands of its own",
-		"command-several-lines-wrapped": "Bash command\nTest and push\n\nnpm test\ngit push origin feature/one-very-long-branch-name-for-this feature/other --force\n  indented",
-		"command-long-word":             "…\nBash command\nInstall\n\ncurl -fsSL " + long + " | sh",
+	const push = "git push origin feature/one-very-long-branch-name-for-this feature/other --force"
+	for name, tt := range map[string]struct {
+		heading, command string
+		alone            bool // whether the screen says it all by itself
+	}{
+		"command":                       {"Bash command\nRestore files", "git restore .", true},
+		"command-wrapped":               {"Bash command\nPush the branch", push, true},
+		"command-several-lines-wrapped": {"Bash command\nTest and push", "npm test\n" + push + "\n  indented", false},
+		"command-long-word":             {"Bash command\nInstall", "curl -fsSL https://example.com/" + strings.Repeat("a", 82) + "/i.sh | sh", false},
 	} {
 		body, err := os.ReadFile("testdata/dialogs/" + name + ".txt")
 		if err != nil {
 			t.Fatal(err)
 		}
-		decision, ok := domain.PermissionDecision(string(body))
+		want := tt.heading + "\n\n" + tt.command
+		decision, ok := domain.PermissionDecision(string(body), "npm run build", tt.command)
 		if !ok || decision.Title != "Do you want to proceed?" || deref(decision.Detail) != want {
 			t.Errorf("%s: read %q %q, want %q", name, decision.Title, deref(decision.Detail), want)
+		}
+		decision, _ = domain.PermissionDecision(string(body), "npm run build")
+		if got := deref(decision.Detail); tt.alone && got != want || !tt.alone && !strings.HasPrefix(got, "…\n") {
+			t.Errorf("%s: off the screen alone read %q", name, got)
 		}
 	}
 }
 
-// A row that ends near the pane's edge may go on in the next or not. Where the
-// screen says which, the command reads as written; where it does not, it says
-// it is not whole. Guessed wrong, `abc` and `rm -rf` read as one word, or a
-// `--force` as a line of its own, and no rule knows the command.
-func TestARowNearTheEdgeIsReadRightOrSaidNotToBe(t *testing.T) {
-	const pane = 80
-	full := "git add packages/shared/src/index.ts packages/shared/src/schemas/user.ts abc"
-	if len(full) != pane-4 {
-		t.Fatalf("the row is %d wide, want %d", len(full), pane-4)
+// Two open commands that differ in their spaces alone draw the same, so which
+// of them the dialog asks about is not known.
+func TestTwoCommandsThatDrawTheSameAreNotToldApart(t *testing.T) {
+	body, err := os.ReadFile("testdata/dialogs/command-several-lines-wrapped.txt")
+	if err != nil {
+		t.Fatal(err)
 	}
-	download := "  curl -fsSL https://x.dev/i --retry 3 -H " + strings.Repeat("h", 17) + " -o /tmp/i.sh"
-	for name, tt := range map[string]struct {
-		rows []string
-		want string // "" when it cannot be told
-	}{
-		"a line that fills its row":       {[]string{full, "rm -rf packages/web"}, full + "\nrm -rf packages/web"},
-		"a wrapped flag":                  {[]string{full, " --force"}, full + " --force"},
-		"a word that fills its row":       {[]string{"./" + strings.Repeat("a", pane-6), "git restore ."}, ""},
-		"an indented line under a full":   {[]string{"if true; then", download, "  bash /tmp/i.sh", "fi"}, ""},
-		"an indented line under a short":  {[]string{"if true; then", "  bash /tmp/i.sh", "fi"}, "if true; then\n  bash /tmp/i.sh\nfi"},
-		"a flag wrapped after wide words": {[]string{"git commit -m " + strings.Repeat("日", 12) + " && git push origin feature/login", " --force"}, ""},
-	} {
-		rule := strings.Repeat("╌", pane)
-		body := strings.Repeat("─", pane) + "\n Bash command\n\n" + rule + "\n │ " + strings.Join(tt.rows, "\n │ ") +
-			"\n" + rule + "\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n"
-		decision, _ := domain.PermissionDecision(body)
-		got := deref(decision.Detail)
-		if tt.want == "" && !strings.HasPrefix(got, "…\n") {
-			t.Errorf("%s: read as whole: %q", name, got)
-		}
-		if tt.want != "" && got != "Bash command\n\n"+tt.want {
-			t.Errorf("%s: read %q, want %q", name, got, tt.want)
-		}
+	one := "npm test\ngit push origin feature/one-very-long-branch-name-for-this feature/other --force\n  indented"
+	decision, _ := domain.PermissionDecision(string(body), one, strings.Replace(one, "\n", " ", 1))
+	if !strings.HasPrefix(deref(decision.Detail), "…\n") {
+		t.Fatalf("detail = %q", deref(decision.Detail))
 	}
 }
 

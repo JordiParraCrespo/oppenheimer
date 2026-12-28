@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
@@ -129,8 +128,10 @@ var (
 // differently (esc)`). A box's borders and the cursor are not part of any of
 // them. Fewer than two options, numbered from 1 in order, is no dialog. The
 // id is a hash of what the dialog says, so it keeps its id while it is on the
-// screen and the next dialog gets another.
-func PermissionDecision(body string) (Decision, bool) {
+// screen and the next dialog gets another. commands are those the agent's own
+// transcript says it asked to run and got no result for: the one on the screen
+// is told as it was written there, which a pane's wrapped rows do not say.
+func PermissionDecision(body string, commands ...string) (Decision, bool) {
 	lines := strings.Split(strings.TrimRight(body, "\n "), "\n")
 	if len(lines) > permissionLines {
 		lines = lines[len(lines)-permissionLines:]
@@ -165,7 +166,7 @@ func PermissionDecision(body string) (Decision, bool) {
 	}
 	title := clip(cleaned[titleAt], DecisionTitleMax)
 
-	detail := dialogDetail(lines, cleaned, rules, titleAt)
+	detail := dialogDetail(lines, cleaned, rules, titleAt, commands)
 	text := clip(strings.TrimSpace(strings.Join(detail, "\n")), DecisionDetailMax)
 
 	decision := Decision{Kind: DecisionPermissionKind, Title: title, Detail: optional(text)}
@@ -182,9 +183,9 @@ func PermissionDecision(body string) (Decision, bool) {
 // dialogDetail is what a dialog asks about: the lines over its question, up to
 // the rule or the gap that starts it. Claude Code draws a command between two
 // dotted rules, which bound nothing: the dialog's heading is over them. A
-// detail whose top was not reached, or whose lines cannot be told apart, starts
-// with an ellipsis.
-func dialogDetail(lines, cleaned []string, rules []bool, titleAt int) []string {
+// detail whose top was not reached, or whose command cannot be told for sure,
+// starts with an ellipsis.
+func dialogDetail(lines, cleaned []string, rules []bool, titleAt int, commands []string) []string {
 	var detail []string
 	whole := true
 	i := titleAt - 1
@@ -196,7 +197,7 @@ func dialogDetail(lines, cleaned []string, rules []bool, titleAt int) []string {
 			}
 			block := cleaned[open+1 : i]
 			if strings.HasSuffix(cleaned[titleAt], "proceed?") {
-				read, sure := commandLines(lines[open+1:i], lines[i])
+				read, sure := commandLines(lines[open+1:i], commands)
 				block, whole = read, whole && sure
 			}
 			detail = append(append([]string{}, block...), detail...)
@@ -221,67 +222,49 @@ func dialogDetail(lines, cleaned []string, rules []bool, titleAt int) []string {
 	return detail
 }
 
-// commandLines is a command as it was written, from the rows Claude Code draws
-// it on under a rule as wide as they may get: a row wrapped at the edge goes
-// back to its line, so a flag reads next to the command it belongs to. A row
-// wrapped between words starts with the space it broke at; only a word longer
-// than a row is broken inside. Rows of a command of several lines start with
-// `│`. Where the screen does not say whether a row goes on (an indented line
-// under a nearly full one, a word that fills its row, characters whose width
-// is not known), the rows are joined and the reading is not sure.
-func commandLines(rows []string, rule string) (out []string, sure bool) {
-	room := utf8.RuneCountInString(strings.TrimSpace(rule)) - 2
-	above := ""
-	sure = true
+// commandLines is the command drawn on rows, as it was written: the one of
+// commands that reads the same but for its spaces, which are all that wrapping
+// changes. With none, or two that differ, the rows have to do. Claude Code
+// draws `│` before each row of a command of several lines or with a word longer
+// than a row, and then the screen does not say which rows were one line: not
+// sure. Without it they are one line, wrapped at the spaces the rows start with.
+func commandLines(rows, commands []string) (lines []string, sure bool) {
+	var texts []string
+	oneLine := true
 	for i, row := range rows {
-		left := room
 		text := strings.TrimPrefix(strings.TrimRight(row, " "), " ")
-		if marked, ok := strings.CutPrefix(text, "│"); ok {
+		marked, ok := strings.CutPrefix(text, "│")
+		if ok {
 			text = strings.TrimPrefix(marked, " ")
-			left -= 2
 		}
-		if i == 0 || text == "" {
-			out, above = append(out, text), text
+		if ok || i > 0 && !strings.HasPrefix(text, " ") {
+			oneLine = false
+		}
+		texts = append(texts, text)
+	}
+	drawn := withoutSpaces(strings.Join(texts, ""))
+	written := ""
+	for _, command := range commands {
+		if withoutSpaces(command) != drawn || command == written {
 			continue
 		}
-		words := strings.TrimLeft(text, " ")
-		word, _, _ := strings.Cut(words, " ")
-		least, most := columns(above + " " + word)
-		joined, certain := false, false
-		switch len(text) - len(words) {
-		case 0:
-			_, filled := columns(above)
-			_, broken := columns(above[strings.LastIndex(above, " ")+1:] + word)
-			// A wide character that does not fit leaves its row a column short.
-			joined = filled >= left-1 && broken > left
-		case 1:
-			joined, certain = most > left, least > left
-		default:
-			joined = most > left
+		if written != "" {
+			return texts, false
 		}
-		if joined {
-			out[len(out)-1] += text
-			sure = sure && certain
-		} else {
-			out = append(out, text)
-		}
-		above = text
+		written = command
 	}
-	return out, sure
+	switch {
+	case written != "":
+		return strings.Split(written, "\n"), true
+	case oneLine:
+		return []string{strings.Join(texts, "")}, true
+	default:
+		return texts, len(texts) == 1
+	}
 }
 
-// columns is the least and the most a text may take on screen: a character
-// past ASCII takes none (a joiner), one or two (an emoji), as the terminal has it.
-func columns(text string) (least, most int) {
-	for _, r := range text {
-		if r < utf8.RuneSelf {
-			least++
-			most++
-		} else {
-			most += 2
-		}
-	}
-	return least, most
+func withoutSpaces(text string) string {
+	return strings.Join(strings.Fields(text), "")
 }
 
 // dialogOptions reads the options from the line holding option 1: each next
