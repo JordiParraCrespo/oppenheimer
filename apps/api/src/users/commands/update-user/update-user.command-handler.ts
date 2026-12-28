@@ -4,10 +4,10 @@ import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
-import { AccountChangePolicy } from '../../application/account-change.policy';
+import type { AccountChangePort } from '../../application/account-change.port';
 import { UserNotFoundError } from '../../application/user-errors.factory';
 import type { UserRepositoryPort } from '../../database/user.repository.port';
-import { USER_REPOSITORY } from '../../user.di-tokens';
+import { ACCOUNT_CHANGE, USER_REPOSITORY } from '../../user.di-tokens';
 import { UpdateUserCommand } from './update-user.command';
 
 /**
@@ -24,7 +24,8 @@ export class UpdateUserCommandHandler implements ICommandHandler<UpdateUserComma
     private readonly userRepository: UserRepositoryPort,
     @Inject(SESSION_CACHE)
     private readonly sessionCache: SessionCachePort,
-    private readonly accountChange: AccountChangePolicy,
+    @Inject(ACCOUNT_CHANGE)
+    private readonly accountChange: AccountChangePort,
   ) {}
 
   async execute(command: UpdateUserCommand): Promise<AggregateID> {
