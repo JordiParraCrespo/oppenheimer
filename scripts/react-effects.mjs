@@ -4,7 +4,7 @@
  * calls one of those. The rule, and which hook answers which need, is "No
  * effects" in `.agents/rules/frontend-architecture.md`.
  *
- * Used by `check-frontend-structure.mjs`.
+ * Used by `check-frontend-structure.mjs` and by the practice `effect-sets-state`.
  */
 import ts from 'typescript';
 

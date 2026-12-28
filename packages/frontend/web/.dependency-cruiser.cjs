@@ -14,7 +14,6 @@ module.exports = require('@oppenheimer/tsconfig/depcruise/frontend-kit.cjs')({
     'stats',
     'visual',
     'launch',
-    'stats',
   ],
   middle: ['layout', 'pairing'],
   top: ['shell', 'auth'],

@@ -31,7 +31,8 @@
 //     shared module. What it reads a fixture or checks an answer with, the
 //     standard library or somebody else's module, is not looked at, unless
 //     the module is one of confined.
-//   - `cli` is the composition root and may import anything.
+//   - `cli` is the composition root and may import anything but an adapter
+//     (modules_test.go).
 //   - `daemon` is `runner run`: it is handed the contexts, so it imports their
 //     modules and services and never the composition root. `cli` builds it.
 //   - `doctor` reads the contexts through their use cases.

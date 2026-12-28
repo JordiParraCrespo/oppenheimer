@@ -1990,7 +1990,7 @@
         "excuse-is-true",
         "linter-asks-as-much-as-before"
       ],
-      "in part": "a function handed to `useOncePer` or `useSubscription` (an effect, in the phone app) that calls a function of its file, `void load()`, which sets state or fetches, that sets state beside another call, or that reads through a repository, `hosts.list().then(setNames)`; state that an async function sets where it may not have waited, in the `else` of an `if` that waits or after it; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
+      "in part": "a function handed to `useOncePer` or `useSubscription` (an effect, in the phone app) that calls a function of its file, `void load()`, which sets state or fetches, or that reads through a repository, `hosts.list().then(setNames)`; one handed to those two hooks that sets state beside another call; state that an async function sets where it may not have waited, in the `else` of an `if` that waits or after it; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
     },
     "Add a module, or a unit to one": {
       "check": ["package.json#check:structure"],
@@ -2507,7 +2507,7 @@
         "apps/api/src/sessions/application/__tests__/session-reconciliation.resolver.spec.ts"
       ],
       "review": ["line-that-went-is-not-missed"],
-      "in part": "a new step inside a command that is there, which a second delivery runs again, a frame that the pane’s pump learns to skip in a line without a word such as `Credit` or `queue`, and a host’s answer kept by a module other than `sessions/` and `hosts/`, or in memory by anything but a `readonly` field that starts as a `Map`"
+      "in part": "a new step inside a command that is there, which a second delivery runs again, a frame that the pane’s pump learns to skip in a line without a word such as `Credit` or `queue`, and a host’s answer kept outside `relay/`, `links/`, `hosts/`, `sessions/` and a `relay-*.adapter.ts`, or in memory by anything but a `readonly` field that starts as a `Map`"
     },
     "Schemas carry no message strings": {
       "check": ["scripts/practices/message-in-schema.mjs"],

@@ -287,14 +287,12 @@ an app has its code in its routes, its modules and what starts them, the layout
 of the console's modules and the kind directories of the phone app's features and
 of a kit's concern, what a file of a kind is (a `use-*` name in `hooks/`, no
 markup in `lib/`, specs in `__tests__/`, dialogs in `dialogs/`), the `index.ts`
-of a concern with no other file beside it, that nothing the console loads calls an
-effect, the route line cap, app files the kit already ships, a query a
-screen holds for one child, a form or a component that calls a hook which
+of a concern with no other file beside it, the route line cap, app files the kit
+already ships, a query a screen holds for one child, a form or a component that calls a hook which
 reads, two components in one app file, a component that never says its Suspense
 read failed later, TanStack's own
 `useQuery` in a package's React layer (the core's shares entities), a
-`refetchInterval` anywhere but the product package's `live-poll.ts`, a ternary
-inside another, a call to an effect in the console or the packages below it (the
+`refetchInterval` anywhere but the product package's `live-poll.ts`, a call to an effect in the console or the packages below it (the
 design system and the phone app are exempt), and that
 every package here carries a `README.md`, an `AGENTS.md` linking a rule file,
 and — for the tier and the kits — an `ARCHITECTURE.md`.
@@ -306,5 +304,5 @@ caller yet carries `/** @public <why> */` on its barrel line. The rule is "Nothi
 `.agents/rules/frontend-architecture.md`.
 
 `pnpm check:practices` (`scripts/practices/`) fails the breaks of `.agents/rules/`
-that a script can see: markup that decides, a late answer that wins, a lost focus
-ring.
+that a script can see: markup that decides, a ternary inside another, a late
+answer that wins, a lost focus ring.

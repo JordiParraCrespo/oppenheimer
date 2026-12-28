@@ -168,14 +168,15 @@ The control plane and a host speak over one link, in the messages of
 promises:
 
 - **A command can come twice.** The link drops before the answer, or the runner
-  restarts, and the control plane sends it again: a launch and a close at the
-  host's next `hello`, an approved call when its job runs again. The second
-  delivery does nothing new and answers as the first did, because the runner
-  knows a session's command by what that session already is on the host, and a
-  call by its `commandId` (`link.Replays`, in memory, so a restart forgets it).
-  A launch and a close stay owed on the session's row until the host says how
-  they ended; a stop is the control plane's own decision, and is recorded at
-  once.
+  restarts, and the control plane sends it again: a launch, a stop and a close at
+  the host's next `hello`, a stop at a `heartbeat` too, an approved call when its
+  job runs again. The second delivery does nothing new and answers as the first
+  did, because the runner knows a session's command by what that session already
+  is on the host, and a call by its `commandId` (`link.Replays`, in memory, so a
+  restart forgets it). A launch and a close stay owed on the session's row until
+  the host says how they ended. A stop is recorded at once, so the session reads
+  as stopped, and stays owed until the host no longer lists the session, refuses
+  the stop, or somebody restarts it.
 - **The host is the record of what only it knows**: its windows, its changes,
   its files, a transcript. Its answer goes to whoever asked, and into no table
   and no cache. What is kept is what a host reports by itself (its facts in a

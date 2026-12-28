@@ -317,7 +317,12 @@ export function ThingListSkeleton() {
               <Skeleton shape="sm" className="h-3 w-24" />
             </span>
           </div>
-          <Skeleton shape="pill" className="h-5.5 w-14" />
+          <div className="flex shrink-0 items-center gap-2">
+            <Skeleton shape="pill" className="h-5.5 w-14" />
+            <span className="flex size-(--control-h-sm) items-center justify-center">
+              <Skeleton shape="sm" className="size-3.5" />
+            </span>
+          </div>
         </div>
       ))}
     </div>
@@ -363,12 +368,14 @@ export function ThingRow({ thing }: { thing: ThingEntity }) {
           <span className="text-fg">{thing.name}</span>
           <span className="text-fg-muted">{formatMediumDate(thing.createdAt, locale)}</span>
         </div>
-        <Badge variant={thing.status === 'active' ? 'active' : 'ended'}>
-          {t(`settings.things.status.${thing.status}`)}
-        </Badge>
-        {thing.status === 'active' ? (
-          <ThingActionsMenu name={thing.name} onArchive={() => setArchiving(true)} />
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2">
+          <Badge variant={thing.status === 'active' ? 'active' : 'ended'}>
+            {t(`settings.things.status.${thing.status}`)}
+          </Badge>
+          {thing.status === 'active' ? (
+            <ThingActionsMenu name={thing.name} onArchive={() => setArchiving(true)} />
+          ) : null}
+        </div>
       </div>
       {archiving ? <ArchiveThingDialog thing={thing} onClose={() => setArchiving(false)} /> : null}
     </>

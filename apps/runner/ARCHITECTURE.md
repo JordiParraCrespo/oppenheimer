@@ -29,13 +29,14 @@ internal/
   doctor/                     what is wrong with a host and how to put it right
   layout/                     where the runner keeps things on a host, and its settings
   localapi/                   what the commands and the daemon say on the local socket
-  host/ pairing/ service/ sessions/ telegram/ updates/ whatsapp/   the host-agent contexts
+  desktop/ devices/ host/ pairing/ ports/ service/ sessions/ telegram/ updates/ whatsapp/
+                              the host-agent contexts
   link/ direct/               the wire: the control-plane link and the direct path
   config/                     what the runner reads from the shell it was started in
   arch/                       import-boundary, module, exception-list and error-catalog tests
 ```
 
-Six product contexts exist:
+The contexts:
 
 | Context | What it owns |
 | ------- | ------------ |
@@ -46,6 +47,9 @@ Six product contexts exist:
 | `whatsapp` | the host's one WhatsApp linked device, on whatsmeow (`adapters/whatsmeow`, the only package that may import it, and with three agents' folders the only one that may import the SQLite driver): pairing by QR, the reconnects, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends inside the host's own budget |
 | `telegram` | the host's one Telegram bot on the Bot API (`adapters/botapi`, four HTTPS calls on `net/http`, no library): its token checked and kept in the state directory, `getUpdates` long-polled with backoff, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends paced to Telegram's own limits |
 | `sessions` | the lifecycle: the work folder (bare stores, session folders and their markers), worktree or folder sessions, the tmux session and its windows, the screen classifier, adoption after a restart, close |
+| `ports` | the ports that a session's own processes listen on, reached over the host's loopback for the console's preview |
+| `devices` | the simulators and emulators that this host offers its sessions, one for each, reached through Argent |
+| `desktop` | the host's own desktop, once its owner shares it (`runner desktop on`): the screen-sharing server on the loopback, and the sign-in to it, which stays on the host |
 
 ## Sessions: who changes one, and how it is kept
 
@@ -154,7 +158,10 @@ table hands it the relay's frames and credit.
 
 The GitHub token that the credential helper hands git is asked of the control
 plane over the link, when git first needs it and one for each session and
-checkout (`daemon/credentials_broker.go`). It is kept in memory alone.
+checkout (`daemon/credentials_broker.go`). It is kept in memory alone. Two
+commands run git for no session of the host, `repository.prepare` and the start of
+a cloud session: each brings the token of its repository, sealed, and the runner
+forgets it when the command ends.
 
 ## The composition root and the daemon
 

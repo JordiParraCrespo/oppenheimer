@@ -26,9 +26,8 @@ compiles it with the app.
 | `auth` | the sign-in chrome: `AuthLayout`, the `Auth*` primitives, `PasswordInput`, the provider icons and `SocialLoginButtons`, `useSocialSignIn`, `DeviceAccountRow`, `useDeviceAccounts` and `useDeviceAccountMove`, `newPasswordSchema`; `LoginForm`, `ForgotPasswordForm`, `ResetPasswordForm`; `ForgotPasswordScreen`, `ResetPasswordScreen` | top |
 
 `auth` is the one concern on top, and it is on top because it is the one that
-composes: its forms are built on `forms`, its buttons take their colours from
-`theme`, and the accounts signed in on the phone come from `platform` and are
-drawn with `layout`. It is the
+composes: its forms are built on `forms`, and the accounts signed in on the phone
+come from `platform` and are drawn with `layout`. It is the
 mobile half of `@oppenheimer/frontend-web`'s concern of the same name — same names,
 same type ramp, same rhythm — so a change to how sign-in looks is one decision
 made twice rather than two designs drifting apart.

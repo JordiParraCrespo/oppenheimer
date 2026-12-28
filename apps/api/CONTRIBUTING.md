@@ -322,8 +322,8 @@ events to stage. A write of several statements that may carry none uses
 > **Status:** shipped. Repositories no longer save an existing row from a stale copy:
 > users, roles and settings save under a row lock, feature flags and their
 > segments under one lock for all flag writes, and the rest use one of the
-> writes above. The automation, voice and utility-model settings are the
-> exception: each write replaces the whole row
+> writes above. The voice and utility-model settings are the exception: each
+> write replaces the whole row
 > ([backlog](./QUALITY-BACKLOG.md#open-findings), B-04). `HostRepository` is the only caller of the shared
 > `writeVersioned`; `automations`, `tasks` and the conversation summaries
 > version their rows with their own SQL. `TypeOrmRepositoryBase.saveIf` and

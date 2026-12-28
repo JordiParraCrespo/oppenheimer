@@ -149,8 +149,8 @@ of `@oppenheimer/frontend-consumer` first.
 directories, no barrel and no sub-directory inside a kind, what a file of each
 kind is (a `use-*` name in `hooks/`, no markup in `lib/`, a sheet in `dialogs/`,
 a spec in `__tests__/`, a form or a component that calls no hook which reads),
-one component per file, the 120-line route
-cap, no code outside `app/`, `features/`, `lib/`, `__tests__/` and `index.ts` but
+one component per file, no query that a screen holds for its one section, the
+120-line route cap, no code outside `app/`, `features/`, `lib/`, `__tests__/` and `index.ts` but
 for settings and declarations, the `lib/` allowlist, no app file whose basename the
 kit already ships,
 no `refetchInterval`, a section that says when its Suspense read fails later,

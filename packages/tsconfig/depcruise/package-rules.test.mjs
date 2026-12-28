@@ -73,7 +73,8 @@ const TSCONFIG = { compilerOptions: { paths: { '@/*': ['./src/*'] } } };
  * the package's `node_modules`, as pnpm makes them, and an npm package is at
  * the root. `admin` is no package of the repository, so an import of it stays
  * under its own name, like one of a sibling that is not built. `folders` are
- * the ones that the package's `arch` script reads.
+ * the ones that the package's `arch` script reads, and for the phone `providers/`
+ * too, which the app does not have.
  */
 function cruise({ rules, at, folders = ['src'], config }, fixture) {
   const root = mkdtempSync(join(tmpdir(), 'depcruise-'));
