@@ -20,6 +20,9 @@ import {
 const CAP = /(^|_)(MAX|LIMIT|CAP|PER)(_|$)|^(max|cap)([A-Z]|$)|(^l|L)imit$/;
 const READS = /^(find|count|exists|list|get|read|is|has)/;
 const INSERTS = /INSERT\s+INTO|\.(insert|save)\(/;
+/** `job.attempts + 1 >= max`, `batch.length === MAX_ROWS_PER_INSERT`: how often, or how many at a time, has a cap too. */
+const TRIES_OR_BATCH =
+  /attempt|retr(y|ies)|(?<![a-z])tr(y|ies|ied)(?![a-z])|batch|chunk|per_insert/i;
 
 const isNothing = (node) => /^(null|undefined)$/.test(node.getText());
 /** `held >= NOTES_MAX`, `held === NOTES_MAX`, not `max === null`. `capIn` drops what has no cap in it. */
@@ -90,48 +93,21 @@ function countsBeforeTheWrite({ source, facts }) {
   });
 }
 
-/** An expression, what its names were declared as, and what the names in that were. */
-function ledTo(node, names, seen = new Set()) {
-  if (seen.has(node)) return [];
-  seen.add(node);
-  const [, ...declared] = spelledOut(node, names);
-  return [node, ...declared.flatMap((next) => ledTo(next, names, seen))];
-}
-
-/** A field of something, `job.attempts`, or the same taken out of it: `{ attempts } = job`. */
-function isField(node) {
-  const { name } = node.parent;
-  return ts.isPropertyAccessExpression(node) || Boolean(name && ts.isObjectBindingPattern(name));
-}
-
-/**
- * Whether a comparison holds a number of rows to its cap: what says that it is a count, how many were
- * read, or what a call answered. How often a job was tried and how full a batch is have a cap too.
- */
-function countsRows({ left, right }, names) {
-  const parts = ledTo(capIn(left) ? right : left, names);
-  const said = parts.map(declaredAs).join('\n');
-  if (/\bcount\w*\(|\b(count|total)\b/i.test(said)) return true;
-  const isLength = /\b(length|size)\b/.test(said);
-  return /\bawait\b/.test(said) && (isLength || !parts.some(isField));
-}
-
-/** In a repository: a cap that a method which inserts holds the rows to, and takes no lock. */
-function countsWithoutLock({ source }) {
+/** In a repository: a cap that a method which inserts holds something to, and takes no lock. */
+function countsWithoutLock({ source, facts }) {
   const names = namesIn(source);
-  const compared = nodesUnder(source, isFunction)
+  const asked = nodesUnder(source, isFunction)
     .filter((method) => INSERTS.test(method.getText()) && !takesLock(method))
     .flatMap((method) => nodesUnder(method, ts.isIfStatement))
     .flatMap(({ expression }) => spelledOut(expression, names))
-    .flatMap((said) => nodesUnder(said, compares));
-  return [...new Set(compared)]
-    .filter((node) => capIn(node) && countsRows(node, names))
-    .map((node) => [node, capIn(node)]);
+    .flatMap((said) => capsAsked(said, facts));
+  return [...new Map(asked)].filter(([node]) => !TRIES_OR_BATCH.test(node.getText()));
 }
 
 export default {
   rule: '.agents/rules/nestjs-architecture.md#A limit, a side effect or a loop is part of the write',
   fix: 'Hand the cap to the write, which counts under a lock and answers that it is full: `this.skills.insert(skill, BOT_SKILLS_MAX)`, as `insertWithinLimit` in `apps/api/src/api-tokens/database/api-token.repository.ts` does it.',
+  excusable: true,
   reads: (path) => isApi(path) && isProduction(path) && !path.includes('/domain/'),
   prepare: capsOfPolicies,
   file(file) {

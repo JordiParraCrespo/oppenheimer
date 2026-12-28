@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { git } from '../../.agents/hooks/branch.mjs';
+import { namesGiven } from '../practices/support/statements.mjs';
 import { dependantsOf, packageOf, sourceBehind, specifiersIn } from './workspace.mjs';
 
 /**
@@ -206,13 +207,8 @@ const isCalledByName = (member) =>
 
 function declaredBy(statement) {
   if (ts.isVariableStatement(statement)) {
-    return statement.declarationList.declarations.flatMap(({ name }) => boundNames(name));
+    return statement.declarationList.declarations.flatMap(({ name }) => namesGiven(name));
   }
   if (statement.name && ts.isIdentifier(statement.name)) return [statement.name.text];
   return ts.isModuleDeclaration(statement) ? [] : [WHOLE_FILE];
 }
-
-const boundNames = (name) =>
-  ts.isIdentifier(name)
-    ? [name.text]
-    : name.elements.flatMap((element) => (element.name ? boundNames(element.name) : []));

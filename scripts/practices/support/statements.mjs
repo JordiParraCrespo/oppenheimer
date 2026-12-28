@@ -79,9 +79,11 @@ export function ownMethod(chain) {
   return owner?.members.find((m) => m.body && m.name?.getText() === calledName(first));
 }
 
-/** The names in a declaration's own: `rows`, or `total` and `id` of `{ total, rows: [{ id }] }`. */
-const namesGiven = (name) =>
-  name?.elements?.flatMap((element) => namesGiven(element.name)) ?? [name?.getText()];
+/** The names that a declaration gives: `rows`, or `total` and `id` of `{ total, rows: [{ id }] }`. */
+export function namesGiven(name) {
+  if (name?.elements) return name.elements.flatMap((element) => namesGiven(element.name));
+  return name ? [name.text ?? name.getText()] : [];
+}
 
 /**
  * What each name in a file stands for: where it is declared, and the calls that
