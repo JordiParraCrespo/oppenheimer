@@ -890,8 +890,7 @@ offline. Logs never contain PTY bytes or tokens.
 ### 13. Configuration
 
 The daemon reads `~/.oppenheimer/config.json` (written by `register`) for
-everything that identifies the host, and the repo's root `.env` only in
-development, Where sessions live is the
+everything that identifies the host, and never a `.env`. Where sessions live is the
 one path a user chooses: `config.json` holds it, so every process — the
 service, `status`, `sessions` — resolves the same directory, and
 `RUNNER_WORKSPACES` still overrides it for development. The service unit
