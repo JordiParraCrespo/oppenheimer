@@ -46,17 +46,18 @@ func TestAChangeThatIsNotHeldIsSeen(t *testing.T) {
 				return a.changeSessions(ctx, func(d Delegation) error { return a.Sessions.Reload() },
 					func() error { a.Sessions.Keep(id, false); return a.closeHere(id) })
 			}
-			func (a *App) closeHere(id string) error { return a.Sessions.Close(ctx, id) }`,
+			func (a *App) closeHere(id string) error { a.endWindow(id); return a.Sessions.Close(ctx, id) }
+			func (a *App) endWindow(id string) { a.Sessions.CloseWindow(ctx, id) }`,
 		"cli/list.go": `package cli
 			func (a *App) listed() { a.changeHere(func() error { a.Sessions.RefreshAll(ctx); return nil }) }
 			func (a *App) ListSessions() { a.Sessions.RefreshAll(ctx) }`,
 		"cli/restart.go": `package cli
-			func (a *App) RestartSessions(account string) {
-				restart(a.Sessions)
-				wipe(a.Sessions.ForAccount(account, nil))
+			func wipe(view *sessionsapp.AccountSessions) { view.WipeAll(ctx) }
+			func restart(sessions *sessionsapp.Service) {
+				sessions.Restart(ctx, id)
+				wipe(sessions.ForAccount(account, nil))
 			}
-			func restart(sessions *sessionsapp.Service) { sessions.Restart(ctx, id) }
-			func wipe(view *sessionsapp.AccountSessions) { view.WipeAll(ctx) }`,
+			func (a *App) RestartSessions(account string) { restart(a.Sessions) }`,
 		"cli/stop.go": `package cli
 			func (a *App) StopSession(id string) error {
 				return a.changeSessions(ctx, func(d Delegation) error { return a.Sessions.Stop(ctx, id) }, here)
@@ -67,8 +68,8 @@ func TestAChangeThatIsNotHeldIsSeen(t *testing.T) {
 	want := []string{
 		"cli/accounts.go calls EndAll",
 		"cli/list.go calls RefreshAll",
-		"cli/restart.go calls Restart",
 		"cli/restart.go calls WipeAll",
+		"cli/restart.go calls Restart",
 		"cli/stop.go calls Stop",
 		"command/stop.go calls Stop",
 	}
@@ -82,7 +83,6 @@ func TestAChangeThatIsNotHeldIsSeen(t *testing.T) {
 func changesNotHeld(t *testing.T, root string) []string {
 	t.Helper()
 	files := map[string]*ast.File{}
-	named := map[string]int{}
 	for _, pkg := range []string{"cli", "command"} {
 		for _, path := range goFilesUnder(t, filepath.Join(root, pkg)) {
 			if strings.HasSuffix(path, "_test.go") {
@@ -94,19 +94,35 @@ func changesNotHeld(t *testing.T, root string) []string {
 			}
 			rel, _ := filepath.Rel(root, path)
 			files[filepath.ToSlash(rel)] = file
-			walkNotHeld(file, func(node ast.Node) {
-				if name, ok := node.(*ast.Ident); ok {
-					named[name.Name]++
+		}
+	}
+	// Half of a change may be a function of its own, and call another. One is
+	// held as long as only a holder and held ones name it. Each round may find
+	// one that is not, and then what it names is not held either.
+	named := map[string]bool{}
+	isHeld := func(decl ast.Decl) bool {
+		f, ok := decl.(*ast.FuncDecl)
+		return ok && !f.Name.IsExported() && !named[f.Name.Name]
+	}
+	for before := -1; before < len(named); {
+		before = len(named)
+		for _, file := range files {
+			for _, decl := range file.Decls {
+				if isHeld(decl) {
+					continue
 				}
-			})
+				walkNotHeld(decl, func(node ast.Node) {
+					if name, ok := node.(*ast.Ident); ok {
+						named[name.Name] = true
+					}
+				})
+			}
 		}
 	}
 	var changes []string
 	for _, rel := range slices.Sorted(maps.Keys(files)) {
 		for _, decl := range files[rel].Decls {
-			// Half of a change may be a function of its own, which nothing
-			// names but its declaration and a holder.
-			if f, ok := decl.(*ast.FuncDecl); ok && !f.Name.IsExported() && named[f.Name.Name] == 1 {
+			if isHeld(decl) {
 				continue
 			}
 			for _, method := range changesIn(decl) {
