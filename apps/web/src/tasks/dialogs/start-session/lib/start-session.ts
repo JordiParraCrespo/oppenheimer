@@ -24,7 +24,7 @@ import {
   type AutomationPlace,
   isVendorPlace,
 } from '@oppenheimer/shared/automations';
-import { defaultModelFor, takesTask } from '../../../lib/agent-options';
+import { defaultModelFor, takesTask } from './agent-options';
 
 /**
  * Where the session runs: on the host, in Claude Code's cloud started from

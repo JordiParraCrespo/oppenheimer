@@ -101,15 +101,16 @@ and each that fails.
 
 ### Where a new file goes
 
-Answer in order and stop at the first yes. Question 1 takes judgment; the rest
-are facts about the file, so two people place it in the same folder.
+Answer in order and stop at the first yes. Question 1 takes judgment;
+the rest are mostly facts about the file: what it draws and who imports it.
 
 1. Is it an entity, a repository, a service, a hook that declares a query or a
    mutation, or a rule of the product rather than of one view? The domain
    package: `packages/frontend/consumer`, or `core` when every product needs
    it. A module's own hook may still call the package's.
 2. Do two modules use it? The kit (`packages/frontend/web`), or the design
-   system when it knows nothing of the kernel.
+   system when it knows nothing of the kernel. It takes props there; a product
+   hook it needs stays in the product package, and each module calls it.
 3. Is it a search schema a route validates? The module's `lib/`, unless a unit
    already exposes it.
 4. Does it draw a dialog's frame (`Dialog`, `ConfirmDialog`)? The module's
@@ -117,17 +118,20 @@ are facts about the file, so two people place it in the same folder.
 5. Does a route mount it? `screens/` when it is the page's body; anything else
    (a sidebar, a count, a gate) is a unit at the module's root,
    `<unit>/<unit>.tsx`.
-6. Does one unit use it? That unit's folder. A `use-*.ts` goes in its `hooks/`
+6. Is it a table a screen mounts whole, or one several units use?
+   `tables/<table>/<table>.tsx`, and a part that only tables share directly in
+   `tables/`. A small table that is part of a single view stays in that view.
+7. Does one unit use it? That unit's folder. A `use-*.ts` goes in its `hooks/`
    and any other `.ts` in its `lib/`. A component goes beside the entry, or in
    a `<part>/<part>.tsx` of its own when it has private files or reads data. A
    single-file unit becomes a folder with its first private file.
-7. Do several units use it? A table goes in `tables/<table>/<table>.tsx`, and a
-   part that only tables share directly in `tables/`. Anything else goes in the
-   module's `components/`, `forms/`, `hooks/` or `lib/`; a component that reads
-   data or the router is a unit at the module's root instead.
+8. Do several units use it, or a file that is already shared? The module's
+   `components/`, `forms/`, `hooks/` or `lib/`; a component that reads data or
+   the router is a unit at the module's root instead.
 
-A table one screen mounts whole is also in `tables/`; a small one that is part
-of a single view stays in that view.
+A few large units with one user today, such as a bot's composer, sit at their
+module's root because they stand on their own. That is an exception, not a
+pattern to copy.
 
 ### One screen, file by file
 
@@ -253,11 +257,8 @@ node scripts/scaffold-feature.mjs --app web --module <module> [--screen <name>]
 For a module `src/` does not hold yet, it creates a screen and the panel it
 composes, a unit inside the screen's folder that is where the query goes. To a
 module that is there, add a unit by hand. Then: write the screen, add a route in
-`src/routes/` that mounts it, add it to the rail (`sessions/lib/rail-landing.ts` and `rail-order.ts`) if it is a place of its own (a gated row's
-`policies` come from `ENDPOINT_POLICIES` in `@oppenheimer/shared/permissions`, keyed
-by the method and route it reads — `ENDPOINT_POLICIES['GET /tokens']`), add the
-translation keys, and
-add a spec in `e2e/tests/web/`.
+`src/routes/` that mounts it, add it to the rail (`sessions/lib/rail-landing.ts` and `rail-order.ts`) if it is a place of its own, add the
+translation keys, and add a spec in `e2e/tests/web/`.
 
 A module's name is a domain module's: `pnpm check:structure` reads the module
 directories of the kernel and of this app's product package (the kernel's
@@ -284,7 +285,7 @@ left for a reviewer; `/frontend-audit` covers part of it.
 | `units.cjs` names only units and files that exist | `check:structure` |
 | no second copy of a file the kit ships (by file name) | `check:structure` |
 | no import from another module, or of a folder unit's private file | `arch` |
-| no package imports one above it | `arch` |
+| no package imports one above it | `arch`; the design system is not read, and depends on no workspace package |
 | `components/`, `forms/`, the loose files of `tables/` and undeclared private files import neither the query hooks nor the router | `arch`; a local hook that reads is not seen |
 | no unused file, dependency or exported value | `check:unused`; types and class members are not seen |
 | no `useMemo`, `useCallback` or `memo` outside `hooks/` | Biome |

@@ -4,6 +4,6 @@
 "@oppenheimer/frontend-web": patch
 ---
 
-Four files of the console moved to the part that uses them, and what starts a
+Five files of the console moved to the part that uses them, and what starts a
 task's session in a host's home (`HOST_HOME`) comes from the package's root,
 not from `/react`. Nothing changes on screen.
