@@ -100,7 +100,7 @@ function CalendarEntry({
       data-kind={entry.kind}
       title={entry.tip ?? entry.title}
       className={cn(
-        'relative flex h-6 w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-xs pr-1.5 pl-2.5 text-left text-xs text-fg outline-none transition-[background-color] duration-instant ease-standard focus-visible:outline-2 focus-visible:outline-ring',
+        'relative flex h-6 w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-xs pr-1.5 pl-2.5 text-left text-xs text-fg transition-[background-color] duration-instant ease-standard focus-visible:outline-2 focus-visible:outline-ring',
         toneClass(entry),
         washOf(entry, free),
         entry.done && 'opacity-60',
@@ -206,7 +206,7 @@ function CalendarDay({
               event.stopPropagation();
               onOpenDay(day.iso);
             }}
-            className="rounded-pill outline-none transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-pill transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring"
           >
             <DayNumber day={day} face="calendar" today={today}>
               {day.day === 1 ? monthDayLabel : day.day}
@@ -227,7 +227,7 @@ function CalendarDay({
         <Popover>
           <PopoverTrigger
             onClick={(event) => event.stopPropagation()}
-            className="h-[22px] self-start rounded-xs px-1.5 text-xs text-fg-muted outline-none transition-colors duration-instant ease-standard hover:bg-hover-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
+            className="h-[22px] self-start rounded-xs px-1.5 text-xs text-fg-muted transition-colors duration-instant ease-standard hover:bg-hover-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
           >
             {moreLabel(entries.length - 3)}
           </PopoverTrigger>
@@ -259,7 +259,7 @@ function CloseButton({ label }: { label: string }) {
   return (
     <PopoverPrimitive.Close
       aria-label={label}
-      className="flex size-(--control-h-sm) items-center justify-center rounded-pill text-fg-muted outline-none hover:bg-hover-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex size-(--control-h-sm) items-center justify-center rounded-pill text-fg-muted hover:bg-hover-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
     >
       <XIcon className="size-3.5" aria-hidden />
     </PopoverPrimitive.Close>

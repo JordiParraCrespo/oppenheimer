@@ -483,6 +483,29 @@ export class BotTurnRepository
     return record ? this.mapper.toDomain(record).context : null;
   }
 
+  async findLastTimeZone(
+    organizationId: string,
+    userId: string,
+    until: Date,
+  ): Promise<string | null> {
+    // One person's turns, through IDX_bot_turn_requested_by.
+    const record = await this.repository
+      .createQueryBuilder('turn')
+      .select(['turn.id', 'turn.timeZone'])
+      .where('turn.organizationId = :organizationId AND turn.requestedByUserId = :userId', {
+        organizationId,
+        userId,
+      })
+      .andWhere(`turn.origin = 'message' AND turn.lane = 'owner'`)
+      .andWhere('turn.timeZone IS NOT NULL')
+      .andWhere('turn.createdAt <= :until', { until })
+      .orderBy('turn.createdAt', 'DESC')
+      .addOrderBy('turn.id', 'DESC')
+      .limit(1)
+      .getOne();
+    return record?.timeZone ?? null;
+  }
+
   async findHeartbeatView(
     organizationId: string,
     botId: string,

@@ -54,7 +54,8 @@ export const usernameSchema = z
  */
 export const updateProfileSchema = z.object({
   firstName: z.string().trim().min(1).max(100).optional(),
-  lastName: z.string().trim().min(1).max(100).optional(),
+  // May be empty: someone who signed up under one word has no last name.
+  lastName: z.string().trim().max(100).optional(),
   phone: z.string().min(1).max(32).nullable().optional(),
   jobTitle: z.string().min(1).max(120).nullable().optional(),
   /** Unique across accounts; `null` clears it. */

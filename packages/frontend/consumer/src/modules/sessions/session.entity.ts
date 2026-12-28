@@ -461,9 +461,12 @@ export class SessionEntity {
     return this.lifecycle === 'resolved';
   }
 
-  /** Whether the host has not picked this session up yet. */
+  /**
+   * Whether the host has not picked this session up yet. One stopped before it
+   * did is not on its way: it is stopped, and waits for a restart.
+   */
   get isProvisioning(): boolean {
-    return this.lifecycle === 'starting';
+    return this.lifecycle === 'starting' && this.stoppedAt === null;
   }
 
   /** The checkout the agent was launched in, or the first one, or none. */

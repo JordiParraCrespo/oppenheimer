@@ -3,6 +3,7 @@ package claude_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
@@ -29,6 +30,22 @@ func TestAnAskUserQuestionWithNoResultIsTheOpenQuestion(t *testing.T) {
 	appendLine(t, projects, answerToAsk)
 	if decision, ok := reader.OpenQuestion(domain.AgentClaude, conversation); ok {
 		t.Fatalf("an answered question is still open: %+v", decision)
+	}
+}
+
+// The dialog on the screen is told by the command as the agent wrote it, its
+// lines and spaces kept; one already answered is no longer asked about.
+func TestABashCallWithNoResultIsAnOpenCommand(t *testing.T) {
+	projects := write(t, promptLine,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_a","name":"Bash","input":{"command":"npm test","description":"Test"}}]}}`,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_b","name":"Bash","input":{"command":"git add .\n git push\t--force"}}]}}`)
+	reader := readerOf(projects)
+	if got := reader.OpenCommands(domain.AgentClaude, conversation); !slices.Equal(got, []string{"npm test", "git add .\n git push\t--force"}) {
+		t.Fatalf("open commands = %q", got)
+	}
+	appendLine(t, projects, `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_a","content":"ok"}]}}`)
+	if got := reader.OpenCommands(domain.AgentClaude, conversation); !slices.Equal(got, []string{"git add .\n git push\t--force"}) {
+		t.Fatalf("open commands after a result = %q", got)
 	}
 }
 

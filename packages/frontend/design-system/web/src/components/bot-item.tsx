@@ -89,7 +89,7 @@ function BotItem({
       render={render}
       nativeButton={nativeButton ?? render === undefined}
       className={cn(
-        'group/bot flex h-8 w-full items-center gap-1.5 rounded-nav px-1.75 text-left text-fg outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring data-active:bg-active-surface data-active:hover:bg-active-surface',
+        'group/bot flex h-8 w-full items-center gap-1.5 rounded-nav px-1.75 text-left text-fg transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring data-active:bg-active-surface data-active:hover:bg-active-surface',
         withAction && ROW_BUTTON_WITH_ACTION,
         className,
       )}

@@ -171,6 +171,12 @@ export interface BotTurnRepositoryPort {
    */
   findLastContext(organizationId: string, botId: string): Promise<BotTurnContext | null>;
   /**
+   * The time zone of the newest message this person sent any of their bots
+   * with one, no later than `until`. Only messages: a wake keeps the zone of
+   * the turn that set it, which may be the UTC of one that had none.
+   */
+  findLastTimeZone(organizationId: string, userId: string, until: Date): Promise<string | null>;
+  /**
    * What a heartbeat's scheduled beat is decided on (`routineIsIdle`): when
    * the routine whose turns begin with `routinePrefix` last queued one, other
    * than this run's own (`ownSourceKey`, already queued when a dispatch is

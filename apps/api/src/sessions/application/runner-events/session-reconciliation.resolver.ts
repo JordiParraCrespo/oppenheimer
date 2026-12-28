@@ -30,6 +30,12 @@ import type {
  * `session.closed` even for a session it no longer knows. An owed close replaces an
  * owed launch: a session is never built only to be closed. A `failed` session is read
  * for that alone: a person may delete one, and nothing else here concerns it.
+ * A session with a **stop still owed** (the fold's `stopOwedSince`) is never launched,
+ * and is sent the stop again when the host lists it, or may still be building it: that one
+ * is not listed, and the stop ends the build or waits its turn behind it. Never one that has
+ * already stopped: a runner takes a stop it had nothing to do for as the reason for the
+ * session's next end, and does not report that end. Heartbeats settle the rest
+ * (`settleStops`), since the runner reports no stop it was ordered.
  * A started cloud session is never held by its host, so it is never recorded stopped.
  * What the host holds that the rows do not know is logged and left alone: ending
  * someone's work is not a side effect of a hello.
@@ -64,13 +70,23 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
   ): Promise<HostReconciliationOutcome> {
     const held = new Set(heldSessionIds);
     const rows = await this.sessions.findUnresolvedForHostForMachine(hostId);
-    const outcome: HostReconciliationOutcome = { redispatched: [], stopped: [], reclosed: [] };
+    const outcome: HostReconciliationOutcome = {
+      redispatched: [],
+      stopped: [],
+      reclosed: [],
+      restopped: [],
+    };
 
     for (const row of rows) {
       const { session } = row;
       if (!held.has(session.id)) {
         if (session.state === 'starting') {
-          if (!session.closeRequest && (await this.launchAgain(row))) {
+          if (
+            !session.closeRequest &&
+            // Stopped before the host ever had it: only a restart brings it back.
+            session.stoppedAt === null &&
+            (await this.launchAgain(row))
+          ) {
             outcome.redispatched.push(session.id);
           }
         } else if (
@@ -90,6 +106,10 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
           acceptUnpushedWork: close.acceptUnpushedWork,
         });
         if (delivered) outcome.reclosed.push(session.id);
+      } else if (session.stopOwedSince && (held.has(session.id) || !seenAtWork(session))) {
+        if (await this.stopAgain(session, session.stopOwedSince)) {
+          outcome.restopped.push(session.id);
+        }
       }
     }
 
@@ -105,6 +125,92 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
       });
     }
     return outcome;
+  }
+
+  /**
+   * What a host says it runs, against what reads stopped, once a stop has had time to act.
+   * One with the stop owed is sent it again if the host still runs it, and has it confirmed
+   * if not. One with none owed that the host runs is running: a restart whose request took
+   * the owed stop's place and never reached it, a stop it refused, or one started again on
+   * the host itself.
+   */
+  async settleStops(hostId: string, heldSessionIds: readonly string[]): Promise<void> {
+    const stopped = await this.sessions.findStoppedToSettleForMachine(hostId, heldSessionIds);
+    if (stopped.length === 0) return;
+    const held = new Set(heldSessionIds);
+    const now = new Date();
+    for (const session of stopped) {
+      const owed = session.stopOwedSince;
+      if (owed) {
+        if (held.has(session.id)) {
+          if (past(owed, STOP_OVERDUE_MS, now)) await this.stopAgain(session, owed);
+        } else if (absenceMeansStopped(session, owed, now)) {
+          await this.confirmStopped(session);
+        }
+      } else if (session.stoppedAt && past(session.stoppedAt, STOP_OVERDUE_MS, now)) {
+        await this.recordRunning(session, session.stoppedAt);
+      }
+    }
+  }
+
+  /**
+   * Sent only while that same stop is owed: the rows were read before the ones ahead of
+   * it were dispatched, and a restart asked for since must not be followed by the stop.
+   */
+  private stopAgain(session: WorkSessionEntity, since: Date): Promise<boolean> {
+    return this.sessions.whileStopOwed(
+      session,
+      since,
+      async () => (await this.dispatch.stop(session)).delivered,
+    );
+  }
+
+  /** Written only while the session reads stopped by that same stop, and nobody is deleting it. */
+  private async recordRunning(session: WorkSessionEntity, stoppedAt: Date): Promise<void> {
+    if (session.closeRequest) return;
+    await this.sessions.appendEventsIf(
+      session,
+      [
+        {
+          idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
+            `running-${stoppedAt.getTime()}`,
+            SESSION_EVENT_KINDS.RESTARTED,
+          ),
+          source: 'api',
+          kind: SESSION_EVENT_KINDS.RESTARTED,
+          payload: { source: 'reconciliation' },
+        },
+      ],
+      (fold) =>
+        fold.state === 'open' &&
+        fold.stopOwedSince === null &&
+        fold.closeRequest === null &&
+        fold.stoppedAt?.getTime() === stoppedAt.getTime(),
+    );
+  }
+
+  /**
+   * The host was heard not to run it, so its stop is no longer owed. Written only while
+   * that same stop is owed, so a restart in between keeps what it asked for.
+   */
+  private async confirmStopped(session: WorkSessionEntity): Promise<void> {
+    const since = session.stopOwedSince;
+    if (!since) return;
+    await this.sessions.appendEventsIf(
+      session,
+      [
+        {
+          idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
+            `stop-${since.getTime()}`,
+            SESSION_EVENT_KINDS.STOP_CONFIRMED,
+          ),
+          source: 'api',
+          kind: SESSION_EVENT_KINDS.STOP_CONFIRMED,
+          payload: {},
+        },
+      ],
+      (fold) => fold.stopOwedSince?.getTime() === since.getTime(),
+    );
   }
 
   /**
@@ -185,4 +291,32 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
     );
     return (appended?.accepted.length ?? 0) > 0;
   }
+}
+
+/** Two heartbeats: the one after a stop may have been written before the host acted on it. */
+const STOP_OVERDUE_MS = 30_000;
+
+/** Past any build of a session, for one whose agent was never seen. */
+const BUILD_OVER_MS = 60 * 60_000;
+
+function past(since: Date, ms: number, now: Date): boolean {
+  return now.getTime() - since.getTime() >= ms;
+}
+
+/** Its agent was seen once, so its host has finished building it. */
+function seenAtWork(session: WorkSessionEntity): boolean {
+  return session.lastObservedState !== null;
+}
+
+/**
+ * A host lists a session only once it is built, though it reports it started
+ * long before (the clone comes after). So a session missing from the list has
+ * stopped when its agent was seen at work once, or its start failed; for one
+ * never seen (a blank terminal, a stop in the middle of the clone), only once
+ * no build could still be going. One still `starting` is not on its host.
+ */
+function absenceMeansStopped(session: WorkSessionEntity, owed: Date, now: Date): boolean {
+  if (session.state === 'starting') return false;
+  const built = seenAtWork(session) || session.state === 'failed';
+  return past(owed, built ? STOP_OVERDUE_MS : BUILD_OVER_MS, now);
 }
