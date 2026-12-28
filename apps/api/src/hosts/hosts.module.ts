@@ -59,6 +59,7 @@ import {
   HOST_ACCESS,
   HOST_ASSERTION,
   HOST_CLAUDE_ACCOUNTS,
+  HOST_DIAGNOSIS,
   HOST_KEY,
   HOST_METADATA_REPOSITORY,
   HOST_PAIRING_TOKEN_REPOSITORY,
@@ -74,10 +75,13 @@ import { HostResource } from './hosts.resource';
 import { DbipGeolocationAdapter } from './infrastructure/dbip-geolocation.adapter';
 import { HostRetentionProcessor } from './infrastructure/host-retention.processor';
 import { RedisLegacyReplayMarker } from './infrastructure/redis-legacy-replay-marker.adapter';
+import { RelayHostDiagnosisAdapter } from './infrastructure/relay-host-diagnosis.adapter';
 import { RelayHostSettingsAdapter } from './infrastructure/relay-host-settings.adapter';
 import { RunnerReleaseConfig } from './infrastructure/runner-release.config';
 import { FindHostHttpController } from './queries/find-host/find-host.http.controller';
 import { FindHostQueryHandler } from './queries/find-host/find-host.query-handler';
+import { FindHostDiagnosisHttpController } from './queries/find-host-diagnosis/find-host-diagnosis.http.controller';
+import { FindHostDiagnosisQueryHandler } from './queries/find-host-diagnosis/find-host-diagnosis.query-handler';
 import { FindHostTimelineHttpController } from './queries/find-host-timeline/find-host-timeline.http.controller';
 import { FindHostTimelineQueryHandler } from './queries/find-host-timeline/find-host-timeline.query-handler';
 import { FindHostsHttpController } from './queries/find-hosts/find-hosts.http.controller';
@@ -109,6 +113,7 @@ const httpControllers = [
   CollectSessionImageHttpController,
   FindHostHttpController,
   FindHostTimelineHttpController,
+  FindHostDiagnosisHttpController,
   RenameHostHttpController,
   IssueDesktopTicketHttpController,
   UnpairHostHttpController,
@@ -136,6 +141,7 @@ const queryHandlers: Provider[] = [
   FindPairingTokensPageQueryHandler,
   FindPairingTokenQueryHandler,
   FindHostTimelineQueryHandler,
+  FindHostDiagnosisQueryHandler,
 ];
 
 const mappers: Provider[] = [HostMapper, HostPairingTokenMapper];
@@ -161,6 +167,7 @@ const resolvers: Provider[] = [
   { provide: HOST_VITALS, useClass: HostVitalsResolver },
   { provide: HOST_KEY, useClass: HostKeyResolver },
   { provide: HOST_REMOTE_CONTROL, useClass: HostRemoteControlResolver },
+  { provide: HOST_DIAGNOSIS, useClass: RelayHostDiagnosisAdapter },
   { provide: HOST_SETTINGS, useClass: RelayHostSettingsAdapter },
 ];
 

@@ -1,0 +1,85 @@
+{
+  "schema": "oppenheimer.manifest/v1",
+  "agent": "fx",
+  "version": "2026.12.24.1",
+  "minEngine": 1,
+  "notes": "Watched against fx 0.0.21 in tmux on 2026-12-24 at 120 and 44 columns, and some at 110, 50 and 36: the first run's sign-in, a turn waiting, writing, running a command, queued, stopped and retried offline, the approval of a command and of a file, and a question. Every dialog ends in a line of the keys it takes. The title names the conversation, not the state.",
+  "rules": [
+    {
+      "id": "waiting",
+      "state": "blocked",
+      "priority": 1000,
+      "region": "bottom:3",
+      "any": [
+        "(?m)^[^┃\\n]*\\benter (confirm|answer)[^\\S\\n]+(· )?esc cancel([^\\S\\n]+(Question )?\\d+( of |/)\\d+)?[^\\S\\n]*$",
+        "(?m)^[^┃\\n]*\\benter run\\s+esc cancel\\b"
+      ],
+      "note": "The last line of an open dialog, the keys it takes, with the number of the question when there are several. Not a line of the draft, which starts with `┃`."
+    },
+    {
+      "id": "sign-in",
+      "state": "blocked",
+      "priority": 990,
+      "region": "bottom:8",
+      "any": [
+        "(?m)^\\s*esc to set up later\\b",
+        "(?m)^[^┃\\n]*\\besc cancels\\s*$",
+        "(?m)^\\s*Waiting for authorization…\\s*$",
+        "(?m)^\\s*Sign in with .*Waiting for…?"
+      ],
+      "note": "The first run's sign-in, and the steps after it: a code to confirm in the browser, a key to paste, a page being waited for."
+    },
+    {
+      "id": "needs-you",
+      "state": "blocked",
+      "priority": 980,
+      "region": "bottom:60",
+      "any": [
+        "(?m)^[^\\S\\n]*([^\\s┃┋][^\\S\\n]+)?Sign-in expired · waiting\\b.*(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)",
+        "(?m)^[^┃┋\\s].*(\\n\\s+|\\s)· (press\\s+Esc\\b|Esc,\\s+then\\s).*(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)",
+        "(?m)^[^┃┋\\s].*(\\n\\s+|\\s)· Enter to (retry|resume), Esc to.*(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)"
+      ],
+      "note": "A request paused until the person acts. Read right over the prompt, because a reply can say the same. Partly from fx's docs and binary, not all watched."
+    },
+    {
+      "id": "working",
+      "state": "working",
+      "priority": 970,
+      "region": "bottom:60",
+      "any": [
+        "(?m)^[^\\S\\n]*([^\\s┃┋][^\\S\\n]+)?(Working|Thinking)(…|\\.\\.\\.|[^\\S\\n]*(\\(\\d|·|$)).*(\\n[┃┋]|\\s*\\z)",
+        "(?m)^[^\\S\\n]*([^\\s┃┋][^\\S\\n]+)?(Generating|Running|Compacting( \\d+%)?) \\(\\d+[smh].*(\\n[┃┋]|\\s*\\z)"
+      ],
+      "note": "The status line right over the prompt, however tall the draft in it, or over the messages queued with `┋`."
+    },
+    {
+      "id": "retrying",
+      "state": "working",
+      "priority": 960,
+      "region": "bottom:60",
+      "any": [
+        "(?m)^[^┃┋\\s].*(\\n\\s+|\\s)· (retrying (in \\d|(without Fast )?\\((try )?\\d)|in \\d+\\w*( \\d+\\w*)? \\(try \\d).*(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)",
+        "(?m)^[^┃┋\\s].*(\\n\\s+|\\s)· compacting, then.*(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)",
+        "(?m)^[^\\S\\n]*([^\\s┃┋][^\\S\\n]+)?(Connection lost|Retrying \\(try \\d.*|Resuming the interrupted request.*)(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)"
+      ],
+      "note": "A request fx sends again by itself, or takes up again after `--continue`."
+    },
+    {
+      "id": "elsewhere",
+      "state": "blocked",
+      "priority": 950,
+      "region": "bottom:1",
+      "any": ["(?m)\\b(needs (approval|you)|has a question|agents require attention) · "],
+      "note": "The footer's note that another conversation waits on the person: this one is then no proof that nothing does."
+    },
+    {
+      "id": "prompt",
+      "state": "idle",
+      "priority": 800,
+      "region": "bottom:3",
+      "any": ["(?m)^┃"],
+      "not": ["esc close · pgup"],
+      "note": "The prompt at the foot of the screen, empty or with a draft."
+    }
+  ]
+}

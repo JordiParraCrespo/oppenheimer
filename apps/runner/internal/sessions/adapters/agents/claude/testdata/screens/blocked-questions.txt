@@ -1,0 +1,40 @@
+Claude Code's fullscreen renderer didn't finish starting last time on this machine, so this launch is using th
+e classic renderer. It will try fullscreen again next launch; /tui classic keeps the classic renderer.
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/vcc/rig/work/app
+
+
+❯ AskThree
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Currency   Second   Third   Submit
+
+  Which currency first?
+  ❯ 1. Euro
+       Choose Euro when it fits the wallet
+    2. Dollar
+       Choose Dollar when it fits the wallet
+    3. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

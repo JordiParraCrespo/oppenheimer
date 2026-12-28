@@ -1,0 +1,40 @@
+
+  Muse Code 1.5.5
+
+  Terminal background not detected, so colors assume a dark background. If text is hard to read, open /theme and set
+  Terminal background to light.
+
+
+❯ Fix the wallet
+
+
+  Read README.md
+
+◆ Done: sum starts at 0.
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  muse-spark-1.3 · high · /tmp/muse/work/app · Launch overrides
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

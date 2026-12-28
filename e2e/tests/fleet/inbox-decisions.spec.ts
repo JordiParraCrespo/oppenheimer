@@ -215,7 +215,7 @@ test('an agent question is answered from its Inbox card with the keys its picker
   await photograph(page, 'inbox-question');
 
   // One pick of a single choice moves on by itself.
-  await question.getByRole('button', { name: /^Every tab/ }).click();
+  await question.getByRole('button', { name: 'Every tab' }).click();
   await expect(card.getByText('Question 2 of 2')).toBeVisible();
   await question.getByRole('button', { name: 'iOS' }).click();
   await question.getByRole('button', { name: 'Web' }).click();
@@ -246,7 +246,7 @@ test('an agent question is answered from its Inbox card with the keys its picker
   const row = page.locator('[data-slot="inbox-row"]', { hasText: 'is waiting on you' });
   await expect(async () => {
     await page.reload();
-    await expect(page.locator('[data-slot="inbox-list-head"]')).toBeVisible();
+    await expect(page.getByText('Nothing needs you.', { exact: true })).toBeVisible();
     await expect(row).toHaveCount(0);
   }).toPass({ timeout: 90_000, intervals: [5_000] });
 });

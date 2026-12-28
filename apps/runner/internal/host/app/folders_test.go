@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
@@ -233,15 +234,17 @@ func (slowBranches) Branch(string) string { time.Sleep(time.Millisecond); return
 // The time budget holds for every directory looked at, the deepest level's,
 // never read into, included, and an answer cut by it says so.
 func TestFindFoldersStopsAtItsTimeBudgetAndSaysSo(t *testing.T) {
-	started := time.Now()
-	search, err := lister("/home/slow", slowBranches{}).FindFolders("", "app0001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !search.Truncated || len(search.Entries) != 1 {
-		t.Fatalf("%d entries, truncated %v", len(search.Entries), search.Truncated)
-	}
-	if took := time.Since(started); took > 700*time.Millisecond {
-		t.Fatalf("the search took %v", took)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		started := time.Now()
+		search, err := lister("/home/slow", slowBranches{}).FindFolders("", "app0001")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !search.Truncated || len(search.Entries) != 1 {
+			t.Fatalf("%d entries, truncated %v", len(search.Entries), search.Truncated)
+		}
+		if took := time.Since(started); took > 700*time.Millisecond {
+			t.Fatalf("the search took %v", took)
+		}
+	})
 }

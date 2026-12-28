@@ -1,0 +1,40 @@
+
+────────────────────────────────────────────────────────────
+> Ask me again
+
+? Which currency first?
+(skipped)
+
+  Euro it is.
+
+────────────────────────────────────────────────────────────
+> Two at once
+
+● Ran 2 commands (sleep 61 · sleep 62) (ctrl+o to expand)
+
+────────────────────────────────────────────────────────────
+> Say no please
+
+● Ran (npm publish) failed (ctrl+o to expand)
+
+Command
+  ⎿  User declined the tool call
+
+────────────────────────────────────────────────────────────
+> Many
+
+? Which currencies?
+? Round them?
+
+Question
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Question 1/2: Which currencies?
+
+> 1. [ ] Euro
+  2. [ ] Dollar
+  3. [ ] Yen
+  4. Write-in...
+
+  ↑/↓ Navigate · → Next · space Toggle · enter Submit · esc Skip
+esc to cancel                                                        Gemini 4 Neon · high · ⚑ 1 needs you · alt+[ agents

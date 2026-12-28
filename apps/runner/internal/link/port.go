@@ -13,8 +13,12 @@ type Port interface {
 	Streams() *Streams
 	// Fail answers commandID with command.failed, its code read off err.
 	Fail(commandID string, err error)
-	// Run queues job on lane, after the jobs already waiting there.
-	Run(lane string, job func())
+	// Run queues job, what m asks for, on lane, after the jobs already waiting
+	// there.
+	Run(lane string, m Body, job func())
+	// Go runs job, what m asks for, at once and off the read loop, beside
+	// whatever else is running.
+	Go(m Body, job func())
 	Life() context.Context
 }
 
@@ -22,8 +26,8 @@ type Port interface {
 // capabilities its hello names, and what it does when a new link comes up.
 // The composition root registers one per context and dispatches to it.
 type Route interface {
-	Types() []string
-	Handle(msg Message)
+	// Takes is each message the context takes, and what it does with it.
+	Takes() []Take
 	Capabilities() []string
 	LinkUp()
 }

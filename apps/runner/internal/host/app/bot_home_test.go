@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
@@ -343,62 +344,64 @@ func (h heldTurns) Run(_ context.Context, _ domain.BotTurnProcess, line func(str
 // a home whose backup never says what the turn left, or a write that
 // creates a home its first turn should have laid out.
 func TestASettingsWriteWaitsForTheTurnThenCommitsAndBacksUp(t *testing.T) {
-	repo := &recordedRepo{}
-	workspace := t.TempDir()
-	held := heldTurns{started: make(chan struct{}), release: make(chan struct{})}
-	service := app.New(app.Options{
-		Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: modePolicy(domain.ExecFull), BotTurns: held,
-		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
-		BotHomes:  repo, BotState: t.TempDir(),
-	})
-	bot := homeTurn("t-1").HomeFiles.Bot.ID
+	synctest.Test(t, func(t *testing.T) {
+		repo := &recordedRepo{}
+		workspace := t.TempDir()
+		held := heldTurns{started: make(chan struct{}), release: make(chan struct{})}
+		service := app.New(app.Options{
+			Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: modePolicy(domain.ExecFull), BotTurns: held,
+			AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
+			BotHomes:  repo, BotState: t.TempDir(),
+		})
+		bot := homeTurn("t-1").HomeFiles.Bot.ID
 
-	if _, _, err := service.WriteHomeFile(context.Background(), "juno", bot, "INSTRUCTIONS.md", "Mondays.", "", "s-0"); codeOf(err) != domain.ErrBotHomeMissing.Code {
-		t.Fatalf("a write before the home exists: %v, want ErrBotHomeMissing", err)
-	}
-
-	ended := make(chan domain.BotTurnEnd, 1)
-	go func() {
-		end, err := service.BotTurn(context.Background(), homeTurn("t-1"), func(string) {})
-		if err != nil {
-			t.Error(err)
+		if _, _, err := service.WriteHomeFile(context.Background(), "juno", bot, "INSTRUCTIONS.md", "Mondays.", "", "s-0"); codeOf(err) != domain.ErrBotHomeMissing.Code {
+			t.Fatalf("a write before the home exists: %v, want ErrBotHomeMissing", err)
 		}
-		ended <- end
-	}()
-	<-held.started
-	short, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
-	defer cancel()
-	if _, _, err := service.WriteHomeFile(short, "juno", bot, "INSTRUCTIONS.md", "Mondays.", "", "s-1"); codeOf(err) != domain.ErrBotTurnBusy.Code {
-		t.Fatalf("a write while the turn runs, given up on: %v, want ErrBotTurnBusy", err)
-	}
 
-	written := make(chan error, 1)
-	var backup *domain.BotHomeBackup
-	go func() {
-		var err error
-		_, backup, err = service.WriteHomeFile(context.Background(), "juno", bot, "INSTRUCTIONS.md", "Send the report on Mondays.", "", "s-2")
-		written <- err
-	}()
-	time.Sleep(300 * time.Millisecond)
-	close(held.release)
-	end := <-ended
-	if err := <-written; err != nil {
-		t.Fatal(err)
-	}
+		ended := make(chan domain.BotTurnEnd, 1)
+		go func() {
+			end, err := service.BotTurn(context.Background(), homeTurn("t-1"), func(string) {})
+			if err != nil {
+				t.Error(err)
+			}
+			ended <- end
+		}()
+		<-held.started
+		short, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
+		defer cancel()
+		if _, _, err := service.WriteHomeFile(short, "juno", bot, "INSTRUCTIONS.md", "Mondays.", "", "s-1"); codeOf(err) != domain.ErrBotTurnBusy.Code {
+			t.Fatalf("a write while the turn runs, given up on: %v, want ErrBotTurnBusy", err)
+		}
 
-	if end.Backup == nil || end.Backup.Documents["soul"] != "From the record." || end.Backup.Bot != bot {
-		t.Errorf("the turn's backup = %+v, want its seeded soul", end.Backup)
-	}
-	if strings.Join(repo.commits, ",") != "turn t-1,settings s-2" {
-		t.Errorf("commits %v, want the turn's, then the write's after it", repo.commits)
-	}
-	body, _ := os.ReadFile(filepath.Join(workspace, domain.BotsDir, "juno", "INSTRUCTIONS.md"))
-	if string(body) != "Send the report on Mondays." {
-		t.Errorf("INSTRUCTIONS.md = %q", body)
-	}
-	if backup == nil || backup.Documents["instructions"] != "Send the report on Mondays." || backup.Step != "settings s-2" {
-		t.Errorf("the write's backup = %+v", backup)
-	}
+		written := make(chan error, 1)
+		var backup *domain.BotHomeBackup
+		go func() {
+			var err error
+			_, backup, err = service.WriteHomeFile(context.Background(), "juno", bot, "INSTRUCTIONS.md", "Send the report on Mondays.", "", "s-2")
+			written <- err
+		}()
+		time.Sleep(300 * time.Millisecond)
+		close(held.release)
+		end := <-ended
+		if err := <-written; err != nil {
+			t.Fatal(err)
+		}
+
+		if end.Backup == nil || end.Backup.Documents["soul"] != "From the record." || end.Backup.Bot != bot {
+			t.Errorf("the turn's backup = %+v, want its seeded soul", end.Backup)
+		}
+		if strings.Join(repo.commits, ",") != "turn t-1,settings s-2" {
+			t.Errorf("commits %v, want the turn's, then the write's after it", repo.commits)
+		}
+		body, _ := os.ReadFile(filepath.Join(workspace, domain.BotsDir, "juno", "INSTRUCTIONS.md"))
+		if string(body) != "Send the report on Mondays." {
+			t.Errorf("INSTRUCTIONS.md = %q", body)
+		}
+		if backup == nil || backup.Documents["instructions"] != "Send the report on Mondays." || backup.Step != "settings s-2" {
+			t.Errorf("the write's backup = %+v", backup)
+		}
+	})
 }
 
 // What breaks this: a backup that lists what git does not keep, or follows
