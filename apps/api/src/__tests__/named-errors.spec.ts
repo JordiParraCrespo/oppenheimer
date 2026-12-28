@@ -157,6 +157,12 @@ describe('named errors', () => {
       'const missing = HostErrors.NO_FILE;\nuploadInterceptor({ tooLarge: HostTooLargeError, missing })',
       ['HostErrors.NO_FILE'],
     ],
+    ['requireFound(row, isRun ? GONE : LOST)', ['GONE', 'LOST']],
+    [
+      'const missing = HostErrors.GONE;\nrequireFound(row, isRun ? missing : RunGoneError)',
+      ['HostErrors.GONE'],
+    ],
+    ['uploadInterceptor({ tooLarge: isBig ? TOO_LARGE : HostTooLargeError })', ['TOO_LARGE']],
     ['requireFound(row, HostGoneError)', []],
     ['const missing = isRun ? RunGoneError : HostGoneError;\nrequireFound(row, missing)', []],
   ])('finds the entries that %s raises plainly', (text, raised) => {
@@ -205,8 +211,14 @@ function plainlyRaised(node: ts.Node): string[] {
   return position === undefined ? [] : entriesIn(given[position]);
 }
 
-/** The entries of an expression: by their catalog, by the bare key taken out of it, or held in a constant. */
+/**
+ * The entries of an expression: by their catalog, by the bare key taken out of it, or held in a
+ * constant. A condition has those of both its answers.
+ */
 function entriesIn(node: ts.Expression | undefined): string[] {
+  if (node && ts.isConditionalExpression(node)) {
+    return [node.whenTrue, node.whenFalse].flatMap(entriesIn);
+  }
   const named = node?.getText().match(/\b\w+Errors\.\w+|^[A-Z][A-Z\d_]+$/g) ?? [];
   if (named.length > 0 || !node || !ts.isIdentifier(node)) return named;
   return entriesIn(constantNamed(node.text, node.getSourceFile()));

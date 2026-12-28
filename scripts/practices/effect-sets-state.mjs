@@ -5,7 +5,7 @@
  * something it follows changes, and no query holds its answer.
  *
  * What a listener, a timer or a promise sets later is what an effect is for, and so
- * is state that it sets after an `await`. A read is one there too.
+ * is state that it sets after an `await`. A read is a hit there too.
  */
 import ts from 'typescript';
 import { isClient, isProduction } from './support/paths.mjs';

@@ -57,7 +57,7 @@ const member =
 
 For what Better Auth answers, the shaping helpers (`asRecord`, `asArray`, `unwrap`,
 `unwrapArray`) are in `src/auth/infrastructure/better-auth.util.ts`. Only an
-`infrastructure/` and the three mappers that the import rule
+`infrastructure/` and the two mappers that the import rule
 `better-auth-toolkit-is-for-adapters` names may import them. What is not Better Auth's
 is not narrowed with them: where a helper for that goes is "Reuse" in
 `.agents/rules/readable-code.md`.
