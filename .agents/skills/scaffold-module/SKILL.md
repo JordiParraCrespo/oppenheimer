@@ -121,7 +121,7 @@ there; do not lean on the check to catch it.
 - A command, a query and their handlers name no controller, request DTO, guard,
   decorator or interceptor, not even with `import type`. Neither does `application/`,
   which names no response DTO and imports no handler either. `database/` and
-  `infrastructure/` import no handler, controller or request DTO.
+  `infrastructure/` import no handler, and name no controller or request DTO either.
 - A controller dispatches on the bus and maps; it calls no handler, injects no port and
   never touches `database/`.
 - No imports between sibling slices — coordinate via the bus or events.

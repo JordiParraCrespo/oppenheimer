@@ -1,9 +1,10 @@
 /**
  * @oppenheimer/frontend-mobile — what both Expo apps share below their routes.
  *
- * Organised by concern, each with the kind directories a feature has
- * (`components/`, `hooks/`, `lib/`). `platform`, `theme`, `forms`
- * and `analytics` are leaves; `i18n` and `layout` build on `platform`.
+ * Organised by concern, each with only the kind directories `components/`,
+ * `hooks/` and `lib/`, and `auth` also with `forms/` and `screens/`. `platform`,
+ * `theme`, `forms` and `analytics` are leaves; `i18n` and `layout` build on
+ * `platform`.
  * Nothing here imports a product package.
  *
  * `auth` is the one concern on top: it is the chrome both apps' sign-in screens

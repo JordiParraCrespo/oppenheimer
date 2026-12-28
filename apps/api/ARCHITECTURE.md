@@ -52,8 +52,9 @@ what is described here. When they disagree, fix the code or update both together
 
 `.dependency-cruiser.cjs` is the enforced statement of this, but for two things that
 no import shows, and a practice holds each: that a use case runs no statement
-(`statement-in-a-use-case`), and that a controller is handed the buses and its mapper,
-and no class of `application/` (`controller-skips-the-bus`).
+(`statement-in-a-use-case`), and that a controller is handed the buses and what builds
+its answer, a mapper or a `*ResponseFactory`, and nothing else of `application/`
+(`controller-skips-the-bus`).
 
 ## The module contract
 

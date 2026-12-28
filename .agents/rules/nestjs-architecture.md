@@ -75,7 +75,8 @@ This is the part that is local to writing code, rather than to laying it out:
 - A command, a query and their handlers name no controller, request DTO, guard,
   decorator or interceptor, not even with `import type`. Neither does
   `application/`, which names no response DTO and imports no handler either.
-  `database/` and `infrastructure/` import no handler, controller or request DTO.
+  `database/` and `infrastructure/` import no handler, and name no controller or
+  request DTO either.
 - In a module, only `database/`, `infrastructure/`, `probes/` and its wiring
   name TypeORM or run a statement: a use case hands the `manager` of its
   transaction on to its ports. Only `infrastructure/` (and the auth module's own
