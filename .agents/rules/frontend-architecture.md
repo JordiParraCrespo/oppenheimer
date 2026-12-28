@@ -76,9 +76,10 @@ everyone else's.
 - A hook is always in a `hooks/` and a plain `.ts` always in a `lib/`, even a
   single one. A search schema a route validates stays in the module's `lib/`
   unless a unit already exposes it.
-- No ternary inside another: return each case early from a function in `lib/`,
-  or read it off a record keyed by the state. `pnpm check:structure` holds the
-  files that had some to their count (`scripts/nested-ternary-debt.json`).
+- No ternary inside another, in the console, the phone app and every frontend
+  package: return each case early from a named function (in `lib/` when it
+  carries a rule), or read it off a record keyed by the state. One inside a
+  branch's own markup stands alone (`pnpm check:structure`).
 - One hook per interaction: its related state and actions together,
   calculations in plain functions, with no cap on number or length.
 - No `index.ts` inside a module. A route imports the screen by its path. A
