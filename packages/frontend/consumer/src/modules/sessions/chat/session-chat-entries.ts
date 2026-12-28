@@ -271,6 +271,7 @@ function toolCall(block: Loose): ChatToolCall {
     task,
     plan: kind === 'plan' ? fieldOf(input, ['plan']) : null,
     questions: kind === 'question' ? questionsOf(input.questions) : null,
+    dialog: kind === 'question' ? text(input.dialog) : null,
     answers: null,
     images: null,
     truncated: block.truncated === true,
@@ -347,13 +348,31 @@ function questionsOf(value: unknown): ChatQuestion[] {
   });
 }
 
+/** A tool's result read as JSON, or none when it is not (or was cut short). */
+function parsed(output: string): Loose | null {
+  try {
+    return record(JSON.parse(output));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The answers in an `AskUserQuestion` result: Claude Code words them as
  * `"<question>"="<answer>"` pairs, several picks joined by commas. A
- * question with a quote in it can defeat this; it is then left out.
+ * question with a quote in it can defeat this; it is then left out. An agent
+ * that keeps its answers as data (Qwen) has them as `{"answers": {"<question>":
+ * "<answer>"}}`, as its host's reader words them.
  */
 export function answersOf(output: string | null): Record<string, string> {
   const answers: Record<string, string> = {};
+  const kept = output?.startsWith('{"answers":') ? record(parsed(output)?.answers) : null;
+  if (kept) {
+    for (const [question, answer] of Object.entries(kept)) {
+      if (typeof answer === 'string') answers[question] = answer;
+    }
+    return answers;
+  }
   for (const match of (output ?? '').matchAll(/"((?:[^"\\]|\\.)*)"="((?:[^"\\]|\\.)*)"/g)) {
     const [, question, answer] = match;
     if (question !== undefined && answer !== undefined) answers[question] = answer;

@@ -1,4 +1,9 @@
-import { type InboxItem, type InboxItemKind } from '@oppenheimer/frontend-consumer';
+import {
+  GmailConnectionEntity,
+  type InboxItem,
+  type InboxItemKind,
+  WhatsappAccountEntity,
+} from '@oppenheimer/frontend-consumer';
 import {
   automationRunEntity,
   sessionEntity,
@@ -192,6 +197,57 @@ export function taskItem(fields: Overrides<'task'> = {}): Item<'task'> {
   };
 }
 
+/** A paired number its phone unlinked, whose host is on unless `hostOnline` says not. */
+export function whatsappItem(
+  fields: Overrides<'whatsapp'> = {},
+  { hostOnline = true }: { hostOnline?: boolean } = {},
+): Item<'whatsapp'> {
+  return {
+    kind: 'whatsapp',
+    key: 'whatsapp:wa-1:1970-01-01T00:00:00.000Z',
+    ...placed,
+    account: new WhatsappAccountEntity(
+      'wa-1',
+      'host-1',
+      'Shop',
+      'logged_out',
+      hostOnline,
+      '34600111222@s.whatsapp.net',
+      null,
+      null,
+      null,
+      null,
+      '2026-01-01T09:00:00Z',
+      null,
+      null,
+      null,
+      null,
+      null,
+      AT,
+    ),
+    ...fields,
+  };
+}
+
+/** A Gmail account whose grant Google dropped. */
+export function gmailItem(fields: Overrides<'gmail'> = {}): Item<'gmail'> {
+  return {
+    kind: 'gmail',
+    key: 'gmail:gm-1:1970-01-01T00:00:00.000Z',
+    ...placed,
+    connection: new GmailConnectionEntity(
+      'gm-1',
+      'ana@gmail.test',
+      'Work',
+      'revoked',
+      '2026-01-01T09:00:00Z',
+      undefined,
+      AT,
+    ),
+    ...fields,
+  };
+}
+
 /** An item of `kind`, for a spec that reads only what every kind has. */
 export function inboxItem(
   kind: InboxItemKind,
@@ -216,5 +272,9 @@ export function inboxItem(
       return reportItem({}, fields);
     case 'task':
       return taskItem(fields);
+    case 'whatsapp':
+      return whatsappItem(fields);
+    case 'gmail':
+      return gmailItem(fields);
   }
 }

@@ -3,6 +3,7 @@ import type { InboxCopy } from '../../../../lib/inbox-copy';
 import { inboxCardKey } from '../lib/inbox-card-key';
 import { InboxApprovalCard } from './inbox-approval-card/inbox-approval-card';
 import { InboxBotNoticeCard } from './inbox-bot-notice-card';
+import { InboxGmailCard } from './inbox-gmail-card';
 import { InboxNoticeCard } from './inbox-notice-card';
 import { InboxPullCard } from './inbox-pull-card';
 import { InboxReportCard } from './inbox-report-card/inbox-report-card';
@@ -10,6 +11,7 @@ import { InboxRunCard } from './inbox-run-card';
 import { InboxSessionCard } from './inbox-session-card/inbox-session-card';
 import { InboxTaskCard } from './inbox-task-card';
 import { InboxUnattendedCard } from './inbox-unattended-card/inbox-unattended-card';
+import { InboxWhatsappCard } from './inbox-whatsapp-card';
 
 /**
  * The item in the reading pane as its kind's message, keyed as the deck is
@@ -59,6 +61,10 @@ export function InboxItemMessage({
       return <InboxReportCard key={item.key} item={item} copy={copy} from={from} age={age} />;
     case 'task':
       return <InboxTaskCard key={item.key} item={item} copy={copy} from={from} age={age} />;
+    case 'whatsapp':
+      return <InboxWhatsappCard key={item.key} item={item} copy={copy} from={from} age={age} />;
+    case 'gmail':
+      return <InboxGmailCard key={item.key} item={item} copy={copy} from={from} age={age} />;
     case 'session':
       return (
         <InboxSessionCard key={inboxCardKey(item)} item={item} copy={copy} from={from} age={age} />

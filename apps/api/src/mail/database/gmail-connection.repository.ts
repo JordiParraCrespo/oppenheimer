@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { GmailWatchFailure } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { In, IsNull, Repository } from 'typeorm';
@@ -23,6 +24,7 @@ export class GmailConnectionRepository
     @InjectRepository(GmailConnectionOrmEntity)
     protected readonly repository: Repository<GmailConnectionOrmEntity>,
     private readonly mapper: GmailConnectionMapper,
+    private readonly outbox: OutboxService,
   ) {
     super();
   }
@@ -47,11 +49,16 @@ export class GmailConnectionRepository
   async saveGrant(connection: GmailConnectionEntity): Promise<void> {
     const record = this.mapper.toPersistence(connection);
     const { id, organizationId, userId } = record;
-    const { googleSubject, accountEmail, refreshTokenSealed, scopes, status } = record;
-    await this.repository.update(
-      { id, organizationId, userId },
-      { googleSubject, accountEmail, refreshTokenSealed, scopes, status },
-    );
+    const { googleSubject, accountEmail, refreshTokenSealed, scopes, status, disconnectedAt } =
+      record;
+    await this.outbox.writeWithEvents([connection], async (manager) => {
+      await manager
+        .getRepository(GmailConnectionOrmEntity)
+        .update(
+          { id, organizationId, userId },
+          { googleSubject, accountEmail, refreshTokenSealed, scopes, status, disconnectedAt },
+        );
+    });
   }
 
   async saveLabel({ id, organizationId, userId, label }: GmailConnectionEntity): Promise<void> {
@@ -118,14 +125,22 @@ export class GmailConnectionRepository
   }
 
   async markRevoked(connection: GmailConnectionEntity): Promise<void> {
-    await this.repository.update(
-      {
-        id: connection.id,
-        organizationId: connection.organizationId,
-        refreshTokenSealed: connection.refreshTokenSealed,
-      },
-      { status: 'revoked' },
-    );
+    await this.outbox.transaction(async (manager) => {
+      const result = await manager
+        .createQueryBuilder()
+        .update(GmailConnectionOrmEntity)
+        .set({ status: 'revoked', disconnectedAt: connection.disconnectedAt })
+        .where('"id" = :id AND "organizationId" = :organizationId', {
+          id: connection.id,
+          organizationId: connection.organizationId,
+        })
+        .andWhere(`"status" = 'active' AND "refreshTokenSealed" = :sealed`, {
+          sealed: connection.refreshTokenSealed,
+        })
+        .execute();
+      if (result.affected === 1) await this.outbox.stageEvents(manager, connection.domainEvents);
+    });
+    connection.clearEvents();
   }
 
   async delete(connection: GmailConnectionEntity): Promise<void> {
