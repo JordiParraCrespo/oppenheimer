@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { after, afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DOCUMENTS, documentsFor, isSmall, printedBy } from './rules-first.mjs';
@@ -802,6 +802,32 @@ describe('the hook', () => {
     assert.match(stderr, new RegExp(`^${HANDLER}: ${join(above, HANDLER)} is in no checkout\\.`));
     assert.equal(stderr.trim().split('\n').length, 1);
     assert.equal(stdout.trim().split('\n').length, 3, 'the other path has its documents');
+  });
+
+  it('says of a path from the root of the checkout that it is asked from a folder below', () => {
+    for (const folder of ['scripts/practices', 'apps/api/scripts'])
+      mkdirSync(join(work, folder), { recursive: true });
+    writeDocument('README.md');
+    const ask = (...paths) =>
+      spawnSync(process.execPath, [HOOK, '--for', ...paths], {
+        cwd: join(work, 'apps/api'),
+        encoding: 'utf8',
+      });
+    const fromHere = HANDLER.replace('apps/api/', '');
+    const { status, stdout, stderr } = ask(HANDLER, fromHere);
+    assert.equal(status, 2);
+    assert.match(
+      stderr,
+      new RegExp(`^${HANDLER}: this reads as a path from the root.+ Ask again from .+\\.\n$`),
+    );
+    const itsOwn = [GUIDE, SLICES, READABLE].map((document) => relative('apps/api', document));
+    assert.deepEqual(stdout.trim().split('\n'), itsOwn, 'the other path has its documents');
+
+    for (const fromRoot of [`./${HANDLER}`, 'scripts/practices/new.mjs'])
+      assert.equal(ask(fromRoot).status, 2, fromRoot);
+    const toBeAdded = ['scripts/new.mjs', 'README.md', './README.md'];
+    for (const here of [...toBeAdded, join(work, 'apps/api/e2e/new.ts')])
+      assert.equal(ask(here).status, 0, here);
   });
 
   it('refuses a file that is named without `--for`, and does not wait for a payload', () => {

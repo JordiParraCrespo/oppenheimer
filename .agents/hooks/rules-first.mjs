@@ -56,16 +56,17 @@
 // it cannot read, a file outside a checkout or a record it cannot write lets the
 // edit and the stop through. `OPPENHEIMER_RULES_FIRST=off` stands it down.
 //
-// With `--for` it prints the documents for some files, or that a path has none,
-// and refuses nothing: for tools without hooks, before writing. `--help` shows
-// the call.
+// With `--for` it prints the documents for some files: for tools without hooks,
+// before writing. It says of a path that it has none, and ends with 2 for one in
+// no checkout, or one that is written from the root and asked from a folder below
+// it. `--help` shows the call.
 // Cases are in `.agents/hooks/rules-first.test.mjs`. What holds the tables below
 // to the repository is in `rules-first.tables.test.mjs`.
 
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, normalize, relative, resolve } from 'node:path';
 import { git, parentsOfNext, textOf } from './branch.mjs';
 import { changeSince } from './change-since.mjs';
 import { readCommandLine } from './command-line.mjs';
@@ -691,14 +692,32 @@ function hook() {
   }
 }
 
-/** Prints the documents for `paths`, and says of each path that has none that it has none. */
+/** How many parts of a path exist, seen from a folder: the last ones may still have to be added. */
+function partsThere(path, folder) {
+  const parts = path.split('/');
+  const starts = parts.map((_, at) => parts.slice(0, at + 1).join('/'));
+  return starts.filter((start) => existsSync(resolve(folder, start))).length;
+}
+
+/** What is wrong with a path as it is written here, or null. */
+function wrongWith(path, root) {
+  // From the folder above a checkout every path of the repository ends up here.
+  if (root === null) return `${resolve(path)} is in no checkout. Ask again from the root of yours.`;
+  const here = process.cwd();
+  // A name alone may be of a file that is about to be added here.
+  const hasFolder = normalize(path).includes('/');
+  if (!hasFolder || partsThere(path, root) <= partsThere(path, here)) return null;
+  return `this reads as a path from the root of the checkout, and you ask from ${here}. Ask again from ${root}.`;
+}
+
+/** Prints the documents for `paths`, and says of each path without one that it has none, or what is wrong with it. */
 function printFor(paths) {
   const documents = paths.flatMap((path) => {
     const file = resolve(path);
     const root = checkoutOf(dirname(file));
-    if (root === null) {
-      // From the folder above a checkout every path of the repository ends up here.
-      console.error(`${path}: ${file} is in no checkout. Ask again from the root of yours.`);
+    const wrong = wrongWith(path, root);
+    if (wrong) {
+      console.error(`${path}: ${wrong}`);
       process.exitCode = 2;
       return [];
     }
