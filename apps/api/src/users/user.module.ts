@@ -2,6 +2,7 @@ import { Global, Module, type Provider, type Type } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CREDENTIAL_OWNER } from '../auth/auth.di-tokens';
+import { AccountChangePolicy } from './application/account-change.policy';
 import type { AccountErasurePort, AccountHoldPort } from './application/account-erasure.port';
 import { AccountErasureRegistry } from './application/account-erasure.registry';
 import { UserDeactivatedDomainEventHandler } from './application/event-handlers/user-deactivated.domain-event-handler';
@@ -79,6 +80,7 @@ const ports: Provider[] = [
     ...repositories,
     ...ports,
     AccountErasureRegistry,
+    AccountChangePolicy,
   ],
   exports: [USER_REPOSITORY, USER_LOOKUP, CREDENTIAL_OWNER, TypeOrmModule, AccountErasureRegistry],
 })

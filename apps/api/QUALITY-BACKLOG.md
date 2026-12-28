@@ -50,7 +50,6 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-17 | A plain member cannot leave an organization: the route asks for `read Member`, which that role does not hold | `organizations/commands/leave-organization/leave-organization.http.controller.ts` | P3, run |
 | B-18 | An account cannot be deleted (`USER_004`, nothing erased) while a workspace somebody else owns has a session they started or that ran on a host of theirs, or a GitHub installation they connected: nothing hands those rows to the owner who stays, and short of deleting that workspace no route removes them | `users/application/account-erasure.port.ts` | P3, run |
 | B-19 | An owner whose member role is stored as a list (`owner,admin`) is not counted as one by `ownedBy` or `ownedOnlyBy`, so deleting their account leaves the workspace with no members, or is refused with `USER_004` when it has a session of theirs | `organizations/database/workspace-lookup.repository.ts` | P3, run |
-| B-20 | A platform `admin` may delete, ban or set the password of a `superadmin`: the admin plugin checks what the caller may do, never whom to, so setting that password and signing in with it gains the `set-role` that `adminRoleAc` withholds. Who may act on whom is a product decision | `auth/infrastructure/better-auth.config.ts` | P1, read |
 
 ## Closed
 

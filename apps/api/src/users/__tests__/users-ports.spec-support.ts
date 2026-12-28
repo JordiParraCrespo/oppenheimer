@@ -1,5 +1,8 @@
+import { ConfigService } from '@nestjs/config';
+import { None } from 'oxide.ts';
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import { AccountChangePolicy } from '../application/account-change.policy';
 import type { UserRepositoryPort } from '../database/user.repository.port';
 
 /**
@@ -19,4 +22,9 @@ export function userRepositoryFake(answers: Partial<UserRepositoryPort> = {}): U
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
   });
+}
+
+/** The real policy, asked by commands that name no actor: it refuses nothing. */
+export function accountChangePolicyFake(): AccountChangePolicy {
+  return new AccountChangePolicy({ findOneById: async () => None }, new ConfigService());
 }

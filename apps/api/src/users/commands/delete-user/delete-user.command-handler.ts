@@ -3,6 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
+import { AccountChangePolicy } from '../../application/account-change.policy';
 import { AccountErasureRegistry } from '../../application/account-erasure.registry';
 import {
   UserDeleteConfirmationMismatchError,
@@ -35,9 +36,11 @@ export class DeleteUserCommandHandler implements ICommandHandler<DeleteUserComma
     private readonly erasure: AccountErasureRegistry,
     @Inject(SESSION_CACHE)
     private readonly sessionCache: SessionCachePort,
+    private readonly accountChange: AccountChangePolicy,
   ) {}
 
   async execute(command: DeleteUserCommand): Promise<void> {
+    await this.accountChange.assertMayChange(command.actorId, command.userId);
     const found = await this.userRepository.findOneById(command.userId);
     const user = requireFound(found, UserNotFoundError);
 

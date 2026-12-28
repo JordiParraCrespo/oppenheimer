@@ -8836,6 +8836,8 @@ export type DeleteUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
+     * USER_005 — The account is a superadmin’s and the caller is not one
+     *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
@@ -8902,6 +8904,8 @@ export type UpdateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
+     * USER_005 — The account is a superadmin’s and the caller is not one
+     *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
@@ -12472,7 +12476,7 @@ export type ListUsersErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12516,7 +12520,7 @@ export type CreateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12560,7 +12564,7 @@ export type StopImpersonatingErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12606,7 +12610,7 @@ export type RevokeUserSessionErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12652,7 +12656,7 @@ export type RemoveUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12698,7 +12702,7 @@ export type GetUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12744,7 +12748,7 @@ export type AdminUpdateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12790,7 +12794,7 @@ export type SetUserRoleErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12836,7 +12840,7 @@ export type BanUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12882,7 +12886,7 @@ export type UnbanUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12928,7 +12932,7 @@ export type ImpersonateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12974,7 +12978,7 @@ export type ListUserSessionsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -13029,7 +13033,7 @@ export type ListUserSessionsPageErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -13075,7 +13079,7 @@ export type RevokeUserSessionsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -13121,7 +13125,7 @@ export type SetUserPasswordErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
