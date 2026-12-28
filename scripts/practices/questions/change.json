@@ -179,7 +179,7 @@
       "\\b(reason|why):( |$)|\\bcount: \\d|_CAP = \\d|^ +\\w+: \\d+,",
       "^\\s*'[^']+':( ['\"{\\[A-Z]|$)|^( {6}|  [A-Z]+_)\\w+: (['\"][^'\"]* |[A-Z_]+,$)",
       "^\\s*\\[?'[@/\\w][\\w@./*-]+( [\\w.]+)?',|^\\s*/.*/,$",
-      "^const [A-Z_]+ = (new Set\\()?\\['|^var \\w+ = \\[\\]string\\{\"|\\ballow: \\['",
+      "^const [A-Z_]+ = (new Set\\()?\\['|^var \\w+ = \\[\\]string\\{\"|: \\['",
       "\"[\\w-]+\"(,|\\]|$)|^\\s*\".+\"(: +(\\d+|\\{.*\\}))?,?$",
       "\\bcontinue;|\\breturn;|[=!]== '[^']+'|\\.(includes|startsWith|endsWith|test)\\("
     ],
@@ -196,11 +196,12 @@
       ".golangci.yml",
       "packages/frontend/design-system/{web,mobile}/oxlint.design.json",
       "{apps/web/vite.config.ts,apps/mobile/app.config.ts}",
-      "scripts/practices/questions/*.json"
+      "scripts/practices/questions/*.json",
+      "scripts/practices/**/!(*.test).mjs"
     ],
-    "adds": "^\\s*[^\\s/*#]",
+    "adds": "^\\s*([^\\s/*#]|/[^/*])",
     "takesOut": true,
-    "ask": "Read each line that this change adds to the settings of a linter or of the React compiler, to the import rules or to a question for reviewers, and each one that it takes out of them. What goes by now that was refused or asked about before: a rule that is gone, off or only a warning, a folder, a kind of file or a word that is left out, a `pathNot`? Is it as narrow as it can be, and does the change say why the code cannot do what the rule asks?"
+    "ask": "Read each line that this change adds to the settings of a linter or of the React compiler, to the import rules, to a practice or to a question for reviewers, and each one that it takes out of them. What goes by now that was refused or asked about before: a rule that is gone, off or only a warning, a folder, a kind of file or a word that is left out, a `pathNot`? Is it as narrow as it can be, and does the change say why the code cannot do what the rule asks?"
   },
   {
     "id": "helper-was-searched-for",

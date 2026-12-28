@@ -547,7 +547,6 @@ describe('the repository’s questions', () => {
       [`${RUNNER_RULES}/exceptions_test.go`, '\t\t\t"cli/app.go":             25,'],
       [`${RUNNER_RULES}/arch_test.go`, '\t"modernc.org/sqlite": {"host/adapters/store"},'],
       [`${RUNNER_RULES}/arch_test.go`, 'var contracts = []string{"sessions/a", "sessions/b"}'],
-      ['scripts/practices/unscoped-read.mjs', '      claimSlot: 1, // ClaimHostCommandHandler'],
       ['apps/api/module-graph.json', '      "hosts",'],
       ['apps/api/module-graph.json', '      "users"'],
       ['apps/api/module-graph.json', '    "bots": ["hosts", "links"],'],
@@ -568,6 +567,13 @@ describe('the repository’s questions', () => {
       ]),
     ])
       assert.deepEqual(raisedOnExcuses(path, [line]), ['exception-in-a-check-is-true'], line);
+    // Each line of a practice is asked about as well: `linter-asks-as-much-as-before`.
+    const inPractice = '      claimSlot: 1, // ClaimHostCommandHandler';
+    assert.ok(
+      raisedOnExcuses('scripts/practices/unscoped-read.mjs', [inPractice]).includes(
+        'exception-in-a-check-is-true',
+      ),
+    );
     for (const [path, line] of [
       ['apps/runner/internal/link/link_test.go', '\tt.Skip("not now")'],
       ['apps/runner/internal/link/link_test.go', '\tt.Skipf("not now: %v", err)'],
@@ -614,6 +620,8 @@ describe('the repository’s questions', () => {
       ['.golangci.yml', '        - G404'],
       ['packages/frontend/design-system/web/oxlint.design.json', '    "no-raw-color": "off"'],
       ['packages/frontend/design-system/mobile/oxlint.design.json', '    "no-raw-color": "off"'],
+      ['scripts/practices/read-per-row.mjs', 'const READS = /^(find|get)/;'],
+      ['scripts/practices/support/statements.mjs', '  /^(find|get)/,'],
     ]) {
       assert.deepEqual(raisedOnExcuses(path, [line]), ASKED, `${path} gains ${line}`);
       assert.deepEqual(raisedOnExcuses(path, [], [line]), ASKED, `${path} loses ${line}`);
@@ -623,6 +631,8 @@ describe('the repository’s questions', () => {
       [IMPORT_RULES, '      // TypeORM is loaded by the entities alone.'],
       ['.golangci.yml', '        # A future use is a conscious choice.'],
       ['biome.json', ''],
+      ['scripts/practices/read-per-row.mjs', '// A read by a list of ids is one read.'],
+      ['scripts/practices/read-per-row.test.mjs', "  it('finds a read in a loop', () => {"],
     ])
       assert.deepEqual(raisedOnExcuses(path, [line], [line]), [], line);
   });

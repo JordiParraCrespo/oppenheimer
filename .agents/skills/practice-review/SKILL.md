@@ -119,8 +119,8 @@ excuse is read however small its fix is, and also when it comes after the second
 look: an `// allow(…)`, a linter's ignore, a skipped test, a `@NoPolicy(…)`, a
 ledger that lets more through, an entry in the list of a check or a spec that the
 question `exception-in-a-check-is-true` names, and each line that the settings of a
-linter, the import rules or the questions for reviewers gain, lose or have in another
-place or with another indent.
+linter, the import rules, the practices or the questions for reviewers gain, lose or
+have in another place or with another indent.
 
 ## 6. Record it
 
