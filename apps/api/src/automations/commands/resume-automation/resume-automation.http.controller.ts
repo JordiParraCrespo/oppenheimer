@@ -50,6 +50,11 @@ export class ResumeAutomationHttpController {
   @ApiResponse({ status: 200, type: AutomationResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Automation not found', code: 'AUTOMATIONS_001' })
   @ApiProblemResponse({
+    status: 409,
+    description: 'Someone else changed the automation',
+    code: 'AUTOMATIONS_003',
+  })
+  @ApiProblemResponse({
     status: 422,
     description: 'A routine on Slack channels its bot’s Slack app can no longer read stays paused',
     code: 'AUTOMATIONS_016',

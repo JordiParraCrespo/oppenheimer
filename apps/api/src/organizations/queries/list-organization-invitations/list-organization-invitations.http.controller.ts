@@ -28,7 +28,11 @@ export class ListOrganizationInvitationsHttpController {
   @RequireScopes('invitations:read')
   @OrganizationScoped('orgId')
   @CheckPolicies({ action: 'read', subject: 'Invitation' })
-  @ApiOperation({ summary: 'List pending invitations for an organization' })
+  @ApiOperation({
+    summary: 'List pending invitations for an organization',
+    description:
+      'Those nobody has answered or cancelled yet, all in one answer. `GET /v1/organizations/{orgId}/invitations/page` answers them a page at a time.',
+  })
   @ApiResponse({ status: 200, type: [InvitationResponseDto] })
   list(
     @Req() req: Request,

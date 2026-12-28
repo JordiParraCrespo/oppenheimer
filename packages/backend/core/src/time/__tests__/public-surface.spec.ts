@@ -44,6 +44,7 @@ const BEFORE_TIME = [
 
 /** Runtime exports added after the time primitives, each named here when it lands. */
 const AFTER_TIME = [
+  'GUARD_FORBIDDEN',
   'appErrorOf',
   'escapeLike',
   'fetchUpstream',

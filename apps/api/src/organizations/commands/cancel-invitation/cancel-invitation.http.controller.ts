@@ -31,7 +31,11 @@ export class CancelInvitationHttpController {
   @Version('1')
   @RequireScopes('invitations:write')
   @CheckPolicies({ action: 'update', subject: 'Invitation' })
-  @ApiOperation({ summary: 'Cancel an invitation (organization manager)' })
+  @ApiOperation({
+    summary: 'Cancel an invitation (organization manager)',
+    description:
+      'The link in the email stops working. Someone who has already joined stays a member.',
+  })
   @ApiResponse({ status: 200, type: InvitationResponseDto })
   async cancel(
     @Req() req: Request,

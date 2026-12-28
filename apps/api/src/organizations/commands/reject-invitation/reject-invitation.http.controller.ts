@@ -31,7 +31,10 @@ export class RejectInvitationHttpController {
   @NoPolicy('the caller acting on their own invitation')
   @Version('1')
   @RequireScopes('invitations:write')
-  @ApiOperation({ summary: 'Reject an invitation' })
+  @ApiOperation({
+    summary: 'Reject an invitation',
+    description: 'Turns the invitation down for good; joining later takes a new one.',
+  })
   @ApiResponse({ status: 200, type: InvitationResponseDto })
   async reject(
     @Req() req: Request,

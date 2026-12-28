@@ -41,6 +41,8 @@ export class ImpersonateUserHttpController {
   @CheckPolicies({ action: 'manage', subject: 'User' })
   @ApiOperation({
     summary: 'Impersonate a user (issues an impersonation session)',
+    description:
+      'The caller’s browser acts as this person for up to an hour, on the session in the cookies of this answer. `POST /v1/admin/stop-impersonating` ends it.',
   })
   @ApiResponse({ status: 200, type: AdminUserResponseDto })
   async impersonate(

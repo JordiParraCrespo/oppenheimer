@@ -23,15 +23,6 @@ violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 
 ### From the audit
 
-**A-19 · Contract documentation has holes.** P3. *Measured.* Of 408 operations, 53
-have no description, down from 81: most in `admin`, `organizations`, `users` and
-`profile`. Nothing compares `@ApiProblemResponse` with what a route raises. Four
-routes with an id in the path document no 4xx but 401 and 403
-(`releaseCloudReply`, `confirmCloudReply` and the two Google connection removals);
-each says in its description or its answer that an unknown id does nothing.
-*Accept:* a check with a passing and a failing fixture holds what a route
-documents. Describe a property only when its name does not say enough.
-
 **A-20 · Large files.** P3, open by choice. *Measured.*
 `sessions/database/work-session.repository.ts` (1,112 lines),
 `bots-chat/database/bot-turn.repository.ts` (1,029) and
@@ -45,20 +36,12 @@ the 300 cap.
 *Accept:* moves alone, in their own pull request, with the same exports, provider
 graph and OpenAPI document. Line count is a reason to look, not a target.
 
-**A-25 · Nothing holds the clock convention.** P3. *Measured.* The six files that
-worked out a lifetime or an elapsed time by hand are changed (#1512, #1545). The 20
-files that still call `Date.now()` may keep it: they read one instant at the edge
-and hand it on, compare an expiry, keep a time in memory, or need the seconds a
-protocol asks for. No check rejects new arithmetic on it, and `Clock` is bound
-nowhere in the API: passing `now` as an argument is the way today.
-*Accept:* a check, with a passing and a failing fixture, rejects new arithmetic on
-`Date.now()` and lists the legitimate uses with their reason.
-
 ### Found since
 
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
 | B-09 | A repository past the thousand a GitHub token's check keeps is still treated as one the token does not open: its stored pull requests are cleared. The API now says the list was cut short; asking GitHub for that one repository, as an installation's listing does, is what is left | `github/application/pull-requests/pull-request-directory.resolver.ts` | P3, read |
+| B-10 | `DELETE /admin/users/{id}` deletes the account through the identity provider and never runs `AccountErasureRegistry`, as `DELETE /users/{id}` does, so what no foreign key cascades stays behind | `admin/commands/remove-user/remove-user.command-handler.ts` | P2, read |
 
 ## Closed
 
@@ -87,6 +70,8 @@ nowhere in the API: passing `now` as an argument is the way today.
 | Text between `<` and `>` was deleted, and a NUL answered a 500 | #1561 |
 | A preview hung when its host went away | #1560 |
 | A one-time schedule took days that do not exist | #1563 |
+| A-19 · Routes with no description, or an error they do not document | `route-documentation.spec.ts` |
+| A-25 · Nothing held the clock convention | `check:api-structure` (`clock-arithmetic`, `clock-read-unlisted`) |
 
 ## Tracked elsewhere
 
@@ -141,7 +126,4 @@ From the repository root:
 node scripts/check-api-structure.mjs                 # modules, and the 22 holds
 pnpm --filter @oppenheimer/api arch                  # boundaries
 node scripts/check-duplication.mjs --list            # copied code, largest first
-grep -rn "Date\.now()" apps/api/src --include='*.ts' | grep -vE '__tests__|/migrations/|\.spec\.ts'   # A-25
-# A-19: operations with no description
-node -p "Object.values(require('./apps/api/openapi.json').paths).flatMap(Object.values).filter((o) => o.responses && !o.description).length"
 ```

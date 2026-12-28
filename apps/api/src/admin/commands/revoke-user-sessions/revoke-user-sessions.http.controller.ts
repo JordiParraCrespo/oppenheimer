@@ -26,7 +26,10 @@ export class RevokeUserSessionsHttpController {
   @Version('1')
   @RequireScopes('admin:write')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: "Revoke all of a user's sessions" })
+  @ApiOperation({
+    summary: "Revoke all of a user's sessions",
+    description: 'Signs the person out on every device. They can sign in again.',
+  })
   @ApiResponse({ status: 200, type: AdminSuccessResponseDto })
   revokeSessions(
     @Req() req: Request,

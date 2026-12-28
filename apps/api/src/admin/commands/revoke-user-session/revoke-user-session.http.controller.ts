@@ -36,7 +36,11 @@ export class RevokeUserSessionHttpController {
   @Version('1')
   @RequireScopes('admin:write')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: "Revoke one of a user's sessions by id" })
+  @ApiOperation({
+    summary: "Revoke one of a user's sessions by id",
+    description:
+      'Signs one device out. The id is one from `GET /v1/admin/users/{id}/sessions`; the session’s token is never asked for.',
+  })
   @ApiResponse({ status: 200, type: AdminSuccessResponseDto })
   @ApiProblemResponse({
     status: 404,

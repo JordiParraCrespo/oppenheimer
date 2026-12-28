@@ -52,6 +52,8 @@ export class HealthProbeController {
   @AllowAnyScope()
   @ApiOperation({
     summary: 'Client-facing capabilities of this deployment',
+    description:
+      'What a client can offer here before anyone signs in: the sign-in providers, the GitHub App and pairing a host. It needs no credential.',
   })
   @ApiResponse({
     status: 200,

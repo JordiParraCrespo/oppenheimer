@@ -26,7 +26,11 @@ export class RemoveUserHttpController {
   @Version('1')
   @RequireScopes('admin:write')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: 'Delete a user' })
+  @ApiOperation({
+    summary: 'Delete a user',
+    description:
+      'Deletes the account and its sign-ins through the identity provider. `DELETE /v1/users/{id}` also clears what the account holds elsewhere, such as its hosts and projects. It cannot be undone.',
+  })
   @ApiResponse({ status: 200, type: AdminSuccessResponseDto })
   removeUser(
     @Req() req: Request,

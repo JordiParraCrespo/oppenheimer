@@ -31,7 +31,10 @@ export class SetActiveWorkspaceHttpController {
   @Version('1')
   @RequireScopes('workspaces:read')
   @CheckPolicies({ action: 'read', subject: 'Workspace' })
-  @ApiOperation({ summary: 'Set the active workspace for the current session' })
+  @ApiOperation({
+    summary: 'Set the active workspace for the current session',
+    description: 'It changes this session only, not the person’s other ones.',
+  })
   @ApiResponse({ status: 200, type: WorkspaceResponseDto })
   async setActive(
     @Req() req: Request,

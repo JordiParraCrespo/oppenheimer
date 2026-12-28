@@ -29,7 +29,11 @@ export class ListOrganizationsHttpController {
   @Version('1')
   @RequireScopes('organizations:read')
   @CheckPolicies({ action: 'read', subject: 'Organization' })
-  @ApiOperation({ summary: "List the caller's organizations" })
+  @ApiOperation({
+    summary: "List the caller's organizations",
+    description:
+      'The organizations the caller is a member of, the active one first. A credential restricted to some organizations sees only those.',
+  })
   @ApiResponse({ status: 200, type: [OrganizationResponseDto] })
   list(
     @Req() req: Request,

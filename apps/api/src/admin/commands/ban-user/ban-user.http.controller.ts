@@ -41,7 +41,11 @@ export class BanUserHttpController {
   @Version('1')
   @RequireScopes('admin:write')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: 'Ban a user' })
+  @ApiOperation({
+    summary: 'Ban a user',
+    description:
+      'Signs the account out everywhere and refuses its sign-ins until the ban ends. `banExpiresIn` is in seconds; without it the ban stays until it is lifted.',
+  })
   @ApiResponse({ status: 200, type: AdminUserResponseDto })
   async ban(
     @Req() req: Request,

@@ -34,7 +34,11 @@ export class FindUsersHttpController {
   // /v1/organizations/:orgId/members`), not the global user table.
   @CheckPolicies({ action: 'manage', subject: 'User' })
   @RequireScopes('users:read')
-  @ApiOperation({ summary: 'List all users (admin)' })
+  @ApiOperation({
+    summary: 'List all users (admin)',
+    description:
+      'Every account on this deployment, a page at a time, whatever organization it belongs to. `role` and `search` narrow the list.',
+  })
   @ApiQuery({
     name: 'page',
     required: false,

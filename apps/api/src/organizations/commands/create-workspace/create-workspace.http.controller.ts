@@ -38,7 +38,11 @@ export class CreateWorkspaceHttpController {
   @RequireScopes('workspaces:write')
   @OrganizationScoped('organizationId', 'body')
   @CheckPolicies({ action: 'create', subject: 'Workspace' })
-  @ApiOperation({ summary: 'Create a workspace' })
+  @ApiOperation({
+    summary: 'Create a workspace',
+    description:
+      'In the organization that `organizationId` names, or in the active one without it. Nobody is added to it, the caller included.',
+  })
   @ApiResponse({ status: 201, type: WorkspaceResponseDto })
   async create(
     @Req() req: Request & TenantRequest,

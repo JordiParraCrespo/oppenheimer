@@ -35,6 +35,8 @@ export class SetActiveOrganizationHttpController {
   @NoPolicy('selects one of the caller’s own memberships; Better Auth verifies membership')
   @ApiOperation({
     summary: 'Set the active organization for the current session',
+    description:
+      'What later requests on this session read and write when they name no organization. It changes this session only, not the person’s other ones.',
   })
   @ApiResponse({ status: 200, type: OrganizationResponseDto })
   async setActive(

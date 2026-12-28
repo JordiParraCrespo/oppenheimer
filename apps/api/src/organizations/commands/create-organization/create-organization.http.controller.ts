@@ -33,7 +33,11 @@ export class CreateOrganizationHttpController {
   @Version('1')
   @RequireScopes('organizations:write')
   @CheckPolicies({ action: 'create', subject: 'Organization' })
-  @ApiOperation({ summary: 'Create an organization' })
+  @ApiOperation({
+    summary: 'Create an organization',
+    description:
+      'The caller becomes its owner, and it opens as their active organization with a first workspace, General. Without a `slug`, one is made from the name.',
+  })
   @ApiResponse({ status: 201, type: OrganizationResponseDto })
   async create(
     @Req() req: Request,

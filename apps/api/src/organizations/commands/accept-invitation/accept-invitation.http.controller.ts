@@ -33,7 +33,11 @@ export class AcceptInvitationHttpController {
   @NoPolicy('the caller acting on their own invitation')
   @Version('1')
   @RequireScopes('invitations:write')
-  @ApiOperation({ summary: 'Accept an invitation' })
+  @ApiOperation({
+    summary: 'Accept an invitation',
+    description:
+      'Joins the organization with the role the invitation offers. The caller must hold the invited address and have verified it. Accepting again after a failure is safe.',
+  })
   @ApiResponse({ status: 200, type: InvitationResponseDto })
   async accept(
     @Req() req: Request,
