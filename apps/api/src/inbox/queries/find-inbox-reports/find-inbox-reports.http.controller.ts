@@ -9,7 +9,6 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxReportEntity } from '../../domain/inbox-report.entity';
 import { InboxReportPageResponseDto } from '../../dtos/inbox-report.response.dto';
 import { InboxReportMapper } from '../../inbox-report.mapper';
@@ -31,7 +30,6 @@ export class FindInboxReportsHttpController {
   @Version('1')
   @NoPolicy('reads the reports in the Inbox of the workspace the credential acts in')
   @RequireScopes('inbox-reports:read')
-  @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Inbox reports',
     description: `One page of the workspace's reports in one status, the newest first: the open ones, which wait on the owner, unless \`status=answered\`. A page holds \`limit\` reports (at most ${INBOX_REPORTS_PAGE_MAX}, which is also the default); send \`meta.nextCursor\` back as \`cursor\`, with the same \`status\`, for the next page, until it is null. The walk goes by key, so a report answered or posted between two pages is neither skipped nor read twice.`,

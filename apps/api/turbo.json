@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test:integration": {
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json", "$TURBO_ROOT$/.env.example"],
+      "env": ["CI", "TZ", "DB_*", "REDIS_*"],
+      "outputs": [],
+      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
+    }
+  }
+}

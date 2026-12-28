@@ -174,7 +174,7 @@ function describeHosts(hosts: TurnContextInput['hosts']): string {
   });
 }
 
-/** The newest log facts under their heading, each dated in the sender's zone. */
+/** The newest log facts under their heading, each dated in the sender's zone, then what a language one is for. */
 function describeLog(
   log: NonNullable<TurnContextInput['memory']>['log'],
   zone: string,
@@ -185,7 +185,11 @@ function describeLog(
     (entry) =>
       `- ${day.format(entry.createdAt)}${entry.scope === 'person' ? ' (general memory)' : ''}: ${asOneLogLine(entry.content)}`,
   );
-  return `${promptText('core/turn-context.log')}\n${entries.join('\n')}`;
+  return [
+    promptText('core/turn-context.log'),
+    ...entries,
+    promptText('core/system-documents.language-note'),
+  ].join('\n');
 }
 
 /** How many facts the bot keeps only for `recall`. */

@@ -8,7 +8,6 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { InboxMarkResponseDto } from '../../dtos/inbox-mark.response.dto';
 import { InboxMarkMapper } from '../../inbox-mark.mapper';
@@ -33,7 +32,6 @@ export class PutInboxMarksHttpController {
   @HttpCode(200)
   @NoPolicy('marks items in the caller’s own Inbox')
   @RequireScopes('inbox:write')
-  @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Mark several Inbox items at once',
     description:
