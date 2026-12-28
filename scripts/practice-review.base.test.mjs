@@ -51,6 +51,12 @@ describe('the base of a review', () => {
       });
   });
 
+  // Regression: git kept what it fetched under no name, and the refusal said that no server has it.
+  it('is a branch that the server alone has also in a clone that follows one branch', () => {
+    git('config', 'remote.origin.fetch', '+refs/heads/main:refs/remotes/origin/main');
+    assert.match(startedFrom('lower').said, /^1 file and 50 added lines since /);
+  });
+
   // Regression: each ended in git's own words, and only a review of the whole stack went on.
   it('says how to go on where a branch has no commit in common with this one here', () => {
     git('branch', 'apart', 'main');

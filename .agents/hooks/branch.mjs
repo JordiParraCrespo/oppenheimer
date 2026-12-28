@@ -31,9 +31,12 @@ export function git(root, ...args) {
 /** A remote that does not answer holds nobody up for longer. */
 const FETCH_TIMEOUT_MS = 8_000;
 
+/** Where git keeps a branch that it fetched. A clone that follows one branch would keep another nowhere. */
+const KEPT_AT = '--refmap=+refs/heads/*:refs/remotes/origin/*';
+
 /** Fetches a branch. When it is gone from the remote, or there is no network, what is here has to do. */
 export function fetchBranch(root, branch) {
-  const fetch = ['fetch', '--quiet', '--no-tags', 'origin', branch];
+  const fetch = ['fetch', '--quiet', '--no-tags', KEPT_AT, 'origin', branch];
   spawnSync('git', fetch, { cwd: root, stdio: 'ignore', timeout: FETCH_TIMEOUT_MS });
 }
 
