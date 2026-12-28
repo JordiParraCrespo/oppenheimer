@@ -1,7 +1,6 @@
-import type { StartCloudSessionInput } from '@oppenheimer/frontend-consumer';
+import { type StartCloudSessionInput, toStartCloudInput } from '@oppenheimer/frontend-consumer';
 import { useProjectGoneSnapshot, useStartCloudSession } from '@oppenheimer/frontend-consumer/react';
 import { useRef, useState } from 'react';
-import { toStartCloudInput } from '../../../../../lib/session-options';
 import { useNewSessionDraft } from '../../hooks/use-new-session-form';
 import { newSessionName } from '../../lib/new-session-task';
 import type { useSendAttempt } from './use-send-attempt';

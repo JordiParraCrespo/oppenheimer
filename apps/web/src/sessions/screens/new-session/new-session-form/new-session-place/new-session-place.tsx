@@ -1,3 +1,4 @@
+import { hostCloudHost } from '@oppenheimer/frontend-consumer';
 import { useCloudAgentStatus, useHosts } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { HOST_CLOUD_AGENT_IDS } from '@oppenheimer/shared/agents';
@@ -6,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
 import {
   hostCloudCopy,
-  hostCloudHost,
   toCloudOptions,
   toHostOptions,
   toStartFromOptions,

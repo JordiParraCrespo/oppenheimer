@@ -1,4 +1,10 @@
-import type { RepositoryScope } from '@oppenheimer/design-system-web';
+import {
+  type CodexEnvironmentPick,
+  type EffortPicks,
+  engineForPlace,
+  type PickedRepository,
+  type SessionDraft,
+} from '@oppenheimer/frontend-consumer';
 import { accountStorage } from '@oppenheimer/frontend-core';
 import { rememberedFolder } from '@oppenheimer/frontend-web';
 import {
@@ -8,14 +14,9 @@ import {
   defaultModelFor,
   isCodingAgentId,
   SESSION_PERMISSIONS,
-  type SessionPermission,
 } from '@oppenheimer/shared/agents';
-import {
-  CLOUD_AGENT_PROVIDERS,
-  type CloudAgentProviderId,
-} from '@oppenheimer/shared/schemas/cloud-agent';
+import { CLOUD_AGENT_PROVIDERS } from '@oppenheimer/shared/schemas/cloud-agent';
 import { SESSION_PLACES, type SessionPlace } from '@oppenheimer/shared/schemas/session';
-import { type EffortPicks, engineForPlace } from './session-options';
 
 /**
  * What New session has been set to and remembers between visits, every chip
@@ -27,28 +28,8 @@ import { type EffortPicks, engineForPlace } from './session-options';
  */
 const STORAGE_KEY = 'oppenheimer.new-session.draft';
 
-export interface NewSessionDraft {
-  /**
-   * Where the session runs: a new worktree of a project's repository, a
-   * folder already on the host, or the cloud — Claude Code's or Codex's,
-   * which the host starts, or a vendor's the console launches
-   * (`cloudProvider`).
-   */
-  where: SessionPlace;
-  /**
-   * The vendor a cloud session is launched at, on the reader's key, with no
-   * host; null for every session a host runs or starts. While it is set the
-   * host, folder, agent and model below are kept as they were, so leaving
-   * the vendor puts back the host session it left.
-   */
-  cloudProvider: CloudAgentProviderId | null;
-  /** The vendor's model; null is its own default ("Auto"). */
-  cloudModel: string | null;
-  /** The body of work the session belongs to; picking one prefills the rest. */
-  projectId: string | null;
-  hostId: string | null;
-  /** Repository row ids and the branch each is checked out from. */
-  scope: RepositoryScope[];
+/** A session's draft as New session keeps it. */
+export interface NewSessionDraft extends SessionDraft {
   /**
    * Whether a repository or branch chip wrote `scope` this visit. False while it holds
    * what the screen opened on (the last session's, or a project's default), so
@@ -57,36 +38,6 @@ export interface NewSessionDraft {
    * the place is a folder. Never remembered.
    */
   scopeChosen: boolean;
-  /**
-   * A folder session's folder, absolute on the host. Remembered per host
-   * (`folder-memory.ts`), so switching host switches it to that host's last.
-   */
-  folder: string | null;
-  agent: CodingAgentId;
-  model: string | null;
-  permission: SessionPermission;
-  /**
-   * The effort picked for each agent, under that CLI's own level names. Empty
-   * until somebody moves the slider: the knob then sits on the model's default
-   * and nothing is sent (`effortChoiceFor`).
-   */
-  efforts: EffortPicks;
-  /**
-   * The Codex environment id picked for a Codex cloud session in the place
-   * chip's Environments pane, with the host it was picked on: it applies only
-   * while that host is the one picked (`toCreateInput`), since each host
-   * starts tasks on its own ChatGPT account. Changing host falls back to
-   * Default without anything clearing it. Null is Default: Codex's default
-   * environment, with the repository.
-   */
-  codexEnvironment: CodexEnvironmentPick | null;
-}
-
-/** An environment picked on one host: its id, and its name for the chip. */
-export interface CodexEnvironmentPick {
-  hostId: string;
-  id: string;
-  label: string;
 }
 
 const FALLBACK: NewSessionDraft = {
@@ -329,11 +280,11 @@ export function onlyFields<T extends Partial<Record<ProjectFilled, unknown>>>(
 }
 
 /** The repositories and branches a stored draft holds, each a row id and a branch. */
-function scopePicks(stored: unknown): RepositoryScope[] | undefined {
+function scopePicks(stored: unknown): PickedRepository[] | undefined {
   if (!Array.isArray(stored)) return undefined;
   return stored
     .filter(
-      (entry): entry is RepositoryScope =>
+      (entry): entry is PickedRepository =>
         typeof entry === 'object' &&
         entry !== null &&
         typeof entry.id === 'string' &&
