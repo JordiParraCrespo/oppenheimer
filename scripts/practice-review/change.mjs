@@ -11,7 +11,7 @@ import {
   fetchBranch,
   git,
   parentsOfNext,
-  remoteAnswers,
+  remoteHas,
 } from '../../.agents/hooks/branch.mjs';
 import { changeSince, treeOf } from '../../.agents/hooks/change-since.mjs';
 import { isShown } from '../../.agents/hooks/verification.mjs';
@@ -88,18 +88,24 @@ function refresh(branch) {
 /** The branch that a ref is, here or on the remote. Nothing for any other ref. */
 const branchIn = (ref) => /^refs\/(?:heads|remotes\/origin)\/(.+)$/.exec(ref)?.[1];
 
+/** Why a name stands for nothing here, and what to do about it. */
+function whyUnknown(name, branch) {
+  const isThere = remoteHas(ROOT, branch);
+  if (isThere) {
+    return `\`${branch}\` is on the remote and could not be fetched. \`git fetch origin ${branch}\` says why. Then run this again`;
+  }
+  const missing = `there is no branch or commit \`${name}\``;
+  return isThere === false
+    ? `${missing}, here or on the remote. If it was merged into \`main\` and is gone: git merge origin/main, and leave --base out`
+    : `${missing} here, and the remote does not answer. Once it does, \`git fetch origin\`, and run this again`;
+}
+
 /** What `--base` names: a branch `below` this one, also one that only the server has, or a `commit`. */
 function named(name) {
   const branch = name.replace(/^origin\//, '');
   if (!idOf(name)) refresh(branch);
   const known = [name, `origin/${branch}`].find(idOf);
-  if (!known) {
-    throw new Error(
-      remoteAnswers(ROOT)
-        ? `there is no branch or commit \`${name}\`, here or on the remote. If it was merged into \`main\` and is gone: git merge origin/main, and leave --base out`
-        : `there is no branch or commit \`${name}\` here, and the remote does not answer. Once it does, \`git fetch origin\`, and run this again`,
-    );
-  }
+  if (!known) throw new Error(whyUnknown(name, branch));
   const below = branchIn(askGit('rev-parse', '--symbolic-full-name', known));
   // The name of the branch itself stands for what is committed on it.
   const isBelow = below && below !== checkedOut(ROOT);

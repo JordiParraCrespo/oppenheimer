@@ -61,6 +61,19 @@ describe('the base of a review', () => {
     git('remote', 'set-url', 'origin', '.git/server.git');
   });
 
+  // Regression: the refusal said that the branch is nowhere, and to leave --base out. The reviewers would
+  // have read all that is below as the work of this branch.
+  it('says that a branch is on the remote where it is, and could not be fetched', () => {
+    // Git keeps no `origin/lower` beside an `origin/lower/part`.
+    git('update-ref', '-d', 'refs/remotes/origin/lower');
+    git('update-ref', 'refs/remotes/origin/lower/part', 'main');
+    assert.deepEqual(startedFrom('lower'), {
+      status: 2,
+      said: 'practice-review: `lower` is on the remote and could not be fetched. `git fetch origin lower` says why. Then run this again\n',
+    });
+    git('update-ref', '-d', 'refs/remotes/origin/lower/part');
+  });
+
   // Regression: git kept what it fetched under no name, and the refusal said that no server has it.
   it('is a branch that the server alone has also in a clone that follows one branch', () => {
     git('config', 'remote.origin.fetch', '+refs/heads/main:refs/remotes/origin/main');

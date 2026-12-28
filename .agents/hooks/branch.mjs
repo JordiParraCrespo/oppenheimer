@@ -40,15 +40,17 @@ export function fetchBranch(root, branch) {
   spawnSync('git', fetch, { cwd: root, stdio: 'ignore', timeout: FETCH_TIMEOUT_MS });
 }
 
-/** Whether the remote can be asked at all. One that does not answer may well have what is not here. */
-export function remoteAnswers(root) {
-  const ask = ['ls-remote', '--heads', 'origin', 'main'];
+/** Whether the remote has a branch. Undefined where it does not answer: it may well have it. */
+export function remoteHas(root, branch) {
+  const ask = ['ls-remote', '--exit-code', 'origin', `refs/heads/${branch}`];
   const { status } = spawnSync('git', ask, {
     cwd: root,
     stdio: 'ignore',
     timeout: FETCH_TIMEOUT_MS,
   });
-  return status === 0;
+  if (status === 0) return true;
+  // With `--exit-code` it is what git answers for a branch that is not there.
+  return status === 2 ? false : undefined;
 }
 
 /** How long a `main` that was fetched counts as the one of now. */
