@@ -1,10 +1,5 @@
-import type {
-  ChatStep,
-  ChatSubagent,
-  ChatToolCall,
-  ChatTurn,
-} from '@oppenheimer/frontend-consumer';
-import { firstLine } from '../../../../lib/chat-blocks';
+import { firstLine } from './chat-text';
+import type { ChatStep, ChatSubagent, ChatToolCall, ChatTurn } from './session-chat-types';
 
 /**
  * How a subagent row reads its call: how the subagent stands, what it is

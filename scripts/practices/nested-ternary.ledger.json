@@ -81,7 +81,7 @@
   "packages/agents-sdk/src/__tests__/portable-turn.contract.spec.ts": 1,
   "packages/agents-sdk/src/bot/tool-loop-guard.ts": 1,
   "packages/backend/agents/src/claude/claude-host-bot-engine.ts": 1,
-  "packages/backend/agents/src/openai/openai-events.ts": 2,
+  "packages/backend/agents/src/openai/openai-events.ts": 1,
   "packages/backend/i18n/src/translator.ts": 1,
   "packages/frontend/consumer/src/modules/sessions/chat/__tests__/permission-prompt.spec.ts": 1,
   "packages/frontend/consumer/src/react/__tests__/tasks.queries.spec.tsx": 1,

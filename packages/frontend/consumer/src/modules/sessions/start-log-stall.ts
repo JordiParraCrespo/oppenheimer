@@ -1,4 +1,4 @@
-import { CONSUMER_CONFIG } from '@oppenheimer/frontend-consumer/config';
+import { CONSUMER_CONFIG } from '../../config';
 
 /** What {@link startLogStallDeadline} reads off the start log's query. */
 export interface StartLogReadState {

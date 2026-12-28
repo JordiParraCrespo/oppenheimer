@@ -1,5 +1,5 @@
+import { type AgentReportWord } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
-import type { AgentReportWord } from '../lib/session-run-state';
 
 /**
  * The agent's own word after the session's state: why it waits ("Needs your

@@ -1,6 +1,6 @@
 import { MAX_SESSION_CHECKOUTS } from '@oppenheimer/shared/schemas/session';
 import { describe, expect, it } from 'vitest';
-import { capRepositories } from '../lib/session-options';
+import { capRepositories } from '../session-draft';
 
 describe('capRepositories', () => {
   const repo = (n: number) => ({ id: `i:${n}`, branch: 'main' });

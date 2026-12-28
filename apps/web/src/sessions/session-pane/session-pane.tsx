@@ -9,7 +9,7 @@ import { ChatViewIcons } from '../components/chat-view-icons';
 import { ChatViewToggle } from '../components/chat-view-toggle';
 import { useChatReading, useSessionChat } from '../hooks/use-session-chat';
 import { useClearUnreadOnOpen } from '../hooks/use-session-unread';
-import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../lib/chat-blocks';
+import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../lib/chat-view';
 import { createFileHandOff } from '../lib/file-hand-off';
 import { SessionChat } from '../session-chat/session-chat';
 import { CloudSessionAway } from './cloud-session-away';

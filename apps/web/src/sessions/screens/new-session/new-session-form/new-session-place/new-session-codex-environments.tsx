@@ -1,8 +1,8 @@
 import { ChipSelectItem, ChipSelectList } from '@oppenheimer/design-system-web';
 import { Check, Cloud } from '@oppenheimer/design-system-web/icons';
+import { pickedEnvironment } from '@oppenheimer/frontend-consumer';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { pickedEnvironment } from '../../../../lib/session-options';
 import { useNewSessionDraft } from '../hooks/use-new-session-form';
 
 /** An environment id as ChatGPT shows it: one word (`asenvcfg_…`), as long as the API takes. */

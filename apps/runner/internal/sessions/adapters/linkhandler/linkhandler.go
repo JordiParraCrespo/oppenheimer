@@ -49,6 +49,8 @@ type Options struct {
 type Sessions interface {
 	ReadChanges(ctx context.Context, id string, uncommitted bool, bounds domain.ChangesBounds) ([]domain.CheckoutChanges, error)
 	Drive(ctx context.Context, id string, req app.DriveRequest) (app.DriveResult, error)
+	// UsageLinkUp has the sessions' usage totals sent whole again.
+	UsageLinkUp()
 }
 
 // Conversations is the transcript a `transcript.read` pages through.
@@ -82,7 +84,7 @@ func New(opts Options, port link.Port) *Handler {
 // every runner sends.
 func (h *Handler) Capabilities() []string { return nil }
 
-func (h *Handler) LinkUp() {}
+func (h *Handler) LinkUp() { h.opts.Sessions.UsageLinkUp() }
 
 func (h *Handler) Takes() []link.Take {
 	return []link.Take{

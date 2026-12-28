@@ -1,4 +1,5 @@
 import { Callout } from '@oppenheimer/design-system-web';
+import { agentsBeside } from '@oppenheimer/frontend-consumer';
 import {
   AgentSelect,
   effortChoiceFor,
@@ -21,7 +22,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AGENT_CHOICES_KEY, shownAgents } from '../../lib/agent-choices';
 import { toEngineAgents } from '../../lib/session-options';
-import { agentsBeside, type SideEngine } from '../../lib/side-pane';
+import { type SideEngine } from '../../lib/side-pane';
 import { openingModel } from './lib/opening-model';
 import { SideAgentComposer } from './side-agent-composer';
 

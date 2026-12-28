@@ -17,7 +17,7 @@ import { TerminalColumn } from '../components/terminal-column';
 import { TerminalFailure } from '../components/terminal-failure';
 import { useFilePaste } from '../hooks/use-file-paste';
 import { useChatReading } from '../hooks/use-session-chat';
-import type { PaneReading } from '../lib/chat-blocks';
+import type { PaneReading } from '../lib/chat-view';
 import { hostLinkLabels } from '../lib/host-link-labels';
 import { hostLinkPhaseOf } from '../lib/host-link-phase';
 import { TerminalHostLink } from '../terminal-host-link/terminal-host-link';

@@ -1,3 +1,4 @@
+import { cloudLaunchFailure } from '@oppenheimer/frontend-consumer';
 import {
   useHostsSnapshot,
   useProjectsSnapshot,
@@ -16,7 +17,6 @@ import { useCloudLaunch } from './hooks/use-cloud-launch';
 import { useHostStart } from './hooks/use-host-start';
 import { useSendAttempt } from './hooks/use-send-attempt';
 import { useSendGate } from './hooks/use-send-gate';
-import { cloudLaunchFailure } from './lib/cloud-launch-failure';
 import { dictationVocabulary } from './lib/dictation-vocabulary';
 import { NewSessionComposer } from './new-session-composer';
 
