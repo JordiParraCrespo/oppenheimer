@@ -11,6 +11,7 @@
   "apps/api/src/relay/infrastructure/preview-proxy.gateway.ts": 3,
   "apps/api/src/relay/infrastructure/runner-link.gateway.ts": 1,
   "apps/api/src/slack/infrastructure/slack-web-api.gateway.ts": 1,
+  "apps/api/src/slack/queries/find-slack-app-setup/find-slack-app-setup.query-handler.ts": 1,
   "apps/api/src/voice/application/voice-polish.resolver.ts": 1,
   "apps/api/src/voice/infrastructure/openai-compatible-speech-synthesis.gateway.ts": 1
 }

@@ -70,4 +70,6 @@ test('a route that names itself is a hit', () => {
   assert.deepEqual(linesIn(practice, COMMAND, `${named}\n${route('Get', 'LIST')}`), [1]);
   for (const given of ['operationId: name', 'operationId'])
     assert.deepEqual(linesIn(practice, elsewhere, `ApiOperation({ ${given} });`), [1], given);
+  const policy = 'apps/api/src/admin/domain/operation.policy.ts';
+  assert.deepEqual(linesIn(practice, policy, 'const step = { operationId: id };'), []);
 });

@@ -114,7 +114,7 @@ function goesRound(chain, managers, seen = []) {
 
 export default {
   rule: 'apps/api/CONTRIBUTING.md#4. Insert and update boundaries',
-  fix: 'Run it on the `manager` that the callback is handed, `manager.getRepository(X)` or `manager.query(…)`, and hand that `manager` to the method, the repository or the port that does it, as `provision` in `organizations/database/personal-workspace.repository.ts` does. A scoped read is a statement of the `manager` with the SQL of `this.scopedQuery(scope)` in it, as in `withLockedProject` of `projects/database/project.repository.ts`.',
+  fix: 'Run it on the `manager` that the callback is handed, `manager.getRepository(X)` or `manager.query(…)`, and hand that `manager` to the method, the repository or the port that does it, as `provision` in `organizations/database/personal-workspace.repository.ts` does. A use case runs nothing itself and only hands it on. A scoped read is a statement of the `manager` with the SQL of `this.scopedQuery(scope)` in it, as in `withLockedProject` of `projects/database/project.repository.ts`.',
   excusable: true,
   reads: (path) => isApi(path) && isProduction(path),
   on: {

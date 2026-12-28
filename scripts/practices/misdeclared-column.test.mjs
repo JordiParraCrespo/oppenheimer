@@ -40,10 +40,8 @@ test('a union with no type is a hit, whatever its members are', () => {
   ];
   assert.deepEqual(declaring(untyped, 'string | null'), [2, 3, 4]);
   assert.deepEqual(declaring(untyped, "'manual' | 'automation'"), [2, 3, 4]);
-  assert.deepEqual(
-    declaring(["@Column({ type: 'varchar' })", "@Column('varchar')"], "'a' | 'b'"),
-    [],
-  );
+  const typed = ["@Column({ type: 'varchar' })", "@Column('varchar')", '@Column({ ...SHORT })'];
+  assert.deepEqual(declaring(typed, "'a' | 'b'"), []);
   assert.deepEqual(linesIn(practice, ENTITY, 'class HostOrmEntity {\n@Column() tries = 0;\n}'), []);
 });
 

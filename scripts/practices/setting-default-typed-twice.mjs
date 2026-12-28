@@ -5,12 +5,20 @@
  * worse: the app goes on with a made-up one, where it was to stop.
  */
 import ts from 'typescript';
+import { handsOn, isFallback } from './support/comparisons.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
 import { isLookup, namespaces } from './support/settings.mjs';
 import { calledName } from './support/statements.mjs';
 
-const { SyntaxKind } = ts;
-const FALLS_BACK = [SyntaxKind.QuestionQuestionToken, SyntaxKind.BarBarToken];
+const CONVERTS = /^(Number|String|parseInt|parseFloat)$/;
+
+/** Whether something else stands in where a node is empty: `node ?? 1`, `(given ?? node) || 1`, `Number(node) || 1`. */
+function hasFallback(node) {
+  const { parent } = node;
+  if (isFallback(parent) && parent.left === node) return true;
+  const isConverted = ts.isCallExpression(parent) && CONVERTS.test(calledName(parent));
+  return (isConverted || handsOn(parent, node)) && hasFallback(parent);
+}
 
 export default {
   rule: '.agents/rules/api-config.md#Reading config in services — private getters, not inline lookups',
@@ -18,14 +26,13 @@ export default {
   reads: (path) => isApi(path) && isProduction(path),
   prepare: (tree, { parse }) => namespaces(tree, parse),
   on: {
-    BinaryExpression({ left, operatorToken }, { facts, textOf, hit }) {
-      if (!FALLS_BACK.includes(operatorToken.kind) || !ts.isCallExpression(left)) return;
-      if (!isLookup(left, textOf) || calledName(left) !== 'get') return;
-      const [setting] = left.arguments;
-      if (!setting || !ts.isStringLiteral(setting)) return;
+    CallExpression(node, { facts, textOf, hit }) {
+      if (!isLookup(node, textOf) || calledName(node) !== 'get') return;
+      const [setting, second] = node.arguments;
+      if (!setting || !ts.isStringLiteral(setting) || !(second || hasFallback(node))) return;
       const [namespace, ...key] = setting.text.split('.');
       if (!facts.get(namespace)?.get(key.at(-1))?.isAlwaysThere) return;
-      hit(left, `\`${setting.text}\` always has a value, and a second default is typed here`);
+      hit(node, `\`${setting.text}\` always has a value, and a second default is typed here`);
     },
   },
 };

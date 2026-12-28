@@ -4,7 +4,8 @@
  * old answer in between. A read that an effect asks for goes out again whenever
  * something it follows changes, and no query holds its answer.
  *
- * What a listener, a timer or a promise sets later is what an effect is for.
+ * What a listener, a timer or a promise sets later is what an effect is for, and so
+ * is what comes after an `await`.
  */
 import ts from 'typescript';
 import { isClient, isProduction } from './support/paths.mjs';
@@ -16,18 +17,25 @@ const READS = /^(fetch|refetch|fetchQuery|ensureQueryData|prefetchQuery)$/;
 
 const isCall = (node) => node !== undefined && ts.isCallExpression(node);
 
-/** `(async () => { … })()`, which runs where it is written. */
-const isRunAtOnce = ({ parent }) => ts.isParenthesizedExpression(parent) && isCall(parent.parent);
+/** The function of `(async () => { … })()`, which runs where it is written. */
+const runThere = ({ expression: callee }) =>
+  ts.isParenthesizedExpression(callee) && ts.isFunctionLike(callee.expression)
+    ? [callee.expression]
+    : [];
 
-/** The calls that a function makes itself. Those of a callback in it are made later. */
+/** The calls that a function makes as it runs. Those of a callback in it, or past its first `await`, come later. */
 function callsOf({ body }) {
   const calls = [];
+  const awaits = [];
   (function walk(node) {
-    if (ts.isFunctionLike(node) && !isRunAtOnce(node)) return;
+    if (ts.isFunctionLike(node)) return;
     if (isCall(node)) calls.push(node);
+    if (ts.isAwaitExpression(node)) awaits.push(node);
     ts.forEachChild(node, walk);
   })(body);
-  return calls;
+  const [wait] = awaits;
+  const made = calls.filter(({ end }) => !wait || end <= wait.end);
+  return [...made, ...made.flatMap(runThere).flatMap(callsOf)];
 }
 
 /** Whether it is `setUrl` of `const [url, setUrl] = useState()` that is called. */

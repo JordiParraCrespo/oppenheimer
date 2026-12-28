@@ -111,13 +111,15 @@ export function meaningsOf(name, usedAt, names) {
   return [...local, ...shared].map(({ node }) => node);
 }
 
-const OPENS_TRANSACTION = /^(transaction|writeWithEvents)$/;
+const OPENS_TRANSACTION = /^(transaction|serialized|writeWithEvents)$/;
+/** `EntityManager`, and the name that a port gives it for its callers: `FlagTransaction`. */
+const MANAGER_TYPE = /^(EntityManager|\w+Transaction)$/;
 
 /** The name a function knows its transaction's manager by: '' for a callback that takes none, undefined outside one. */
 function managerOf({ parameters, parent }) {
   const handed = parameters.find(
     ({ name, type, questionToken, initializer }) =>
-      (name.getText() === 'manager' || type?.getText() === 'EntityManager') &&
+      (name.getText() === 'manager' || MANAGER_TYPE.test(type?.getText() ?? '')) &&
       !(questionToken || initializer),
   );
   if (handed) return handed.name.getText();

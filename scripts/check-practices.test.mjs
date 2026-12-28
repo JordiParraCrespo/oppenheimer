@@ -200,6 +200,7 @@ const TAKES_AN_EXCUSE = [
   'cast',
   'check-behind-its-catalog',
   'clock-in-domain',
+  'effect-sets-state',
   'event-skips-outbox',
   'failure-drawn-as-empty',
   'faked-by-cast',

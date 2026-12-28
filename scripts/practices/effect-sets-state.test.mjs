@@ -27,7 +27,8 @@ test('state that an effect sets as it runs is a hit', () => {
     "useLayoutEffect(() => { dispatch({ type: 'read' }); }, [text]);",
     'useInsertionEffect(() => { setText((held) => held.trim()); }, [text]);',
     'useEffect(() => { for (const each of query.data) dispatch(each); }, [query.data]);',
-    'useEffect(() => { void (async () => { setText(await load(note)); })(); }, [note]);',
+    'useEffect(() => { void (async () => { setText(null); await save(note); })(); }, [note]);',
+    'useEffect(() => { void (async () => { await save(note); })(); setText(null); }, [note]);',
   ];
   for (const effect of effects) assert.deepEqual(inEffect(effect), [5], effect);
 });
@@ -40,12 +41,16 @@ test('data that an effect reads is a hit', () => {
     'void queryClient.fetchQuery(hostQueries.all());',
     'void queryClient.ensureQueryData(hostQueries.all());',
     'void queryClient.prefetchQuery(hostQueries.all());',
+    "void (async () => { read(await fetch('/api/v1/hosts')); })();",
   ])
     assert.deepEqual(inEffect(`useEffect(() => { ${read} }, [isOpen]);`), [5], read);
 });
 
-test('what a callback of the effect does later is what an effect is for', () => {
+test('what a callback of the effect does later, or an answer that it waits for, is what an effect is for', () => {
   for (const effect of [
+    'useEffect(() => { void loadCatalog().then(setText); }, []);',
+    'useEffect(() => { void (async () => { setText(await loadCatalog()); })(); }, []);',
+    'useEffect(() => { void (async () => { const read = await loadCatalog(); setText(read); })(); }, []);',
     "useEffect(() => { const stop = listen('online', () => setText(null)); return stop; }, []);",
     'useEffect(() => { const timer = setTimeout(() => setText(null), WAIT_MS); return () => clearTimeout(timer); }, []);',
     'useEffect(() => () => setText(null), []);',
@@ -55,6 +60,8 @@ test('what a callback of the effect does later is what an effect is for', () => 
     'useEffect(() => { editor.setText(note); }, [note]);',
     'useEffect(() => { markRead.mutate(note.id); }, [note.id]);',
     'useEffect(follow, [note]);',
+    'const onNote = useEffectEvent(() => setText(note));',
+    'useEffect(() => { void query.fetchNextPage(); void prefetch(note); }, [note]);',
     'useEffect();',
     'const save = () => { setText(note); void query.refetch(); };',
   ])

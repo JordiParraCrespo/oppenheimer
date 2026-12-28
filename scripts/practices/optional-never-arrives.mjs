@@ -1,8 +1,8 @@
 /**
- * Nest finds what it hands to a constructor by the class that the compiled code
- * names, and only a class that is imported as a value, and written alone, is
- * named there. A dependency it needs then stops the API from starting. An
- * `@Optional()` one is `undefined`, and nobody is told.
+ * Nest finds what it hands to a constructor or a property by the class that the
+ * compiled code names, and only a class that is imported as a value, and written
+ * alone, is named there. A dependency it needs then stops the API from starting.
+ * An `@Optional()` one is `undefined`, and nobody is told.
  */
 import ts from 'typescript';
 import { typesImportedBy } from './support/imports.mjs';

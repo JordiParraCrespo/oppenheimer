@@ -14,7 +14,7 @@ const schema = z
     frontendUrl: absoluteUrlSchema.default('http://localhost:3000'),
     secret: z.string().min(8),
     depth: whole,
-    proxy: z.object({ hops: z.coerce.number().default(0) }),
+    proxy: z.object({ hops: z.coerce.number().default(0), key: z.string().optional() }),
     iceServers: z.string().optional(),
     maxPeers: limit,
     publicUrl: absoluteUrlSchema,
@@ -39,6 +39,10 @@ test('a fallback for a setting that its schema gives a value, or stops without, 
     "configService.get('relay.secret') ?? ''",
     "this.config.get('relay.depth') ?? 1",
     "this.config.get<number>('relay.proxy.hops') ?? 0",
+    "this.config.get<number>('relay.previewPort', 3011)",
+    "Number(this.config.get('relay.previewPort')) || 3011",
+    "(this.config.get('relay.previewPort') as number) ?? 3011",
+    "this.config.get('relay.iceServers') ?? this.config.get('relay.frontendUrl') ?? ''",
   ])
     assert.equal(isHit(read), true, read);
 });
@@ -47,6 +51,7 @@ test('a setting that may be missing where it is read has its default there', () 
   for (const key of [
     'iceServers',
     'maxPeers',
+    'proxy.key',
     'publicUrl',
     'digest',
     'origin',
@@ -64,6 +69,9 @@ test('what is no lookup of a named setting with a fallback is left alone', () =>
     "this.config.get<number>('relay.previewPort')",
     "this.config.get<number>('relay.previewPort') + 1",
     "given ?? this.config.get<number>('relay.previewPort')",
+    "Number(this.config.get('relay.previewPort'))",
+    "nameOf(this.config.get('relay.previewPort')) ?? 1",
+    "this.config.get('relay.iceServers', '')",
     "this.cache.get('relay.previewPort') ?? 1",
     'this.config.get(key) ?? 1',
     `this.config.get(\`relay.\${key}\`) ?? 1`,

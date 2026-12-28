@@ -39,9 +39,13 @@ function saysWhatItRefuses(operation) {
   return REFUSAL.test(summary) || description.some((word) => !known.has(word));
 }
 
+/** Where a route is described: its controller, and a decorator of ours. */
+const DESCRIBES_A_ROUTE = /\.(controller|decorator)\.ts$/;
+
 /** An `operationId` in the decorator, or in a constant that the decorator is handed. */
 function hitOwnId(node, file) {
-  if (node.name.getText() === 'operationId') file.hit(node, 'an `operationId` of its own');
+  if (node.name.getText() === 'operationId' && DESCRIBES_A_ROUTE.test(file.path))
+    file.hit(node, 'an `operationId` of its own');
 }
 
 export default {
