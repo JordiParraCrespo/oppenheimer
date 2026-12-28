@@ -1,8 +1,13 @@
 import {
   type SessionChat as Chat,
+  chatVocabulary,
+  latestContext,
+  latestModel,
   latestTodos,
+  modelName,
   offeredSuggestion,
   pendingPermission,
+  pendingQuestion,
   type SessionAgent,
   sessionAgentLabel,
 } from '@oppenheimer/frontend-consumer';
@@ -13,13 +18,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HeldFile } from '../../hooks/use-held-files';
 import { useChatState } from '../../hooks/use-session-chat';
-import {
-  chatVocabulary,
-  latestContext,
-  latestModel,
-  modelName,
-  pendingQuestion,
-} from '../../lib/chat-blocks';
 import type { FileHandOff } from '../../lib/file-hand-off';
 import { isPictureFile } from '../../lib/session-files';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';

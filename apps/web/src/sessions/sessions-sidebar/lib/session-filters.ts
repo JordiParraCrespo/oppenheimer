@@ -1,5 +1,8 @@
-import { cloudProviderLabel, type SessionEntity } from '@oppenheimer/frontend-consumer';
-import { attentionFor } from '../../lib/session-run-state';
+import {
+  attentionFor,
+  cloudProviderLabel,
+  type SessionEntity,
+} from '@oppenheimer/frontend-consumer';
 
 /** The value every facet starts on, and the one that means "do not narrow". */
 export const ALL = 'all';

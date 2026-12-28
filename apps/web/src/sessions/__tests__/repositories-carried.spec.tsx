@@ -1,8 +1,8 @@
+import { repositoryKey } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initialDraft } from '../lib/new-session-draft';
-import { repositoryKey } from '../lib/session-options';
 import {
   type NewSessionDraftForm,
   NewSessionFormContext,

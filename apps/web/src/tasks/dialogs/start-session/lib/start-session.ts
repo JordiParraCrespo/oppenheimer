@@ -8,10 +8,10 @@ import {
   type StartTaskSessionVariables,
   shortName,
   type TaskEntity,
+  toLaunchInput,
 } from '@oppenheimer/frontend-consumer';
-import { effortChoiceFor, type LiveEdit } from '@oppenheimer/frontend-web';
+import type { LiveEdit } from '@oppenheimer/frontend-web';
 import {
-  agentTakesPermission,
   type CodingAgentId,
   DEFAULT_SESSION_PERMISSION,
   defaultModelFor,
@@ -49,7 +49,7 @@ export interface StartSessionValues {
   permission: SessionPermission;
   /**
    * The effort the slider was moved to; null is the model's own. Sent only
-   * where the model offers it (`effortChoiceFor`), so a pick left from another
+   * where the model offers it (`toLaunchInput`), so a pick left from another
    * model is not.
    */
   effort: SessionEffort | null;
@@ -365,7 +365,9 @@ export function toStartSession(
   const common = {
     hostId: values.hostId,
     agent,
-    launch: cloud ? { model: values.model } : hostLaunch(agent, values),
+    launch: cloud
+      ? { model: values.model }
+      : toLaunchInput({ ...values, agent, efforts: { [agent]: values.effort ?? undefined } }),
     prompt,
   };
   if (!checkout) return { session: { ...common, folder: values.folder ?? HOST_HOME } };
@@ -376,19 +378,6 @@ export function toStartSession(
       cwdGithubRepoId: checkout.githubRepoId,
       ...(cloud ? { cloud: true } : {}),
     },
-  };
-}
-
-/** A session the host runs: the model, the permission level where the agent takes one, the effort where the model does. */
-function hostLaunch(
-  agent: CodingAgentId,
-  values: Pick<StartSessionValues, 'model' | 'permission' | 'effort'>,
-) {
-  const effort = effortChoiceFor(agent, values.model, values.effort ?? undefined);
-  return {
-    model: values.model,
-    ...(agentTakesPermission(agent) ? { permission: values.permission } : {}),
-    ...(effort?.chosen ? { effort: effort.value } : {}),
   };
 }
 

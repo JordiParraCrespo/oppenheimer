@@ -1,4 +1,4 @@
-import type { HostEntity } from '@oppenheimer/frontend-consumer';
+import { cannotStartCloud, type HostEntity } from '@oppenheimer/frontend-consumer';
 import type { TFunction } from 'i18next';
 
 /**
@@ -8,7 +8,7 @@ import type { TFunction } from 'i18next';
  */
 export function hostRowsOf(hosts: readonly HostEntity[], startsCloud: boolean, t: TFunction) {
   return hosts.map((host) => {
-    const cannot = startsCloud && host.online && host.details.startsCloud['claude-code'] === false;
+    const cannot = startsCloud && cannotStartCloud(host, 'claude-code');
     return {
       value: host.id,
       label: host.name,

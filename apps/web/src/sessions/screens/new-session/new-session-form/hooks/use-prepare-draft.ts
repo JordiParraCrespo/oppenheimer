@@ -1,7 +1,7 @@
+import { toCheckouts } from '@oppenheimer/frontend-consumer';
 import { usePrepareSession } from '@oppenheimer/frontend-consumer/react';
 import { useSubscription } from '@oppenheimer/frontend-core/react';
 import type { NewSessionDraft } from '../../../../lib/new-session-draft';
-import { toCheckouts } from '../../../../lib/session-options';
 import type { NewSessionDraftForm } from './use-new-session-form';
 
 /**

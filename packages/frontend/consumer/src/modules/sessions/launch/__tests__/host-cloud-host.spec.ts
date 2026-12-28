@@ -1,6 +1,6 @@
-import { HostEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { hostCloudHost } from '../lib/session-options';
+import { HostEntity } from '../../../hosts/host.entity';
+import { hostCloudHost } from '../host-cloud';
 
 /**
  * A host-cloud row under Cloud (Claude Code's, Codex's) starts from a host the

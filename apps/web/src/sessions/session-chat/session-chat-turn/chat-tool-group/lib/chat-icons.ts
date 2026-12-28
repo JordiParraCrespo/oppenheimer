@@ -13,7 +13,7 @@ import {
   SquareTerminal,
 } from '@oppenheimer/design-system-web/icons';
 import { type ChatToolIcon, type ChatToolKind, toolIcon } from '@oppenheimer/frontend-consumer';
-import { groupKindOf } from '../../../../lib/chat-blocks';
+import { groupKindOf } from '../../../../lib/chat-view';
 
 /** The icon each glyph name the shared classification gives (`toolIcon`) draws in a session's chat. */
 const GLYPHS: Record<ChatToolIcon, LucideIcon> = {

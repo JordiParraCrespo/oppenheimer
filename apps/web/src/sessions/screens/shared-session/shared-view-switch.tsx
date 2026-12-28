@@ -1,6 +1,6 @@
 import { ChatViewIcons } from '../../components/chat-view-icons';
 import { useChatReading } from '../../hooks/use-session-chat';
-import type { PaneReading } from '../../lib/chat-blocks';
+import type { PaneReading } from '../../lib/chat-view';
 
 /**
  * Terminal / Chat in a guest's bar, as in a member's: the two icons, once

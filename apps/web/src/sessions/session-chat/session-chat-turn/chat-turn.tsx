@@ -5,22 +5,21 @@ import {
   TurnHeader,
 } from '@oppenheimer/design-system-web';
 import { Paperclip } from '@oppenheimer/design-system-web/icons';
-import type { ChatTurn as Turn } from '@oppenheimer/frontend-consumer';
+import {
+  answerTextOf,
+  blocksOf,
+  foldedBlocks,
+  modelName,
+  shownImages,
+  speedOf,
+  type ChatTurn as Turn,
+  workingSince,
+} from '@oppenheimer/frontend-consumer';
 import { CopyTextButton, dateFormatter, useLocale } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../../components/elapsed-clock';
-import {
-  answerTextOf,
-  blocksOf,
-  elapsedOf,
-  foldedBlocks,
-  formatChatElapsed,
-  modelName,
-  shownImages,
-  speedOf,
-  workingSince,
-} from '../../lib/chat-blocks';
+import { elapsedOf, formatChatElapsed } from '../../lib/chat-view';
 import { ChatImages } from './chat-images';
 import { ChatTurnBlock } from './chat-turn-block';
 

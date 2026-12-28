@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickOverCarried } from '../lib/session-options';
+import { pickOverCarried } from '../session-draft';
 
 /**
  * New session opens on the repositories of the last one. Picking another there

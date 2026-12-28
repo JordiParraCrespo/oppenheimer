@@ -3,6 +3,7 @@ import {
   type ChatLimit,
   type ChatQueued,
   type ChatTodo,
+  openTasks,
   type SessionAgent,
   sessionAgentLabel,
 } from '@oppenheimer/frontend-consumer';
@@ -29,7 +30,6 @@ import { ChatHeldFiles } from './chat-held-files';
 import { ChatTasks } from './chat-tasks';
 import { type ChatSendResult, useChatMessage } from './hooks/use-chat-message';
 import { useSessionSlash } from './hooks/use-session-slash';
-import { openTasks } from './lib/chat-tasks';
 import { composerPlaceholder } from './lib/composer-placeholder';
 import { takesSuggestion } from './lib/suggestion-key';
 import { SessionSlashMenu } from './session-slash-menu';

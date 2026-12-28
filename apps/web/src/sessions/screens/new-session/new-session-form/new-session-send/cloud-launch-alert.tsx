@@ -1,7 +1,10 @@
 import { Button } from '@oppenheimer/design-system-web';
+import {
+  type CloudLaunchFailure,
+  type CloudLaunchFailureKind,
+} from '@oppenheimer/frontend-consumer';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import type { CloudLaunchFailure, CloudLaunchFailureKind } from './lib/cloud-launch-failure';
 
 /** The one thing that fixes each failure: a key in settings, or the same send again. */
 const ACTION: Record<CloudLaunchFailureKind, 'connect' | 'reconnect' | 'retry' | null> = {
