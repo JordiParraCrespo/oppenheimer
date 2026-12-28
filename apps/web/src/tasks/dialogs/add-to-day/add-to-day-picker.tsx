@@ -7,6 +7,12 @@ import {
   TASK_STATUS_STATE,
   TaskPriorityIcon,
 } from '@oppenheimer/design-system-web';
+import {
+  type AddFilter,
+  addableTasks,
+  NO_ADD_FILTER,
+  todoEntries,
+} from '@oppenheimer/frontend-consumer';
 import { useSuspenseAddToDay, useUpdateTask } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
 import { getRouteApi } from '@tanstack/react-router';
@@ -14,13 +20,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useScopeProject } from '../../hooks/use-scope-project';
 import { useTodoDay } from '../../hooks/use-todo-day';
-import {
-  type AddFilter,
-  addableTasks,
-  NO_ADD_FILTER,
-  picksInView,
-  todoEntries,
-} from '../../lib/todo';
+import { picksInView } from '../../lib/todo';
 import { AddFilters } from './add-filters';
 
 const todo = getRouteApi('/_authenticated/plan/todo');

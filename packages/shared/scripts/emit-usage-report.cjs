@@ -67,6 +67,7 @@ const STRUCTS = [
     'is the payload of a UsageReportedKind event.',
     'usageReportedPayloadSchema',
     [
+      ['counting', 'Counting', 'int64', true],
       ['tokens', 'Tokens', '[]UsageTokens', true],
       ['tools', 'Tools', '[]UsageTool', true],
       ['limits', 'Limits', '[]UsageLimit', true],
@@ -82,6 +83,7 @@ const LIMIT_NAMES = {
   tokens: 'UsageTokensMax',
   tools: 'UsageToolsMax',
   limits: 'UsageLimitsMax',
+  counting: 'UsageCountingMax',
 };
 
 function render() {

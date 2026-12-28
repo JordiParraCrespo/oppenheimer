@@ -1,8 +1,8 @@
+import { parseRepositoryKey } from '@oppenheimer/frontend-consumer';
 import { useRepositoryBranchesFor } from '@oppenheimer/frontend-consumer/react';
 import { BranchSelect, toBranchOptions } from '@oppenheimer/frontend-web';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { parseRepositoryKey } from '../../../lib/session-options';
 import { useNewSessionDraft } from './hooks/use-new-session-form';
 
 /**

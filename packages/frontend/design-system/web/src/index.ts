@@ -163,6 +163,8 @@ export {
   ChatImageViewer,
   ChatImageViewerImage,
 } from './components/chat-image';
+export type { ChatNavigatorItem } from './components/chat-navigator';
+export { ChatNavigator, ChatNavigatorPreview } from './components/chat-navigator';
 export type { ChatErrorLabels } from './components/chat-status';
 export {
   ChatErrorAction,

@@ -5,9 +5,8 @@ import {
   FieldSelectRow,
 } from '@oppenheimer/design-system-web';
 import { Boxes, GitBranch } from '@oppenheimer/design-system-web/icons';
-import { repositoryKey, shortName } from '@oppenheimer/frontend-consumer';
+import { type AutomationDraft, repositoryKey, shortName } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
-import type { AutomationDraft } from '../lib/automation-draft';
 import { type ProjectRead, useProjectChoice } from './hooks/use-project-choice';
 import type { WherePatch } from './lib/where-patch';
 import { ProjectPlaceholder } from './project-placeholder';

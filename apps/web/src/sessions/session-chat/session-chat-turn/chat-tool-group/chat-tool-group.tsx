@@ -1,15 +1,13 @@
 import { ToolCallGroup, ToolCallLive } from '@oppenheimer/design-system-web';
-import type { ChatToolCall } from '@oppenheimer/frontend-consumer';
+import {
+  type ChatToolCall,
+  commandPurposeOf,
+  exploredPartsOf,
+} from '@oppenheimer/frontend-consumer';
 import { useExploredLine } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../../../components/elapsed-clock';
-import {
-  commandPurposeOf,
-  formatChatElapsed,
-  groupKindOf,
-  summaryOf,
-} from '../../../lib/chat-blocks';
-import { exploredPartsOf } from '../../../lib/explored';
+import { formatChatElapsed, groupKindOf, summaryOf } from '../../../lib/chat-view';
 import { ChatCommandTail } from './chat-command-tail';
 import { ChatExploredTitle } from './chat-explored-title';
 import { ChatToolRow } from './chat-tool-row';

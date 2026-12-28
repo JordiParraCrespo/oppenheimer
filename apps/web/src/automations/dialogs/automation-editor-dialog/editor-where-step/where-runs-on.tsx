@@ -1,5 +1,10 @@
 import { FieldSelect, FieldSelectGroup, FieldSelectRow } from '@oppenheimer/design-system-web';
 import { Bot, Cloud, Cpu, Layers } from '@oppenheimer/design-system-web/icons';
+import {
+  AUTOMATION_AGENTS,
+  type AutomationDraft,
+  placePatch,
+} from '@oppenheimer/frontend-consumer';
 import { CODING_AGENTS, type CodingAgentId } from '@oppenheimer/shared/agents';
 import {
   AUTOMATION_PLACE_RULES,
@@ -7,12 +12,7 @@ import {
   type AutomationPlace,
 } from '@oppenheimer/shared/automations';
 import { useTranslation } from 'react-i18next';
-import {
-  AUTOMATION_AGENTS,
-  type AutomationDraft,
-  placeOptions,
-  placePatch,
-} from '../lib/automation-draft';
+import { placeOptions } from '../lib/automation-draft';
 import { useRunsOn } from './hooks/use-runs-on';
 import { hostRowsOf } from './lib/host-rows';
 import type { WherePatch } from './lib/where-patch';

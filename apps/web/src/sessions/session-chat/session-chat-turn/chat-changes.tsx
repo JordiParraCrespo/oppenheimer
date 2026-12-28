@@ -1,8 +1,8 @@
 import { Button, ChangedFileRow, ChangedFilesCard } from '@oppenheimer/design-system-web';
+import { type ChangedFile } from '@oppenheimer/frontend-consumer';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChatFileViewer } from '../../dialogs/chat-file-viewer';
-import type { ChangedFile } from '../../lib/chat-blocks';
 import { shortPaths } from '../../lib/short-paths';
 
 /** The rows a long list shows before "Show N more". */

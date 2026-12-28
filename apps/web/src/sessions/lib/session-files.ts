@@ -1,4 +1,8 @@
-import { SESSION_CREATE_MAX_FILES, sessionFileOffered } from '@oppenheimer/shared/protocol';
+import {
+  SESSION_CREATE_MAX_FILES,
+  SESSION_FILE_TYPES,
+  sessionFileOffered,
+} from '@oppenheimer/shared/protocol';
 import type { TFunction } from 'i18next';
 
 /** How many files one chat message carries: as many as a first task does. */
@@ -28,6 +32,18 @@ export function filesIn(transfer: DataTransfer | null): File[] {
     .map((item) => item.getAsFile())
     .filter((file): file is File => file !== null);
   return fromItems.length > 0 ? fromItems : Array.from(transfer.files ?? []);
+}
+
+/**
+ * Whether the chat draws this file as a picture: one of the image types a
+ * session takes, by its label, or by its name when the browser gave it none.
+ */
+export function isPictureFile(file: Pick<File, 'name' | 'type'>): boolean {
+  const name = file.name.toLowerCase();
+  return SESSION_FILE_TYPES.some(
+    (type) =>
+      type.image && (file.type ? file.type === type.mediaType : name.endsWith(type.extension)),
+  );
 }
 
 /** Why the last file offered to a composer was not taken. */

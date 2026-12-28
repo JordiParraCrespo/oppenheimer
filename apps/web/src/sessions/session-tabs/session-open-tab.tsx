@@ -1,9 +1,9 @@
 import { AgentMark, ChatTab } from '@oppenheimer/design-system-web';
-import { type SessionEntity, stateWordFor } from '@oppenheimer/frontend-consumer';
+import { agentNoteFor, type SessionEntity, stateWordFor } from '@oppenheimer/frontend-consumer';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useSessionUnread } from '../hooks/use-session-unread';
-import { agentNoteFor, rowAttentionFor } from '../lib/session-run-state';
+import { rowAttentionFor } from '../lib/session-run-state';
 
 /**
  * A session open as a tab over Sessions: its agent's mark, its name and its

@@ -1,10 +1,14 @@
-import { BotMessageEntity, type BotToolStep, BotTurnEntity } from '@oppenheimer/frontend-consumer';
+import {
+  BotMessageEntity,
+  type BotToolStep,
+  BotTurnEntity,
+  type ChatTurnBlock,
+} from '@oppenheimer/frontend-consumer';
 import type { BotTurnStatus } from '@oppenheimer/shared/schemas/bot';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BotTurn } from '../bot-transcript/bot-turn';
 import { ToolCallsShownContext } from '../hooks/use-tool-calls-shown';
-import type { ChatTurnBlock } from '../lib/chat-turns';
 
 /**
  * A turn's trail while the chat hides its tool calls. What breaks this: a
