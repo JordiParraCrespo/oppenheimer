@@ -293,7 +293,11 @@ const PACKAGES = [
       'no-circular': ['features/hosts/lib/host.ts'],
       'one-product-per-app': ['@oppenheimer/frontend-admin/react'],
       'providers-mount-dialogs': ['features/hosts/screens/hosts.ts'],
-      'routes-compose': ['features/hosts/components/host-row.ts'],
+      'routes-compose': [
+        'features/hosts/components/host-row.ts',
+        'features/hosts/forms/host-form.ts',
+        'features/hosts/hooks/use-hosts.ts',
+      ],
     },
   },
 ];
