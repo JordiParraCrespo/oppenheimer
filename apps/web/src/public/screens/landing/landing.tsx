@@ -1,5 +1,4 @@
-import { SiteFooter } from '../../site-footer/site-footer';
-import { SiteHeader } from '../../site-header/site-header';
+import { PublicSiteLayout } from '../../public-site-layout/public-site-layout';
 import { LandingAgents } from './landing-agents';
 import { LandingAnywhere } from './landing-anywhere';
 import { LandingClosing } from './landing-closing';
@@ -12,20 +11,14 @@ import { LandingWorkflow } from './landing-workflow';
 /** What Oppenheimer is, for someone who has no account yet. */
 export function LandingScreen() {
   return (
-    <div className="min-h-svh bg-canvas text-fg">
-      <SiteHeader>
-        <LandingNavigation />
-      </SiteHeader>
-      <main>
-        <LandingHero />
-        <LandingAgents />
-        <LandingWorkflow />
-        <LandingAnywhere />
-        <LandingPrivacy />
-        <LandingQuestions />
-        <LandingClosing />
-      </main>
-      <SiteFooter />
-    </div>
+    <PublicSiteLayout navigation={<LandingNavigation />}>
+      <LandingHero />
+      <LandingAgents />
+      <LandingWorkflow />
+      <LandingAnywhere />
+      <LandingPrivacy />
+      <LandingQuestions />
+      <LandingClosing />
+    </PublicSiteLayout>
   );
 }
