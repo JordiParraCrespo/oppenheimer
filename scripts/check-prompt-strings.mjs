@@ -27,6 +27,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { modulesIn } from '../packages/tsconfig/depcruise/api-modules.cjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const API_SRC = join(root, 'apps/api/src');
@@ -503,23 +504,18 @@ export function check(files, ledger = LEDGER) {
   return { outstanding, stale: ledger.filter((entry) => !used.has(entry)) };
 }
 
-/** The API modules that keep their words for a model in prompt files. */
-function modulesWithPrompts() {
-  return readdirSync(API_SRC, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter((name) => existsSync(join(API_SRC, name, 'domain/prompts')))
-    .sort();
-}
+/** The modules of `src` that keep their words for a model in prompt files. */
+export const modulesWithPrompts = (src) =>
+  modulesIn(src).filter((name) => existsSync(join(src, name, 'domain/prompts')));
 
 function main() {
-  const modules = modulesWithPrompts();
-  const files = modules.flatMap((name) =>
-    filesOf(join(API_SRC, name)).map((path) => ({
-      file: relative(API_SRC, path),
-      text: readFileSync(path, 'utf8'),
-    })),
-  );
+  const modules = modulesWithPrompts(API_SRC);
+  // What is in a module inside another is among the files of both, and is read once.
+  const paths = new Set(modules.flatMap((name) => filesOf(join(API_SRC, name))));
+  const files = [...paths].map((path) => ({
+    file: relative(API_SRC, path),
+    text: readFileSync(path, 'utf8'),
+  }));
   if (process.argv.includes('--excused')) {
     for (const { file, text } of files) {
       for (const { line, place, text: words } of excusedIn(text, file)) {

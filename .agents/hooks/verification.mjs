@@ -105,7 +105,7 @@ export const CHECKS = {
       /^packages\/backend\/llm\/src\//,
       // The guide a bot reads to answer how the product works.
       /^packages\/shared\/src\/guide\//,
-      /^apps\/api\/src\/[^/]+\/domain\/prompts\//,
+      /^apps\/api\/src\/.+\/domain\/prompts\//,
       /^apps\/api\/src\/sessions\/domain\/naming\/session-name\.policy\.ts$/,
       /^apps\/api\/src\/sessions\/application\/naming\/session-naming\.resolver\.ts$/,
       /^apps\/api\/src\/voice\/(application\/polish\/voice-polish|infrastructure\/polish-llm)/,

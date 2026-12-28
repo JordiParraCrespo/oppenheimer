@@ -6,8 +6,17 @@
  * switches it off.
  */
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { check, excusedIn, LEDGER, sentencesIn } from './check-prompt-strings.mjs';
+import {
+  check,
+  excusedIn,
+  LEDGER,
+  modulesWithPrompts,
+  sentencesIn,
+} from './check-prompt-strings.mjs';
 
 const starts = (text) => sentencesIn(text).map((sentence) => sentence.text.slice(0, 24));
 
@@ -200,6 +209,17 @@ test('an entry without a start excuses the whole file', () => {
 test('an entry that matches nothing is reported, so the ledger cannot outlive its reason', () => {
   const ledger = [{ file: policy.file, starts: 'A sentence that was moved', why: 'gone' }];
   assert.deepEqual(check([policy], ledger).stale, ledger);
+});
+
+// A module that moved inside another took its words with it, and they went unread here.
+test('a module inside another that has prompts is read as well', () => {
+  const src = mkdtempSync(join(tmpdir(), 'prompt-strings-'));
+  for (const dir of ['bots/modules/places/domain/prompts', 'bots/domain', 'hosts/domain/prompts']) {
+    mkdirSync(join(src, dir), { recursive: true });
+  }
+  const modules = modulesWithPrompts(src);
+  rmSync(src, { recursive: true });
+  assert.deepEqual(modules, ['bots/modules/places', 'hosts']);
 });
 
 test('every entry of the ledger says why', () => {
