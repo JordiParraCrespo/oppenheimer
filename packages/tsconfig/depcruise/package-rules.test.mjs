@@ -280,6 +280,8 @@ const PACKAGES = [
       ],
       'forms-and-components-stay-pure': [
         ...PORT_AND_ROUTER,
+        // The form's breach; the others are the component's.
+        'features/hosts/screens/add-host.ts',
         'features/hosts/screens/hosts.ts',
         'features/hosts/sections/host-list.ts',
       ],
@@ -328,6 +330,18 @@ for (const subject of PACKAGES) {
     });
   });
 }
+
+// The cases above expect no silent rule, so an answer of `[]` to everything would pass them.
+describe('silentRules', () => {
+  it('names the path of a rule that no breach of that rule reaches', () => {
+    const rule = { name: 'lib-stays-pure', to: { path: ['/react-query/', '/react-router/'] } };
+    const violations = [
+      { rule: 'lib-stays-pure', to: 'node_modules/@tanstack/react-query/index.js' },
+      { rule: 'routes-compose', to: 'node_modules/@tanstack/react-router/index.js' },
+    ];
+    assert.deepEqual(silentRules([rule], violations), ['lib-stays-pure /react-router/']);
+  });
+});
 
 // The fixtures reach the built kernel; its sources and one that is not built go by other names.
 describe('kernel-without-react', () => {
