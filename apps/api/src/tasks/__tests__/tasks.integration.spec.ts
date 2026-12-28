@@ -713,7 +713,7 @@ describe('tasks: the board (integration)', () => {
 
     // A task in another project cannot name this milestone: the composite key refuses it.
     task.actingAs(userActor(userId)).file(otherProjectId, milestone.id);
-    expect(await tasks.saveFields(task)).toBe('version-conflict');
+    expect(await tasks.saveFields(task)).toBe('milestone-changed');
 
     milestone.actingAs(userActor(userId)).edit({ projectId: otherProjectId });
     await milestones.save(milestone);
@@ -1190,6 +1190,20 @@ describe('tasks: the board (integration)', () => {
         editMilestone(milestone.id, { projectId: otherProjectId }),
       );
       await editTask(id, { milestoneId: milestone.id }, tasks, moving);
+      expect(await reload(id)).toMatchObject({
+        milestoneId: milestone.id,
+        projectId: otherProjectId,
+      });
+    });
+
+    // Naming the version read guards the task, which nobody else wrote here.
+    it('files a task at the version the person named when only its milestone moved', async () => {
+      const { id } = await add('a');
+      const milestone = await addMilestone();
+      const moving = overtaken(milestones, () =>
+        editMilestone(milestone.id, { projectId: otherProjectId }),
+      );
+      await editTask(id, { milestoneId: milestone.id, expectedVersion: 1 }, tasks, moving);
       expect(await reload(id)).toMatchObject({
         milestoneId: milestone.id,
         projectId: otherProjectId,

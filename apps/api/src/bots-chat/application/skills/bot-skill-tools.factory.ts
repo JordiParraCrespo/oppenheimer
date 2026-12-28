@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
-import { retryOnVersionConflict, VersionConflictException } from '@oppenheimer/backend-ddd';
+import { retryOnVersionConflict } from '@oppenheimer/backend-ddd';
 import {
   BOT_SKILL_BODY_MAX,
   BOT_SKILL_DESCRIPTION_MAX,
@@ -15,7 +14,6 @@ import { CreateBotSkillCommand } from '../../../bots/commands/create-bot-skill/c
 import { DeleteBotSkillCommand } from '../../../bots/commands/delete-bot-skill/delete-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
-import { BotErrors } from '../../../bots/domain/bots.errors';
 import type { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { FindBotSkillQuery } from '../../../bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../../bots/queries/find-bot-skills/find-bot-skills.query';
@@ -237,37 +235,21 @@ export class BotSkillToolsFactory implements BotToolArea {
             }
             const patch = patchSkillBody(skill.body, input.old_text, input.new_text);
             if (!patch.ok) throw new BotToolRefusal(skillPatchRefusal(skill.name, patch.reason));
-            await this.unlessChanged(skill, () =>
-              this.commandBus.execute(
-                new UpdateBotSkillCommand({
-                  scope: context.owner,
-                  botId: context.botId,
-                  skillId: skill.id,
-                  change: { body: patch.body },
-                  author: 'bot',
-                  expected: { body: skill.body, source: skill.source },
-                }),
-              ),
+            await this.commandBus.execute(
+              new UpdateBotSkillCommand({
+                scope: context.owner,
+                botId: context.botId,
+                skillId: skill.id,
+                change: { body: patch.body },
+                author: 'bot',
+                expected: { body: skill.body, source: skill.source },
+              }),
             );
             return promptText('skills/tools.patch-skill-fixed-skill-say', { name: skill.name });
           },
           { attempts: PATCH_ATTEMPTS },
         ),
     });
-  }
-
-  /** A write held to the text it was made from: refused as not found once that text changed. */
-  private async unlessChanged(skill: { name: string }, write: () => Promise<unknown>) {
-    try {
-      await write();
-    } catch (error) {
-      if (error instanceof AppError && error.code === BotErrors.SKILL_NOT_FOUND.code) {
-        throw new VersionConflictException(
-          `Skill "${skill.name}" changed while it was being fixed`,
-        );
-      }
-      throw error;
-    }
   }
 
   private deleteSkill(): BotToolDefinition {

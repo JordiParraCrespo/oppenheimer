@@ -26,6 +26,7 @@ import type {
   TaskMoveOutcome,
   TaskPlacement,
   TaskRepositoryPort,
+  TaskSaveOutcome,
   TaskWriteOutcome,
 } from './task.repository.port';
 import { narrowToTaskList } from './task-list.repository';
@@ -234,28 +235,33 @@ export class TaskRepository
     }
   }
 
-  async saveFields(task: TaskEntity): Promise<TaskWriteOutcome> {
-    return this.writing(task, (manager) =>
-      this.writeRow(
-        manager,
-        task,
-        {
-          title: task.title,
-          notes: task.notes,
-          dueDate: task.dueDate,
-          dueTime: task.dueTime,
-          focusDate: task.focusDate,
-          offTodo: task.offTodo,
-          priority: task.priority,
-          projectId: task.projectId,
-          milestoneId: task.milestoneId,
-          blockedReason: task.blockedReason,
-          blockedAt: task.blockedAt,
-          ...triaged(task),
-        },
-        { version: task.expectedVersion ?? task.version, ...task.filingRead },
-      ),
-    );
+  async saveFields(task: TaskEntity): Promise<TaskSaveOutcome> {
+    try {
+      return await this.writing(task, (manager) =>
+        this.writeRow(
+          manager,
+          task,
+          {
+            title: task.title,
+            notes: task.notes,
+            dueDate: task.dueDate,
+            dueTime: task.dueTime,
+            focusDate: task.focusDate,
+            offTodo: task.offTodo,
+            priority: task.priority,
+            projectId: task.projectId,
+            milestoneId: task.milestoneId,
+            blockedReason: task.blockedReason,
+            blockedAt: task.blockedAt,
+            ...triaged(task),
+          },
+          { version: task.expectedVersion ?? task.version, ...task.filingRead },
+        ),
+      );
+    } catch (error) {
+      if (foreignKeyViolationOf(error) === MILESTONE_CONSTRAINT) return 'milestone-changed';
+      throw error;
+    }
   }
 
   async saveTriage(task: TaskEntity): Promise<void> {
@@ -358,7 +364,6 @@ export class TaskRepository
       return 'saved';
     } catch (error) {
       if (error instanceof VersionConflict) return 'version-conflict';
-      if (foreignKeyViolationOf(error) === MILESTONE_CONSTRAINT) return 'version-conflict';
       throw error;
     } finally {
       task.clearEvents();

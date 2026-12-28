@@ -98,7 +98,7 @@ export class BotSkillRepository
   async save(
     skill: BotSkillEntity,
     expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
-  ): Promise<'saved' | 'taken' | 'missing'> {
+  ): Promise<'saved' | 'taken' | 'missing' | 'changed'> {
     try {
       // Only what this edit changed: a concurrent edit's columns are left as it wrote them.
       const changes = Object.fromEntries(
@@ -147,7 +147,8 @@ export class BotSkillRepository
         }
       }
       const result = await query.execute();
-      return result.affected === 1 ? 'saved' : 'missing';
+      if (result.affected === 1) return 'saved';
+      return expected ? 'changed' : 'missing';
     } catch (error) {
       if (uniqueViolationOf(error) === NAME_CONSTRAINT) return 'taken';
       throw error;

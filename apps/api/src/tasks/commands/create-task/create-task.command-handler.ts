@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { editOverRivals } from '../../application/edit-over-rivals.policy';
+import { followMilestone } from '../../application/follow-milestone.policy';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
 import type { TaskRepositoryPort } from '../../database/task.repository.port';
 import { TaskEntity } from '../../domain/task.entity';
@@ -23,14 +23,8 @@ export class CreateTaskCommandHandler implements ICommandHandler<CreateTaskComma
   ) {}
 
   async execute(command: CreateTaskCommand): Promise<AggregateID> {
-    let taskId: AggregateID = '';
-    await editOverRivals(`Milestone ${command.input.milestoneId}`, undefined, async () => {
-      const outcome = await this.create(command);
-      if (outcome === 'milestone-changed') return 'version-conflict';
-      taskId = outcome.id;
-      return 'saved';
-    });
-    return taskId;
+    const { id } = await followMilestone(() => this.create(command));
+    return id;
   }
 
   private async create({
