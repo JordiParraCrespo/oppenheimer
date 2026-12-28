@@ -9,6 +9,9 @@ const KEY_GAP_MS = 150;
 /** The largest frame sent; the relay closes a socket over 64 KB. */
 const FRAME_BYTES = 32 * 1024;
 
+/** A longer paste is not typed: the host closes a terminal whose keys queue up. */
+const PASTE_BYTES = 1024 * 1024;
+
 export interface Typed {
   bytes: Bytes;
   at: number;
@@ -62,8 +65,9 @@ export class TypedKeys {
     return this.uncounted;
   }
 
-  /** `data` as the frames it is typed in. */
+  /** `data` as the frames it is typed in; none for a paste too long to type. */
   typed(data: string, bytes: Bytes): Typed[] {
+    if (bytes.byteLength > PASTE_BYTES) return [];
     const at = this.now();
     const report = withoutTerminalReports(data) === '';
     const frames: Typed[] = [];

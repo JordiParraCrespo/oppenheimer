@@ -223,6 +223,14 @@ describe('typing over a lost connection', () => {
     expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('');
   });
 
+  it('types none of a paste the host could not take', async () => {
+    const stream = terminal();
+    const socket = await attach({ bytes: 0 });
+    stream.send('a'.repeat(1024 * 1024 + 1));
+    stream.send('b');
+    expect(socket.typed()).toBe('b');
+  });
+
   it('does not make a key younger by sending it again', async () => {
     const stream = terminal();
     let socket = await attach({ bytes: 0 });

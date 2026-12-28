@@ -208,11 +208,13 @@ describe('the direct path', () => {
     h.stream.send('a');
     const channel = await h.prove();
     h.stream.send('b');
+    channel.readyState = 'closing';
     h.stream.send('c');
     channel.close();
     await h.settle();
     expect(h.sockets).toHaveLength(2);
     expect(first.closedWith?.code).toBe(1000);
+    expect(channel.typed()).toBe('b');
     h.stream.send('d');
     // The host typed `a` and `b`; `c` went down with the channel.
     const second = await h.attach(true, { bytes: 2, resumed: true });

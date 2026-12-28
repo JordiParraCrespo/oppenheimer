@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"errors"
 	"io"
 	"sync"
 	"time"
@@ -8,10 +9,19 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 )
 
-// typedKept is how long the count of a stream nobody is attached with is
-// kept. A browser holds what it typed for far less, so a count older than
-// this has nobody left to ask for it.
-const typedKept = 10 * time.Minute
+const (
+	// typedKept is how long the count of a stream nobody is attached with is
+	// kept. A browser holds what it typed for far less, so a count older than
+	// this has nobody left to ask for it.
+	typedKept = 10 * time.Minute
+	// typedDrain is how long a PTY is left alone after its last write before it
+	// is closed. A write returns once the kernel has the keys, and closing the
+	// PTY throws away the ones tmux has not read, which takes it milliseconds.
+	typedDrain = 100 * time.Millisecond
+	// typedSettle bounds the wait for a write under way. One that takes longer
+	// is stuck, and closing the PTY does not end it.
+	typedSettle = time.Second
+)
 
 // typedStreams is how much of each browser's typing reached its pane, by the
 // name the browser gives it (`inputStream`). A connection that drops takes
@@ -35,20 +45,34 @@ type typedKey struct {
 	stream  string
 }
 
-// typedStream is one browser terminal's typing, over every attachment it has
-// had. One attachment at a time types under it.
+// typedStream is the attachment one browser terminal types through now, and
+// when its attach arrived. One at a time does.
 type typedStream struct {
-	// owner and arrival are the table's, under its lock: the attachment typing
-	// now and when its attach arrived.
 	owner   *attachment
 	arrival uint64
+}
 
-	// mu is held while a frame is written, so a count read after the previous
-	// attachment's PTY is closed has everything that PTY took.
-	mu    sync.Mutex
-	bytes int64
-	// at is when it was last claimed or typed under.
-	at time.Time
+// typing is one attachment's keystrokes, counted. Nothing waits for its lock
+// longer than an addition: a write can be stuck for good.
+type typing struct {
+	mu sync.Mutex
+	// before is what the stream's earlier attachments typed; ready is closed
+	// once it is known.
+	before int64
+	ready  chan struct{}
+	bytes  int64
+	// writing and at are the write under way and when the last one ended.
+	writing bool
+	at      time.Time
+	// sealed takes no more keys. lost says that some of the keys may not have
+	// reached the pane, so the count says nothing.
+	sealed, lost bool
+	// ended is closed once its PTY is.
+	ended chan struct{}
+}
+
+func newTyping() *typing {
+	return &typing{ready: make(chan struct{}), ended: make(chan struct{}), at: time.Now().Add(-typedDrain)}
 }
 
 // arrive numbers an attach in the order the link delivered it. Opening a PTY
@@ -61,64 +85,121 @@ func (t *typedStreams) arrive() uint64 {
 	return t.arrivals
 }
 
-// claim makes att the one attachment typing under key. It answers the stream,
-// the attachment that was, if any, for the caller to close before it reads
-// the count, and whether the stream was known; or nil when a later attach has
-// it already.
-func (t *typedStreams) claim(key typedKey, att *attachment, arrival uint64) (stream *typedStream, previous *attachment, known bool) {
+// claim makes att the one attachment typing under key. It answers the one that
+// was, if any, for the caller to end; or false when a later attach has it.
+func (t *typedStreams) claim(key typedKey, att *attachment, arrival uint64) (previous *attachment, ok bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.forget(time.Now())
-	stream, known = t.streams[key]
-	if !known {
+	stream := t.streams[key]
+	if stream == nil {
 		stream = &typedStream{}
 		if t.streams == nil {
 			t.streams = map[typedKey]*typedStream{}
 		}
 		t.streams[key] = stream
 	} else if stream.arrival > arrival {
-		return nil, nil, true
+		return nil, false
 	}
 	previous = stream.owner
 	stream.owner, stream.arrival = att, arrival
-	return stream, previous, known
+	return previous, true
 }
 
 // forget drops the counts nobody can ask for any more. Called with mu held.
 func (t *typedStreams) forget(now time.Time) {
 	for key, stream := range t.streams {
-		if stream.owner.ended() && now.Sub(stream.touched()) > typedKept {
+		if stream.owner.typed.idle(now) > typedKept {
 			delete(t.streams, key)
 		}
 	}
 }
 
-func (s *typedStream) touched() time.Time {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.at
+// idle is how long ago the typing ended, and zero while it has not.
+func (t *typing) idle(now time.Time) time.Duration {
+	select {
+	case <-t.ended:
+	default:
+		return 0
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return now.Sub(t.at)
 }
 
-// count is how much was typed so far.
-func (s *typedStream) count() int64 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.at = time.Now()
-	return s.bytes
-}
+var errSealed = errors.New("this terminal takes no more keys")
 
-// write types a frame into pty and counts what it took. A nil stream, a
+// write types a frame into pty and counts what it took. A nil typing, of a
 // browser that asked for no count, only types.
-func (s *typedStream) write(pty io.Writer, frame []byte) (int, error) {
-	if s == nil {
+func (t *typing) write(pty io.Writer, frame []byte) (int, error) {
+	if t == nil {
 		return pty.Write(frame)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	t.mu.Lock()
+	if t.sealed {
+		t.mu.Unlock()
+		return 0, errSealed
+	}
+	t.writing = true
+	t.mu.Unlock()
+
 	n, err := pty.Write(frame)
-	s.bytes += int64(max(n, 0))
-	s.at = time.Now()
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.writing, t.at = false, time.Now()
+	t.bytes += int64(max(n, 0))
+	if err != nil {
+		t.lost = true
+	}
 	return n, err
+}
+
+// settling is how long until what was typed is in the pane, at the soonest.
+func (t *typing) settling() time.Duration {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.writing {
+		return typedDrain
+	}
+	return typedDrain - time.Since(t.at)
+}
+
+// settle takes no more keys and waits until those it took are in the pane.
+func (t *typing) settle() {
+	t.mu.Lock()
+	t.sealed = true
+	t.mu.Unlock()
+	deadline := time.Now().Add(typedSettle)
+	for wait := t.settling(); wait > 0; wait = t.settling() {
+		if time.Now().After(deadline) {
+			t.mu.Lock()
+			t.lost = true
+			t.mu.Unlock()
+			return
+		}
+		time.Sleep(min(wait, 10*time.Millisecond))
+	}
+}
+
+// count waits for the typing to end and answers all the stream typed so far,
+// and whether that is known.
+func (t *typing) count() (bytes int64, known bool) {
+	limit := time.NewTimer(2 * typedSettle)
+	defer limit.Stop()
+	for _, step := range []chan struct{}{t.ready, t.ended} {
+		select {
+		case <-step:
+		case <-limit.C:
+			return 0, false
+		}
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.lost {
+		return 0, false
+	}
+	return t.before + t.bytes, true
 }
 
 // countInput puts att's typing under the browser's stream and tells the
@@ -128,19 +209,23 @@ func (s *typedStream) write(pty io.Writer, frame []byte) (int, error) {
 // again. It answers false, with att closed, when a later attach of the same
 // stream is already here.
 func (h *Handler) countInput(att *attachment, name string, arrival uint64) bool {
-	stream, previous, known := h.typed.claim(typedKey{session: att.sessionID, window: att.window, stream: name}, att, arrival)
-	if stream == nil {
+	defer close(att.typed.ready)
+	previous, ok := h.typed.claim(typedKey{session: att.sessionID, window: att.window, stream: name}, att, arrival)
+	if !ok {
 		if h.release(att) {
 			h.closeAttachment(att, "the browser attached again")
 		}
 		return false
 	}
-	if previous != nil && previous != att && h.release(previous) {
-		h.closeAttachment(previous, "the browser attached again")
+	known := false
+	if previous != nil {
+		if h.release(previous) {
+			h.closeAttachment(previous, "the browser attached again")
+		}
+		att.typed.before, known = previous.typed.count()
 	}
-	att.typed = stream
 	_ = h.port.Send(link.AttachmentInputReceived{
-		Type: link.TypeAttachmentInputReceived, AttachmentID: att.id, Bytes: stream.count(), Resumed: known,
+		Type: link.TypeAttachmentInputReceived, AttachmentID: att.id, Bytes: att.typed.before, Resumed: known,
 	})
 	return true
 }

@@ -181,9 +181,7 @@ type attachment struct {
 	window    int
 	pty       app.Attachment
 	cancel    context.CancelFunc
-	// done is closed once it ended.
-	done <-chan struct{}
-	flow *link.FlowWindow
+	flow      *link.FlowWindow
 	// epoch is the link that allocated the id, for the log.
 	epoch uint64
 	// input is the keystrokes waiting for the PTY. inputPump writes them, so
@@ -205,7 +203,9 @@ type attachment struct {
 	history chan int
 	// typed counts what this attachment types, for a browser that asked
 	// (`inputStream`); nil for one that did not.
-	typed *typedStream
+	typed *typing
+	// closing ends the PTY once.
+	closing sync.Once
 }
 
 var _ link.FrameSink = (*attachment)(nil)
@@ -229,21 +229,24 @@ func (att *attachment) Frame(bytes []byte) {
 
 // stop ends an attachment's PTY, its reads and its direct path. The caller
 // has already taken it out of the table (or is replacing the table).
+//
+// It never waits: a counted attachment whose last keys may still be on their
+// way into the pane has its PTY closed a moment later.
 func (att *attachment) stop() {
 	att.flow.Close()
 	att.cancel()
-	_ = att.pty.Close()
 	att.path.Close()
-}
-
-// ended reports whether nothing types into its pane any more.
-func (att *attachment) ended() bool {
-	select {
-	case <-att.done:
-		return true
-	default:
-		return false
+	if att.typed == nil {
+		_ = att.pty.Close()
+		return
 	}
+	att.closing.Do(func() {
+		crash.Go("closing a terminal", func() {
+			defer close(att.typed.ended)
+			att.typed.settle()
+			_ = att.pty.Close()
+		})
+	})
 }
 
 // Attachment ids are printed in logs as hex, for a person matching them to

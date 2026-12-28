@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
@@ -65,13 +66,33 @@ func TestALaterAttachEndsTheTypingOfTheOneBefore(t *testing.T) {
 func TestAnOlderAttachThatOpensLateGivesWay(t *testing.T) {
 	var streams typedStreams
 	key := typedKey{session: sessionUnderTest, stream: streamUnderTest}
-	open := make(chan struct{})
 	older, newer := streams.arrive(), streams.arrive()
-	current := &attachment{done: open}
-	if stream, _, _ := streams.claim(key, current, newer); stream == nil {
+	if _, ok := streams.claim(key, &attachment{typed: newTyping()}, newer); !ok {
 		t.Fatal("the newer attach was refused")
 	}
-	if stream, _, _ := streams.claim(key, &attachment{done: open}, older); stream != nil {
+	if _, ok := streams.claim(key, &attachment{typed: newTyping()}, older); ok {
 		t.Fatal("the older attach took the stream back")
 	}
+}
+
+// A paste cut off half way left a write stuck on its PTY for good, and every
+// attach on the host then waited for it, the link's read loop with them.
+func TestAStuckPasteHoldsNoOtherTerminalBack(t *testing.T) {
+	pty := fake.NewPTY(false)
+	pty.Stuck = make(chan struct{})
+	t.Cleanup(func() { close(pty.Stuck) })
+	hs := newHarness(t, pty, nil, nil)
+	hs.attachCounting(t, 7, streamUnderTest)
+	hs.frame(7, []byte("a long paste"))
+	for hs.h.attachmentByID(7).typed.settling() != typedDrain {
+		time.Sleep(time.Millisecond)
+	}
+	hs.send(t, link.TypeSessionDetach, map[string]any{"sessionId": sessionUnderTest, "attachmentId": 7})
+
+	hs.attachCounting(t, 8, "77777777-7777-4777-8777-777777777777")
+	// Nobody can say what the pane has of the paste, so it is not resumed.
+	if got := hs.attachCounting(t, 9, streamUnderTest); got.Resumed || got.Bytes != 0 {
+		t.Fatalf("the stuck stream again: %+v", got)
+	}
+	hs.attachCounting(t, 10, "88888888-8888-4888-8888-888888888888")
 }

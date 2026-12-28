@@ -28,13 +28,16 @@ func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch, arriv
 	}
 	readCtx, cancel := context.WithCancel(context.Background())
 	att := &attachment{
-		h: h, id: m.AttachmentID, sessionID: m.SessionID, window: m.Window, pty: pty, cancel: cancel, done: readCtx.Done(),
+		h: h, id: m.AttachmentID, sessionID: m.SessionID, window: m.Window, pty: pty, cancel: cancel,
 		flow: link.NewFlowWindow(), epoch: epoch, input: make(chan []byte, attachmentInput), readOnly: readOnly,
 		history: make(chan int, 1),
 	}
 	if m.ChatTail {
 		// The console can ask for older turns, so the chat goes tail first.
 		att.chatOlder = make(chan int64, 1)
+	}
+	if m.InputStream != "" && !readOnly {
+		att.typed = newTyping()
 	}
 	previous, held, ok := h.port.Streams().Add(m.AttachmentID, epoch, att)
 	if !ok {
@@ -49,7 +52,7 @@ func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch, arriv
 	if previous != nil {
 		previous.Stop()
 	}
-	if m.InputStream != "" && !readOnly && !h.countInput(att, m.InputStream, arrival) {
+	if att.typed != nil && !h.countInput(att, m.InputStream, arrival) {
 		return
 	}
 	h.run(readCtx, att, "sending a terminal's output", h.pump)
@@ -256,8 +259,8 @@ func (h *Handler) noteInteraction(sessionID string, frame []byte) {
 }
 
 // inputPump is the one goroutine writing an attachment's keystrokes to its
-// PTY. Closing the PTY — detach, the link going, a stalled queue — unblocks
-// a write stuck on it, and the attachment's context ends the loop.
+// PTY. The attachment's context ends the loop; a write stuck on a PTY whose
+// client stopped reading may outlive it, so nothing else waits for one.
 func (h *Handler) inputPump(ctx context.Context, att *attachment) {
 	for {
 		select {
