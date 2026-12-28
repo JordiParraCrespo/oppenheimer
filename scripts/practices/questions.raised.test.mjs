@@ -133,16 +133,21 @@ const ASKED_OF_ANY_CHANGE = {
     `${RUNNER}/sessions/adapters/tmux/tmux.go`,
     `${RUNNER}/cli/sessions.go`,
     `${RUNNER}/command/sessions_close.go`,
+    `${RUNNER}/daemon/link_routes.go`,
+    `${RUNNER}/doctor/problems.go`,
+    `${RUNNER}/layout/paths.go`,
+    `${RUNNER}/localapi/localapi.go`,
     `${RUNNER}/link/link.go`,
     `${RUNNER}/direct/direct.go`,
   ],
   'link-message-is-handled-in-its-context': [
     `${RUNNER}/cli/sessions.go`,
     `${RUNNER}/command/sessions_close.go`,
+    `${RUNNER}/daemon/link_routes.go`,
     'apps/runner/cmd/runner/main.go',
   ],
   'account-sees-only-its-own': forEachOf(
-    'cli command link pairing sessions telegram whatsapp host',
+    'cli command daemon doctor layout localapi link pairing sessions telegram whatsapp host',
     (folder) => `${RUNNER}/${folder}/accounts.go`,
   ),
   'older-runner-is-sent-only-what-it-knows': [
@@ -340,6 +345,7 @@ const RAISES = {
     ['scripts/practices/questions/api.json', ['      "apps/api/src/**/*.repository.ts"']],
     ['scripts/practices/count-then-insert.mjs', ['  /^(archive|cancel|create)(?![a-z])/;']],
     ['scripts/practices/support/paths.mjs', ["  !path.includes('/hosts/') &&"]],
+    [`${RUNNER}/arch/arch_test.go`, ['var allowedUnderNet = []string{"net/http", "os/exec"}']],
   ],
   'next-vendor-is-one-class': [
     [
@@ -474,6 +480,28 @@ const RAISES = {
     ],
     [`${RUNNER}/sessions/adapters/state/file.go`, ['\trecordVersion = 2']],
   ],
+  'go-beat-never-waits': forEachOf('link_hello load', (file) => [
+    `${RUNNER}/daemon/${file}.go`,
+    ['\traw, err := os.ReadFile(path)'],
+  ]),
+  'go-error-reaches-the-caller': [
+    [
+      `${RUNNER}/daemon/socket_sessions.go`,
+      forEachOf(
+        'http.StatusNotFound 404 status',
+        (status) => `\t\treturn httpx.WriteJSON(w, ${status}, body)`,
+      ),
+    ],
+  ],
+  'go-secret-and-download-are-guarded': [
+    [
+      `${RUNNER}/daemon/run.go`,
+      [
+        '\t\treturn httpx.Serve(ctx, logger, httpx.ServerOptions{Addr: address}, router)',
+        '\t\treturn server.ListenAndServe()',
+      ],
+    ],
+  ],
 };
 
 const isAskedOf = (question, path, line) => {
@@ -527,6 +555,13 @@ const RAISES_NOTHING = {
   'session-is-changed-in-its-turn': [
     `${RUNNER}/cli/sessions.go`,
     forEachOf('Get List Running RefreshAll Reload', (asks) => `\tfound := a.Sessions.${asks}(ctx)`),
+  ],
+  'go-error-reaches-the-caller': [
+    `${RUNNER}/daemon/socket_sessions.go`,
+    forEachOf(
+      'OK Created Accepted NoContent',
+      (status) => `\t\treturn httpx.WriteJSON(w, http.Status${status}, session)`,
+    ),
   ],
 };
 

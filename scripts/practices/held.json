@@ -2508,7 +2508,7 @@
         "apps/runner/internal/arch/modules_test.go",
         "packages/go/httpx/httpx_test.go#TestRouterWritesProblems"
       ],
-      "review": ["go-error-reaches-the-caller", "go-secret-and-download-are-guarded"],
+      "review": ["go-error-reaches-the-caller"],
       "in part": "an adapter that does not assert its port, and a service with no `New(opts)`"
     },
     "Request lifecycle": {
@@ -2530,7 +2530,8 @@
     "Accounts: what is the machine's and what is an account's": {
       "check": [
         "apps/runner/internal/daemon/link_accounts_test.go",
-        "apps/runner/internal/cli/agent_homes_test.go"
+        "apps/runner/internal/cli/agent_homes_test.go",
+        "apps/runner/internal/doctor/doctor_test.go#TestWhatHappenedOnceIsToldForAWeek"
       ],
       "in part": "what `ports`, `devices`, `desktop` or `direct` send on a link about another account’s session"
     },

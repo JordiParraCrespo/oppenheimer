@@ -196,6 +196,7 @@
       ".golangci.yml",
       "packages/frontend/design-system/{web,mobile}/oxlint.design.json",
       "{apps/web/vite.config.ts,apps/mobile/app.config.ts}",
+      "apps/runner/internal/arch/*_test.go",
       "scripts/practices/questions/*.json",
       "scripts/practices/**/!(*.test).mjs"
     ],

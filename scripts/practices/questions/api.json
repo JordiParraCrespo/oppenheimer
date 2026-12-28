@@ -517,7 +517,7 @@
     "adds": [
       "[tT]oken\\b|[sS]ecret|[pP]assword|0o?600|host\\.key",
       "[dD]ownload|[cC]hecksum|sha256|[sS]ignature",
-      "\\bnet\\.Listen|\\bHandle(Func)?\\(\""
+      "\\bnet\\.Listen|\\b(ListenAnd)?Serve\\(|\\bHandle(Func)?\\(\""
     ],
     "ask": "Is each secret in a 0600 file written through `core/atomicfile` or only in memory, compared with `subtle.ConstantTimeCompare`, and out of logs, errors and command lines? Is each download checked against a signature or a pinned digest before it is opened or run, and deleted when the check fails? Does the runner listen on its 0600 socket alone, and may any process of that user do what each new route there does?"
   },
@@ -527,7 +527,7 @@
     "paths": ["apps/runner/internal/**/!(*_test|*.gen).go"],
     "adds": [
       "errors\\.New|problem\\.New|fmt\\.Errorf|return nil, nil|\\b_ = \\w|, _ :?= ",
-      "\\bhttp\\.Error\\(|\\bWriteHeader\\("
+      "\\bhttp\\.Error\\(|\\bWriteHeader\\(|\\bWriteJSON\\(w, (?!http\\.Status(OK|Created|Accepted|NoContent)\\b)"
     ],
     "ask": "Does each new failure of the domain come out as a sentinel or a typed error that the use case turns into a problem from `domain/errors.go`? Is no error dropped with `_`, or answered as an empty value, without a comment that says why that is right? Does each handler return its error, and write no body for it?"
   }
