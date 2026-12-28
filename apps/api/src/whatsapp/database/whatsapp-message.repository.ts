@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  claimSend,
+  OutboxService,
+  type SendClaim,
+  type SendClaimStore,
+} from '@oppenheimer/backend-ddd';
 import { type EntityManager, Repository } from 'typeorm';
 import type {
   WhatsappChat,
@@ -17,6 +22,15 @@ import type {
   WhatsappMessageRepositoryPort,
   WhatsappMessagesOwed,
 } from './whatsapp-message.repository.port';
+import { WhatsappSendClaimOrmEntity } from './whatsapp-send-claim.orm-entity';
+
+/** What spends an account's daily share: the bots' own sends, not a reply to the owner. */
+const BOT_SENDS: SendClaimStore = {
+  claims: WhatsappSendClaimOrmEntity,
+  recordedSql: `SELECT count(*) FROM whatsapp_message
+    WHERE "organizationId" = $1 AND "accountId" = $2 AND "sentAt" >= $3
+      AND "sentByBotId" IS NOT NULL AND NOT "isReply"`,
+};
 
 @Injectable()
 export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort {
@@ -69,17 +83,20 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     });
   }
 
-  async recordBotSend(message: WhatsappMessageDraft): Promise<void> {
-    await this.repository
-      .createQueryBuilder()
-      .insert()
-      .into(WhatsappMessageOrmEntity)
-      .values(this.mapper.toPersistence(message))
-      .orUpdate(
-        ['sentByBotId', 'isReply', 'quotedId'],
-        ['organizationId', 'accountId', 'chatId', 'externalId'],
-      )
-      .execute();
+  async recordBotSend(message: WhatsappMessageDraft, claimId?: string): Promise<void> {
+    await this.repository.manager.transaction(async (manager) => {
+      await manager
+        .createQueryBuilder()
+        .insert()
+        .into(WhatsappMessageOrmEntity)
+        .values(this.mapper.toPersistence(message))
+        .orUpdate(
+          ['sentByBotId', 'isReply', 'quotedId'],
+          ['organizationId', 'accountId', 'chatId', 'externalId'],
+        )
+        .execute();
+      if (claimId) await manager.delete(WhatsappSendClaimOrmEntity, { id: claimId });
+    });
   }
 
   async findByExternalIds(
@@ -312,15 +329,12 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     );
   }
 
-  async countBotSendsSince(account: WhatsappAccountRef, since: Date): Promise<number> {
-    return this.repository
-      .createQueryBuilder('message')
-      .where('message.organizationId = :organizationId', account)
-      .andWhere('message.accountId = :accountId', account)
-      .andWhere('message.sentAt >= :since', { since })
-      .andWhere('message.sentByBotId IS NOT NULL')
-      .andWhere('NOT message.isReply')
-      .getCount();
+  async claimBotSend(account: WhatsappAccountRef, since: Date, cap: number): Promise<SendClaim> {
+    return claimSend(this.repository.manager, BOT_SENDS, account, since, cap);
+  }
+
+  async releaseBotSend(account: WhatsappAccountRef, claimId: string): Promise<void> {
+    await this.repository.manager.delete(WhatsappSendClaimOrmEntity, { ...account, id: claimId });
   }
 }
 

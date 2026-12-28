@@ -38,7 +38,8 @@ export function telegramMessageRepositoryFake(
     findInChat: vi.fn(answers.findInChat ?? fake.unexpected('findInChat')),
     search: vi.fn(answers.search ?? fake.unexpected('search')),
     findByExternalId: vi.fn(answers.findByExternalId ?? fake.unexpected('findByExternalId')),
-    countBotSendsSince: vi.fn(answers.countBotSendsSince ?? fake.unexpected('countBotSendsSince')),
+    claimBotSend: vi.fn(answers.claimBotSend ?? fake.unexpected('claimBotSend')),
+    releaseBotSend: vi.fn(answers.releaseBotSend ?? fake.unexpected('releaseBotSend')),
   });
 }
 

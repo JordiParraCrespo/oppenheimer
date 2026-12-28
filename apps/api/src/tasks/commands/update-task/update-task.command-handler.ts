@@ -3,9 +3,10 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { editOverRivals } from '../../application/edit-over-rivals.policy';
+import { followMilestone } from '../../application/follow-milestone.policy';
 import { TaskNotFoundError } from '../../application/task-errors.factory';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
-import type { TaskRepositoryPort, TaskWriteOutcome } from '../../database/task.repository.port';
+import type { TaskRepositoryPort, TaskSaveOutcome } from '../../database/task.repository.port';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
 import { UpdateTaskCommand } from './update-task.command';
 
@@ -24,7 +25,9 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
 
   async execute(command: UpdateTaskCommand): Promise<AggregateID> {
     const { taskId, changes } = command;
-    await editOverRivals(`Task ${taskId}`, changes.expectedVersion, () => this.edit(command));
+    await editOverRivals(`Task ${taskId}`, changes.expectedVersion, () =>
+      followMilestone(() => this.edit(command)),
+    );
     return taskId;
   }
 
@@ -34,7 +37,7 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
     origin,
     taskId,
     changes,
-  }: UpdateTaskCommand): Promise<TaskWriteOutcome> {
+  }: UpdateTaskCommand): Promise<TaskSaveOutcome> {
     const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskNotFoundError, {
       detail: `No task with id ${taskId}`,
     });

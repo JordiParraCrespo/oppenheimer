@@ -35,7 +35,8 @@ describe('mapAdminError', () => {
     expect(map('YOU_ARE_NOT_ALLOWED_TO_BAN_USERS', 403)).toBe(AdminErrors.NOT_ALLOWED);
     expect(map('YOU_CANNOT_BAN_YOURSELF', 400)).toBe(AdminErrors.SELF_TARGET_FORBIDDEN);
     expect(map('YOU_CANNOT_REMOVE_YOURSELF', 400)).toBe(AdminErrors.SELF_TARGET_FORBIDDEN);
-    expect(map('YOU_CANNOT_IMPERSONATE_ADMINS', 403)).toBe(AdminErrors.SELF_TARGET_FORBIDDEN);
+    // Another administrator is not oneself.
+    expect(map('YOU_CANNOT_IMPERSONATE_ADMINS', 403)).toBe(AdminErrors.NOT_ALLOWED);
   });
 
   it('collapses the YOU_ARE_NOT_ALLOWED_TO_* family onto NOT_ALLOWED', () => {

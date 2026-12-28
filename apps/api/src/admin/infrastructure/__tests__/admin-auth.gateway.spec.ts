@@ -32,6 +32,7 @@ vi.mock('../../../auth/infrastructure/better-auth.config', () => ({
 }));
 
 import type { DelegatedSessionPort } from '../../../auth/infrastructure/delegated-session.port';
+import { configStub } from '../../../config/__tests__/config-stub';
 import { AdminAuthGateway } from '../admin-auth.gateway';
 
 const headers: IncomingHttpHeaders = {
@@ -59,7 +60,10 @@ describe('AdminAuthGateway', () => {
       invalidate: vi.fn(),
       invalidateForUser: vi.fn().mockResolvedValue(undefined),
     };
-    gateway = new AdminAuthGateway(delegatedSessions);
+    gateway = new AdminAuthGateway(
+      delegatedSessions,
+      configStub({ admin: { sessionPageSize: 3 } }),
+    );
   });
 
   it('lists users forwarding query params and mapping the envelope', async () => {
@@ -101,7 +105,7 @@ describe('AdminAuthGateway', () => {
     expect(api.getUser).toHaveBeenCalledWith(expect.objectContaining({ query: { id: 'u1' } }));
   });
 
-  it('creates a user, casting the role at the boundary', async () => {
+  it('creates a user with the role asked for', async () => {
     api.createUser.mockResolvedValue({ user: userRecord });
     const result = await gateway.createUser(headers, {
       email: 'a@b.com',
@@ -235,12 +239,12 @@ describe('AdminAuthGateway', () => {
         createdAt: '2024-01-01T00:00:00.000Z',
       }));
     findMany.mockReset();
-    findMany.mockResolvedValueOnce(page(0, 500)).mockResolvedValueOnce(page(500, 3));
+    findMany.mockResolvedValueOnce(page(0, 3)).mockResolvedValueOnce(page(3, 1));
 
     const result = await gateway.listSessions(headers, 'u1');
 
-    expect(result).toHaveLength(503);
-    expect(findMany.mock.calls.map((call) => call[0].offset)).toEqual([0, 500]);
+    expect(result).toHaveLength(4);
+    expect(findMany.mock.calls.map((call) => call[0].offset)).toEqual([0, 3]);
   });
 
   it('reads no rows when the admin plugin refuses', async () => {
