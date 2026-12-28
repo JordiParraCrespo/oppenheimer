@@ -72,7 +72,7 @@ export const LINT_ONLY_PATHS = [
   /^scripts\/check-(api-module-graph|changesets|comments|duplication)(\.test)?\.mjs$/,
   /^scripts\/(dependency-map\.json|environment-coverage\.test\.mjs)$/,
   /^scripts\/(frontend-structure-debt|skeleton-slab-debt)\.mjs$/,
-  /^scripts\/(module-boundaries|module-layout|react-effects)(\.test)?\.mjs$/,
+  /^scripts\/(module-boundaries|module-layout|react-effects|scaffold-feature)(\.test)?\.mjs$/,
   /^scripts\/(list-reads|query-state-slots|reading-hooks|skeleton-shape|ui-catalog)(\.test)?\.mjs$/,
   /^scripts\/(control-heights|control-height-debt)(\.test)?\.mjs$/,
   /^scripts\/duplication-budget\.json$/,

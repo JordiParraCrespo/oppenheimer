@@ -58,6 +58,7 @@ test("the frontend's checks and their helpers select nothing", () => {
     'scripts/module-boundaries.test.mjs',
     'scripts/module-layout.mjs',
     'scripts/react-effects.mjs',
+    'scripts/scaffold-feature.mjs',
     'scripts/skeleton-slab-debt.mjs',
     'scripts/list-reads.mjs',
     'scripts/query-state-slots.test.mjs',
