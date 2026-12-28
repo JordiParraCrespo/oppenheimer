@@ -205,24 +205,28 @@ const SKELETON_METAS = ['w-52', 'w-40', 'w-60'] as const;
  * (20px and 18px), so the card is as tall as the one that replaces it.
  * `index` varies the widths; `meta={false}` drops the second line for a list
  * whose records have none; `actions` is what the loaded row draws on the
- * right that needs no data (a disabled button with its label), or bars.
+ * right that needs no data (a disabled button with its label), or bars;
+ * `opens` is the row's own.
  */
 function SettingsListRowSkeleton({
   index = 0,
   meta = true,
   actions,
+  opens,
   className,
   ...props
 }: Omit<React.ComponentProps<'div'>, 'children'> & {
   index?: number;
   meta?: boolean;
   actions?: React.ReactNode;
+  opens?: boolean;
 }) {
   return (
     <SettingsListRow
       aria-hidden
       data-slot="settings-list-row-skeleton"
       actions={actions}
+      opens={opens}
       meta={
         meta ? (
           <span className="flex h-4.5 items-center">
