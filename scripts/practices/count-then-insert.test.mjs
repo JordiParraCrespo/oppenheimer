@@ -164,9 +164,29 @@ test('rows that are counted are rows, also where the product calls them tries', 
       `const held = ${count}`,
     ]),
     [`if (tries >= max) return 'full';`, 'const [, tries] = await notes.findAndCount({ where });'],
+    [
+      `if (row.n >= ATTEMPTS_MAX) return 'full';`,
+      'const [row] = await manager.query(`SELECT COUNT(*) AS n FROM note`);',
+    ],
+    // What the read was asked for is no name for the rows.
+    ...[
+      'const held = await notes.find({ where: { batchId } });',
+      'const held = await manager.query(`SELECT id FROM note WHERE attempts > 0`);',
+    ].map((read) => [`if (held.length >= NOTES_MAX) return 'full';`, read]),
   ]) {
-    assert.deepEqual(inRepository([refusal, before, INSERT]), [1], refusal);
+    assert.deepEqual(inRepository([refusal, before, INSERT]), [1], before);
   }
+});
+
+test('a cap inside a transaction is one, also where its answer is compared', () => {
+  const count = `if ((await notes.count({ where })) >= max) return 'full';`;
+  const inTransaction = [
+    `const said = await manager.transaction(async (notes) => {`,
+    count,
+    INSERT,
+  ];
+  const compared = [...inTransaction, `return 'in';`, `}) === 'in';`];
+  assert.deepEqual(inRepository(compared), [2]);
 });
 
 test('a repository may say why a cap is on no rows, and a command handler has no such reason', () => {
@@ -204,6 +224,9 @@ test('a cap on tries, or on the size of a batch, needs no lock', () => {
   for (const [refusal, said] of [
     ['if (next >= max) return null;', 'const next = job.attempts + 1;'],
     ['if (used >= max) return null;', 'const { attempts: used } = job;'],
+    // Neither method counts, though each has the word in its name.
+    ['if (account.attempts >= max) return null;', 'const account = await this.accountOf(scope);'],
+    ['if (country.attempts >= max) return null;', 'const country = await this.countryOf(scope);'],
   ]) {
     assert.deepEqual(inRepository([refusal, said, INSERT]), [], said);
   }

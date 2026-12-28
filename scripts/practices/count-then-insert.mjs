@@ -21,6 +21,8 @@ import {
 const CAP = /(^|_)(MAX|LIMIT|CAP|PER)(_|$)|^(max|cap)([A-Z]|$)|(^l|L)imit$/;
 const READS = /^(find|count|exists|list|get|read|is|has)/;
 const INSERTS = /INSERT\s+INTO|\.(insert|save)\(/;
+/** `notes.count(…)`, `findAndCount(…)` and the `count(*)` of SQL, not `accountOf(…)`. */
+const COUNTS = /(\bcount|Count|COUNT)(?![a-z])\w*\(/;
 /** `job.attempts + 1 >= max`, `rows.length === MAX_ROWS_PER_INSERT`: how often, or how many at a time, has a cap too. */
 const TRIES_OR_BATCH = new Set(
   wordsIn('attempt attempted retry retried try tried batch chunk insert'),
@@ -31,7 +33,9 @@ const isNothing = (node) => /^(null|undefined)$/.test(node.getText());
 const compares = (node) =>
   comparesSize(node) || subtracts(node) || (comparesSameness(node) && !isNothing(node.right));
 /** Not the `max - held` of `max - held <= 0`, which is asked already. */
-const isWhole = (node) => compares(node) && !ts.findAncestor(node.parent, compares);
+const isWhole = (node) =>
+  compares(node) &&
+  !ts.findAncestor(node.parent, (at) => (ts.isFunctionLike(at) ? 'quit' : compares(at)));
 const asksFunction = (node) => ts.isCallExpression(node) && ts.isIdentifier(node.expression);
 const capIn = (node) =>
   nodesUnder(node, (at) => ts.isIdentifier(at) && CAP.test(at.text)).at(0)?.text;
@@ -63,12 +67,14 @@ function capsAsked(expression, policies) {
   return [...compared, ...asked].filter(([, cap]) => cap);
 }
 
-/** A node in words. `{ total: held } = await …`: under a name of its own, the declaration still says what it is. */
-const declaredAs = (node) => (ts.isVariableDeclaration(node.parent) ? node.parent : node).getText();
+/** Under a name of its own, the declaration still says what a value is: `{ total: held } = await …`. */
+const declarationOf = (node) => (ts.isVariableDeclaration(node.parent) ? node.parent : node);
 
 /** The port whose rows are counted: by its `count…`, or as the `length`, the `total` or the `count` of what it found. */
 function portCounted(node, names) {
-  const said = spelledOut(node, names).map(declaredAs).join('\n');
+  const said = spelledOut(node, names)
+    .map((at) => declarationOf(at).getText())
+    .join('\n');
   const counted = said.match(/this\.(\w+)\.count\w*\(/);
   const isCounted = /\b(length|total|count)\b/.test(said);
   const found = isCounted ? said.match(/this\.(\w+)\.find\w*\(/) : null;
@@ -98,11 +104,22 @@ function countsBeforeTheWrite({ source, facts }) {
   });
 }
 
+/** The words of the names in a node. What a method is handed, `{ where: { batchId } }`, says nothing of its answer. */
+function wordsNamed(node) {
+  if (ts.isIdentifier(node)) return wordsIn(node.text);
+  const asksMethod = ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression);
+  const words = [];
+  ts.forEachChild(asksMethod ? node.expression : node, (child) => {
+    words.push(...wordsNamed(child));
+  });
+  return words;
+}
+
 /** Whether a cap is on tries or on a batch. Rows that are counted are rows, whatever they are called. */
 function isOfTriesOrBatch(node, names) {
-  const said = spelledOut(node, names).map(declaredAs).join('\n');
-  const isCounted = /count\w*\(/i.test(said);
-  return !isCounted && wordsIn(said).some((word) => TRIES_OR_BATCH.has(word));
+  const said = spelledOut(node, names).map(declarationOf);
+  const isCounted = said.some((at) => COUNTS.test(at.getText()));
+  return !isCounted && said.flatMap(wordsNamed).some((word) => TRIES_OR_BATCH.has(word));
 }
 
 /** In a repository: a cap that a method which inserts holds something to, and takes no lock. */
