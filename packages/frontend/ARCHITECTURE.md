@@ -270,7 +270,9 @@ shapes the cruiser cannot: module names against the domain packages' lists, a
 module's layout, the route line cap, app files the kit already ships, a query a
 screen holds for one child, two components in one app file, TanStack's own
 `useQuery` in a package's React layer (the core's shares entities), a
-`refetchInterval` anywhere but the product package's `live-poll.ts`, and that
+`refetchInterval` anywhere but the product package's `live-poll.ts`, a ternary
+inside another in any frontend file, a call to an effect outside the shared
+hooks, and that
 every package here carries a `README.md`, an `AGENTS.md` linking a rule file,
 and — for the tier and the kits — an `ARCHITECTURE.md`.
 

@@ -24,6 +24,9 @@ importing it configures i18next; everything else is pure and may be dropped.
 | `dictation` | `useDictation` (one field's recording, transcription and last problem), `dictationSlots` (it, as the design system's `DictationSlot` every host takes), `DictationField` (the two around a plain `Textarea`), `dictateInto` / `dictateIntoField` (what is heard, onto the end of a state draft or a form field). It takes a `VoiceInput` (`useVoiceDictation` in the product package) and knows nothing of the API | leaf |
 | `launch` | The pickers a session is launched with, shared by New session and a task's Start session: `AgentSelect` (agent, model and effort on one button), `PermissionSelect`, `BranchSelect`, `effortChoiceFor` (the slider's levels and whether a pick is sent), `toBranchOptions`, `useModelFavourites` (the starred models, on this device). Takes its data as props | leaf |
 | `chat` | What an agent's chat composer carries for both kinds of chat, a session's and a bot's: `ChatUsage` (the context meter beside the model, opening to the context in tokens, with Compact when the agent can be asked to, and a subscription's 5-hour and weekly windows with their resets), `ChatQueuedRow` (a message waiting for its turn on the composer's stack: send now, edit, remove). Props in, nothing fetched | leaf |
+| `desktop` | `DesktopView`, a host's screen over a `DesktopChannel` it is handed | leaf |
+| `stats` | What the analytics pages share: `StatChange`, `ListPager`, and the plain functions behind a chart (`calendarAxis`, `niceTicks`, `formatUsd`) | leaf |
+| `visual` | `Visual`, `VisualCard`, `VisualPage`: a chart, a table or a diagram an agent drew, from the shared `visual` schema | leaf |
 | `pairing` | `PairingChrome`, the agent-first column that pairs a machine with a pairing it is handed (onboarding and the Add a host dialog): the agent prompt's card, the token line with the manual install behind it, and the Connection list. Settings composes `PairingToken` (the token and its countdown), `PairingInstruction` (the command and the agent prompt as one tabbed panel) and `PairingStatus` (waiting, then the machine that registered); a refused mint shows through `ErrorAlert` | middle |
 | `layout` | `RouteError`/`RouteNotFound`, `AppPending`, `ConfirmDialog`, `QueryState` | middle |
 | `shell` | `AppShell` (the sidebar, top bar, user menu and command palette are its parts), `SettingsSidebar`, `createDialogSlot` (one dialog up at a time, its actions and its request on two contexts; the app names the requests), the nav types | top |
@@ -155,7 +158,7 @@ page. An app with only the sign-in half would call `redirectSignedIn` from its
 
 - `no-circular` — no import cycles, counting value imports only.
 - `leaves-stay-leaves` — `platform`, `theme`, `i18n`, `analytics`, `error-reporting`, `forms`,
-  `markdown`, `dictation`, `chat`, `launch` never import a middle or top concern.
+  `markdown`, `dictation`, `chat`, `desktop`, `stats`, `visual`, `launch` never import a middle or top concern.
 - `middle-below-top` — `layout`, `pairing` never import `shell` or
   `auth`.
 - `concerns-meet-at-their-index` — a concern reaches another only through

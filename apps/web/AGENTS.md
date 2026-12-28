@@ -37,7 +37,8 @@ The standard is [`.agents/rules/interface-design.md`](../../.agents/rules/interf
 ## Where code goes
 
 A module is `src/<module>/`, its files grouped by the view that owns them
-([`ARCHITECTURE.md`](./ARCHITECTURE.md), "A module in the unit layout").
+([`ARCHITECTURE.md`](./ARCHITECTURE.md), "A module in the unit layout"). When
+the list below does not settle it, "Where a new file goes" there does.
 
 - A screen → `src/<module>/screens/`, mounted by a route under 120 lines.
 - A table → its folder in `src/<module>/tables/`, rows and facets beside the entry.

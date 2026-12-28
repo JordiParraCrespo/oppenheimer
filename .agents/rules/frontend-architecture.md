@@ -6,8 +6,8 @@ paths:
 
 # Frontend Architecture Rules
 
-Where a thing goes on the frontend, and what it may import. Every rule here is
-checked: dependency-cruiser (`pnpm arch`) for imports, `pnpm check:structure`
+Where a thing goes on the frontend, and what it may import. Most rules here
+are checked, and `apps/web/ARCHITECTURE.md` has a table of which: dependency-cruiser (`pnpm arch`) for imports, `pnpm check:structure`
 for names, shapes, effects and where a query is subscribed to, Biome for
 memo, Biome plugins in `biome-plugins/` for query keys, `skipToken` and
 mutation cache updates (the rules are
@@ -76,8 +76,8 @@ everyone else's.
 - A hook is always in a `hooks/` and a plain `.ts` always in a `lib/`, even a
   single one. A search schema a route validates stays in the module's `lib/`
   unless a unit already exposes it.
-- No ternary inside another, in the console, the phone app and every frontend
-  package: return each case early from a named function (in `lib/` when it
+- No ternary inside another, in the console, the phone app's screens and every
+  frontend package: return each case early from a named function (in `lib/` when it
   carries a rule), or read it off a record keyed by the state. One inside a
   branch's own markup stands alone (`pnpm check:structure`).
 - One hook per interaction: its related state and actions together,
@@ -85,8 +85,9 @@ everyone else's.
 - No `index.ts` inside a module. A route imports the screen by its path. A
   barrel that re-exported twenty-five symbols protected nothing and cost Vite
   a chunk.
-- Filenames are kebab-case. The table of what may read, with an example of
-  each, is "A module in the unit layout" in `apps/web/ARCHITECTURE.md`.
+- Filenames are kebab-case. `apps/web/ARCHITECTURE.md` has the table of what
+  may read, the questions that place a new file, one screen explained file by
+  file, and which check holds each rule.
 
 ## Imports flow one way
 

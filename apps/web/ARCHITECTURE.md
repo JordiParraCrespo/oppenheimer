@@ -26,9 +26,9 @@ they disagree, fix the code or update both together. The tier-wide model is
       │                       ▼
       │                @oppenheimer/design-system-web   Base UI + Tailwind v4
       │
-      ├──────────────► @oppenheimer/frontend-consumer   sessions, projects, hosts, installations,
-      │                                  automations, tasks, calendar; organizations,
-      │                                  profile, permissions
+      ├──────────────► @oppenheimer/frontend-consumer   the product's modules (sessions, bots,
+      │                                  tasks, hosts…) and its account chrome
+      │                                  (organizations, profile, permissions)
       │                       │
       └──────────────► @oppenheimer/frontend-core       auth, users, user-settings,
                               │                   capabilities, analytics, OppenheimerApp
@@ -98,6 +98,59 @@ src/<module>/
 
 `scripts/module-boundaries.test.mjs` has an example of each import that passes
 and each that fails.
+
+### Where a new file goes
+
+Answer in order and stop at the first yes. Each answer is a fact about the
+file, not a judgment, so two people place it in the same folder.
+
+1. Is it an entity, a repository, a service, a query or mutation hook, or a
+   calculation a second client could need? The domain package:
+   `packages/frontend/consumer`, or `core` when every product needs it.
+2. Do two modules use it? The kit (`packages/frontend/web`), or the design
+   system when it knows nothing of the kernel.
+3. Does it draw a dialog's frame (`Dialog`, `ConfirmDialog`)? The module's
+   `dialogs/`. A step inside another dialog stays in that dialog.
+4. Is it a table? `tables/<table>/<table>.tsx`.
+5. Does a route mount it as its page body? `screens/`.
+6. Does one unit use it? That unit's folder: a component beside the entry, a
+   `use-*.ts` in its `hooks/`, any other `.ts` in its `lib/`. A single-file
+   unit becomes a folder with its first private file.
+7. Do several units of the module use it? The module's `components/`,
+   `forms/`, `hooks/` or `lib/`; when it reads data itself, a unit at the
+   module's root, `<unit>/<unit>.tsx`.
+
+### One screen, file by file
+
+Settings → Hosts, `src/hosts/screens/hosts-settings/`:
+
+```
+hosts-settings/
+├── hosts-settings.tsx        # the entry: a title, a button, the list; reads nothing
+├── host-list.tsx             # the read's states: placeholder, failure, data
+├── host-list-skeleton.tsx    # the placeholder, in the rows' shape
+├── host-list-rows.tsx        # reads the list and draws a row for each host
+├── host-row.tsx              # one host; owns which of its dialogs is open
+├── host-actions-menu.tsx     # props in, a callback for each action out
+├── host-seen.tsx             # the only line that a clock redraws
+├── rename-host.tsx           # a form: props in, onSubmit out
+├── hooks/use-host-rename.ts  # one interaction: open, save, refuse, cancel
+├── lib/host-card.ts          # HostEntity to the card's status and meta line
+└── host-problems/            # a part that reads for itself, so a unit
+    ├── host-problems.tsx
+    ├── host-problem-fix.tsx
+    └── lib/host-problems.ts
+```
+
+- `host-list-rows` and `host-row` read data without being the entry, so
+  `units.cjs` lists them under `reads`. `host-problems` needs no line there:
+  it is the entry of its own folder.
+- The remove, update and preferences dialogs are in `src/hosts/dialogs/`,
+  though only this row opens them: every dialog of a module is in one place.
+- `use-host-rename` holds the open form, the save, its error and the cancel
+  together, because a refused save must keep the form open. Splitting it into
+  a hook for each would spread one rule over four files.
+- `lib/host-card.ts` calls no hook, so its cases are tested as plain values.
 
 ## A route file composes
 
@@ -199,6 +252,36 @@ directories of the kernel and of this app's product package (the kernel's
 marketing pages render no entity). The directories are the list — a new domain
 module makes a new name legal under `src/`. Anything else has to become a module of
 `@oppenheimer/frontend-consumer` first — the domain leads.
+
+## Which check holds each rule
+
+A rule a script can decide fails the build. The last table is what is left for
+a reviewer: `/frontend-audit` walks it.
+
+| Rule | Held by |
+| --- | --- |
+| a module is named after a domain module; it holds no loose file and no `index.ts` | `check:structure` |
+| a folder unit has an entry with its name | `check:structure` |
+| `use-*` only in a `hooks/`, any other `.ts` only in a `lib/` | `check:structure` |
+| a dialog's frame is drawn only in `dialogs/` | `check:structure` |
+| no ternary inside another; no call to an effect | `check:structure` |
+| one component per file; a route under 120 lines | `check:structure` |
+| a query a screen holds for one child; a `refetchInterval` outside `live-poll.ts` | `check:structure` |
+| `units.cjs` names only units and files that exist | `check:structure` |
+| no import between modules, into a private file, or up a layer | `arch` |
+| `components/`, `forms/` and undeclared private files read neither data nor the router | `arch` |
+| a second copy of a file the kit ships (by file name) | `check:structure` |
+| nothing exported or kept that no one uses | `check:unused` |
+| no `useMemo`, `useCallback` or `memo` outside `hooks/` | Biome |
+| a component the React Compiler skipped | `check:compiler`, a list to read; it fails nothing |
+
+| Rule | Held by review |
+| --- | --- |
+| logic a second client could need is in the domain package | question 1 above |
+| a hook covers one interaction, no more and no less | read what must fail together |
+| what one unit uses is in that unit, not the module's shared folders | `git grep` its importers |
+| a helper written twice under two names | search by what it does |
+| state in the lowest component that reads it | `*-render.spec.tsx` where cost matters |
 
 ## What the checkers enforce
 

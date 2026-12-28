@@ -2,8 +2,9 @@
 
 The consumer product's domain, on top of the kernel. `sessions` (a worktree
 with a terminal on a host), `projects` (the bodies of work sessions belong
-to, with the defaults New session is prefilled with) and `hosts` (the
-machines the user owns) are the product; `organizations` (the personal workspace only — no roster, no
+to, with the defaults New session is prefilled with), `hosts` (the
+machines the user owns), `bots`, `tasks`, `pull-requests`, `inbox` and the
+others in `src/modules/` are the product; `organizations` (the personal workspace only — no roster, no
 members, no invitations, see `product/design/foundations/auth.md`), `profile`
 and `permissions` (the catalog OAuth consent names scopes from) are the account
 chrome it keeps. Each module is an entity, an
@@ -51,6 +52,11 @@ a service fronts it, its repository stay inside the package.
   chats), and the per-kind builder the two adapters
   (`sessions/chat/session-chat-items.ts`, `bots/bot-chat-items.ts`) use to
   read their source into `@oppenheimer/shared/schemas/chat-item`.
+- **The other modules** (`analytics`, `artifacts`, `bots`, `calendar`,
+  `cloud-agents`, `inbox`, `mail`, `pull-requests`, `slack`, `tasks`,
+  `telegram`, `voice`, `whatsapp`) — the same shape: entities, a repository, a
+  `ContainerModule`. A rule of the product that needs no React is a plain
+  function beside them (`tasks/board.ts`, `bots/bot-group-sections.ts`).
 - **modules/organizations** — `OrganizationEntity`, `OrganizationsService`,
   `OrganizationsModule`, `isProvisionalSlug`.
 - **modules/profile** — `ProfileEntity`, `UserSessionEntity`,
