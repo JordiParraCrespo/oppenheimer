@@ -218,17 +218,28 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     },
   },
   {
-    rule: 'ports-hand-out-no-error-class',
+    rule: 'published-files-hand-out-no-error-class',
     refused: {
-      'src/hosts/application/host-access.port.ts': 'src/hosts/application/host-errors.factory.ts',
-      'src/hosts/database/host.repository.port.ts': {
-        type: 'src/hosts/application/host-errors.factory.ts',
+      'src/mail/application/mail-access.port.ts': 'src/mail/application/mail-errors.factory.ts',
+      'src/mail/mail.di-tokens.ts': 'src/mail/application/mail-errors.factory.ts',
+      'src/mail/mail.resource.ts': 'src/mail/application/mail-errors.factory.ts',
+      'src/mail/dtos/mail.response.dto.ts': 'src/mail/application/mail-errors.factory.ts',
+      'src/mail/commands/send-mail/send-mail.command.ts': {
+        type: 'src/mail/application/mail-errors.factory.ts',
       },
+      'src/mail/queries/find-mail/find-mail.query.ts':
+        'src/mail/application/mail-errors.factory.ts',
+      'src/admin/infrastructure/admin-auth.port.ts': 'src/admin/infrastructure/admin-error.util.ts',
+      'src/organizations/organization.di-tokens.ts':
+        'src/organizations/infrastructure/organization-error.util.ts',
+      'src/profile/application/profile.port.ts': 'src/profile/profile-error.mapper.ts',
     },
     allowed: {
-      'src/hosts/application/host-lookup.resolver.ts':
-        'src/hosts/application/host-errors.factory.ts',
-      'src/hosts/application/host-usage.port.ts': 'src/hosts/domain/host.errors.ts',
+      'src/mail/commands/send-mail/send-mail.command-handler.ts': [
+        'src/mail/application/mail-errors.factory.ts',
+        'src/mail/application/mail-access.port.ts',
+      ],
+      'src/mail/domain/mail.policy.ts': 'src/mail/domain/mail.errors.ts',
     },
   },
   {
@@ -265,16 +276,25 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/mail/application/mail.resolver.ts': {
         type: 'src/mail/infrastructure/mail-cache.adapter.ts',
       },
-      // Each hands on what it names, to a handler that then imports no adapter.
-      'src/mail/mail.di-tokens.ts': { type: 'src/mail/database/mail.repository.ts' },
-      'src/mail/infrastructure/mail-cache.port.ts': {
-        type: 'src/mail/infrastructure/mail-cache.adapter.ts',
-      },
     },
     allowed: {
       'src/mail/application/mail.policy.ts': 'src/mail/database/mail.repository.port.ts',
       'src/mail/mail.module.ts': 'src/mail/database/mail.repository.ts',
       ...inTestsOf('mail', 'src/mail/database/mail.repository.ts'),
+    },
+  },
+  {
+    rule: 'published-files-hand-out-no-adapter',
+    refused: {
+      'src/mail/mail.di-tokens.ts': { type: 'src/mail/database/mail.repository.ts' },
+      'src/mail/infrastructure/mail-cache.port.ts': {
+        type: 'src/mail/infrastructure/mail-cache.adapter.ts',
+      },
+      'src/mail/database/mail.repository.port.ts': 'src/mail/infrastructure/gmail.gateway.ts',
+    },
+    allowed: {
+      'src/slack/slack.di-tokens.ts': { type: 'src/slack/database/account.repository.port.ts' },
+      'src/mail/mail.module.ts': 'src/mail/database/mail.repository.ts',
     },
   },
   {
@@ -452,10 +472,10 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         '@oppenheimer/auth',
       ],
       'src/users/users.module.ts': 'src/auth/infrastructure/better-auth.config.ts',
-      'src/users/application/user.resolver.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      // It reads what the library answers, and calls nothing of it.
+      'src/admin/admin-user.mapper.ts': 'src/auth/infrastructure/better-auth.config.ts',
     },
     allowed: {
-      'src/admin/admin-user.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
       'src/users/infrastructure/account-sessions.gateway.ts': [
         'better-auth',
         '@oppenheimer/auth',
@@ -469,6 +489,26 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       ],
       'src/database/seed.ts': 'src/auth/infrastructure/better-auth.config.ts',
       ...inTestsOf('users', 'better-auth'),
+    },
+  },
+  {
+    rule: 'better-auth-toolkit-is-for-adapters',
+    refused: {
+      'src/users/application/user.resolver.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      'src/users/commands/ban-user/ban-user.command-handler.ts': {
+        type: 'src/auth/infrastructure/better-auth.util.ts',
+      },
+      'src/users/user.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      'src/users/guards/users.guard.ts': 'src/auth/infrastructure/better-auth.util.ts',
+    },
+    allowed: {
+      'src/admin/admin-user.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      'src/organizations/organization.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      'src/profile/profile-error.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      'src/users/infrastructure/account-sessions.gateway.ts':
+        'src/auth/infrastructure/better-auth.util.ts',
+      'src/auth/guards/api-auth.guard.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      ...inTestsOf('users', 'src/auth/infrastructure/better-auth.util.ts'),
     },
   },
   {

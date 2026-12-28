@@ -54,11 +54,25 @@ const CROSS_MODULE_PUBLIC_SURFACE = [
   '^src/[^/]+/[^/]+\\.module\\.ts$', // module wiring imports module wiring
   // The toolkit for writing a Better Auth adapter — request headers, the error
   // invoker, the envelope narrowing. A module that owns records Better Auth
-  // keeps needs these to write its own gateway, so they are published. The
-  // configured instance beside them is published too, but only to adapters:
-  // `better-auth-stays-behind-an-adapter` below is what enforces that.
+  // keeps needs these to write its own gateway, so they are published, and so
+  // is the configured instance beside them. Both only to adapters: the two
+  // rules on Better Auth below are what enforces that.
   '^src/auth/infrastructure/better-auth\\.util\\.ts$',
   '^src/auth/infrastructure/better-auth\\.config\\.ts$',
+];
+
+/** What may name Better Auth. */
+const BETTER_AUTH_ADAPTERS = [
+  '^src/[^/]+/infrastructure/',
+  '^src/(app|auth/auth)\\.module\\.ts$', // what wires the provider
+  // A guard is an inbound adapter, and these are the auth module's
+  // own: authenticating a request is the integration this module
+  // exists for. No other module's guards are admitted here.
+  '^src/auth/guards/',
+  ...TESTS,
+  // The seed is a composition root of its own: a standalone script
+  // that signs its accounts up through Better Auth, as the app does.
+  '^src/database/seed\\.ts$',
 ];
 
 module.exports = {
@@ -144,7 +158,7 @@ module.exports = {
     {
       name: 'application-knows-no-interface',
       comment:
-        'A policy, a resolver or a factory in application/ serves a job or a listener as well as a route, so it names no response DTO, guard, decorator or interceptor. What one of those shares with it is declared in application/ or domain/, and imported from there. A handler is not held to this: many answer with a response DTO.',
+        'A policy, a resolver or a factory in application/ serves a job or a listener as well as a route, so it names no response DTO, guard, decorator or interceptor. What one of those shares with it is declared in application/ or domain/, and imported from there. A handler may name a response DTO, since many answer with one: `use-cases-know-no-route` keeps the rest from it.',
       severity: 'error',
       from: {
         path: '^src/[^/]+/application/',
@@ -184,12 +198,19 @@ module.exports = {
       },
     },
     {
-      name: 'ports-hand-out-no-error-class',
+      name: 'published-files-hand-out-no-error-class',
       comment:
-        'A port is what another module may import. A class of an errors factory handed on through one lets that module raise or match an error of a catalog that is not its own: it tells it by its `code`, or raises the entry itself.',
+        'A port, a token, a message, a resource and a DTO are what another module may import. An error class handed on through one lets that module raise or match an error of a catalog that is not its own: it tells it by its `code`, or raises the entry itself.',
       severity: 'error',
-      from: { path: '\\.port\\.ts$' },
-      to: { path: '-errors\\.factory\\.ts$' },
+      from: { path: ['\\.(port|di-tokens|command|query|resource)\\.ts$', '^src/[^/]+/dtos/'] },
+      // The factories of the catalogs, and the three façades of Better Auth, which make theirs
+      // beside the invoker.
+      to: {
+        path: [
+          '-errors\\.factory\\.ts$',
+          '^src/(admin/infrastructure/admin-error\\.util|organizations/infrastructure/organization-error\\.util|profile/profile-error\\.mapper)\\.ts$',
+        ],
+      },
     },
     {
       name: 'use-cases-know-no-route',
@@ -204,12 +225,20 @@ module.exports = {
     {
       name: 'handlers-depend-on-port-not-adapter',
       comment:
-        'Application and interface layers depend on the port, never on the concrete adapter (*.repository.ts, *.adapter.ts, *.gateway.ts). The adapter is chosen once, in the module. A port, or a file of tokens, that names one would hand it on.',
+        'Application and interface layers depend on the port, never on the concrete adapter (*.repository.ts, *.adapter.ts, *.gateway.ts). The adapter is chosen once, in the module.',
       severity: 'error',
       from: {
-        path: ['^src/[^/]+/(commands|queries|application)/', '\\.(di-tokens|port)\\.ts$'],
+        path: '^src/[^/]+/(commands|queries|application)/',
         pathNot: TESTS,
       },
+      to: { path: ADAPTERS },
+    },
+    {
+      name: 'published-files-hand-out-no-adapter',
+      comment:
+        'A port or a file of tokens that names a concrete adapter (*.repository.ts, *.adapter.ts, *.gateway.ts) hands it on, to a handler that then imports no adapter itself.',
+      severity: 'error',
+      from: { path: '\\.(di-tokens|port)\\.ts$' },
       to: { path: ADAPTERS },
     },
     {
@@ -335,23 +364,7 @@ module.exports = {
       comment:
         'Better Auth owns the identity tables and is an external system like any other: it is reached through src/auth/infrastructure/ or a module’s own gateway, never imported into a handler or a controller.',
       severity: 'error',
-      from: {
-        path: '^src/',
-        pathNot: [
-          '^src/[^/]+/infrastructure/',
-          '^src/(app|auth/auth)\\.module\\.ts$', // what wires the provider
-          // A guard is an inbound adapter, and these are the auth module's
-          // own: authenticating a request is the integration this module
-          // exists for. No other module's guards are admitted here.
-          '^src/auth/guards/',
-          // Accepted: these three read what Better Auth answers or throws, with the toolkit's readers.
-          '^src/(admin/admin-user|organizations/organization|profile/profile-error)\\.mapper\\.ts$',
-          ...TESTS,
-          // The seed is a composition root of its own: a standalone script
-          // that signs its accounts up through Better Auth, as the app does.
-          '^src/database/seed\\.ts$',
-        ],
-      },
+      from: { path: '^src/', pathNot: BETTER_AUTH_ADAPTERS },
       to: {
         path: [
           'node_modules/(better-auth|@better-auth/[^/]+|@thallesp/nestjs-better-auth)/',
@@ -359,9 +372,25 @@ module.exports = {
           // The configured instance is the same dependency wearing a local
           // path. Without this the rule is vacuously true: nothing imports the
           // library directly, everything imports `auth` from here.
-          '^src/auth/infrastructure/better-auth\\.(config|util)\\.ts$',
+          '^src/auth/infrastructure/better-auth\\.config\\.ts$',
         ],
       },
+    },
+    {
+      name: 'better-auth-toolkit-is-for-adapters',
+      comment:
+        'better-auth.util.ts holds what an adapter of Better Auth needs: the invoker, the request headers, the readers of what it answers. A handler or a resolver that reads such an answer knows the vendor behind the port.',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [
+          ...BETTER_AUTH_ADAPTERS,
+          // Accepted: these three read what Better Auth answers or throws, with the toolkit's
+          // readers. They get no further: the rule above refuses them the instance.
+          '^src/(admin/admin-user|organizations/organization|profile/profile-error)\\.mapper\\.ts$',
+        ],
+      },
+      to: { path: '^src/auth/infrastructure/better-auth\\.util\\.ts$' },
     },
     agentSdksLiveInAgents({ path: '^src/' }),
     {

@@ -17,9 +17,9 @@ export function betterAuthHeaders(headers: IncomingHttpHeaders): Headers {
 }
 
 /**
- * Low-level shaping helpers for the module mappers. Better Auth's `auth.api.*`
- * returns broad, strongly-typed objects; the mappers accept `unknown` and use
- * these to narrow once, so services never carry `as`-casts.
+ * Low-level shaping helpers for the façades' gateways and mappers. Better Auth's
+ * `auth.api.*` returns broad, strongly-typed objects; the mappers accept `unknown`
+ * and use these to narrow once, so services never carry `as`-casts.
  */
 export type UnknownRecord = Record<string, unknown>;
 

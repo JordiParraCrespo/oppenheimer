@@ -127,17 +127,33 @@ describe('named errors', () => {
     for (const file of FILES) {
       const text = readFileSync(file, 'utf8');
       if (!raisers.some((name) => text.includes(name))) continue;
-      const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
       const own = ADOPTED[moduleOf(file)] ?? moduleOf(file);
-      const visit = (node: ts.Node): void => {
-        const raised = plainlyRaised(node);
-        const owner = raised && catalogs.get(raised.split('.')[0])?.module;
-        if (raised && (!owner || owner === own)) plain.push(`${relative(SRC, file)} ${raised}`);
-        ts.forEachChild(node, visit);
-      };
-      visit(source);
+      for (const raised of plainRaisesIn(text)) {
+        const owner = catalogs.get(raised.split('.')[0])?.module;
+        if (!owner || owner === own) plain.push(`${relative(SRC, file)} ${raised}`);
+      }
     }
     expect(plain.sort()).toEqual(PLAIN_BY_DESIGN);
+  });
+
+  // Regression: a helper was handed its entry by a condition, by the bare key or by a constant, and
+  // went by, since only `XErrors.KEY` was read.
+  it.each([
+    ['requireFound(row, HostErrors.GONE)', ['HostErrors.GONE']],
+    [
+      'requireFound(row, isRun ? RunErrors.GONE : HostErrors.GONE)',
+      ['RunErrors.GONE', 'HostErrors.GONE'],
+    ],
+    ['requireFound(row, NOT_FOUND)', ['NOT_FOUND']],
+    [
+      'const missing = isRun ? RunErrors.GONE : HostErrors.GONE;\nrequireFound(row, missing)',
+      ['RunErrors.GONE', 'HostErrors.GONE'],
+    ],
+    ['new AppError(HostErrors.GONE)', ['HostErrors.GONE']],
+    ['requireFound(row, HostGoneError)', []],
+    ['const missing = isRun ? RunGoneError : HostGoneError;\nrequireFound(row, missing)', []],
+  ])('finds the entries that %s raises plainly', (text, raised) => {
+    expect(plainRaisesIn(text)).toEqual(raised);
   });
 });
 
@@ -152,23 +168,42 @@ const RAISES_FOR_ITS_CALLER: Record<string, number> = {
 /** The options of the shared upload interceptor that take one. */
 const UPLOAD_REFUSALS = new Set(['tooLarge', 'missing']);
 
+/** The entries that a file raises as a plain `AppError`, in order. */
+function plainRaisesIn(text: string): string[] {
+  const raised: string[] = [];
+  const visit = (node: ts.Node): void => {
+    raised.push(...plainlyRaised(node));
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile('raises.ts', text, ts.ScriptTarget.Latest, true));
+  return raised;
+}
+
 /**
  * What a plain raise names: `XErrors.KEY`, or the expression that chose it. A helper
  * handed a class, or anything but a catalog entry, is not one.
  */
-function plainlyRaised(node: ts.Node): string | null {
+function plainlyRaised(node: ts.Node): string[] {
   if (ts.isPropertyAssignment(node) && UPLOAD_REFUSALS.has(node.name.getText())) {
-    return entryIn(node.initializer);
+    return entriesIn(node.initializer);
   }
-  if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return null;
+  if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return [];
   const raiser = node.expression.getText();
-  if (raiser === 'AppError') return node.arguments?.[0]?.getText() ?? null;
+  const given = node.arguments ?? [];
+  if (raiser === 'AppError') return given.slice(0, 1).map((entry) => entry.getText());
   const position = RAISES_FOR_ITS_CALLER[raiser];
-  return position === undefined ? null : entryIn(node.arguments?.[position]);
+  return position === undefined ? [] : entriesIn(given[position]);
 }
 
-/** An entry by its catalog, also one of two that a condition chooses, or by the bare key taken out of it. */
-function entryIn(node: ts.Expression | undefined): string | null {
-  const [entry = null] = /\b\w+Errors\.\w+|^[A-Z][A-Z\d_]+$/.exec(node?.getText() ?? '') ?? [];
-  return entry;
+/** The entries of an expression: by their catalog, by the bare key taken out of it, or held in a constant. */
+function entriesIn(node: ts.Expression | undefined): string[] {
+  const named = node?.getText().match(/\b\w+Errors\.\w+|^[A-Z][A-Z\d_]+$/g) ?? [];
+  if (named.length > 0 || !node || !ts.isIdentifier(node)) return named;
+  return entriesIn(constantNamed(node.text, node.getSourceFile()));
+}
+
+/** What the constant of a file with this name was given. */
+function constantNamed(name: string, within: ts.Node): ts.Expression | undefined {
+  if (ts.isVariableDeclaration(within) && within.name.getText() === name) return within.initializer;
+  return ts.forEachChild(within, (child) => constantNamed(name, child));
 }

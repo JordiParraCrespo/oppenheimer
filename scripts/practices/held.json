@@ -100,7 +100,7 @@
       "in part": "a made-up value for a required setting that is put in later than where it is read, `secret ?? '…'`, and one read from `process.env` in `app.module.ts`"
     },
     "Reading config in services — private getters, not inline lookups": {
-      "in part": "a wrong key that is held in a constant or read off a namespace with no type, and a setting looked up with its default in a method of a resolver, a gateway or a processor"
+      "in part": "a wrong key that is held in a constant or read off a namespace with no type, a setting that always has a value read with a plain `get`, and a setting that a method of a resolver, a gateway or a processor looks up, with a fallback where a deployment may leave it out"
     },
     "Settings are an input to the domain, never a lookup inside it": {
       "check": [
@@ -108,7 +108,7 @@
         "scripts/practices/unknown-setting.mjs"
       ],
       "review": ["rule-is-in-the-domain-once", "missing-setting-takes-one-feature-away"],
-      "in part": "one setting and its default read in two handlers"
+      "in part": "one setting that a deployment may leave out, read with its fallback in two handlers"
     },
     "Controllers": {
       "check": [
@@ -503,7 +503,7 @@
         "dates-and-money-follow-the-reader",
         "helper-was-searched-for"
       ],
-      "in part": "a list hook with no narrowing `select`, a wait kept as a constant of a feature, and a costly component with no render budget that reads nothing itself"
+      "in part": "a list hook with no narrowing `select`, a wait kept as a constant of a feature, a costly component with no render budget that reads nothing itself, and the effects that the line of `apps/web/ARCHITECTURE.md` on its render rules names"
     },
     "Nothing is kept for later": {
       "check": ["package.json#check:unused"],
@@ -797,7 +797,7 @@
     "Module layout: one shape, enforced": {
       "check": ["package.json#check:api-structure"],
       "review": ["rule-is-in-the-domain-once", "helper-was-searched-for"],
-      "in part": "a helper of one module left loose in `src/`, `src/config/` or `src/database/`"
+      "in part": "a helper of one module left loose in `src/config/` or `src/database/`"
     },
     "There is no `services/`": {
       "check": [
@@ -814,12 +814,14 @@
         "apps/api/.dependency-cruiser.cjs#only-a-cursor-policy-pages",
         "apps/api/.dependency-cruiser.cjs#domain-does-no-io",
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
+        "apps/api/.dependency-cruiser.cjs#published-files-hand-out-no-adapter",
         "apps/api/.dependency-cruiser.cjs#guards-depend-on-port-not-adapter",
         "apps/api/.dependency-cruiser.cjs#application-knows-no-interface",
         "apps/api/.dependency-cruiser.cjs#use-cases-are-the-outer-layer",
         "apps/api/.dependency-cruiser.cjs#request-dto-stays-in-its-use-case",
         "apps/api/.dependency-cruiser.cjs#typeorm-stays-in-the-adapters",
         "apps/api/.dependency-cruiser.cjs#better-auth-stays-behind-an-adapter",
+        "apps/api/.dependency-cruiser.cjs#better-auth-toolkit-is-for-adapters",
         "apps/api/.dependency-cruiser.cjs#only-adapters-do-io",
         "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
@@ -982,6 +984,7 @@
     "Inject repository ports through a DI token": {
       "check": [
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
+        "apps/api/.dependency-cruiser.cjs#published-files-hand-out-no-adapter",
         "apps/api/.dependency-cruiser.cjs#guards-depend-on-port-not-adapter"
       ],
       "in part": "a token that is text and no `Symbol`, or one declared outside `<module>.di-tokens.ts`"
@@ -1218,12 +1221,12 @@
     "An existing row is written at the version it was loaded at": {
       "check": ["scripts/practices/unlocked-save.mjs"],
       "review": ["two-edits-both-hold"],
-      "in part": "a row that a factory or a script writes from the copy it read"
+      "in part": "a row that a script writes from the copy it read"
     },
     "A racing state transition is a conditional `UPDATE`, not a `save`": {
       "check": ["scripts/practices/unlocked-save.mjs"],
       "review": ["two-edits-both-hold"],
-      "in part": "a transition that a factory or a script makes"
+      "in part": "a transition that a script makes"
     },
     "`manager.query` does not answer an `UPDATE` the way it answers a `SELECT`": {
       "review": ["sql-answer-is-read-by-key", "test-names-what-it-protects"],
@@ -1363,6 +1366,7 @@
         "apps/api/.dependency-cruiser.cjs#auth-is-a-kernel",
         "scripts/practices/command-returns-entity.mjs",
         "apps/api/.dependency-cruiser.cjs#better-auth-stays-behind-an-adapter",
+        "apps/api/.dependency-cruiser.cjs#better-auth-toolkit-is-for-adapters",
         "scripts/practices/foreign-table-write.mjs"
       ],
       "review": ["membership-and-role-are-one-write", "vendor-fault-becomes-ours"],
@@ -1372,7 +1376,7 @@
       "check": [
         "apps/api/src/__tests__/named-errors.spec.ts",
         "apps/api/.dependency-cruiser.cjs#no-cross-module-internals",
-        "apps/api/.dependency-cruiser.cjs#ports-hand-out-no-error-class"
+        "apps/api/.dependency-cruiser.cjs#published-files-hand-out-no-error-class"
       ],
       "review": ["matched-by-id", "helper-was-searched-for"],
       "in part": "an `AppError` that is imported under another name, and a class made with `namedErrorClass` outside a factory"
@@ -1403,6 +1407,7 @@
         "apps/api/.dependency-cruiser.cjs#domain-does-no-io",
         "apps/api/.dependency-cruiser.cjs#domain-no-outward-imports",
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
+        "apps/api/.dependency-cruiser.cjs#published-files-hand-out-no-adapter",
         "apps/api/.dependency-cruiser.cjs#application-knows-no-interface",
         "apps/api/.dependency-cruiser.cjs#use-cases-are-the-outer-layer",
         "apps/api/.dependency-cruiser.cjs#request-dto-stays-in-its-use-case",
@@ -1413,7 +1418,7 @@
         "scripts/practices/controller-skips-the-bus.mjs"
       ],
       "review": ["file-does-what-its-suffix-says"],
-      "no hole known": true
+      "in part": "a `*.util.ts` or a `*.config.ts` of `infrastructure/` that reads the disk or calls out itself, and that a handler calls with no port, and a statement with no SQL in it on another name for the manager, `const rows = manager`"
     },
     "The module contract": {
       "check": ["package.json#check:api-structure"],
@@ -1534,7 +1539,7 @@
         "scripts/practices/misdescribed-answer.mjs"
       ],
       "review": ["row-past-the-last-is-reached", "excuse-is-true", "line-that-went-is-not-missed"],
-      "no hole known": true
+      "in part": "a list that raw SQL in small letters orders or stops, `order by … limit 50`"
     },
     "The paging primitives": {
       "check": ["apps/api/src/config/__tests__/list-pages.integration.spec.ts"],
@@ -1546,7 +1551,7 @@
         "left-out-is-not-null",
         "line-that-went-is-not-missed"
       ],
-      "no hole known": true
+      "in part": "a page that raw SQL in small letters cuts, `order by … limit $2`"
     },
     "Moving a bare array to a page": {
       "check": ["apps/api/src/config/__tests__/list-pages.integration.spec.ts"],
@@ -1617,6 +1622,7 @@
         "apps/api/.dependency-cruiser.cjs#domain-no-outward-imports",
         "apps/api/.dependency-cruiser.cjs#application-knows-no-interface",
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
+        "apps/api/.dependency-cruiser.cjs#published-files-hand-out-no-adapter",
         "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
         "scripts/practices/controller-skips-the-bus.mjs",
         "scripts/practices/clock-in-domain.mjs",
@@ -1893,7 +1899,7 @@
         "excuse-is-true",
         "linter-asks-as-much-as-before"
       ],
-      "in part": "an effect that calls a function of its file, `void load()`, which sets state or fetches; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
+      "in part": "an effect that calls a function of its file, `void load()`, which sets state or fetches, or that reads through a repository, `hosts.list().then(setNames)`; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
     },
     "Add a feature": {
       "check": ["package.json#check:structure"],
@@ -1963,7 +1969,7 @@
         "surface-is-the-one-the-design-names",
         "file-is-in-its-records-feature"
       ],
-      "in part": "a decision that the markup, an `if` or a loop of a component that was there takes from a date, a count or an id"
+      "in part": "a decision that the markup, an `if` or a loop of a component that was there takes from an id, or from a count with `===`"
     },
     "Telling the user something worked, or didn't": {
       "review": [
@@ -2115,7 +2121,7 @@
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
       ],
       "review": ["each-piece-is-in-its-layer", "kit-piece-has-two-features"],
-      "in part": "`window` or `document` in a function that `core` or `consumer` already has, and a decision that the markup, an `if` or a loop of a component that was there takes from a date, a count or an id"
+      "in part": "`window` or `document` in a function that `core` or `consumer` already has, and a decision that the markup, an `if` or a loop of a component that was there takes from an id, or from a count with `===`"
     },
     "The placement grid": {
       "check": [
@@ -2123,7 +2129,7 @@
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
       ],
       "review": ["each-piece-is-in-its-layer", "kit-piece-has-two-features"],
-      "in part": "a decision that the markup, an `if` or a loop of a component that was there takes from a date, a count or an id"
+      "in part": "a decision that the markup, an `if` or a loop of a component that was there takes from an id, or from a count with `===`"
     },
     "Dependency direction": {
       "check": [
@@ -2269,7 +2275,7 @@
         "package.json#check:structure"
       ],
       "review": ["linter-asks-as-much-as-before"],
-      "no hole known": true
+      "in part": "a folder read with Metro’s `require.context`, which is no import that a rule sees"
     },
     "The query cache": {
       "check": ["packages/frontend/core/src/react/__tests__/persistence.spec.ts"],
@@ -2301,7 +2307,7 @@
         "package.json#check:structure"
       ],
       "review": ["linter-asks-as-much-as-before"],
-      "no hole known": true
+      "in part": "a folder read with Metro’s `require.context`, which is no import that a rule sees"
     }
   },
   "packages/frontend/design-system/AGENTS.md": {
@@ -2382,7 +2388,7 @@
     },
     "What does not live here": {
       "review": ["each-piece-is-in-its-layer"],
-      "in part": "a sum, or a verdict on a date or a count, that a component works out inside its markup"
+      "in part": "a sum that a component works out inside its markup, and a verdict there on a count with `===`"
     },
     "Schemas carry no message strings": {
       "check": ["scripts/practices/message-in-schema.mjs"],
