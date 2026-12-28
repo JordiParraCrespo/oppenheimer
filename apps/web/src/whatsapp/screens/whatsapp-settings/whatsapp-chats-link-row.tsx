@@ -1,5 +1,4 @@
 import { SettingsListRow, SettingsListRowOpen } from '@oppenheimer/design-system-web';
-import { ChevronRight } from '@oppenheimer/design-system-web/icons';
 import type { WhatsappAccountEntity } from '@oppenheimer/frontend-consumer';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +15,7 @@ export function WhatsappChatsLinkRow({ account }: { account: WhatsappAccountEnti
       align="center"
       data-testid="whatsapp-chats-link"
       meta={t('settings.whatsapp.chats.linkMeta')}
-      actions={<ChevronRight aria-hidden className="size-4 text-fg-subtle" />}
+      opens
     >
       <SettingsListRowOpen
         aria-label={t('settings.whatsapp.chats.manageLabel', { label: account.label })}

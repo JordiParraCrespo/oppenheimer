@@ -4,7 +4,6 @@ import {
   SettingsListRowSkeleton,
   Skeleton,
 } from '@oppenheimer/design-system-web';
-import { ChevronRight } from '@oppenheimer/design-system-web/icons';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
@@ -55,11 +54,7 @@ export function BotSkillsSkeleton() {
         </div>
         <SettingsGroup>
           {[2, 0].map((index) => (
-            <SettingsListRowSkeleton
-              key={index}
-              index={index}
-              actions={<ChevronRight className="size-4 text-fg-subtle" />}
-            />
+            <SettingsListRowSkeleton key={index} index={index} opens />
           ))}
         </SettingsGroup>
       </section>

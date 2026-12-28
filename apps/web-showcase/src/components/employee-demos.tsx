@@ -16,7 +16,7 @@ import { BotFaceItem, BotFaces } from '@oppenheimer/design-system-web/bot-faces'
 import { BotItem, BotList } from '@oppenheimer/design-system-web/bot-item';
 import { Button } from '@oppenheimer/design-system-web/button';
 import { IconButton } from '@oppenheimer/design-system-web/icon-button';
-import { ChevronLeftIcon, ChevronRight, CircleCheckIcon, ClockIcon, EllipsisIcon, EyeIcon, GitMergeIcon, LockIcon, PencilIcon, PlusIcon, WebhookIcon, XIcon, ZapIcon } from '@oppenheimer/design-system-web/icons';
+import { ChevronLeftIcon, CircleCheckIcon, ClockIcon, EllipsisIcon, EyeIcon, GitMergeIcon, LockIcon, PencilIcon, PlusIcon, WebhookIcon, XIcon, ZapIcon } from '@oppenheimer/design-system-web/icons';
 import { Input } from '@oppenheimer/design-system-web/input';
 import {
   ActivityFeed,
@@ -415,7 +415,7 @@ export function SettingsListDemo() {
         <SettingsListRow muted kind="Shared" meta="From Quota Bot">
           The billing service owns usage limits
         </SettingsListRow>
-        <SettingsListRow meta="2.1 kB · Oct 2" actions={<ChevronRight aria-hidden className="size-4 text-fg-subtle" />}>
+        <SettingsListRow meta="2.1 kB · Oct 2" opens>
           <SettingsListRowOpen className="font-mono">notes/plan.md</SettingsListRowOpen>
         </SettingsListRow>
         <SettingsAddRow

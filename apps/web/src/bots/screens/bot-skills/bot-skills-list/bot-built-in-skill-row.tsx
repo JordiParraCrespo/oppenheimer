@@ -1,5 +1,4 @@
 import { SettingsListRow, SettingsListRowOpen } from '@oppenheimer/design-system-web';
-import { ChevronRight } from '@oppenheimer/design-system-web/icons';
 import type { BotBuiltInSkillText } from '@oppenheimer/shared/schemas/bot-skill';
 import { useTranslation } from 'react-i18next';
 import { skillKind } from '../../../lib/skill-row';
@@ -23,7 +22,7 @@ export function BotBuiltInSkillRow({
     <SettingsListRow
       meta={t('bots.settings.skills.builtIn.meta')}
       kind={kind ? t(`bots.settings.skills.${kind}`) : undefined}
-      actions={<ChevronRight aria-hidden className="size-4 text-fg-subtle" />}
+      opens
     >
       <SettingsListRowOpen className="font-mono" onClick={onView}>
         /{skill.name}

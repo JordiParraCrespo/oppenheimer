@@ -1,5 +1,4 @@
 import { SettingsListRow, SettingsListRowOpen } from '@oppenheimer/design-system-web';
-import { ChevronRight } from '@oppenheimer/design-system-web/icons';
 import { formatAge } from '@oppenheimer/frontend-web';
 import type { BotComputerJobResponse } from '@oppenheimer/shared/schemas/bot-computer';
 import { useTranslation } from 'react-i18next';
@@ -38,7 +37,7 @@ export function BotComputerJobRow({
       ]
         .filter(Boolean)
         .join(' · ')}
-      actions={<ChevronRight aria-hidden className="size-4 text-fg-subtle" />}
+      opens
     >
       <SettingsListRowOpen onClick={onOpenLog}>{job.name}</SettingsListRowOpen>
       <span className="font-mono text-fg-muted"> · {job.command}</span>

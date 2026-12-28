@@ -1,5 +1,6 @@
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
+import { ChevronRightIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
@@ -110,13 +111,15 @@ function SettingsHeading({ className, ...props }: React.ComponentProps<'h2'>) {
  * not change (a fact shared from another bot). An edit in place passes the
  * field as `children` instead of the text. A row that is only its text (the
  * card's empty row, "No skills yet.") centres it in the row's height. A record
- * that opens takes a `SettingsListRowOpen` as its text.
+ * that opens takes `opens` and a `SettingsListRowOpen` as its text; it ends in a
+ * chevron when it has no `actions`.
  */
 function SettingsListRow({
   lead,
   meta,
   kind,
   actions,
+  opens = false,
   muted = false,
   align = 'start',
   className,
@@ -127,11 +130,13 @@ function SettingsListRow({
   meta?: React.ReactNode;
   kind?: React.ReactNode;
   actions?: React.ReactNode;
+  opens?: boolean;
   muted?: boolean;
   /** `center` for a one-line record with a control (a connector and its switch). */
   align?: 'start' | 'center';
 }) {
-  const textOnly = !lead && !meta && !kind && !actions;
+  const trailing = actions ?? (opens ? <ChevronRightIcon aria-hidden className="size-4 text-fg-subtle" /> : null);
+  const textOnly = !lead && !meta && !kind && !trailing;
   return (
     <div
       data-slot="settings-list-row"
@@ -162,7 +167,7 @@ function SettingsListRow({
           </span>
         ) : null}
       </span>
-      {actions ? <span className="flex shrink-0 items-center gap-1 self-center text-[12.5px] text-fg-subtle has-[a,button,[role=switch]]:relative">{actions}</span> : null}
+      {trailing ? <span className="flex shrink-0 items-center gap-1 self-center text-[12.5px] text-fg-subtle has-[a,button,[role=switch]]:relative">{trailing}</span> : null}
     </div>
   );
 }
@@ -171,7 +176,7 @@ function SettingsListRow({
  * SettingsListRowOpen — the text of a `SettingsListRow` that opens its record:
  * a button stretched over the whole row, which takes the hover wash and, on
  * the keyboard, a ring. The row's `actions` stay above it and press on their
- * own; a row with none ends in a `ChevronRight`. `render` swaps the button
+ * own. `render` swaps the button
  * for the router's link when the record is a page.
  */
 function SettingsListRowOpen({ className, render, ...props }: useRender.ComponentProps<'button'>) {

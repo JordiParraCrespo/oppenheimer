@@ -1,5 +1,4 @@
 import { SettingsListRow, SettingsListRowOpen } from '@oppenheimer/design-system-web';
-import { ChevronRight } from '@oppenheimer/design-system-web/icons';
 import { fileSize, formatMediumDate, useLocale } from '@oppenheimer/frontend-web';
 import type { BotComputerEntryResponse } from '@oppenheimer/shared/schemas/bot-computer';
 
@@ -18,7 +17,7 @@ export function BotComputerFileRow({
   return (
     <SettingsListRow
       meta={`${fileSize(file.bytes, locale)} · ${formatMediumDate(new Date(file.modifiedAt), locale)}`}
-      actions={<ChevronRight aria-hidden className="size-4 text-fg-subtle" />}
+      opens
     >
       <SettingsListRowOpen className="break-all font-mono" onClick={onOpen}>
         {name}
