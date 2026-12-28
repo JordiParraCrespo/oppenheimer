@@ -3,7 +3,14 @@
 // again, or a CI script edit that stops forcing one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apiSuitesNeeded, classify } from './selection.mjs';
+import {
+  apiSuitesNeeded,
+  auditEvalNeeded,
+  classify,
+  consoleFilesToFollow,
+  readsFromDisk,
+  rootManifestChange,
+} from './selection.mjs';
 
 test('the pipeline, the lockfile and the workflow still force a full run', () => {
   for (const file of [
@@ -125,4 +132,70 @@ test('the copy the API renders, or anything else of its, runs them', () => {
       file,
     );
   }
+});
+
+test('a new eval or repo check in the root package.json runs lint, and any other edit everything', () => {
+  const manifest = (scripts, rest = {}) => JSON.stringify({ scripts, ...rest });
+  const before = manifest({ test: 'turbo run test', 'check:bundle': 'a' });
+  const with_ = (more) => manifest({ test: 'turbo run test', 'check:bundle': 'a', ...more });
+  assert.equal(rootManifestChange(before, with_({ 'eval:new': 'tsx x' })), 'lint-only');
+  assert.equal(rootManifestChange(before, with_({ 'check:new': 'node x' })), 'lint-only');
+  // The test job runs these.
+  assert.equal(rootManifestChange(before, with_({ 'check:bundle': 'b' })), 'global');
+  assert.equal(rootManifestChange(before, with_({ 'check:public-api': 'b' })), 'global');
+  assert.equal(rootManifestChange(before, with_({ test: 'b' })), 'global');
+  // Lint runs this one only with the web app, so lint alone could skip it.
+  assert.equal(rootManifestChange(before, with_({ 'check:singletons': 'b' })), 'global');
+  const dependency = manifest(JSON.parse(before).scripts, { devDependencies: { turbo: '3' } });
+  assert.equal(rootManifestChange(before, dependency), 'global');
+
+  assert.deepEqual(classify(['package.json']).global, ['package.json']);
+  assert.deepEqual(classify(['package.json'], { manifest: 'lint-only' }), {
+    global: [],
+    lintOnly: ['package.json'],
+    owners: [],
+  });
+});
+
+test('the example environment selects the API and its suites, not everything', () => {
+  assert.deepEqual(classify(['.env.example']).owners, ['@oppenheimer/api']);
+  assert.equal(apiSuitesNeeded(['.env.example'], ['apps/api']), true);
+});
+
+test('the frontend audit eval is needed when its cases or the checks it runs change', () => {
+  assert.equal(auditEvalNeeded(['scripts/evals/frontend-audit/cases.json']), true);
+  assert.equal(auditEvalNeeded(['scripts/check-react-compiler.mjs']), true);
+  assert.equal(auditEvalNeeded(['apps/web/src/main.tsx', 'pnpm-lock.yaml']), false);
+});
+
+test("only a change inside the console's own sources is followed to the tests it reaches", () => {
+  const reader = 'apps/web/src/features/sessions/__tests__/reads-css.spec.ts';
+  const follow = (changed, packages = ['@oppenheimer/web'], exists = () => true) =>
+    consoleFilesToFollow({ changed, packages, readers: [reader], exists });
+  const file = 'apps/web/src/features/hosts/components/host-row.tsx';
+
+  // The spec that reads from disk comes along: no import says what it needs.
+  assert.deepEqual(follow([file, 'README.md']), [file, reader]);
+  // A shared package reaches the console through its build, which hides it.
+  assert.equal(follow([file], ['@oppenheimer/frontend-web', '@oppenheimer/web']), null);
+  assert.equal(follow([file, 'apps/web/vitest.config.ts']), null);
+  assert.equal(follow([file, 'apps/web/package.json']), null);
+  // Nothing leads to a deleted file.
+  assert.equal(
+    follow([file], undefined, () => false),
+    null,
+  );
+  // The console selected by a script it owns, with no source of its own changed.
+  assert.equal(follow(['scripts/check-bundle-size.mjs']), null);
+});
+
+test('a source that reads others from disk is told apart from one that imports them', () => {
+  assert.equal(readsFromDisk("import { readFileSync } from 'node:fs';"), true);
+  assert.equal(readsFromDisk("import css from '../styles.css?raw';"), true);
+  assert.equal(readsFromDisk("const all = import.meta.glob('./*.ts');"), true);
+  assert.equal(readsFromDisk("import { useHosts } from './hooks';"), false);
+});
+
+test("the backend's unused-code config runs the check it configures", () => {
+  assert.deepEqual(classify(['knip.backend.json']).lintOnly, ['knip.backend.json']);
 });
