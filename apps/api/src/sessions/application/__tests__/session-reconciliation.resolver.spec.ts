@@ -57,8 +57,16 @@ function deleting(state: 'starting' | 'open', acceptUnpushedWork: boolean): Work
 }
 
 /** A session the API stopped `ago` milliseconds back, which its host has not been seen to do. */
-function stopping(state: 'starting' | 'open', ago = 0): WorkSessionEntity {
+function stopping(state: 'starting' | 'open', ago = 0, seen = false): WorkSessionEntity {
   const entity = session(state);
+  if (seen) {
+    entity.recordEvent({
+      seq: 2,
+      kind: 'agent.observed',
+      payload: { state: 'working' },
+      occurredAt: new Date(Date.now() - ago),
+    });
+  }
   entity.recordEvent({
     seq: 3,
     kind: 'session.stopped',
@@ -80,8 +88,10 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
   // lock; any other read or write of the sessions is not its to make.
   const sessions = workSessionRepositoryFake({
     findUnresolvedForHostForMachine: async () => rows,
-    findStopsOwedForMachine: async () =>
-      rows.map((row) => row.session).filter((row) => row.stopOwedSince !== null),
+    findStoppedToSettleForMachine: async (_hostId, held) =>
+      rows
+        .map((row) => row.session)
+        .filter((row) => row.stopOwedSince || (row.stoppedAt && held.includes(row.id))),
     // The row under the lock is the one the resolver read, unless a test says otherwise.
     appendEventsIf: async (row, _events, holds) =>
       holds(row.fold, null) ? { accepted: ['k'], rejected: [], appended: [] } : null,
@@ -363,25 +373,24 @@ describe('a stop still owed to its host', () => {
     expect(h.dispatch.stop).toHaveBeenCalledWith(running);
   });
 
-  it('leaves alone a stopped session started again on its host, with no stop owed', async () => {
-    const back = stopping('open');
-    back.recordEvent({
-      seq: 4,
-      kind: 'session.stop_confirmed',
-      payload: {},
-      occurredAt: new Date(),
-    });
-    const h = harness([{ session: back }]);
+  // What breaks this: a session's host lists it only once its repository is
+  // cloned, minutes after it said it started, so its absence read as stopped
+  // lets the agent start its task behind "Stopped".
+  it('is not confirmed while the host may still be building the session', async () => {
+    const building = stopping('open', 10 * 60_000);
+    const h = harness([{ session: building }]);
 
-    await h.resolver.reconcile(HOST, 'run-1', EPOCH, [back.id]);
-    await h.resolver.settleStops(HOST, [back.id]);
-
-    expect(back.stoppedAt).not.toBeNull();
-    expect(h.dispatch.stop).not.toHaveBeenCalled();
+    await h.resolver.reconcile(HOST, 'run-1', EPOCH, []);
+    expect(h.dispatch.stop.mock.calls).toEqual([[building]]);
+    await h.resolver.settleStops(HOST, []);
+    expect(h.sessions.appendEventsIf).not.toHaveBeenCalled();
   });
 
-  it('is confirmed once the host no longer lists the session', async () => {
-    const h = harness([{ session: stopping('open') }]);
+  it.each([
+    ['whose agent was seen, soon after', 60_000, true],
+    ['never seen, once no build could be going', 2 * 60 * 60_000, false],
+  ])('is confirmed for a session %s', async (_case, ago, seen) => {
+    const h = harness([{ session: stopping('open', ago, seen) }]);
 
     await h.resolver.settleStops(HOST, []);
 
@@ -390,6 +399,37 @@ describe('a stop still owed to its host', () => {
       { kind: 'session.stop_confirmed', source: 'api' },
     ]);
     expect(h.dispatch.stop).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a restart asked for while the host was away takes the
+  // owed stop's place, never arrives, and the agent works on behind "Stopped".
+  it('that a restart replaced records the session its host still runs as running', async () => {
+    const wanted = stopping('open', 60_000);
+    const deleted = stopping('open', 60_000);
+    for (const row of [wanted, deleted]) {
+      row.recordEvent({
+        seq: 4,
+        kind: 'session.restart_requested',
+        payload: {},
+        occurredAt: new Date(),
+      });
+    }
+    deleted.recordEvent({
+      seq: 5,
+      kind: 'session.close_requested',
+      payload: { acceptUnpushedWork: true },
+      occurredAt: new Date(),
+    });
+    const h = harness([{ session: wanted }, { session: deleted }]);
+
+    await h.resolver.settleStops(HOST, [wanted.id, deleted.id]);
+
+    expect(h.dispatch.stop).not.toHaveBeenCalled();
+    expect(h.sessions.appendEventsIf).toHaveBeenCalledTimes(1);
+    expect(h.sessions.appendEventsIf.mock.calls[0]?.[0]).toBe(wanted);
+    expect(h.sessions.appendEventsIf.mock.calls[0]?.[1]).toMatchObject([
+      { kind: 'session.restarted', source: 'api' },
+    ]);
   });
 
   it('is sent again by a heartbeat only once the host has had time to act on it', async () => {

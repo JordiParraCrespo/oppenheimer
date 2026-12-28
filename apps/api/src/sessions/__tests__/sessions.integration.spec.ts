@@ -467,8 +467,10 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         kind,
         payload,
       });
-      const owedOnHost = async () =>
-        (await repository.findStopsOwedForMachine(hostId)).filter((row) => row.id === work.id);
+      const owedOnHost = async (held: string[] = []) =>
+        (await repository.findStoppedToSettleForMachine(hostId, held)).filter(
+          (row) => row.id === work.id,
+        );
 
       expect(await owedOnHost()).toEqual([]);
       await repository.appendEvents(work, [entry(SESSION_EVENT_KINDS.STOPPED, { owed: true })]);
@@ -484,6 +486,8 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         (fold) => fold.stopOwedSince?.getTime() === since,
       );
       expect(await owedOnHost()).toEqual([]);
+      // Stopped with none owed, it is still read when its host says it runs it.
+      expect(await owedOnHost([work.id])).toHaveLength(1);
     });
 
     it('lets two sessions with no idempotency key both land', async () => {

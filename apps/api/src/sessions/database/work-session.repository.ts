@@ -643,14 +643,21 @@ export class WorkSessionRepository
     });
   }
 
-  async findStopsOwedForMachine(hostId: string): Promise<WorkSessionEntity[]> {
+  async findStoppedToSettleForMachine(
+    hostId: string,
+    heldSessionIds: readonly string[],
+  ): Promise<WorkSessionEntity[]> {
     const records = await this.unscopedQuery(
-      'a heartbeat settles the stops its host is owed; the host proved who it is with a signature and there is no person on the frame',
+      'a heartbeat settles what its host runs against what reads stopped; the host proved who it is with a signature and there is no person on the frame',
     )
       .where('session.hostId = :hostId', { hostId })
       // The states spelled as the hello's read spells them, so it is the same index.
       .andWhere('session.state IN (:...states)', { states: ['starting', 'open', 'failed'] })
-      .andWhere('session.stopOwedSince IS NOT NULL')
+      .andWhere(
+        `(session.stopOwedSince IS NOT NULL OR
+          (session.state = 'open' AND session.stoppedAt IS NOT NULL AND session.id = ANY(:held)))`,
+        { held: [...heldSessionIds] },
+      )
       .orderBy('session.createdAt', 'ASC')
       .getMany();
     if (records.length === 0) return [];

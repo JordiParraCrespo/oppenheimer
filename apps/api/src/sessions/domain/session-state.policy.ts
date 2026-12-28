@@ -328,8 +328,8 @@ export interface SessionFold {
   /**
    * Since when a stop is owed to the host: one the API recorded and no host has
    * been seen to carry out. Null when none is. What the reconciliation sends
-   * again; a session the host started again by itself has none owed, and is
-   * left running.
+   * again; a session that reads stopped with none owed, and runs on its host,
+   * is recorded running.
    */
   stopOwedSince: Date | null;
   /** Null until something names the session; the slug stands in until then. */

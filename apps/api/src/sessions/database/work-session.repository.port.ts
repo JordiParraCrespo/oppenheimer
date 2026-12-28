@@ -165,10 +165,13 @@ export interface WorkSessionRepositoryPort {
 
   /**
    * The host's unresolved sessions with a stop still owed (`stopOwedSince`),
-   * unscoped for the same reason. Read on every heartbeat, and nearly always
-   * empty.
+   * and those that read stopped among the ones it says it runs, unscoped for
+   * the same reason. Read on every heartbeat, and nearly always empty.
    */
-  findStopsOwedForMachine(hostId: string): Promise<WorkSessionEntity[]>;
+  findStoppedToSettleForMachine(
+    hostId: string,
+    heldSessionIds: readonly string[],
+  ): Promise<WorkSessionEntity[]>;
 
   /**
    * The sessions on a host whose agent is up — neither resolved nor stopped —

@@ -25,9 +25,10 @@ export interface SessionReconciliationPort {
   ): Promise<HostReconciliationOutcome>;
 
   /**
-   * A heartbeat's half of it: the stops the host is owed, against the sessions
-   * it says it runs. One no longer listed is confirmed; one still listed well
-   * after its stop is sent the stop again.
+   * A heartbeat's half of it: what reads stopped against the sessions the host
+   * says it runs. An owed stop is confirmed for one it has built and no longer
+   * lists, and sent again for one still listed well after it; one listed with
+   * no stop owed is recorded running.
    */
   settleStops(hostId: string, heldSessionIds: readonly string[]): Promise<void>;
 }

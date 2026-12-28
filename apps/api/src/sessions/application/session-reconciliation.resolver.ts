@@ -30,12 +30,10 @@ import type {
  * `session.closed` even for a session it no longer knows. An owed close replaces an
  * owed launch: a session is never built only to be closed. A `failed` session is read
  * for that alone: a person may delete one, and nothing else here concerns it.
- * A session with a **stop still owed** (the fold's `stopOwedSince`) is never launched:
- * one the host runs is sent the stop again, and one it does not has its stop confirmed.
- * Only an owed stop is sent: a session that reads stopped and runs on its host with none
- * owed was started again there, and is left alone. Heartbeats settle stops the same way,
- * since a stop queued on a link already dead is lost without a hello to say so, and the
- * runner reports no stop it was ordered.
+ * A session with a **stop still owed** (the fold's `stopOwedSince`) is never launched,
+ * and is sent the stop again whether or not the host lists it: one it is still building
+ * is not listed, and the stop then waits its turn behind the build. Heartbeats settle the
+ * rest (`settleStops`), since the runner reports no stop it was ordered.
  * A started cloud session is never held by its host, so it is never recorded stopped.
  * What the host holds that the rows do not know is logged and left alone: ending
  * someone's work is not a side effect of a hello.
@@ -107,8 +105,7 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
         });
         if (delivered) outcome.reclosed.push(session.id);
       } else if (session.stopOwedSince) {
-        if (!held.has(session.id)) await this.confirmStopped(session);
-        else if ((await this.dispatch.stop(session)).delivered) outcome.restopped.push(session.id);
+        if ((await this.dispatch.stop(session)).delivered) outcome.restopped.push(session.id);
       }
     }
 
@@ -126,24 +123,63 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
     return outcome;
   }
 
+  /**
+   * What a host says it runs, against what reads stopped, once a stop has had time to act.
+   * One with the stop owed is sent it again if the host still runs it, and has it confirmed
+   * if not. One with none owed that the host runs is running: a restart whose request took
+   * the owed stop's place and never reached it, a stop it refused, or one started again on
+   * the host itself.
+   */
   async settleStops(hostId: string, heldSessionIds: readonly string[]): Promise<void> {
-    const owed = await this.sessions.findStopsOwedForMachine(hostId);
-    if (owed.length === 0) return;
+    const stopped = await this.sessions.findStoppedToSettleForMachine(hostId, heldSessionIds);
+    if (stopped.length === 0) return;
     const held = new Set(heldSessionIds);
-    for (const session of owed) {
-      if (!held.has(session.id)) await this.confirmStopped(session);
-      else if (stopIsOverdue(session, new Date())) await this.dispatch.stop(session);
+    const now = new Date();
+    for (const session of stopped) {
+      const owed = session.stopOwedSince;
+      if (owed) {
+        if (held.has(session.id)) {
+          if (past(owed, STOP_OVERDUE_MS, now)) await this.dispatch.stop(session);
+        } else if (absenceMeansStopped(session, owed, now)) {
+          await this.confirmStopped(session);
+        }
+      } else if (session.stoppedAt && past(session.stoppedAt, STOP_OVERDUE_MS, now)) {
+        await this.recordRunning(session, session.stoppedAt);
+      }
     }
   }
 
+  /** Written only while the session reads stopped by that same stop, and nobody is deleting it. */
+  private async recordRunning(session: WorkSessionEntity, stoppedAt: Date): Promise<void> {
+    if (session.closeRequest) return;
+    await this.sessions.appendEventsIf(
+      session,
+      [
+        {
+          idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
+            `running-${stoppedAt.getTime()}`,
+            SESSION_EVENT_KINDS.RESTARTED,
+          ),
+          source: 'api',
+          kind: SESSION_EVENT_KINDS.RESTARTED,
+          payload: { source: 'reconciliation' },
+        },
+      ],
+      (fold) =>
+        fold.state === 'open' &&
+        fold.stopOwedSince === null &&
+        fold.closeRequest === null &&
+        fold.stoppedAt?.getTime() === stoppedAt.getTime(),
+    );
+  }
+
   /**
-   * The host was heard not to run it, so its stop is no longer owed. Never for one still
-   * starting: its host may be building it, and lists it only once it is up. Written only
-   * while that same stop is owed, so a restart in between keeps what it asked for.
+   * The host was heard not to run it, so its stop is no longer owed. Written only while
+   * that same stop is owed, so a restart in between keeps what it asked for.
    */
   private async confirmStopped(session: WorkSessionEntity): Promise<void> {
     const since = session.stopOwedSince;
-    if (!since || session.state === 'starting') return;
+    if (!since) return;
     await this.sessions.appendEventsIf(
       session,
       [
@@ -244,7 +280,22 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
 /** Two heartbeats: the one after a stop may have been written before the host acted on it. */
 const STOP_OVERDUE_MS = 30_000;
 
-function stopIsOverdue(session: WorkSessionEntity, now: Date): boolean {
-  const since = session.stopOwedSince;
-  return since !== null && now.getTime() - since.getTime() >= STOP_OVERDUE_MS;
+/** Past any build of a session, for one whose agent was never seen. */
+const BUILD_OVER_MS = 60 * 60_000;
+
+function past(since: Date, ms: number, now: Date): boolean {
+  return now.getTime() - since.getTime() >= ms;
+}
+
+/**
+ * A host lists a session only once it is built, though it reports it started
+ * long before (the clone comes after). So a session missing from the list has
+ * stopped when its agent was seen at work once, or its start failed; for one
+ * never seen (a blank terminal, a stop in the middle of the clone), only once
+ * no build could still be going. One still `starting` is not on its host.
+ */
+function absenceMeansStopped(session: WorkSessionEntity, owed: Date, now: Date): boolean {
+  if (session.state === 'starting') return false;
+  const built = session.lastObservedState !== null || session.state === 'failed';
+  return past(owed, built ? STOP_OVERDUE_MS : BUILD_OVER_MS, now);
 }

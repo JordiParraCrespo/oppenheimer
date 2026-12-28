@@ -345,10 +345,15 @@ come back from the host.
 **A stop is a decision the host still has to carry out** (changed
 2026-12-28). The session reads stopped at once and is never started again
 by itself, but the fold keeps the stop as owed (`stopOwedSince`) until the
-host's process is seen to be gone: `session.stopped` from the host, a hello or a
-heartbeat that no longer lists the session (`session.stop_confirmed`), or
-the host refusing it. While it is owed the hello sends it again, and so
-does a heartbeat that still lists the session 30 seconds on. A session
+process on its host is seen to be gone: `session.stopped` from the host, a
+heartbeat 30 seconds on that does not list the session
+(`session.stop_confirmed`; an hour on for a session whose agent was never
+seen, since a host lists none it is still cloning), or the host refusing it.
+While it is owed the hello sends it again, and so does a heartbeat that
+still lists the session 30 seconds on. A session that reads stopped with
+nothing owed, and that its host lists 30 seconds on, is recorded running
+(`session.restarted`): a restart that took the stop's place and was lost, a
+refused stop, or one started again on the host itself. A session
 stopped before its host ever started it is not launched when the host
 comes back; its Restart button starts it, with its first prompt. Before
 this a stop sent while the link was down, or queued on a link that dropped,
