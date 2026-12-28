@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adminCreateUserSchema,
+  adminUpdateUserSchema,
   createAccessGrantSchema,
   createAutomationSchema,
   createUserSchema,
   putInboxMarkSchema,
+  registerSchema,
   updateAutomationSchema,
   updateOrganizationSchema,
   updateProfileSchema,
@@ -50,6 +53,23 @@ describe('a PATCH body', () => {
 
   it('drops the field an automation is not updated by', () => {
     expect(updateAutomationSchema.parse({ version: 3, active: false })).toEqual({ version: 3 });
+  });
+});
+
+// What breaks this: a name taken as sent, so an account signs up as "   " and lists blank.
+describe('the names an account is created or renamed with', () => {
+  it.each([
+    ['sign-up', registerSchema.shape.firstName],
+    ['sign-up, last name', registerSchema.shape.lastName],
+    ['a user', updateUserSchema.shape.firstName],
+    ['a user, last name', updateUserSchema.shape.lastName],
+    ['an admin creating one', adminCreateUserSchema.shape.name],
+    ['an admin renaming one', adminUpdateUserSchema.shape.name],
+    ['an admin, first name', adminUpdateUserSchema.shape.firstName],
+    ['an admin, last name', adminUpdateUserSchema.shape.lastName],
+  ])('are never spaces alone, and lose the ones around them: %s', (_label, name) => {
+    expect(name.safeParse('   ').success).toBe(false);
+    expect(name.parse(' Ada ')).toBe('Ada');
   });
 });
 

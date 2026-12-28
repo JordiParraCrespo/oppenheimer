@@ -4,11 +4,8 @@ import {
   type CiFindingRelation,
   type PullRequestAnalyticsRange,
 } from '@oppenheimer/shared';
-import { Duration, Time } from '@oppenheimer/shared/time';
+import { addCalendarDays, Duration, mondayOf, Time } from '@oppenheimer/shared/time';
 import { isSessionBranch } from './pull-request-merge.policy';
-
-/** A UTC calendar day, for stepping dates and labels; an elapsed span is a `Duration`. */
-const DAY_MS = 86_400_000;
 
 /**
  * The most closed pull requests one Analytics read takes in full, newest
@@ -56,7 +53,7 @@ export function analyticsWindow(
       days,
       from: startOfLocalDay(localDay, timeZone),
       to,
-      previousFrom: startOfLocalDay(addDays(localDay, -1), timeZone),
+      previousFrom: startOfLocalDay(addCalendarDays(localDay, -1), timeZone),
       localDay,
     };
   }
@@ -118,10 +115,6 @@ function zonedParts(at: Date, timeZone: string) {
     minute: read('minute'),
     second: read('second'),
   };
-}
-
-function addDays(day: string, count: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);
 }
 
 function pad(value: number): string {
@@ -232,9 +225,8 @@ export function timeToMergeOf(
 /** Each day of the window as `YYYY-MM-DD` in UTC, oldest first; today's one local day. */
 export function daysOf(window: AnalyticsWindow): string[] {
   if (window.localDay) return [window.localDay];
-  return Array.from({ length: window.days }, (_, index) =>
-    new Date(window.from.getTime() + (index + 1) * DAY_MS).toISOString().slice(0, 10),
-  );
+  const before = window.from.toISOString().slice(0, 10);
+  return Array.from({ length: window.days }, (_, index) => addCalendarDays(before, index + 1));
 }
 
 /**
@@ -269,13 +261,6 @@ export function barsOf(window: AnalyticsWindow, bucket: AnalyticsBucket): string
 export function barOf(at: string, window: AnalyticsWindow, bucket: AnalyticsBucket): string {
   if (window.localDay) return window.localDay;
   return bucket === 'week' ? mondayOf(at.slice(0, 10)) : at.slice(0, 10);
-}
-
-/** The Monday of a day's week, as `YYYY-MM-DD`. Weeks start on Monday, as the artboard labels them. */
-export function mondayOf(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  const weekday = (date.getUTCDay() + 6) % 7;
-  return new Date(date.getTime() - weekday * DAY_MS).toISOString().slice(0, 10);
 }
 
 /**

@@ -34,10 +34,7 @@ import { BotPlacesToolsFactory } from '../../../apps/api/src/bots-chat/applicati
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import type { PlacesUsageRepositoryPort } from '../../../apps/api/src/bots-chat/database/places-usage.repository.port';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
-import {
-  addDays,
-  placeToday,
-} from '../../../apps/api/src/bots-chat/domain/places/place-hours.policy';
+import { placeToday } from '../../../apps/api/src/bots-chat/domain/places/place-hours.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
@@ -53,6 +50,9 @@ import { arg, type EvalTool, fromApi, pool, transport, writeReport } from '../bo
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ZONE = 'Europe/Madrid';
+const { addCalendarDays } = fromApi(
+  '@oppenheimer/shared/time',
+) as typeof import('@oppenheimer/shared/time');
 const { emptyScope } = fromApi(
   '@oppenheimer/backend-authz',
 ) as typeof import('@oppenheimer/backend-authz');
@@ -98,14 +98,16 @@ function googleHoursOf(hours: Ranges, special: Record<string, Ranges>, today: st
       return { open: { day, hour: oh, minute: om }, close: { day, hour: ch, minute: cm } };
     }),
   );
-  const specialDates = Object.keys(special).map((offset) => addDays(today, Number(offset)));
-  const dated = Array.from({ length: 7 }, (_, offset) => addDays(today, offset)).flatMap((date) => {
-    const offset = `+${Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000)}`;
-    return (special[offset] ?? hours).map(([open, close]) => ({
-      open: point(date, open),
-      close: point(date, close),
-    }));
-  });
+  const specialDates = Object.keys(special).map((offset) => addCalendarDays(today, Number(offset)));
+  const dated = Array.from({ length: 7 }, (_, offset) => addCalendarDays(today, offset)).flatMap(
+    (date) => {
+      const offset = `+${Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000)}`;
+      return (special[offset] ?? hours).map(([open, close]) => ({
+        open: point(date, open),
+        close: point(date, close),
+      }));
+    },
+  );
   return {
     regular: { periods: weekly, weekdayDescriptions: [] },
     current: {

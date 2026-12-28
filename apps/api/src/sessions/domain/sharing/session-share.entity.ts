@@ -1,10 +1,11 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import {
   AggregateRoot,
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   ArgumentOutOfRangeException,
   type CreateEntityProps,
+  generateShareSlug,
 } from '@oppenheimer/backend-ddd/domain';
 import {
   SESSION_SHARE_LIFETIME_MS,
@@ -14,9 +15,6 @@ import {
   sessionShareLifetimeAllowed,
 } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
-
-/** Bytes of entropy in a share's address: 128 bits, 22 base64url characters. */
-const SHARE_SLUG_BYTES = 16;
 
 export interface SessionShareProps {
   organizationId: string;
@@ -113,7 +111,7 @@ export class SessionShareEntity extends AggregateRoot<SessionShareProps> {
       props: {
         organizationId: props.organizationId,
         sessionId: props.sessionId,
-        slug: randomBytes(SHARE_SLUG_BYTES).toString('base64url'),
+        slug: generateShareSlug(),
         ...settingsProps(props.sharedByUserId, props.settings, props.now ?? new Date()),
       },
     });
