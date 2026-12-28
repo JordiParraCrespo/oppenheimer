@@ -160,8 +160,8 @@ The GitHub token that the credential helper hands git is asked of the control
 plane over the link, when git first needs it and one for each session and
 checkout (`daemon/credentials_broker.go`). It is kept in memory alone. Two
 commands run git for no session of the host, `repository.prepare` and the start of
-a cloud session: each brings the token of its repository, sealed, and the runner
-forgets it when the command ends.
+a Claude Code cloud session: each brings the token of its repository, sealed, and
+the runner forgets it when the command ends.
 
 ## The composition root and the daemon
 
