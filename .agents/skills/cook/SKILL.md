@@ -38,6 +38,17 @@ Open a todo list with the chosen skill's steps copied in, in order, then
 follow that skill (`go`, `propose` or `research`) as if it had been invoked
 with this task. A step you skip stays in the list with its reason.
 
+No hook runs in a session that began outside this checkout, as a thread of a
+cloud project does. There the list also holds what the hooks would do:
+
+- first `pnpm install --frozen-lockfile`, and `scripts/stack/cloud-warmup.sh`
+  for the stack;
+- before the first edit in each area, `node .agents/hooks/rules-first.mjs --for
+  <path>…` with the files you are about to touch, and each document that it
+  names, opened whole;
+- at the end the four steps of "Before you call it done" in the root
+  `AGENTS.md`.
+
 A lane can still change on the way: `go` turns into `propose` on its own
 terms, and `research` stops when its proof of concept needs product code.
 
