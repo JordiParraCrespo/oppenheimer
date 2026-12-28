@@ -1,7 +1,8 @@
-import { type ChatToolCall, SessionChat } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { blocksOf } from '../lib/chat-blocks';
-import { exploredPartsOf, exploringCommand } from '../lib/explored';
+import { blocksOf } from '../chat-blocks';
+import { exploredPartsOf, exploringCommand } from '../explored-calls';
+import { SessionChat } from '../session-chat';
+import type { ChatToolCall } from '../session-chat-types';
 
 /**
  * Which of the agent's calls fold into an Explored group, and what its line

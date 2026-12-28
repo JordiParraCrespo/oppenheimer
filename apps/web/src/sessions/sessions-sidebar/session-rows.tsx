@@ -1,9 +1,8 @@
 import { SessionList, useNow } from '@oppenheimer/design-system-web';
-import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import { attentionFor, type SessionEntity } from '@oppenheimer/frontend-consumer';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { attentionFor } from '../lib/session-run-state';
 import { useFoldedChildren } from './hooks/use-folded-children';
 import { descendantsOf, type SessionNode, sessionTree } from './lib/session-tree';
 import { SessionRow } from './session-row/session-row';

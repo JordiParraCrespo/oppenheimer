@@ -9,7 +9,7 @@ import {
   useChatSending,
   useChatTurnIds,
 } from '../hooks/use-session-chat';
-import type { ChatAttach } from '../lib/chat-blocks';
+import type { ChatAttach } from '../lib/chat-view';
 import { useChatFind } from './hooks/use-chat-find';
 import { useDrawnTurns } from './hooks/use-drawn-turns';
 import { SessionChatAttachingSend } from './session-chat-attaching-send';

@@ -1,5 +1,4 @@
-import type { ChatToolCall } from '@oppenheimer/frontend-consumer';
-import { pathParts } from '../../../lib/chat-blocks';
+import { type ChatToolCall, pathParts } from '@oppenheimer/frontend-consumer';
 import { insideTree } from '../../../lib/short-paths';
 
 const FILE_KINDS = new Set(['read', 'edit', 'write']);

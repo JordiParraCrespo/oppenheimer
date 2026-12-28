@@ -1,8 +1,8 @@
 import { DiffStat, ToolCallRow } from '@oppenheimer/design-system-web';
-import type { ChatToolCall } from '@oppenheimer/frontend-consumer';
+import { type ChatToolCall, commandPurposeOf, firstLine } from '@oppenheimer/frontend-consumer';
 import { ChatToolOutput } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { commandPurposeOf, firstLine, groupKindOf } from '../../../lib/chat-blocks';
+import { groupKindOf } from '../../../lib/chat-view';
 import { ChatToolTarget } from './chat-tool-target';
 import { chatToolIcon } from './lib/chat-icons';
 

@@ -4,17 +4,45 @@ export {
   type ChatCommandTail,
   readAgentActivity,
 } from './chat/agent-activity';
+export {
+  answerTextOf,
+  blocksOf,
+  type ChangedFile,
+  type ChatBlock,
+  foldedBlocks,
+  shownImages,
+} from './chat/chat-blocks';
+export {
+  type ChatContext,
+  chatVocabulary,
+  latestContext,
+  latestModel,
+  openTasks,
+  pendingQuestion,
+} from './chat/chat-latest';
+export {
+  commandPurposeOf,
+  firstLine,
+  modelName,
+  pathParts,
+  planParts,
+  tailLinesOf,
+} from './chat/chat-text';
+export { speedOf, workingSince } from './chat/chat-timing';
 export type {
   CloudChatFeed,
   CloudChatReply,
   PendingCloudReply,
 } from './chat/cloud-chat-feed';
+export { exploredPartsOf } from './chat/explored-calls';
 export {
   type ChatFeedbackAction,
   type ChatFeedbackActionKind,
   type ChatFeedbackDraft,
   readFeedbackDraft,
 } from './chat/feedback-draft';
+export { patchOfEdits } from './chat/file-patch';
+export { type PermissionChoice, permissionChoices } from './chat/permission-choices';
 export {
   type ChatPendingPermission,
   type ChatPermissionPrompt,
@@ -47,6 +75,14 @@ export type {
   ChatTranscriptImage,
   ChatTurn,
 } from './chat/session-chat-types';
+export {
+  type SubagentRowState,
+  subagentActivityOf,
+  subagentOutcomeOf,
+  subagentSpanOf,
+  subagentStateOf,
+  subagentTurnOf,
+} from './chat/subagent-calls';
 export { canContinueOnHost, continueOnHost } from './cloud-continue';
 export {
   type AttachTicket,
@@ -89,6 +125,7 @@ export {
   type SessionSearch,
   sessionSearchOf,
 } from './session-groups';
+export { type AgentReportWord, agentNoteFor, attentionFor } from './session-needs';
 export { isSessionNotFound } from './session-not-found';
 export { type SessionStateWord, stateWordFor } from './session-state-word';
 export type {
@@ -97,9 +134,11 @@ export type {
   SessionStartStepId,
   SessionStartStepState,
 } from './session-steps';
+export { agentsBeside, windowAgent } from './session-windows';
 export { localTerminalsModule, SessionsModule } from './sessions.module';
 export { SessionsService } from './sessions.service';
 export { settleEach } from './settle-each';
+export { type StartLogReadState, startLogStallDeadline } from './start-log-stall';
 export type {
   DeviceChoice,
   DeviceInfo,
