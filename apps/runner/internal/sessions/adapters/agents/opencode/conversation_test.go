@@ -395,6 +395,30 @@ func TestAnOpenCodeTurnRefusedAPermissionEnds(t *testing.T) {
 	}
 }
 
+// A message sent while a turn waits on a permission is left with no reply when
+// the permission is refused (1.19.6). Regression: the chat drew it as at work
+// for ever. One just sent, whose turn has not begun, is not ended.
+func TestAnOpenCodeMessageNoTurnAnswersEnds(t *testing.T) {
+	oc := newServer(t)
+	oc.busy = map[string]bool{"ses_1": true}
+	oc.conversation("ses_1", 10)
+	oc.say("ses_1", userMessage("msg_1", "Run the tests"))
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+	oc.checked(t)
+	if got := sink.Entries(); len(got) != 1 {
+		t.Fatalf("entries = %v, want the message alone while its turn runs", got)
+	}
+	oc.mu.Lock()
+	oc.busy = nil
+	oc.mu.Unlock()
+	chattest.Eventually(t, "the turn's end", func() bool { return len(sink.Entries()) == 2 })
+	last, _ := sink.Entries()[1]["message"].(map[string]any)
+	if last["content"] != "[Request interrupted by user]" {
+		t.Fatalf("last = %v, want the turn ended", last)
+	}
+}
+
 // The session's conversation is the newest one touched since it launched,
 // and `/new` in the TUI moves the chat to the new one from its top. An older
 // conversation in the same folder is never shown as this session's.
@@ -504,6 +528,7 @@ func TestTheChatFollowsOnlyTheConversationsInTheSessionsDirectory(t *testing.T) 
 // its own.
 func TestTheChatFollowsItsOwnOpenCodeNotAnotherInTheSameFolder(t *testing.T) {
 	oc := newServer(t)
+	oc.busy = map[string]bool{"ses_mine": true, "ses_theirs": true}
 	oc.conversation("ses_mine", 1_700_000_100_000)
 	oc.say("ses_mine", userMessage("msg_1", "connect to the raspberry pi"))
 	reader := transcript.New(transcript.Options{})
@@ -555,6 +580,7 @@ func TestTheChatFollowsItsOwnOpenCodeNotAnotherInTheSameFolder(t *testing.T) {
 // one.
 func TestTheRunnersListenerSupersedesWhatTheChatHeardBefore(t *testing.T) {
 	oc := newServer(t)
+	oc.busy = map[string]bool{"ses_mine": true, "ses_theirs": true}
 	oc.conversation("ses_mine", 1_700_000_100_000)
 	oc.say("ses_mine", userMessage("msg_1", "the first conversation"))
 	reader := transcript.New(transcript.Options{})

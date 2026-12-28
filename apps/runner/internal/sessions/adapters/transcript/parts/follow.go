@@ -80,7 +80,9 @@ type follower struct {
 	// newest is the newest message id read, and full asks the next check for
 	// the whole history rather than its last lastRead messages.
 	newest string
-	full   bool
+	// idle is what readEnd waits on.
+	idle idleSeen
+	full bool
 	// windowed is off once a window read did not reach the newest message
 	// already read: a store that pages from the oldest, read whole.
 	windowed bool

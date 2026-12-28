@@ -9,9 +9,10 @@ import (
 
 // readEnd ends a turn whose end the store has no word of. OpenCode stops at a
 // permission the person refuses, or a question they dismiss, and leaves the
-// reply as one that goes on with its calls' answers; a reply cut off with its
-// process is left unfinished. The chat would draw either as work under way,
-// and hold every message written after it.
+// reply as one that goes on with its calls' answers; a message that waited
+// behind that turn is left with no reply, and a reply cut off with its process
+// unfinished. The chat would draw each as work under way, and hold every
+// message written after it.
 //
 // last is the newest message as this check read it. The store may have moved
 // since, so once it says the conversation is idle, last must still be the
@@ -23,7 +24,18 @@ func (f *follower) readEnd(ctx context.Context, last Info) {
 		return
 	}
 	if idle, err := idler.Idle(ctx, f.session); err != nil || !idle {
+		f.idle = idleSeen{}
 		return
+	}
+	if last.Role == "user" {
+		// A message is there a moment before its turn is.
+		if f.idle.message != last.ID {
+			f.idle = idleSeen{message: last.ID, at: time.Now()}
+			return
+		}
+		if time.Since(f.idle.at) < unansweredFor {
+			return
+		}
 	}
 	now, err := f.api.Messages(ctx, f.session, 1)
 	if err != nil || len(now) == 0 {
@@ -44,8 +56,21 @@ func (f *follower) readEnd(ctx context.Context, last Info) {
 	})
 }
 
-// open is whether a message is a reply that says its turn goes on: not
-// finished, or finished for its calls' answers.
+// unansweredFor is how long a conversation is idle on a message before it is
+// one no turn will answer.
+const unansweredFor = time.Second
+
+// idleSeen is the message a conversation was first seen idle on, and when.
+type idleSeen struct {
+	message string
+	at      time.Time
+}
+
+// open is whether a turn goes on after this message, by what it says: one of
+// the person's, or a reply not finished, or finished for its calls' answers.
 func (i Info) open() bool {
+	if i.Role == "user" {
+		return true
+	}
 	return i.Role == "assistant" && i.Error == nil && (i.Time.Completed == 0 || i.Finish == ToolCalls)
 }
