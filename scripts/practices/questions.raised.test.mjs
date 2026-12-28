@@ -248,7 +248,18 @@ const RAISES = {
       ],
     ],
     // The insert that a new limit is for may be there already.
-    [REPOSITORY, ['    const held = await manager.count(HostOrmEntity, { where });']],
+    [
+      REPOSITORY,
+      [
+        '    const held = await manager.count(HostOrmEntity, { where });',
+        ...forEachOf(
+          'HOSTS_MAX HOSTS_LIMIT HOSTS_PER_ACCOUNT MAX_HOSTS max limits.maxHosts',
+          (cap) => `    return held.length >= ${cap};`,
+        ),
+        '    if (maxHosts <= held) return false;',
+        '    if (max - held <= 0) return false;',
+      ],
+    ],
   ],
   'secret-stays-inside': [
     // Under a name that says nothing of a secret, a new column is all there is to see.
@@ -368,6 +379,7 @@ for (const [id, paths] of Object.entries(ASKED_OF_ANY_CHANGE)) {
 
 /** Lines that a pattern leaves out on purpose: with them, a question would be raised by nearly every file. */
 const RAISES_NOTHING = {
+  'two-creates-make-one': [REPOSITORY, ['    const pages = Math.max(1, wanted);']],
   'read-and-state-sit-where-they-are-drawn': [
     'apps/web/src/features/hosts/sections/host-list.tsx',
     [

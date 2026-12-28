@@ -903,7 +903,7 @@
         "lost-answer-is-not-done-twice",
         "listener-runs-twice-and-late"
       ],
-      "in part": "a claim or a slot under a name that no question knows (`takeOwnership`, `waiting`)"
+      "in part": "a claim, a slot or a limit under a name that no question knows (`takeOwnership`, `waiting`, `ROOM`)"
     },
     "Mapper": {
       "check": [
@@ -1681,7 +1681,7 @@
         "half-done-work-is-finished",
         "spec-holds-the-row-that-must-not-match"
       ],
-      "in part": "many rows written by a loop with one statement for each, and before an insert that was there already, a limit on rows that a returned `? :` asks or that are read under a name for tries (`attempts.length`)"
+      "in part": "many rows written by a loop with one statement for each, and a limit under a name that says nothing of one (`ROOM`) before an insert that was there already"
     },
     "5. Migrations": {
       "check": [

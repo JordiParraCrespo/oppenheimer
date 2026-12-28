@@ -79,7 +79,9 @@
     "adds": [
       "INSERT INTO|CREATE (UNIQUE|TABLE)|\\bUNIQUE\\b|insertWithin",
       "\\.(insert\\w*|save)\\(|\\.count(?!By\\()\\w*\\(|\\.exists\\w*\\(",
-      "\\bfind(One)?By(Name|Slug|Email|Title|Handle)\\("
+      "\\bfind(One)?By(Name|Slug|Email|Title|Handle)\\(",
+      "\\w_(MAX|LIMIT|PER)(_|\\b)|\\bMAX_\\w",
+      "[<>=] (\\w+\\.)*max([A-Z]\\w*)?\\b(?!\\()|\\bmax([A-Z]\\w*)? [-<>=]"
     ],
     "ask": "Send the request that makes this row twice at the same moment. Where the product means one, does the database refuse the second: with part of the key null, with the older row deleted, in another letter case? May two workspaces still use the same name? Does a row from another system keep that system's id and its time? Is an \"at most N\" counted in the transaction that inserts, under one lock, also when the count and the insert are in two files?"
   },
