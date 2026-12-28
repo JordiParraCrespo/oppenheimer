@@ -100,7 +100,10 @@ const GUIDES = [
   ['packages/go/README.md', ['packages/go/**/*.go']],
   [
     'packages/shared/AGENTS.md',
-    ['packages/shared/src/**/*.ts', 'apps/runner/internal/link/**/*.go'],
+    [
+      'packages/shared/src/**/*.ts',
+      'apps/runner/internal/{link/**/*,daemon/link*,**/linkhandler/**/*}.go',
+    ],
   ],
   ['packages/agents-sdk/AGENTS.md', ['packages/agents-sdk/**/*.{ts,mjs}']],
   ['apps/cli/AGENTS.md', ['apps/cli/src/**/*.ts']],
