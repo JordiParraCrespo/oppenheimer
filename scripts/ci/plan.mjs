@@ -53,6 +53,21 @@ function browserSuite(name, dir, env) {
   const run = ['run', '--rm', '--ipc=host', '--user', user, '-e', 'HOME=/tmp', '-v', mount];
   return ['docker', [...run, '-w', dir, image, 'node', locate('@playwright/test/cli'), 'test']];
 }
+
+/**
+ * How many packages' tests run at a time. On GitHub's VM two, rather than
+ * Turborepo's ten: each runs its own pool of workers, and ten at once starved
+ * the VM until a test on the real clock ran past its timeout and the runner was
+ * lost (main-red #1066, as #595 was for every job at once). A contributor's
+ * machine takes half its cores, unless `TURBO_CONCURRENCY` says otherwise: at
+ * Turborepo's fifteen, four cores time tests out too.
+ */
+function testConcurrency(env, cores) {
+  if (env.GITHUB_ACTIONS) return ['--concurrency=2'];
+  if (env.TURBO_CONCURRENCY) return [];
+  return [`--concurrency=${Math.max(2, Math.floor(cores / 2))}`];
+}
+
 const AGENTS_SDK = '@oppenheimer/agents-sdk';
 const STACK_UP = 'services/stack up';
 
@@ -369,17 +384,6 @@ export function plan(
     }
     // The go job runs every Go module's tests once; Turborepo would run them again.
     const notGo = goTouched ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner'] : [];
-    // On GitHub's VM, two packages' tests at a time rather than Turborepo's
-    // ten: each runs its own pool of workers, and ten at once starved the VM
-    // until a test on the real clock ran past its timeout and the runner was
-    // lost (main-red #1066, as #595 was for every job at once). A
-    // contributor's machine takes half its cores, unless `TURBO_CONCURRENCY`
-    // says otherwise: at Turborepo's fifteen, four cores time tests out too.
-    const testConcurrency = env.GITHUB_ACTIONS
-      ? ['--concurrency=2']
-      : env.TURBO_CONCURRENCY
-        ? []
-        : [`--concurrency=${Math.max(2, Math.floor(cores / 2))}`];
     if (consoleFiles) {
       // Vitest follows the imports from each spec, `import()` included, and
       // runs those that lead to one of these files. A spec that reads a source
@@ -401,7 +405,7 @@ export function plan(
         'test',
         ...filters,
         ...notGo,
-        ...testConcurrency,
+        ...testConcurrency(env, cores),
         ...force,
       ]);
     }
