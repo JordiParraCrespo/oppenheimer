@@ -486,4 +486,15 @@ test("the messages stand in the chat's margin as marks: pointing previews one, p
   await mark(2).hover();
   await page.mouse.wheel(0, 1_500);
   await expect(mark(2)).not.toHaveAttribute('aria-current', 'location');
+
+  // A pane too short for every mark scrolls the strip to the current one,
+  // whole, down to the last; and again when the strip was hidden meanwhile.
+  await mark(30).click();
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await expect(mark(30)).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 800, height: 420 });
+  await expect(strip).toBeHidden();
+  await page.getByRole('button', { name: 'Jump to latest' }).click();
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await expect(strip.getByRole('button').last()).toBeInViewport({ ratio: 1 });
 });

@@ -15,7 +15,8 @@ import { SessionChatPreview } from './session-chat-preview';
  * phone, a chat beside a side pane) has none.
  *
  * It sits inside the chat's scroller, pinned to its top, so a wheel over the
- * marks scrolls the chat. Its height is the scroller's own (`cqh`).
+ * marks scrolls the chat. Its height is the scroller's own inside its padding
+ * (`cqh`), which `top-0` stands on too.
  */
 export function SessionChatNavigator({
   chat,
@@ -33,7 +34,7 @@ export function SessionChatNavigator({
   const current = useReadingTurn({ scroller, atLatest, last: prompts.at(-1)?.id ?? null });
   if (prompts.length < 2) return null;
   return (
-    <div className="pointer-events-none sticky top-6 z-10 hidden h-0 @4xl:block">
+    <div className="pointer-events-none sticky top-0 z-10 hidden h-0 @4xl:block">
       <div className="absolute left-1 flex h-[100cqh] items-center">
         <ChatNavigator
           className="pointer-events-auto max-h-full"

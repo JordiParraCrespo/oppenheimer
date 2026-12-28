@@ -93,6 +93,20 @@ describe('SessionChatNavigator', () => {
     expect(card()?.textContent).toBe(`Question 1${'a'.repeat(599)}😀`);
   });
 
+  it('reads a code block and a table as their words, without their marks', () => {
+    open([
+      ...talk(1),
+      prompt(1),
+      reply(1, '```ts\nconst a = 1;\n```'),
+      prompt(2),
+      reply(2, '| Item | Price |\n| --- | --- |\n| Cover | 70 |'),
+    ]);
+    fireEvent.pointerEnter(marks()[1]);
+    expect(card()?.textContent).toMatch(/^Question 1\s*const a = 1;\s*$/);
+    fireEvent.pointerEnter(marks()[2]);
+    expect(card()?.textContent).toMatch(/^Question 2\s*Item\s+Price\s+Cover\s+70\s*$/);
+  });
+
   it('draws a message above the window when its mark is pressed, and scrolls to it', () => {
     open(talk(TURNS_SHOWN + 5));
     const box = document.querySelector<HTMLElement>('.overflow-y-auto:has([data-slot])');

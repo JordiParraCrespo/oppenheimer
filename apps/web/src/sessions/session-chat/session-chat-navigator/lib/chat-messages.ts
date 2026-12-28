@@ -4,6 +4,14 @@ import { answerTextOf, blocksOf } from '../../../lib/chat-blocks';
 /** The preview draws three lines, so a long reply is cut well past them before its markdown is read. */
 const PREVIEW_CHARS = 600;
 
+/** A code fence or a table's row: on one line, their marks would read as words. */
+const LAID_OUT = /^\s*(```|~~~|\|)/m;
+
+/** Whether a reply's start holds a block that only reads as its words in a preview. */
+export function hasLaidOutBlock(source: string): boolean {
+  return LAID_OUT.test(source);
+}
+
 /** A prompt's first line. The transcript's reader trims a prompt and drops one with no words, so there is one. */
 export function firstLine(text: string): string {
   return text.split('\n', 1)[0].trim();

@@ -61,15 +61,23 @@ function ChatNavigator({
   // The strip's one tab stop.
   const stop = [pointedAt, currentAt, items.length - 1].find((at) => at >= 0);
 
-  // Scrolls the strip alone: `scrollIntoView` would move the chat too.
+  // Brings the current mark into the strip's view as it changes, and as the
+  // strip's box does: a shorter window, or a strip hidden and shown again,
+  // which comes back at its top. The observer calls once as it starts. It
+  // scrolls the strip alone: `scrollIntoView` would move the chat too.
   React.useEffect(() => {
     const box = strip.current;
-    const mark = box?.querySelector<HTMLElement>('[aria-current]');
-    if (!box || !mark || currentAt < 0) return;
-    const over = mark.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    if (over < 0 || over > box.clientHeight - mark.offsetHeight) {
-      box.scrollTop += over - box.clientHeight / 2;
-    }
+    if (!box || currentAt < 0 || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const mark = box.querySelector<HTMLElement>('[aria-current]');
+      if (!mark) return;
+      const over = mark.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      if (over < 0 || over > box.clientHeight - mark.offsetHeight) {
+        box.scrollTop += over - box.clientHeight / 2;
+      }
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
   }, [currentAt]);
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, at: number) => {
