@@ -235,6 +235,8 @@ const RAISES = {
         '    switch (error?.name) {',
         '    switch ((error as Error).name) {',
         '    if ((error as HostError).status === 409) return null;',
+        '    switch (error.status) {',
+        '    if ([404, 409].includes(error.status)) return null;',
         '    const { name } = error;',
         '    const { code, status } = error;',
       ],
@@ -254,7 +256,10 @@ const RAISES = {
           (what) => `    const taken = await this.hosts.findOneBy${what}(scope, wanted);`,
         ),
         '    const taken = await this.hosts.findNamed(scope, wanted);',
-        '    if (await this.hosts.isNameTaken(scope, wanted)) return Err(taken());',
+        ...forEachOf(
+          'isNameTaken hasName hasSameName nameExists findExisting',
+          (asks) => `    if (await this.hosts.${asks}(scope, wanted)) return Err(taken());`,
+        ),
       ],
     ],
     // The insert that a new limit is for may be there already.
@@ -294,6 +299,18 @@ const RAISES = {
         '      ALTER TABLE host ADD code varchar(24)',
         '      ALTER TABLE host ADD COLUMN code text',
         '      ALTER TABLE host ADD COLUMN IF NOT EXISTS code text',
+        // Most migrations line their columns up.
+        '        "code"           varchar(64) NOT NULL,',
+        '        code             varchar(64) NOT NULL,',
+        '      ALTER TABLE host ADD COLUMN code   text',
+        ...forEachOf('text[] varchar(8)[]', (type) => `        codes ${type} NOT NULL,`),
+        ...forEachOf('text TEXT', (type) => `        code ${type},`),
+        ...forEachOf(
+          'CHAR(6) CHARACTER(6) VARCHAR(64) TEXT TEXT[] JSON JSONB BYTEA',
+          (type) => `        "code" ${type} NOT NULL,`,
+        ),
+        '        code CHARACTER VARYING(64),',
+        '      ALTER TABLE host ADD COLUMN code TEXT',
       ],
     ],
     [
@@ -321,13 +338,25 @@ const RAISES = {
   ],
   'linter-asks-as-much-as-before': [
     ['scripts/practices/questions/api.json', ['      "apps/api/src/**/*.repository.ts"']],
+    ['scripts/practices/count-then-insert.mjs', ['  /^(archive|cancel|create)(?![a-z])/;']],
+    ['scripts/practices/support/paths.mjs', ["  !path.includes('/hosts/') &&"]],
+  ],
+  'next-vendor-is-one-class': [
+    [
+      HANDLER,
+      forEachOf(
+        'provider provider.id providerId vendor (await_this.provider())',
+        (named) => `    if (${named.replace('_', ' ')} === 'groq') return null;`,
+      ),
+    ],
+    [HANDLER, ["    if (provider !== 'groq') return null;"]],
   ],
   'sql-answer-is-read-by-key': [
     [
       REPOSITORY,
       [
-        '      .values(rows)',
-        '      .values(hosts.map((host) => this.mapper.toPersistence(host)))',
+        ...forEachOf('rows [...rows] batch chunk', (many) => `      .values(${many})`),
+        '      .values(found.map((host) => this.mapper.toPersistence(host)))',
         '      .orIgnore()',
         "      .orUpdate(['label'], ['id'])",
         "      .returning(['id'])",
@@ -376,6 +405,10 @@ const RAISES = {
         ),
         '    const isOld = /hosts/.test(path);',
       ],
+    ],
+    [
+      'scripts/check-frontend-structure.mjs',
+      ["      src: ['features', 'routes', 'utils'],", "    keeps: { '.': ['app', 'utils.ts'] },"],
     ],
   ],
   'state-has-one-home': [
@@ -455,6 +488,8 @@ const RAISES_NOTHING = {
       '  pageToken: string;',
       '    const text = await answer.text();',
       '    return text;',
+      '    return text',
+      '    return text, false',
     ],
   ],
 };

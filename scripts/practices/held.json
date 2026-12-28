@@ -838,7 +838,7 @@
         "apps/api/.dependency-cruiser.cjs#only-wiring-imports-a-module"
       ],
       "review": ["file-does-what-its-suffix-says", "rule-is-in-the-domain-once"],
-      "in part": "a file of `application/` that answers what the mapper built, whose response DTO it does not name, and a statement with no SQL in it on another name for the manager, `const rows = manager`"
+      "in part": "a file of `application/` that answers what the mapper built, whose response DTO it does not name, a type of Express that needs no import (`Express.Multer.File`) in a message, and a statement with no SQL in it on another name for the manager, `const rows = manager`"
     },
     "Reads": {
       "in part": "a write once for each row through a port, where its transaction or its handler loops"
@@ -998,7 +998,7 @@
   ".agents/rules/provider-integrations.md": {
     "The shape": {
       "review": ["provider-falls-back-by-the-rule"],
-      "in part": "a capability with no status route, and a registry that takes two providers with one id"
+      "in part": "a capability with no status route, a registry that takes two providers with one id, and a branch on a vendor’s name in the console"
     },
     "The fallback rule, written once": {
       "in part": "a walk written again in a factory or a processor, or one whose lines name neither a provider nor a vendor"
@@ -1420,7 +1420,7 @@
         "scripts/practices/controller-skips-the-bus.mjs"
       ],
       "review": ["file-does-what-its-suffix-says"],
-      "in part": "a `*.util.ts` or a `*.config.ts` of `infrastructure/` that reads the disk or calls out itself, and that a handler calls with no port, and a statement with no SQL in it on another name for the manager, `const rows = manager`"
+      "in part": "a `*.util.ts` or a `*.config.ts` of `infrastructure/` that reads the disk or calls out itself, and that a handler calls with no port, a type of Express that needs no import (`Express.Multer.File`) in a message, and a statement with no SQL in it on another name for the manager, `const rows = manager`"
     },
     "The module contract": {
       "check": ["package.json#check:api-structure"],
@@ -2391,7 +2391,7 @@
         "shared-is-read-on-both-sides",
         "helper-was-searched-for"
       ],
-      "in part": "a flag read in a browser through `feature-flags` and its Zod, and a function in `agents/catalog.ts` that does more than look up"
+      "in part": "a flag read in a browser through `feature-flags` and its Zod, a function in `agents/catalog.ts` that does more than look up, and a message of the wire typed by hand in the runner’s `internal/link`"
     },
     "What does not live here": {
       "check": ["packages/tsconfig/depcruise/shared-package.cjs#declares-what-it-imports"],

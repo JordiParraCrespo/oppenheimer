@@ -231,7 +231,7 @@
     ],
     "adds": [
       "implements \\w*(Provider|Source)(Port)?\\b|\\bclass \\w*(Provider|Source)\\w*Registry",
-      "[A-Z]_(PROVIDERS|SOURCES|VENDORS) = \\[|([pP]rovider|[vV]endor)(Id)?\\)? === '",
+      "[A-Z]_(PROVIDERS|SOURCES|VENDORS) = \\[|([pP]rovider|[vV]endor)(\\.id|Id)?[()]* [!=]== '",
       "\\bcase '(openai|anthropic|google|zai|groq|elevenlabs|slack|telegram|whatsapp)",
       "message: '[^']*\\b(OpenAI|Anthropic|Google|Groq|ElevenLabs|Z\\.ai)\\b",
       "new (UpstreamLimiter|WebSocket\\()",
