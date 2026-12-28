@@ -155,6 +155,7 @@ const TREE = {
     '@/things/tables/things-table/lib/things-search',
   ],
   'providers/dialogs.tsx': ['@/things/dialogs/thing-dialog/thing-dialog'],
+  '__tests__/things-guard.spec.tsx': ['@/routes/things'],
 };
 const DECLARED = {
   units: {
@@ -183,6 +184,7 @@ const crossed = appOf(
     // Another module, a route, a provider.
     'things/screens/other-module.tsx': ['../../users/screens/users'],
     'things/screens/names-a-route.tsx': ['type @/routes/things'],
+    'things/__tests__/things-guard.spec.tsx': ['@/routes/things'],
     'things/hooks/use-provider.ts': ['@/providers/dialogs'],
     'lib/reaches-module.ts': ['type @/things/lib/thing-text'],
     'lib/reaches-route.ts': ['@/routes/things'],
@@ -266,6 +268,7 @@ test('each boundary reports the import that crosses it', () => {
       ...refusedReads('module-lib-stays-pure', 'things/lib/reads.ts'),
       'module-lib-stays-pure: things/tables/things-table/lib/reads.ts -> @tanstack/react-router',
       'modules-are-islands: things/screens/other-module.tsx -> users/screens/users.tsx',
+      'modules-below-routes: things/__tests__/things-guard.spec.tsx -> routes/things.tsx',
       'modules-below-routes: things/hooks/use-provider.ts -> providers/dialogs.tsx',
       'modules-below-routes: things/screens/names-a-route.tsx -> routes/things.tsx',
       'modules-query-through-the-product: things/screens/queries.tsx -> @oppenheimer/api-client',

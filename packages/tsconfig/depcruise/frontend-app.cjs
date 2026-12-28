@@ -215,7 +215,7 @@ function moduleRules({ src, units, routes, providers, lib, libThatReads }) {
     {
       name: 'modules-below-routes',
       comment:
-        'A route mounts a module’s units and a provider wraps them, so a module imports neither, not even a type. It reads its route by the path (`getRouteApi`, as apps/web/src/tasks/screens/board/hooks/use-board-filter.ts does); what it shares with them lives in a lib/ of its own or in the kit.',
+        'A route mounts a module’s units and a provider wraps them, so a module imports neither, not even a type. It reads its route by the path (`getRouteApi`, as apps/web/src/tasks/screens/board/hooks/use-board-filter.ts does); what it shares with them lives in a lib/ of its own or in the kit. The spec of a route’s guard goes in apps/web/src/__tests__/.',
       severity: 'error',
       from: { path: module },
       to: { path: [`^${routes}/`, `^${providers}/`] },

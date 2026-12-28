@@ -31,7 +31,8 @@ behavior it protects and the change that breaks it.
   first. A mock that replaces `@oppenheimer/frontend-core/react` whole takes
   the shared hooks with it.
 - A route's guard or remembered filter is proved with that route's own
-  `beforeLoad`, under a memory history.
+  `beforeLoad`, under a memory history. The spec goes in
+  `apps/web/src/__tests__/`, since a module's own may not import a route.
 
 ## Which spec holds what
 
