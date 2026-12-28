@@ -36,7 +36,7 @@ on a card.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-cloud-batch                  # every case, 3 runs each
 pnpm eval:bot-cloud-batch --case modules   # one case
 ```

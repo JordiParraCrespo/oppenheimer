@@ -16,10 +16,10 @@ answer to it: an acknowledgement, thanks, good news, a joke. The runner
 builds the real system prompt with `react` (its production description and
 schema, as a stub) and a few stub mail tools, and runs one turn.
 
-A run is right when its reply has words (a letter or digit). A reaction
-alone, or a reply of emoji only, is a miss. Reacting is never required. A
-case passes only when every run is right: the reported reply was one lone
-emoji, so a single miss fails it, where the other bot evals take a majority.
+A run is right when it answers (a reaction, words, or both), starts no work,
+is short and does not talk about its own reaction. Since 2026-12-20 a reaction
+alone is right too. Reacting is never required. A case passes on a majority of
+its runs.
 
 ```bash
 pnpm eval:bot-react                       # every case, 3 runs each

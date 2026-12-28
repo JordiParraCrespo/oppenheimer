@@ -57,7 +57,7 @@ Add a case whenever a bot saves, fixes or leaves a skill when it should not.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-skills                        # every case, 3 runs each
 pnpm eval:bot-skills --case weekly-report   # one case
 pnpm eval:bot-skills --runs 5
