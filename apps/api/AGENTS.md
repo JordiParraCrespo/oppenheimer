@@ -55,8 +55,12 @@ const member =
   (result as unknown as { member?: Raw }).member ?? (result as unknown as Raw);
 ```
 
-Shared shaping helpers (`asRecord`, `asArray`, `unwrap`, `unwrapArray`) live in
-`src/auth/infrastructure/better-auth.util.ts`.
+For what Better Auth answers, the shaping helpers (`asRecord`, `asArray`, `unwrap`,
+`unwrapArray`) are in `src/auth/infrastructure/better-auth.util.ts`. Only an
+`infrastructure/` and the three mappers that the import rule
+`better-auth-toolkit-is-for-adapters` names may import them. A module that narrows
+something else keeps its own in its `infrastructure/`, as
+`automations/infrastructure/stored-json.util.ts` does.
 
 **One mapper per aggregate, named for it** — `subscription.mapper.ts`, not a
 `*.mappers.ts` bag of loose functions. `pnpm check:api-structure` rejects the

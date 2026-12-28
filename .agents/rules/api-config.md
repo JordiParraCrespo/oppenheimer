@@ -157,8 +157,9 @@ a pure function or policy in `domain/` that **takes the values as arguments**.
   ceilings from config and hands them, with the workspace's saved overrides,
   to `resolveAutomationLimits` in `domain/automation-limits.policy.ts`.
 
-So a policy spec passes numbers, not a mocked `ConfigService`, and a setting's
-key and default live once, in the reader. The domain cannot import
+So a policy spec passes numbers, not a mocked `ConfigService`. A setting's key
+lives once, in the reader, and its default once, in its schema: only one that a
+deployment may leave out has its fallback in the reader. The domain cannot import
 `@nestjs/config` anyway (`nestjs-architecture.md`); this is the shape that
 keeps the rule there instead of moving it into the reader.
 

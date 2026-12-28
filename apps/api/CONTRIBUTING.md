@@ -112,9 +112,9 @@ Decisions worth knowing before you argue with them:
 > caps), `pnpm --filter @oppenheimer/api arch` (what it may import) and the
 > practices `controller-skips-the-bus` (what a controller is handed),
 > `decision-outside-domain`, `clock-in-domain`, `block-without-its-base`,
-> `unregistered-class` and `unknown-setting` (a config no module loads, a key it does
-> not have, `getOrThrow` on one that may be missing, `process.env` in a module, a lookup
-> in a handler's method).
+> `unregistered-class`, `setting-default-typed-twice` and `unknown-setting` (a config no
+> module loads, a key it does not have, `getOrThrow` on one that may be missing,
+> `process.env` in a module, a lookup in a handler's method).
 > **Status:** shipped. No domain file loads the ddd root, and
 > `domain-loads-ddd-domain` in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs)
 > excuses none.
@@ -184,9 +184,9 @@ from a feature it declares as a token that the feature binds, as `roles` binds
 `ABILITY`.
 
 > **Enforced by** `pnpm check:api-structure` (the graph, and cycles), `arch`
-> (`no-cross-module-internals`, `only-wiring-imports-a-module`,
-> `auth-is-a-kernel`, `no-circular`) and the practices `foreign-table-write` and
-> `whole-repository-for-a-fact`.
+> (`no-cross-module-internals`, `no-module-imports-the-root`,
+> `only-wiring-imports-a-module`, `auth-is-a-kernel`, `no-circular`) and the practices
+> `foreign-table-write` and `whole-repository-for-a-fact`.
 > **Status:** shipped: no cycle between modules. Imports of the kernel (`auth`,
 > `authz`) are not in the graph, so its cycles with some features are not caught.
 > The modules that already write another's table or take its whole repository
@@ -254,9 +254,9 @@ Three details that break quietly:
 
 > **Enforced by** `check:api-structure` (`list-route-unbounded`), `arch`
 > (`typeorm-stays-in-the-adapters`, `handlers-depend-on-port-not-adapter`),
-> each module's integration specs and the practices `unscoped-read` (a read names
-> a workspace) and `read-per-row`. That the workspace is the caller's own is a
-> reviewer's question.
+> each module's integration specs and the practices `statement-in-a-use-case`,
+> `unscoped-read` (a read names a workspace) and `read-per-row`. That the workspace is
+> the caller's own is a reviewer's question.
 > **Status:** shipped: every list has a page or a stated bound. The check's
 > `LEDGER` holds the unbounded arrays kept for older readers
 > ([inventory](./ARCHITECTURE.md#arrays-kept-beside-their-page)). The cursors of
@@ -368,7 +368,8 @@ runs up, down and up again on a scratch database.
 > `hand-picked-migration` (a new one's timestamp, folder and header),
 > `rewritten-migration` (any change in the file of one on `main` to what it runs or
 > is called),
-> `misdeclared-column` (what an entity says of a date and of a column's name) and
+> `misdeclared-column` (what an entity says of a date, of a union and of a column's
+> name) and
 > `breaking-migration`, which asks a new one for the reason. Whether the reason is
 > true, and whether a new constraint refuses what the previous release writes, is a
 > reviewer's question.

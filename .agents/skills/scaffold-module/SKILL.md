@@ -116,10 +116,12 @@ there; do not lean on the check to catch it.
   `*.port.ts` and a token beside it; a class registered directly in the module
   is the mistake this contract exists to stop.
 - Only `database/` references the `*.orm-entity.ts`, and only `database/` and
-  `infrastructure/` name TypeORM.
-- `application/` names no response DTO, guard, decorator or interceptor. Like
-  `database/` and `infrastructure/`, it imports no handler, and names no controller
-  or request DTO, not even with `import type`.
+  `infrastructure/` name TypeORM or run a statement. A use case hands the `manager`
+  of its transaction on to its ports, and runs nothing on it.
+- A command, a query and their handlers name no controller, request DTO, guard,
+  decorator or interceptor, not even with `import type`. Neither does `application/`,
+  which names no response DTO and imports no handler either. `database/` and
+  `infrastructure/` import no handler, controller or request DTO.
 - A controller dispatches on the bus and maps; it calls no handler, injects no port and
   never touches `database/`.
 - No imports between sibling slices — coordinate via the bus or events.
@@ -127,7 +129,8 @@ there; do not lean on the check to catch it.
 - Another module's internals are off limits: what it publishes is its
   `domain/`, `dtos/`, ports, DI tokens, bus messages, inbound adapters, resources
   and ORM entities. An import from another module (other than the `auth` and
-  `authz` kernels) is an edge in `apps/api/module-graph.json`.
+  `authz` kernels) is an edge in `apps/api/module-graph.json`. No module imports a
+  file at the root of `src/`.
 - **Caps:** a controller is 110 lines, a handler 120, a mapper 300.
 
 ## The four pieces, as the checks hold them

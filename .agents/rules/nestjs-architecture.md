@@ -402,7 +402,8 @@ original as an `upstreamCode` extension member so debugging loses nothing:
 
 ```typescript
 // organizations/infrastructure/organization-error.util.ts
-export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError);
+const { raise } = namedCatalogErrors('Organization', OrganizationErrors);
+export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError, raise);
 ```
 
 Group upstream codes by **what a client would do about them**, not one-to-one:

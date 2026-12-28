@@ -112,8 +112,9 @@ map"). Each correction updates it:
   it, the correction is a repeat: fix it at the highest level in the same
   change and update the line;
 - a line whose check does not fail for this rule is the worst kind, because it
-  reads as safe; fix the line or the check. The script only sees that the file
-  and the name in it are there;
+  reads as safe; fix the line or the check. The script sees that the file and the
+  name in it are there, that something starts a `scripts/check-*.mjs`, and that a
+  package's script does not pass when it fails, and no more;
 - drop a rule's text once its mistake cannot happen.
 
 A line this run finds stale is this run's to fix, in the same change.
