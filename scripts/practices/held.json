@@ -474,7 +474,7 @@
         "surface-is-the-one-the-design-names",
         "form-refuses-as-the-api-does"
       ],
-      "in part": "a table in one file that is handed its rows, a dialog that was there whose mutation moves up to what opens it and comes back as an arrow function alone, and a form or a component that mounts a part of the platform kit which reads by itself"
+      "in part": "a table in one file that is handed its rows, a dialog that was there whose mutation moves up to what opens it and comes back as a callback alone, and a form or a component that mounts a part of the platform kit which reads by itself"
     },
     "Imports flow one way": {
       "check": [
@@ -1938,7 +1938,7 @@
         "read-and-state-sit-where-they-are-drawn",
         "effect-joins-something-outside-react"
       ],
-      "in part": "a table in one file that is handed its rows, a private part of a unit that reads through a hook of the unit or of the module, a dialog that was there whose mutation moves up to what opens it and comes back as an arrow function alone, and a form or a component that mounts a part of the platform kit which reads by itself"
+      "in part": "a table in one file that is handed its rows, a private part of a unit that reads through a hook of the unit or of the module, a dialog that was there whose mutation moves up to what opens it and comes back as a callback alone, and a form or a component that mounts a part of the platform kit which reads by itself"
     },
     "Where a new file goes": {
       "check": [
@@ -2076,7 +2076,7 @@
         "surface-is-the-one-the-design-names",
         "file-is-in-its-records-feature"
       ],
-      "in part": "a dialog that was there whose mutation moves up to the screen that opens it and comes back as an arrow function alone"
+      "in part": "a dialog that was there whose mutation moves up to the screen that opens it and comes back as a callback alone"
     },
     "Telling the user something worked, or didn't": {
       "review": [
@@ -2156,7 +2156,7 @@
         "effect-joins-something-outside-react",
         "file-is-in-its-records-feature"
       ],
-      "in part": "a dialog that is handed its mutation as an arrow function alone, and a form or a component that mounts what reads by itself: a dialog, or a component of the platform kit"
+      "in part": "a dialog that is handed its mutation as a callback alone, and a form or a component that mounts what reads by itself: a dialog, or a component of the platform kit"
     },
     "A route file composes": {
       "check": [
@@ -2559,7 +2559,7 @@
         "apps/runner/internal/sessions/app/owner_test.go",
         "apps/runner/internal/sessions/app/unfinished_test.go"
       ],
-      "in part": "a read or a typing that takes a session’s turn, a daemon that lets the lock go while it runs, what `hostCommands` promises (a command outlives its client, holds an update back and is waited for at the stop), a subcommand that hands the sessions on in a field, a `var` or as an interface, and a saved field with a meaning that changes in the code alone, below the first line of its comment, or in a comment that does not begin with the field’s name"
+      "in part": "a read or a typing that takes a session’s turn, a daemon that lets the lock go while it runs, what `hostCommands` promises (a command outlives its client, holds an update back and is waited for at the stop), a subcommand that hands the sessions on in a field, a `var` or as an interface, and a saved field with a meaning that changes in the code alone, below the first line of its comment, or in a comment that does not begin with the field’s name and a verb, as `Dirty records` does"
     },
     "What the runner knows of a coding agent": {
       "check": [

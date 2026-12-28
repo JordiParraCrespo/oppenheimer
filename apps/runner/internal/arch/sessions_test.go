@@ -205,7 +205,7 @@ func TestAWholeSessionThatIsSavedIsSeen(t *testing.T) {
 		"sessions/app/create.go":      `package app; func (s *Service) end() { s.record(session) }`,
 		"sessions/app/account.go":     `package app; func (v *AccountSessions) Rename() { v.svc.record(session) }`,
 		"sessions/app/children.go":    `package app; func (c *Children) Rename() { c.sessions.record(session) }`,
-		"sessions/app/keep.go":        `package app; func (s *Service) Keep() { s.commit(id, edit); ledger.record(id); s.recorded(id) }`,
+		"sessions/app/keep.go":        `package app; func (s *Service) Keep() { s.commit(id, edit); ledger.record(id); watches.record(id); s.recorded(id) }`,
 		"sessions/app/rename.go":      `package app; func (s *Service) Rename() { session, _ := s.recorded(id); s.record(session) }`,
 		"sessions/app/rename_test.go": `package app; func TestRename() { s.record(session) }`,
 	})
