@@ -34,16 +34,23 @@ idioms.
 
 ## Layout and boundaries
 
-- `cmd/<binary>/main.go` only parses signals, loads config, builds the logger
-  and calls `server.New`. No wiring lives in `main`.
+- `cmd/<binary>/main.go` only sets up signals and the build's version, and
+  calls `command.Main`. `internal/command` is the command line: it parses the
+  flags and calls a composition root. Neither wires anything.
 - `internal/server` is the **composition root** of `runner serve`, and
-  `internal/cli` is the composition root of the host agent's subcommands:
-  those two are the only packages that name concrete adapters. A context's
-  `module.go` may pick its own defaults. `cmd/runner/main.go` parses flags and
-  dispatches; it wires nothing.
-- A subcommand is a method on `cli.App`, not logic in `main`. Anything a
-  second entry point would need (the `~/.oppenheimer` layout, which init
-  system this platform uses) lives in `internal/cli`, not in a context.
+  `internal/cli` is the composition root of the host agent's subcommands. A
+  context wires its own adapters in its `module.go` (`Deps`, `New`,
+  `Module`); the root calls `New` (the daemon does for `telegram` and
+  `whatsapp`, once per account) and hands one context's service to another
+  that needs it.
+- What a subcommand does is in `cli`, most often a method on `cli.App`, not in
+  `command`. What `runner run` keeps going is `internal/daemon`, which `cli`
+  builds from `daemon.Deps` and which never imports `cli`.
+- What both read sits under both: `internal/layout` (the paths under
+  `~/.oppenheimer`, the single-instance lock, the settings) and
+  `internal/localapi` (the bodies on the local socket). None of it goes in a
+  context. A context that has an adapter per platform picks it in its
+  `module.go`, from a value in its `Deps` (`service.Deps.OS`).
 - A bounded context is `internal/<name>/{domain,app,adapters/*,module.go}`.
   `domain` imports nothing but `core/problem`, `auth/scope`, the pure helpers
   `core/wiretext` and `core/batch`, and the app's `scopes`; `app` adds `auth`
@@ -52,9 +59,11 @@ idioms.
   and a context's `domain`, nothing else. `internal/arch/arch_test.go` fails
   the build on anything else, tests included — add every new context to its
   `contexts` list.
-- A context's link messages are handled in the context, in
-  `<ctx>/adapters/linkhandler` (a `link.Route` over a `link.Port`), not in
-  `internal/cli`, which only builds and registers the route.
+- A new link message is handled in its context, in
+  `<ctx>/adapters/linkhandler` (a `link.Route` over a `link.Port`);
+  `internal/daemon` registers the route (`link_routes.go`). The ones the
+  daemon still takes itself (`link_takes.go`: a session's start and stop, the
+  host's update) move out one context at a time; add none there.
 - `packages/go/*` is domain-agnostic. If a shared module needs to know about
   sessions or keys, invert it: declare an interface or callback (`ws.Authorizer`,
   `auth.Verifier`) and let the context supply it.
@@ -137,9 +146,16 @@ idioms.
   compiler). All three must be clean before a push that touches goroutines.
 - Add a dependency only when the standard library cannot do the job, and pin
   it in `go.mod` with `go mod tidy`.
-- Agent detection rules are **data**, in
-  `internal/sessions/adapters/manifest/manifests/*.json`, not Go. A new agent
-  is a file; a changed spinner is an edit to one, with the `version` bumped.
+- What the runner knows of one agent is a folder,
+  `internal/sessions/adapters/agents/<agent>/`; its `doc.go` says what goes in
+  one. It imports the contracts (`transcript/chat`, `transcript/parts`,
+  `agenttrust/trust`, `agentmodel/setting`) and never another agent. A shared
+  adapter names agents only in its `agents.go`. `internal/arch` fails on a new
+  name anywhere else, and the test beside the folders on one with no saved
+  examples.
+- Agent detection rules are **data**, in that folder's `screen.json` (the
+  shell's in `manifest/manifests/shell.json`), not Go.
+  A changed spinner is an edit to one, with the `version` bumped.
   Every rule carries a `note` saying why it exists — the test suite fails
   without one, because a regex with no reason is unmaintainable. Anything a
   manifest could be used to attack (the vendor-login allowlist) stays in code:
