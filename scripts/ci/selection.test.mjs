@@ -137,7 +137,9 @@ test('a file that tests outside its package read selects the packages of those t
 
 /**
  * A file, the folder of a package that reads it from outside, and the task of that package
- * that does: null where the plan starts the step itself, so no result is saved.
+ * that does: null where the plan starts the step itself, so no result is saved. An owned path
+ * with no row here fails the case below. A file from outside that `e2e` starts to import does
+ * not: give it a row here and an input there.
  */
 const READ_OUTSIDE = [
   ['tsconfig.base.json', 'apps/web', 'typecheck'],
