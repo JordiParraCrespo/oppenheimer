@@ -926,6 +926,7 @@ describe('the command', () => {
   it('lists since main or another commit, and says how many it left out', () => {
     for (const path of [
       '.agents/hooks',
+      'packages/tsconfig/depcruise/api-modules.cjs',
       'scripts/check-practices.mjs',
       'scripts/practices/support',
       'scripts/stale-sentences',

@@ -70,6 +70,7 @@ export function checkout(files) {
 
   for (const path of [
     '.agents/hooks',
+    'packages/tsconfig/depcruise/api-modules.cjs',
     'scripts/check-practices.mjs',
     'scripts/practice-review',
     'scripts/practice-review.mjs',

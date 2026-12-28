@@ -456,7 +456,7 @@ module.exports = {
       comment:
         'What is at the root of src/ starts the app: main.ts, app.module.ts and the API document. A module that imports from there reaches, through it, what another module keeps to itself.',
       severity: 'error',
-      from: { path: `^src/${MODULE}/`, pathNot: TESTS },
+      from: { path: '^src/[^/]+/', pathNot: TESTS },
       to: { path: '^src/[^/]+\\.ts$' },
     },
     {

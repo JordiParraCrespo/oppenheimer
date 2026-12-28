@@ -50,6 +50,8 @@ test('what a skeleton or a document shows breaks no practice', async () => {
     }
   }
   const files = Object.fromEntries([...shown].map(([path, { code }]) => [path, code]));
+  // A line that the skeletons say they leave out.
+  files['apps/api/src/app.module.ts'] = 'export const imports = [BookmarksModule];';
   const refused = (await refusedIn(files)).map(({ practice, path, line, what, fix }) => {
     const { document, line: start } = shown.get(path);
     return `${document}:${start + line - 1} ${what}\n  ${practice}: ${fix}`;
