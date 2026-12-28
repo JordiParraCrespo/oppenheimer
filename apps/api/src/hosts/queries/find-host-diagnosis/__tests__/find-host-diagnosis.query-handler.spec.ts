@@ -1,4 +1,4 @@
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it } from 'vitest';
 import { hostAccessFake, hostDiagnosisFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostDiagnosisOutcome } from '../../../application/diagnosis/host-diagnosis.port';
@@ -6,14 +6,14 @@ import { HostNotFoundError } from '../../../application/host-errors.factory';
 import { FindHostDiagnosisQuery } from '../find-host-diagnosis.query';
 import { FindHostDiagnosisQueryHandler } from '../find-host-diagnosis.query-handler';
 
+/**
+ * What is wrong with a host is asked of its runner only for a person who may use the host, and a
+ * host that was not checked is answered with an error that says why, never with an empty list.
+ * The question and its answer on the wire are `relay-host-diagnosis.adapter.spec.ts`.
+ */
+
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
-const SCOPE: AccessScope = {
-  userId: 'jordi',
-  organizationId: null,
-  teamIds: [],
-  grants: new Map(),
-  bypass: false,
-};
+const SCOPE = emptyScope('jordi');
 
 const asking = (outcome: HostDiagnosisOutcome) =>
   new FindHostDiagnosisQueryHandler(
@@ -41,12 +41,20 @@ describe('FindHostDiagnosisQueryHandler', () => {
   it('answers with an error where the host was not checked', async () => {
     const findings = [{ check: 'disk', status: 'ok' as const, says: '40 GiB free' }];
     await expect(asking({ kind: 'diagnosed', findings })).resolves.toEqual(findings);
-    for (const [outcome, code] of [
-      [{ kind: 'host_offline' }, 'HOSTS_008'],
-      [{ kind: 'not_supported' }, 'HOSTS_011'],
-      [{ kind: 'timed_out' }, 'HOSTS_012'],
-      [{ kind: 'failed', code: 'RUNNER_500' }, 'HOSTS_012'],
+    for (const [outcome, refusal] of [
+      [{ kind: 'host_offline' }, { code: 'HOSTS_008' }],
+      [{ kind: 'not_supported' }, { code: 'HOSTS_011' }],
+      // The rest share one code, so the detail says which it was.
+      [{ kind: 'timed_out' }, { code: 'HOSTS_012', detail: `Host ${HOST} did not answer in time` }],
+      [
+        { kind: 'failed', code: 'RUNNER_500' },
+        { code: 'HOSTS_012', detail: `Host ${HOST} could not be checked` },
+      ],
+      [
+        { kind: 'failed', code: 'RUNNER_500', detail: 'a bug' },
+        { code: 'HOSTS_012', detail: 'a bug', extensions: { upstreamCode: 'RUNNER_500' } },
+      ],
     ] as const)
-      await expect(asking(outcome), outcome.kind).rejects.toMatchObject({ code });
+      await expect(asking(outcome), outcome.kind).rejects.toMatchObject(refusal);
   });
 });
