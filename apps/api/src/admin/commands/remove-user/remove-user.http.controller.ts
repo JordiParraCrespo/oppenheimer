@@ -4,6 +4,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import type { Request } from 'express';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { UsesBetterAuthSession } from '../../../auth/decorators/uses-better-auth-session.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -29,15 +30,16 @@ export class RemoveUserHttpController {
   @ApiOperation({
     summary: 'Delete a user',
     description:
-      'Deletes the account through the identity provider alone, which fails for one that has started a session or connected GitHub. `DELETE /v1/users/{id}` clears what the account holds first: use it instead. It cannot be undone.',
+      'The same deletion as `DELETE /v1/users/{id}`: the account and what it holds elsewhere, its sessions’ work, hosts, projects, automations and workspace. The account itself goes last, so a delete that failed part way can be asked for again. An administrator cannot delete their own account here. It cannot be undone.',
   })
   @ApiResponse({ status: 200, type: AdminSuccessResponseDto })
   removeUser(
     @Req() req: Request,
+    @CurrentUser('id') actorId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<AdminSuccessResponseDto> {
     return this.commandBus.execute<RemoveUserCommand, AdminSuccessResponseDto>(
-      new RemoveUserCommand({ headers: req.headers, userId: id }),
+      new RemoveUserCommand({ headers: req.headers, actorId, userId: id }),
     );
   }
 }
