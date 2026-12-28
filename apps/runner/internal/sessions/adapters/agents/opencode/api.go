@@ -49,21 +49,27 @@ func (a api) request(ctx context.Context, path string, query url.Values) (*http.
 }
 
 func (a api) get(ctx context.Context, path string, query url.Values, out any) error {
+	_, err := a.read(ctx, path, query, out)
+	return err
+}
+
+// read is get with the answer's headers.
+func (a api) read(ctx context.Context, path string, query url.Values, out any) (http.Header, error) {
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 	req, err := a.request(ctx, path, query)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	resp, err := a.http.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%w %d for %s", errAnswer, resp.StatusCode, path)
+		return nil, fmt.Errorf("%w %d for %s", errAnswer, resp.StatusCode, path)
 	}
-	return json.NewDecoder(io.LimitReader(resp.Body, readMax)).Decode(out)
+	return resp.Header, json.NewDecoder(io.LimitReader(resp.Body, readMax)).Decode(out)
 }
 
 // Sessions is OpenCode's root conversations for directory.
@@ -77,6 +83,32 @@ func (a api) Sessions(ctx context.Context, directory string) ([]parts.Session, e
 		return nil, err
 	}
 	return sessions, nil
+}
+
+// Session is one conversation.
+func (a api) Session(ctx context.Context, id string) (parts.Session, error) {
+	var session parts.Session
+	err := a.get(ctx, "/session/"+url.PathEscape(id), nil, &session)
+	return session, err
+}
+
+// Children is the conversations of the subagents that session started.
+func (a api) Children(ctx context.Context, session string) ([]parts.Session, error) {
+	var children []parts.Session
+	err := a.get(ctx, "/session/"+url.PathEscape(session)+"/children", nil, &children)
+	return children, err
+}
+
+// Page is limit of a conversation's messages, oldest first, that come before
+// the cursor, or its last ones with none, and the cursor of the page before
+// them: "" at the conversation's start.
+func (a api) Page(ctx context.Context, session string, limit int, before string) (messages []parts.Message, older string, err error) {
+	query := url.Values{"limit": {strconv.Itoa(limit)}}
+	if before != "" {
+		query.Set("before", before)
+	}
+	header, err := a.read(ctx, "/session/"+url.PathEscape(session)+"/message", query, &messages)
+	return messages, header.Get("X-Next-Cursor"), err
 }
 
 // Messages is a conversation's messages through OpenCode's API, which pages

@@ -72,7 +72,7 @@ Picking a project leaves the bots out, as they have none, and the page says so.
 
 A bot's cost is priced like a session's, cache reads and writes apart, from the bots' own record, so clearing a bot's chat does not remove its spend.
 
-**Cost at API prices** is an estimate from the providers' published list prices, without fast mode or discounts. A model with no published price shows **No price**. Of the sessions, only Claude Code's and Codex's report tokens yet.
+**Cost at API prices** is an estimate from the providers' published list prices, without fast mode or discounts. A model with no published price shows **No price**. Of the sessions, only Claude Code's, Codex's and OpenCode's report tokens yet; an OpenCode subscription is priced as the rest, at API prices, whatever the plan costs you.
 
 ### Models
 

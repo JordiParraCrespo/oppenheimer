@@ -163,3 +163,19 @@ func (s *Service) ReportUsage() {
 		}
 	}
 }
+
+// measureServed measures a session whose agent serves its conversation
+// (OpenCode) just before its terminal is ended: unlike a file, it cannot be
+// read once the agent is gone, and the next pass reports what was measured.
+func (s *Service) measureServed(session domain.Session) {
+	if !session.Agent.ServesConversation() || !session.State.Live() {
+		return
+	}
+	meter, ok := s.meterOf(session)
+	if !ok {
+		return
+	}
+	s.usage.mu.Lock()
+	defer s.usage.mu.Unlock()
+	meter.Usage(session)
+}

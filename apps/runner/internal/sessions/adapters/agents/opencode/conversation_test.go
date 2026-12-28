@@ -66,10 +66,37 @@ func newServer(t *testing.T) *server {
 			return
 		}
 		list := oc.messages[r.PathValue("id")]
+		// The cursor is opaque to the reader; here, how many come before.
+		if before, err := strconv.Atoi(r.URL.Query().Get("before")); err == nil {
+			list = list[:before]
+		}
 		if limit, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && limit < len(list) {
+			w.Header().Set("X-Next-Cursor", strconv.Itoa(len(list)-limit))
 			list = list[len(list)-limit:]
 		}
 		_ = json.NewEncoder(w).Encode(list)
+	})
+	mux.HandleFunc("GET /session/{id}", func(w http.ResponseWriter, r *http.Request) {
+		oc.mu.Lock()
+		defer oc.mu.Unlock()
+		for _, session := range oc.sessions {
+			if session["id"] == r.PathValue("id") {
+				_ = json.NewEncoder(w).Encode(session)
+				return
+			}
+		}
+		http.NotFound(w, r)
+	})
+	mux.HandleFunc("GET /session/{id}/children", func(w http.ResponseWriter, r *http.Request) {
+		oc.mu.Lock()
+		defer oc.mu.Unlock()
+		children := []map[string]any{}
+		for _, session := range oc.sessions {
+			if session["parentID"] == r.PathValue("id") {
+				children = append(children, session)
+			}
+		}
+		_ = json.NewEncoder(w).Encode(children)
 	})
 	mux.HandleFunc("GET /event", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
