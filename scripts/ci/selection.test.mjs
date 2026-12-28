@@ -35,8 +35,13 @@ test('a repo check the lint job runs, or its test, forces no full run', () => {
     'scripts/check-feature-flags.mjs',
     'scripts/check-feature-flags.test.mjs',
     'scripts/check-api-structure.mjs',
+    'scripts/check-product-sync.mjs',
+    'scripts/check-prompt-strings.mjs',
     'scripts/check-dependency-map.test.mjs',
+    'scripts/check-api-module-graph.mjs',
+    'scripts/check-changesets.mjs',
     'scripts/check-comments.mjs',
+    'scripts/check-duplication.test.mjs',
     'scripts/dependency-map.json',
     'scripts/duplication-budget.json',
     'scripts/environment-coverage.test.mjs',
@@ -57,8 +62,10 @@ test("the frontend's checks and their helpers select nothing", () => {
     'scripts/list-reads.mjs',
     'scripts/query-state-slots.test.mjs',
     'scripts/reading-hooks.mjs',
+    'scripts/skeleton-shape.mjs',
     'scripts/ui-catalog.mjs',
     'scripts/control-heights.mjs',
+    'scripts/control-height-debt.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
