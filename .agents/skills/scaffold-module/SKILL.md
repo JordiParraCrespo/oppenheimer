@@ -28,7 +28,9 @@ here) follows the same contract with a port and gateway in `infrastructure/`:
 
 Ask for / infer:
 
-1. **Module name** and, if there is one, the **aggregate** name.
+1. **Module name** and, if there is one, the **aggregate** name. A part of a module
+   too large to read goes in the `modules/` of that one, is generated alike, and
+   goes by its path (`<module>/modules/<part>`) in `module-graph.json`.
 2. The **aggregate fields** and their types (which become `<Name>Props`).
 3. The **use cases**: which are commands (writes) and which are queries (reads).
    One use case is one directory — name each after what it does, verb first.
@@ -77,7 +79,8 @@ else under a layer fails `layer-dir-not-admitted`, inside a slice
 
 | Under                   | May nest                                   | Holding                                                   |
 | ----------------------- | ------------------------------------------ | --------------------------------------------------------- |
-| the module root         | the layer directories, and `__tests__/`    | the root itself holds only `*.module.ts`, `*.mapper.ts`, `*.di-tokens.ts`, `*.resource.ts` |
+| the module root         | the layer directories, `__tests__/` and `modules/` | the root itself holds only `*.module.ts`, `*.mapper.ts`, `*.di-tokens.ts`, `*.resource.ts` |
+| `modules/`              | one directory per smaller module           | a whole module each, with no `modules/` of its own; no loose file in `modules/` |
 | `commands/`, `queries/` | one directory per use case, kebab-case     | the slice's files; no loose file in `commands/` or `queries/` |
 | a use-case slice        | `__tests__/` only                          | `*.spec.ts`                                               |
 | `domain/`               | `value-objects/`, `events/`, `prompts/`, `__tests__/`, and capability folders (below) | `*.value-object.ts`, `*.domain-event.ts`, `*.md` + `prompts.gen.ts`, `*.spec.ts`; a capability folder holds what `domain/` itself holds, `*.data.ts` (a table of facts, no rule in it) included |

@@ -18,9 +18,10 @@ file, and no tool loads it by itself. Open the sections your change touches: 2
 
 ## Module layout: one shape, enforced
 
-Every module under `apps/api/src/` is cut the same way. A directory appears
-only when it has something to hold — there are no placeholder layers — but the
-set of directories is closed, and so is the set of file names each admits.
+Every module under `apps/api/src/`, one in the `modules/` of another included, is
+cut the same way. A directory appears only when it has something to hold — there
+are no placeholder layers — but the set of directories is closed, and so is the
+set of file names each admits.
 
 **That table lives in one place:
 [`apps/api/ARCHITECTURE.md`](../../apps/api/ARCHITECTURE.md), and is executable

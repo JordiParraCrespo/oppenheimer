@@ -293,7 +293,8 @@ Design for the table at a hundred times today's size.
   `src/<module>/database/migrations/`. One that changes several modules'
   tables lives in `src/database/migrations/`. The folders are read through
   `src/config/migration-paths.ts`; TypeORM orders every migration by its
-  timestamp whatever folder holds it.
+  timestamp whatever folder holds it, and knows it by its name, so tables that
+  move to another module take theirs along.
 - Start it with `pnpm migration:new <module> <PascalName>` (`shared` for one
   that spans modules), from the root or `apps/api`. It writes
   `src/<module>/database/migrations/<now>-<Name>.ts` with the class

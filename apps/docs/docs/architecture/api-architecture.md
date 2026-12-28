@@ -45,6 +45,7 @@ apps/api/src/<module>/
 ├── dtos/                # the response contracts it publishes
 ├── guards/ decorators/ interceptors/   # inbound adapters
 ├── probes/              # liveness / readiness, for modules that have them
+├── modules/<part>/      # smaller modules, each cut like this one, in one too large to read
 ├── <module>.mapper.ts   # domain ↔ persistence ↔ response
 ├── <module>.di-tokens.ts
 └── <module>.module.ts

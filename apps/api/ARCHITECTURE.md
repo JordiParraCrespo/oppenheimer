@@ -58,7 +58,8 @@ its answer, a mapper or a `*ResponseFactory`, and nothing else of `application/`
 
 ## The module contract
 
-Every directory under `src/` is a module, and every module is cut the same way.
+Every directory under `src/` is a module, and so is every one in the `modules/`
+of a module (below). Every module is cut the same way.
 There is **one shape**, and nothing in it is optional in the sense of "you may
 put this elsewhere" — only in the sense that **a directory appears when it has
 something to hold**. There are no placeholder directories: a module with
@@ -98,6 +99,14 @@ capability, in kebab-case and one level deep (`bots-chat/domain/approvals/`,
 it. The folder holds what the layer holds, the same name means the same
 capability in both layers, and `domain/events/`, `application/event-handlers/`
 and the specs stay where they are.
+
+A module too large to read may hold smaller ones, in its `modules/`:
+`<module>/modules/<part>/`. A part is a module like any other: the whole shape, a
+`*.module.ts`, tables and migrations of its own, and no `modules/`. The one around
+it is another module to it, and it to that one. Each imports only what the other
+publishes, and one of the two imports nothing of the other, since modules form no
+cycle. A part owns something, as every module does: rows, a vendor, a word of the
+product. What only sorts files is a capability folder.
 
 Six rules follow from the table and are worth stating on their own, because
 they are the ones that decay first:
@@ -590,7 +599,8 @@ still be unnavigable.
   fails on an entry with none or one that no longer matches. Beside it,
   **`scripts/check-api-module-graph.mjs`** holds the module graph on
   dependency-cruiser's own edges: `apps/api/module-graph.json` lists which
-  module may import from which (`auth` and `authz` are the kernel and need no entry). A
+  module may import from which (`auth` and `authz` are the kernel and need no entry;
+  one inside another goes by its path, `<module>/modules/<part>`). A
   module that starts importing from one it is not listed against fails, so a
   new coupling between features is a reviewed edit to that file; a listed
   edge nothing uses any more fails until it is deleted, so the graph only

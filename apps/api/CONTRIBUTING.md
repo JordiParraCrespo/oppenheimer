@@ -37,8 +37,8 @@ Contents: [Structure](#1-module-structure) ·
 ## 1. Module structure
 
 Every directory under `src/` except `config`, `database` and `__tests__` is
-one flat module with the same closed set of directories. The table of
-directories and file names is in
+one module with the same closed set of directories. The table of directories and
+file names, and how a module too large to read holds smaller ones, is in
 [`ARCHITECTURE.md`, "The module contract"](./ARCHITECTURE.md#the-module-contract).
 
 ```mermaid
@@ -127,7 +127,9 @@ Decisions worth knowing before you argue with them:
 which. The key is the importer: `"tasks": ["projects", "sessions"]` lets
 `src/tasks` import from those two. An import with no entry fails, and so does
 an entry nothing uses, so a new coupling is always a visible line in the diff. Modules never
-form a cycle, listed or not, and a type-only import counts.
+form a cycle, listed or not, and a type-only import counts. All of this holds between
+a module and one in its `modules/` too, which goes by its path:
+`"<module>/modules/<part>": ["<module>"]`.
 
 What another module may import is its public surface: `domain/`, `dtos/`, its
 ports, DI tokens, `*.command.ts` and `*.query.ts`, guards, decorators,
