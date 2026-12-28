@@ -31,9 +31,9 @@ type controlPlane struct {
 	gone        bool
 	// strangerGone answers a bare 410, as a proxy in front of the control
 	// plane might: not the control plane's verdict.
-	// drops is the code every link is closed with as soon as it is up.
-	drops        websocket.StatusCode
 	strangerGone bool
+	// drops is the code every link is closed with as soon as it is up.
+	drops websocket.StatusCode
 	// unreadable refuses every hello as one it cannot read.
 	unreadable bool
 	mu         sync.Mutex
@@ -780,6 +780,61 @@ func TestALinkHoldsOnlyOnceItLasted(t *testing.T) {
 		c.Note(false, dropped)
 		if !c.State().Held {
 			t.Fatal("a link that held was forgotten once it ended")
+		}
+	})
+}
+
+// hangsConnected is a handler that never gets past its link coming up.
+type hangsConnected struct{ recorder }
+
+func (*hangsConnected) Connected(ctx context.Context, _ uint64) { <-ctx.Done() }
+
+// Such a link was up for a minute without being read once, and closed an
+// update as healthy that the watch on a stuck runner was about to end.
+func TestALinkIsUpOnlyOnceItIsRead(t *testing.T) {
+	cp := newControlPlane(t)
+	c := client(t, cp, &hangsConnected{}, "token")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go c.Run(ctx)
+	eventually(t, "the link", func() bool { return c.Epoch() == 1 && c.Live() })
+	if state := c.State(); state.Up {
+		t.Fatal("up while its handler hangs")
+	}
+	if _, serving := c.Progress(); serving {
+		t.Fatal("serving while its handler hangs")
+	}
+}
+
+// A try that hangs after one the network failed left the network's error in
+// place, which reads as a control plane that is away.
+func TestATryThatHangsIsStalled(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tries := 0
+		c, err := link.New(link.Options{
+			ControlPlaneURL: "http://localhost", Handler: &recorder{}, Logger: slog.New(slog.DiscardHandler),
+			Token: func(ctx context.Context) (string, error) {
+				if tries++; tries == 1 {
+					return "", errors.New("no network")
+				}
+				<-ctx.Done()
+				return "", ctx.Err()
+			},
+			Ladder: []time.Duration{time.Second},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go c.Run(ctx)
+		time.Sleep(10 * time.Second)
+		if c.State().Stalled {
+			t.Fatal("stalled after a few seconds")
+		}
+		time.Sleep(2 * time.Minute)
+		if state := c.State(); !state.Stalled || state.Err == nil {
+			t.Fatalf("a try two minutes old: %+v", state)
 		}
 	})
 }

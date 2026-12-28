@@ -103,7 +103,7 @@ func (l *accountLinks) reached(wanted bool) (reached, failing, away bool) {
 			return true, false, false
 		}
 		failing = failing && state.Faults >= upddomain.MaxLinkFaults
-		away = away && state.Faults == 0 && state.Err != nil
+		away = away && state.Faults == 0 && state.Err != nil && !state.Stalled
 	}
 	return !wanted, failing, away
 }

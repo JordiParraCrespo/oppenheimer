@@ -106,6 +106,9 @@ type Client struct {
 	epoch atomic.Uint64
 	live  atomic.Bool
 	state State
+	// trying is when the try under way began, zero between two and on a link
+	// that is up.
+	trying time.Time
 	// steps and serving are what Progress answers.
 	steps   atomic.Uint64
 	serving atomic.Bool
@@ -127,6 +130,9 @@ type State struct {
 	// account (errFault). One that ended for another reason does not count,
 	// and a link that held starts it over.
 	Faults int
+	// Stalled is whether the try under way takes longer than one ever should.
+	// Err is then about a try before it, and says nothing of this one.
+	Stalled bool
 }
 
 // held is how long a link lasts before it says that this version can link: a
@@ -172,7 +178,7 @@ func New(opts Options) (*Client, error) {
 	if _, err := dialURL(opts.ControlPlaneURL); err != nil {
 		return nil, err
 	}
-	return &Client{opts: opts, logger: opts.Logger, state: State{Up: false, Since: time.Now(), Err: nil, Held: false, Faults: 0}}, nil
+	return &Client{opts: opts, logger: opts.Logger, state: State{Up: false, Since: time.Now(), Err: nil, Held: false, Faults: 0, Stalled: false}}, nil
 }
 
 // dialURL turns the paired origin into the link's WebSocket URL.
@@ -208,13 +214,22 @@ func (c *Client) State() State {
 	if state.Up && time.Since(state.Since) >= held {
 		state.Held, state.Faults = true, 0
 	}
+	state.Stalled = !c.trying.IsZero() && time.Since(c.trying) >= held
 	return state
+}
+
+// begin notes that a try is under way.
+func (c *Client) begin() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.trying = time.Now()
 }
 
 // note keeps how the link stands.
 func (c *Client) note(up bool, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.trying = time.Time{}
 	if c.state.Up && !up && time.Since(c.state.Since) >= held {
 		c.state.Held, c.state.Faults = true, 0
 	}
@@ -245,6 +260,7 @@ func (c *Client) Run(ctx context.Context) error {
 	for {
 		start := time.Now()
 		c.steps.Add(1)
+		c.begin()
 		var err error
 		if bug := crash.Contain("linking to the control plane", func() { err = c.dialOnce(ctx) }); bug != nil {
 			err = fault(bug)
@@ -369,7 +385,6 @@ func (c *Client) dialAndServe(ctx context.Context) error {
 	c.conn, c.out = conn, out
 	c.mu.Unlock()
 	c.live.Store(true)
-	c.note(true, nil)
 	defer func() {
 		c.serving.Store(false)
 		c.live.Store(false)
@@ -385,7 +400,10 @@ func (c *Client) dialAndServe(ctx context.Context) error {
 
 	c.logger.Info("control-plane link up", slog.String("host", welcome.HostID), slog.Uint64("epoch", epoch))
 	c.opts.Handler.Connected(linkCtx, epoch)
+	// Up only from here: a handler that hangs above leaves a link nobody reads,
+	// which must not count as one that held.
 	c.serving.Store(true)
+	c.note(true, nil)
 
 	errc := make(chan error, 3)
 	// A bug in one ends this link, as any error does, and the next dial starts

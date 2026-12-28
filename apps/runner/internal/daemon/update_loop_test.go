@@ -175,10 +175,11 @@ func TestAnUpdateIsHealthyOnlyOnceTheRunnerConnects(t *testing.T) {
 		want     upddomain.Phase
 		attempts int
 	}{
-		"connected":                 {links: []link.State{connected}, want: upddomain.PhaseHealthy, attempts: 1},
-		"connected, now away":       {links: []link.State{{Held: true, Err: away.Err}}, want: upddomain.PhaseHealthy, attempts: 1},
-		"up a moment, then dropped": {links: []link.State{{Err: errors.New("closed")}}, want: upddomain.PhasePending},
-		"up, not for long yet":      {links: []link.State{{Up: true}}, want: upddomain.PhasePending, attempts: 1},
+		"connected":                   {links: []link.State{connected}, want: upddomain.PhaseHealthy, attempts: 1},
+		"connected, now away":         {links: []link.State{{Held: true, Err: away.Err}}, want: upddomain.PhaseHealthy, attempts: 1},
+		"away, then a try that hangs": {links: []link.State{{Err: away.Err, Stalled: true}}, want: upddomain.PhasePending, attempts: 1},
+		"up a moment, then dropped":   {links: []link.State{{Err: errors.New("closed")}}, want: upddomain.PhasePending},
+		"up, not for long yet":        {links: []link.State{{Up: true}}, want: upddomain.PhasePending, attempts: 1},
 		// Its link could not even be set up.
 		"an account and no link":    {wanted: 1, want: upddomain.PhasePending, attempts: 1},
 		"no account to connect for": {want: upddomain.PhaseHealthy, attempts: 1},
