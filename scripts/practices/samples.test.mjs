@@ -1,9 +1,14 @@
-/** An agent copies what it is shown, so no skeleton and no document may show what a practice refuses. */
+/**
+ * An agent copies what it is shown, so no skeleton and no document may show what a practice
+ * refuses, and no practice may send it to a file that is gone.
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { loadPractices } from '../check-practices.mjs';
+import { checkoutTree } from './support/checkout.mjs';
 import { refusedIn } from './support/harness.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -50,4 +55,22 @@ test('what a skeleton or a document shows breaks no practice', async () => {
     return `${document}:${start + line - 1} ${what}\n  ${practice}: ${fix}`;
   });
   assert.equal(refused.join('\n'), '');
+});
+
+/** The files that a text names in backticks. One with a placeholder in it, `<module>` or `*`, goes by. */
+const filesNamedIn = (text) =>
+  [...text.matchAll(/`([\w./-]+\/[\w.-]+\.\w+)`/g)].map(([, path]) => path);
+
+// Regression: a file moves, and whoever a practice refuses is told to copy one that is gone.
+test('each file that a practice tells somebody to look at is there', async () => {
+  const files = checkoutTree(ROOT)
+    .list('')
+    .map((path) => `/${path}`);
+  const named = (await loadPractices()).flatMap(({ id, fix }) =>
+    filesNamedIn(fix).map((path) => ({ id, path })),
+  );
+  assert.ok(named.length > 0, 'no practice names a file');
+  // A path may start in any folder: at the root, in the API, in the module that the text speaks of.
+  const isGone = ({ path }) => !files.some((file) => file.endsWith(`/${path}`));
+  assert.deepEqual(named.filter(isGone), []);
 });
