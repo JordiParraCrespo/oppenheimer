@@ -43,8 +43,10 @@ idioms.
   `internal/cli` is the composition root of the host agent's subcommands:
   those two are the only packages that name concrete adapters. A context's
   `module.go` may pick its own defaults.
-- What a subcommand does is a method on `cli.App`, which its file in
-  `internal/command` calls, and no logic of its own there. Anything a
+- What a subcommand does is in its context's `app`. `internal/cli` calls that
+  and prints the answer, in a method of `cli.App`, or of `cli.Delegation` for what
+  an agent runs inside a session. The command's file in `internal/command` reads
+  the flags and calls that method, with no logic of its own. Anything a
   second entry point would need (the `~/.oppenheimer` layout, which init
   system this platform uses) lives in `internal/cli`, not in a context.
 - A bounded context is `internal/<name>/{domain,app,adapters/*,module.go}`.

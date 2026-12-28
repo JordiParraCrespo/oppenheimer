@@ -81,5 +81,6 @@ pnpm --filter @oppenheimer/go-httpx build   # go build ./...
 ## Dependencies
 
 Imports `@oppenheimer/go-core` (`core/problem`). Imported by `@oppenheimer/go-health`,
-`@oppenheimer/go-auth`, `@oppenheimer/go-ws`, and in `apps/runner` by every HTTP adapter,
-the composition root and `cmd/runner/main.go` (`httpx.Serve`).
+`@oppenheimer/go-auth`, `@oppenheimer/go-ws`, and in `apps/runner` by every HTTP adapter
+and the two composition roots. `internal/command/serve.go` and `internal/cli/run.go` call
+`httpx.Serve`.

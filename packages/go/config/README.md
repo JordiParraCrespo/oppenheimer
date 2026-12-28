@@ -69,6 +69,6 @@ pnpm --filter @oppenheimer/go-config build   # go build ./...
 
 Standard library only; it imports no sibling module (`@oppenheimer/env` is a
 devDependency for the fixture its test shares). Consumed by
-`apps/runner/internal/config`, and by `cmd/runner/main.go` through it. The
-variables themselves are documented in the root `.env.example` under
-"Runner (apps/runner)".
+`apps/runner/internal/config`, and through it by `internal/server` and
+`internal/command/serve.go`. The variables themselves are documented in the
+root `.env.example` under "Runner (apps/runner)".

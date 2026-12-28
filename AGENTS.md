@@ -88,8 +88,8 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
   are about to touch, whole, and again when the work reaches a new area (its
   specs, the console). They load by themselves only in some tools and only for
   some reads. `node .agents/hooks/rules-first.mjs --for <path>…` names the main
-  ones for a file. A hook refuses the first Write or Edit that needs one you have
-  not opened: once, with their names, so open them before you repeat it. It sees
+  ones for a file. A hook refuses a Write or Edit that needs one you have not
+  opened, once for each file, and names them: open them before you repeat it. It sees
   what the shell writes only at the end of the turn, so run the command yourself
   before you write that way.
 - **Hooks run only in a session that was started at the root of this checkout.**

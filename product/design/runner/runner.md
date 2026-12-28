@@ -80,8 +80,9 @@ tmux server — and the contexts follow the aggregates, not the surfaces.
 
 ```
 apps/runner/
-cmd/runner/main.go          signals, flags, subcommand dispatch — no wiring
+cmd/runner/main.go          signals and the build stamp — no wiring
 internal/
+  command/                  the command line: a file for each command, its flags and its help
   cli/                      composition root of the subcommands (the host agent)
   server/                   composition root of `serve`, the template's HTTP service
   pairing/                  identity: registration token, host keypair, boot JWT
