@@ -276,12 +276,13 @@ const withoutSeeds = (tag) => withoutProps(tag, isSeed);
 const saysAnyOf = (names) => `(?<![^.]\\.)\\b(?:${names.join('|')})\\b(?![:=])`;
 
 /**
- * Whether a prop hands the child what `held` matches. In a callback the parent is
- * the one that reads it, and by a `key` the parent says when the child starts over.
+ * Whether a prop hands the child what `held` matches. The parent is the one that
+ * reads it in a callback and in an element of its own, and that says by a `key`
+ * when the child starts over.
  */
 function handing(held) {
-  const outsideACallback = new RegExp(`^(?:(?!=>)[^{}])*${held}`);
-  return (name, value) => name !== 'key' && outsideACallback.test(value);
+  const beforeAnArrowOrATag = new RegExp(`^(?:(?!=>|<)[\\s\\S])*${held}`);
+  return (name, value) => name !== 'key' && beforeAnArrowOrATag.test(value);
 }
 
 /** A component's source with the props that `isCut` names taken out of each `<consumer>`. */
@@ -292,26 +293,31 @@ const ownOf = (source, consumer, isCut) =>
   );
 
 /**
- * Whether the parent uses `binding` for itself, beside handing it to
- * `<consumer>`: a control of its own waits on the value, as a button's
- * `disabled={!email}` does, it calls the mutation, or it reads what is in the
- * value, as a title with `bot.name` does. Drawing the query's loading or its
- * failure is not a use: the consumer that fetches draws those.
+ * Whether the parent uses the query or the mutation `binding` for itself, beside
+ * handing it to `<consumer>`: a control of its own waits on it, as a button's
+ * `disabled={save.isPending}` does, it calls the mutation, or it uses the value.
+ * Drawing the query's loading or its failure is not a use: the consumer that
+ * fetches draws those.
  */
 function usedByParent(source, binding, consumer) {
   const own = ownOf(source, consumer, () => true);
+  const drawn = `(?:${QUERY_FIELDS.join('|')}|is[A-Z]\\w*|refetch)\\b`;
   return (
     new RegExp(`\\bdisabled={[^{}]*\\b${binding}\\b[^{}]*}`).test(own) ||
-    new RegExp(`\\b${binding}(?:\\.data)?\\??\\.(?!(?:${QUERY_FIELDS.join('|')}|refetch)\\b)`).test(
-      own,
-    )
+    new RegExp(`\\b${binding}\\??\\.(?!${drawn})`).test(own) ||
+    valueUsedByParent(source, `${binding}\\??\\.data`, consumer)
   );
 }
 
-/** The same for a value that was read out of the query: wherever the parent says its name again. */
-function valueUsedByParent(source, binding, consumer) {
-  const held = saysAnyOf([binding]);
-  const declared = new RegExp(`\\b(?:const|let)\\s+${binding}\\s*=`, 'g');
+/**
+ * Whether the parent says `value`, which it read out of a query, anywhere but
+ * where it declares it and where it hands it to `<consumer>`. A wait on the value
+ * is such a use, because no script can tell it from the answer to a record that
+ * is not there.
+ */
+function valueUsedByParent(source, value, consumer) {
+  const held = saysAnyOf([value]);
+  const declared = new RegExp(`\\b(?:const|let)\\s+${value}\\s*=`, 'g');
   return new RegExp(held).test(ownOf(source, consumer, handing(held)).replace(declared, ''));
 }
 

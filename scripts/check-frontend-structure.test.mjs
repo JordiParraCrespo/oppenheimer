@@ -597,7 +597,7 @@ test('a query that only seeds an editor through an initial… prop passes; one i
 import { ThingEditor } from '../dialogs/thing-editor';
 export function EditThing() {
   const thing = useThing();
-  if (!thing.data) return null;
+  if (thing.isPending) return null;
   return <ThingEditor ${props} />;
 }
 `;
@@ -650,6 +650,8 @@ export function Things({ page }) {
   const screens = {
     'hands-all': ['data: rows = [], isPending', '<ThingList rows={rows} isPending={isPending} />'],
     'hands-one': ['data: rows', '<ThingList rows={rows ?? []} picked={picked} />'],
+    'hands-in-object': ['data: rows', '<ThingList page={{ rows, size: 9 }} />'],
+    'in-an-element': [all, '<ThingList rows={rows} title={<b>{rows.length}</b>} />'],
     skeleton: [all, '{isPending ? <Skeleton /> : <ThingList rows={rows} />}'],
     failure: [all, '<ErrorAlert error={error} /><ThingList rows={rows} />'],
     spread: [all, '<ThingCount count={[...rows].length} /><ThingList rows={rows} />'],
@@ -683,10 +685,11 @@ export function Things({ page }) {
     [
       'calls: mutate, isPending to ThingList',
       'hands-all: rows, isPending to ThingList',
+      'hands-in-object: rows to ThingList',
       'hands-one: rows to ThingList',
     ],
   );
-  assert.match(report, /: 3 problems/, report);
+  assert.match(report, /: 4 problems/, report);
 });
 
 test('a query a control of the parent waits on, or whose value it reads, passes; one the parent only draws the failure of does not', () => {
@@ -707,6 +710,7 @@ export function Thing() {
   assert.match(run(`<Page title={t('thing.title')}>${child}</Page>`), reported);
   assert.match(run(`<Page><Button>x</Button>${child}</Page>`), reported);
   assert.match(run(`<Page><ErrorAlert error={thing.error} />${child}</Page>`), reported);
+  assert.match(run(`<Page>{thing.isSuccess && ${child}}</Page>`), reported);
   assert.match(
     run(
       `<QueryState query={thing}><QueryState.Error onRetry={() => thing.refetch()} /><QueryState.Data>${child}</QueryState.Data></QueryState>`,
@@ -715,30 +719,38 @@ export function Thing() {
   );
 });
 
-test('a value read out of a query passes when the parent uses it too: to guard, as a key, in a callback', () => {
-  const screen = (guard, props) => `import { useThing } from '@oppenheimer/frontend-consumer/react';
+test('a value read out of a query passes when the parent uses it too, under a name of its own or as `read.data`', () => {
+  const inModule = (body) => check({ 'src/things/screens/thing.tsx': body });
+  const inFeature = (body) => checkPhone({ 'features/things/screens/thing.tsx': body });
+  for (const [thing, declared] of [
+    ['thing', 'const thing = read.data ?? null;'],
+    ['read.data', ''],
+  ]) {
+    const screen = (
+      guard,
+      props,
+    ) => `import { useThing } from '@oppenheimer/frontend-consumer/react';
 import { EditThing } from '../dialogs/edit-thing';
 export function Thing({ thingId }) {
   const read = useThing(thingId);
-  const thing = read.data ?? null;
+  ${declared}
   ${guard}
-  return <Page><EditThing thing={thing} ${props} /></Page>;
+  return <Page><EditThing thing={${thing}} ${props} /></Page>;
 }
 `;
-  const inModule = (body) => check({ 'src/things/screens/thing.tsx': body });
-  const inFeature = (body) => checkPhone({ 'features/things/screens/thing.tsx': body });
-  for (const run of [inModule, inFeature]) {
-    for (const [guard, props] of [
-      ['if (!thing) return <NotFound />;', ''],
-      ['', 'key={thing?.id}'],
-      ['', 'onDone={() => leave(thing)}'],
-    ]) {
-      assert.match(run(screen(guard, props)).report, /conform/, `${guard}${props}`);
+    for (const run of [inModule, inFeature]) {
+      for (const [guard, props] of [
+        [`if (!${thing}) return <NotFound />;`, ''],
+        ['', `key={${thing}?.id}`],
+        ['', `onDone={() => leave(${thing})}`],
+      ]) {
+        assert.match(run(screen(guard, props)).report, /conform/, `${guard}${props}`);
+      }
+      assert.match(
+        run(screen('if (!thingId) return <NotFound />;', 'isOpen')).report,
+        /thing\.tsx: subscribes to `(thing|read)` only to hand it to <EditThing/,
+      );
     }
-    assert.match(
-      run(screen('if (!thingId) return <NotFound />;', 'isOpen')).report,
-      /thing\.tsx: subscribes to `thing` only to hand it to <EditThing/,
-    );
   }
 });
 
@@ -754,6 +766,7 @@ export function Thing() {
 `,
     }).report;
   assert.match(run('<Button onClick={() => save.mutate(null)}>x</Button>'), /conform/);
+  assert.match(run('<Button disabled={save.isPending}>x</Button>'), /conform/);
   assert.match(run('<Button>x</Button>'), /thing\.tsx: subscribes to `save`/);
 });
 

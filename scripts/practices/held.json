@@ -1990,7 +1990,7 @@
         "excuse-is-true",
         "linter-asks-as-much-as-before"
       ],
-      "in part": "a function handed to `useOncePer` or `useSubscription` (an effect, in the phone app) that calls a function of its file, `void load()`, which sets state or fetches, or that reads through a repository, `hosts.list().then(setNames)`; one handed to those two hooks that sets state beside another call; state that an async function sets where it may not have waited, in the `else` of an `if` that waits or after it; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
+      "in part": "a function handed to `useOncePer` or `useSubscription` (an effect, in the phone app) that calls a function of its file, `void load()`, which sets state or fetches, or that reads through a repository, `hosts.list().then(setNames)`; one handed to those two hooks that sets state beside another call; state that an async function sets where it may not have waited, in the `else` of an `if` that waits or after it; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; a component kept in an object or made inside `lazy()`; and a query that a screen holds for one child and waits on by its value, `if (!rows) return <RowsSkeleton />`, or takes apart and draws the wait or the failure of"
     },
     "Add a module, or a unit to one": {
       "check": ["package.json#check:structure"],
