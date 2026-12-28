@@ -146,7 +146,7 @@ func (d *Daemon) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 	}
 	if d.Updates != nil {
 		d.Updates.WaitFor(hostActivity{sessions: d.Sessions, clients: d.Clients, commands: d.commandsUnderWay})
-		parts = append(parts, lifecycle.Part{Name: "updates", Run: loop(d.updateLoop)})
+		parts = append(parts, d.updatePart(logger))
 	}
 	var listener net.Listener
 	return append(parts,

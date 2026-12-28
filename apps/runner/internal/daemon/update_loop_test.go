@@ -16,6 +16,7 @@ import (
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 )
 
 func quietLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
@@ -327,5 +328,61 @@ func TestAHostIsNotQuietWhileAConsoleCommandRuns(t *testing.T) {
 	h.lanes.running.Wait()
 	if !activity.Snapshot(t.Context()).Quiet() {
 		t.Fatal("still busy with every command over")
+	}
+}
+
+type refusingManager struct{}
+
+func (refusingManager) Restart(context.Context) error { return errors.New("no service manager") }
+
+type stuckBinaries struct{ installing }
+
+func (*stuckBinaries) Activate(string) error { return errors.New("read-only file system") }
+
+// A rollback whose restart was refused was only logged: the version that
+// cannot link ran on, and nothing asked again.
+func TestAVersionThatWasRolledBackEndsEvenWhenTheRestartIsRefused(t *testing.T) {
+	for name, tc := range map[string]struct {
+		binaries updapp.Binaries
+		ends     bool
+		want     upddomain.Phase
+	}{
+		"the restart is refused": {binaries: &installing{}, ends: true, want: upddomain.PhaseRolled},
+		// This version is then the only one there is.
+		"the version before cannot be put back": {binaries: &stuckBinaries{}, want: upddomain.PhasePending},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				state := &memoryUpdateState{state: upddomain.State{
+					From: "0.9.0", To: "1.0.0", Phase: upddomain.PhasePending, Attempts: 1,
+				}}
+				app := &Daemon{links: newAccountLinks(nil), Deps: Deps{Version: "1.0.0", Homes: personsHomes{}, Updates: updapp.New(updapp.Options{
+					Releases: noRelease{}, Binaries: tc.binaries, State: state, Version: "1.0.0", Restarter: refusingManager{},
+				})}}
+				app.links.add("a", &linkHandler{client: standing(link.State{Err: errors.New("bug"), Faults: upddomain.MaxLinkFaults})})
+				app.linksWanted.set(1)
+				ctx, stop := context.WithCancel(t.Context())
+				defer stop()
+				group := lifecycle.New(quietLogger(), time.Second)
+				group.Add(app.updatePart(quietLogger()))
+				ended := make(chan error, 1)
+				go func() { ended <- group.Run(ctx) }()
+				time.Sleep(time.Hour)
+				synctest.Wait()
+				select {
+				case err := <-ended:
+					if !tc.ends || err != nil {
+						t.Fatalf("the runner ended (%v), want it to run on: %v", err, !tc.ends)
+					}
+				default:
+					if tc.ends {
+						t.Fatal("the version that was rolled back still runs")
+					}
+				}
+				if got, _ := state.Load(); got.Phase != tc.want {
+					t.Fatalf("phase = %s, want %s", got.Phase, tc.want)
+				}
+			})
+		})
 	}
 }

@@ -10,6 +10,7 @@ import (
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 )
 
 // noteBoot counts this start against an update still waiting for its health
@@ -96,39 +97,53 @@ func (d *Daemon) commandsUnderWay() int { return d.commands.underWay() + d.links
 // account undo it. A control plane that cannot be reached says nothing about
 // the version, so the update waits, and so does one the control plane calls
 // too old, which the next check replaces.
-func (d *Daemon) passHealthGate(ctx context.Context, logger *slog.Logger) bool {
+//
+// wentBack says that this version was rolled back, so this process is to end.
+func (d *Daemon) passHealthGate(ctx context.Context, logger *slog.Logger) (settled, wentBack bool) {
 	if !d.Updates.Pending() {
-		return true
+		return true, false
 	}
 	reached, failing, away := d.links.reached(!d.linksWanted.none())
 	switch {
 	case reached:
 		if err := d.Updates.MarkHealthy(); errors.Is(err, updapp.ErrApplying) {
-			return false
+			return false, false
 		} else if err != nil {
 			logger.Error("could not close the pending update", slog.Any("error", err))
-			return false
+			return false, false
 		}
-		return true
+		return true, false
 	case failing:
 		logger.Error("this version cannot link to the control plane; going back to the one before")
-		if err := d.Updates.RollBackUnlinked(ctx); errors.Is(err, updapp.ErrApplying) {
-			return false
-		} else if err != nil {
-			logger.Error("could not go back to the version before", slog.Any("error", err))
-			return false
+		err := d.Updates.RollBackUnlinked(ctx)
+		if errors.Is(err, updapp.ErrApplying) {
+			return false, false
 		}
-		return true
+		if err != nil {
+			logger.Error("could not go back to the version before", slog.Any("error", err))
+		}
+		// Whether or not the service manager took the restart (noteBoot).
+		after, readErr := d.Updates.State()
+		return err == nil, readErr == nil && after.Phase == upddomain.PhaseRolled
 	}
 	if !away {
 		// Nothing says that it is the control plane: a try that hangs looks
 		// like this too, and the attempts are what rolls that back.
-		return false
+		return false, false
 	}
 	if err := d.Updates.NoteStayedUp(); err != nil && !errors.Is(err, updapp.ErrApplying) {
 		logger.Warn("could not record that the new version stayed up", slog.Any("error", err))
 	}
-	return false
+	return false, false
+}
+
+// updatePart is the update loop as a part of the daemon. It is critical
+// because the loop ends to end the process.
+func (d *Daemon) updatePart(logger *slog.Logger) lifecycle.Part {
+	return lifecycle.Part{Name: "updates", Critical: true, Run: func(ctx context.Context) error {
+		d.updateLoop(ctx, logger)
+		return nil
+	}}
 }
 
 // updateLoop keeps the host current: the health gate first, then a check at
@@ -138,6 +153,9 @@ func (d *Daemon) passHealthGate(ctx context.Context, logger *slog.Logger) bool {
 // for a quiet moment, and when the control plane refuses this version. A check
 // that fails is logged and retried at the next tick — an unreachable release
 // server is not an incident.
+//
+// It returns before ctx ends only when this version was rolled back, which
+// ends the process: the service manager then starts the version before.
 func (d *Daemon) updateLoop(ctx context.Context, logger *slog.Logger) {
 	gate := time.NewTimer(upddomain.HealthGate)
 	defer gate.Stop()
@@ -146,12 +164,16 @@ func (d *Daemon) updateLoop(ctx context.Context, logger *slog.Logger) {
 		return
 	case <-gate.C:
 	}
-	settle := func() {
-		if !d.passHealthGate(ctx, logger) {
+	settle := func() (wentBack bool) {
+		settled, wentBack := d.passHealthGate(ctx, logger)
+		if !settled {
 			gate.Reset(upddomain.UnlinkedInterval)
 		}
+		return wentBack
 	}
-	settle()
+	if settle() {
+		return
+	}
 
 	next := time.NewTimer(0)
 	defer next.Stop()
@@ -163,7 +185,9 @@ func (d *Daemon) updateLoop(ctx context.Context, logger *slog.Logger) {
 		case <-ctx.Done():
 			return
 		case <-gate.C:
-			settle()
+			if settle() {
+				return
+			}
 			continue
 		case <-d.Updates.Refused():
 			refused = true
