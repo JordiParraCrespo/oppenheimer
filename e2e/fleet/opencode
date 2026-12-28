@@ -1,5 +1,7 @@
 #!/bin/sh
-# Stands in for OpenCode 1.19: prints the argv the runner built, serves the
+# Stands in for OpenCode 1.19: prints the argv the runner built, then hands the
+# pane to an interactive shell, as the `claude` shim beside it does. Started
+# with a task (`--prompt`) it is OpenCode as the chat meets it: it serves the
 # local API the runner reads (`--port`, basic auth from its environment) and
 # reads its prompt with the keys raw, each read printed as `OPENCODE-GOT <it>`
 # with Escape as `<esc>`, Enter as `<enter>` and a paste's brackets as
@@ -8,10 +10,10 @@
 # ~/opencode-config.log.
 #
 # What it answers is ~/opencode.json, which a spec rewrites: `messages`, as
-# `/session/{id}/message` gives them, and `busy`. A task it starts with is the
-# first message. ~/opencode-screen, when a spec writes it, is drawn as it is.
+# `/session/{id}/message` gives them, the task first, and `busy`. ~/opencode-screen, when a spec writes it, is drawn as it is.
 printf '%s\n' "${OPENCODE_CONFIG_CONTENT:-}" >> "$HOME/opencode-config.log"
 printf 'OPENCODE-SHIM argv=%s\n' "$*"
+case " $* " in *' --prompt '*) ;; *) exec sh -i ;; esac
 exec python3 -c '
 import base64, http.server, json, os, select, sys, termios, threading, time, tty, urllib.parse
 args = sys.argv[1:]
@@ -26,12 +28,11 @@ def state():
     with open(state_path) as f:
         return json.load(f)
 
-if value("--prompt"):
-    now = int(time.time() * 1000)
-    first = {"info": {"id": "msg_000", "role": "user", "time": {"created": now}},
-             "parts": [{"id": "prt_000", "type": "text", "text": value("--prompt")}]}
-    with open(state_path, "w") as f:
-        json.dump({"busy": True, "messages": [first]}, f)
+now = int(time.time() * 1000)
+first = {"info": {"id": "msg_000", "role": "user", "time": {"created": now}},
+         "parts": [{"id": "prt_000", "type": "text", "text": value("--prompt")}]}
+with open(state_path, "w") as f:
+    json.dump({"busy": True, "messages": [first]}, f)
 
 wanted = "Basic " + base64.b64encode(
     (os.environ.get("OPENCODE_SERVER_USERNAME", "") + ":" + os.environ.get("OPENCODE_SERVER_PASSWORD", "")).encode()
