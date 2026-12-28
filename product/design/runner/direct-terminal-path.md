@@ -272,7 +272,7 @@ would have been.
 ## As built: step 1 (2026-10-11)
 
 - `apps/runner/internal/direct` answers an offer with pion and carries one
-  `pty` channel per attachment; `internal/cli/link_direct.go` moves the
+  `pty` channel per attachment; `internal/sessions/adapters/terminal` moves the
   bytes, holds early channel input, and falls back. Tests in both run real
   pion peers in-process, under the race detector.
 - The relay (`browser-attach.gateway.ts`) decides the offer and forwards

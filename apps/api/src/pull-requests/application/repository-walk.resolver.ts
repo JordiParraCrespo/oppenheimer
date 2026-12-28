@@ -3,8 +3,8 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type {
   OpenPullRequestStretch,
   WorkspaceRepository,
-} from '../../github/application/pull-request-access.port';
-import type { PullRequestListingPort } from '../../github/application/pull-request-listing.port';
+} from '../../github/application/pull-requests/pull-request-access.port';
+import type { PullRequestListingPort } from '../../github/application/pull-requests/pull-request-listing.port';
 import { PULL_REQUEST_LISTINGS } from '../../github/github.di-tokens';
 import {
   isGivenUp,

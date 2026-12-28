@@ -12,7 +12,7 @@ import type {
   GithubTokensPort,
 } from '../../infrastructure/github-tokens.port';
 import type { UserTokenSealerPort } from '../../infrastructure/user-token-sealer.port';
-import { GithubTokenResolver } from '../github-token.resolver';
+import { GithubTokenResolver } from '../credentials/github-token.resolver';
 
 /**
  * A person's own tokens: what is kept when one is added or checked, and which

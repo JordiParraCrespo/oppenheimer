@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { type ListPage, listPageRequestOf } from '../../../config/list-page';
 import { pairingTokenCursor } from '../../application/host-list-cursor.policy';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
-import type { HostPairingTokenEntity } from '../../domain/host-pairing-token.entity';
+import type { HostPairingTokenEntity } from '../../domain/pairing/host-pairing-token.entity';
 import { HOST_PAIRING_TOKEN_REPOSITORY } from '../../hosts.di-tokens';
 import { FindPairingTokensPageQuery } from './find-pairing-tokens-page.query';
 

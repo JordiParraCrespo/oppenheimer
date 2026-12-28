@@ -9,7 +9,7 @@ import {
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
 import { HostEntity } from '../../domain/host.entity';
-import { hashPairingTokenSecret } from '../../domain/pairing-token-secret.factory';
+import { hashPairingTokenSecret } from '../../domain/pairing/pairing-token-secret.factory';
 import { HostMapper } from '../../host.mapper';
 import { HOST_PAIRING_TOKEN_REPOSITORY, HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { keyFingerprint } from '../../infrastructure/host-assertion.util';

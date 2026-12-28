@@ -3,8 +3,8 @@ import {
   pullRequestDirectoryFake,
   pullRequestListingFake,
 } from '../../../../github/__tests__/github-ports.spec-support';
-import type { OpenPullRequestStretch } from '../../../../github/application/pull-request-access.port';
-import type { PullRequestListingPort } from '../../../../github/application/pull-request-listing.port';
+import type { OpenPullRequestStretch } from '../../../../github/application/pull-requests/pull-request-access.port';
+import type { PullRequestListingPort } from '../../../../github/application/pull-requests/pull-request-listing.port';
 import {
   pullRequestRepositoryFake,
   watchedRepositoryRepositoryFake,

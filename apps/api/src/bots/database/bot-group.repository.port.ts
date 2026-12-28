@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { Option } from 'oxide.ts';
-import type { BotGroupEntity } from '../domain/bot-group.entity';
+import type { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
 
 /** `name-taken`: another group of the workspace has that name, whatever its case. */
 export type BotGroupWriteOutcome = 'saved' | 'name-taken' | 'missing';

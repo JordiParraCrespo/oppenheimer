@@ -1,0 +1,40 @@
+
+  ┃
+  ┃  wait for it
+  ┃
+
+     + Thought: 176ms
+
+     Let me look.
+
+  ┃
+  ┃  ⠼ sleep 60
+  ┃
+
+     ▣  Build · Claude Opus 5.6
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Claude Opus 5.6 Stand-in
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝⬝■  esc again to interrupt                                              tab agents  ctrl+p commands
+

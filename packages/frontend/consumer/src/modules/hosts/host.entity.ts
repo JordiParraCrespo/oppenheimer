@@ -89,6 +89,21 @@ export class HostEntity {
 }
 
 /**
+ * One thing a host's runner looked at on it, as `runner doctor` words it on the
+ * machine. `code` (`DOCTOR_033`) names a problem for good and is null when the
+ * check is `ok`; `says` and `fix` are the runner's own English.
+ */
+export interface HostFinding {
+  check: string;
+  /** `fail` keeps the host from being used or loses something; `warn` does not yet. */
+  status: 'ok' | 'warn' | 'fail';
+  code: string | null;
+  says: string;
+  fix: string | null;
+  since: Date | null;
+}
+
+/**
  * A pairing token as the list reports it — enough to answer "has this token
  * been spent, and on which machine". The secret is not here: it is shown once,
  * inside the command the mint returns.

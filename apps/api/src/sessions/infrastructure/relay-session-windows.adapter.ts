@@ -13,7 +13,7 @@ import type {
   SessionWindowOpenOutcome,
   SessionWindowsOutcome,
   SessionWindowsPort,
-} from '../application/session-windows.port';
+} from '../application/terminal/session-windows.port';
 
 /**
  * How long a window command may take: a tmux call or two on the host, a

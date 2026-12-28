@@ -5,7 +5,7 @@ import { botDefaultModel } from '@oppenheimer/shared';
 import type {
   TurnCredential,
   TurnCredentialsPort,
-} from '../../../bots/application/turn-credentials.port';
+} from '../../../bots/application/model-access/turn-credentials.port';
 import { BOT_REPOSITORY, TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../../bots/domain/bot.entity';

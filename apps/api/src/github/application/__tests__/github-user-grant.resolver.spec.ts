@@ -5,7 +5,7 @@ import {
 } from '../../__tests__/github-ports.spec-support';
 import type { GithubUserGrantRecord } from '../../database/github-user-grant.repository.port';
 import type { UserTokenSealerPort } from '../../infrastructure/user-token-sealer.port';
-import { GithubUserGrantResolver } from '../github-user-grant.resolver';
+import { GithubUserGrantResolver } from '../credentials/github-user-grant.resolver';
 
 /**
  * A person's GitHub grant when its token is about to lapse and more than one

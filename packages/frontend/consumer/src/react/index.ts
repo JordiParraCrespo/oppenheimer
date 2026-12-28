@@ -210,6 +210,7 @@ export { useHostDesktop } from './hosts.desktop';
 export { type HostFolderPicker, useHostFolderPicker } from './hosts.folder-picker';
 export { type HostPairingFlow, useHostPairing } from './hosts.pairing';
 export {
+  useHostDiagnosis,
   useHostFolders,
   useHostPresence,
   useHosts,

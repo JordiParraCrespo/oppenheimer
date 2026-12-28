@@ -36,13 +36,13 @@ describe('what each check covers', () => {
   for (const path of [
     'apps/api/src/bots-chat/domain/prompts/core/system.md',
     'apps/api/src/sessions/domain/prompts/system/title.md',
-    'apps/api/src/sessions/domain/session-name.policy.ts',
-    'apps/api/src/voice/application/voice-polish.resolver.ts',
+    'apps/api/src/sessions/domain/naming/session-name.policy.ts',
+    'apps/api/src/voice/application/polish/voice-polish.resolver.ts',
     'apps/api/src/pull-requests/application/pull-request-brief.resolver.ts',
     'packages/backend/llm/src/llm.service.ts',
     'packages/shared/src/guide/guide-pages.gen.ts',
     'apps/api/src/bots-chat/application/skills/bot-skill-tools.factory.ts',
-    'apps/api/src/bots/domain/bot-naming.policy.ts',
+    'apps/api/src/bots/domain/creation/bot-naming.policy.ts',
     'packages/backend/agents/src/claude/claude-tool-server.ts',
     'packages/agents-sdk/src/models/anthropic-messages.provider.ts',
   ])

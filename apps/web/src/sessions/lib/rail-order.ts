@@ -75,9 +75,3 @@ export const PHONE_TABS: readonly RailEntry[] = PHONE_TAB_IDS.flatMap((id) => BY
 export const PHONE_MENU: readonly RailEntry[] = RAIL.filter(
   (entry) => !PHONE_TAB_IDS.includes(entry.id),
 );
-
-/** Whether an item shows at all: the Inbox waits for its flag. */
-export function railItemShown(id: RailItemId, flags: { inboxOn: boolean }): boolean {
-  if (id === 'inbox') return flags.inboxOn;
-  return true;
-}

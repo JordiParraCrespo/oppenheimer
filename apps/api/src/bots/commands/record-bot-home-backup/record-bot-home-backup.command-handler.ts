@@ -4,7 +4,7 @@ import { BOT_DOCUMENT_NAMES } from '@oppenheimer/shared';
 import { BOT_DOCUMENT_REPOSITORY, BOT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotRepositoryPort } from '../../database/bot.repository.port';
 import type { BotDocumentRepositoryPort } from '../../database/bot-document.repository.port';
-import { backupOfSettingsWrite, botDocumentsOnHost } from '../../domain/bot-home.policy';
+import { backupOfSettingsWrite, botDocumentsOnHost } from '../../domain/home/bot-home.policy';
 import { RecordBotHomeBackupCommand } from './record-bot-home-backup.command';
 
 /**

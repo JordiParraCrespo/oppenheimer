@@ -1,0 +1,40 @@
+
+────────────────────────────────────────
+The total has no start value.
+∴ Thought for 0s
+────────────────────────────────────────
+
+────────────────────────────────────────
+☤ Hermes
+Let me look. word word word word word word word word word word word word word word word word word word word
+word word word word word word word word word word word word word word word word word word word word word
+word word word word word word word word word word word word word word word word word word word word word
+word word word word word word word word word word word word word word word word word word word word word
+word word word word word word word word word word word word word word word word word word word word word
+word word word word word word word word word word word word word word word word word word word word word
+word word word word word word word word word word word word word word word word word word word word word
+word word word word word
+────────────────────────────────────────
+╭───────────────────────────────────────────────────────────────╮
+│ ⚠️   Dangerous Command                                          │
+│                                                               │
+│ rm -rf build                                                  │
+│                                                               │
+│ ❯ 1. Allow once                                               │
+│   2. Allow for this session                                   │
+│   3. Add to permanent allowlist                               │
+│   4. Deny                                                     │
+│                                                               │
+│ recursive delete                                              │
+│ Asked because approvals are set to Manual and no saved        │
+│ approval for this chat or profile covers this. A session      │
+│ approval covers only the chat it was given in.                │
+╰───────────────────────────────────────────────────────────────╯
+
+  ↑/↓ to select, Enter to confirm  (299s)
+── ⠧ 💻 rm -rf build · 5s · ↓ 40 tok ───────────────────────────────────────────────────── Fix the wallet #3 ─
+⚠ ❯ why does this fail?
+it is in the readme
+❯ npm test
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☤ hermes-stand-in · 8.4K/200K pinned · [░░░░░░░░░░] 4% · ◷ 3.5s · ↑ 12 t/s · 2m · ⏱ 5s · …/hm/app (master)

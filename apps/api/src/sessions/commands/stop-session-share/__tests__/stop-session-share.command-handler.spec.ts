@@ -4,7 +4,7 @@ import { workSessionRepositoryFake } from '../../../__tests__/session-repository
 import { storedSession } from '../../../__tests__/session-rows.spec-support';
 import { sessionShareRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import { SessionShareEntity } from '../../../domain/session-share.entity';
+import { SessionShareEntity } from '../../../domain/sharing/session-share.entity';
 import type { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { StopSessionShareCommand } from '../stop-session-share.command';
 import { StopSessionShareCommandHandler } from '../stop-session-share.command-handler';

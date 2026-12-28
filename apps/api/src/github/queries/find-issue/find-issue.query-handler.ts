@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { IssueAccessPort } from '../../application/issue-access.port';
-import type { WorkspaceRepository } from '../../application/pull-request-access.port';
+import type { IssueAccessPort } from '../../application/issues/issue-access.port';
+import type { WorkspaceRepository } from '../../application/pull-requests/pull-request-access.port';
 import { ISSUE_ACCESS } from '../../github.di-tokens';
 import type { GithubIssue } from '../../infrastructure/github-issues.port';
 import { FindIssueQuery } from './find-issue.query';

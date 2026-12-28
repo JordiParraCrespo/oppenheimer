@@ -14,7 +14,7 @@ import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { isBodyTooLarge, rawBodyOf } from '../../../config/raw-body-parser';
 import { AutomationWebhookBodyTooLargeError } from '../../application/automation-errors.factory';
-import type { ReceivedWebhook } from '../../domain/routine-webhook.types';
+import type { ReceivedWebhook } from '../../domain/routines/routine-webhook.types';
 import { RoutineWebhookReceivedResponseDto } from '../../dtos/routine-webhook.response.dto';
 import { RoutineWebhookMapper } from '../../routine-webhook.mapper';
 import { ReceiveRoutineWebhookCommand } from './receive-routine-webhook.command';

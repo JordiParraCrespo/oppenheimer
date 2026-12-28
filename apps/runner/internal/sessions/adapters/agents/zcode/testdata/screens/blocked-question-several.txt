@@ -1,0 +1,40 @@
+
+
+
+   pick some
+
+
+
+   + Thought
+
+   Let me look.
+
+   Tool AskUserQuestion pending
+     questions: [1 items]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ┌─Question 1/1: Wallets──────────────────────────────────────────────────────────────────────────────────────────────┐
+ │                                                                                                                    │
+ │ Which wallets should show a total?                                                                                 │
+ │ > [ ] Empty - Shows 0                                                                                              │
+ │   [ ] Shared - Shows the sum                                                                                       │
+ │   [ ] Closed - Shows a dash                                                                                        │
+ │   [ ] Other - Type a custom answer                                                                                 │
+ │ Space toggles, Enter reviews, s skips, o edits Other, Esc declines                                                 │
+ │                                                                                                                    │
+ └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+

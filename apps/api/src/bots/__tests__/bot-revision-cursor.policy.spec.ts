@@ -2,7 +2,7 @@ import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd'
 import {
   decodeBotRevisionCursor,
   encodeBotRevisionCursor,
-} from '../domain/bot-revision-cursor.policy';
+} from '../domain/documents/bot-revision-cursor.policy';
 
 /**
  * The cursor a walk down a document's revisions hands back: the number to

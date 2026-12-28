@@ -195,10 +195,12 @@ module.exports = {
   'inbox/screens/inbox/inbox-reader/inbox-item-message': {
     reads: [
       'inbox-bot-notice-card',
+      'inbox-gmail-card',
       'inbox-notice-card',
       'inbox-pull-card',
       'inbox-run-card',
       'inbox-task-card',
+      'inbox-whatsapp-card',
     ],
   },
   'inbox/screens/inbox/inbox-reader/inbox-item-message/inbox-report-card': {

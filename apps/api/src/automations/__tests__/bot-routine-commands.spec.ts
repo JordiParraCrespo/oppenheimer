@@ -1,6 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
-import { BotRoutineResolver } from '../application/bot-routine.resolver';
+import { BotRoutineResolver } from '../application/routines/bot-routine.resolver';
 import { DeleteBotRoutineCommand } from '../commands/delete-bot-routine/delete-bot-routine.command';
 import { DeleteBotRoutineCommandHandler } from '../commands/delete-bot-routine/delete-bot-routine.command-handler';
 import { RevokeRoutineWebhookCommand } from '../commands/revoke-routine-webhook/revoke-routine-webhook.command';
@@ -10,7 +10,7 @@ import { RunBotRoutineCommandHandler } from '../commands/run-bot-routine/run-bot
 import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 import {
   automationRepositoryFake,
   automationRunRepositoryFake,

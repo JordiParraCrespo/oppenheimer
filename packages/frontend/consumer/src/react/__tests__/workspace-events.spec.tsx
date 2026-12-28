@@ -14,10 +14,12 @@ import { hostsKeys } from '../hosts.keys';
 import { useHostPresence } from '../hosts.queries';
 import { inboxKeys } from '../inbox.keys';
 import { LIVE_POLL, usePollWhile } from '../live-poll';
+import { mailKeys } from '../mail.keys';
 import { projectsKeys } from '../projects.keys';
 import { sessionsKeys } from '../sessions.keys';
 import { useSessionStartProgress, useSessions, useSuspenseSession } from '../sessions.queries';
 import { tasksKeys } from '../tasks.keys';
+import { whatsappKeys } from '../whatsapp.keys';
 import { useWorkspaceEvents } from '../workspace-events';
 import { fakeKernel } from './fake-kernel';
 
@@ -161,6 +163,17 @@ describe('useWorkspaceEvents', () => {
     invalidated.length = 0;
     await send({ type: 'inboxReport.changed', id: 'rep-1' });
     expect(invalidated).toEqual([inboxKeys.reports()]);
+
+    // A number or a Gmail account that dropped, or came back, on any screen.
+    quiet();
+    invalidated.length = 0;
+    await send({ type: 'whatsappAccount.changed', id: 'wa-1' });
+    expect(invalidated).toEqual([whatsappKeys.accounts()]);
+
+    quiet();
+    invalidated.length = 0;
+    await send({ type: 'gmailConnection.changed', id: 'gm-1' });
+    expect(invalidated).toEqual([mailKeys.connections()]);
 
     // A project a bot made from chat reaches the sidebar without a reload.
     quiet();

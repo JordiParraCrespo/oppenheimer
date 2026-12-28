@@ -10,6 +10,7 @@ import { RemoveHostDialog } from '../../dialogs/remove-host';
 import { UpdateRunnerDialog } from '../../dialogs/update-runner';
 import { useHostRename } from './hooks/use-host-rename';
 import { HostActionsMenu } from './host-actions-menu';
+import { HostProblems } from './host-problems/host-problems';
 import { HostSeen } from './host-seen';
 import { cardStatusOf, type MetaPart, metaPartsOf } from './lib/host-card';
 import { RenameHostForm } from './rename-host';
@@ -80,6 +81,7 @@ export function HostRow({ host }: { host: HostEntity }) {
             : t(`hosts.settings.state.${status}`)
         }
         seen={host.online || host.lastSeenAt ? <HostSeen host={host} /> : null}
+        problems={host.online ? <HostProblems key={host.runnerVersion} hostId={host.id} /> : null}
         action={
           <span className="flex items-center gap-2">
             {host.online ? (

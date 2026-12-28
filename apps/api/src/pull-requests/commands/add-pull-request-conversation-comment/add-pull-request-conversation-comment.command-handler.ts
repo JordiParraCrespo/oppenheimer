@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { IssueAccessPort } from '../../../github/application/issue-access.port';
+import type { IssueAccessPort } from '../../../github/application/issues/issue-access.port';
 import { ISSUE_ACCESS } from '../../../github/github.di-tokens';
 import { AddPullRequestConversationCommentCommand } from './add-pull-request-conversation-comment.command';
 

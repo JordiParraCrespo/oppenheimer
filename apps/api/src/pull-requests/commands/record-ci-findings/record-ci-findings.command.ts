@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { PullRequestAddress } from '../../../github/application/pull-request-access.port';
+import type { PullRequestAddress } from '../../../github/application/pull-requests/pull-request-access.port';
 import type { CiFindingProps } from '../../domain/ci-finding.entity';
 
 /** One finding as it is recorded: everything but where it is filed and who filed it. */

@@ -1,6 +1,6 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { BotComputerResponse } from '@oppenheimer/shared';
-import { BotComputerResolver } from '../../application/bot-computer.resolver';
+import { BotComputerResolver } from '../../application/home/bot-computer.resolver';
 import { FindBotComputerQuery } from './find-bot-computer.query';
 
 /** Settings → Computer: what the bot keeps in its home and its jobs, asked of its host now. */

@@ -5,9 +5,12 @@ import { type BotProvider, MODEL_PROVIDER_KEYS_MAX, type ModelProvider } from '@
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { BotResource } from '../bots.resource';
-import type { ModelProviderCredentialEntity } from '../domain/model-provider-credential.entity';
-import { defaultBotProvider } from '../domain/model-provider-default.policy';
-import { keysInStoredOrder, keysInTurnOrder } from '../domain/model-provider-key-order.policy';
+import type { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
+import { defaultBotProvider } from '../domain/model-access/model-provider-default.policy';
+import {
+  keysInStoredOrder,
+  keysInTurnOrder,
+} from '../domain/model-access/model-provider-key-order.policy';
 import { ModelProviderCredentialMapper } from '../model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from './model-provider-credential.orm-entity';
 import type {

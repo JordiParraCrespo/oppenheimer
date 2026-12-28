@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../../auth/auth.di-tokens';
-import { SessionShareAccessResolver } from '../../application/session-share-access.resolver';
+import { SessionShareAccessResolver } from '../../application/sharing/session-share-access.resolver';
 import type { SharedSessionResponseDto } from '../../dtos/session-share.response.dto';
 import { SessionShareMapper } from '../../session-share.mapper';
 import { FindSharedSessionQuery } from './find-shared-session.query';

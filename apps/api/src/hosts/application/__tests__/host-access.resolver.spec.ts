@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hostRepositoryFake } from '../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { HostEntity } from '../../domain/host.entity';
-import { HostAccessResolver } from '../host-access.resolver';
+import { HostAccessResolver } from '../access/host-access.resolver';
 
 const FINGERPRINT = 'f'.repeat(64);
 

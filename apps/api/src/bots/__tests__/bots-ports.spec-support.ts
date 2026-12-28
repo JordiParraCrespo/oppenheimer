@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { BotLookupPort } from '../application/bot-lookup.port';
-import type { TurnCredentialsPort } from '../application/turn-credentials.port';
-import type { UtilityLlmPort } from '../application/utility-llm.port';
+import type { TurnCredentialsPort } from '../application/model-access/turn-credentials.port';
+import type { UtilityLlmPort } from '../application/model-access/utility-llm.port';
 import type { BotRepositoryPort } from '../database/bot.repository.port';
 import type { BotDocumentRepositoryPort } from '../database/bot-document.repository.port';
 import type { BotGroupRepositoryPort } from '../database/bot-group.repository.port';

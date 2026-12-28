@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
-import type { PullRequestReadPort } from '../../../github/application/pull-request-read.port';
+import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
+import type { PullRequestReadPort } from '../../../github/application/pull-requests/pull-request-read.port';
 import { PULL_REQUEST_DIRECTORY, PULL_REQUEST_READS } from '../../../github/github.di-tokens';
 import { CiFindingMapper } from '../../ci-finding.mapper';
 import type { CiFindingRepositoryPort } from '../../database/ci-finding.repository.port';

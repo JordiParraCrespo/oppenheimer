@@ -17,9 +17,9 @@ import {
 } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
-import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
-import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
-import { type ConversationMark, conversationRenameDue } from '../domain/session-name.policy';
+import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
+import type { SessionCloudRunEntity } from '../domain/cloud/session-cloud-run.entity';
+import { type ConversationMark, conversationRenameDue } from '../domain/naming/session-name.policy';
 import {
   groupSessionHits,
   SESSION_NAME_HIT,
@@ -31,7 +31,7 @@ import {
   SESSION_EVENT_KINDS,
   type SessionFold,
 } from '../domain/session-state.policy';
-import type { SessionTurnFold } from '../domain/session-turn.policy';
+import type { SessionTurnFold } from '../domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import {
   payloadBytes,

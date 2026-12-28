@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { GithubAppNotConfiguredError } from '../../application/github-errors.factory';
-import { InstallStateResolver } from '../../application/install-state.resolver';
+import { InstallStateResolver } from '../../application/installations/install-state.resolver';
 import { GITHUB_APP } from '../../github.di-tokens';
 import type { GithubAppPort } from '../../infrastructure/github-app.port';
 import { StartInstallationCommand } from './start-installation.command';
