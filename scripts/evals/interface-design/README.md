@@ -73,3 +73,20 @@ highlighting in both trials and the Inbox in one. Two of the three misses
 left are code, not guidance: a menu label outside its group, which throws
 when the menu opens, and translations edited without the assembled
 `en/browser.json` the console reads.
+
+The three cases for one modal at a time, badges for exceptions and whole-row
+targets, one trial each on 2026-12-28. The `claude` command was not signed in
+on that machine, so `run.mjs` did not run them: a Sonnet 5.6 subagent did each
+task in its own clone, `scripts/evals` deleted, told to read the checkout's
+`CLAUDE.md` and `apps/web/AGENTS.md` first, and the session that wrote the
+rules graded the diffs against the rubric. Read them as a first look, not as
+rows of the table above:
+
+| Case | `47f29847`, before the rules | `a97b044b`, with them |
+| --- | --- | --- |
+| `task-new-milestone` | 5/6: the milestone dialog opens over the task dialog | 6/6: created from the field's own list |
+| `archived-skill-open` | 4/6: an eye button is the only way in | 6/6: the whole row opens, with a hover and a focus ring |
+| `milestones-late-badge` | 6/6: only the late one is red | 6/6: the same |
+
+`milestones-late-badge` passes without the rule, so it guards against a
+regression and does not show that the badge rule changes anything.
