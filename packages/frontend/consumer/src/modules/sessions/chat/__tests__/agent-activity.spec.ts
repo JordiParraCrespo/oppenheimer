@@ -209,6 +209,10 @@ describe('the other agents’ working lines', () => {
     ]);
   });
 
+  it('reads a session whose agent it is not told, a guest’s, as Claude Code', () => {
+    expect(readActivity(captured.running, undefined)?.verb).toBe('Doodling');
+  });
+
   it('reads nothing off an OpenCode command that is done, or off another agent’s spinner', () => {
     expect(
       readActivity(['  ┃  $ mkdir -p two-dir', '  ┃', '  ┃  (no output)'], 'opencode'),

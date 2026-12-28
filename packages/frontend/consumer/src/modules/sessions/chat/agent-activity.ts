@@ -108,10 +108,13 @@ function readOpenCode(rows: readonly string[]): ChatActivity | null {
 
 /**
  * What the agent is doing, off its screen's rows top to bottom; none when it
- * is not working. An agent with no reading of its own is read as Claude Code,
+ * is not working. An agent with no reading of its own, or not known, is read as Claude Code,
  * whose line nothing else on a screen looks like.
  */
-export function readAgentActivity(rows: readonly string[], agent: string): ChatActivity | null {
+export function readAgentActivity(
+  rows: readonly string[],
+  agent: string | undefined,
+): ChatActivity | null {
   switch (agent) {
     case 'codex':
       return codexActivity(spinnerLine(rows, CODEX, CODEX_DONE));

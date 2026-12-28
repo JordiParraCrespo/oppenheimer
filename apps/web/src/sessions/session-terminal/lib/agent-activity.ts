@@ -11,7 +11,7 @@ import { watchScreen } from './screen-watch';
  */
 export function bindAgentActivity(
   term: Terminal,
-  agent: string,
+  agent: string | undefined,
   onActivity: (activity: ChatActivity | null) => void,
 ): () => void {
   const stop = watchScreen(term, () => {

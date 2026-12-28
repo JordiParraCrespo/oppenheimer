@@ -81,7 +81,7 @@ export interface SessionTerminalOptions {
    * drawn over the grid (`bindAgentActivity`); none once it is gone. Read the
    * way `agent` draws it.
    */
-  activity?: { agent: string; onActivity: (activity: ChatActivity | null) => void };
+  activity?: { agent: string | undefined; onActivity: (activity: ChatActivity | null) => void };
   /**
    * The next message the agent suggests in its input box, for the chat's
    * composer to offer (`bindPromptSuggestion`); none once it is gone.

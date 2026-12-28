@@ -238,6 +238,39 @@ describe('SessionChat', () => {
     expect(live()).toBe(1);
     expect(screen.getByText('sessions.chat.verb.write')).toBeTruthy();
   });
+
+  // Breaks if only the last block of a turn is live: a command and a read made
+  // together are two blocks, and the command read as run while it ran.
+  it('draws a command as running beside a read made with it, with what it printed', () => {
+    const chat = new Chat();
+    render(<SessionChat chat={chat} agent="claude-code" readOnly />);
+    act(() => {
+      chat.apply({
+        reset: true,
+        entries: [
+          entry({ type: 'user', uuid: 'u', message: { role: 'user', content: 'Test it' } }),
+          entry({
+            type: 'assistant',
+            uuid: 'a',
+            message: {
+              content: [
+                { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
+                { type: 'tool_use', id: 't2', name: 'Read', input: { file_path: 'a.md' } },
+              ],
+            },
+          }),
+        ],
+      });
+      chat.setActivity({
+        verb: 'Doodling',
+        detail: null,
+        tail: { command: 'pnpm test', lines: ['12 passed'] },
+      });
+    });
+    expect(screen.getByText('sessions.chat.verbLive.command')).toBeTruthy();
+    expect(screen.getByText('sessions.chat.verbLive.read')).toBeTruthy();
+    expect(screen.getByText('12 passed')).toBeTruthy();
+  });
 });
 
 describe('a settled turn', () => {

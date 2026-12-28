@@ -76,7 +76,7 @@ export function useTerminal(
     snapshotKey?: string;
     /** The chat view this stream feeds and types for (0.7). */
     chat?: SessionChat;
-    /** The agent whose screen the chat reads its working line off (`readAgentActivity`). */
+    /** The agent whose screen the chat reads its working line off (`readAgentActivity`); a guest's page has none to name. */
     chatAgent?: string;
     /** How the agent's prompt is emptied before the chat types into it (`clearOf`). */
     chatClear?: CodingAgentClear;
@@ -194,10 +194,7 @@ export function useTerminal(
       },
       onHistory: setHistory,
       // The chat over the grid says what the agent's spinner says.
-      activity:
-        chat && chatAgent
-          ? { agent: chatAgent, onActivity: (activity) => chat.setActivity(activity) }
-          : undefined,
+      activity: chat && { agent: chatAgent, onActivity: (activity) => chat.setActivity(activity) },
       // and what it suggests sending next, which the composer offers.
       onSuggestion: chat ? (suggestion) => chat.setSuggestion(suggestion) : undefined,
       // and the feedback it drafted, whose keys the chat offers.
