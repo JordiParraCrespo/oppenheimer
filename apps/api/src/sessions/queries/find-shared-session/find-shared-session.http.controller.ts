@@ -37,7 +37,11 @@ export class FindSharedSessionHttpController {
   @ApiResponse({ status: 200, type: SharedSessionResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Not shared', code: 'SESSIONS_021' })
   @ApiProblemResponse({ status: 401, description: 'Sign in to open it', code: 'SESSIONS_022' })
-  @ApiProblemResponse({ status: 403, description: 'Not shared with you', code: 'SESSIONS_023' })
+  @ApiProblemResponse({
+    status: 403,
+    description: 'Not shared with you, or the credential’s scopes do not allow it',
+    code: ['SESSIONS_023', 'TOKEN_005'],
+  })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   lookup(
     @Body() body: FindSharedSessionRequest,

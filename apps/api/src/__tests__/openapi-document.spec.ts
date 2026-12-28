@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OpenAPIObject } from '@nestjs/swagger';
+import { GUARD_FORBIDDEN } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import {
   asDocumentedTypes,
   operationIdFor,
+  withGuardRefusals,
   withNullInEnums,
   withoutJsonSchema2020,
 } from '../openapi-document';
@@ -110,3 +112,50 @@ describe('asDocumentedTypes', () => {
     expect(documented({ ...list })).toEqual(list);
   });
 });
+
+/** A route's own 403 replaces its controller's in Swagger, which lost the guards' codes. */
+describe('withGuardRefusals', () => {
+  const described = (responses: Record<string, string>) => {
+    const document = {
+      paths: {
+        '/w': {
+          get: {
+            responses: Object.fromEntries(
+              Object.entries(responses).map(([status, description]) => [status, { description }]),
+            ),
+          },
+        },
+      },
+    } as unknown as OpenAPIObject;
+    const { get } = withGuardRefusals(document).paths['/w'];
+    return (get?.responses[403] as { description: string } | undefined)?.description;
+  };
+
+  it('puts the guards’ refusal beside a 403 of the route’s own, once', () => {
+    const both = described({ 401: 'AUTH_001 — No credential', 403: 'WIDGET_004 — Not yours' });
+
+    expect(both).toBe(`WIDGET_004 — Not yours\n\n${GUARD_FORBIDDEN}`);
+    expect(described({ 401: 'AUTH_001 — No credential', 403: both ?? '' })).toBe(both);
+  });
+
+  it('leaves a route with no guard as it is', () => {
+    expect(described({ 401: 'WIDGET_009 — Sign in to open it', 403: 'Not shared' })).toBe(
+      'Not shared',
+    );
+    expect(described({ 200: 'Fine' })).toBeUndefined();
+  });
+
+  it('holds for every guarded route of the committed document', () => {
+    const { paths } = JSON.parse(readFileSync(join(__dirname, '../../openapi.json'), 'utf8')) as {
+      paths: Record<string, Record<string, { operationId: string; responses: Described }>>;
+    };
+    const without = Object.values(paths)
+      .flatMap((methods) => Object.values(methods))
+      .filter(({ responses }) => responses[401]?.description.includes('AUTH_001'))
+      .filter(({ responses }) => !responses[403]?.description.includes(GUARD_FORBIDDEN));
+
+    expect(without.map(({ operationId }) => operationId)).toEqual([]);
+  });
+});
+
+type Described = Record<string, { description: string } | undefined>;

@@ -1,7 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
@@ -37,6 +37,11 @@ export class ListOrganizationInvitationsPageHttpController {
   })
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: InvitationPageResponseDto })
+  @ApiProblemResponse({
+    status: 403,
+    description: 'The caller is not a member of the organization',
+    code: 'ORG_003',
+  })
   async find(
     @Param('orgId', ParseUUIDPipe) organizationId: string,
     @CurrentUser('id') userId: string,

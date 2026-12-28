@@ -169,7 +169,7 @@ export class GithubAccessResolver {
    */
   async tokenRepositories(scope: AccessScope): Promise<WorkspaceRepository[]> {
     if (!this.tokens.isConfigured()) return [];
-    return (await this.tokens.repositoriesOf(scope.userId, new Date())).map((repository) => ({
+    return (await this.tokens.repositoriesOf(scope.userId, new Date())).items.map((repository) => ({
       kind: 'tokens' as const,
       githubRepoId: repository.githubRepoId,
       name: repository.name,

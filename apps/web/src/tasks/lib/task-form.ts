@@ -55,13 +55,11 @@ export function taskInputOf(values: TaskFormOutput): TaskInput {
 
 /**
  * What Save sends for a task that exists: only the fields that differ from
- * `saved`, which the untouched ones follow. A time is of a day, and the API
- * refuses one without the other, so a new time brings its day.
+ * `saved`, which the untouched ones follow. A new time goes without its day
+ * unless that changed here too, so a day moved meanwhile stays.
  */
 export function taskChangesOf(saved: TaskEntity, values: TaskFormOutput): Partial<TaskInput> {
-  const next = taskInputOf(values);
-  const changes = changedFields(taskInputOf(taskValues(saved)), next);
-  return changes.dueTime ? { ...changes, dueDate: next.dueDate } : changes;
+  return changedFields(taskInputOf(taskValues(saved)), taskInputOf(values));
 }
 
 /**

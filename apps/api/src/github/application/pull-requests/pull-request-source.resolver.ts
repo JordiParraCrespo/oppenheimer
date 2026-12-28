@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { loggedStack } from '@oppenheimer/backend-core';
+import { AppError, loggedStack } from '@oppenheimer/backend-core';
 import { GITHUB_PULLS } from '../../github.di-tokens';
 import type {
   GithubCredential,
@@ -198,7 +198,12 @@ export class PullRequestSourceResolver {
         const refusal = refusalOf(error);
         if (refusal === 'rate_limited') return { ok: false, refusal };
         this.logger.warn(
-          { message: read.fellBack, repository: repository.fullName, refusal },
+          {
+            message: read.fellBack,
+            repository: repository.fullName,
+            refusal,
+            said: error instanceof AppError ? error.upstreamMessage : undefined,
+          },
           loggedStack(error),
         );
       }

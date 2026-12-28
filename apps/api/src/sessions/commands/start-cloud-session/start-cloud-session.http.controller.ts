@@ -59,8 +59,8 @@ export class StartCloudSessionHttpController {
   @ApiResponse({ status: 201, type: SessionResponseDto })
   @ApiProblemResponse({
     status: 404,
-    description: 'That repository is not one this GitHub installation covers',
-    code: 'GITHUB_010',
+    description: 'The installation covers no such repository, or the vendor has no such agent',
+    code: ['GITHUB_010', 'SESSIONS_001'],
   })
   @ApiProblemResponse({
     status: 409,
@@ -77,6 +77,7 @@ export class StartCloudSessionHttpController {
     description: 'Rate limit',
     code: ['RATE_001', 'GITHUB_015', 'CLOUD_AGENTS_007'],
   })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
   @ApiProblemResponse({
     status: 502,
     description: 'The provider did not answer',

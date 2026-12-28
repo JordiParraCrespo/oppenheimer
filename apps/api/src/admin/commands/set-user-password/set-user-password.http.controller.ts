@@ -41,7 +41,7 @@ export class SetUserPasswordHttpController {
     description:
       'Takes back what a password reset does: signs the account out everywhere, refuses its API tokens and OAuth grants issued before now, and unpairs the hosts and revokes the routine webhook URLs it was issued before its email was verified. ADMIN_008 here means the password was set but those could not be taken back: set it again.',
   })
-  @ApiResponse({ status: 200, type: AdminSuccessResponseDto })
+  @ApiResponse({ status: 201, type: AdminSuccessResponseDto })
   setPassword(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

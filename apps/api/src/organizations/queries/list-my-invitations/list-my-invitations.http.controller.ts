@@ -26,7 +26,10 @@ export class ListMyInvitationsHttpController {
   @NoPolicy('lists invitations addressed to the caller’s own email')
   @Version('1')
   @RequireScopes('invitations:read')
-  @ApiOperation({ summary: "List the caller's pending invitations" })
+  @ApiOperation({
+    summary: "List the caller's pending invitations",
+    description: 'Those sent to the caller’s own email address that they have not answered.',
+  })
   @ApiResponse({ status: 200, type: [InvitationResponseDto] })
   listMine(@Req() req: Request): Promise<InvitationResponseDto[]> {
     return this.queryBus.execute<ListMyInvitationsQuery, InvitationResponseDto[]>(

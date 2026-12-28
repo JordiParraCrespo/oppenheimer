@@ -1,4 +1,5 @@
 import type { GithubInstallationEntity } from '../../../github/domain/github-installation.entity';
+import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
 import type { BotToolCallContext } from '../tools/bot-tool.factory';
@@ -56,4 +57,40 @@ export function describeTarget(repository: string, number: number, title: string
 /** GitHub's text, fenced so the model reads it as data. */
 export function untrusted(text: string): string {
   return fenceUntrusted('github_content', text);
+}
+
+/** The words of each list of which an answer shows only the end. */
+const LATEST_NOTES = {
+  conversation: {
+    cutShort: 'github/tools.conversation-cut-short',
+    latestShown: 'github/tools.conversation-latest-shown',
+  },
+  lineComments: {
+    cutShort: 'github/tools.line-comments-cut-short',
+    latestShown: 'github/tools.line-comments-latest-shown',
+  },
+  issueComments: {
+    cutShort: 'github/tools.issue-comments-cut-short',
+    latestShown: 'github/tools.issue-comments-latest-shown',
+  },
+} as const;
+
+/**
+ * The end of a list that GitHub answers oldest first, and what the answer
+ * leaves out. A read that stopped short misses the newest, which matters more
+ * than the older ones not shown, so it is the one said.
+ */
+export function latestOf<T>(
+  { items, stoppedShort }: GithubListRead<T>,
+  shown: number,
+  part: keyof typeof LATEST_NOTES,
+): { latest: T[]; notes: string[] } {
+  const latest = items.slice(-shown);
+  const words = LATEST_NOTES[part];
+  if (stoppedShort) {
+    return { latest, notes: [promptText(words.cutShort, { read: String(items.length) })] };
+  }
+  if (items.length === latest.length) return { latest, notes: [] };
+  const counts = { latestCount: String(latest.length), valueCount: String(items.length) };
+  return { latest, notes: [promptText(words.latestShown, counts)] };
 }

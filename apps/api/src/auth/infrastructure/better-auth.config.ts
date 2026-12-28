@@ -28,6 +28,7 @@ import { authFaultLog } from './auth-log.util';
 import { authRateLimit } from './auth-rate-limit.util';
 import { splitName } from './better-auth.util';
 import { betterAuthSecondaryStorage, sessionStore } from './better-auth-secondary-storage.adapter';
+import { refuseBlankName } from './blank-name-gate.util';
 import { CLOSED_MULTI_SESSION_PATHS, CLOSED_ORGANIZATION_PATHS } from './closed-auth-paths.util';
 import { emailQueue, enqueueEmailBestEffort } from './email-queue.util';
 import { buildInvitationUrl } from './invitation-url.util';
@@ -349,8 +350,10 @@ export const auth = betterAuth({
     // and a code or refresh token is never exchanged when its sign-in predates
     // the account's last password reset (`credential_cutoff`). Reads only: the
     // session, the code or refresh token, the user row and the cutoff, fresh
-    // rather than from the session cache.
+    // rather than from the session cache. A blank name is refused first
+    // (`blank-name-gate.util.ts`).
     before: createAuthMiddleware(async (ctx) => {
+      refuseBlankName(ctx.path, ctx.body);
       const step = grantStepOf(ctx.path, ctx.body);
       if (!step) return;
       await refuseUngrantable(step, grantOwnerLookups(ctx, pool), { emailDelivery });

@@ -48,6 +48,12 @@ export class CreateProjectHttpController {
     code: 'PROJECTS_006',
   })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'No address is free for a project of that name',
+    code: 'PROJECTS_007',
+  })
   @ApiProblemResponse({
     status: 409,
     description: 'The name is the Unassigned project’s, in some locale',

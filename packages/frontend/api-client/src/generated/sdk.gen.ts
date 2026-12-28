@@ -76,6 +76,8 @@ export const setAttentionIdle = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * Remove the current user’s avatar
+ *
+ * The console falls back to the person’s initials. Removing a picture that is not there succeeds.
  */
 export const deleteAvatar = <ThrowOnError extends boolean = false>(options?: Options<DeleteAvatarData, ThrowOnError>): RequestResult<DeleteAvatarResponses, DeleteAvatarErrors, ThrowOnError> => (options?.client ?? client).delete<DeleteAvatarResponses, DeleteAvatarErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -85,6 +87,8 @@ export const deleteAvatar = <ThrowOnError extends boolean = false>(options?: Opt
 
 /**
  * Upload the current user’s avatar
+ *
+ * A PNG, JPEG or WebP of up to 2 MB, in the `file` field of a multipart form. It replaces the picture the account had, and the old file is removed once the new one is saved.
  */
 export const uploadAvatar = <ThrowOnError extends boolean = false>(options: Options<UploadAvatarData, ThrowOnError>): RequestResult<UploadAvatarResponses, UploadAvatarErrors, ThrowOnError> => (options.client ?? client).post<UploadAvatarResponses, UploadAvatarErrors, ThrowOnError>({
     ...formDataBodySerializer,
@@ -188,6 +192,8 @@ export const deleteOwnAccount = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * Get the current user’s profile
+ *
+ * The caller’s own account: name, username, phone, job title and picture.
  */
 export const getProfile = <ThrowOnError extends boolean = false>(options?: Options<GetProfileData, ThrowOnError>): RequestResult<GetProfileResponses, GetProfileErrors, ThrowOnError> => (options?.client ?? client).get<GetProfileResponses, GetProfileErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -197,6 +203,8 @@ export const getProfile = <ThrowOnError extends boolean = false>(options?: Optio
 
 /**
  * Update the current user’s profile
+ *
+ * Only the fields sent are written; the others keep their value. A username is unique across accounts.
  */
 export const updateProfile = <ThrowOnError extends boolean = false>(options: Options<UpdateProfileData, ThrowOnError>): RequestResult<UpdateProfileResponses, UpdateProfileErrors, ThrowOnError> => (options.client ?? client).patch<UpdateProfileResponses, UpdateProfileErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -210,6 +218,8 @@ export const updateProfile = <ThrowOnError extends boolean = false>(options: Opt
 
 /**
  * List all users (admin)
+ *
+ * Every account on this deployment, a page at a time, whatever organization it belongs to. `role` and `search` narrow the list.
  */
 export const findUsers = <ThrowOnError extends boolean = false>(options?: Options<FindUsersData, ThrowOnError>): RequestResult<FindUsersResponses, FindUsersErrors, ThrowOnError> => (options?.client ?? client).get<FindUsersResponses, FindUsersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -219,6 +229,8 @@ export const findUsers = <ThrowOnError extends boolean = false>(options?: Option
 
 /**
  * Get current user profile
+ *
+ * The account the credential acts as. `GET /v1/profile` answers the same person with the fields they can edit.
  */
 export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, GetMeErrors, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, GetMeErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -239,6 +251,8 @@ export const getMyPermissions = <ThrowOnError extends boolean = false>(options?:
 
 /**
  * Delete user
+ *
+ * Deletes the account and what it holds elsewhere: its sessions’ work, hosts, projects, automations and workspace. The account itself goes last, so a delete that failed part way can be asked for again. It cannot be undone.
  */
 export const deleteUser = <ThrowOnError extends boolean = false>(options: Options<DeleteUserData, ThrowOnError>): RequestResult<DeleteUserResponses, DeleteUserErrors, ThrowOnError> => (options.client ?? client).delete<DeleteUserResponses, DeleteUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -248,6 +262,8 @@ export const deleteUser = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Get user by ID
+ *
+ * An administrator reads any account on this deployment; anyone else reads only their own.
  */
 export const findUserById = <ThrowOnError extends boolean = false>(options: Options<FindUserByIdData, ThrowOnError>): RequestResult<FindUserByIdResponses, FindUserByIdErrors, ThrowOnError> => (options.client ?? client).get<FindUserByIdResponses, FindUserByIdErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -257,6 +273,8 @@ export const findUserById = <ThrowOnError extends boolean = false>(options: Opti
 
 /**
  * Update user
+ *
+ * Changes the first and last name. Only the fields sent are written.
  */
 export const updateUser = <ThrowOnError extends boolean = false>(options: Options<UpdateUserData, ThrowOnError>): RequestResult<UpdateUserResponses, UpdateUserErrors, ThrowOnError> => (options.client ?? client).patch<UpdateUserResponses, UpdateUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -532,6 +550,8 @@ export const findUserRolesPage = <ThrowOnError extends boolean = false>(options:
 
 /**
  * List the caller's organizations
+ *
+ * The organizations the caller is a member of, the active one first. A credential restricted to some organizations sees only those.
  */
 export const listOrganizations = <ThrowOnError extends boolean = false>(options?: Options<ListOrganizationsData, ThrowOnError>): RequestResult<ListOrganizationsResponses, ListOrganizationsErrors, ThrowOnError> => (options?.client ?? client).get<ListOrganizationsResponses, ListOrganizationsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -541,6 +561,8 @@ export const listOrganizations = <ThrowOnError extends boolean = false>(options?
 
 /**
  * Create an organization
+ *
+ * The caller becomes its owner, and it becomes their active organization, open on a workspace named General. Without a `slug`, one is made from the name.
  */
 export const createOrganization = <ThrowOnError extends boolean = false>(options: Options<CreateOrganizationData, ThrowOnError>): RequestResult<CreateOrganizationResponses, CreateOrganizationErrors, ThrowOnError> => (options.client ?? client).post<CreateOrganizationResponses, CreateOrganizationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -565,6 +587,8 @@ export const listOrganizationsPage = <ThrowOnError extends boolean = false>(opti
 
 /**
  * Check whether an organization slug is available
+ *
+ * Asks and reserves nothing: another person can still take the slug before the organization is created.
  */
 export const checkSlug = <ThrowOnError extends boolean = false>(options: Options<CheckSlugData, ThrowOnError>): RequestResult<CheckSlugResponses, CheckSlugErrors, ThrowOnError> => (options.client ?? client).post<CheckSlugResponses, CheckSlugErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -578,6 +602,8 @@ export const checkSlug = <ThrowOnError extends boolean = false>(options: Options
 
 /**
  * Delete an organization
+ *
+ * Deletes it for every member and answers with what was deleted. One that still holds sessions cannot be deleted. It cannot be undone.
  */
 export const deleteOrganization = <ThrowOnError extends boolean = false>(options: Options<DeleteOrganizationData, ThrowOnError>): RequestResult<DeleteOrganizationResponses, DeleteOrganizationErrors, ThrowOnError> => (options.client ?? client).delete<DeleteOrganizationResponses, DeleteOrganizationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -587,6 +613,8 @@ export const deleteOrganization = <ThrowOnError extends boolean = false>(options
 
 /**
  * Get an organization with its members, invitations and workspaces
+ *
+ * The organization and its members, invitations and workspaces in one answer.
  */
 export const getOrganization = <ThrowOnError extends boolean = false>(options: Options<GetOrganizationData, ThrowOnError>): RequestResult<GetOrganizationResponses, GetOrganizationErrors, ThrowOnError> => (options.client ?? client).get<GetOrganizationResponses, GetOrganizationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -596,6 +624,8 @@ export const getOrganization = <ThrowOnError extends boolean = false>(options: O
 
 /**
  * Update an organization
+ *
+ * Only the fields sent are written. The provider decides whether the caller’s role in the organization allows it.
  */
 export const updateOrganization = <ThrowOnError extends boolean = false>(options: Options<UpdateOrganizationData, ThrowOnError>): RequestResult<UpdateOrganizationResponses, UpdateOrganizationErrors, ThrowOnError> => (options.client ?? client).patch<UpdateOrganizationResponses, UpdateOrganizationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -609,6 +639,8 @@ export const updateOrganization = <ThrowOnError extends boolean = false>(options
 
 /**
  * Set the active organization for the current session
+ *
+ * What later requests on this session read and write when they name no organization. It changes this session only, not the person’s other ones.
  */
 export const setActiveOrganization = <ThrowOnError extends boolean = false>(options: Options<SetActiveOrganizationData, ThrowOnError>): RequestResult<SetActiveOrganizationResponses, SetActiveOrganizationErrors, ThrowOnError> => (options.client ?? client).post<SetActiveOrganizationResponses, SetActiveOrganizationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -618,6 +650,8 @@ export const setActiveOrganization = <ThrowOnError extends boolean = false>(opti
 
 /**
  * Get the caller's own membership in an organization
+ *
+ * The caller’s role in the organization the path names, which need not be the active one.
  */
 export const getMembership = <ThrowOnError extends boolean = false>(options: Options<GetMembershipData, ThrowOnError>): RequestResult<GetMembershipResponses, GetMembershipErrors, ThrowOnError> => (options.client ?? client).get<GetMembershipResponses, GetMembershipErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -627,6 +661,8 @@ export const getMembership = <ThrowOnError extends boolean = false>(options: Opt
 
 /**
  * List members of an organization
+ *
+ * Each member with their role in the organization and the account behind it. An organization holds 100 members at most.
  */
 export const listMembers = <ThrowOnError extends boolean = false>(options: Options<ListMembersData, ThrowOnError>): RequestResult<ListMembersResponses, ListMembersErrors, ThrowOnError> => (options.client ?? client).get<ListMembersResponses, ListMembersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -636,6 +672,8 @@ export const listMembers = <ThrowOnError extends boolean = false>(options: Optio
 
 /**
  * Add an existing user as a member (platform administrators)
+ *
+ * Joins an existing account with no invitation and no email. An organization’s own owner invites people instead.
  */
 export const addMember = <ThrowOnError extends boolean = false>(options: Options<AddMemberData, ThrowOnError>): RequestResult<AddMemberResponses, AddMemberErrors, ThrowOnError> => (options.client ?? client).post<AddMemberResponses, AddMemberErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -649,6 +687,8 @@ export const addMember = <ThrowOnError extends boolean = false>(options: Options
 
 /**
  * Change a member's organization role
+ *
+ * Changes the role in the organization and what it lets the member do in the product, or neither.
  */
 export const updateMemberRole = <ThrowOnError extends boolean = false>(options: Options<UpdateMemberRoleData, ThrowOnError>): RequestResult<UpdateMemberRoleResponses, UpdateMemberRoleErrors, ThrowOnError> => (options.client ?? client).patch<UpdateMemberRoleResponses, UpdateMemberRoleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -662,6 +702,8 @@ export const updateMemberRole = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * Remove a member from an organization
+ *
+ * Ends the membership and the roles, access and API tokens that came with it. The person stays signed in, in another of their organizations if they have one. The last owner cannot be removed.
  */
 export const removeMember = <ThrowOnError extends boolean = false>(options: Options<RemoveMemberData, ThrowOnError>): RequestResult<RemoveMemberResponses, RemoveMemberErrors, ThrowOnError> => (options.client ?? client).delete<RemoveMemberResponses, RemoveMemberErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -671,6 +713,8 @@ export const removeMember = <ThrowOnError extends boolean = false>(options: Opti
 
 /**
  * Leave an organization
+ *
+ * Ends the caller’s own membership and the access that came with it. It asks for a role that may read the member list, and the last owner cannot leave.
  */
 export const leaveOrganization = <ThrowOnError extends boolean = false>(options: Options<LeaveOrganizationData, ThrowOnError>): RequestResult<LeaveOrganizationResponses, LeaveOrganizationErrors, ThrowOnError> => (options.client ?? client).post<LeaveOrganizationResponses, LeaveOrganizationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -680,6 +724,8 @@ export const leaveOrganization = <ThrowOnError extends boolean = false>(options:
 
 /**
  * List pending invitations for an organization
+ *
+ * Those nobody has answered or cancelled yet, found among 100 of the organization’s invitations: one that has sent more can miss some. `GET /v1/organizations/{orgId}/invitations/page` reads every one.
  */
 export const listOrganizationInvitations = <ThrowOnError extends boolean = false>(options: Options<ListOrganizationInvitationsData, ThrowOnError>): RequestResult<ListOrganizationInvitationsResponses, ListOrganizationInvitationsErrors, ThrowOnError> => (options.client ?? client).get<ListOrganizationInvitationsResponses, ListOrganizationInvitationsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -689,6 +735,8 @@ export const listOrganizationInvitations = <ThrowOnError extends boolean = false
 
 /**
  * Invite a member to an organization
+ *
+ * Emails a link that works for two days. The person joins when they accept it.
  */
 export const inviteMember = <ThrowOnError extends boolean = false>(options: Options<InviteMemberData, ThrowOnError>): RequestResult<InviteMemberResponses, InviteMemberErrors, ThrowOnError> => (options.client ?? client).post<InviteMemberResponses, InviteMemberErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -713,6 +761,8 @@ export const listOrganizationInvitationsPage = <ThrowOnError extends boolean = f
 
 /**
  * List the caller's pending invitations
+ *
+ * Those sent to the caller’s own email address that they have not answered.
  */
 export const listMyInvitations = <ThrowOnError extends boolean = false>(options?: Options<ListMyInvitationsData, ThrowOnError>): RequestResult<ListMyInvitationsResponses, ListMyInvitationsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyInvitationsResponses, ListMyInvitationsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -733,6 +783,8 @@ export const listMyInvitationsPage = <ThrowOnError extends boolean = false>(opti
 
 /**
  * Get an invitation by id
+ *
+ * What the invitation page shows before the person answers.
  */
 export const getInvitation = <ThrowOnError extends boolean = false>(options: Options<GetInvitationData, ThrowOnError>): RequestResult<GetInvitationResponses, GetInvitationErrors, ThrowOnError> => (options.client ?? client).get<GetInvitationResponses, GetInvitationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -742,6 +794,8 @@ export const getInvitation = <ThrowOnError extends boolean = false>(options: Opt
 
 /**
  * Accept an invitation
+ *
+ * Joins the organization with the role the invitation offers. The caller must hold the invited address and have verified it. Accepting again after a failure is safe.
  */
 export const acceptInvitation = <ThrowOnError extends boolean = false>(options: Options<AcceptInvitationData, ThrowOnError>): RequestResult<AcceptInvitationResponses, AcceptInvitationErrors, ThrowOnError> => (options.client ?? client).post<AcceptInvitationResponses, AcceptInvitationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -751,6 +805,8 @@ export const acceptInvitation = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * Reject an invitation
+ *
+ * Turns the invitation down for good; joining later takes a new one.
  */
 export const rejectInvitation = <ThrowOnError extends boolean = false>(options: Options<RejectInvitationData, ThrowOnError>): RequestResult<RejectInvitationResponses, RejectInvitationErrors, ThrowOnError> => (options.client ?? client).post<RejectInvitationResponses, RejectInvitationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -760,6 +816,8 @@ export const rejectInvitation = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * Cancel an invitation (organization manager)
+ *
+ * The link in the email stops working. Someone who has already joined stays a member.
  */
 export const cancelInvitation = <ThrowOnError extends boolean = false>(options: Options<CancelInvitationData, ThrowOnError>): RequestResult<CancelInvitationResponses, CancelInvitationErrors, ThrowOnError> => (options.client ?? client).post<CancelInvitationResponses, CancelInvitationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -769,6 +827,8 @@ export const cancelInvitation = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * List the caller's workspaces
+ *
+ * Across every organization the caller belongs to. A credential restricted to some organizations sees only theirs.
  */
 export const listMyWorkspaces = <ThrowOnError extends boolean = false>(options?: Options<ListMyWorkspacesData, ThrowOnError>): RequestResult<ListMyWorkspacesResponses, ListMyWorkspacesErrors, ThrowOnError> => (options?.client ?? client).get<ListMyWorkspacesResponses, ListMyWorkspacesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -789,6 +849,8 @@ export const listMyWorkspacesPage = <ThrowOnError extends boolean = false>(optio
 
 /**
  * List an organization's workspaces (defaults to the active org)
+ *
+ * Those of the organization that `organizationId` names, or of the active one without it.
  */
 export const listWorkspaces = <ThrowOnError extends boolean = false>(options?: Options<ListWorkspacesData, ThrowOnError>): RequestResult<ListWorkspacesResponses, ListWorkspacesErrors, ThrowOnError> => (options?.client ?? client).get<ListWorkspacesResponses, ListWorkspacesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -798,6 +860,8 @@ export const listWorkspaces = <ThrowOnError extends boolean = false>(options?: O
 
 /**
  * Create a workspace
+ *
+ * In the organization that `organizationId` names, or in the active one without it. Nobody is added to it, the caller included.
  */
 export const createWorkspace = <ThrowOnError extends boolean = false>(options: Options<CreateWorkspaceData, ThrowOnError>): RequestResult<CreateWorkspaceResponses, CreateWorkspaceErrors, ThrowOnError> => (options.client ?? client).post<CreateWorkspaceResponses, CreateWorkspaceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -822,6 +886,8 @@ export const listWorkspacesPage = <ThrowOnError extends boolean = false>(options
 
 /**
  * Delete a workspace
+ *
+ * Its members stay in the organization. The last workspace of an organization cannot be deleted.
  */
 export const deleteWorkspace = <ThrowOnError extends boolean = false>(options: Options<DeleteWorkspaceData, ThrowOnError>): RequestResult<DeleteWorkspaceResponses, DeleteWorkspaceErrors, ThrowOnError> => (options.client ?? client).delete<DeleteWorkspaceResponses, DeleteWorkspaceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -831,6 +897,8 @@ export const deleteWorkspace = <ThrowOnError extends boolean = false>(options: O
 
 /**
  * Rename a workspace
+ *
+ * Changes the name alone; its members stay as they are.
  */
 export const renameWorkspace = <ThrowOnError extends boolean = false>(options: Options<RenameWorkspaceData, ThrowOnError>): RequestResult<RenameWorkspaceResponses, RenameWorkspaceErrors, ThrowOnError> => (options.client ?? client).patch<RenameWorkspaceResponses, RenameWorkspaceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -844,6 +912,8 @@ export const renameWorkspace = <ThrowOnError extends boolean = false>(options: O
 
 /**
  * Set the active workspace for the current session
+ *
+ * It changes this session only, not the person’s other ones.
  */
 export const setActiveWorkspace = <ThrowOnError extends boolean = false>(options: Options<SetActiveWorkspaceData, ThrowOnError>): RequestResult<SetActiveWorkspaceResponses, SetActiveWorkspaceErrors, ThrowOnError> => (options.client ?? client).post<SetActiveWorkspaceResponses, SetActiveWorkspaceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -853,6 +923,8 @@ export const setActiveWorkspace = <ThrowOnError extends boolean = false>(options
 
 /**
  * List members of a workspace
+ *
+ * Who is in the workspace, by user id. Their names and roles are the organization’s, at `GET /v1/organizations/{orgId}/members`.
  */
 export const listWorkspaceMembers = <ThrowOnError extends boolean = false>(options: Options<ListWorkspaceMembersData, ThrowOnError>): RequestResult<ListWorkspaceMembersResponses, ListWorkspaceMembersErrors, ThrowOnError> => (options.client ?? client).get<ListWorkspaceMembersResponses, ListWorkspaceMembersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -862,6 +934,8 @@ export const listWorkspaceMembers = <ThrowOnError extends boolean = false>(optio
 
 /**
  * Add a user to a workspace
+ *
+ * The person must already be a member of the organization.
  */
 export const addWorkspaceMember = <ThrowOnError extends boolean = false>(options: Options<AddWorkspaceMemberData, ThrowOnError>): RequestResult<AddWorkspaceMemberResponses, AddWorkspaceMemberErrors, ThrowOnError> => (options.client ?? client).post<AddWorkspaceMemberResponses, AddWorkspaceMemberErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -875,6 +949,8 @@ export const addWorkspaceMember = <ThrowOnError extends boolean = false>(options
 
 /**
  * Remove a user from a workspace
+ *
+ * The person stays in the organization and in its other workspaces.
  */
 export const removeWorkspaceMember = <ThrowOnError extends boolean = false>(options: Options<RemoveWorkspaceMemberData, ThrowOnError>): RequestResult<RemoveWorkspaceMemberResponses, RemoveWorkspaceMemberErrors, ThrowOnError> => (options.client ?? client).delete<RemoveWorkspaceMemberResponses, RemoveWorkspaceMemberErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1215,6 +1291,8 @@ export const unpairHost = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Get one host
+ *
+ * The host as the list of hosts shows it: whether it is online, and what its runner last reported. A host the caller cannot see answers 404, as one that does not exist does.
  */
 export const findHost = <ThrowOnError extends boolean = false>(options: Options<FindHostData, ThrowOnError>): RequestResult<FindHostResponses, FindHostErrors, ThrowOnError> => (options.client ?? client).get<FindHostResponses, FindHostErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1294,6 +1372,8 @@ export const updateHostRunner = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * List users
+ *
+ * The identity provider’s list of accounts, with their role and any ban. It answers 100 unless `limit` says otherwise, and `offset` reads further.
  */
 export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1303,6 +1383,8 @@ export const listUsers = <ThrowOnError extends boolean = false>(options?: Option
 
 /**
  * Create a user
+ *
+ * The account exists at once. Without a `password` the person cannot sign in with one until it is set.
  */
 export const createUser = <ThrowOnError extends boolean = false>(options: Options<CreateUserData, ThrowOnError>): RequestResult<CreateUserResponses, CreateUserErrors, ThrowOnError> => (options.client ?? client).post<CreateUserResponses, CreateUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1316,6 +1398,8 @@ export const createUser = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Stop impersonating and restore the admin session
+ *
+ * Ends the session `POST /v1/admin/users/{id}/impersonate` issued and puts the administrator’s own back, in the cookies of this answer.
  */
 export const stopImpersonating = <ThrowOnError extends boolean = false>(options?: Options<StopImpersonatingData, ThrowOnError>): RequestResult<StopImpersonatingResponses, StopImpersonatingErrors, ThrowOnError> => (options?.client ?? client).post<StopImpersonatingResponses, StopImpersonatingErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1325,6 +1409,8 @@ export const stopImpersonating = <ThrowOnError extends boolean = false>(options?
 
 /**
  * Revoke one of a user's sessions by id
+ *
+ * Signs one device out. The id is one from `GET /v1/admin/users/{id}/sessions`; the session’s token is never asked for.
  */
 export const revokeUserSession = <ThrowOnError extends boolean = false>(options: Options<RevokeUserSessionData, ThrowOnError>): RequestResult<RevokeUserSessionResponses, RevokeUserSessionErrors, ThrowOnError> => (options.client ?? client).post<RevokeUserSessionResponses, RevokeUserSessionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1338,6 +1424,8 @@ export const revokeUserSession = <ThrowOnError extends boolean = false>(options:
 
 /**
  * Delete a user
+ *
+ * Deletes the account through the identity provider alone, which fails for one that has started a session or connected GitHub. `DELETE /v1/users/{id}` clears what the account holds first: use it instead. It cannot be undone.
  */
 export const removeUser = <ThrowOnError extends boolean = false>(options: Options<RemoveUserData, ThrowOnError>): RequestResult<RemoveUserResponses, RemoveUserErrors, ThrowOnError> => (options.client ?? client).delete<RemoveUserResponses, RemoveUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1347,6 +1435,8 @@ export const removeUser = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Get a user
+ *
+ * The account as the identity provider holds it, with its role and any ban.
  */
 export const getUser = <ThrowOnError extends boolean = false>(options: Options<GetUserData, ThrowOnError>): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError> => (options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1356,6 +1446,8 @@ export const getUser = <ThrowOnError extends boolean = false>(options: Options<G
 
 /**
  * Update a user's profile fields
+ *
+ * Only the fields sent are written. The role, a ban and the password have routes of their own.
  */
 export const adminUpdateUser = <ThrowOnError extends boolean = false>(options: Options<AdminUpdateUserData, ThrowOnError>): RequestResult<AdminUpdateUserResponses, AdminUpdateUserErrors, ThrowOnError> => (options.client ?? client).patch<AdminUpdateUserResponses, AdminUpdateUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1369,6 +1461,8 @@ export const adminUpdateUser = <ThrowOnError extends boolean = false>(options: O
 
 /**
  * Set a user's global role
+ *
+ * Replaces the account’s role on the whole deployment, not its role in an organization. Only a superadmin may.
  */
 export const setUserRole = <ThrowOnError extends boolean = false>(options: Options<SetUserRoleData, ThrowOnError>): RequestResult<SetUserRoleResponses, SetUserRoleErrors, ThrowOnError> => (options.client ?? client).post<SetUserRoleResponses, SetUserRoleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1382,6 +1476,8 @@ export const setUserRole = <ThrowOnError extends boolean = false>(options: Optio
 
 /**
  * Ban a user
+ *
+ * Signs the account out everywhere and refuses its sign-ins until the ban ends. `banExpiresIn` is in seconds; without it a new ban stays until it is lifted, and one already timed keeps its end.
  */
 export const banUser = <ThrowOnError extends boolean = false>(options: Options<BanUserData, ThrowOnError>): RequestResult<BanUserResponses, BanUserErrors, ThrowOnError> => (options.client ?? client).post<BanUserResponses, BanUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1395,6 +1491,8 @@ export const banUser = <ThrowOnError extends boolean = false>(options: Options<B
 
 /**
  * Unban a user
+ *
+ * The person can sign in again. The sessions the ban ended do not come back.
  */
 export const unbanUser = <ThrowOnError extends boolean = false>(options: Options<UnbanUserData, ThrowOnError>): RequestResult<UnbanUserResponses, UnbanUserErrors, ThrowOnError> => (options.client ?? client).post<UnbanUserResponses, UnbanUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1404,6 +1502,8 @@ export const unbanUser = <ThrowOnError extends boolean = false>(options: Options
 
 /**
  * Impersonate a user (issues an impersonation session)
+ *
+ * The caller’s browser acts as this person for up to an hour, on the session in the cookies of this answer. `POST /v1/admin/stop-impersonating` ends it.
  */
 export const impersonateUser = <ThrowOnError extends boolean = false>(options: Options<ImpersonateUserData, ThrowOnError>): RequestResult<ImpersonateUserResponses, ImpersonateUserErrors, ThrowOnError> => (options.client ?? client).post<ImpersonateUserResponses, ImpersonateUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1413,6 +1513,8 @@ export const impersonateUser = <ThrowOnError extends boolean = false>(options: O
 
 /**
  * List a user's sessions
+ *
+ * The sessions that have not expired, newest first. Their tokens are never answered.
  */
 export const listUserSessions = <ThrowOnError extends boolean = false>(options: Options<ListUserSessionsData, ThrowOnError>): RequestResult<ListUserSessionsResponses, ListUserSessionsErrors, ThrowOnError> => (options.client ?? client).get<ListUserSessionsResponses, ListUserSessionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1433,6 +1535,8 @@ export const listUserSessionsPage = <ThrowOnError extends boolean = false>(optio
 
 /**
  * Revoke all of a user's sessions
+ *
+ * Signs the person out on every device. They can sign in again.
  */
 export const revokeUserSessions = <ThrowOnError extends boolean = false>(options: Options<RevokeUserSessionsData, ThrowOnError>): RequestResult<RevokeUserSessionsResponses, RevokeUserSessionsErrors, ThrowOnError> => (options.client ?? client).post<RevokeUserSessionsResponses, RevokeUserSessionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4757,7 +4861,7 @@ export const findVoiceSettings = <ThrowOnError extends boolean = false>(options?
 /**
  * Choose how the workspace hears and speaks
  *
- * Replaces the voice choices whole. A model or voice is one its provider lists (ElevenLabs takes any voice id); null is automatic, or the provider’s default.
+ * Stores the choices sent and keeps the others. The fields of one choice (who hears, who speaks, who polishes) are sent together. A model or voice is one its provider lists (ElevenLabs takes any voice id); null is automatic, or the provider’s default.
  */
 export const updateVoiceSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateVoiceSettingsData, ThrowOnError>): RequestResult<UpdateVoiceSettingsResponses, UpdateVoiceSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateVoiceSettingsResponses, UpdateVoiceSettingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4920,6 +5024,8 @@ export const check = <ThrowOnError extends boolean = false>(options?: Options<Ch
 
 /**
  * Client-facing capabilities of this deployment
+ *
+ * What this deployment has set up, so a client offers only what works: sign-in providers, the GitHub App, Google Calendar and Gmail, pairing a host and previews. It needs no credential, because the sign-in page reads it.
  */
 export const deploymentCapabilities = <ThrowOnError extends boolean = false>(options?: Options<DeploymentCapabilitiesData, ThrowOnError>): RequestResult<DeploymentCapabilitiesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<DeploymentCapabilitiesResponses, unknown, ThrowOnError>({ url: '/api/v1/health/capabilities', ...options });
 
