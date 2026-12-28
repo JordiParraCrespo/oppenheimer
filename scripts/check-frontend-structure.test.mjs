@@ -414,16 +414,18 @@ test("a kit's concern holds flat kind directories and an index.ts; a folder of d
       'packages/frontend/mobile/src/haptics/lib/tap.ts': 'export const tap = () => {};\n',
       'packages/frontend/mobile/src/haptics/sections/tap-list.tsx': 'export function Taps() {}\n',
       'packages/frontend/mobile/src/haptics/dialogs/tap-dialog.tsx': 'export function Tap() {}\n',
+      'packages/frontend/mobile/src/haptics/screens/taps.tsx': 'export function AllTaps() {}\n',
+      'packages/frontend/mobile/src/haptics/forms/tap-form.tsx': 'export function TapForm() {}\n',
     },
   );
-  assert.match(report, /frontend\/web\/src\/things\/panels: not a kind directory of this kit/);
-  assert.match(report, /frontend\/web\/src\/things\/screens: not a kind directory of this kit/);
+  assert.match(report, /frontend\/web\/src\/things\/panels: not a kind directory of this concern/);
+  assert.match(report, /frontend\/web\/src\/things\/screens: not a kind directory of this concern/);
   assert.match(report, /frontend\/web\/src\/things\/lib\/dates: a kind directory holds files/);
   assert.match(report, /frontend\/web\/src\/things\/lib\/label\.tsx: lib\/ holds types, mappers/);
   assert.match(report, /frontend\/web\/src\/things\/hooks\/thing-names\.ts: a file in hooks\//);
   assert.match(report, /frontend\/mobile\/src\/haptics: a concern has an index\.ts/);
-  assert.match(report, /frontend\/mobile\/src\/haptics\/sections: not a kind directory/);
-  assert.match(report, /frontend\/mobile\/src\/haptics\/dialogs: not a kind directory/);
+  for (const kind of ['sections', 'dialogs', 'screens', 'forms'])
+    assert.match(report, new RegExp(`frontend/mobile/src/haptics/${kind}: not a kind directory`));
   assert.match(report, /frontend\/web\/src\/constants\.ts: a file in no concern/);
   assert.match(report, /frontend\/web\/src\/things\/types\.ts: a file in no kind directory/);
 });

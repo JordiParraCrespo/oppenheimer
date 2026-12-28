@@ -223,7 +223,7 @@ package carries it.
 The kit's own `ARCHITECTURE.md` (`web/ARCHITECTURE.md`) has the full
 cookbook. In short: create
 `src/<concern>/` with only the kind directories it needs (`components/`,
-`dialogs/`, `hooks/`, `lib/`), give it an `index.ts` that names what is
+`hooks/`, `lib/`, and in the web kit `dialogs/`), give it an `index.ts` that names what is
 public, add `export * from './<concern>'` to `src/index.ts`, place the concern in one of the
 `leaves`, `middle` or `top` lists of the kit's `.dependency-cruiser.cjs`, and add its row,
 what it holds and its layer, to the table in the kit's `ARCHITECTURE.md`.

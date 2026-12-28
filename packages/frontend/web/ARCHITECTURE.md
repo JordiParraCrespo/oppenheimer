@@ -182,5 +182,5 @@ page. An app with only the sign-in half would call `redirectSignedIn` from its
 
 `pnpm check:structure` holds the rest of a concern's shape: its kind
 directories, its `index.ts` with no other file beside it, a `use-*` name in
-`hooks/` and no `.tsx` in `lib/`. It refuses a file beside `src/index.ts`,
-which no rule above reads.
+`hooks/` and no `.tsx` in `lib/`. It refuses a file beside `src/index.ts`, except
+a `*.spec-support.ts`, since no rule on the layers reads one.

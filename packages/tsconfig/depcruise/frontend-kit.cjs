@@ -26,7 +26,7 @@ module.exports = function frontendKit({ leaves, leavesImportNoLeaf = false, midd
       {
         name: 'resolves',
         comment:
-          'An import that resolves to nothing goes past every rule here: an app’s alias (`@/…`), or a file the package does not export.',
+          'An import that resolves to nothing goes past the rules that know a file by its path. It is an app’s alias (`@/…`), a file that the package does not export, or one that is newer than its last build: `pnpm turbo run build --filter <package>`.',
         severity: 'error',
         from: {},
         to: { couldNotResolve: true },

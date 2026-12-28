@@ -516,8 +516,9 @@ for (const { kit, kinds: shared, also } of KITS) {
     const concernDir = join(src, concern);
     const label = `${kit}/src/${concern}`;
     if (!statSync(concernDir).isDirectory()) {
+      // The specs of several concerns share a `*.spec-support.ts`, so none of them can hold it.
       if (concern !== 'index.ts' && !concern.endsWith('.spec-support.ts'))
-        fail(`${label}: a file in no concern, so no import rule reads it; move it into one`);
+        fail(`${label}: a file in no concern, so no rule on the layers reads it; move it into one`);
       continue;
     }
     const kinds = [...shared, ...(also?.[concern] ?? [])];
@@ -535,7 +536,7 @@ for (const { kit, kinds: shared, also } of KITS) {
       }
       if (!kinds.includes(kind.name)) {
         fail(
-          `${label}/${kind.name}: not a kind directory of this kit (${kinds.join(', ')}); a second subject is a concern of its own, beside ${concern}/`,
+          `${label}/${kind.name}: not a kind directory of this concern (${kinds.join(', ')}); a second subject is a concern of its own, beside ${concern}/`,
         );
         continue;
       }
