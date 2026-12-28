@@ -63,7 +63,7 @@
         "line-that-went-is-not-missed",
         "excuse-is-true"
       ],
-      "in part": "whether the author read the diff and ran `tests-prove.mjs`, and a value that can be missing where no line of the change reckons with it"
+      "in part": "whether the author read the diff and ran `tests-prove.mjs`, a value that can be missing where no line of the change reckons with it, and a rule of `domain/` that a spec reaches only through a mapper it imports"
     },
     "Where to read more": {
       "check": [".agents/hooks/rules-first.mjs", ".agents/hooks/rules-first.tables.test.mjs"],
@@ -294,7 +294,7 @@
         "scripts/practices/check-behind-its-catalog.mjs"
       ],
       "review": ["secret-stays-inside", "two-creates-make-one", "index-and-query-fit"],
-      "in part": "an `id` in a `varchar`, a calendar date as a `timestamptz`, an amount with no currency beside it, JSON in a `text`, a column that may be null and does not say when, a `NOT NULL` with no `DEFAULT` in a new table, a range with no upper bound, and a secret in the clear in a column that is there, under a name that does not say so"
+      "in part": "an `id` in a `varchar`, a calendar date as a `timestamptz`, an amount with no currency beside it, JSON in a `text`, a column that may be null and does not say when, a `NOT NULL` with no `DEFAULT` in a new table, a range with no upper bound, a size in bytes in an `integer`, and a secret in the clear under a name that does not say so, in a column that is there, one of the type `uuid` or one that `addColumn` makes"
     },
     "Timestamps and lifecycle": {
       "check": ["apps/api/src/__tests__/schema-rules.ts#dates every row with createdAt"],
@@ -1169,7 +1169,7 @@
         "owner-answers-about-its-rows",
         "rule-is-in-the-domain-once"
       ],
-      "in part": "a use case that drops a credential’s session itself instead of raising its event, and a secret in the clear under a name that does not say so, in a column that is there, a cache or a file"
+      "in part": "a use case that drops a credential’s session itself instead of raising its event, and a secret in the clear under a name that does not say so, in a column that is there, one of the type `uuid` or one that `addColumn` makes, a cache or a file"
     }
   },
   ".agents/rules/testing-backend.md": {
@@ -1479,7 +1479,7 @@
         "half-done-work-is-finished",
         "two-edits-both-hold"
       ],
-      "in part": "a port that does not extend `RepositoryPort` for rows of no workspace, an adapter on neither base class, and a transaction of the data source instead of the outbox’s that stages nothing"
+      "in part": "a port that does not extend `RepositoryPort` for rows of no workspace, one that takes a type of TypeORM’s beside the `EntityManager`, as `FindOptionsWhere`, an adapter on neither base class, and a transaction of the data source instead of the outbox’s that stages nothing"
     },
     "Command + handler (`commands/<use-case>/`)": {
       "check": [

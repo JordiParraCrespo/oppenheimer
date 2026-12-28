@@ -130,8 +130,10 @@ There are **two composition roots**, because the binary has two jobs:
 - `internal/server` builds the HTTP service `runner serve` runs (REST,
   WebSocket, api keys) — the template, unchanged.
 - `internal/cli` builds the host agent: it resolves `~/.oppenheimer`, picks
-  launchd or systemd by GOOS, wires the four contexts, and implements every
-  subcommand. `internal/command` parses the flags and calls it.
+  launchd or systemd by GOOS and wires the contexts. `internal/command` parses
+  the flags and calls its method for the subcommand, which asks the context's
+  `app` and prints the answer. Some older ones, such as `Register` and
+  `Workspaces`, still decide there: do not copy them.
 
 On a paired host the agent's router is bound to a 0600 Unix socket
 (`~/.oppenheimer/run/runner.sock`) rather than a TCP port, because the host
