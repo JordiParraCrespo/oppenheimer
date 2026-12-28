@@ -41,7 +41,10 @@ export class UpdateUserHttpController {
   @Version('1')
   @CheckPolicies({ action: 'update', subject: 'User' })
   @RequireScopes('users:write')
-  @ApiOperation({ summary: 'Update user' })
+  @ApiOperation({
+    summary: 'Update user',
+    description: 'Changes the first and last name. Only the fields sent are written.',
+  })
   @ApiResponse({ status: 200, type: UserResponseDto })
   @ApiProblemResponse({
     status: 404,

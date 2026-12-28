@@ -1,5 +1,5 @@
+import { shareOf } from '@oppenheimer/frontend-web';
 import type { TFunction } from 'i18next';
-import { shareOf } from '../../../lib/analytics-view';
 
 /** How often a tool failed: nothing for one that never did, and said so for one the agent never reported on. */
 export function toolErrors(

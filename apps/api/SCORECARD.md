@@ -85,7 +85,7 @@ A pattern that exists is not a pattern that is used, so this counts the uses.
 | Log calls whose text is prose | 26 | 2 | 2 | both kept because something matches their text |
 | Bare `fetch` calls to a vendor | 7 | **0** | **0** | 7 files use the shared `fetchUpstream`; Gmail and Calendar reach it through `GoogleOAuthClient` |
 | Files that build a cache key with `cacheKey` | 0 | 22 | 22 | a spec holds one owner for each namespace. The command answers 1 on the before commit: a private method of the same name |
-| Files using `Time` or `Duration` | 0 | 122 | 127 | 20 files still call `Date.now()`, down from 25; the [backlog](./QUALITY-BACKLOG.md#open-findings) (A-25) says why they stay |
+| Files using `Time` or `Duration` | 0 | 122 | 127 | 20 files still call `Date.now()`, down from 25; `CLOCK_READS` in `scripts/check-api-structure.mjs` says why each may |
 | Files that compute with `@oppenheimer/math` or `shared/decimal` | 0 | 11 | 10 | costs stay numbers on the wire for now, for compatibility |
 | Nullable enums the generated client typed as never null | 16 | **0** | **0** | of 49, #1472; `openapi-document.spec.ts` refuses a new one |
 | Zod versions in the lockfile | 2 | **1** | **1** | #1476 |
@@ -206,7 +206,7 @@ The first guide listed 13 gaps that no assignment covered. Twelve are closed:
 | --- | --- |
 | 1. CI did not type-check the API's specs | #1491: the `Typecheck` step compiles them |
 | 2. CI did not check `openapi.json` and the client | #1493: "API document and client are current" |
-| 3. `@ApiProblemResponse` was not compared with what a route can raise | the practice `undocumented-failure`: what the route and its handlers raise by name. The older routes that leave one out are in its ledger |
+| 3. `@ApiProblemResponse` was not compared with what a route can raise | `route-documentation.spec.ts` for what a route's own files raise, and the practice `undocumented-failure` for what every handler it sends to and every function they call raises too. The older routes that leave one out are in its ledger |
 | 4, 13. Engine purity, and the SDK's public API | #1490 |
 | 5. Bull Board left out ten queues | #1531: it shows whatever is registered |
 | 6. The evals' README named the wrong recorder | fixed with this table |

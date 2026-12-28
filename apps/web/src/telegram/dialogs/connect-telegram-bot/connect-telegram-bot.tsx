@@ -6,10 +6,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@oppenheimer/design-system-web';
+import type { HostEntity } from '@oppenheimer/frontend-consumer';
 import { useLinkTelegram } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import type { TelegramHost } from '../../lib/telegram-hosts';
 import { ConnectTelegramForm } from './connect-telegram-form';
 
 /**
@@ -22,7 +22,7 @@ export function ConnectTelegramBotDialog({
   reconnect,
   onClose,
 }: {
-  hosts: readonly TelegramHost[];
+  hosts: readonly HostEntity[];
   reconnect?: { hostId: string; label: string };
   onClose: () => void;
 }) {

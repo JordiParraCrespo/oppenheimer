@@ -39,6 +39,11 @@ export class DeleteAutomationHttpController {
     description: 'Its triggers stop now. Past runs are kept, and read “Deleted automation”.',
   })
   @ApiResponse({ status: 204 })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'Someone else changed the automation',
+    code: 'AUTOMATIONS_003',
+  })
   @ApiProblemResponse({ status: 404, description: 'Automation not found', code: 'AUTOMATIONS_001' })
   async handle(
     @CurrentAccessScope() scope: AccessScope,

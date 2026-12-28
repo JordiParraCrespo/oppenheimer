@@ -84,7 +84,7 @@
     },
     "cause-kept": {
       "rule": "apps/api/CONTRIBUTING.md, 8. Errors",
-      "question": "An error raised in a catch carries the caught one as its cause, and every public `detail` the change writes is a sentence of our own, never the vendor's text. (The shared limiter's own 429 detail is a known open finding, B-01, and not this change's.)"
+      "question": "An error raised in a catch carries the caught one as its cause, and every public `detail` the change writes is a sentence of our own, never the vendor's text."
     },
     "cache-primitive": {
       "rule": "apps/api/CONTRIBUTING.md, 11. Cache and shared state",

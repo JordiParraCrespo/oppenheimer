@@ -20,9 +20,8 @@ import {
   useSelectionMenuAt,
   useSessionSelectionActions,
 } from '../../hooks/use-session-selection';
-import { useAllUnread } from '../../hooks/use-session-unread';
+import { setSessionUnread, useAllUnread } from '../../hooks/use-session-unread';
 import { currentProjectOf } from '../../lib/session-groups';
-import { sessionUnread } from '../../lib/session-unread';
 import { MoveProjectPicker } from '../../move-project-picker/move-project-picker';
 import { SessionsSelectionMenu } from './sessions-selection-menu';
 
@@ -79,7 +78,7 @@ export function SessionsSelectionBar({
   // A read or mute mark moves no row, but the menu that set it has closed on
   // the pick: the selection clears with it, as it does after Pin.
   function markUnread(unread: boolean) {
-    for (const session of picked) sessionUnread.set(session.id, unread);
+    for (const session of picked) setSessionUnread(session.id, unread);
     clear();
   }
 

@@ -7,9 +7,11 @@ import {
   useStoredList,
 } from '@oppenheimer/frontend-web';
 import {
+  agentTakesPermission,
   CODING_AGENTS,
   type CodingAgentId,
   DEFAULT_SESSION_PERMISSION,
+  defaultModelFor,
   isCodingAgentId,
   type SessionEffort,
   type SessionPermission,
@@ -18,7 +20,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AGENT_CHOICES_KEY, shownAgents } from '../../lib/agent-choices';
-import { defaultModelFor, launchControlsFor, toEngineAgents } from '../../lib/session-options';
+import { toEngineAgents } from '../../lib/session-options';
 import { agentsBeside, type SideEngine } from '../../lib/side-pane';
 import { openingModel } from './lib/opening-model';
 import { SideAgentComposer } from './side-agent-composer';
@@ -70,7 +72,7 @@ export function SideAgentPicker({
 
   if (!agent) return <Callout tone="info">{t('sessions.side.launcher.noAgents')}</Callout>;
   const effort = effortChoiceFor(agent, model, efforts[agent]);
-  const takesPermission = launchControlsFor(agent).permission;
+  const takesPermission = agentTakesPermission(agent);
   const label = CODING_AGENTS[agent].label;
 
   return (

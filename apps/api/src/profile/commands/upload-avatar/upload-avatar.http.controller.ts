@@ -64,7 +64,11 @@ export class UploadAvatarHttpController {
       required: ['file'],
     },
   })
-  @ApiOperation({ summary: 'Upload the current user’s avatar' })
+  @ApiOperation({
+    summary: 'Upload the current user’s avatar',
+    description:
+      'A PNG, JPEG or WebP of up to 2 MB, in the `file` field of a multipart form. It replaces the picture the account had, and the old file is removed once the new one is saved.',
+  })
   @ApiResponse({ status: 201, type: ProfileResponseDto })
   @ApiProblemResponse({
     status: 404,

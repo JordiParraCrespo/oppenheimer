@@ -6,8 +6,8 @@ import {
   type ErrorDefinition,
   type NamedAppErrorClass,
 } from '@oppenheimer/backend-core';
-import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { mayRaisePlainly, plainRaisesIn } from './raised-errors.spec-support';
 
 /**
  * A module names each catalog entry it raises as a class (`*-errors.factory.ts`, or the
@@ -121,11 +121,10 @@ describe('named errors', () => {
 
   it('raises a plain AppError only for a code another module owns', () => {
     const plain: string[] = [];
-    // Parsing every file of the API outlasts the test's time on a busy machine.
-    const raisers = ['AppError', ...Object.keys(RAISES_FOR_ITS_CALLER), ...UPLOAD_REFUSALS];
     for (const file of FILES) {
       const text = readFileSync(file, 'utf8');
-      if (!raisers.some((name) => text.includes(name))) continue;
+      // Parsing every file of the API outlasts the test's time on a busy machine.
+      if (!mayRaisePlainly(text)) continue;
       const own = ADOPTED[moduleOf(file)] ?? moduleOf(file);
       for (const raised of plainRaisesIn(text)) {
         const owner = catalogs.get(raised.split('.')[0])?.module;
@@ -169,63 +168,3 @@ describe('named errors', () => {
     expect(plainRaisesIn(text)).toEqual(raised);
   });
 });
-
-/** Where a helper that raises for its caller takes the class, by argument position. */
-const RAISES_FOR_ITS_CALLER: Record<string, number> = {
-  requireFound: 1,
-  UpstreamLimiter: 1,
-  upstreamRateLimited: 0,
-  appErrorOf: 0,
-};
-
-/** The options of the shared upload interceptor that take one. */
-const UPLOAD_REFUSALS = new Set(['tooLarge', 'missing']);
-
-/** The entries that a file raises as a plain `AppError`, in order. */
-function plainRaisesIn(text: string): string[] {
-  const raised: string[] = [];
-  const visit = (node: ts.Node): void => {
-    raised.push(...plainlyRaised(node));
-    ts.forEachChild(node, visit);
-  };
-  visit(ts.createSourceFile('raises.ts', text, ts.ScriptTarget.Latest, true));
-  return raised;
-}
-
-/**
- * What a plain raise names: `XErrors.KEY`, or the expression that chose it. A helper
- * handed a class, or anything but a catalog entry, is not one.
- */
-function plainlyRaised(node: ts.Node): string[] {
-  if (ts.isPropertyAssignment(node) && UPLOAD_REFUSALS.has(node.name.getText())) {
-    return entriesIn(node.initializer);
-  }
-  if (ts.isShorthandPropertyAssignment(node) && UPLOAD_REFUSALS.has(node.name.text)) {
-    return entriesIn(node.name);
-  }
-  if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return [];
-  const raiser = node.expression.getText();
-  const given = node.arguments ?? [];
-  if (raiser === 'AppError') return given.slice(0, 1).map((entry) => entry.getText());
-  const position = RAISES_FOR_ITS_CALLER[raiser];
-  return position === undefined ? [] : entriesIn(given[position]);
-}
-
-/**
- * The entries of an expression: by their catalog, by the bare key taken out of it, or held in a
- * constant. A condition has those of both its answers.
- */
-function entriesIn(node: ts.Expression | undefined): string[] {
-  if (node && ts.isConditionalExpression(node)) {
-    return [node.whenTrue, node.whenFalse].flatMap(entriesIn);
-  }
-  const named = node?.getText().match(/\b\w+Errors\.\w+|^[A-Z][A-Z\d_]+$/g) ?? [];
-  if (named.length > 0 || !node || !ts.isIdentifier(node)) return named;
-  return entriesIn(constantNamed(node.text, node.getSourceFile()));
-}
-
-/** What the constant of a file with this name was given. */
-function constantNamed(name: string, within: ts.Node): ts.Expression | undefined {
-  if (ts.isVariableDeclaration(within) && within.name.getText() === name) return within.initializer;
-  return ts.forEachChild(within, (child) => constantNamed(name, child));
-}

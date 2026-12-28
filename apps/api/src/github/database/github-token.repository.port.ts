@@ -23,6 +23,8 @@ export interface GithubTokenRecord {
   scopes: string | null;
   expiresAt: Date | null;
   repositories: GithubTokenRepositoryRecord[];
+  /** GitHub held more than the `repositories` kept. */
+  stoppedShort: boolean;
   checkedAt: Date;
   refusedAt: Date | null;
   createdAt: Date;
@@ -31,7 +33,14 @@ export interface GithubTokenRecord {
 /** What a check of the token against GitHub found. */
 export type GithubTokenCheck = Pick<
   GithubTokenRecord,
-  'kind' | 'githubUserId' | 'login' | 'scopes' | 'expiresAt' | 'repositories' | 'checkedAt'
+  | 'kind'
+  | 'githubUserId'
+  | 'login'
+  | 'scopes'
+  | 'expiresAt'
+  | 'repositories'
+  | 'stoppedShort'
+  | 'checkedAt'
 >;
 
 export interface GithubTokenPinRecord {

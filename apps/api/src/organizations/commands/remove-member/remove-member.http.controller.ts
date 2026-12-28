@@ -28,7 +28,11 @@ export class RemoveMemberHttpController {
   @RequireScopes('members:write')
   @OrganizationScoped('orgId')
   @CheckPolicies({ action: 'delete', subject: 'Member' })
-  @ApiOperation({ summary: 'Remove a member from an organization' })
+  @ApiOperation({
+    summary: 'Remove a member from an organization',
+    description:
+      'Ends the membership and the roles, access and API tokens that came with it. The person stays signed in, in another of their organizations if they have one. The last owner cannot be removed.',
+  })
   @ApiResponse({ status: 200, type: MemberResponseDto })
   remove(
     @Req() req: Request,

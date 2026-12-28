@@ -336,7 +336,7 @@ module.exports = {
         pathNot: [
           ...TESTS,
           // These three make an empty folder for one call of the bots’ engine and remove it.
-          // They wait for B-10 in QUALITY-BACKLOG.md: with none given, the engine makes its own.
+          // They wait for B-18 in QUALITY-BACKLOG.md: with none given, the engine makes its own.
           '^src/bots-chat/application/turns/bot-completion\\.resolver\\.ts$',
           '^src/bots-chat/application/turns/bot-subagent-runner\\.factory\\.ts$',
           '^src/bots-chat/commands/run-bot-turn/run-bot-turn\\.command-handler\\.ts$',

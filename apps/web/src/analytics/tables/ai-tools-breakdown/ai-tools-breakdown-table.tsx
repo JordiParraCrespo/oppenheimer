@@ -10,11 +10,12 @@ import {
   formatPoints,
   ListPager,
   listPageOf,
+  shareOf,
   useSearchPage,
 } from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
-import { shareOf, toolLabelOf } from '../../lib/analytics-view';
+import { toolLabelOf } from '../../lib/analytics-view';
 import { useToolAnalyticsBreakdownQuery } from './hooks/use-tool-analytics-breakdown-query';
 import { ToolsBreakdownHead } from './tools-breakdown-head';
 

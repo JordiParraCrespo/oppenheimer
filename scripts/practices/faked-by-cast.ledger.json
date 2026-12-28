@@ -1,6 +1,6 @@
 {
   "apps/api/src/__tests__/event-listener-replay.spec.ts": 2,
-  "apps/api/src/__tests__/openapi-document.spec.ts": 1,
+  "apps/api/src/__tests__/openapi-document.spec.ts": 2,
   "apps/api/src/auth/__tests__/credential-issuance.resolver.spec.ts": 1,
   "apps/api/src/auth/application/__tests__/credential-resolver.registry.spec.ts": 1,
   "apps/api/src/automations/__tests__/enforce-run-limits.command-handler.spec.ts": 1,

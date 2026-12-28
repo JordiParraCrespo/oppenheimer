@@ -34,7 +34,7 @@ function check(files, options = {}) {
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, contents ?? '');
   }
-  return checkApiStructure(src, { root, ledger: [], ...options });
+  return checkApiStructure(src, { root, ledger: [], clockReads: {}, ...options });
 }
 
 const kinds = (result) => result.outstanding.map((e) => e.kind).sort();
@@ -276,7 +276,7 @@ test('an empty directory is a placeholder, not a layer', () => {
   }
   mkdirSync(join(src, 'widget/application'), { recursive: true });
   assert.deepEqual(
-    checkApiStructure(src, { root, ledger: [] }).outstanding.map((e) => e.kind),
+    checkApiStructure(src, { root, ledger: [], clockReads: {} }).outstanding.map((e) => e.kind),
     ['empty-directory'],
   );
 });
@@ -413,6 +413,48 @@ test('a ledger entry says why it is owed, or it is itself an error', () => {
       { path: 'src/widget/widget.service.ts', kind: 'service-at-module-root', reason },
     ];
     assert.deepEqual(kinds(check(broken, { ledger })), ['ledger-entry-without-reason'], reason);
+  }
+});
+
+test('a file that reads the raw clock is named with its reason, and a named one still reads it', () => {
+  const file = 'widget/domain/widget.policy.ts';
+  const reading = (line) => ({ ...CONFORMING, [file]: `${line}\n` });
+  const clockReads = { [file]: 'compares an expiry' };
+
+  assert.deepEqual(kinds(check(reading('const now = Date.now();'))), ['clock-read-unlisted']);
+  assert.deepEqual(kinds(check(reading('const now = new Date().getTime();'))), [
+    'clock-read-unlisted',
+  ]);
+  assert.deepEqual(kinds(check(reading('const now = Date.now();'), { clockReads })), []);
+  assert.deepEqual(kinds(check(reading('const now = Time.now();'), { clockReads })), [
+    'stale-clock-read',
+  ]);
+  for (const line of [
+    'const now = Time.now();',
+    '// Never Date.now() + 1.',
+    '/** * Date.now() */',
+  ]) {
+    assert.deepEqual(kinds(check(reading(line))), [], line);
+  }
+});
+
+test('nobody adds to the raw clock, a named file included', () => {
+  const file = 'widget/domain/widget.policy.ts';
+  const clockReads = { [file]: 'compares an expiry' };
+  const checked = (line, options) => kinds(check({ ...CONFORMING, [file]: line }, options));
+
+  for (const line of [
+    'const until = Date.now() + 60_000;',
+    'const age = Date.now() - startedAt;',
+    'const left = expiresAt - Date.now();',
+    'const minutes = Date.now() / 60_000;',
+    'const age = new Date().getTime()\n  - startedAt;',
+  ]) {
+    assert.deepEqual(checked(line, { clockReads }), ['clock-arithmetic'], line);
+    assert.deepEqual(checked(line), ['clock-arithmetic'], line);
+  }
+  for (const line of ['Math.floor(Date.now() / 1000)', 'at.getTime() <= Date.now()']) {
+    assert.deepEqual(checked(line, { clockReads }), [], line);
   }
 });
 

@@ -1,18 +1,5 @@
-import type { CreateSessionInput, HostEntity, SessionEntity } from '@oppenheimer/frontend-consumer';
 import { canTeleport } from '@oppenheimer/shared/agents';
-
-/**
- * Where a cloud session is continued when the reader picks no host: the host
- * that started it while it is online, else the first online host. Undefined
- * when none is online, since a session on an offline host would only queue.
- */
-export function continueHost(
-  hosts: readonly HostEntity[],
-  startedOn: string | null,
-): HostEntity | undefined {
-  const online = hosts.filter((host) => host.online);
-  return online.find((host) => host.id === startedOn) ?? online[0];
-}
+import type { CreateSessionInput, SessionEntity } from './session.entity';
 
 /**
  * Whether a host can continue `session` in a worktree of its own, with its

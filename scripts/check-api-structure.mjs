@@ -24,6 +24,8 @@
  *    casts a value into one
  *  - a GET that answers a bare array names what keeps it small; a list the
  *    workspace grows is paged
+ *  - time is worked out with `Time` and `Duration`: a raw `Date.now()` is read
+ *    only in the files named here, and never added to or subtracted from
  *
  * Run: pnpm check:api-structure
  */
@@ -426,6 +428,51 @@ const LEDGER = [
     reason: `one Slack account per bot, and bots are not capped${LIST_DEBT}`,
   },
 ];
+
+/**
+ * The files that read `Date.now()`, each with why `Time` is not the better
+ * read there. A file is listed for reading an instant, never for arithmetic.
+ */
+const IN_MEMORY = 'epoch numbers it keeps in memory and compares';
+const HANDS_ON = 'reads one instant and hands it to a rule that takes `now` as a number';
+const CLOCK_READS = {
+  'analytics/application/session-tab-sources.resolver.ts': HANDS_ON,
+  'analytics/queries/find-limit-analytics/find-limit-analytics.query-handler.ts': HANDS_ON,
+  'auth/infrastructure/better-auth-session-cache.adapter.ts':
+    'one instant shared by a comparison and a `Time` made from it',
+  'auth/infrastructure/device-sessions.adapter.ts': 'compares an expiry',
+  'bots-chat/application/sessions/bot-session-watch.resolver.ts':
+    'one instant shared by the watch and a `Time` made from it',
+  'bots/infrastructure/openai-chatgpt-auth.adapter.ts': HANDS_ON,
+  'database/new-migration.ts': "a migration's name carries the epoch milliseconds",
+  'feature-flags/application/event-handlers/flag-configuration-changed.domain-event-handler.ts':
+    "stands in for an event's missing epoch timestamp",
+  'github/application/credentials/github-user-grant.resolver.ts': 'compares an expiry',
+  'github/infrastructure/github-rest.adapter.ts':
+    "a JWT's claims and GitHub's `expires_in` are in seconds",
+  'outbox/infrastructure/backlog-metrics.adapter.ts': 'Prometheus takes epoch seconds',
+  'queue/infrastructure/bull-board.util.ts': IN_MEMORY,
+  'relay/infrastructure/browser-attach.gateway.ts': IN_MEMORY,
+  'relay/infrastructure/coalescing-sender.util.ts': IN_MEMORY,
+  'relay/infrastructure/preview-proxy.gateway.ts': IN_MEMORY,
+  'relay/infrastructure/telegram-link.processor.ts': IN_MEMORY,
+  'relay/infrastructure/whatsapp-link.processor.ts': IN_MEMORY,
+  'sessions/application/activity/session-interaction.resolver.ts': IN_MEMORY,
+  'sessions/application/event-handlers/session-wake-requested.domain-event-handler.ts': HANDS_ON,
+  'throttling/infrastructure/redis-auth-failure-limiter.adapter.ts': IN_MEMORY,
+};
+
+const CLOCK_READ = String.raw`(?:Date\s*\.\s*now\s*\(\s*\)|new\s+Date\s*(?:\(\s*\))?\s*\.\s*(?:getTime|valueOf)\s*\(\s*\))`;
+/** Dividing by a thousand is how epoch seconds are written, so it is no arithmetic. */
+const CLOCK_ARITHMETIC = new RegExp(
+  String.raw`${CLOCK_READ}\s*(?:[-+*%]|/(?!\s*1_?000\b))|[-+*/%]\s*${CLOCK_READ}`,
+);
+const CLOCK_READS_ONE = new RegExp(CLOCK_READ);
+
+/** Blank comments: prose may name `Date.now()`, and ` * Date.now()` is no product. */
+const withoutComments = (source) =>
+  source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+
 const tsFiles = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile());
 const subDirs = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
 const lineCount = (path) => readFileSync(path, 'utf8').split('\n').length;
@@ -787,13 +834,50 @@ function checkModule(name) {
 }
 
 /**
+ * Arithmetic on a raw epoch number mixes units and says nothing of what it
+ * means, so a file that reads the clock that way is named in `CLOCK_READS`,
+ * and even there the reading is not added to. What a listed file does with a
+ * `now` it kept is a reviewer's to judge.
+ */
+function checkClock(dir, reads) {
+  const unread = new Set(Object.keys(reads));
+  for (const file of walk(dir)) {
+    if (!file.endsWith('.ts') || /\/__tests__\/|\.spec\.ts$|\/migrations\//.test(file)) continue;
+    const source = withoutComments(readFileSync(file, 'utf8'));
+    if (!CLOCK_READS_ONE.test(source)) continue;
+    const name = relative(dir, file);
+    if (CLOCK_ARITHMETIC.test(source)) {
+      fail(
+        rel(file),
+        'clock-arithmetic',
+        `${rel(file)}: arithmetic on Date.now(). Use \`Time.now().add(Duration.…)\` or \`.since(…)\`, and performance.now() for time that passes inside the process`,
+      );
+    }
+    if (!unread.delete(name) && !CLOCK_ARITHMETIC.test(source)) {
+      fail(
+        rel(file),
+        'clock-read-unlisted',
+        `${rel(file)}: reads Date.now(). Use \`Time.now()\`, or take \`now\` as an argument; a file that must have the number is named, with its reason, in CLOCK_READS in scripts/check-api-structure.mjs`,
+      );
+    }
+  }
+  for (const name of unread) {
+    fail(
+      `${rel(dir)}/${name}`,
+      'stale-clock-read',
+      `CLOCK_READS: ${name} no longer reads Date.now() — delete its entry in scripts/check-api-structure.mjs`,
+    );
+  }
+}
+
+/**
  * Check one source tree against the contract.
  *
  * Exported so the fixture suite can drive it over a tree it built, which is the
  * only way to assert on a violation the repository does not currently have.
  *
  * @param {string} dir the `src` directory to check
- * @param {{ root?: string, ledger?: Array<{path: string, kind: string}> }} [options]
+ * @param {{ root?: string, ledger?: Array<{path: string, kind: string}>, clockReads?: Record<string, string> }} [options]
  */
 export function checkApiStructure(dir, options = {}) {
   const previous = [srcDir, reportRoot];
@@ -806,6 +890,7 @@ export function checkApiStructure(dir, options = {}) {
     .map((e) => e.name)
     .sort();
   for (const name of modules) checkModule(name);
+  checkClock(dir, options.clockReads ?? CLOCK_READS);
 
   // Subtract the ledger, and hold the ledger to being current: an entry that no
   // longer describes a real violation is debt that has been paid and not

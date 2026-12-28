@@ -79,7 +79,7 @@ describe('invokeProfileApi', () => {
       (error: AppError) => error,
     );
 
-  it('raises a known code as its entry, keeping the upstream code, message and cause', async () => {
+  it('raises a known code as its entry, keeping the upstream code and cause but not its words', async () => {
     const upstream = new APIError('BAD_REQUEST', {
       code: 'INVALID_PASSWORD',
       message: 'Better Auth says so',
@@ -93,7 +93,6 @@ describe('invokeProfileApi', () => {
       type: 'https://oppenheimer.dev/errors#profile_002',
       title: ProfileErrors.INCORRECT_PASSWORD.message,
       status: ProfileErrors.INCORRECT_PASSWORD.httpStatus,
-      detail: 'Better Auth says so',
       instance: '/api/v1/profile',
       code: 'PROFILE_002',
       upstreamCode: 'INVALID_PASSWORD',

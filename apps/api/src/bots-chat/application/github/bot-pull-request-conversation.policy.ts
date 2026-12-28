@@ -1,7 +1,8 @@
+import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
 import { type BotToolCallContext, describeToolFailure } from '../tools/bot-tool.factory';
-import { COMMENT_MAX, UNTRUSTED_NOTE, untrusted } from './bot-github-text.policy';
+import { COMMENT_MAX, latestOf, UNTRUSTED_NOTE, untrusted } from './bot-github-text.policy';
 
 /**
  * What was said on a pull request, as the model reads it: the latest
@@ -47,8 +48,8 @@ export function authorTag(author: string, insider: boolean | null | undefined): 
 }
 
 export function describeConversation(
-  activity: PromiseSettledResult<PullRequestActivityView[]>,
-  comments: PromiseSettledResult<PullRequestCommentView[]>,
+  activity: PromiseSettledResult<GithubListRead<PullRequestActivityView>>,
+  comments: PromiseSettledResult<GithubListRead<PullRequestCommentView>>,
   context: BotToolCallContext,
 ): string[] {
   const entries: string[] = [];
@@ -60,15 +61,8 @@ export function describeConversation(
       }),
     );
   } else {
-    const latest = activity.value.slice(-ACTIVITY_SHOWN);
-    if (activity.value.length > latest.length) {
-      notes.push(
-        promptText('github/tools.conversation-latest-shown', {
-          latestCount: String(latest.length),
-          valueCount: String(activity.value.length),
-        }),
-      );
-    }
+    const { latest, notes: left } = latestOf(activity.value, ACTIVITY_SHOWN, 'conversation');
+    notes.push(...left);
     for (const item of latest) entries.push(describeActivity(item, context));
   }
   if (comments.status === 'rejected') {
@@ -78,15 +72,8 @@ export function describeConversation(
       }),
     );
   } else {
-    const latest = comments.value.slice(-LINE_COMMENTS_SHOWN);
-    if (comments.value.length > latest.length) {
-      notes.push(
-        promptText('github/tools.line-comments-latest-shown', {
-          latestCount: String(latest.length),
-          valueCount: String(comments.value.length),
-        }),
-      );
-    }
+    const { latest, notes: left } = latestOf(comments.value, LINE_COMMENTS_SHOWN, 'lineComments');
+    notes.push(...left);
     for (const comment of latest) {
       entries.push(
         `[${formatToolTime(comment.createdAt, context.timeZone)}] ${authorTag(comment.author, comment.authorIsInsider)} on ${comment.path}${comment.line ? `:${comment.line}` : ''}: ${cut(comment.body, COMMENT_MAX)}`,
@@ -100,7 +87,7 @@ export function describeConversation(
           untrusted: untrusted(entries.join('\n')),
         }),
       ]
-    : activity.status === 'fulfilled' && comments.status === 'fulfilled'
+    : notes.length === 0
       ? [promptText('github/tools.conversation-empty')]
       : [];
   return [...block, ...notes];

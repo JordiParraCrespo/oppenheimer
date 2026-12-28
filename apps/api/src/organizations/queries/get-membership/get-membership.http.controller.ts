@@ -35,7 +35,11 @@ export class GetMembershipHttpController {
   @RequireScopes('members:read')
   @OrganizationScoped('orgId')
   @CheckPolicies({ action: 'read', subject: 'Member' })
-  @ApiOperation({ summary: "Get the caller's own membership in an organization" })
+  @ApiOperation({
+    summary: "Get the caller's own membership in an organization",
+    description:
+      'The caller’s role in the organization the path names, which need not be the active one.',
+  })
   @ApiResponse({ status: 200, type: MemberResponseDto })
   async getMembership(
     // Already checked: `@OrganizationScoped` refuses a malformed id (AUTHZ_003).

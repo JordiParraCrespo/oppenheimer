@@ -1,9 +1,8 @@
 import { BarList, Panel } from '@oppenheimer/design-system-web';
 import type { BotAnalytics, BotAnalyticsRow } from '@oppenheimer/frontend-consumer';
-import { formatPoints, formatTokens, formatUsd } from '@oppenheimer/frontend-web';
+import { formatPoints, formatTokens, formatUsd, shareOf } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { shareOf } from '../../lib/analytics-view';
 import { formatMs, formatShare } from './lib/bots-view';
 
 /**

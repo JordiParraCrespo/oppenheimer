@@ -6,4 +6,5 @@ export { formatPoints } from './lib/format-points';
 export { formatUsd } from './lib/format-usd';
 export { type ListPage, listPageOf } from './lib/list-page';
 export { type ModelSeries, modelSeriesOf } from './lib/model-series';
+export { shareOf } from './lib/share-of';
 export { type ChangeTone, niceTicks, peakOf, weeklyPoints } from './lib/stats-chart';

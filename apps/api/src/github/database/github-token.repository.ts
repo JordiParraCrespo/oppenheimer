@@ -122,6 +122,7 @@ function toRecord(row: GithubTokenOrmEntity): GithubTokenRecord {
     scopes: row.scopes,
     expiresAt: row.expiresAt,
     repositories: row.repositories,
+    stoppedShort: row.stoppedShort,
     checkedAt: row.checkedAt,
     refusedAt: row.refusedAt,
     createdAt: row.createdAt,

@@ -1,9 +1,8 @@
 import { BarList } from '@oppenheimer/design-system-web';
 import type { WorkMilestone, WorkMilestonePage } from '@oppenheimer/frontend-consumer';
-import { formatCalendarDay, ListPager, listPageOf } from '@oppenheimer/frontend-web';
+import { formatCalendarDay, ListPager, listPageOf, shareOf } from '@oppenheimer/frontend-web';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { shareOf } from '../lib/work-analytics';
 
 /**
  * One page of the open milestones, late ones first, each done against total

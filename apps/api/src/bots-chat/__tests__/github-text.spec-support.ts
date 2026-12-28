@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import type { GithubListRead } from '../../github/infrastructure/github-app.port';
 import type { BotToolCallContext } from '../application/tools/bot-tool.factory';
 import { BotTurnBudget } from '../domain/turns/bot-turn-budget.policy';
 
@@ -25,5 +26,9 @@ export function context(): BotToolCallContext {
   };
 }
 
-export const read = <T>(value: T): PromiseSettledResult<T> => ({ status: 'fulfilled', value });
+/** A whole listing GitHub gave. */
+export const read = <T>(items: T[]): PromiseSettledResult<GithubListRead<T>> => ({
+  status: 'fulfilled',
+  value: { items, stoppedShort: false },
+});
 export const refused = (reason: unknown): PromiseRejectedResult => ({ status: 'rejected', reason });

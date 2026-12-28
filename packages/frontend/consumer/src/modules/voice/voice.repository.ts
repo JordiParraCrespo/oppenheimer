@@ -1,7 +1,7 @@
 import { heyApiSdk } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core/kernel';
 import {
-  type VoiceSettings,
+  type VoiceSettingsChange,
   type VoiceSettingsDto,
   type VoiceStatusDto,
   vocabularyTerms,
@@ -81,10 +81,10 @@ export class VoiceRepository {
     });
   }
 
-  /** Replaces the workspace's voice choices whole. */
-  updateSettings(settings: VoiceSettings): Promise<void> {
+  /** Saves the voice choices sent, each whole; the others stay as stored. */
+  updateSettings(change: VoiceSettingsChange): Promise<void> {
     return callApi(VoiceErrors.SAVE_SETTINGS_FAILED, async (api) => {
-      await api.result(heyApiSdk.updateVoiceSettings({ body: settings }));
+      await api.result(heyApiSdk.updateVoiceSettings({ body: change }));
     });
   }
 }

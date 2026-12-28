@@ -129,7 +129,8 @@
     "Swagger decorators required": {
       "check": [
         "scripts/check-api-client.mjs",
-        "scripts/check-api-structure.mjs#controller-not-named-after-slice"
+        "scripts/check-api-structure.mjs#controller-not-named-after-slice",
+        "apps/api/src/__tests__/route-documentation.spec.ts"
       ],
       "review": ["excuse-is-true", "nothing-still-says-the-old-thing"],
       "in part": "a route whose verb is inside a decorator of ours, and a null that only the Zod schema of a response knows of"
@@ -967,7 +968,11 @@
       "in part": "a new line in a table of a vendor’s codes (`BY_UPSTREAM_CODE`), for one that a client would not tell from another"
     },
     "Documenting failures": {
-      "check": ["scripts/practices/undocumented-failure.mjs", "scripts/practices/lost-cause.mjs"],
+      "check": [
+        "scripts/practices/undocumented-failure.mjs",
+        "scripts/practices/lost-cause.mjs",
+        "apps/api/src/__tests__/route-documentation.spec.ts"
+      ],
       "review": ["vendor-fault-becomes-ours"],
       "in part": "a failure that a util comes to throw, where the handler does not call it itself"
     },
@@ -1787,7 +1792,8 @@
         "scripts/practices/zod-own-format.mjs",
         "apps/api/src/__tests__/openapi-document.spec.ts",
         "scripts/check-api-structure.mjs#mapper-over-cap",
-        "scripts/check-api-structure.mjs#mapper-imports-domain-event"
+        "scripts/check-api-structure.mjs#mapper-imports-domain-event",
+        "apps/api/src/__tests__/route-documentation.spec.ts"
       ],
       "review": [
         "description-is-true",
@@ -1804,7 +1810,8 @@
         "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
         "scripts/practices/codeless-failure.mjs",
         "scripts/practices/plain-error.mjs",
-        "apps/api/.dependency-cruiser.cjs#no-cross-module-internals"
+        "apps/api/.dependency-cruiser.cjs#no-cross-module-internals",
+        "apps/api/src/__tests__/route-documentation.spec.ts"
       ],
       "review": ["every-refusal-is-on-the-route", "matched-by-id", "excuse-is-true"],
       "in part": "a not-found thrown by hand instead of through `requireFound`, and a refusal told by a status that was put into a variable first, or read off `error.response`"
@@ -1814,7 +1821,11 @@
       "in part": "a row that a repository, a mapper or a factory leaves out in silence, a line worth searching for that has no typed builder, a logged message that is reworded, a `userId` or a correlation id put on the line again by hand, and a metric registered past `createMetricsProvider`"
     },
     "10. Time and money": {
-      "check": ["scripts/practices/clock-in-domain.mjs"],
+      "check": [
+        "scripts/practices/clock-in-domain.mjs",
+        "scripts/check-api-structure.mjs#clock-read-unlisted",
+        "scripts/check-api-structure.mjs#clock-arithmetic"
+      ],
       "review": ["one-instant-and-the-readers-day", "amount-is-rounded-once", "port-holds-one-job"],
       "in part": "token counts priced row by row instead of once as a tally"
     },

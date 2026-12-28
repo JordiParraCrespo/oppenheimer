@@ -3,6 +3,7 @@ import {
   POLISH_OFF,
   type PolishChoice,
   type VoiceSettings,
+  type VoiceSettingsChange,
   type VoiceSettingsDto,
 } from '@oppenheimer/shared/schemas/voice';
 import {
@@ -133,7 +134,7 @@ export function settingsOf(dto: VoiceSettings): VoiceSettings {
  * saves. A model is one of its provider's and a voice one its model speaks, so
  * they go together.
  */
-export function rowChoicesOf(row: VoiceRowId, settings: VoiceSettings): Partial<VoiceSettings> {
+export function rowChoicesOf(row: VoiceRowId, settings: VoiceSettings): VoiceSettingsChange {
   if (row === 'transcription') {
     const { transcriptionProvider, transcriptionModel } = settings;
     return { transcriptionProvider, transcriptionModel };

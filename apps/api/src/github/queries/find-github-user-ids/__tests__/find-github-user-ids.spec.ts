@@ -40,6 +40,7 @@ function tokenOf(githubUserId: number): GithubTokenRecord {
     scopes: 'repo',
     expiresAt: null,
     repositories: [],
+    stoppedShort: false,
     checkedAt: CHECKED_AT,
     refusedAt: null,
     createdAt: CHECKED_AT,

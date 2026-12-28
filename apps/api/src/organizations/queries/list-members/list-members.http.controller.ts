@@ -26,7 +26,11 @@ export class ListMembersHttpController {
   @RequireScopes('members:read')
   @OrganizationScoped('orgId')
   @CheckPolicies({ action: 'read', subject: 'Member' })
-  @ApiOperation({ summary: 'List members of an organization' })
+  @ApiOperation({
+    summary: 'List members of an organization',
+    description:
+      'Each member with their role in the organization and the account behind it. An organization holds 100 members at most.',
+  })
   @ApiQuery({
     name: 'search',
     required: false,

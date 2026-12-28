@@ -8,9 +8,8 @@ import {
   RingChart,
 } from '@oppenheimer/design-system-web';
 import type { Analytics } from '@oppenheimer/frontend-consumer';
-import { formatClockHour, formatTokens, formatUsd } from '@oppenheimer/frontend-web';
+import { formatClockHour, formatTokens, formatUsd, shareOf } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { shareOf } from '../../lib/analytics-view';
 import { busiestHour, modelMarkOf } from './lib/analytics-year';
 
 /** The ring's colours: the three busiest models, then the rest as one muted arc. */
