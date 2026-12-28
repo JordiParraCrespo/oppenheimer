@@ -1,18 +1,20 @@
 /**
- * What Claude Code says it is doing while a turn runs, read off its spinner
- * line: the word it picked for the moment ("Mustering", "Moonwalking", a
+ * What the agent says it is doing while a turn runs, read off its spinner
+ * line: Claude Code's word for the moment ("Mustering", "Moonwalking", a
  * task's own "Running the tests") and what it counts beside it ("4m 31s ·
- * ↓ 15.9k tokens · thinking with medium effort"). The transcript never
+ * ↓ 15.9k tokens · thinking with medium effort"), Codex's title of its last
+ * thought, Antigravity's "Running command". The transcript never
  * records it; only the screen has it, so the terminal reads it there and
  * hands it to the chat.
  */
 export interface ChatActivity {
-  verb: string;
+  /** None where the agent shows no words of its own and only what a command prints is read (OpenCode). */
+  verb: string | null;
   /** The counts after the word, without the "esc to interrupt" hint; none when it shows none. */
   detail: string | null;
   /**
-   * What the command in flight last printed, as Claude Code shows it under
-   * the call while it runs (`readCommandTail`); absent while no command
+   * What the command in flight last printed, as the agent shows it under
+   * the call while it runs (`readCommandTail`, `readOpenCode`); absent while no command
    * runs, or when the screen shows none of its output.
    */
   tail?: ChatCommandTail;
@@ -23,7 +25,7 @@ export interface ChatActivity {
  * transcript has none of its output until the result lands.
  */
 export interface ChatCommandTail {
-  /** The command as the call's header shows it, cut where Claude Code cut it; none when it could not be read. */
+  /** The command as the call's header shows it, cut where the agent cut it; none when it could not be read. */
   command: string | null;
   /** Its last lines, oldest first, as wide as the screen drew them; empty before it printed anything. */
   lines: string[];
@@ -40,6 +42,87 @@ export interface ChatCommandTail {
 const SPINNER = /^\s*[·✢✳✶✻✽*]\s+(\S.{0,119}?)(?:…|\.\.\.)\s+\(([^)]*)(\))?\s*$/u;
 const COUNTS = /^\s*(?:\d+[hms]\b|.*\besc to interrupt\b)/i;
 const HINT = /\s*·?\s*esc to interrupt\s*·?\s*/i;
+
+/**
+ * Codex's line (0.180.0): a bullet that blinks, "Working" or the title of its
+ * last thought, then how long the turn runs beside the interrupt hint. What
+ * follows counts the terminals it runs, the call's own among them, and a
+ * narrow screen cuts it, so it is left to the terminal. "Working" alone is
+ * what the turn's own header says, with its clock, so it is not said twice.
+ */
+const CODEX = /^[•◦]\s+(\S.{0,119}?)\s+\((\d+[hms][^()•]*?)\s+•\s+esc to interrupt\)/u;
+/** The line Codex ends a turn on: a spinner line above it is a quote of one. */
+const CODEX_DONE = /^\s*[▸▾]?\s*Worked for \d/u;
+/** Antigravity's line (1.6.4): a braille spinner, what it does, and after a second how long. */
+const ANTIGRAVITY = /^[\u2801-\u28ff]\s+(\S.{0,119}?)\.\.\.(?:\s+(\d+[hms][\dhms ]*))?\s*$/u;
+/** Antigravity's footer at rest. */
+const ANTIGRAVITY_DONE = /^\? for shortcuts/;
+
+/** The lowest row that is the agent's spinner line, unless a row under it says the turn is over. */
+function spinnerLine(rows: readonly string[], line: RegExp, done: RegExp): ChatActivity | null {
+  for (let index = rows.length - 1; index >= 0; index--) {
+    const row = rows[index] ?? '';
+    if (done.test(row)) return null;
+    const match = line.exec(row);
+    if (match) return { verb: (match[1] ?? '').trim(), detail: match[2]?.trim() ?? null };
+  }
+  return null;
+}
+
+function codexActivity(activity: ChatActivity | null): ChatActivity | null {
+  return activity?.verb === 'Working' ? null : activity;
+}
+
+/**
+ * The block OpenCode (1.19.6) draws a shell call in, hung from a bar: while
+ * it runs a braille spinner stands where the `$` goes, its command wraps onto
+ * the rows under it, and what it printed follows a blank one. Past ten lines the
+ * block keeps the first ones and ends on `…` and how to open it.
+ */
+const BLOCK_ROW = /^\s*┃(?: {2}(.*))?$/u;
+const BLOCK_HEADER = /^[\u2801-\u28ff]\s+(\S.*)$/u;
+const BLOCK_MORE = /^Click to (?:expand|collapse)\s*$/;
+
+/**
+ * What the shell call in flight printed on OpenCode's screen; it draws a bar
+ * that moves where the others draw words, so there is no verb.
+ */
+function readOpenCode(rows: readonly string[]): ChatActivity | null {
+  const block = rows.map((row) => BLOCK_ROW.exec(row.trimEnd()));
+  for (let index = rows.length - 1; index >= 0; index--) {
+    const header = BLOCK_HEADER.exec(block[index]?.[1] ?? '');
+    if (!header) continue;
+    let command = header[1] ?? '';
+    let at = index + 1;
+    for (; block[at]?.[1]?.trim(); at++) command += ` ${block[at]?.[1]?.trim()}`;
+    const lines: string[] = [];
+    for (; block[at]; at++) {
+      const text = block[at]?.[1] ?? '';
+      if (BLOCK_MORE.test(text)) break;
+      if (text.trim() !== '') lines.push(text);
+    }
+    return { verb: null, detail: null, tail: { command: command.trim(), lines: clip(lines) } };
+  }
+  return null;
+}
+
+/**
+ * What the agent is doing, off its screen's rows top to bottom; none when it
+ * is not working. An agent with no reading of its own is read as Claude Code,
+ * whose line nothing else on a screen looks like.
+ */
+export function readAgentActivity(rows: readonly string[], agent: string): ChatActivity | null {
+  switch (agent) {
+    case 'codex':
+      return codexActivity(spinnerLine(rows, CODEX, CODEX_DONE));
+    case 'antigravity':
+      return spinnerLine(rows, ANTIGRAVITY, ANTIGRAVITY_DONE);
+    case 'opencode':
+      return readOpenCode(rows);
+    default:
+      return readClaude(rows);
+  }
+}
 
 /**
  * Claude Code leaves its last spinner frame on screen when it stops to ask
@@ -59,7 +142,7 @@ const ASKING = [
 const WRAPPED_ROWS = 2;
 
 /**
- * The spinner line on a screen, given as its rows top to bottom; none when
+ * Claude Code's spinner line on a screen, given as its rows top to bottom; none when
  * the agent is not working, or when it stopped under the spinner to ask
  * something. The whole screen is read, since a todo list or a
  * long draft can stand between the spinner and the foot. The lowest match
@@ -68,7 +151,7 @@ const WRAPPED_ROWS = 2;
  * the way a narrow screen wrapped it. A shell call running above the
  * spinner brings what it last printed (`tail`).
  */
-export function readAgentActivity(rows: readonly string[]): ChatActivity | null {
+function readClaude(rows: readonly string[]): ChatActivity | null {
   for (let index = rows.length - 1; index >= 0; index--) {
     let line = rows[index] ?? '';
     let match = SPINNER.exec(line);

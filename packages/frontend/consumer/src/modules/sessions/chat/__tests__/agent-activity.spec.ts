@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { readAgentActivity, readCommandTail } from '../agent-activity';
+import { readAgentActivity as readActivity, readCommandTail } from '../agent-activity';
+import { tailLinesOf } from '../chat-text';
 import * as captured from './claude-screens';
+import * as working from './working-screens';
+
+const readAgentActivity = (rows: readonly string[]) => readActivity(rows, 'claude-code');
 
 /** A Claude Code screen's foot while it works: output, the spinner, the prompt box under it. */
 function screen(spinner: string): string[] {
@@ -142,5 +146,73 @@ describe('the running command’s tail', () => {
     expect(tail?.lines).toHaveLength(1);
     expect(Array.from(tail?.lines[0] ?? '')).toHaveLength(600);
     expect(tail?.lines[0]?.startsWith('…')).toBe(true);
+  });
+});
+
+describe('the other agents’ working lines', () => {
+  it('says the title of Codex’s last thought with its clock, at any width', () => {
+    const titled = (rows: readonly string[]) =>
+      rows.map((row) => row.replace('Working (', 'Checking the folder ('));
+    expect(readActivity(titled(working.codexWide), 'codex')).toEqual({
+      verb: 'Checking the folder',
+      detail: '6s',
+    });
+    expect(readActivity(titled(working.codexNarrow), 'codex')).toEqual({
+      verb: 'Checking the folder',
+      detail: '3s',
+    });
+    expect(readActivity(['◦ Fixing it (1m 02s • esc to interrupt)'], 'codex')?.detail).toBe(
+      '1m 02s',
+    );
+  });
+
+  it('leaves out Codex’s bare "Working", which the turn’s header already says', () => {
+    expect(readActivity(working.codexWide, 'codex')).toBeNull();
+  });
+
+  it('says nothing for a Codex turn that ended, though its answer quotes a working line', () => {
+    expect(
+      readActivity(
+        ['• Checking it (8s • esc to interrupt)', '', '  Worked for 20s • 11:06 PM', '› '],
+        'codex',
+      ),
+    ).toBeNull();
+  });
+
+  it('reads what Antigravity is doing, and nothing once its footer says it rests', () => {
+    expect(readActivity(working.antigravity, 'antigravity')).toEqual({
+      verb: 'Running command',
+      detail: '3s',
+    });
+    expect(readActivity(['⣽ Generating...', '>', 'esc to cancel'], 'antigravity')).toEqual({
+      verb: 'Generating',
+      detail: null,
+    });
+    expect(
+      readActivity(['⣽ Generating...', '>', '? for shortcuts      Gemini 4'], 'antigravity'),
+    ).toBeNull();
+  });
+
+  it('reads what OpenCode’s running command printed for that command alone, wrapped or not', () => {
+    const command = 'for i in $(seq 1 20); do echo line $i; sleep 1; done';
+    const narrow = readActivity(working.opencodeNarrow, 'opencode');
+    expect(narrow?.verb).toBeNull();
+    expect(tailLinesOf(narrow?.tail, command)).toEqual(['line 2', 'line 3', 'line 4']);
+    expect(tailLinesOf(narrow?.tail, 'ls')).toBeNull();
+  });
+
+  it('ends on the mark of more where OpenCode cut the output, so old lines do not pass for the last', () => {
+    expect(readActivity(working.opencodeCut, 'opencode')?.tail?.lines).toEqual([
+      'line 9',
+      'line 10',
+      '…',
+    ]);
+  });
+
+  it('reads nothing off an OpenCode command that is done, or off another agent’s spinner', () => {
+    expect(
+      readActivity(['  ┃  $ mkdir -p two-dir', '  ┃', '  ┃  (no output)'], 'opencode'),
+    ).toBeNull();
+    expect(readActivity(['⠋ Building...'], 'claude-code')).toBeNull();
   });
 });

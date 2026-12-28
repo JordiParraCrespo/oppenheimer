@@ -78,9 +78,10 @@ export interface SessionTerminalOptions {
   keepSnapshot?: (snapshot: string) => void;
   /**
    * What the agent's spinner line says as the screen changes, for the chat
-   * drawn over the grid (`bindAgentActivity`); none once it is gone.
+   * drawn over the grid (`bindAgentActivity`); none once it is gone. Read the
+   * way `agent` draws it.
    */
-  onActivity?: (activity: ChatActivity | null) => void;
+  activity?: { agent: string; onActivity: (activity: ChatActivity | null) => void };
   /**
    * The next message the agent suggests in its input box, for the chat's
    * composer to offer (`bindPromptSuggestion`); none once it is gone.
@@ -355,8 +356,8 @@ export function mountSessionTerminal(
     term.scrollToBottom();
   });
   const input = term.onData(send);
-  const unbindActivity = options.onActivity
-    ? bindAgentActivity(term, options.onActivity)
+  const unbindActivity = options.activity
+    ? bindAgentActivity(term, options.activity.agent, options.activity.onActivity)
     : undefined;
   const unbindSuggestion = options.onSuggestion
     ? bindPromptSuggestion(term, options.onSuggestion)

@@ -57,6 +57,10 @@ type reading struct {
 	prompt int
 	open   string
 	openAt string
+	// stopped is whether the turn stands on a call the person stopped. It ends
+	// there if agy goes idle or takes another prompt, but agy may also answer
+	// it and go on, so the end waits for which.
+	stopped bool
 	// dbAt is when the summary was last asked about the turn.
 	dbAt time.Time
 }
@@ -86,12 +90,16 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 		c.pending = nil
 		c.seenPlanner = true
 		c.prompt = step.StepIndex
+		var out [][]byte
+		if c.stopped {
+			out = interrupted(c.open, c.openAt)
+		}
 		c.leaveOpen(id, step)
-		return c.userInput(id, step, max)
+		return append(out, c.userInput(id, step, max)...)
 	case step.Source == "MODEL" && step.Type == "PLANNER_RESPONSE":
 		c.pending = nil
 		c.seenPlanner = true
-		c.open = ""
+		c.open, c.stopped = "", false
 		out := c.plannerResponse(id, step, max)
 		switch {
 		case step.stopped():
@@ -106,13 +114,10 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 	case step.Source == "MODEL":
 		c.leaveOpen(id, step)
 		out := c.toolResult(id, step, max)
-		if step.stopped() && len(c.pending) == 0 {
-			c.open = ""
-			out = append(out, interrupted(id, step.CreatedAt)...)
-		}
+		c.stopped = step.stopped() && len(c.pending) == 0
 		return out
 	case step.Source == "SYSTEM" && step.Type == "ERROR_MESSAGE":
-		c.open = ""
+		c.open, c.stopped = "", false
 		return c.systemStep(id, step, max)
 	case step.Source == "SYSTEM":
 		return c.systemStep(id, step, max)
@@ -128,7 +133,7 @@ func (s record) stopped() bool {
 
 // leaveOpen notes that the turn stands on step, with agy still to answer it.
 func (c *reading) leaveOpen(id string, step record) {
-	c.open, c.openAt, c.dbAt = id, step.CreatedAt, time.Time{}
+	c.open, c.openAt, c.dbAt, c.stopped = id, step.CreatedAt, time.Time{}, false
 }
 
 // Quiet ends a turn whose end agy never wrote: stopped before its first step,
@@ -144,15 +149,15 @@ func (c *reading) Quiet(since time.Duration, _ int) [][]byte {
 	}
 	c.dbAt = time.Now()
 	status, input, ok := summaryRun(c.home, c.conversation)
-	if !ok || status != idleStatus {
+	if ok && status != idleStatus || !ok && !c.stopped {
 		return nil
 	}
 	// agy 1.6 writes no index for a conversation's first prompt: it stays -1.
-	if input < c.prompt && c.prompt != 0 {
+	if ok && input < c.prompt && c.prompt != 0 {
 		return nil
 	}
 	id := c.open
-	c.open = ""
+	c.open, c.stopped = "", false
 	return interrupted(id, c.openAt)
 }
 

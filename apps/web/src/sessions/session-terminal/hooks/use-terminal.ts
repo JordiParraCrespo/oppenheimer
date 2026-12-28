@@ -76,10 +76,14 @@ export function useTerminal(
     snapshotKey?: string;
     /** The chat view this stream feeds and types for (0.7). */
     chat?: SessionChat;
+    /** The agent whose screen the chat reads its working line off (`readAgentActivity`). */
+    chatAgent?: string;
     /** How the agent's prompt is emptied before the chat types into it (`clearOf`). */
     chatClear?: CodingAgentClear;
     /** Whether the chat types every message to the agent as a paste (`bracketedOf`). */
     chatBracketed?: boolean;
+    /** When the chat's Stop presses its key a second time (`stopAgainMsOf`). */
+    chatStopAgainMs?: number;
     /** How the agent's permission dialog reads, for the chat to answer it (`permissionPromptOf`). */
     chatPermission?: PermissionPromptSpec;
     /** The session and window whose asked-for input (`requestTerminal`) this terminal runs once live. */
@@ -123,7 +127,9 @@ export function useTerminal(
   const chat = options.chat;
   const chatClear = options.chatClear;
   const chatBracketed = options.chatBracketed ?? false;
+  const chatStopAgainMs = options.chatStopAgainMs;
   const chatPermission = options.chatPermission;
+  const chatAgent = options.chatAgent;
   const requestSession = options.requests?.sessionId;
   const requestWindow = options.requests?.window;
 
@@ -153,7 +159,9 @@ export function useTerminal(
     chat,
     chatClear,
     chatBracketed,
+    chatStopAgainMs,
     chatPermission,
+    chatAgent,
   );
   useSubscription(builtFrom, () => {
     const container = containerRef.current;
@@ -186,7 +194,10 @@ export function useTerminal(
       },
       onHistory: setHistory,
       // The chat over the grid says what the agent's spinner says.
-      onActivity: chat ? (activity) => chat.setActivity(activity) : undefined,
+      activity:
+        chat && chatAgent
+          ? { agent: chatAgent, onActivity: (activity) => chat.setActivity(activity) }
+          : undefined,
       // and what it suggests sending next, which the composer offers.
       onSuggestion: chat ? (suggestion) => chat.setSuggestion(suggestion) : undefined,
       // and the feedback it drafted, whose keys the chat offers.
@@ -215,7 +226,7 @@ export function useTerminal(
     const releaseChat = chat?.connect(
       (data) => stream.send(data),
       stream.askOlderChat ? (before) => stream.askOlderChat?.(before) : undefined,
-      { clear: chatClear, bracketed: chatBracketed },
+      { clear: chatClear, bracketed: chatBracketed, stopAgainMs: chatStopAgainMs },
     );
     const offEnd = stream.onEnd((reason) => {
       setEnded(reason);

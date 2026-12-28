@@ -362,6 +362,63 @@ func TestOpenCodeEditsAndStopsReadAsTheChatKnowsThem(t *testing.T) {
 	}
 }
 
+// OpenCode gives GPT models `apply_patch` in place of `edit`: one call that may
+// change several files, each drawn as its own edit and settled by the one
+// result; and a skill is named by what it loads. Regression: a row that said
+// `apply_patch`, with no file and no counts.
+func TestAnOpenCodePatchReadsAsAnEditPerFile(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_a", 1_700_000_000_000)
+	oc.say("ses_a", userMessage("msg_1", "fix it"))
+	call := func(id, tool string, input map[string]any) map[string]any {
+		return map[string]any{
+			"id": "prt-" + id, "type": "tool", "callID": id, "tool": tool,
+			"state": map[string]any{
+				"status": "completed", "output": "Done.", "input": input,
+				"time": map[string]any{"start": 1_700_000_002_000, "end": 1_700_000_003_000},
+			},
+		}
+	}
+	oc.say("ses_a", assistantMessage("msg_2", true,
+		call("call-s", "skill", map[string]any{"name": "deslop"}),
+		call("call-p", "apply_patch", map[string]any{"patchText": "*** Begin Patch\n*** Update File: a.ts\n@@\n-foo\n+bar\n*** Add File: b.ts\n+baz\n*** End Patch"}),
+		call("call-x", "apply_patch", map[string]any{"patchText": "not a patch"}),
+	))
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+
+	chattest.Eventually(t, "the calls and their results", func() bool { return len(sink.Entries()) >= 9 })
+	var got []string
+	for _, entry := range sink.Entries()[1:] {
+		message, _ := entry["message"].(map[string]any)
+		blocks, _ := message["content"].([]any)
+		for _, raw := range blocks {
+			block, _ := raw.(map[string]any)
+			input, _ := block["input"].(map[string]any)
+			line := fmt.Sprint(block["type"], " ", block["id"], block["tool_use_id"], " ", block["name"])
+			for _, key := range []string{"skill", "file_path", "old_string", "new_string", "content"} {
+				if value, ok := input[key]; ok {
+					line += fmt.Sprintf(" %s=%v", key, value)
+				}
+			}
+			got = append(got, strings.ReplaceAll(line, "<nil>", ""))
+		}
+	}
+	want := []string{
+		"tool_use call-s Skill skill=deslop",
+		"tool_result call-s ",
+		"tool_use call-p Edit file_path=a.ts old_string=foo new_string=bar",
+		"tool_use call-p#2 Write file_path=b.ts content=baz",
+		"tool_result call-p ",
+		"tool_result call-p#2 ",
+		"tool_use call-x apply_patch",
+		"tool_result call-x ",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // A permission refused ends the turn, though OpenCode leaves the reply as one
 // that goes on (1.19.6): only its status says it is idle. Regression: the chat
 // drew the turn as still working, and queued every message sent after it. A

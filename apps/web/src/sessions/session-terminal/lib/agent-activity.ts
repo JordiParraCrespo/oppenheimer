@@ -3,13 +3,15 @@ import type { Terminal } from '@xterm/xterm';
 import { watchScreen } from './screen-watch';
 
 /**
- * Reads the agent's spinner line off the grid as output lands, and hands
- * what it says to `onActivity` (`readAgentActivity`): none once it is gone.
+ * Reads the agent's spinner line off the grid as output lands, the way
+ * `agent` draws it, and hands what it says to `onActivity`
+ * (`readAgentActivity`): none once it is gone.
  * Only the screen's rows are read, never the scrollback, so a spinner the
  * agent left behind in its history is not taken for one running now.
  */
 export function bindAgentActivity(
   term: Terminal,
+  agent: string,
   onActivity: (activity: ChatActivity | null) => void,
 ): () => void {
   const stop = watchScreen(term, () => {
@@ -23,7 +25,7 @@ export function bindAgentActivity(
       if (line?.isWrapped && rows.length > 0) rows[rows.length - 1] += text;
       else rows.push(text);
     }
-    onActivity(readAgentActivity(rows));
+    onActivity(readAgentActivity(rows, agent));
   });
   return () => {
     stop();

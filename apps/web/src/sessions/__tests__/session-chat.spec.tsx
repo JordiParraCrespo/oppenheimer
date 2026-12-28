@@ -192,6 +192,52 @@ describe('SessionChat', () => {
     );
     expect(screen.queryByText('step 21 of 40')).toBeNull();
   });
+
+  // Breaks if calls made together are counted as done while they still run,
+  // such as a file "Wrote" while the agent asks whether it may write it.
+  it('draws every call in flight as running, and none as done before its result lands', () => {
+    const chat = new Chat();
+    render(<SessionChat chat={chat} agent="opencode" readOnly />);
+    const write = (id: string, file: string) => ({
+      type: 'tool_use',
+      id,
+      name: 'Write',
+      input: { file_path: file, content: 'x' },
+    });
+    act(() =>
+      chat.apply({
+        reset: true,
+        entries: [
+          entry({ type: 'user', uuid: 'u', message: { role: 'user', content: 'Write both' } }),
+          entry({
+            type: 'assistant',
+            uuid: 'a',
+            message: { content: [write('t1', 'one.md'), write('t2', 'two.md')] },
+          }),
+        ],
+      }),
+    );
+    const live = () => screen.queryAllByText('sessions.chat.verbLive.write').length;
+    expect(live()).toBe(2);
+    expect(screen.queryByText('sessions.chat.verb.write')).toBeNull();
+
+    act(() =>
+      chat.apply({
+        entries: [
+          entry({
+            type: 'user',
+            uuid: 'r',
+            message: {
+              role: 'user',
+              content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }],
+            },
+          }),
+        ],
+      }),
+    );
+    expect(live()).toBe(1);
+    expect(screen.getByText('sessions.chat.verb.write')).toBeTruthy();
+  });
 });
 
 describe('a settled turn', () => {

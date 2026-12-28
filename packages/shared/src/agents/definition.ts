@@ -352,6 +352,13 @@ export interface CodingAgentInput {
   readonly submit: string;
   /** The keys that interrupt a turn. */
   readonly stop: string;
+  /**
+   * The CLI asks for `stop` twice before it interrupts, and this is how long
+   * after the first the second goes, in milliseconds: two in one write read as
+   * another key. OpenCode answers the first with "esc again to interrupt".
+   * Absent: once is enough. The chat reads it through `stopAgainMsOf`.
+   */
+  readonly stopAgainMs?: number;
   /** How long to wait between the paste and `submit`, in milliseconds. */
   readonly pasteGapMs: number;
   /**

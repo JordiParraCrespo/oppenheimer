@@ -1,0 +1,107 @@
+/**
+ * The foot of the screens Codex 0.180.0, Antigravity 1.6.4 and OpenCode
+ * 1.19.6 drew in tmux (`tmux capture-pane -p`) while each ran a command that
+ * prints a line a second, for a turn scripted by a stand-in model.
+ */
+
+export const codexWide: readonly string[] = [
+  '› slow',
+  '• Running it.',
+  '    ▸ Running for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo line $i; sleep 1; done',
+  '◦ Working (6s • esc to interrupt) · 1 background terminal running · /ps to view · /stop to close',
+  '──────────────────────────────────────────────────────────────────────────────────────────────────────────────',
+  '› Ask Codex to do anything',
+  '──────────────────────────────────────────────────────────────────────────────────────────────────────────────',
+  '  m medium · /tmp/lab/codex-work · run it',
+  '  ← for agents · ? for shortcuts                                        Plan mode · ⚠ 2 warnings · f2 to view',
+];
+
+export const antigravity: readonly string[] = [
+  '  Hello from the stand-in. You said: long',
+  '',
+  '───────────────────────────────────────────',
+  '> slow',
+  '',
+  '  Running it.',
+  '',
+  '○ Running (for i in...) (ctrl+o to expand)',
+  '⣷ Running command... 3s',
+  '└ Tip: Use /tasks to see background tasks and',
+  '──────────────────────────────────────────────',
+  '>',
+  '──────────────────────────────────────────────',
+  'esc to cancel             Gemini 4 Neon · high',
+];
+
+export const opencodeNarrow: readonly string[] = [
+  '',
+  '  ┃',
+  '  ┃  slow',
+  '  ┃',
+  '',
+  '     Running it.',
+  '',
+  '  ┃',
+  '  ┃  ⠏ for i in $(seq 1 20); do echo line',
+  '  ┃    $i; sleep 1; done',
+  '  ┃',
+  '  ┃  line 1',
+  '  ┃  line 2',
+  '  ┃  line 3',
+  '  ┃  line 4',
+  '  ┃',
+  '',
+  '     ▣  Build · m',
+  '',
+  '  ┃',
+  '  ┃',
+  '  ┃',
+  '  ┃  Build · m fake',
+  '  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
+  '   ⬝⬝⬝⬝⬝⬝⬝⬝  esc      12.1K (6% ctrl+p',
+  '             interrupt          commands',
+];
+
+export const codexNarrow: readonly string[] = [
+  '› slow',
+  '',
+  '• Running it.',
+  '',
+  '    ▸ Running for i in 1 2 3 4 5 6 7 8',
+  '',
+  '• Working (3s • esc to interrupt) · 1…',
+  '──────────────────────────────────────',
+  '› Ask Codex to do anything',
+  '──────────────────────────────────────',
+  '  m medium · /tmp/lab/codex-work · run',
+  '  it',
+  '  ← for agents   Plan mode · ⚠ 2 · f2',
+];
+
+export const opencodeCut: readonly string[] = [
+  '     Running it.',
+  '  ┃',
+  '  ┃  ⠋ for i in $(seq 1 20); do echo line $i; sleep 1; done',
+  '  ┃',
+  '  ┃  line 1',
+  '  ┃  line 2',
+  '  ┃  line 3',
+  '  ┃  line 4',
+  '  ┃  line 5',
+  '  ┃  line 6',
+  '  ┃  line 7',
+  '  ┃  line 8',
+  '  ┃  line 9',
+  '  ┃  line 10',
+  '  ┃  …',
+  '  ┃',
+  '  ┃  Click to expand',
+  '  ┃',
+  '     ▣  Build · m',
+  '  ┃',
+  '  ┃',
+  '  ┃',
+  '  ┃  Build · m fake',
+  '  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
+  '   ⬝⬝⬝⬝⬝⬝⬝⬝  esc interrupt                 12.1K (6%)  ctrl+p commands',
+];

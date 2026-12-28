@@ -1,4 +1,4 @@
-import { bracketedOf } from '@oppenheimer/shared/agents';
+import { bracketedOf, stopAgainMsOf } from '@oppenheimer/shared/agents';
 import { questionPickerOf } from '@oppenheimer/shared/sessions';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
@@ -1281,6 +1281,49 @@ describe('typing into the session', () => {
     chat.send('What is in these?', { files: 1 });
     vi.runAllTimers();
     expect(typed).toEqual(['\u0015', 'Now ship it', '\r', 'What is in these?', '\r']);
+    vi.useRealTimers();
+  });
+
+  // What breaks this: Stop that stops nothing in OpenCode, which answers the
+  // first Escape with "esc again to interrupt" and reads two at once as
+  // another key; or a second Escape into a prompt whose turn is over.
+  it('presses Escape again to stop an agent that asks twice, while its turn still runs', () => {
+    vi.useFakeTimers();
+    const typed: string[] = [];
+    const running = () => {
+      const chat = new SessionChat();
+      chat.apply({
+        reset: true,
+        entries: [
+          JSON.stringify({ type: 'user', uuid: 'u', message: { role: 'user', content: 'Go' } }),
+        ],
+      });
+      return chat;
+    };
+    const stop = (agent: string, between?: (chat: SessionChat) => void) => {
+      const chat = running();
+      chat.connect((data) => typed.push(data), undefined, { stopAgainMs: stopAgainMsOf(agent) });
+      chat.interrupt();
+      expect(typed).toEqual(['\u001b']);
+      between?.(chat);
+      vi.runAllTimers();
+      return typed.splice(0).length;
+    };
+    expect(stop('opencode')).toBe(2);
+    expect(stop('claude-code')).toBe(1);
+    expect(
+      stop('opencode', (chat) =>
+        chat.apply({
+          entries: [
+            JSON.stringify({
+              type: 'user',
+              uuid: 'i',
+              message: { role: 'user', content: '[Request interrupted by user]' },
+            }),
+          ],
+        }),
+      ),
+    ).toBe(1);
     vi.useRealTimers();
   });
 
