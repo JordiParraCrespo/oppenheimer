@@ -208,20 +208,6 @@ export const FEATURE_FLAGS = {
     bucketBy: 'user',
   },
   /**
-   * The Inbox: one place for what needs you, and the marks a person leaves on
-   * its items. Gates the rail item and the `/v1/inbox/marks` routes while it
-   * settles.
-   */
-  inbox: {
-    description: 'Show the Inbox: what needs you, one item at a time, with done, low and snooze.',
-    kind: 'release',
-    owner: 'console',
-    type: 'boolean',
-    defaultValue: true,
-    client: true,
-    expiresAt: '2026-12-31',
-  },
-  /**
    * Artifacts: pages a bot builds and keeps in the workspace. The kill switch
    * for the whole surface: the `publish_artifact` tool, the `/v1/artifacts`
    * routes and the rail item. Whether an HTML artifact runs is `visual_html`'s.

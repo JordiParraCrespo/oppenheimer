@@ -18,7 +18,6 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxReportEntity } from '../../domain/inbox-report.entity';
 import { InboxReportResponseDto } from '../../dtos/inbox-report.response.dto';
 import { InboxReportMapper } from '../../inbox-report.mapper';
@@ -45,7 +44,6 @@ export class AnswerInboxReportHttpController {
   // The Inbox's own scope, not the reports': a key that only sends and reads
   // reports cannot answer what it asked.
   @RequireScopes('inbox:write')
-  @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Answer an Inbox report',
     description:

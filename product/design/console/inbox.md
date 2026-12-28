@@ -208,6 +208,8 @@ for these; they were settled with the defaults below and can be changed.
 4. **Delete** is kept, as the frame draws it: it hides the occurrence
    with no log line, and clears a done item from *Show done*.
 5. **A `release` flag `inbox`**, on by default, expiring 2026-12-31.
+   *Removed 2026-12-26:* the Inbox is permanent, with no flag to switch it
+   off.
 
 ## As built: the console (2026-10-26)
 
@@ -240,7 +242,8 @@ Where it departs from the note above:
   memory, cleared on leaving the Inbox.
 - **Snooze until tomorrow** brings it back at 09:00 the reader's time.
 - **Off flag**: the rail drops the item and `/inbox` goes on to New
-  session, which is where the console landed before.
+  session, which is where the console landed before. *Removed 2026-12-26*
+  with the flag.
 - **A blocked session never reached the Inbox** on a real runner: the
   runner announced a state only when it changed, and the control plane
   starts the 30 s clock only on a second report of the same state, so
@@ -957,7 +960,7 @@ changed from "As built: the Inbox in Plan":
   on Plan). `/plan/inbox` redirects there with its search. Plan's sidebar
   drops it, and Plan opens on the view at its top: the board for a reader
   who never dragged one. Off flag, the rail drops the item and `/inbox` goes
-  on to New session.
+  on to New session (*until 2026-12-26*, when the flag was removed).
 - **Where the console lands.** The rail's first item: the Inbox, put at the
   front once for a reader whose stored rail order predates it (as Decided 1
   had it); one who then drags another item first lands there.
