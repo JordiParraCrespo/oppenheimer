@@ -2440,6 +2440,57 @@
     }
   },
   "apps/runner/ARCHITECTURE.md": {
+    "Sessions: who changes one, and how it is kept": {
+      "check": [
+        "apps/runner/internal/arch/sessions_test.go",
+        "apps/runner/internal/cli/sessions_holder_test.go",
+        "apps/runner/internal/daemon/hold_sessions_test.go",
+        "apps/runner/internal/daemon/link_create_test.go",
+        "apps/runner/internal/sessions/adapters/state/file_test.go",
+        "apps/runner/internal/sessions/app/creating_test.go",
+        "apps/runner/internal/sessions/app/owner_test.go",
+        "apps/runner/internal/sessions/app/unfinished_test.go"
+      ],
+      "in part": "a read or a typing that takes a session’s turn, a daemon that lets the lock go while it runs, what `hostCommands` promises (a command outlives its client, holds an update back and is waited for at the stop), and a subcommand that hands the sessions on in a field, a `var` or as an interface"
+    },
+    "What the runner knows of a coding agent": {
+      "check": [
+        "apps/runner/internal/arch/agents_test.go",
+        "apps/runner/internal/arch/arch_test.go#agentContracts",
+        "apps/runner/internal/sessions/adapters/agents/agents_test.go",
+        "apps/runner/internal/sessions/adapters/manifest/manifest_test.go"
+      ],
+      "review": ["agent-is-described-in-one-place", "exception-in-a-check-is-true"],
+      "in part": "a screen’s rule written in Go, a manifest that is skipped with no reason in the log, and a file or a setting of one agent that another folder names without the agent’s id"
+    },
+    "The wire: the link and the direct path": {
+      "check": [
+        "packages/shared/package.json#check:generated",
+        "apps/runner/internal/arch/arch_test.go",
+        "apps/runner/internal/daemon/link_takes_test.go",
+        "apps/runner/internal/direct/path_test.go",
+        "apps/runner/internal/link/flow_test.go",
+        "apps/runner/internal/link/protocol_test.go",
+        "apps/runner/internal/link/router_test.go",
+        "apps/runner/internal/link/streams_test.go"
+      ],
+      "review": [
+        "link-message-is-handled-in-its-context",
+        "runner-rule-is-in-its-domain",
+        "terminal-bytes-stay-whole"
+      ],
+      "in part": "an adapter that holds the whole client instead of a `link.Port`, a tunnel that sends past its window, and a connection that a context pumps without a `link.Tunnel`"
+    },
+    "The composition root and the daemon": {
+      "check": [
+        "apps/runner/internal/arch/arch_test.go",
+        "apps/runner/internal/arch/exceptions_test.go",
+        "apps/runner/internal/arch/modules_test.go",
+        "apps/runner/internal/daemon/listen_unix_test.go"
+      ],
+      "review": ["account-sees-only-its-own", "link-message-is-handled-in-its-context"],
+      "in part": "a body of the local socket that a route or a command declares for itself instead of in `localapi`, and a path of the runner’s home that is made outside `layout`"
+    },
     "Layers and the rule between them": {
       "check": [
         "apps/runner/internal/arch/arch_test.go",

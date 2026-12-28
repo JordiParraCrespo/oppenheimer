@@ -442,6 +442,38 @@ const RAISES = {
       ],
     ],
   ],
+  'session-is-changed-in-its-turn': [
+    [
+      `${RUNNER}/sessions/app/rename.go`,
+      forEachOf(
+        'hold takeTurn recorded record decide changeWindows commit',
+        (asks) => `\ts.${asks}(session)`,
+      ),
+    ],
+    ...forEachOf('cli/sessions command/sessions_stop daemon/socket_lifecycle', (file) => [
+      `${RUNNER}/${file}.go`,
+      ['\tsession, err := a.Sessions.Stop(ctx, id)'],
+    ]),
+    [
+      `${RUNNER}/daemon/socket_lifecycle.go`,
+      forEachOf(
+        'POST PUT PATCH DELETE',
+        (method) => `\trouter.HandleFunc("${method} /v1/sessions/{id}/name", rename)`,
+      ),
+    ],
+    [
+      `${RUNNER}/sessions/adapters/linkhandler/linkhandler.go`,
+      ['\t\tlink.On(func(m link.SessionRename) {'],
+    ],
+    [
+      `${RUNNER}/sessions/domain/session.go`,
+      [
+        '\t// Repo is `host/owner/name`. Empty for a folder session.',
+        'var repoPattern = regexp.MustCompile(hostOwnerName)',
+      ],
+    ],
+    [`${RUNNER}/sessions/adapters/state/file.go`, ['\trecordVersion = 2']],
+  ],
 };
 
 const isAskedOf = (question, path, line) => {
@@ -491,6 +523,10 @@ const RAISES_NOTHING = {
       '    return text',
       '    return text, false',
     ],
+  ],
+  'session-is-changed-in-its-turn': [
+    `${RUNNER}/cli/sessions.go`,
+    forEachOf('Get List Running RefreshAll Reload', (asks) => `\tfound := a.Sessions.${asks}(ctx)`),
   ],
 };
 
