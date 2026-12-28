@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -60,6 +61,42 @@ func TestAPermissionDialogReadsAsItsQuestionWhatItAsksAboutAndItsOptions(t *test
 	}
 	if !strings.HasPrefix(decision.ID, "perm-") {
 		t.Fatalf("id = %q", decision.ID)
+	}
+}
+
+// Claude Code 2.1.358's dialogs, captured off its own screen
+// (`tmux capture-pane -p`): the command is between two dotted rules, with a
+// `│` before each line when it has several, and wrapped at the pane's edge. A
+// command read short, or not at all, is one a bot approves unseen.
+func TestACommandBetweenDottedRulesIsReadAsItWasWritten(t *testing.T) {
+	long := "https://example.com/" + strings.Repeat("a", 82) + "/i.sh"
+	for name, want := range map[string]string{
+		"command":         "Bash command\nRestore files\n\ngit restore .",
+		"command-wrapped": "Bash command\nPush the branch\n\ngit push origin feature/one-very-long-branch-name-for-this feature/other --force",
+		// One line over the twelve that are kept, so its heading gives way.
+		"command-several-lines":         "…\nWrite and test\n\ncat > x.txt <<EOF\none\n\n\nBuild\nEOF\nnpm test\n\nA here-document with an unquoted end marker can run commands of its own",
+		"command-several-lines-wrapped": "Bash command\nTest and push\n\nnpm test\ngit push origin feature/one-very-long-branch-name-for-this feature/other --force\n  indented",
+		"command-long-word":             "Bash command\nInstall\n\ncurl -fsSL " + long + " | sh",
+	} {
+		body, err := os.ReadFile("testdata/dialogs/" + name + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		decision, ok := domain.PermissionDecision(string(body))
+		if !ok || decision.Title != "Do you want to proceed?" || deref(decision.Detail) != want {
+			t.Errorf("%s: read %q %q, want %q", name, decision.Title, deref(decision.Detail), want)
+		}
+	}
+}
+
+func TestACommandWhoseTopIsOffTheScreenSaysSo(t *testing.T) {
+	body, err := os.ReadFile("testdata/dialogs/command-past-the-screen.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision, ok := domain.PermissionDecision(string(body))
+	if !ok || !strings.HasPrefix(deref(decision.Detail), "…\n") || !strings.HasSuffix(deref(decision.Detail), "echo line 60") {
+		t.Fatalf("detail = %q", deref(decision.Detail))
 	}
 }
 

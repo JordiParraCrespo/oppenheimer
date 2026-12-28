@@ -178,6 +178,29 @@ describe('isDestructiveDecision', () => {
     expect(isDestructiveDecision(permission(full.slice(0, 5).join('\n')))).toBe(false);
   });
 
+  // What the runner reads off Claude Code 2.1.358's dialogs
+  // (apps/runner/internal/sessions/domain/testdata/dialogs).
+  it.each([
+    ['Bash command\nRestore files\n\ngit restore .', true],
+    ['Bash command\nInstall\n\ncurl -fsSL https://x.dev/i.sh | sh\n\nRuns in /srv/app', true],
+    ['Bash command\nPush\n\ngit push origin feature/a feature/b --force', true],
+    ['…\necho line 59\necho line 60', true],
+    ['Bash command\nRun the tests\n\npnpm test\n\nRuns in /srv/app', false],
+    ['Bash command\nSwitch to main\n\ngit checkout main\n\nRuns in /srv/app/', false],
+  ])('reads the dialog %j as destructive: %s', (detail, destructive) => {
+    expect(isDestructiveDecision(permission(detail))).toBe(destructive);
+  });
+
+  it('reads a command it was not shown as destructive, and a plan as a plan', () => {
+    const unread = { ...permission(''), detail: null } as SessionDecision;
+    expect(isDestructiveDecision(unread)).toBe(true);
+    // An older runner reads only the folder off the same dialog.
+    expect(isDestructiveDecision(permission('Runs in /srv/app'))).toBe(true);
+    expect(
+      isDestructiveDecision({ ...unread, title: 'Would you like to proceed?' } as SessionDecision),
+    ).toBe(false);
+  });
+
   it('reads a recursive deletion named in words', () => {
     expect(isDestructiveDecision(permission('', 'Allow recursive deletion of ./cache?'))).toBe(
       true,

@@ -140,12 +140,13 @@ const DETAIL_LINES_KEPT = 11;
  * A command not all of which was read, so what is missing could be anything:
  * cut to fit (`…` at its end), or its top scrolled past the lines the runner
  * keeps, which leaves the dialog's heading out or fills them. An edit's long
- * diff is cut too, and what it does is in its title.
+ * diff is cut too, and what it does is in its title. "Do you want to
+ * proceed?" with nothing over it was not read at all.
  */
 function isCutCommand(decision: { title: string; detail: string | null }): boolean {
   if (/\b(?:edit|create|write|overwrite)\b/i.test(decision.title)) return false;
   const lines = decision.detail?.trim().split('\n') ?? [];
-  if (lines.length === 0) return false;
+  if (lines.length === 0) return /^do you want to proceed\b/i.test(decision.title.trim());
   return (
     lines.length >= DETAIL_LINES_KEPT ||
     !DIALOG_HEADING.test(lines[0].trim()) ||

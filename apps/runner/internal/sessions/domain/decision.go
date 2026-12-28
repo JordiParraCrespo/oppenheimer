@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
@@ -116,6 +117,9 @@ var (
 	permissionOption = regexp.MustCompile(`^(\d)[.)]\s+(\S.*)$`)
 	// cursorMark is what Claude Code draws before the option under the cursor.
 	cursorMark = regexp.MustCompile(`^[❯›>▶➤]\s*`)
+	// dottedRule is the line Claude Code draws over and under a command or a
+	// diff, which bounds nothing: the dialog's heading is above it.
+	dottedRule = regexp.MustCompile(`^\s*[╌┄┈]{8,}\s*$`)
 )
 
 // PermissionDecision reads Claude Code's permission dialog off the bottom of
@@ -161,13 +165,7 @@ func PermissionDecision(body string) (Decision, bool) {
 	}
 	title := clip(cleaned[titleAt], DecisionTitleMax)
 
-	var detail []string
-	for i := titleAt - 1; i >= 0 && !rules[i] && len(detail) < permissionDetailLines; i-- {
-		if cleaned[i] == "" && i > 0 && cleaned[i-1] == "" {
-			break
-		}
-		detail = append([]string{cleaned[i]}, detail...)
-	}
+	detail := dialogDetail(lines, cleaned, rules, titleAt)
 	text := clip(strings.TrimSpace(strings.Join(detail, "\n")), DecisionDetailMax)
 
 	decision := Decision{Kind: DecisionPermissionKind, Title: title, Detail: optional(text)}
@@ -179,6 +177,73 @@ func PermissionDecision(body string) (Decision, bool) {
 	}
 	decision.ID = "perm-" + hex.EncodeToString(hash.Sum(nil))[:24]
 	return decision, true
+}
+
+// dialogDetail is what a dialog asks about: the lines over its question, up to
+// the rule or the gap that starts it. Claude Code draws a command between two
+// dotted rules, which bound nothing: the dialog's heading is over them. A
+// detail whose top was not reached starts with an ellipsis.
+func dialogDetail(lines, cleaned []string, rules []bool, titleAt int) []string {
+	var detail []string
+	whole := true
+	i := titleAt - 1
+	for ; i >= 0 && !rules[i]; i-- {
+		if dottedRule.MatchString(lines[i]) {
+			open := i - 1
+			for open >= 0 && !dottedRule.MatchString(lines[open]) {
+				open--
+			}
+			block := cleaned[open+1 : i]
+			if strings.HasSuffix(cleaned[titleAt], "proceed?") {
+				block = commandLines(lines[open+1:i], lines[i])
+			}
+			detail = append(append([]string{}, block...), detail...)
+			if open < 0 {
+				whole = false
+				break
+			}
+			i = open
+			continue
+		}
+		if cleaned[i] == "" && i > 0 && cleaned[i-1] == "" && !dottedRule.MatchString(lines[i-1]) {
+			break
+		}
+		detail = append([]string{cleaned[i]}, detail...)
+	}
+	if over := len(detail) - permissionDetailLines; over > 0 {
+		detail, whole = detail[over:], false
+	}
+	if !whole {
+		detail = append([]string{ellipsis}, detail...)
+	}
+	return detail
+}
+
+// commandLines is a command as it was written, from the rows Claude Code draws
+// it on under a rule as wide as they may get: a row wrapped at the edge goes
+// back to its line, so a flag reads next to the command it belongs to. A row
+// wrapped between words keeps the space it broke at. Rows of a command of
+// several lines start with `│`.
+func commandLines(rows []string, rule string) []string {
+	edge := utf8.RuneCountInString(strings.TrimSpace(rule)) - 1
+	var out []string
+	width := 0
+	for _, row := range rows {
+		text := strings.TrimPrefix(strings.TrimRight(row, " "), " ")
+		if marked, ok := strings.CutPrefix(text, "│"); ok {
+			text = strings.TrimPrefix(marked, " ")
+		}
+		word, _, _ := strings.Cut(strings.TrimLeft(text, " "), " ")
+		wrapped := width >= edge ||
+			strings.HasPrefix(text, " ") && width+1+utf8.RuneCountInString(word) > edge
+		if len(out) > 0 && text != "" && wrapped {
+			out[len(out)-1] += text
+		} else {
+			out = append(out, text)
+		}
+		width = utf8.RuneCountInString(strings.TrimRight(row, " "))
+	}
+	return out
 }
 
 // dialogOptions reads the options from the line holding option 1: each next
