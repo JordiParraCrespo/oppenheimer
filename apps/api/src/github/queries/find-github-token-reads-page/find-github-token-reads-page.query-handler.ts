@@ -1,5 +1,5 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { GithubTokenResolver } from '../../application/github-token.resolver';
+import { GithubTokenResolver } from '../../application/credentials/github-token.resolver';
 import type { TokenRepository } from '../../domain/github-token.types';
 import { FindGithubTokenReadsPageQuery } from './find-github-token-reads-page.query';
 

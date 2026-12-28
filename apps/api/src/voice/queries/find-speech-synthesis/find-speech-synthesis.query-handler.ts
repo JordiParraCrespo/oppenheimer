@@ -1,5 +1,5 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { SynthesisProviderRegistry } from '../../application/synthesis-provider.registry';
+import { SynthesisProviderRegistry } from '../../application/synthesis/synthesis-provider.registry';
 import { FindSpeechSynthesisQuery } from './find-speech-synthesis.query';
 
 /**

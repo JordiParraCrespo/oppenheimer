@@ -1,4 +1,7 @@
-import { isLiveTurn, type SessionTurnFold } from '../../../sessions/domain/session-turn.policy';
+import {
+  isLiveTurn,
+  type SessionTurnFold,
+} from '../../../sessions/domain/transcript/session-turn.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 
 /**

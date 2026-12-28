@@ -7,7 +7,7 @@ import {
   botDefaultModel,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
-import { composeRunPrompt } from '../../../automations/domain/run-launch.policy';
+import { composeRunPrompt } from '../../../automations/domain/runs/run-launch.policy';
 import { comparableBotName } from '../../../bots/domain/bot-list.policy';
 import {
   GITHUB_MENTION_HANDLE,

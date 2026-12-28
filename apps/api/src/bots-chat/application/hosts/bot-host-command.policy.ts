@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { HostExecOutcome } from '../../../sessions/application/host-exec.port';
+import type { HostExecOutcome } from '../../../sessions/application/hosts/host-exec.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../../domain/tools/bot-tool-text.policy';
 

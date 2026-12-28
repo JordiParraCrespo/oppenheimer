@@ -17,15 +17,13 @@ import { useBotListQuery } from './bots.queries';
 import { useConsumerApp } from './context';
 import { useHostListQuery } from './hosts.queries';
 import { usePollWhile } from './live-poll';
+import { whatsappKeys } from './whatsapp.keys';
 
-const whatsappKeys = {
-  all: ['whatsapp'] as const,
-  accounts: () => [...whatsappKeys.all, 'accounts'] as const,
-  /** Every page of a number's chats, whatever the narrowing: what a change of who answers refreshes. */
-  chats: (accountId: string) => [...whatsappKeys.all, 'chats', accountId] as const,
-  chatsPage: (accountId: string, query: WhatsappChatsQuery) =>
-    [...whatsappKeys.chats(accountId), query] as const,
-};
+/** The reader's own numbers, as every screen that lists them reads them. */
+export function useWhatsappAccountsQuery() {
+  const app = useConsumerApp();
+  return { queryKey: whatsappKeys.accounts(), queryFn: () => app.whatsapp.findAccounts() };
+}
 
 /**
  * The reader's own WhatsApp numbers, oldest first, the hosts that can hold
@@ -38,22 +36,13 @@ const whatsappKeys = {
  * data already drawn.
  */
 export function useSuspenseWhatsappSettings() {
-  const app = useConsumerApp();
   const poll = usePollWhile<WhatsappAccountEntity[]>(
     'whatsappPairing',
     whatsappKeys.accounts(),
     (rows) => rows?.some((row) => row.isPairing) ?? false,
   );
   const [accounts, hosts, bots] = useSuspenseQueries({
-    queries: [
-      {
-        queryKey: whatsappKeys.accounts(),
-        queryFn: () => app.whatsapp.findAccounts(),
-        ...poll,
-      },
-      useHostListQuery(),
-      useBotListQuery(),
-    ],
+    queries: [{ ...useWhatsappAccountsQuery(), ...poll }, useHostListQuery(), useBotListQuery()],
   });
   return {
     accounts: accounts.data,

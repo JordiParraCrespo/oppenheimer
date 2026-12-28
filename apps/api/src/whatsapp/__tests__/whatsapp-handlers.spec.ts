@@ -28,7 +28,7 @@ import type { BotEntity } from '../../bots/domain/bot.entity';
 import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import type { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import { FindSoleBotsByNameQuery } from '../../bots/queries/find-sole-bots-by-name/find-sole-bots-by-name.query';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
 import { WhatsappAnsweringBotResolver } from '../application/whatsapp-answering-bot.resolver';
 import type { WhatsappDevicePort } from '../application/whatsapp-device.port';

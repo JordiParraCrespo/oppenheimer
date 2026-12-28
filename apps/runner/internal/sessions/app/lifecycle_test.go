@@ -6,8 +6,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
@@ -30,11 +32,16 @@ type fakeHarness struct {
 type memoryStore struct {
 	sessions []domain.Session
 	saves    int
+	// refuses is what Save answers instead of keeping anything.
+	refuses error
 }
 
-func (m *memoryStore) Load() ([]domain.Session, error) { return m.sessions, nil }
+func (m *memoryStore) Load() ([]app.StoredSession, error) { return stored(m.sessions, false), nil }
 
 func (m *memoryStore) Save(sessions []domain.Session) error {
+	if m.refuses != nil {
+		return m.refuses
+	}
 	m.sessions = sessions
 	m.saves++
 	return nil
@@ -42,7 +49,16 @@ func (m *memoryStore) Save(sessions []domain.Session) error {
 
 func newFakeHarness(t *testing.T) *fakeHarness {
 	t.Helper()
-	terminals, worktrees := fake.NewTerminals(), fake.NewWorktrees()
+	worktrees := fake.NewWorktrees()
+	h := newFakeHarnessWith(t, worktrees)
+	h.worktrees = worktrees
+	return h
+}
+
+// newFakeHarnessWith is newFakeHarness over a git of the test's own.
+func newFakeHarnessWith(t *testing.T, worktrees app.Worktrees) *fakeHarness {
+	t.Helper()
+	terminals := fake.NewTerminals()
 	events, store, files, places := &recorder{}, &memoryStore{}, fake.NewFiles(), fake.NewPlaces()
 	svc, err := app.New(app.Options{
 		Terminals: terminals, Worktrees: worktrees, Classifier: manifest.New(manifest.Options{}),
@@ -55,7 +71,7 @@ func newFakeHarness(t *testing.T) *fakeHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fakeHarness{svc: svc, terminals: terminals, worktrees: worktrees, events: events, store: store, files: files, places: places}
+	return &fakeHarness{svc: svc, terminals: terminals, events: events, store: store, files: files, places: places}
 }
 
 func (h *fakeHarness) open(t *testing.T) domain.Session {
@@ -403,6 +419,32 @@ func TestAttachRefusesAStoppedSession(t *testing.T) {
 	}
 }
 
+// What breaks this: a full disk that drops every change to the sessions, and
+// nobody told until a restart brings back what they were.
+func TestSavesThatFailAreToldUntilOneLands(t *testing.T) {
+	h := newFakeHarness(t)
+	session := h.open(t)
+	h.store.refuses = errors.New("no space left on device")
+	if _, err := h.svc.OpenWindow(t.Context(), session.ID, app.WindowInput{}); err != nil {
+		t.Fatalf("a change was refused for a save that failed: %v", err)
+	}
+	since, err := h.svc.SavesFailing()
+	if !errors.Is(err, h.store.refuses) || since.IsZero() {
+		t.Fatalf("saves failing since %v: %v", since, err)
+	}
+
+	h.store.refuses = nil
+	if _, err := h.svc.OpenWindow(t.Context(), session.ID, app.WindowInput{}); err != nil {
+		t.Fatal(err)
+	}
+	if since, err := h.svc.SavesFailing(); err != nil || !since.IsZero() {
+		t.Fatalf("still failing since %v: %v", since, err)
+	}
+	if len(h.store.sessions) != 1 || len(h.store.sessions[0].Windows) != 3 {
+		t.Fatalf("stored = %+v", h.store.sessions)
+	}
+}
+
 func TestTheSessionMapIsPersistedOnEveryChange(t *testing.T) {
 	h := newFakeHarness(t)
 	session := h.open(t)
@@ -449,6 +491,42 @@ func TestCreateReportsEachStageAsItStartsAndLands(t *testing.T) {
 	}
 	if strings.Join(seen, " ") != strings.Join(want, " ") {
 		t.Fatalf("stages = %v, want %v", seen, want)
+	}
+}
+
+// What breaks this: Try again, a stop and a close of the session all waiting,
+// for as long as the runner lives, for a create a bug stopped.
+func TestACreateThatPanickedCanBeSentAgainAndClosed(t *testing.T) {
+	h := newFakeHarness(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	in := app.CreateInput{
+		ID: "s-1", Repo: "jordi/oppenheimer", Remote: "https://github.test/jordi/oppenheimer.git",
+		BaseBranch: "main", Agent: domain.AgentClaude,
+		Progress: func(ev domain.StageEvent) {
+			if ev.Stage == domain.StageWorktree {
+				panic("bug")
+			}
+		},
+	}
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic did not reach whoever ran the create")
+			}
+		}()
+		_, _ = h.svc.Create(ctx, in)
+	}()
+
+	if up, err := h.terminals.Has(ctx, "opp-s-1"); err != nil || up {
+		t.Fatalf("the terminal of a create that panicked: up %v, err %v; want it gone", up, err)
+	}
+	in.Progress = nil
+	if _, err := h.svc.Create(ctx, in); err != nil {
+		t.Fatalf("the create sent again: %v", err)
+	}
+	if _, err := h.svc.Close(ctx, "s-1", app.CloseInput{Force: true}); err != nil {
+		t.Fatalf("close: %v", err)
 	}
 }
 
@@ -850,7 +928,9 @@ func TestCreateOverTwoRepositoriesChecksOutEachAndStartsAboveThem(t *testing.T) 
 			t.Fatalf("%s is on %q, want %q", checkout.Repo, branch, session.Branch)
 		}
 	}
-	if got := h.worktrees.FetchedRefs(); !slices.Equal(got, []string{"main", "develop"}) {
+	got := h.worktrees.FetchedRefs()
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"develop", "main"}) {
 		t.Fatalf("fetched %v, want each checkout's own base", got)
 	}
 	if launched := h.terminals.Launches[session.Target(0)]; launched.Dir != session.Dir || session.Cwd() != session.Dir {
@@ -1018,7 +1098,8 @@ func (s *slowTerminals) Create(ctx context.Context, name, dir, command string, e
 	return s.Terminals.Create(ctx, name, dir, command, env)
 }
 
-// A session closed while another command was still at work on it stays closed.
+// A session closed while another command was still at work on it ends closed,
+// and stays so: the close waits for that command, then has the last word.
 // The regression this guards: the late command stored its own copy, so a
 // closed child came back as stopped, and a restart left an agent running in a
 // worktree that is gone.
@@ -1054,11 +1135,16 @@ func TestALateCommandDoesNotReopenAClosedSession(t *testing.T) {
 				done <- session
 			}()
 			<-slow.arrived
-			if _, err := svc.Close(ctx, creatingID, app.CloseInput{Force: true}); err != nil {
-				t.Fatal(err)
-			}
+			closed := make(chan error)
+			go func() {
+				_, err := svc.Close(ctx, creatingID, app.CloseInput{Force: true})
+				closed <- err
+			}()
 			close(slow.release)
 			<-done
+			if err := <-closed; err != nil {
+				t.Fatal(err)
+			}
 
 			if got, _ := svc.Get(creatingID); got.State != domain.StateClosed {
 				t.Fatalf("the closed session is %s", got.State)
@@ -1071,4 +1157,49 @@ func TestALateCommandDoesNotReopenAClosedSession(t *testing.T) {
 			}
 		})
 	}
+}
+
+// meetingWorktrees is a git whose clones, and then whose checkouts, each wait
+// for the other repository's to have begun.
+type meetingWorktrees struct {
+	*fake.Worktrees
+	clones, checkouts sync.WaitGroup
+}
+
+func meet(at *sync.WaitGroup) error {
+	at.Done()
+	met := make(chan struct{})
+	go func() { at.Wait(); close(met) }()
+	select {
+	case <-met:
+		return nil
+	case <-time.After(5 * time.Second):
+		return errors.New("the other repository's had not begun")
+	}
+}
+
+func (w *meetingWorktrees) Ensure(ctx context.Context, repo domain.Repository, remote, ref string) error {
+	if err := meet(&w.clones); err != nil {
+		return err
+	}
+	return w.Worktrees.Ensure(ctx, repo, remote, ref)
+}
+
+func (w *meetingWorktrees) Add(ctx context.Context, repo domain.Repository, path, branch, base, from string, newBranch bool) error {
+	if err := meet(&w.checkouts); err != nil {
+		return err
+	}
+	return w.Worktrees.Add(ctx, repo, path, branch, base, from, newBranch)
+}
+
+// A session over two repositories clones both at once and checks both out at
+// once. Regresses if one waits for the other: a person waits for the sum of the
+// downloads.
+func TestCreateGetsTwoRepositoriesReadyTogether(t *testing.T) {
+	git := &meetingWorktrees{Worktrees: fake.NewWorktrees()}
+	git.clones.Add(2)
+	git.checkouts.Add(2)
+	h := newFakeHarnessWith(t, git)
+
+	h.openTwo(t)
 }

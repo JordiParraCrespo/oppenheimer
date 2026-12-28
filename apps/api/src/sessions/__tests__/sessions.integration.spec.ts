@@ -14,16 +14,19 @@ import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-enti
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
-import { cloudRunLogEntries } from '../domain/cloud-session-sync.policy';
-import { SessionCheckoutEntity } from '../domain/session-checkout.entity';
-import { type CloudRunReport, SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
+import { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
+import { cloudRunLogEntries } from '../domain/cloud/cloud-session-sync.policy';
+import {
+  type CloudRunReport,
+  SessionCloudRunEntity,
+} from '../domain/cloud/session-cloud-run.entity';
+import { mintSessionSlug } from '../domain/naming/session-slug.policy';
 import {
   decodeSessionListCursor,
   encodeSessionListCursor,
 } from '../domain/session-list-cursor.policy';
-import { mintSessionSlug } from '../domain/session-slug.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
-import { TURN_EVENT_KINDS } from '../domain/session-turn.policy';
+import { TURN_EVENT_KINDS } from '../domain/transcript/session-turn.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WorkSessionMapper } from '../work-session.mapper';
 import { sessionShareRepositoryFake } from './sessions-ports.spec-support';

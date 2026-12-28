@@ -9,7 +9,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import type { HostPairingTokenEntity } from '../../domain/host-pairing-token.entity';
+import type { HostPairingTokenEntity } from '../../domain/pairing/host-pairing-token.entity';
 import { PairingTokenResponseDto } from '../../dtos/pairing-token.response.dto';
 import { HostPairingTokenMapper } from '../../host-pairing-token.mapper';
 import { FindPairingTokensQuery } from './find-pairing-tokens.query';

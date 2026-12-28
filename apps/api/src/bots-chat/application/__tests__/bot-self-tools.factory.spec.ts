@@ -7,8 +7,8 @@ import { DeleteBotMemoryFactCommand } from '../../../bots/commands/delete-bot-me
 import { UpdateBotCommand } from '../../../bots/commands/update-bot/update-bot.command';
 import { UpdateBotDocumentCommand } from '../../../bots/commands/update-bot-document/update-bot-document.command';
 import { BotEntity } from '../../../bots/domain/bot.entity';
-import { BotDocumentEntity } from '../../../bots/domain/bot-document.entity';
-import { BotMemoryFactEntity } from '../../../bots/domain/bot-memory-fact.entity';
+import { BotDocumentEntity } from '../../../bots/domain/documents/bot-document.entity';
+import { BotMemoryFactEntity } from '../../../bots/domain/memory/bot-memory-fact.entity';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { FindBotDocumentQuery } from '../../../bots/queries/find-bot-document/find-bot-document.query';
 import { FindBotDocumentsQuery } from '../../../bots/queries/find-bot-documents/find-bot-documents.query';

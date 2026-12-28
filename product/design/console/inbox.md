@@ -629,7 +629,8 @@ What changed:
   `Action Required` it writes into the terminal title while it waits, and
   the approval's and question's own words; OpenCode's read its
   permission dialog and its footer. The captured screens are
-  `apps/runner/internal/sessions/adapters/manifest/testdata/screens/`, and
+  `testdata/screens/` in each agent's folder under
+  `apps/runner/internal/sessions/adapters/agents/`, and
   every one is classified in a test.
 - **The control plane adds no wait.** A block confirmed by a second report
   is `waiting-on-you` at once (`session-group.policy.ts`). The debounce's
@@ -645,7 +646,10 @@ What changed:
 So a question shows 3–13 s after it is drawn: up to 10 s for the loop to
 see it, 3 s to confirm (the runner's sessions service keeps that clock, from
 when it saw the block, and tells its loop when to look). Measured on a real
-runner with the console in a second tab, never reloaded: 6–13 s.
+runner with the console in a second tab, never reloaded: 6–13 s. Since
+2026-12-27 an agent that reports what it does shows it in about 5 s: its
+report brings the look forward (`../runner/runner.md` §9). The others are as
+above.
 
 Not yet: a browser notification and the Chrome extension telling you
 about a runner session come next, as their own changes; a phone push
@@ -1163,3 +1167,30 @@ Each read now reaches everything it needs:
   watched repository has not been read from GitHub whole yet it polls,
   and says the pull requests may not all be there yet, so a short queue is
   never read as nothing needing you.
+
+## A number or an account that disconnects (2026-12-22)
+
+The owner asked to be told when WhatsApp or the email disconnects. Until
+then only the Settings row said so, and a bot simply stopped hearing or
+failed on its next call. It is an Inbox item, not a browser notification
+("No browser notifications") nor an email.
+
+- **What lands.** A WhatsApp number that had been paired and is now
+  `logged_out` or `unlinked`, and a Gmail account Google refused
+  (`revoked`). Both rows keep `disconnectedAt`, set on the drop and cleared
+  when it is back; the item is keyed by it (`whatsapp:<id>:<when>`,
+  `gmail:<id>:<when>`), so Done hides this drop and the next one is new.
+- **What does not.** A host that is offline and a device that is
+  reconnecting come back alone. A number never paired, or being paired
+  again, is already in the reader's hands.
+- **How it arrives.** `whatsappAccount.changed` and
+  `gmailConnection.changed` on the workspace stream, to the account's owner
+  only, on the drop and on the return.
+- **How it is answered.** Gmail's card has Reconnect, for that account.
+  WhatsApp's goes to Settings, where the code is drawn, and says to turn the
+  host on first when it is offline. Both count under a new Type,
+  Connections.
+- **The limit.** Google does not tell us it dropped a grant: it is found
+  when a bot uses the account or the minute's poll reads it for a routine.
+  An account nothing uses is not noticed. Telegram bots and Slack are not
+  covered yet.

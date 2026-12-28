@@ -6,11 +6,13 @@ import {
   Flag,
   GitPullRequest,
   Hourglass,
+  Mail,
+  MessageCircle,
   Terminal,
 } from '@oppenheimer/design-system-web/icons';
 import type { InboxItemKind } from '@oppenheimer/frontend-consumer';
 
-/** The glyph for an item's kind, the rail's own: a terminal, a bell, a bot, a pull request, an alarm clock, an hourglass on a session left unattended, a flag on a problem reported, Plan's tick on a task an agent made. A bot's notice is the bot's. */
+/** The glyph for an item's kind, the rail's own: a terminal, a bell, a bot, a pull request, an alarm clock, an hourglass on a session left unattended, a flag on a problem reported, Plan's tick on a task an agent made, a speech bubble on a WhatsApp number and an envelope on a Gmail account that dropped. A bot's notice is the bot's. */
 export function InboxKindIcon({ kind }: { kind: InboxItemKind }) {
   switch (kind) {
     case 'session':
@@ -30,5 +32,9 @@ export function InboxKindIcon({ kind }: { kind: InboxItemKind }) {
       return <Flag />;
     case 'task':
       return <CircleCheck />;
+    case 'whatsapp':
+      return <MessageCircle />;
+    case 'gmail':
+      return <Mail />;
   }
 }

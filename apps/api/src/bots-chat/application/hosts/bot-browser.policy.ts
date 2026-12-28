@@ -8,7 +8,7 @@ import {
 import type {
   HostBrowserOutcome,
   HostBrowserPage,
-} from '../../../sessions/application/host-browser.port';
+} from '../../../sessions/application/hosts/host-browser.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../../domain/tools/bot-tool-text.policy';
 

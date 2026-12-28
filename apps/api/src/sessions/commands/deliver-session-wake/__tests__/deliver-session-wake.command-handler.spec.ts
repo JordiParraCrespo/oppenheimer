@@ -5,8 +5,8 @@ import {
   sessionDispatchFake,
   sessionWakesFake,
 } from '../../../__tests__/sessions-ports.spec-support';
-import { SessionPromptTyperResolver } from '../../../application/session-prompt-typer.resolver';
-import type { SessionWake } from '../../../application/session-wakes.port';
+import type { SessionWake } from '../../../application/activity/session-wakes.port';
+import { SessionPromptTyperResolver } from '../../../application/terminal/session-prompt-typer.resolver';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { WorkSessionEventEntity } from '../../../domain/work-session-event.entity';

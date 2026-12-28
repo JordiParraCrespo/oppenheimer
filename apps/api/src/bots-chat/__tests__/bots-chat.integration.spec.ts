@@ -9,7 +9,7 @@ import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-sup
 import { chatgptCredentialResolverFake } from '../../bots/__tests__/bots-collaborators.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import { TurnCredentialsResolver } from '../../bots/application/turn-credentials.resolver';
+import { TurnCredentialsResolver } from '../../bots/application/model-access/turn-credentials.resolver';
 import { BotMapper } from '../../bots/bot.mapper';
 import { BotDocumentMapper } from '../../bots/bot-document.mapper';
 import { BotMemoryFactMapper } from '../../bots/bot-memory-fact.mapper';
@@ -28,9 +28,9 @@ import { ModelProviderCredentialRepository } from '../../bots/database/model-pro
 import type { PersonMemoryRepositoryPort } from '../../bots/database/person-memory.repository.port';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
-import { BotMemoryFactEntity } from '../../bots/domain/bot-memory-fact.entity';
-import { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
-import { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-credential.entity';
+import { BotMemoryFactEntity } from '../../bots/domain/memory/bot-memory-fact.entity';
+import { ModelProviderCredentialEntity } from '../../bots/domain/model-access/model-provider-credential.entity';
+import { BotSkillEntity } from '../../bots/domain/skills/bot-skill.entity';
 import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-key-sealer.port';
 import { ModelProviderCredentialMapper } from '../../bots/model-provider-credential.mapper';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';

@@ -4,7 +4,7 @@ import {
   botRepositoryFake,
   turnCredentialsFake,
 } from '../../../bots/__tests__/bots-ports.spec-support';
-import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
+import type { TurnCredentialsPort } from '../../../bots/application/model-access/turn-credentials.port';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { botOf } from '../../__tests__/bot-entities.spec-support';
 import { BotModelAccessResolver } from '../turns/bot-model-access.resolver';

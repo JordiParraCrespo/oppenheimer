@@ -1,9 +1,9 @@
 {
   "schema": "oppenheimer.manifest/v1",
   "agent": "qwen",
-  "version": "2026.11.24.1",
+  "version": "2026.12.28.1",
   "minEngine": 1,
-  "notes": "Watched on Qwen Code 0.28.4 (its default Ink renderer, `en` locale) in tmux at 120x40, against a scripted OpenAI-compatible server on loopback: a shell call, a write and a command it asked to approve, a slow turn stopped with Esc, a rewind, Esc twice at an empty prompt, and every approval mode's idle footer; the sign-in screens on a home with no provider. Ink draws the UI under the scrollback, not at the pane's foot, so the rows below it are blank, which `bottom:N` skips. The window title is a constant `Qwen - <folder>` and is not a signal. A `How is Qwen doing this session? (optional)` survey can sit above the prompt between turns; it takes a typed digit but not a pasted message. Not yet watched: the OpenTUI renderer (opt-in, with Bun), an ask_user_question dialog, an MCP approval, and a turn past a minute.",
+  "notes": "Watched on Qwen Code 0.28.4 (its default Ink renderer, `en` locale) in tmux at 120x40, against a scripted OpenAI-compatible server on loopback: a shell call, a write and a command it asked to approve, a slow turn stopped with Esc, a rewind, Esc twice at an empty prompt, and every approval mode's idle footer; the sign-in screens on a home with no provider. Ink draws the UI under the scrollback, not at the pane's foot, so the rows below it are blank, which `bottom:N` skips. The window title is a constant `Qwen - <folder>` and is not a signal. A `How is Qwen doing this session? (optional)` survey can sit above the prompt between turns; it takes a typed digit but not a pasted message. The question dialog was watched on 0.28.4 and 0.33.1 on 2026-12-28. Not yet watched: the OpenTUI renderer (opt-in, with Bun), an MCP approval, and a turn past a minute.",
   "rules": [
     {
       "id": "sign-in",
@@ -34,8 +34,8 @@
       "state": "blocked",
       "priority": 1000,
       "region": "bottom:15",
-      "any": ["(?m)^\\W*(Ready to submit your answers\\?|Submit answers)\\s*$"],
-      "note": "ask_user_question's dialog ends on `Submit answers` and asks `Ready to submit your answers?` (en locale, 0.28.4). Read, not watched."
+      "any": ["(?m)^\\W*Ready to submit your answers\\?\\s*$", "(?m)^\\s*↑/↓: Navigate \\| "],
+      "note": "ask_user_question's dialog: the hint under its options, `↑/↓: Navigate | Enter: Select | Esc: Cancel` (`Space: Toggle` with several answers, `←/→: Switch tabs` with several questions), and the review of the answers, `Ready to submit your answers?`. `Waiting for user confirmation...` stands under it as under an approval. Watched on 0.28.4 and 0.33.1 (en locale)."
     },
     {
       "id": "rewind",

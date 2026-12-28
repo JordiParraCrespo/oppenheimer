@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
-import { INSTALL_STATE_TTL_SECONDS, InstallStateResolver } from '../install-state.resolver';
+import {
+  INSTALL_STATE_TTL_SECONDS,
+  InstallStateResolver,
+} from '../installations/install-state.resolver';
 
 /**
  * The state is the only thing tying a GitHub install redirect to the console

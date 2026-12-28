@@ -8329,6 +8329,93 @@
         ]
       }
     },
+    "/api/v1/hosts/{id}/diagnosis": {
+      "get": {
+        "description": "What `oppenheimer-runner doctor` finds on the host now: each check, whether it is well, and for a problem its `DOCTOR_…` code, since when, and what to do. Asked of the runner live, which can take ten seconds; nothing is cached and nothing on the host changes.",
+        "operationId": "findHostDiagnosis",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostDiagnosisResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSTS_001 — Host not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "HOSTS_011 — Runner too old\n\nHOSTS_008 — The host is not connected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "HOSTS_012 — No answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check a host",
+        "tags": [
+          "Hosts"
+        ]
+      }
+    },
     "/api/v1/hosts/{id}/desktop-ticket": {
       "post": {
         "description": "Single use, 60 seconds. Present it as a WebSocket subprotocol on the returned path, never in the query string; binary frames on that socket are RFB (VNC) both ways. The host shares its desktop only if its owner turned it on there (`runner desktop on`); a host that does not is refused on the socket with `DESKTOP_001`. The relay re-checks at consume, and every minute after, that the caller may still use the host.",
@@ -37941,6 +38028,68 @@
           "entries"
         ]
       },
+      "HostFindingResponseDto": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "example": "disk",
+            "description": "What was looked at, in a word or two."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "fail"
+            ],
+            "description": "`fail` keeps the host from being used or loses something; `warn` does not yet."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "example": "DOCTOR_033",
+            "description": "Names the problem for good, whatever its words; null when the check is `ok`."
+          },
+          "says": {
+            "type": "string",
+            "description": "One sentence, in the runner’s English."
+          },
+          "fix": {
+            "type": "string",
+            "nullable": true,
+            "description": "What to do about it."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it began or happened, where the runner knows."
+          }
+        },
+        "required": [
+          "check",
+          "status",
+          "code",
+          "says",
+          "fix",
+          "since"
+        ]
+      },
+      "HostDiagnosisResponseDto": {
+        "type": "object",
+        "properties": {
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HostFindingResponseDto"
+            }
+          }
+        },
+        "required": [
+          "findings"
+        ]
+      },
       "RenameHostRequest": {
         "type": "object",
         "properties": {
@@ -53522,6 +53671,12 @@
             ],
             "description": "`revoked` when Google dropped the grant: the account offers Reconnect."
           },
+          "disconnectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When Google dropped the grant. Null while the account is active."
+          },
           "connectedAt": {
             "type": "string",
             "format": "date-time",
@@ -53536,6 +53691,7 @@
           "accountEmail",
           "label",
           "status",
+          "disconnectedAt",
           "connectedAt",
           "watch"
         ]
@@ -53735,6 +53891,12 @@
             "nullable": true,
             "description": "Why the device is logged out or unlinked, in the host’s words."
           },
+          "disconnectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the paired number was lost (logged out, or unlinked on its host). Null while it is linked, and for a number never paired."
+          },
           "answeringBotId": {
             "type": "string",
             "format": "uuid",
@@ -53782,6 +53944,7 @@
           "qr",
           "qrExpiresAt",
           "statusReason",
+          "disconnectedAt",
           "answeringBotId",
           "ownerNumber",
           "ownerPendingNumber",

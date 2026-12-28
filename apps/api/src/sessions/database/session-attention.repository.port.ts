@@ -1,4 +1,4 @@
-import type { AttentionBucket } from '../domain/session-attention.policy';
+import type { AttentionBucket } from '../domain/activity/session-attention.policy';
 
 /** Whose time it is: the person, in the session's workspace. */
 export interface AttentionOwner {

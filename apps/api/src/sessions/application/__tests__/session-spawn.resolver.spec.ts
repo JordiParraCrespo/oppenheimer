@@ -9,9 +9,9 @@ import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
 import type { CreateSessionCommand } from '../../commands/create-session/create-session.command';
-import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
+import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import { SessionSpawnResolver } from '../session-spawn.resolver';
+import { SessionSpawnResolver } from '../launch/session-spawn.resolver';
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const OTHER_HOST = 'a1b2c3d4-3041-4c5d-8e6f-70819203b4c5';

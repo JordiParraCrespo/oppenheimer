@@ -3,7 +3,7 @@
 # pane to an interactive shell so a test can type into it. The same shim the
 # relay's own e2e spec uses.
 #
-# `claude --cloud <task>` answers as the real CLI does when it creates a
+# `claude [flags] --cloud <task>` answers as the real CLI does when it creates a
 # cloud session: it wants a terminal, prints the three lines a runner reads,
 # and exits. Each start is a line in ~/claude-cloud.log — where it ran, that
 # checkout's origin and the task — for a test to read back.
@@ -36,7 +36,13 @@ if [ "$1" = "-p" ] && [ "$2" = "--cloud" ]; then
   printf '{"ok":true,"session_id":"%s"}\n' "$id"
   exit 0
 fi
-if [ "$1" = "--cloud" ]; then
+# The launch's own flags (`--model`, `--permission-mode`) come before `--cloud`.
+cloud=''
+for word in "$@"; do
+  [ "$word" = "--cloud" ] && cloud=yes
+done
+if [ -n "$cloud" ]; then
+  while [ "$1" != "--cloud" ]; do shift; done
   [ -t 1 ] || { echo 'Error: --cloud requires an interactive terminal.' >&2; exit 1; }
   id="session_01e2e$(date +%s)$$"
   printf '%s\t%s\t%s\t%s\n' "$id" "$(pwd -P)" "$(git config --get remote.origin.url 2>/dev/null)" "$2" >> "$HOME/claude-cloud.log"

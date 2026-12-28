@@ -7,15 +7,15 @@ import type {
   HelloMessage,
 } from '@oppenheimer/shared/protocol';
 import { RUNNER_LINK_CLOSE_CODES } from '@oppenheimer/shared/protocol';
-import type { HostPresencePort } from '../../hosts/application/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
+import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HOST_PRESENCE, HOST_REMOTE_CONTROL } from '../../hosts/hosts.di-tokens';
 import type { RunnerLink } from '../../links/application/link-registry.port';
 import type {
   RecordSessionEventsPort,
   RunnerEventAck,
-} from '../../sessions/application/record-session-events.port';
-import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
+} from '../../sessions/application/runner-events/record-session-events.port';
+import type { SessionReconciliationPort } from '../../sessions/application/runner-events/session-reconciliation.port';
 import { RECORD_SESSION_EVENTS, SESSION_RECONCILIATION } from '../../sessions/sessions.di-tokens';
 
 /** RFC 6455's generic "policy violation": not one of the link's own codes, so the runner redials. */

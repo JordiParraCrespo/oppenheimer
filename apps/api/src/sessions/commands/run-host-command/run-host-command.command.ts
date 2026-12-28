@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { HostExecRequest } from '../../application/host-exec.port';
+import type { HostExecRequest } from '../../application/hosts/host-exec.port';
 
 /** Run one program on a host, for a bot, and wait for how it ended. */
 export class RunHostCommandCommand extends CommandBase {

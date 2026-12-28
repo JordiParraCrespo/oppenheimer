@@ -7,11 +7,14 @@ import type {
   AutomationRunTargetPort,
   RunTargetContext,
   RunTargetDecision,
-} from '../../automations/application/automation-run-target.port';
+} from '../../automations/application/runs/automation-run-target.port';
 import type { RunDispatchRef } from '../../automations/domain/automation.types';
-import { composeRunPrompt, type RunEventView } from '../../automations/domain/run-launch.policy';
-import type { RunRefusal } from '../../automations/domain/run-refusal.policy';
-import { watchesSlackSubject } from '../../automations/domain/trigger-config.policy';
+import {
+  composeRunPrompt,
+  type RunEventView,
+} from '../../automations/domain/runs/run-launch.policy';
+import type { RunRefusal } from '../../automations/domain/runs/run-refusal.policy';
+import { watchesSlackSubject } from '../../automations/domain/triggers/trigger-config.policy';
 import { BotErrors } from '../../bots/domain/bots.errors';
 import type { SlackChannelsCheck } from '../../slack/domain/slack-channel-watch.policy';
 import { CheckSlackChannelsQuery } from '../../slack/queries/check-slack-channels/check-slack-channels.query';

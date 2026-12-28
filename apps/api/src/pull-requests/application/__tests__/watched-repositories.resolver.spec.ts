@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { pullRequestDirectoryFake } from '../../../github/__tests__/github-ports.spec-support';
-import type { WorkspaceRepository } from '../../../github/application/pull-request-access.port';
+import type { WorkspaceRepository } from '../../../github/application/pull-requests/pull-request-access.port';
 import { watchedRepositoryRepositoryFake } from '../../__tests__/pull-requests-ports.spec-support';
 import type { RepositoryWatch } from '../../database/watched-repository.repository.port';
 import { WatchedRepositoriesResolver } from '../watched-repositories.resolver';

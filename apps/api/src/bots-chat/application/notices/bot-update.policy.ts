@@ -6,8 +6,8 @@ import {
   type UpdateBotDto,
 } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
-import { permissionForBotMadeBy } from '../../../bots/domain/bot-creation.policy';
-import type { BotGroupEntity } from '../../../bots/domain/bot-group.entity';
+import { permissionForBotMadeBy } from '../../../bots/domain/creation/bot-creation.policy';
+import type { BotGroupEntity } from '../../../bots/domain/sidebar/bot-group.entity';
 import {
   BOT_PERMISSION_LABELS,
   engineLabelOf,

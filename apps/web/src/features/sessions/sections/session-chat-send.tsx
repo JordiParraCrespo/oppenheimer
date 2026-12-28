@@ -157,7 +157,9 @@ export function SessionChatSend({
           key={question.id}
           questions={question.questions}
           onAnswer={(answers) => {
-            const went = question.questions ? chat.answer(question.questions, answers) : false;
+            const went = question.questions
+              ? chat.answer(question.questions, answers, question.dialog)
+              : false;
             if (went) onSent();
             return went;
           }}

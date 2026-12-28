@@ -9,7 +9,7 @@ import type {
   HostBrowserOutcome,
   HostBrowserPort,
   HostBrowserRequest,
-} from '../application/host-browser.port';
+} from '../application/hosts/host-browser.port';
 
 /**
  * How long past an action's own wait its page may take to come back: the

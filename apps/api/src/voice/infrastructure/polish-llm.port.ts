@@ -1,5 +1,5 @@
 import type { LlmService } from '@oppenheimer/backend-llm';
-import type { PolishModel } from '../application/speech-provider.port';
+import type { PolishModel } from '../application/transcription/speech-provider.port';
 
 /**
  * The model a dictation's polish runs on, as one `LlmService` whichever stack

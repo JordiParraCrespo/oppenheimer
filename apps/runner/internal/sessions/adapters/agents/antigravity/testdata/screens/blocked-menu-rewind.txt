@@ -1,0 +1,40 @@
+────────────────────────────────────────────────────────────
+> hi
+
+  Hello. What shall I do?
+
+────────────────────────────────────────────────────────────
+> /compact
+
+────────────────────────────────────────── Conversation compacted ───────────────────────────────────────────
+                     4 steps summarized · context 1.2k → ~15.7k (40 summary) · took 12s
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Rewind Conversation (chat only)
+Workspace and artifact files are left untouched.
+
+  Plan it
+    (2m ago) · 1 artifact generated
+
+  Overload
+    (1m ago)
+
+  hi
+    (1m ago)
+
+  /compact
+    (1m ago)
+
+  hi
+    (just now)
+
+  /compact
+    (just now)
+
+> (current)
+
+Keyboard: ↑/↓ Navigate  enter Select  esc Cancel
+
+                                                                                          Gemini 4 Neon · high

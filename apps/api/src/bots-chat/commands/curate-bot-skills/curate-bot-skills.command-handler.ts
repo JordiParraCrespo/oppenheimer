@@ -5,7 +5,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
-import type { BotSkillChange, BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
+import type { BotSkillChange, BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import {
   BotSkillCurationResolver,
   type SkillCuration,

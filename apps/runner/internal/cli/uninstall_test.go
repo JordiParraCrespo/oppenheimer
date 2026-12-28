@@ -11,16 +11,25 @@ import (
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/cli"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+
 	hostfake "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
+
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/memory"
+
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
+
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
+
 	svcapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/app"
+
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
+
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
@@ -101,7 +110,14 @@ func (stubbornTerminals) Kill(context.Context, string) error {
 
 type sessionStore struct{ sessions []sessionsdomain.Session }
 
-func (m *sessionStore) Load() ([]sessionsdomain.Session, error) { return m.sessions, nil }
+func (m *sessionStore) Load() ([]sessionsapp.StoredSession, error) {
+	var out []sessionsapp.StoredSession
+	for _, session := range m.sessions {
+		out = append(out, sessionsapp.StoredSession{Session: session})
+	}
+	return out, nil
+}
+
 func (m *sessionStore) Save(sessions []sessionsdomain.Session) error {
 	m.sessions = sessions
 	return nil
@@ -123,7 +139,7 @@ func hostApp(t *testing.T, terminals sessionsapp.Terminals, worktrees *fake.Work
 		t.Fatal(err)
 	}
 	app := &cli.App{
-		Paths: cli.Paths{
+		Paths: layout.Paths{
 			Home: filepath.Join(root, ".oppenheimer"), UserHome: root,
 			Workspaces: workspaces, WorkspacesSource: "default",
 		},

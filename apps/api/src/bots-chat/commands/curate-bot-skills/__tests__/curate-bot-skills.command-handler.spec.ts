@@ -11,8 +11,8 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
-import { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
+import { BotSkillEntity } from '../../../../bots/domain/skills/bot-skill.entity';
 import { botSkillCurationResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type {
   BotSkillCurationResolver,

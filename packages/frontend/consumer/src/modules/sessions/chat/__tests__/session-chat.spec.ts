@@ -1,4 +1,5 @@
 import { bracketedOf } from '@oppenheimer/shared/agents';
+import { questionPickerOf } from '@oppenheimer/shared/sessions';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
 import { SessionChat } from '../session-chat';
@@ -11,7 +12,7 @@ import type { ChatStep } from '../session-chat-types';
  * The chat view's reading of a Claude Code transcript: prompts open turns,
  * tool calls are classified and paired with their results, the CLI's own
  * lines stay out, and a reset starts over. The entries are the runner's
- * compacted lines (`claude_chat.go`), in Claude Code's own names.
+ * compacted lines (`agents/claude/entries.go`), in Claude Code's own names.
  */
 
 const user = (uuid: string, content: unknown, extra: Record<string, unknown> = {}) => ({
@@ -247,6 +248,35 @@ describe('toTurns', () => {
     });
     expect(declined?.status).toBe('failed');
     expect(declined?.answers).toBeNull();
+  });
+
+  // What breaks this: an answered question that says it has no answer, for an
+  // agent whose answers its host's reader hands over as data (Qwen).
+  it('reads whose dialog asks, and answers handed over as data, quotes and all', () => {
+    const question = 'What does "empty" add up to?';
+    const turns = toTurns([
+      user('u1', 'Fix it'),
+      assistant('a1', [
+        {
+          type: 'tool_use',
+          id: 'q1',
+          name: 'AskUserQuestion',
+          input: { dialog: 'qwen', questions: [{ question, options: [{ label: 'Zero' }] }] },
+        },
+      ]),
+      user('r1', [
+        {
+          type: 'tool_result',
+          tool_use_id: 'q1',
+          content: JSON.stringify({ answers: { [question]: 'Say "none"' } }),
+        },
+      ]),
+    ]);
+    const [step] = turns[0]?.steps ?? [];
+    expect(step?.kind === 'tool' && step.call).toMatchObject({
+      dialog: 'qwen',
+      answers: { [question]: 'Say "none"' },
+    });
   });
 
   it("leaves out the CLI's own lines and subagents, and reads a slash command as typed", () => {
@@ -1185,15 +1215,37 @@ describe('typing into the session', () => {
       multiSelect: false,
       options: [{ label: 'A', description: null }],
     };
-    expect(chat.answer([question], [{ picks: [0], other: null }])).toBe(false);
+    expect(chat.answer([question], [{ picks: [0], other: null }], null)).toBe(false);
     chat.connect((data) => typed.push(data));
-    expect(chat.answer([question], [{ picks: [], other: 'Mine' }])).toBe(true);
+    expect(chat.answer([question], [{ picks: [], other: 'Mine' }], null)).toBe(true);
     vi.advanceTimersByTime(0);
     expect(typed).toEqual(['2']);
     vi.advanceTimersByTime(120);
     expect(typed).toEqual(['2', 'Mine']);
     vi.runAllTimers();
     expect(typed).toEqual(['2', 'Mine', '\r']);
+    vi.useRealTimers();
+  });
+
+  // What breaks this: Qwen's question answered with Claude Code's keys, or at
+  // its pace, which types the next answer into the question before it.
+  it('answers a question with the keys and the pace of the dialog that asks it', () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    const question = {
+      header: null,
+      question: 'Which?',
+      multiSelect: true,
+      options: [{ label: 'A', description: null }],
+    };
+    const qwen = questionPickerOf('qwen');
+    chat.connect((data) => typed.push(data));
+    chat.answer([question], [{ picks: [0], other: null }], 'qwen');
+    vi.advanceTimersByTime(qwen.gapMs - 1);
+    expect(typed).toEqual(['1']);
+    vi.runAllTimers();
+    expect(typed).toEqual(['1', ' ', '\r']);
     vi.useRealTimers();
   });
 

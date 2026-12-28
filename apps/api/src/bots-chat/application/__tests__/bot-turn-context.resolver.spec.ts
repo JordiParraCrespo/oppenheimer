@@ -12,7 +12,7 @@ import {
   personMemoryRepositoryFake,
   turnCredentialsFake,
 } from '../../../bots/__tests__/bots-ports.spec-support';
-import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
+import { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { flagEvaluatorFake } from '../../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import {
   botApprovalRepositoryFake,

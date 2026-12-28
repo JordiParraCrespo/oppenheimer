@@ -6,7 +6,7 @@ import { SessionLoaderResolver } from '../../application/session-loader.resolver
 import type {
   HostTranscriptRequest,
   SessionTranscriptPort,
-} from '../../application/session-transcript.port';
+} from '../../application/transcript/session-transcript.port';
 import {
   decodeTranscriptCursor,
   encodeTranscriptCursor,
@@ -14,7 +14,7 @@ import {
   transcriptPageStatus,
   transcriptReasonStatus,
   transcriptRefusalReason,
-} from '../../domain/session-transcript.policy';
+} from '../../domain/transcript/session-transcript.policy';
 import { SessionTranscriptMapper } from '../../session-transcript.mapper';
 import { SESSION_TRANSCRIPT } from '../../sessions.di-tokens';
 import { FindSessionTranscriptQuery } from './find-session-transcript.query';

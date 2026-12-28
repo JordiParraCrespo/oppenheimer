@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { takeMeterReports } from '../domain/session-meter.policy';
+import { takeMeterReports } from '../domain/usage/session-meter.policy';
 
 const hour = 1796382000;
 const event = (idempotencyKey: string, kind: string, payload: string) => ({

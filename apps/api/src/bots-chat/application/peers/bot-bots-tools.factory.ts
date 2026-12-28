@@ -20,8 +20,8 @@ import { CreateBotCommand } from '../../../bots/commands/create-bot/create-bot.c
 import { UpdateBotCommand } from '../../../bots/commands/update-bot/update-bot.command';
 import type { BotListPage } from '../../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
-import type { BotGroupEntity } from '../../../bots/domain/bot-group.entity';
-import type { ModelProviderCredentialEntity } from '../../../bots/domain/model-provider-credential.entity';
+import type { ModelProviderCredentialEntity } from '../../../bots/domain/model-access/model-provider-credential.entity';
+import type { BotGroupEntity } from '../../../bots/domain/sidebar/bot-group.entity';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { FindBotGroupsQuery } from '../../../bots/queries/find-bot-groups/find-bot-groups.query';
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';

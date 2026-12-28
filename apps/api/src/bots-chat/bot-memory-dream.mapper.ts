@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BotMemoryDream } from '@oppenheimer/shared';
-import type { BotMemoryFactEntity } from '../bots/domain/bot-memory-fact.entity';
+import type { BotMemoryFactEntity } from '../bots/domain/memory/bot-memory-fact.entity';
 import type { BotMemoryDreamOrmEntity } from './database/bot-memory-dream.orm-entity';
 import type { DreamFact, DreamState, StoredDream } from './domain/memory/bot-dream.policy';
 import {

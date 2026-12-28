@@ -29,7 +29,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { TurnCredentialsPort } from '../../../apps/api/src/bots/application/turn-credentials.port';
+import type { TurnCredentialsPort } from '../../../apps/api/src/bots/application/model-access/turn-credentials.port';
 import { BotPlacesToolsFactory } from '../../../apps/api/src/bots-chat/application/places/bot-places-tools.factory';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import type { PlacesUsageRepositoryPort } from '../../../apps/api/src/bots-chat/database/places-usage.repository.port';

@@ -1,11 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
+import { VoiceSynthesisResolver } from '../../application/synthesis/voice-synthesis.resolver';
 import {
   VoiceSynthesisTextInvalidError,
   VoiceSynthesisUnavailableError,
 } from '../../application/voice-errors.factory';
-import { VoiceSynthesisResolver } from '../../application/voice-synthesis.resolver';
 import type { VoiceSettingsRepositoryPort } from '../../database/voice-settings.repository.port';
 import { SPEECH_MAX_SECONDS, SPEECH_TEXT_MAX_CHARS } from '../../domain/voice-synthesis.policy';
 import { VOICE_SETTINGS_REPOSITORY } from '../../voice.di-tokens';

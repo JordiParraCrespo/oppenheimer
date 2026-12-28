@@ -5,8 +5,8 @@ import { BotDocumentOrmEntity } from './database/bot-document.orm-entity';
 import type { BotDocumentRevisionPage } from './database/bot-document.repository.port';
 import { BotDocumentRevisionOrmEntity } from './database/bot-document-revision.orm-entity';
 import type { BotDocumentRevision } from './domain/bot.types';
-import { BotDocumentEntity } from './domain/bot-document.entity';
-import { encodeBotRevisionCursor } from './domain/bot-revision-cursor.policy';
+import { BotDocumentEntity } from './domain/documents/bot-document.entity';
+import { encodeBotRevisionCursor } from './domain/documents/bot-revision-cursor.policy';
 import { BotDocumentResponseDto } from './dtos/bot-document.response.dto';
 import {
   type BotDocumentRevisionPageResponseDto,

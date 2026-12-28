@@ -1,13 +1,13 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { CLOUD_REPLY_PREAMBLE } from '@oppenheimer/shared';
-import type { HostClaudeAccountsPort } from '../../../hosts/application/host-claude-accounts.port';
+import type { HostClaudeAccountsPort } from '../../../hosts/application/claude-accounts/host-claude-accounts.port';
 import { HOST_CLAUDE_ACCOUNTS } from '../../../hosts/hosts.di-tokens';
-import { cloudReplyRefusedLog } from '../../application/cloud-reply-log.factory';
-import type { CloudSessionReplyPort } from '../../application/cloud-session-reply.port';
+import { cloudReplyRefusedLog } from '../../application/cloud/cloud-reply-log.factory';
+import type { CloudSessionReplyPort } from '../../application/cloud/cloud-session-reply.port';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
-import { hasCloudChat } from '../../domain/cloud-chat.policy';
+import { hasCloudChat } from '../../domain/cloud/cloud-chat.policy';
 import {
   CLOUD_SESSION_REPLY,
   SESSION_CLOUD_CHAT_REPOSITORY,

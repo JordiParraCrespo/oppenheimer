@@ -28,7 +28,7 @@ import type { AttachmentSink, RunnerLink } from '../../links/application/link-re
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { sessionLookupFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import type { AttachTicket } from '../../sessions/application/session-lookup.port';
-import { previewOrigin } from '../../sessions/domain/session-preview.policy';
+import { previewOrigin } from '../../sessions/domain/previews/session-preview.policy';
 import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
 import { previewCookieKey, verifyPreviewCookie } from '../infrastructure/preview-http.util';
 import { PreviewProxyGateway } from '../infrastructure/preview-proxy.gateway';

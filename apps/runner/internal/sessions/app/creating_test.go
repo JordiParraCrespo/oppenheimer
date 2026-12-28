@@ -131,8 +131,8 @@ func TestASessionBeingCreatedIsKnownAndASecondCreateJoinsIt(t *testing.T) {
 	if len(svc.List()) != 0 {
 		t.Fatal("a session in creation is listed")
 	}
-	if _, err := svc.Stop(context.Background(), creatingID); err == nil {
-		t.Fatal("a session in creation has nothing to stop yet; the stop must be refused")
+	if _, err := svc.Restart(context.Background(), creatingID); err == nil {
+		t.Fatal("a session in creation has nothing to restart yet; the restart must be refused")
 	}
 	close(git.release)
 
@@ -206,8 +206,8 @@ func TestAnAttachIsServedWhileTheCreateIsStillCloning(t *testing.T) {
 
 	// The clone is still gated, so the create has not landed — and nothing
 	// else may act on the session yet.
-	if _, err := svc.Stop(context.Background(), creatingID); err == nil {
-		t.Fatal("a session being created has nothing to stop yet; the stop must be refused")
+	if _, err := svc.Restart(context.Background(), creatingID); err == nil {
+		t.Fatal("a session being created has nothing to restart yet; the restart must be refused")
 	}
 	close(git.release)
 }

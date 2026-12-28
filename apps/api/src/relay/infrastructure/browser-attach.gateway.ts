@@ -32,7 +32,7 @@ import { ABILITY, CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
 import type { CredentialOwner } from '../../auth/domain/scope-context.types';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../hosts/hosts.di-tokens';
 import type {
   AttachmentClosedReason,
@@ -44,7 +44,7 @@ import type {
 import { LINK_REGISTRY } from '../../links/links.di-tokens';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../organizations/organizations.di-tokens';
-import type { SessionInteractionPort } from '../../sessions/application/session-interaction.port';
+import type { SessionInteractionPort } from '../../sessions/application/activity/session-interaction.port';
 import {
   type AttachTicket,
   attachTicketKey,
@@ -90,7 +90,7 @@ const HISTORY_ASK_WAIT_MS = 15_000;
  * attachment lives in whichever process holds the socket. A timer on every
  * attachment bounds revocation to this interval on every replica, with no
  * pub/sub. Paired on purpose with `OWNER_RECHECK_MS` in
- * hosts/application/host-presence.resolver.ts: both re-check on the same minute.
+ * hosts/application/presence/host-presence.resolver.ts: both re-check on the same minute.
  */
 export const REAUTHORIZE_INTERVAL_MS = 60_000;
 

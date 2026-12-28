@@ -2,8 +2,8 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotPermission } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotEntity } from '../domain/bot.entity';
-import type { BotDocumentEntity } from '../domain/bot-document.entity';
-import type { BotSkillEntity } from '../domain/bot-skill.entity';
+import type { BotDocumentEntity } from '../domain/documents/bot-document.entity';
+import type { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 
 /**
  * `missing`: the bot, or for a duplicate the bot it copies, was deleted between the read and the write. `group-missing`: so was its new group.

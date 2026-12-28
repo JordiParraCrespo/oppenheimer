@@ -1,13 +1,13 @@
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
 import { oggOpus } from '../../../__tests__/ogg-opus.spec-support';
 import { expectVoiceError, voiceRejectionOf } from '../../../__tests__/voice-errors.spec-support';
-import type { Synthesizer } from '../../../application/synthesis-provider.port';
-import { SynthesisProviderRegistry } from '../../../application/synthesis-provider.registry';
+import type { Synthesizer } from '../../../application/synthesis/synthesis-provider.port';
+import { SynthesisProviderRegistry } from '../../../application/synthesis/synthesis-provider.registry';
+import { VoiceSynthesisResolver } from '../../../application/synthesis/voice-synthesis.resolver';
 import {
   VoiceSynthesisTextInvalidError,
   VoiceSynthesisUnavailableError,
 } from '../../../application/voice-errors.factory';
-import { VoiceSynthesisResolver } from '../../../application/voice-synthesis.resolver';
 import type { VoiceSettingsRepositoryPort } from '../../../database/voice-settings.repository.port';
 import { VoiceErrors } from '../../../domain/voice.errors';
 import { SynthesizeSpeechCommand } from '../synthesize-speech.command';

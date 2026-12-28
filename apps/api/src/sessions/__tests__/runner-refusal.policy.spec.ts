@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { runnerCanStart, runnerRefusal, runnerTakesPlace } from '../domain/runner-refusal.policy';
+import {
+  runnerCanStart,
+  runnerRefusal,
+  runnerTakesPlace,
+} from '../domain/launch/runner-refusal.policy';
 
 /**
  * The one rule for whether a host's runner can take a session: the agent from

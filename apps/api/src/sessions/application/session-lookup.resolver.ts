@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SessionShareRepositoryPort } from '../database/session-share.repository.port';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
-import type { SessionShareViewer } from '../domain/session-share.entity';
+import type { SessionShareViewer } from '../domain/sharing/session-share.entity';
 import { SESSION_SHARE_REPOSITORY, WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
 import type {
   SessionAttachTarget,

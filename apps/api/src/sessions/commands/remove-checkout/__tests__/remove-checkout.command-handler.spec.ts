@@ -4,7 +4,7 @@ import { workSessionRepositoryFake } from '../../../__tests__/session-repository
 import { storedSession } from '../../../__tests__/session-rows.spec-support';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import { SessionCheckoutEntity } from '../../../domain/session-checkout.entity';
+import { SessionCheckoutEntity } from '../../../domain/checkouts/session-checkout.entity';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { RemoveCheckoutCommand } from '../remove-checkout.command';
 import { RemoveCheckoutCommandHandler } from '../remove-checkout.command-handler';

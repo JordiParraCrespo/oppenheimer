@@ -1,11 +1,11 @@
 import { vi } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
-import { GithubAccessResolver } from '../application/github-access.resolver';
-import { GithubTokenResolver } from '../application/github-token.resolver';
-import { GithubUserGrantResolver } from '../application/github-user-grant.resolver';
-import { InstallStateResolver } from '../application/install-state.resolver';
-import { PullRequestSnapshotResolver } from '../application/pull-request-snapshot.resolver';
+import { GithubAccessResolver } from '../application/credentials/github-access.resolver';
+import { GithubTokenResolver } from '../application/credentials/github-token.resolver';
+import { GithubUserGrantResolver } from '../application/credentials/github-user-grant.resolver';
+import { InstallStateResolver } from '../application/installations/install-state.resolver';
+import { PullRequestSnapshotResolver } from '../application/pull-requests/pull-request-snapshot.resolver';
 import { GithubTokenMapper } from '../github-token.mapper';
 import {
   githubAppFake,

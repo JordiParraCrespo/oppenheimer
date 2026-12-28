@@ -24,9 +24,9 @@ import {
   hostKeyFake,
   hostRepositoryFake,
 } from '../../hosts/__tests__/hosts-ports.spec-support';
-import { HostAssertionResolver } from '../../hosts/application/host-assertion.resolver';
-import type { HostPresencePort } from '../../hosts/application/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
+import { HostAssertionResolver } from '../../hosts/application/credentials/host-assertion.resolver';
+import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HostEntity } from '../../hosts/domain/host.entity';
 import { keyFingerprint } from '../../hosts/infrastructure/host-assertion.util';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
@@ -37,12 +37,12 @@ import { sessionSpawnFake } from '../../sessions/__tests__/sessions-ports.spec-s
 import type {
   RecordSessionEventsPort,
   RunnerEventBatch,
-} from '../../sessions/application/record-session-events.port';
+} from '../../sessions/application/runner-events/record-session-events.port';
+import type { SessionReconciliationPort } from '../../sessions/application/runner-events/session-reconciliation.port';
 import type {
   AttachTicket,
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
-import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
 import { RelayHostBrowserAdapter } from '../../sessions/infrastructure/relay-host-browser.adapter';
 import { RelayHostComputerAdapter } from '../../sessions/infrastructure/relay-host-computer.adapter';
 import { HostUnpairedDomainEventHandler } from '../application/event-handlers/host-unpaired.domain-event-handler';

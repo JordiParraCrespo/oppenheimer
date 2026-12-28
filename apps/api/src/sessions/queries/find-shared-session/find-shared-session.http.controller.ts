@@ -7,7 +7,7 @@ import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { OptionalApiAuthGuard } from '../../../auth/guards/optional-api-auth.guard';
 import { CurrentShareViewer } from '../../decorators/current-share-viewer.decorator';
-import type { SessionShareViewer } from '../../domain/session-share.entity';
+import type { SessionShareViewer } from '../../domain/sharing/session-share.entity';
 import { SharedSessionResponseDto } from '../../dtos/session-share.response.dto';
 import { FindSharedSessionQuery } from './find-shared-session.query';
 import { FindSharedSessionRequest } from './find-shared-session.request.dto';

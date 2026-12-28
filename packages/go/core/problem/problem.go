@@ -112,15 +112,13 @@ func Status(status int) *Error {
 }
 
 // The generic catalog every service shares. Bounded contexts declare their
-// own entries next to their domain (see apps/runner/internal/apikeys/domain/errors.go).
+// own entries next to their domain (see apps/runner/internal/sessions/domain/errors.go).
 var (
-	ErrValidation   = New("RUNNER_001", http.StatusBadRequest, "Validation failed")
-	ErrUnauthorized = New("RUNNER_002", http.StatusUnauthorized, "Authentication required")
-	ErrForbidden    = New("RUNNER_003", http.StatusForbidden, "Insufficient scope")
-	ErrNotFound     = New("RUNNER_004", http.StatusNotFound, "Resource not found")
-	ErrConflict     = New("RUNNER_005", http.StatusConflict, "Conflict")
-	ErrPayloadSize  = New("RUNNER_006", http.StatusRequestEntityTooLarge, "Payload too large")
-	ErrInternal     = New("RUNNER_500", http.StatusInternalServerError, "Internal server error")
+	ErrValidation  = New("RUNNER_001", http.StatusBadRequest, "Validation failed")
+	ErrNotFound    = New("RUNNER_004", http.StatusNotFound, "Resource not found")
+	ErrConflict    = New("RUNNER_005", http.StatusConflict, "Conflict")
+	ErrPayloadSize = New("RUNNER_006", http.StatusRequestEntityTooLarge, "Payload too large")
+	ErrInternal    = New("RUNNER_500", http.StatusInternalServerError, "Internal server error")
 )
 
 var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)

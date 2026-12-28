@@ -6,13 +6,13 @@ import {
   hostPairingTokenRepositoryFake,
   hostRepositoryFake,
 } from '../../../__tests__/hosts-ports.spec-support';
-import { HostReadResolver } from '../../../application/host-read.resolver';
-import type { HostUsagePort } from '../../../application/host-usage.port';
-import { HostUsageRegistry } from '../../../application/host-usage.registry';
+import { HostReadResolver } from '../../../application/overview/host-read.resolver';
+import type { HostUsagePort } from '../../../application/overview/host-usage.port';
+import { HostUsageRegistry } from '../../../application/overview/host-usage.registry';
 import type { HostRepositoryPort } from '../../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../../database/host-pairing-token.repository.port';
 import { HostEntity } from '../../../domain/host.entity';
-import { HostPairingTokenEntity } from '../../../domain/host-pairing-token.entity';
+import { HostPairingTokenEntity } from '../../../domain/pairing/host-pairing-token.entity';
 import { FindPairingTokenQuery } from '../find-pairing-token.query';
 import { FindPairingTokenQueryHandler } from '../find-pairing-token.query-handler';
 

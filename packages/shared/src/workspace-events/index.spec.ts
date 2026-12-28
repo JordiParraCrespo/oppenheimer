@@ -15,6 +15,8 @@ describe('isWorkspaceEvent', () => {
     expect(isWorkspaceEvent({ type: 'botTurn.changed', id: 't', botId: 'b' })).toBe(true);
     expect(isWorkspaceEvent({ type: 'inboxMark.changed', itemKey: 'approval:ap' })).toBe(true);
     expect(isWorkspaceEvent({ type: 'inboxReport.changed', id: 'r' })).toBe(true);
+    expect(isWorkspaceEvent({ type: 'whatsappAccount.changed', id: 'w' })).toBe(true);
+    expect(isWorkspaceEvent({ type: 'gmailConnection.changed', id: 'g' })).toBe(true);
   });
 
   it('refuses a variant without the field it names, or a type it does not know', () => {
@@ -25,6 +27,8 @@ describe('isWorkspaceEvent', () => {
     expect(isWorkspaceEvent({ type: 'botTurn.changed', id: 't' })).toBe(false);
     expect(isWorkspaceEvent({ type: 'inboxMark.changed', id: 'x' })).toBe(false);
     expect(isWorkspaceEvent({ type: 'inboxReport.changed', itemKey: 'report:r' })).toBe(false);
+    expect(isWorkspaceEvent({ type: 'whatsappAccount.changed' })).toBe(false);
+    expect(isWorkspaceEvent({ type: 'gmailConnection.changed' })).toBe(false);
     expect(isWorkspaceEvent({ type: 'invoice.paid', id: 'x' })).toBe(false);
     expect(isWorkspaceEvent({ type: 'session.changed' })).toBe(false);
     expect(isWorkspaceEvent({ type: 'project.changed' })).toBe(false);
