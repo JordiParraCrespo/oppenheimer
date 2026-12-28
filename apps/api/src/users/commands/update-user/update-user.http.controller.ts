@@ -43,8 +43,7 @@ export class UpdateUserHttpController {
   @RequireScopes('users:write')
   @ApiOperation({
     summary: 'Update user',
-    description:
-      'Only the fields sent are written. Setting `isActive` to false refuses the account’s next request and then ends its sessions.',
+    description: 'Changes the first and last name. Only the fields sent are written.',
   })
   @ApiResponse({ status: 200, type: UserResponseDto })
   @ApiProblemResponse({

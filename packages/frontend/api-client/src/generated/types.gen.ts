@@ -13800,7 +13800,7 @@ export type FindSharedSessionErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * SESSIONS_023 — Not shared with you
+     * SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it
      */
     403: ProblemDetailsDto;
     /**
@@ -13834,7 +13834,7 @@ export type IssueSharedAttachTicketErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * SESSIONS_023 — Not shared with you
+     * SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it
      */
     403: ProblemDetailsDto;
     /**

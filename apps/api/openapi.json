@@ -1206,7 +1206,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent are written. Setting `isActive` to false refuses the account’s next request and then ends its sessions.",
+        "description": "Changes the first and last name. Only the fields sent are written.",
         "operationId": "updateUser",
         "parameters": [
           {
@@ -4002,7 +4002,7 @@
     },
     "/api/v1/organizations/{orgId}/leave": {
       "post": {
-        "description": "The caller’s own way out: it ends their membership and the access that came with it. The last owner cannot leave.",
+        "description": "Ends the caller’s own membership and the access that came with it. It asks for a role that may read the member list, and the last owner cannot leave.",
         "operationId": "leaveOrganization",
         "parameters": [
           {
@@ -11766,7 +11766,7 @@
             }
           },
           "403": {
-            "description": "SESSIONS_023 — Not shared with you",
+            "description": "SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11839,7 +11839,7 @@
             }
           },
           "403": {
-            "description": "SESSIONS_023 — Not shared with you",
+            "description": "SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it",
             "content": {
               "application/problem+json": {
                 "schema": {

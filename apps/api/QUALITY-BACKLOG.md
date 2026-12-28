@@ -47,6 +47,8 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-13 | The unpaged list of an organization's invitations reads 100 of any status and then keeps the pending ones, so some can go missing | `organizations/infrastructure/invitation-auth.gateway.ts` | P2, read |
 | B-14 | `GET /admin/users` takes any `limit`: `listUsersQuerySchema` and its maximum of 100 are not applied | `admin/queries/list-users/list-users.http.controller.ts` | P3, run |
 | B-15 | Banning without an end an account whose ban is timed keeps the old end | `admin/infrastructure/admin-auth.gateway.ts` | P2, run |
+| B-16 | Nothing over HTTP deactivates an account: `updateUserSchema` has no `isActive`, so `PATCH /users/{id}` answers 200 and drops it, and the code that ends a deactivated account's sessions is never reached | `users/commands/update-user/update-user.http.controller.ts` | P2, run |
+| B-17 | A plain member cannot leave an organization: the route asks for `read Member`, which that role does not hold | `organizations/commands/leave-organization/leave-organization.http.controller.ts` | P3, run |
 
 ## Closed
 

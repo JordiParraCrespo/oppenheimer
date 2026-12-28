@@ -31,7 +31,7 @@ export class LeaveOrganizationHttpController {
   @ApiOperation({
     summary: 'Leave an organization',
     description:
-      'The caller’s own way out: it ends their membership and the access that came with it. The last owner cannot leave.',
+      'Ends the caller’s own membership and the access that came with it. It asks for a role that may read the member list, and the last owner cannot leave.',
   })
   @ApiResponse({ status: 201, type: MemberResponseDto })
   leave(

@@ -274,7 +274,7 @@ export const findUserById = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Update user
  *
- * Only the fields sent are written. Setting `isActive` to false refuses the account’s next request and then ends its sessions.
+ * Changes the first and last name. Only the fields sent are written.
  */
 export const updateUser = <ThrowOnError extends boolean = false>(options: Options<UpdateUserData, ThrowOnError>): RequestResult<UpdateUserResponses, UpdateUserErrors, ThrowOnError> => (options.client ?? client).patch<UpdateUserResponses, UpdateUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -714,7 +714,7 @@ export const removeMember = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Leave an organization
  *
- * The caller’s own way out: it ends their membership and the access that came with it. The last owner cannot leave.
+ * Ends the caller’s own membership and the access that came with it. It asks for a role that may read the member list, and the last owner cannot leave.
  */
 export const leaveOrganization = <ThrowOnError extends boolean = false>(options: Options<LeaveOrganizationData, ThrowOnError>): RequestResult<LeaveOrganizationResponses, LeaveOrganizationErrors, ThrowOnError> => (options.client ?? client).post<LeaveOrganizationResponses, LeaveOrganizationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
