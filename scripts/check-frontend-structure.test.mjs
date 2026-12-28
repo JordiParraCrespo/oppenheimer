@@ -656,7 +656,17 @@ export function Things({ page }) {
     'two-children': [all, '<ThingCount rows={rows} /><ThingList rows={rows} />'],
     'may-not-read': [all, '<ThingCount rows={rows} />'],
     callback: [all, '<ThingList onPick={(id) => open(rows.find((row) => row.id === id))} />'],
+    'hands-and-reads': [all, '<ThingList rows={rows} onPick={(id) => open(rows.indexOf(id))} />'],
+    'starts-over': [all, '<ThingList key={rows.length} rows={rows} />'],
     seeds: [all, '<ThingList initialRows={rows} />'],
+    calls: [
+      'mutate, isPending',
+      '<ThingList isPending={isPending} onSave={(row) => mutate(row)} />',
+    ],
+    'calls-too': [
+      'mutate, isPending',
+      '<Button onClick={() => mutate(null)} /><ThingList isPending={isPending} onSave={(row) => mutate(row)} />',
+    ],
   };
   const { report } = check(
     Object.fromEntries(
@@ -670,9 +680,13 @@ export function Things({ page }) {
     [...report.matchAll(/screens\/(\S+)\.tsx: subscribes to `(.*?)` only to hand it to <(\w+)/g)]
       .map(([, file, names, child]) => `${file}: ${names} to ${child}`)
       .sort(),
-    ['hands-all: rows, isPending to ThingList', 'hands-one: rows to ThingList'],
+    [
+      'calls: mutate, isPending to ThingList',
+      'hands-all: rows, isPending to ThingList',
+      'hands-one: rows to ThingList',
+    ],
   );
-  assert.match(report, /: 2 problems/, report);
+  assert.match(report, /: 3 problems/, report);
 });
 
 test('a query a control of the parent waits on, or whose value it reads, passes; one the parent only draws the failure of does not', () => {
@@ -701,6 +715,33 @@ export function Thing() {
   );
 });
 
+test('a value read out of a query passes when the parent uses it too: to guard, as a key, in a callback', () => {
+  const screen = (guard, props) => `import { useThing } from '@oppenheimer/frontend-consumer/react';
+import { EditThing } from '../dialogs/edit-thing';
+export function Thing({ thingId }) {
+  const read = useThing(thingId);
+  const thing = read.data ?? null;
+  ${guard}
+  return <Page><EditThing thing={thing} ${props} /></Page>;
+}
+`;
+  const inModule = (body) => check({ 'src/things/screens/thing.tsx': body });
+  const inFeature = (body) => checkPhone({ 'features/things/screens/thing.tsx': body });
+  for (const run of [inModule, inFeature]) {
+    for (const [guard, props] of [
+      ['if (!thing) return <NotFound />;', ''],
+      ['', 'key={thing?.id}'],
+      ['', 'onDone={() => leave(thing)}'],
+    ]) {
+      assert.match(run(screen(guard, props)).report, /conform/, `${guard}${props}`);
+    }
+    assert.match(
+      run(screen('if (!thingId) return <NotFound />;', 'isOpen')).report,
+      /thing\.tsx: subscribes to `thing` only to hand it to <EditThing/,
+    );
+  }
+});
+
 test('a mutation the parent calls too passes; one only its dialog calls does not', () => {
   const run = (button) =>
     check({
@@ -708,7 +749,7 @@ test('a mutation the parent calls too passes; one only its dialog calls does not
 import { EditThing } from '../dialogs/edit-thing';
 export function Thing() {
   const save = useSaveThing();
-  return <Page>${button}<EditThing onSave={(name) => save.mutate(name)} isPending={save.isPending} /></Page>;
+  return <Page>${button}<EditThing onSave={(name) => { if (!name) { return; } save.mutate(name); }} isPending={save.isPending} /></Page>;
 }
 `,
     }).report;

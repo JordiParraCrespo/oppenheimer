@@ -247,23 +247,49 @@ function jsxUsages(source, name) {
   return tags;
 }
 
-/**
- * An opening tag without its `initial…={…}` props. A child seeds its own state
- * from one and never follows it, so the parent has to hold the query until the
- * value is there.
- */
-function withoutSeeds(tag) {
+/** An opening tag without the `name={…}` props that `isCut` names, those inside another prop too. */
+function withoutProps(tag, isCut) {
   let rest = tag;
-  for (let seed = /\binitial[A-Z]\w*={/.exec(rest); seed; seed = /\binitial[A-Z]\w*={/.exec(rest)) {
-    let end = seed.index + seed[0].length;
+  const start = /\b([\w-]+)={/g;
+  for (let prop = start.exec(rest); prop; prop = start.exec(rest)) {
+    let end = start.lastIndex;
     for (let depth = 1; depth > 0 && end < rest.length; end += 1) {
       if (rest[end] === '{') depth += 1;
       else if (rest[end] === '}') depth -= 1;
     }
-    rest = rest.slice(0, seed.index) + rest.slice(end);
+    if (!isCut(prop[1], rest.slice(start.lastIndex, end - 1))) continue;
+    rest = rest.slice(0, prop.index) + rest.slice(end);
+    start.lastIndex = prop.index;
   }
   return rest;
 }
+
+/**
+ * An `initial…={…}` prop. A child seeds its own state from one and never follows
+ * it, so the parent has to hold the query until the value is there.
+ */
+const isSeed = (name) => /^initial[A-Z]/.test(name);
+
+const withoutSeeds = (tag) => withoutProps(tag, isSeed);
+
+/** Any of these names itself, not a key, an attribute or a field of something else. */
+const saysAnyOf = (names) => `(?<![^.]\\.)\\b(?:${names.join('|')})\\b(?![:=])`;
+
+/**
+ * Whether a prop hands the child what `held` matches. In a callback the parent is
+ * the one that reads it, and by a `key` the parent says when the child starts over.
+ */
+function handing(held) {
+  const outsideACallback = new RegExp(`^(?:(?!=>)[^{}])*${held}`);
+  return (name, value) => name !== 'key' && outsideACallback.test(value);
+}
+
+/** A component's source with the props that `isCut` names taken out of each `<consumer>`. */
+const ownOf = (source, consumer, isCut) =>
+  jsxUsages(source, consumer).reduce(
+    (own, tag) => own.replace(tag, () => withoutProps(tag, isCut)),
+    source,
+  );
 
 /**
  * Whether the parent uses `binding` for itself, beside handing it to
@@ -273,14 +299,20 @@ function withoutSeeds(tag) {
  * failure is not a use: the consumer that fetches draws those.
  */
 function usedByParent(source, binding, consumer) {
-  let own = source;
-  for (const tag of jsxUsages(source, consumer)) own = own.replace(tag, '');
+  const own = ownOf(source, consumer, () => true);
   return (
     new RegExp(`\\bdisabled={[^{}]*\\b${binding}\\b[^{}]*}`).test(own) ||
     new RegExp(`\\b${binding}(?:\\.data)?\\??\\.(?!(?:${QUERY_FIELDS.join('|')}|refetch)\\b)`).test(
       own,
     )
   );
+}
+
+/** The same for a value that was read out of the query: wherever the parent says its name again. */
+function valueUsedByParent(source, binding, consumer) {
+  const held = saysAnyOf([binding]);
+  const declared = new RegExp(`\\b(?:const|let)\\s+${binding}\\s*=`, 'g');
+  return new RegExp(held).test(ownOf(source, consumer, handing(held)).replace(declared, ''));
 }
 
 /** The names a file imports from a product package's React entrypoint — its query and mutation hooks. */
@@ -335,10 +367,11 @@ function featureComponentsOf(source) {
 
 /**
  * The identifiers in `source` that hold a query result, or something read out of
- * one. Two passes, so `const rows = roles.data?.data ?? []` counts as derived.
+ * one, each with whether it is the second. Two passes, so
+ * `const rows = roles.data?.data ?? []` counts as derived.
  */
 function queryBindingsOf(source, hooks) {
-  const bound = new Set();
+  const bound = new Map();
   for (const hook of hooks) {
     const pattern = new RegExp(
       `\\b(?:const|let)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*${hook}\\s*\\(`,
@@ -346,19 +379,19 @@ function queryBindingsOf(source, hooks) {
     );
     let match = pattern.exec(source);
     while (match !== null) {
-      bound.add(match[1]);
+      bound.set(match[1], false);
       match = pattern.exec(source);
     }
   }
   for (let pass = 0; pass < 2; pass += 1) {
-    for (const name of [...bound]) {
+    for (const name of [...bound.keys()]) {
       const pattern = new RegExp(
         `\\b(?:const|let)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*${name}[.?]`,
         'g',
       );
       let match = pattern.exec(source);
       while (match !== null) {
-        bound.add(match[1]);
+        bound.set(match[1], true);
         match = pattern.exec(source);
       }
     }
@@ -392,7 +425,7 @@ function checkQueryStaysHome(raw, label, locals) {
   const consumers = new Map();
   for (const [component, origin] of locals) {
     for (const tag of jsxUsages(source, component)) {
-      for (const binding of bindings) {
+      for (const binding of bindings.keys()) {
         const readIn = (text) =>
           new RegExp(`\\b${binding}\\s*[.?]\\s*(?:${QUERY_FIELDS.join('|')})\\b`).test(text) ||
           new RegExp(`=\\s*{\\s*${binding}\\s*}`).test(text);
@@ -409,7 +442,9 @@ function checkQueryStaysHome(raw, label, locals) {
   for (const [binding, readers] of consumers) {
     if (readers.size !== 1) continue;
     const [component, { path, reads, follows }] = [...readers][0];
-    if (!reads || !follows || usedByParent(source, binding, component)) continue;
+    if (!reads || !follows) continue;
+    const isUsed = bindings.get(binding) ? valueUsedByParent : usedByParent;
+    if (isUsed(source, binding, component)) continue;
     failForOneChild(label, binding, component, path);
   }
 }
@@ -417,9 +452,10 @@ function checkQueryStaysHome(raw, label, locals) {
 /**
  * The same for a query that is taken apart where it is called, as in
  * `const { data: hosts = [], error } = useHosts()`. The names of one call are
- * one query, and a parent that says any of them outside the one child's tag
- * uses it. Here that goes for a skeleton while `isPending` too: the part behind
- * it may be one that a list draws as well. A pattern inside the pattern goes by.
+ * one query, and a parent that says any of them beside handing it to the one
+ * child uses it. Here that goes for a skeleton while `isPending` too: the part
+ * behind it may be one that a list draws as well. A pattern inside the pattern
+ * goes by.
  */
 function checkPartsStayHome(source, label, locals, hooks) {
   const calls = new RegExp(
@@ -428,14 +464,16 @@ function checkPartsStayHome(source, label, locals, hooks) {
   );
   for (const [call, pattern] of source.matchAll(calls)) {
     const names = pattern.split(',').flatMap((part) => part.match(/\w+(?=\s*(?:=|$))/) ?? []);
-    // The names themselves, not a key, an attribute or a field of something else.
-    const held = `(?<![^.]\\.)\\b(?:${names.join('|')})\\b(?![:=])`;
-    // In a callback, the parent is the one that reads it.
-    const isHanded = new RegExp(`={(?:(?!=>)[^{}])*${held}`);
+    const held = saysAnyOf(names);
+    const isHanded = handing(held);
+    const isFollowed = (name, value) => !isSeed(name) && isHanded(name, value);
+    // A mutation that a callback starts for the child is the child's.
+    const isCalled = new RegExp(`${held}\\(`);
     for (const [component, { path, reads }] of locals) {
       const tags = jsxUsages(source, component);
-      if (!reads || !tags.some((tag) => isHanded.test(withoutSeeds(tag)))) continue;
-      const own = tags.reduce((rest, tag) => rest.replace(tag, ''), source.replace(call, ''));
+      if (!reads || tags.every((tag) => withoutProps(tag, isFollowed) === tag)) continue;
+      const isChilds = (name, value) => isHanded(name, value) || isCalled.test(value);
+      const own = ownOf(source.replace(call, ''), component, isChilds);
       if (!new RegExp(held).test(own)) failForOneChild(label, names.join(', '), component, path);
     }
   }
