@@ -241,6 +241,33 @@ func TestRedialsWithAFreshTokenAndBumpsTheEpoch(t *testing.T) {
 	}
 }
 
+// What breaks this: a host that is offline and cannot say for how long, or why.
+func TestALinkSaysSinceWhenItIsDownAndWhy(t *testing.T) {
+	cp := newControlPlane(t)
+	c, _ := link.New(link.Options{
+		ControlPlaneURL: cp.server.URL,
+		Token:           func(context.Context) (string, error) { return "token", nil },
+		Fingerprint:     cp.fingerprint, Handler: &recorder{},
+		Ladder: []time.Duration{20 * time.Millisecond}, Heartbeat: time.Hour,
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go c.Run(ctx)
+	conn := <-cp.conns
+	eventually(t, "up", func() bool { state := c.State(); return state.Up && state.Err == nil })
+
+	cp.server.Config.SetKeepAlivesEnabled(false)
+	_ = cp.server.Listener.Close()
+	before := time.Now()
+	conn.Close(websocket.StatusGoingAway, "relay stopping")
+	eventually(t, "down", func() bool { state := c.State(); return !state.Up && state.Err != nil })
+	went := c.State().Since
+	eventually(t, "a later try", func() bool { return strings.Contains(c.State().Err.Error(), "dial") })
+	if since := c.State().Since; !since.Equal(went) || since.Before(before) {
+		t.Fatalf("down since %v, then since %v: a try that failed moved it", went, since)
+	}
+}
+
 func TestRefusesAControlPlaneWithAnotherKey(t *testing.T) {
 	cp := newControlPlane(t)
 	cp.fingerprint = strings.Repeat("cd", 32)

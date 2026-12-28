@@ -5,8 +5,10 @@
 package domain
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -221,6 +223,10 @@ const (
 	PhaseRolled  Phase = "rolled-back"
 )
 
+// RolledBackByHand is State.Error for a version a person put back
+// (`runner update --rollback`), which nothing was wrong with.
+const RolledBackByHand = "asked for"
+
 // State is update.json: what the last update did, and how many times the new
 // binary has tried to boot. It is the only thing standing between a bad
 // release and a host that flaps forever.
@@ -288,8 +294,27 @@ func Compare(a, b string) int {
 	case bPre == "":
 		return -1
 	default:
-		return strings.Compare(aPre, bPre)
+		return comparePrerelease(aPre, bPre)
 	}
+}
+
+// comparePrerelease goes part by part, numbers as numbers: beta.10 is newer
+// than beta.9.
+func comparePrerelease(a, b string) int {
+	return slices.CompareFunc(strings.Split(a, "."), strings.Split(b, "."), func(a, b string) int {
+		aNumber, aErr := strconv.Atoi(a)
+		bNumber, bErr := strconv.Atoi(b)
+		switch {
+		case aErr == nil && bErr == nil:
+			return cmp.Compare(aNumber, bNumber)
+		case aErr == nil:
+			return -1
+		case bErr == nil:
+			return 1
+		default:
+			return strings.Compare(a, b)
+		}
+	})
 }
 
 func split(v string) (parts [3]int, prerelease string, ok bool) {

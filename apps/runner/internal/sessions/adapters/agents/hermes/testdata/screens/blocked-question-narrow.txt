@@ -1,0 +1,40 @@
+
+────────────────────────────────────────
+The total has no start value.
+∴ Thought for 0s
+────────────────────────────────────────
+
+────────────────────────────────────────
+☤ Hermes
+Let me look.
+────────────────────────────────────────
+╭─ Hermes Agent needs your input ───────────
+─────╮
+
+╭─ Hermes Agent needs your input ────────╮
+│ 1 question                             │
+│ ▸ Which total should an empty wallet   │
+│   have?                                │
+│   ❯ 1. Zero (Recommended)              │
+│     2. None                            │
+│     3. Other (type your answer)        │
+╰────────────────────────────────────────╯
+
+  ↑/↓ to select, Enter to lock, Tab next que
+── ⠏ ❓ Which total should an empty walle...
+?
+ ☤ hermes-stand-in · 1m · …m/app (master)
+
+
+
+
+
+
+
+
+
+
+
+
+
+

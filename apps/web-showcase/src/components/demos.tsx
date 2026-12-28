@@ -104,7 +104,7 @@ import {
   FieldSelectGroup,
   FieldSelectRow,
 } from '@oppenheimer/design-system-web/field-select';
-import { HostCard } from '@oppenheimer/design-system-web/host-card';
+import { HostCard, HostCardProblems } from '@oppenheimer/design-system-web/host-card';
 import { fixCommands } from './host-link-demos';
 import {
   AddRow,
@@ -2106,7 +2106,38 @@ export function HostCardsDemo() {
   return (
     <div className="flex w-full max-w-170 flex-col gap-2.5">
       <HostCard name="jordis-mac-studio" meta="macOS 15 · local" runner="runner 0.14.2" status="running" state="Running · 2 sessions" seen="connected" action={action} />
-      <HostCard name="optimus" meta="Ubuntu 24.04 · 32 vCPU · eu-west" runner="runner 0.14.2" status="idle" state="Idle" seen="connected" action={action} />
+      <HostCard
+        name="optimus"
+        meta="Ubuntu 24.04 · 32 vCPU · eu-west"
+        runner="runner 0.14.2"
+        status="idle"
+        state="Idle"
+        seen="connected"
+        action={action}
+        problems={
+          <HostCardProblems
+            problems={[
+              {
+                key: 'disk',
+                severity: 'fail',
+                severityLabel: 'Problem',
+                title: 'The disk is almost full',
+                detail: '1.2 GiB free where sessions live, under the 2.0 GiB a new one needs',
+                fix: 'Close sessions you’re done with, or free some space on the machine.',
+              },
+              {
+                key: 'crash',
+                severity: 'warn',
+                severityLabel: 'Warning',
+                title: 'The runner crashed this week',
+                detail: 'the runner crashed once in the last week, last with "SIGABRT: abort" · 3 hours ago',
+                fix: 'It restarted and works.',
+              },
+            ]}
+            action={<Button variant="secondary" size="sm">Check again</Button>}
+          />
+        }
+      />
       <FableHostCard action={action} />
     </div>
   );

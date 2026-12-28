@@ -1,0 +1,103 @@
+{
+  "schema": "oppenheimer.manifest/v1",
+  "agent": "omp",
+  "version": "2026.12.24.1",
+  "minEngine": 1,
+  "notes": "Watched against omp 19.8.14 in tmux on 2026-12-24 at 120 and 44 columns, and some at 110, 50 and 36: the first run's steps, a turn waiting, writing, running a command, queued, stopped and finished with a job in the background, the approval of a command, a question and the sign-in picker. The title says the state after its `π`: `!` waits on the person, a spinner works, `>` rests. The first run and the sign-in picker keep the `>`, so their own keys are read first.",
+  "rules": [
+    {
+      "id": "setup",
+      "state": "blocked",
+      "priority": 1050,
+      "region": "bottom:4",
+      "any": ["(?m)^\\s*Up/Down select · Enter confirm"],
+      "note": "The steps of the first run."
+    },
+    {
+      "id": "picker",
+      "state": "blocked",
+      "priority": 1040,
+      "region": "bottom:2",
+      "any": ["│\\s*\\n╰─+╯\\s*\\z"],
+      "note": "A closed box at the foot of the screen, where the prompt was: the models, the sessions, the provider to sign in to. The prompt closes its box too in the IME-safe layout, but leaves the end of its last row open."
+    },
+    {
+      "id": "viewer",
+      "state": "blocked",
+      "priority": 1035,
+      "region": "bottom:2",
+      "any": ["(?m)^\\s*\\d+/\\d+  ↑/↓ step .*\\n─{8,}\\s*(?-m:\\z)"],
+      "note": "The viewer of `/copy` and `/branch`, which keeps the title of a session at rest."
+    },
+    {
+      "id": "sign-in-step",
+      "state": "blocked",
+      "priority": 1030,
+      "region": "bottom:20",
+      "any": ["(?m)^│ \\(⎋ to cancel"],
+      "note": "The code or key a provider's sign-in waits for. Its address is under the box."
+    },
+    {
+      "id": "title-waiting",
+      "state": "blocked",
+      "priority": 1000,
+      "region": "title",
+      "any": ["^π ! "],
+      "note": "An approval or a question."
+    },
+    {
+      "id": "dialog",
+      "state": "blocked",
+      "priority": 990,
+      "region": "bottom:24",
+      "any": [
+        "(?m)^│ (↑/↓ choose · ⏎ select|⏎ deny and send ·).*\\n╰─+╯\\n\\s*\\S+ \\d+\\S* > ",
+        "(?m)^\\s*❓ \\d+\\S* > .*\\n╰─"
+      ],
+      "note": "The keys of an open approval or question over the prompt, or the `❓` the prompt line itself shows. The box and the prompt line together, because a reply can quote a box."
+    },
+    {
+      "id": "title-working",
+      "state": "working",
+      "priority": 970,
+      "region": "title",
+      "any": ["^π [\\x{2801}-\\x{28FF}] "],
+      "note": "A turn under way."
+    },
+    {
+      "id": "upkeep",
+      "state": "working",
+      "priority": 965,
+      "region": "bottom:24",
+      "any": [
+        "(?m)^─+ [\\x{2801}-\\x{28FF}] Running… ",
+        "(?m)^ [\\x{2801}-\\x{28FF}] .*(\\(\\S+ to c|Compacting|Retrying \\(\\d)"
+      ],
+      "note": "A command the person runs with `!`, a compaction and a retry: the title stays at rest through the first two."
+    },
+    {
+      "id": "working",
+      "state": "working",
+      "priority": 960,
+      "region": "bottom:24",
+      "any": ["(?m)^\\s*[\\x{2801}-\\x{28FF}] \\d+\\S* > .*\\n╰─"],
+      "note": "The spinner in the prompt's own line, when the title is not omp's."
+    },
+    {
+      "id": "title-idle",
+      "state": "idle",
+      "priority": 800,
+      "region": "title",
+      "any": ["^π > "],
+      "note": "At rest."
+    },
+    {
+      "id": "prompt",
+      "state": "idle",
+      "priority": 790,
+      "region": "bottom:4",
+      "any": ["(?m)^\\s*π > .*\\n╰─"],
+      "note": "The status line at rest over the prompt."
+    }
+  ]
+}

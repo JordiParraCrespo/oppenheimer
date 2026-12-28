@@ -79,7 +79,6 @@ jobs:
           # console reports nothing. The upload token is a secret, mounted for
           # the build step only and never in an image layer.
           build-args: |
-            VERSION=${{ github.sha }}
             VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}
             VITE_SENTRY_ENVIRONMENT=${{ vars.SENTRY_ENVIRONMENT || 'dev' }}
             VITE_SENTRY_RELEASE=${{ github.sha }}

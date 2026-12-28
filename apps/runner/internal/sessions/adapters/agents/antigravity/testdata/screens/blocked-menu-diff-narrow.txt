@@ -1,0 +1,40 @@
+ Diff (git)  All Changes  Per Turn
+   3 file(s) changed
+
+ > README.md  +2
+   src/wallet.js  +1 -1
+
+   ? [Untracked] src/empty.js  +1
+
+   ←/→ switch view
+   ↑/↓/j/k navigate
+   enter view diff · / search
+   esc dismiss
+                Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

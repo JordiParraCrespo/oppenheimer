@@ -1,0 +1,40 @@
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.6.4
+  Gemini API key
+  Gemini 4 Neon (High)
+  /tmp/vfag/work/app
+
+────────────────────────────────────
+>
+────────────────────────────────────
+   CLI    Other   (tab to cycle)
+
+  Conversations
+  Type to search conversations...
+> hi                         2 steps
+  Tidy up                   18 steps
+  Tidy up                   15 steps
+  Late cmd                  29 steps
+  Say no                    25 steps
+  Quotespin                  8 steps
+  after rewind               8 steps
+  Check the wallet           3 steps
+  Check the wallet           3 steps
+  Check the wallet           3 steps
+  [1-10 of 16 items]
+
+Keyboard: enter Select  f2 Rename
+  f4 Delete  tab Switch Tab
+  esc Go back / Clear search
+
+                Gemini 4 Neon · high
+
+
+
+

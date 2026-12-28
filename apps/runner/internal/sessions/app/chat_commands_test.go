@@ -37,7 +37,7 @@ func TestTheProjectsCommandsRideTheChatsReset(t *testing.T) {
 		want  int
 	}{{domain.AgentClaude, 1}, {domain.AgentCodex, 0}} {
 		t.Run(string(tc.agent), func(t *testing.T) {
-			h := newPromptHarness(t, state.New(t.TempDir()), &promptRecorder{})
+			h := newPromptHarness(t, state.New(state.Options{Dir: t.TempDir()}), &promptRecorder{})
 			session, err := h.svc.Create(context.Background(), app.CreateInput{
 				Repo: "jordi/oppenheimer", BaseBranch: "main", Agent: tc.agent,
 			})

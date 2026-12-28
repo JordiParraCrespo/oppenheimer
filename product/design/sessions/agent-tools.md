@@ -30,7 +30,7 @@ command is taught to every agent by `runner --skill`
   from inside a session (`OPPENHEIMER_SESSION`). The path is resolved
   against the agent's folder and sent to the daemon absolute
   (`POST /v1/sessions/{id}/files` on the local socket,
-  `apps/runner/internal/cli/share.go`).
+  `apps/runner/internal/daemon/socket_sessions.go`).
 - **Any regular file the runner's user can read.** The agent runs as that
   user and could copy any file into its checkout first, so a narrower rule
   (the worktree only) keeps nothing from the person, who is the one it is
@@ -72,7 +72,8 @@ command is taught to every agent by `runner --skill`
 
 - **The command.** `runner sessions notify "line"`, from inside a session:
   one line, 500 bytes at most, through the daemon's socket
-  (`POST /v1/sessions/{id}/notify`, `apps/runner/internal/cli/share.go`).
+  (`POST /v1/sessions/{id}/notify`,
+  `apps/runner/internal/daemon/socket_sessions.go`).
   The runner gives it an id of its own and logs `agent.notified
   { id, text }` through the link's reporter, which keeps it until the
   control plane acks it, so a link that is down only delays it. A runner

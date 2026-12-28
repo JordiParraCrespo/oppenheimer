@@ -445,6 +445,7 @@ export class RunnerLinkGateway {
       case 'telegram.sent':
       case 'shared.preview':
       case 'transcript.page':
+      case 'host.diagnosis':
       case 'host.exec.result':
       case 'host.settings':
       case 'bot.home.written':
