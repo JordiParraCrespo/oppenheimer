@@ -168,7 +168,10 @@
       "apps/api/src/{relay,links,hosts,sessions}/**/!(*.spec|*.spec-support|*.gen).ts",
       "apps/api/src/**/relay-*.adapter.ts"
     ],
-    "adds": "INSERT INTO|CREATE TABLE|ADD (COLUMN\\b|\")|cache\\.(set|getOrSet)\\(|cacheKey<",
+    "adds": [
+      "INSERT INTO|CREATE TABLE|ADD (COLUMN\\b|\")|cache\\.(set|getOrSet)\\(|cacheKey<",
+      "readonly \\w+(: .+)? = new \\w*Map\\b"
+    ],
     "ask": "Does what only the host knows (its windows, its changes, its files, a transcript) go from the host's answer to whoever asked, and into no table and no cache, unless the rule or `product/decisions.md` names that copy?"
   },
   {
@@ -449,9 +452,10 @@
     ],
     "adds": [
       "\\bs\\.(hold|takeTurn|recorded|record|decide|changeWindows|commit)\\(",
+      "func \\(s \\*Service\\) [A-Z]",
       "\\bSessions\\.(?!Get\\(|List\\(|Running\\(|Refresh|Reload\\()\\w+\\(",
       "HandleFunc\\(\"(POST|PUT|PATCH|DELETE) /v1/sessions|link\\.On\\(func\\(m link\\.Session",
-      "^\\t// [A-Z]\\w+ is .*`|Pattern = regexp\\.|\\brecordVersion\\b"
+      "^\\t// [A-Z]\\w+ (and|are|[a-z]*s)\\b|Pattern = regexp\\.|\\brecordVersion\\b"
     ],
     "inComments": true,
     "ask": "Does each command that changes a session take its turn with `hold` before it reads, unless it is one `commit`, take no second session's turn while it holds one, and save edits to the record as it stands then (`decide`, `changeWindows`), never the copy it read? Does each new way in run where its kind does: a subcommand in `changeSessions`, a route of the local socket in `commands.begin`, a message of the link on its session's lane? Does a saved field whose meaning changes get a new `recordVersion`, and a reader for the old one?"

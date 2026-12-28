@@ -392,6 +392,16 @@ const RAISES = {
   'terminal-bytes-stay-whole': [
     [`${RUNNER}/sessions/adapters/terminal/attach.go`, ['\t\t\t\tatt.flow.Credit(n)']],
   ],
+  'host-stays-the-record': [
+    [
+      'apps/api/src/sessions/infrastructure/relay-session-changes.adapter.ts',
+      [
+        '  private readonly answered = new Map<string, SessionChanges>();',
+        '  private readonly answered: Map<string, SessionChanges> = new Map();',
+        '  private readonly answered = new BoundedMap<string, SessionChanges>(MAX_ANSWERS);',
+      ],
+    ],
+  ],
   'next-vendor-is-one-class': [
     [
       HANDLER,
@@ -543,6 +553,7 @@ const RAISES = {
         (asks) => `\ts.${asks}(session)`,
       ),
     ],
+    [`${RUNNER}/sessions/app/restart.go`, ['func (s *Service) Relaunch(id string) error {']],
     ...forEachOf('cli/sessions command/sessions_stop daemon/socket_lifecycle', (file) => [
       `${RUNNER}/${file}.go`,
       ['\tsession, err := a.Sessions.Stop(ctx, id)'],
@@ -562,6 +573,9 @@ const RAISES = {
       `${RUNNER}/sessions/domain/session.go`,
       [
         '\t// Repo is `host/owner/name`. Empty for a folder session.',
+        '\t// Dirty records that the branch has commits that nobody pushed.',
+        '\t// More are all the checkouts, the first one too.',
+        '\t// CheckoutID and GithubRepoID name the row of the workspace.',
         'var repoPattern = regexp.MustCompile(hostOwnerName)',
       ],
     ],
@@ -666,7 +680,23 @@ const RAISES_NOTHING = {
   ],
   'session-is-changed-in-its-turn': [
     `${RUNNER}/cli/sessions.go`,
-    forEachOf('Get List Running RefreshAll Reload', (asks) => `\tfound := a.Sessions.${asks}(ctx)`),
+    [
+      ...forEachOf(
+        'Get List Running RefreshAll Reload',
+        (asks) => `\tfound := a.Sessions.${asks}(ctx)`,
+      ),
+      'func (s *Service) launchLine(id string) string {',
+      '\t// The store is read again, for what an older runner wrote.',
+      '\t// session keeps the name that it was given.',
+      '\t\t// Nobody holds it: the daemon is not running.',
+    ],
+  ],
+  'host-stays-the-record': [
+    `${HOSTS}/application/presence/host-presence.resolver.ts`,
+    [
+      '    const found = new Map<string, HostEntity>();',
+      '  private readonly devices = new HostDeviceMapper();',
+    ],
   ],
   'go-error-reaches-the-caller': [
     `${RUNNER}/daemon/socket_sessions.go`,

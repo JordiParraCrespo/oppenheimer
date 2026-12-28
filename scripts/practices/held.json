@@ -2507,7 +2507,7 @@
         "apps/api/src/sessions/application/__tests__/session-reconciliation.resolver.spec.ts"
       ],
       "review": ["line-that-went-is-not-missed"],
-      "in part": "a new step inside a command that is there, which a second delivery runs again, a frame that the pane’s pump learns to skip in a line without a word such as `Credit` or `queue`, and a host’s answer kept by a module other than `sessions/` and `hosts/`"
+      "in part": "a new step inside a command that is there, which a second delivery runs again, a frame that the pane’s pump learns to skip in a line without a word such as `Credit` or `queue`, and a host’s answer kept by a module other than `sessions/` and `hosts/`, or in memory by anything but a `readonly` field that starts as a `Map`"
     },
     "Schemas carry no message strings": {
       "check": ["scripts/practices/message-in-schema.mjs"],
@@ -2559,7 +2559,7 @@
         "apps/runner/internal/sessions/app/owner_test.go",
         "apps/runner/internal/sessions/app/unfinished_test.go"
       ],
-      "in part": "a read or a typing that takes a session’s turn, a daemon that lets the lock go while it runs, what `hostCommands` promises (a command outlives its client, holds an update back and is waited for at the stop), and a subcommand that hands the sessions on in a field, a `var` or as an interface"
+      "in part": "a read or a typing that takes a session’s turn, a daemon that lets the lock go while it runs, what `hostCommands` promises (a command outlives its client, holds an update back and is waited for at the stop), a subcommand that hands the sessions on in a field, a `var` or as an interface, and a saved field with a meaning that changes in the code alone, or below the first line of its comment"
     },
     "What the runner knows of a coding agent": {
       "check": [
