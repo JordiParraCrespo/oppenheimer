@@ -25,6 +25,8 @@ type rule struct {
 	// home is the package the functions belong in.
 	home string
 	uses map[string]int
+	// statements counts something other than uses of a package.
+	statements func(*ast.File) int
 }
 
 var rules = map[string]rule{
@@ -60,6 +62,23 @@ var rules = map[string]rule{
 		uses: map[string]int{
 			"host/app/bot_home_vault.go":      3,
 			"sessions/adapters/state/file.go": 1,
+		},
+	},
+	"jobs that end the runner with a bug": {
+		statements: goStatements,
+		instead:    "start it with packages/go/core/crash (Go, GoOr, Keep): a panic in a bare goroutine ends the process, and every session on the host is served by it",
+		uses: map[string]int{
+			// Commands a person or an agent runs, each a process of its own.
+			"cli/doctor.go": 1,
+			"cli/mcp.go":    1,
+			// It answers for its own panic, as a finding.
+			"doctor/doctor.go": 1,
+			// Its panic is meant to end the runner.
+			"daemon/hang_watch.go": 2,
+			// The process around one agent: it has nothing else to keep alive.
+			"sessions/adapters/statuspty/wrapper.go": 3,
+			// For tests.
+			"sessions/adapters/fake/pty.go": 1,
 		},
 	},
 	"files written by hand": {
@@ -116,7 +135,11 @@ func TestExceptionsOnlyGetFewer(t *testing.T) {
 			if r.home != "" && strings.HasPrefix(rel, r.home+"/") {
 				continue
 			}
-			if n := usesOf(f, r.pkg, r.functions); n > 0 {
+			count := r.statements
+			if count == nil {
+				count = func(f *ast.File) int { return usesOf(f, r.pkg, r.functions) }
+			}
+			if n := count(f); n > 0 {
 				found[name][rel] = n
 			}
 		}
@@ -146,6 +169,17 @@ func TestExceptionsOnlyGetFewer(t *testing.T) {
 
 func imports(f *ast.File, pkg string) bool {
 	return slices.ContainsFunc(f.Imports, func(imp *ast.ImportSpec) bool { return imp.Path.Value == strconv.Quote(pkg) })
+}
+
+func goStatements(f *ast.File) int {
+	n := 0
+	ast.Inspect(f, func(node ast.Node) bool {
+		if _, ok := node.(*ast.GoStmt); ok {
+			n++
+		}
+		return true
+	})
+	return n
 }
 
 // usesOf counts the mentions of functions of package pkg in f, called or

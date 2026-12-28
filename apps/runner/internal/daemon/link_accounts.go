@@ -106,6 +106,17 @@ func (l *accountLinks) reached() (reached, refused bool) {
 	return len(links) == 0, refused
 }
 
+// progress is what every link's client did so far, and whether one is served.
+func (l *accountLinks) progress() (steps uint64, serving bool) {
+	for _, h := range l.all() {
+		if client, ok := h.client.(interface{ Progress() (uint64, bool) }); ok {
+			n, up := client.Progress()
+			steps, serving = steps+n, serving || up
+		}
+	}
+	return steps, serving
+}
+
 // of is the link of the account session belongs to.
 func (l *accountLinks) of(session sessionsdomain.Session) *linkHandler {
 	return l.get(session.Owner)

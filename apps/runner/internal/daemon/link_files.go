@@ -19,6 +19,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // filePullTimeout bounds one pull and paste, and all of a create's pulls
@@ -72,7 +73,11 @@ func (h *linkHandler) pullCreateFiles(ctx context.Context, attached []link.Sessi
 	)
 	for i, file := range attached {
 		wg.Go(func() {
-			data, err := h.pullFile(ctx, file.ImageID)
+			var data []byte
+			var err error
+			if bug := crash.Contain("fetching an attached file", func() { data, err = h.pullFile(ctx, file.ImageID) }); bug != nil {
+				err = bug
+			}
 			if err != nil {
 				// The first to fail is the reason. The others are for a create
 				// that will fail anyway, and answer only that they were cancelled.

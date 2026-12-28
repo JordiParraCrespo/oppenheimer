@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -698,4 +699,29 @@ func TestKeepsDiallingThroughAProxysBare410(t *testing.T) {
 	if unpaired != 0 {
 		t.Fatalf("OnUnpaired ran %d times for a proxy's 410", unpaired)
 	}
+}
+
+// brokenOnce is a handler whose first heartbeat meets a bug.
+type brokenOnce struct {
+	recorder
+	broken atomic.Bool
+}
+
+func (b *brokenOnce) Heartbeat(ctx context.Context) (link.Heartbeat, error) {
+	if b.broken.CompareAndSwap(false, true) {
+		panic("a session with no screen")
+	}
+	return b.recorder.Heartbeat(ctx)
+}
+
+// A bug met while a heartbeat was built ended the runner. It ends the link,
+// which is dialled again.
+func TestABugWhileALinkIsUpDropsTheLinkAndDialsAgain(t *testing.T) {
+	cp := newControlPlane(t)
+	rec := &brokenOnce{}
+	c := client(t, cp, rec, "token")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go c.Run(ctx)
+	eventually(t, "a second link", func() bool { return c.Live() && c.Epoch() == 2 })
 }

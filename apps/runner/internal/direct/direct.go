@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/pion/webrtc/v4"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // ChannelLabel is the data channel the browser opens for an attachment.
@@ -145,7 +147,7 @@ func (a *Answerer) Answer(ctx context.Context, offer string, iceServers []string
 		// tearing down what owns it), and pion's own close fires the state
 		// callbacks that call end. Both must find it already done, not wait
 		// on themselves.
-		go func() { _ = pc.Close() }()
+		crash.Go("closing a direct channel", func() { _ = pc.Close() })
 		if h.Closed != nil {
 			h.Closed()
 		}
@@ -174,7 +176,11 @@ func (a *Answerer) Answer(ctx context.Context, offer string, iceServers []string
 			}
 		})
 		dc.OnOpen(func() { ch.awaitProof(a.opts.HandshakeTimeout, a.opts.Logger) })
-		dc.OnMessage(func(msg webrtc.DataChannelMessage) { ch.receive(dc, msg, h, a.opts.Logger) })
+		dc.OnMessage(func(msg webrtc.DataChannelMessage) {
+			if crash.Contain("taking a direct message", func() { ch.receive(dc, msg, h, a.opts.Logger) }) != nil {
+				ch.end()
+			}
+		})
 		dc.OnClose(ch.end)
 	})
 
@@ -280,10 +286,10 @@ func (c *Channel) awaitProof(timeout time.Duration, logger *slog.Logger) {
 			c.end()
 		}
 	})
-	go func() {
+	crash.Go("waiting on a direct channel", func() {
 		<-c.done
 		timer.Stop()
-	}()
+	})
 }
 
 // receive is one message from the browser. Until the proof is accepted only

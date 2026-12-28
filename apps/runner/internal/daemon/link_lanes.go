@@ -3,6 +3,8 @@ package daemon
 import (
 	"sync"
 	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // lanes runs work off the link's read loop, one queue per session: commands
@@ -61,7 +63,7 @@ func (l *lanes) runOr(key string, run, dropped func()) {
 	l.queues[key] = nil
 	l.running.Add(1)
 	l.mu.Unlock()
-	go l.drain(key, job)
+	crash.Go("running a session's commands", func() { l.drain(key, job) })
 }
 
 // busy counts the lanes at work, leaving out the one named.
@@ -97,10 +99,10 @@ func (l *lanes) close(timeout time.Duration) bool {
 		job.drop()
 	}
 	done := make(chan struct{})
-	go func() {
+	crash.Go("waiting for commands to end", func() {
 		l.running.Wait()
 		close(done)
-	}()
+	})
 	select {
 	case <-done:
 		return true
@@ -116,7 +118,9 @@ func (l *lanes) close(timeout time.Duration) bool {
 func (l *lanes) drain(key string, job laneJob) {
 	defer l.running.Done()
 	for {
-		job.run()
+		// Most jobs answer for their own panic (tracked). One that does not
+		// must not leave its session's lane busy for good.
+		_ = crash.Contain("a command", job.run)
 		l.mu.Lock()
 		queue := l.queues[key]
 		if len(queue) == 0 {

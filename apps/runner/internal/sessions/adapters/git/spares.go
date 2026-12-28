@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 type spare struct {
@@ -159,10 +160,13 @@ func (c *Client) warm(ctx context.Context, store, base string) *spare {
 	c.mu.Unlock()
 
 	c.warming.Add(1)
-	go func() {
+	crash.Go("making a spare checkout", func() {
 		defer c.warming.Done()
 		defer close(s.done)
-		err := c.prepare(context.WithoutCancel(ctx), store, base, s.path)
+		var err error
+		if bug := crash.Contain("making a spare checkout", func() { err = c.prepare(context.WithoutCancel(ctx), store, base, s.path) }); bug != nil {
+			err = bug
+		}
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if err != nil {
@@ -172,7 +176,7 @@ func (c *Client) warm(ctx context.Context, store, base string) *spare {
 			return
 		}
 		s.ready = true
-	}()
+	})
 	return s
 }
 

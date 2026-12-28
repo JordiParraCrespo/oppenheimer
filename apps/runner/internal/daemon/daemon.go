@@ -134,6 +134,10 @@ type Daemon struct {
 	downloads turn
 	// commands are what shells on this host asked for and is not done yet.
 	commands hostCommands
+	// starting and linksWanted are how far this process got, for the watch
+	// over a start that hangs (hang_watch.go).
+	starting    startStage
+	linksWanted wantedLinks
 }
 
 // New is the daemon over deps. Nothing runs until Run.

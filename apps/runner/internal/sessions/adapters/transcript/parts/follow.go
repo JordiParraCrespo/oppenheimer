@@ -9,6 +9,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 )
 
@@ -121,14 +122,14 @@ func (f *follower) run(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	changed := make(chan struct{}, 1)
-	go func() {
+	crash.Go("hearing of a conversation's changes", func() {
 		_ = f.api.Events(ctx, func(string) {
 			select {
 			case changed <- struct{}{}:
 			default:
 			}
 		})
-	}()
+	})
 	poll := time.NewTicker(pollEvery)
 	defer poll.Stop()
 	for {

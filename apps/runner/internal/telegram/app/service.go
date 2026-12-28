@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
@@ -348,10 +349,10 @@ func (s *Service) startPoll(fresh bool) {
 		wait: s.pollWait, token: s.token, report: s.on, kept: s.Flush,
 	}
 	s.mu.Unlock()
-	go func() {
+	crash.Go("reading Telegram", func() {
 		defer close(done)
-		p.run(ctx, fresh)
-	}()
+		crash.Keep(ctx, "reading Telegram", func(ctx context.Context) { p.run(ctx, fresh) })
+	})
 }
 
 // stopPolling ends the running poller, if any, and waits for it.

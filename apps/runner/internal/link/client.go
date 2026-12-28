@@ -16,6 +16,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/ws"
 )
@@ -105,6 +106,9 @@ type Client struct {
 	epoch atomic.Uint64
 	live  atomic.Bool
 	state State
+	// steps and serving are what Progress answers.
+	steps   atomic.Uint64
+	serving atomic.Bool
 }
 
 // State is how the link stands, for a person asking why the host is quiet.
@@ -208,6 +212,11 @@ func (c *Client) note(up bool, err error) {
 	}
 }
 
+// Progress is for whoever watches that the client is not stuck: steps grows
+// with every try and every wait between two, each of which is bounded, and
+// serving says that a link is up and being read.
+func (c *Client) Progress() (steps uint64, serving bool) { return c.steps.Load(), c.serving.Load() }
+
 // Live reports whether a link is up right now.
 func (c *Client) Live() bool { return c.live.Load() }
 
@@ -220,7 +229,9 @@ func (c *Client) Run(ctx context.Context) error {
 	backoff := retry.Backoff{Steps: c.opts.Ladder, Jitter: 0.1}
 	for {
 		start := time.Now()
+		c.steps.Add(1)
 		err := c.dialOnce(ctx)
+		c.steps.Add(1)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -339,6 +350,7 @@ func (c *Client) dialAndServe(ctx context.Context) error {
 	c.live.Store(true)
 	c.note(true, nil)
 	defer func() {
+		c.serving.Store(false)
 		c.live.Store(false)
 		c.mu.Lock()
 		if c.conn == conn {
@@ -352,11 +364,17 @@ func (c *Client) dialAndServe(ctx context.Context) error {
 
 	c.logger.Info("control-plane link up", slog.String("host", welcome.HostID), slog.Uint64("epoch", epoch))
 	c.opts.Handler.Connected(linkCtx, epoch)
+	c.serving.Store(true)
 
 	errc := make(chan error, 3)
-	go func() { errc <- c.writeLoop(linkCtx, conn, out) }()
-	go func() { errc <- c.heartbeatLoop(linkCtx) }()
-	go func() { errc <- c.readLoop(linkCtx, conn) }()
+	// A bug in one ends this link, as any error does, and the next dial starts
+	// afresh.
+	loop := func(doing string, run func() error) {
+		crash.GoOr(doing, func() { errc <- run() }, func(err error) { errc <- err })
+	}
+	loop("writing to the link", func() error { return c.writeLoop(linkCtx, conn, out) })
+	loop("sending heartbeats", func() error { return c.heartbeatLoop(linkCtx) })
+	loop("reading the link", func() error { return c.readLoop(linkCtx, conn) })
 	err = <-errc
 	stop()
 	return err

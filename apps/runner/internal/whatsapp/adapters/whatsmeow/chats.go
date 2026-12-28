@@ -13,6 +13,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // chatsSettle is how long the device waits after a change to its groups or
@@ -44,28 +45,33 @@ func (d *Device) readChatsSoon(client *whatsmeow.Client, listener app.Events) {
 	}
 	wait := max(chatsSettle, chatsEvery-time.Since(d.chatsAt))
 	d.chatsTimer = time.AfterFunc(wait, func() {
-		if d.current() != client {
-			return
-		}
-		d.chatsMu.Lock()
-		d.chatsAt = time.Now()
-		d.chatsMu.Unlock()
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		chats, err := readChats(ctx, client)
-		if err != nil {
-			d.logger.Warn("whatsapp: the number's groups and contacts could not be read", slog.Any("error", err))
-			return
-		}
-		for _, c := range chats {
-			if c.Kind == domain.ChatGroup && c.Name != "" {
-				if jid, err := types.ParseJID(c.ChatID); err == nil {
-					d.groups.Store(jid, groupName{name: c.Name, at: time.Now()})
-				}
+		_ = crash.Contain("reading WhatsApp's chats", func() { d.tellChats(client, listener) })
+	})
+}
+
+// tellChats hands the listener the number's groups and contacts.
+func (d *Device) tellChats(client *whatsmeow.Client, listener app.Events) {
+	if d.current() != client {
+		return
+	}
+	d.chatsMu.Lock()
+	d.chatsAt = time.Now()
+	d.chatsMu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	chats, err := readChats(ctx, client)
+	if err != nil {
+		d.logger.Warn("whatsapp: the number's groups and contacts could not be read", slog.Any("error", err))
+		return
+	}
+	for _, c := range chats {
+		if c.Kind == domain.ChatGroup && c.Name != "" {
+			if jid, err := types.ParseJID(c.ChatID); err == nil {
+				d.groups.Store(jid, groupName{name: c.Name, at: time.Now()})
 			}
 		}
-		listener.Chats(chats)
-	})
+	}
+	listener.Chats(chats)
 }
 
 // readChats is the groups the number is in and the people among its

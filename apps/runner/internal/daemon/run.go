@@ -46,6 +46,9 @@ func (d *Daemon) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) 
 		return nil
 	}
 	defer stopped()
+	watching, watched := context.WithCancel(ctx)
+	defer watched()
+	d.watchHangs(watching)
 
 	if d.devices, err = d.FindDevices(); err != nil {
 		return err
@@ -159,6 +162,7 @@ func (d *Daemon) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 			Name: "local socket", Critical: true,
 			Start: func(ctx context.Context) (err error) {
 				if listener, err = d.listen(ctx); err == nil {
+					d.starting.done()
 					logger.Info("local socket ready", slog.String("socket", d.Paths.Socket()))
 				}
 				return err
@@ -211,7 +215,7 @@ func (d *Daemon) holdSessions(ctx context.Context, logger *slog.Logger) (release
 	release, free, err := filelock.TryAcquire(d.Paths.SessionsLock())
 	if err == nil && !free {
 		logger.Info("waiting for a command that is changing this host's sessions")
-		release, err = filelock.Acquire(ctx, d.Paths.SessionsLock())
+		d.starting.wait(func() { release, err = filelock.Acquire(ctx, d.Paths.SessionsLock()) })
 	}
 	if ctx.Err() != nil {
 		if err == nil && release != nil {
