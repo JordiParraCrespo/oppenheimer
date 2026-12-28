@@ -15,13 +15,13 @@ export function importedPaths({ fileName, statements }) {
   return paths;
 }
 
-/** The names a file has as types alone: `import type { A }`, `import { type A }`, `import type A`. */
+/** The names a file has as types alone: `import type { A }`, `import { type A }`, `import type A`, `import type * as A`. */
 export function typesImportedBy({ statements }) {
   const clauses = statements.filter(ts.isImportDeclaration).map(({ importClause }) => importClause);
   const names = clauses.flatMap((clause) =>
-    [clause, ...(clause?.namedBindings?.elements ?? [])]
+    [clause, clause?.namedBindings, ...(clause?.namedBindings?.elements ?? [])]
       .filter((each) => clause?.isTypeOnly || each?.isTypeOnly)
-      .map(({ name }) => name?.text),
+      .map((each) => each?.name?.text),
   );
   return new Set(names);
 }

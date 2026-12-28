@@ -9,7 +9,7 @@ import { ANSWER, decoratorsOf, optionOf } from './support/decorators.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
 
 const CHANGES = ['Post', 'Put', 'Patch', 'Delete'];
-const VERBS = ['Get', 'Sse', 'All', ...CHANGES];
+const VERBS = ['Get', 'Head', 'Options', 'Sse', 'All', 'RequestMapping', ...CHANGES];
 
 /** What keeps a route out of the reference, and so out of the generated client. */
 const LEFT_OUT = /^ApiExclude(Endpoint|Controller)$/;
@@ -39,6 +39,11 @@ function saysWhatItRefuses(operation) {
   return REFUSAL.test(summary) || description.some((word) => !known.has(word));
 }
 
+/** An `operationId` in the decorator, or in a constant that the decorator is handed. */
+function hitOwnId(node, file) {
+  if (node.name.getText() === 'operationId') file.hit(node, 'an `operationId` of its own');
+}
+
 export default {
   rule: '.agents/rules/api-config.md#Swagger decorators required',
   fix:
@@ -48,6 +53,8 @@ export default {
     'Take an `operationId` out: `apps/api/src/openapi-document.ts` names the route after its class.',
   reads: (path) => isApi(path) && isProduction(path),
   on: {
+    PropertyAssignment: hitOwnId,
+    ShorthandPropertyAssignment: hitOwnId,
     MethodDeclaration(node, file) {
       const decorators = decoratorsOf(node);
       if (!VERBS.some((verb) => decorators.has(verb))) return;
@@ -56,7 +63,6 @@ export default {
       }
       const operation = decorators.get('ApiOperation');
       if (!operation) return;
-      if (optionOf(operation, 'operationId')) file.hit(operation, 'an `operationId` of its own');
       // A POST that only reads is a query, and lives with them.
       const isChange =
         CHANGES.some((verb) => decorators.has(verb)) && !file.path.includes('/queries/');

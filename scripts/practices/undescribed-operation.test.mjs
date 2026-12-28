@@ -47,6 +47,9 @@ test('a route with one of the three decorators missing is a hit, whatever its ve
   assert.deepEqual(bare(`@Sse() @ApiResponse({ status: 200 })`, "@ApiTags('admin')"), [4]);
   assert.deepEqual(bare('@Get()'), [4, 4, 4]);
   assert.deepEqual(bare('@All()'), [4, 4, 4]);
+  assert.deepEqual(bare('@Head()'), [4, 4, 4]);
+  assert.deepEqual(bare('@Options()'), [4, 4, 4]);
+  assert.deepEqual(bare('@RequestMapping({ method: RequestMethod.GET })'), [4, 4, 4]);
   const problem = '@ApiProblemResponse({ status: 404 })';
   assert.deepEqual(bare(`@Get() ${operation} ${problem}`, "@ApiTags('admin')"), [4]);
   assert.deepEqual(bare(`@Get() ${operation} @ApiOkResponse()`, "@ApiTags('admin')"), []);
@@ -62,4 +65,9 @@ test('a route left out of the reference needs none, and a method that is no rout
 
 test('a route that names itself is a hit', () => {
   assert.deepEqual(at('Get', "{ summary: 'List users', operationId: 'listUsers' }"), [3]);
+  const elsewhere = 'apps/api/src/admin/decorators/admin-read.decorator.ts';
+  const named = "const LIST = { operationId: 'listUsers' };";
+  assert.deepEqual(linesIn(practice, COMMAND, `${named}\n${route('Get', 'LIST')}`), [1]);
+  for (const given of ['operationId: name', 'operationId'])
+    assert.deepEqual(linesIn(practice, elsewhere, `ApiOperation({ ${given} });`), [1], given);
 });

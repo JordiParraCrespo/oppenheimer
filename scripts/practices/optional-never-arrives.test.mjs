@@ -48,6 +48,26 @@ test('nor is a port with no token, or a class with something beside it', () => {
   }
 });
 
+test('nor is a class that `@Inject()` asks for with no token, or that another name of this file hides', () => {
+  const imported = "import type { CacheService } from '@oppenheimer/backend-cache';";
+  assert.deepEqual(at(handed('@Optional() @Inject() cache?: CacheService', imported)), [4]);
+  assert.deepEqual(
+    at(`${imported}\nclass A {\n  @Optional() @Inject() cache?: CacheService;\n}`),
+    [3],
+  );
+  const value = "import { CacheService } from '@oppenheimer/backend-cache';";
+  assert.deepEqual(
+    at(handed('@Optional() cache?: Cache', `${value} type Cache = CacheService;`)),
+    [4],
+  );
+  assert.deepEqual(
+    at(handed('@Optional() cache?: Cache', 'interface Cache { get(): string }')),
+    [4],
+  );
+  const all = "import type * as cache from '@oppenheimer/backend-cache';";
+  assert.deepEqual(at(handed('@Optional() cache?: cache.CacheService', all)), [4]);
+});
+
 test('a class imported as a value arrives, and so does what has a token', () => {
   const value = "import { CacheService } from '@oppenheimer/backend-cache';";
   assert.deepEqual(at(handed('@Optional() private readonly cache?: CacheService', value)), []);

@@ -31,6 +31,22 @@ test('a date with no type at all is a hit, and what is no date needs none', () =
   assert.deepEqual(declaring(typed, 'Date'), []);
 });
 
+// `string | null` reflects as `Object`. Two words reflect as `String`, until one that is no word joins them.
+test('a union with no type is a hit, whatever its members are', () => {
+  const untyped = [
+    '@Column()',
+    '@Column({ nullable: true })',
+    "@Column({ length: 16, default: 'a' })",
+  ];
+  assert.deepEqual(declaring(untyped, 'string | null'), [2, 3, 4]);
+  assert.deepEqual(declaring(untyped, "'manual' | 'automation'"), [2, 3, 4]);
+  assert.deepEqual(
+    declaring(["@Column({ type: 'varchar' })", "@Column('varchar')"], "'a' | 'b'"),
+    [],
+  );
+  assert.deepEqual(linesIn(practice, ENTITY, 'class HostOrmEntity {\n@Column() tries = 0;\n}'), []);
+});
+
 test('a column with another name than its property is a hit', () => {
   const renamed = [
     "@Column({ name: 'held_at', type: TIMESTAMP_COLUMN_TYPE })",
