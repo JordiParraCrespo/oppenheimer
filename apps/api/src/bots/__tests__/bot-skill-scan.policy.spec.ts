@@ -1,5 +1,5 @@
 import { botSkillInstallNeedsAcceptance, botSkillTrustOf } from '@oppenheimer/shared';
-import { BOT_SKILL_FINDINGS_KEPT, scanSkillFiles } from '../domain/bot-skill-scan.policy';
+import { BOT_SKILL_FINDINGS_KEPT, scanSkillFiles } from '../domain/skills/bot-skill-scan.policy';
 
 /**
  * The scan before a skill written elsewhere is installed, and the policy the

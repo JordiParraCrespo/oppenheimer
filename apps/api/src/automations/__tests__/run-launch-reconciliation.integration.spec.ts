@@ -26,8 +26,8 @@ import { WorkSessionRepository } from '../../sessions/database/work-session.repo
 import { WorkSessionEventOrmEntity } from '../../sessions/database/work-session-event.orm-entity';
 import { WorkSessionMapper } from '../../sessions/work-session.mapper';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import { AutomationRunTargetRegistry } from '../application/automation-run-target.registry';
-import { RunDispatchResolver } from '../application/run-dispatch.resolver';
+import { AutomationRunTargetRegistry } from '../application/runs/automation-run-target.registry';
+import { RunDispatchResolver } from '../application/runs/run-dispatch.resolver';
 import { AutomationMapper } from '../automation.mapper';
 import { AutomationRunMapper } from '../automation-run.mapper';
 import { DispatchAutomationRunCommand } from '../commands/dispatch-automation-run/dispatch-automation-run.command';
@@ -41,9 +41,9 @@ import { AutomationTriggerOrmEntity } from '../database/automation-trigger.orm-e
 import { AutomationTriggerSubjectOrmEntity } from '../database/automation-trigger-subject.orm-entity';
 import { AutomationWebhookOrmEntity } from '../database/automation-webhook.orm-entity';
 import { AutomationEntity } from '../domain/automation.entity';
-import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { AutomationRunChangedDomainEvent } from '../domain/events/automation-run-changed.domain-event';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
 import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
 import { automationSettingsRepositoryFake } from './automations-ports.spec-support';

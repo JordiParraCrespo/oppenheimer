@@ -1,10 +1,11 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { automationRunRepositoryFake } from '../../../automations/__tests__/automations-ports.spec-support';
-import { AutomationRunEntity } from '../../../automations/domain/automation-run.entity';
+import { AutomationRunEntity } from '../../../automations/domain/runs/automation-run.entity';
 import { AutomationRunChangesDomainEventHandler } from '../event-handlers/automation-run-changes.domain-event-handler';
 import { BotApprovalChangesDomainEventHandler } from '../event-handlers/bot-approval-changes.domain-event-handler';
 import { BotNoticeChangesDomainEventHandler } from '../event-handlers/bot-notice-changes.domain-event-handler';
+import { ChannelChangesDomainEventHandler } from '../event-handlers/channel-changes.domain-event-handler';
 import { HostChangesDomainEventHandler } from '../event-handlers/host-changes.domain-event-handler';
 import { InboxMarkChangesDomainEventHandler } from '../event-handlers/inbox-mark-changes.domain-event-handler';
 import { InboxReportChangesDomainEventHandler } from '../event-handlers/inbox-report-changes.domain-event-handler';
@@ -118,6 +119,20 @@ describe('HostChangesDomainEventHandler', () => {
     expect(events.publish.mock.calls).toEqual([
       [{ userId: 'jordi' }, { type: 'host.changed', id: 'host-1' }],
       [{ userId: 'jordi' }, { type: 'host.changed', id: 'host-2' }],
+    ]);
+  });
+});
+
+/** A number and a mailbox are a person's: announced to the workspace, others would hear of them. */
+describe('ChannelChangesDomainEventHandler', () => {
+  it('tells the owner alone that a number or an account was lost or came back', async () => {
+    const events = bus();
+    const handler = new ChannelChangesDomainEventHandler(events);
+    await handler.onWhatsapp({ aggregateId: 'wa-1', userId: 'jordi' });
+    await handler.onGmail({ aggregateId: 'gm-1', userId: 'jordi' });
+    expect(events.publish.mock.calls).toEqual([
+      [{ userId: 'jordi' }, { type: 'whatsappAccount.changed', id: 'wa-1' }],
+      [{ userId: 'jordi' }, { type: 'gmailConnection.changed', id: 'gm-1' }],
     ]);
   });
 });

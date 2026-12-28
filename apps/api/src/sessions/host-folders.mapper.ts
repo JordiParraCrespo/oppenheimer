@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import type { HostFolderListing } from './application/host-folders.port';
+import type { HostFolderListing } from './application/hosts/host-folders.port';
 import type { RecentFolder } from './database/work-session.repository.port';
 import { HostFoldersResponseDto } from './dtos/host-folders.response.dto';
 

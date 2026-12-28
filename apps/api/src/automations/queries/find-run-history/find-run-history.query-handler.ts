@@ -3,7 +3,11 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import type { RunHistory } from '../../domain/automation-read.types';
-import { fillHistory, historyWindow, pickedHistoryWindow } from '../../domain/run-history.policy';
+import {
+  fillHistory,
+  historyWindow,
+  pickedHistoryWindow,
+} from '../../domain/runs/run-history.policy';
 import { FindRunHistoryQuery } from './find-run-history.query';
 
 /**

@@ -11,8 +11,11 @@ import { SessionShareRepository } from '../database/session-share.repository';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
-import { SessionShareEntity, type SessionShareSettings } from '../domain/session-share.entity';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
+import {
+  SessionShareEntity,
+  type SessionShareSettings,
+} from '../domain/sharing/session-share.entity';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { SessionShareMapper } from '../session-share.mapper';
 import { WorkSessionMapper } from '../work-session.mapper';

@@ -2,7 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { listed, repositoryAccessFake } from '../../../github/__tests__/github-ports.spec-support';
-import type { RepositoryAccessPort } from '../../../github/application/repository-access.port';
+import type { RepositoryAccessPort } from '../../../github/application/repositories/repository-access.port';
 import { GithubErrors } from '../../../github/domain/github.errors';
 import type {
   GithubListRead,

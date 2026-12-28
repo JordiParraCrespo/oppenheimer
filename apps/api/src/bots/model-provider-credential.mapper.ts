@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import { MODEL_PROVIDERS, type ModelProvider } from '@oppenheimer/shared';
 import { ModelProviderCredentialOrmEntity } from './database/model-provider-credential.orm-entity';
-import { ModelProviderCredentialEntity } from './domain/model-provider-credential.entity';
-import { defaultBotProvider } from './domain/model-provider-default.policy';
-import { keysInStoredOrder } from './domain/model-provider-key-order.policy';
+import { ModelProviderCredentialEntity } from './domain/model-access/model-provider-credential.entity';
+import { defaultBotProvider } from './domain/model-access/model-provider-default.policy';
+import { keysInStoredOrder } from './domain/model-access/model-provider-key-order.policy';
 import {
   ModelProviderCredentialResponseDto,
   ModelProviderKeyResponseDto,

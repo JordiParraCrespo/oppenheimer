@@ -5,7 +5,7 @@ import {
   type ActivityEvent,
   type ActivitySession,
   SESSION_ACTIVITY_KINDS,
-} from '../domain/session-activity.policy';
+} from '../domain/activity/session-activity.policy';
 import { SessionAnalyticsMapper } from '../session-analytics.mapper';
 import type {
   PlanLimitReading,

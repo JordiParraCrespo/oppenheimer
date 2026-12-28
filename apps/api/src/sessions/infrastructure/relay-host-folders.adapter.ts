@@ -8,7 +8,7 @@ import type {
   HostFolderSearch,
   HostFoldersOutcome,
   HostFoldersPort,
-} from '../application/host-folders.port';
+} from '../application/hosts/host-folders.port';
 
 /**
  * How long a listing may take. A runner reads one directory and stats its

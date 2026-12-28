@@ -11,8 +11,8 @@ import type {
 } from '../database/automation.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { WorkspaceLimits } from '../domain/automation-limits.policy';
-import type { AutomationRunEntity } from '../domain/automation-run.entity';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 import {
   automationRepositoryFake,
   automationSettingsRepositoryFake,

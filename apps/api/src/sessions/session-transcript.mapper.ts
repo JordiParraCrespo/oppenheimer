@@ -6,7 +6,7 @@ import type {
   SessionTranscriptRole,
   SessionTranscriptStatus,
 } from '@oppenheimer/shared';
-import type { HostTranscriptPage } from './application/session-transcript.port';
+import type { HostTranscriptPage } from './application/transcript/session-transcript.port';
 
 type Loose = Record<string, unknown>;
 

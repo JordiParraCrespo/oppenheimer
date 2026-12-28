@@ -10,7 +10,8 @@
  * A session's and a run's changes go to the streams of their workspace, and
  * so does a report sent to its Inbox. A host and its pairing tokens belong to
  * the person who paired them, not to a workspace, so theirs go to that
- * person's streams; so do a person's Inbox marks, which are theirs alone.
+ * person's streams; so do a person's Inbox marks, WhatsApp numbers and Gmail
+ * accounts, which are theirs alone.
  */
 export const WORKSPACE_EVENT_TYPES = [
   /** A session's row changed: created, a start step landed, opened, failed, stopped, restarted, closed. */
@@ -39,6 +40,10 @@ export const WORKSPACE_EVENT_TYPES = [
   'inboxReport.changed',
   /** A page was published, replaced, shared, unshared or deleted in Artifacts; `id` is the artifact. */
   'artifact.changed',
+  /** One of the person's WhatsApp numbers was lost, or linked again; sent to that person only. */
+  'whatsappAccount.changed',
+  /** Google dropped one of the person's Gmail accounts, or it was reconnected; sent to that person only. */
+  'gmailConnection.changed',
 ] as const;
 
 export type WorkspaceEventType = (typeof WORKSPACE_EVENT_TYPES)[number];
@@ -56,7 +61,9 @@ export type WorkspaceEvent =
   | { type: 'botTurn.changed'; id: string; botId: string }
   | { type: 'inboxMark.changed'; itemKey: string }
   | { type: 'inboxReport.changed'; id: string }
-  | { type: 'artifact.changed'; id: string };
+  | { type: 'artifact.changed'; id: string }
+  | { type: 'whatsappAccount.changed'; id: string }
+  | { type: 'gmailConnection.changed'; id: string };
 
 /**
  * The SSE `event:` name of the frame the API sends once a stream is
@@ -81,6 +88,8 @@ export function isWorkspaceEvent(value: unknown): value is WorkspaceEvent {
     case 'project.changed':
     case 'inboxReport.changed':
     case 'artifact.changed':
+    case 'whatsappAccount.changed':
+    case 'gmailConnection.changed':
       return true;
     case 'pairing.spent':
       return typeof event.hostId === 'string';

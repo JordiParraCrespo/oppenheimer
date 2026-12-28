@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type {
   PullRequestSnapshot,
   WorkspaceRepository,
-} from '../github/application/pull-request-access.port';
+} from '../github/application/pull-requests/pull-request-access.port';
 import { installationIdOf } from '../github/domain/repository-address.policy';
 import type {
   GithubPullRequestFile,

@@ -7,7 +7,7 @@ import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
 import type {
   SessionChangesOutcome,
   SessionChangesPort,
-} from '../application/session-changes.port';
+} from '../application/checkouts/session-changes.port';
 
 /**
  * How long a read of a session's changes may take: git over each checkout,

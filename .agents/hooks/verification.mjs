@@ -68,9 +68,9 @@ export const CHECKS = {
       // The guide a bot reads to answer how the product works.
       /^packages\/shared\/src\/guide\//,
       /^apps\/api\/src\/[^/]+\/domain\/prompts\//,
-      /^apps\/api\/src\/sessions\/domain\/session-name\.policy\.ts$/,
-      /^apps\/api\/src\/sessions\/application\/session-naming\.resolver\.ts$/,
-      /^apps\/api\/src\/voice\/(application\/voice-polish|infrastructure\/polish-llm)/,
+      /^apps\/api\/src\/sessions\/domain\/naming\/session-name\.policy\.ts$/,
+      /^apps\/api\/src\/sessions\/application\/naming\/session-naming\.resolver\.ts$/,
+      /^apps\/api\/src\/voice\/(application\/polish\/voice-polish|infrastructure\/polish-llm)/,
       /^apps\/api\/src\/pull-requests\/application\/pull-request-brief\.resolver\.ts$/,
     ],
     record: '.evals/passed.json',

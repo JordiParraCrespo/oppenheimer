@@ -7,7 +7,7 @@ import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
 import type {
   SessionSharedFilesPort,
   SessionSharedPreviewOutcome,
-} from '../application/session-shared-files.port';
+} from '../application/transcript/session-shared-files.port';
 
 /**
  * How long a preview may take. The runner lists one folder and reads one

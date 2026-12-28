@@ -1,19 +1,19 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { WorkspaceRepository } from '../github/application/pull-request-access.port';
+import type { WorkspaceRepository } from '../github/application/pull-requests/pull-request-access.port';
 import {
   closedSnapshotKey,
   listingKey,
   openListingKeys,
   snapshotKey,
-} from '../github/application/pull-request-cache.policy';
+} from '../github/application/pull-requests/pull-request-cache.policy';
 import {
   installationRepositoriesKey,
   repositoryKey,
-} from '../github/application/repository-cache.policy';
+} from '../github/application/repositories/repository-cache.policy';
 import type { GithubCredential } from '../github/infrastructure/github-pulls.port';
-import { desktopTicketKey } from '../hosts/application/desktop-ticket.port';
+import { desktopTicketKey } from '../hosts/application/desktop/desktop-ticket.port';
 import { attachTicketKey } from '../sessions/application/session-lookup.port';
 
 /**
@@ -28,7 +28,7 @@ const OWNERS: Record<string, string> = {
   'authz:roles:v1': 'roles/application/ability.factory.ts',
   'bot-suggestion': 'bots-chat/application/messages/bot-suggestion.resolver.ts',
   'bots:chatgpt:poll': 'bots/commands/poll-chatgpt-login/poll-chatgpt-login.command-handler.ts',
-  'bots:chatgpt:refresh': 'bots/application/chatgpt-credential.resolver.ts',
+  'bots:chatgpt:refresh': 'bots/application/model-access/chatgpt-credential.resolver.ts',
   'calendar:google-state': 'calendar/application/google-connect-state.resolver.ts',
   'cloud-agents:cursor:models': 'cloud-agents/infrastructure/cursor-cloud-agents.gateway.ts',
   'cloud-agents:cursor:repository-list':
@@ -36,22 +36,22 @@ const OWNERS: Record<string, string> = {
   'cloud-file': 'sessions/infrastructure/storage-cloud-files.adapter.ts',
   'delegated-session': 'auth/infrastructure/delegated-session.adapter.ts',
   'delegated-session-generation': 'auth/infrastructure/delegated-session.adapter.ts',
-  desktop: 'hosts/application/desktop-ticket.port.ts',
+  desktop: 'hosts/application/desktop/desktop-ticket.port.ts',
   'github:branch-list':
     'github/queries/list-repository-branches/list-repository-branches.query-handler.ts',
   'github:branches-generation':
     'github/queries/list-repository-branches/list-repository-branches.query-handler.ts',
-  'github:install-state': 'github/application/install-state.resolver.ts',
-  'github:pulls': 'github/application/pull-request-cache.policy.ts',
-  'github:pulls:open-graph': 'github/application/pull-request-cache.policy.ts',
-  'github:pulls:snapshot': 'github/application/pull-request-cache.policy.ts',
-  'github:pulls:snapshot:nochecks': 'github/application/pull-request-cache.policy.ts',
-  'github:repository-list': 'github/application/repository-cache.policy.ts',
-  'github:repository': 'github/application/repository-cache.policy.ts',
-  'github:user-grant:refresh': 'github/application/github-user-grant.resolver.ts',
-  'host-assertion:jti': 'hosts/application/host-assertion.resolver.ts',
+  'github:install-state': 'github/application/installations/install-state.resolver.ts',
+  'github:pulls': 'github/application/pull-requests/pull-request-cache.policy.ts',
+  'github:pulls:open-graph': 'github/application/pull-requests/pull-request-cache.policy.ts',
+  'github:pulls:snapshot': 'github/application/pull-requests/pull-request-cache.policy.ts',
+  'github:pulls:snapshot:nochecks': 'github/application/pull-requests/pull-request-cache.policy.ts',
+  'github:repository-list': 'github/application/repositories/repository-cache.policy.ts',
+  'github:repository': 'github/application/repositories/repository-cache.policy.ts',
+  'github:user-grant:refresh': 'github/application/credentials/github-user-grant.resolver.ts',
+  'host-assertion:jti': 'hosts/application/credentials/host-assertion.resolver.ts',
   'mail:gmail-state': 'mail/application/gmail-connect-state.resolver.ts',
-  'routine-webhook:signature': 'automations/application/routine-webhook.resolver.ts',
+  'routine-webhook:signature': 'automations/application/routines/routine-webhook.resolver.ts',
   'session-image': 'links/infrastructure/cache-parked-file.adapter.ts',
   'session-image:owner': 'links/infrastructure/cache-parked-file.adapter.ts',
   'session-image:staged': 'links/infrastructure/cache-parked-file.adapter.ts',

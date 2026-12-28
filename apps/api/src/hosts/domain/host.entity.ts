@@ -8,7 +8,7 @@ import type { HostFactsDto } from '@oppenheimer/shared';
 import { HostRegisteredDomainEvent } from './events/host-registered.domain-event';
 import { HostRenamedDomainEvent } from './events/host-renamed.domain-event';
 import { HostUnpairedDomainEvent } from './events/host-unpaired.domain-event';
-import type { HostTimelineEntry } from './host-metadata.types';
+import type { HostTimelineEntry } from './inventory/host-metadata.types';
 
 /** Whatever the runner last reported about the machine, stored as it arrived. */
 export type HostCapabilities = Record<string, unknown>;

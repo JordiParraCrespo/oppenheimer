@@ -1,7 +1,7 @@
 import { TASK_STATUSES, type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
 import { CostTally } from '@oppenheimer/shared/pricing';
 import { addCalendarDays, Duration, mondayOf } from '@oppenheimer/shared/time';
-import { shareCost, sumCosts } from '../../sessions/domain/session-cost.policy';
+import { shareCost, sumCosts } from '../../sessions/domain/usage/session-cost.policy';
 
 /**
  * Analytics' Work tab, from Plan's event log: what was completed and how long

@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { CloudSessionSyncResolver } from '../../application/cloud-session-sync.resolver';
+import { CloudSessionSyncResolver } from '../../application/cloud/cloud-session-sync.resolver';
 import type {
   SessionListPage,
   WorkSessionRepositoryPort,

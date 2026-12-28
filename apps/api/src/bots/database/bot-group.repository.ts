@@ -8,8 +8,8 @@ import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { BotGroupMapper } from '../bot-group.mapper';
 import { BotResource } from '../bots.resource';
 import type { Placement } from '../domain/bot.types';
-import type { BotGroupEntity } from '../domain/bot-group.entity';
-import { placeInOrder } from '../domain/bot-order.policy';
+import type { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
+import { placeInOrder } from '../domain/sidebar/bot-order.policy';
 import { NO_ID, renumber } from './bot.repository';
 import { BotGroupOrmEntity } from './bot-group.orm-entity';
 import type {

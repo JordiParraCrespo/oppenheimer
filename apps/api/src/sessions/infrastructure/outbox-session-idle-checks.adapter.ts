@@ -4,7 +4,7 @@ import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type {
   SessionIdleCheck,
   SessionIdleChecksPort,
-} from '../application/session-idle-checks.port';
+} from '../application/activity/session-idle-checks.port';
 
 /** The job that checks whether a live session crossed the unattended threshold. */
 export const CHECK_SESSION_IDLE_JOB = 'check-session-idle';

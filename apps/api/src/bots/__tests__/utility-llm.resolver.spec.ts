@@ -12,8 +12,8 @@ import type { UtilityModelSettings } from '@oppenheimer/shared';
 import { botDefaultModel } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { botEngineFake } from '../../__tests__/platform-fakes.spec-support';
-import type { TurnCredentialsPort } from '../application/turn-credentials.port';
-import { UtilityLlmResolver } from '../application/utility-llm.resolver';
+import type { TurnCredentialsPort } from '../application/model-access/turn-credentials.port';
+import { UtilityLlmResolver } from '../application/model-access/utility-llm.resolver';
 import type { UtilityModelSettingsRepositoryPort } from '../database/utility-model-settings.repository.port';
 import { turnCredentialsFake } from './bots-ports.spec-support';
 

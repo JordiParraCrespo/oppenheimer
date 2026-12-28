@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import { BOT_AUTHORS } from '@oppenheimer/shared';
 import { BotSkillOrmEntity } from './database/bot-skill.orm-entity';
-import { BotSkillEntity } from './domain/bot-skill.entity';
+import { BotSkillEntity } from './domain/skills/bot-skill.entity';
 import { BotSkillResponseDto } from './dtos/bot-skill.response.dto';
 
 @Injectable()

@@ -3,7 +3,7 @@
  * only once verified. The runner sets it on the session (apps/runner).
  */
 import { describe, expect, it } from 'vitest';
-import { sessionGitAuthor } from '../domain/session-git-author.policy';
+import { sessionGitAuthor } from '../domain/launch/session-git-author.policy';
 
 const creator = {
   firstName: 'Jordi',

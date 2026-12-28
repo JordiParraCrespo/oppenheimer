@@ -7,8 +7,8 @@ import { CredentialIssuanceResolver } from '../../../../auth/application/credent
 import type { CredentialOwnerPort } from '../../../../auth/application/credential-owner.port';
 import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostPairingTokenRepositoryPort } from '../../../database/host-pairing-token.repository.port';
-import { HostPairingTokenEntity } from '../../../domain/host-pairing-token.entity';
-import { hashPairingTokenSecret } from '../../../domain/pairing-token-secret.factory';
+import { HostPairingTokenEntity } from '../../../domain/pairing/host-pairing-token.entity';
+import { hashPairingTokenSecret } from '../../../domain/pairing/pairing-token-secret.factory';
 import { RunnerReleaseConfig } from '../../../infrastructure/runner-release.config';
 import { MintPairingTokenCommand } from '../mint-pairing-token.command';
 import { MintPairingTokenCommandHandler } from '../mint-pairing-token.command-handler';

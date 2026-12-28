@@ -3,7 +3,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { botSoulFor } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
 import {
   botDocumentRepositoryFake,
@@ -13,8 +13,8 @@ import {
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import { BotEntity } from '../../../domain/bot.entity';
 import { userActor } from '../../../domain/bot.types';
-import { BotDocumentEntity } from '../../../domain/bot-document.entity';
-import { BotSkillEntity } from '../../../domain/bot-skill.entity';
+import { BotDocumentEntity } from '../../../domain/documents/bot-document.entity';
+import { BotSkillEntity } from '../../../domain/skills/bot-skill.entity';
 import { DuplicateBotCommand } from '../duplicate-bot.command';
 import { DuplicateBotCommandHandler } from '../duplicate-bot.command-handler';
 

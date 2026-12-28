@@ -10,7 +10,7 @@ import {
   previewEnterUrl,
   previewOrigin,
   safePreviewPath,
-} from '../domain/session-preview.policy';
+} from '../domain/previews/session-preview.policy';
 
 const base = 'http://preview.localhost:3011';
 const sessionId = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';

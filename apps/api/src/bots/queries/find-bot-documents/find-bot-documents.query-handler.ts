@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_DOCUMENT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotDocumentRepositoryPort } from '../../database/bot-document.repository.port';
-import type { BotDocumentEntity } from '../../domain/bot-document.entity';
+import type { BotDocumentEntity } from '../../domain/documents/bot-document.entity';
 import { FindBotDocumentsQuery } from './find-bot-documents.query';
 
 /** Settings → Instructions: the soul and the instructions, each at its current revision. */

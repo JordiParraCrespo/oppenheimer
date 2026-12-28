@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { redactSecrets } from '../../../sessions/domain/session-transcript.policy';
+import { redactSecrets } from '../../../sessions/domain/transcript/session-transcript.policy';
 import { SlackLineResolver } from '../../application/slack-line.resolver';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
 import { slackMessages, slackMrkdwn } from '../../domain/slack-text.policy';

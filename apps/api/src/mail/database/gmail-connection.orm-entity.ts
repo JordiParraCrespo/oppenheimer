@@ -51,6 +51,10 @@ export class GmailConnectionOrmEntity {
   @Column({ type: 'varchar', length: 16, default: 'active' })
   status!: 'active' | 'revoked';
 
+  /** When Google dropped the grant; null while active (`AddGmailDisconnectedAt`). */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  disconnectedAt!: Date | null;
+
   @Column({ type: 'varchar', length: 32, nullable: true })
   historyId!: string | null;
 

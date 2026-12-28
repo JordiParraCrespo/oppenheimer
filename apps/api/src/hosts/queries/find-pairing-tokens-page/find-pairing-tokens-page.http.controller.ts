@@ -11,7 +11,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
-import type { HostPairingTokenEntity } from '../../domain/host-pairing-token.entity';
+import type { HostPairingTokenEntity } from '../../domain/pairing/host-pairing-token.entity';
 import { PairingTokenPageResponseDto } from '../../dtos/pairing-token.response.dto';
 import { HostPairingTokenMapper } from '../../host-pairing-token.mapper';
 import { FindPairingTokensPageQuery } from './find-pairing-tokens-page.query';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PullRequestSnapshot } from '../../github/application/pull-request-access.port';
+import type { PullRequestSnapshot } from '../../github/application/pull-requests/pull-request-access.port';
 import type { GithubPullRequestReview } from '../../github/infrastructure/github-pulls.port';
 import { analyticsWindow } from '../domain/pull-request-analytics.policy';
 import { PullRequestMapper } from '../pull-request.mapper';

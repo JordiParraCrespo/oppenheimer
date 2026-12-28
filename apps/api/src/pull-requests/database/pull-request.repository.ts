@@ -4,7 +4,7 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { likeContains } from '@oppenheimer/backend-core';
 import type { PullRequestLane, PullRequestScope } from '@oppenheimer/shared';
 import { Brackets, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
-import type { ReadGap } from '../../github/application/pull-request-access.port';
+import type { ReadGap } from '../../github/application/pull-requests/pull-request-access.port';
 import { scopeSql, scopeSqlParameters } from '../domain/pull-request-merge.policy';
 import {
   type GithubRefusalCode,

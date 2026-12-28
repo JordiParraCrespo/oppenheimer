@@ -1,7 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { HostAccessPort } from '../../application/host-access.port';
-import type { HostDiagnosisPort, HostFinding } from '../../application/host-diagnosis.port';
+import type { HostAccessPort } from '../../application/access/host-access.port';
+import type {
+  HostDiagnosisPort,
+  HostFinding,
+} from '../../application/diagnosis/host-diagnosis.port';
 import {
   HostDiagnosisUnansweredError,
   HostDiagnosisUnsupportedError,
