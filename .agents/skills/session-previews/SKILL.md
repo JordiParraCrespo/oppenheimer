@@ -6,8 +6,7 @@ description: Set up, check and troubleshoot sessions' previews, the session pane
 # Session previews
 
 A session's dev server, in the console's Browser tab and from anywhere the
-console opens. The design is `product/design/sessions/session-previews.md`;
-read it before changing anything here. In one breath:
+console opens. In one breath:
 
 ```
 browser ──► https://p5173-<session hex>.<preview domain>   (an origin per session and port)

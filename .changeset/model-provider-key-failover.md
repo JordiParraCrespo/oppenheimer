@@ -8,8 +8,7 @@
 ---
 
 Several keys per model provider, and the next one taken when a key runs out of
-credit (`product/design/bots/bots.md`, "A provider can hold several keys, and a
-spent one hands over").
+credit.
 
 - `@oppenheimer/api`: `model_provider_credential` holds up to
   `MODEL_PROVIDER_KEYS_MAX` rows per provider, in `position` order, each with a

@@ -9,7 +9,7 @@
 ---
 
 DeepSeek V4.1 Flash 1214, released 2026-12-14, for the bots and OpenCode's
-picker (`product/design/bots/bots.md` §2).
+picker.
 
 - `@oppenheimer/shared`: `deepseek` in `BOT_PROVIDERS`, last in
   `BOT_PROVIDER_PREFERENCE`, with `deepseek-flash` (DeepSeek V4.1 Flash 1214,

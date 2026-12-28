@@ -217,8 +217,8 @@ function stepShowsWithToolsHidden(step: BotToolStep): boolean {
  * woke the bot under the hood (a followed session, pull request or task
  * moving, a look it asked for with `check_back`, a dream of its memory). The
  * bot reads them; the reader reads what the bot says of them, and finds the
- * events themselves in the activity panel beside the chat
- * (`product/design/bots/quiet-wakes.md`). Hidden, its turn is opened
+ * events themselves in the activity panel beside the chat.
+ * Hidden, its turn is opened
  * unseen, as a routine's run is, so a wake the bot answered with nothing to
  * say leaves no gap and one it replied to reads as the bot writing to you.
  */

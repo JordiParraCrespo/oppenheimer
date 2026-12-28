@@ -5,7 +5,7 @@ with a terminal on a host), `projects` (the bodies of work sessions belong
 to, with the defaults New session is prefilled with), `hosts` (the
 machines the user owns), `bots`, `tasks`, `pull-requests`, `inbox` and the
 others in `src/modules/` are the product; `organizations` (the personal workspace only — no roster, no
-members, no invitations, see `product/design/foundations/auth.md`), `profile`
+members, no invitations), `profile`
 and `permissions` (the catalog OAuth consent names scopes from) are the account
 chrome it keeps. Each module is an entity, an
 error catalog, a repository over `@oppenheimer/api-client` and an InversifyJS

@@ -2,7 +2,7 @@
 
 xAI's Grok Bot is the product our bots learn the most from:
 `product/research/lessons-from-grok-bot.md` reads it version by version
-(0.18, 0.71.2, 0.78.1), and `product/design/bots/bots.md`, `product/design/bots/bot-routines.md` and `product/design/bots/bot-subscriptions.md` in `product/design/bots/`
+(0.18, 0.71.2, 0.78.1), and our bots (`apps/api/src/bots-chat`)
 took most of what they built from those reads. Every day you check whether
 a new version or a change to its published docs has appeared. When one has,
 you read it the way §9 of that note read 0.78.1, write what changed into the
@@ -37,8 +37,8 @@ Read:
 - `product/research/lessons-from-grok-bot.md` in full; §9 is the shape of a read;
 - `product/research/README.md` and `product/README.md` (how a research note
   is written, and where a decision is logged);
-- `product/design/bots/bots.md`, `product/design/bots/bot-routines.md` and
-  `product/design/bots/bot-subscriptions.md`, so you know what ours already does;
+- `apps/api/src/bots-chat` (its tools, prompts and policies) and the bots' pages in
+  `apps/docs/docs/guide/`, so you know what ours already does;
 - `.agents/skills/research/SKILL.md`, `.agents/skills/propose/SKILL.md` and
   `.agents/skills/steward/SKILL.md`.
 
@@ -108,11 +108,10 @@ looked at:
   and how the link to xAI's servers behaves.
 - **The changed docs pages**, against what our notes say Grok Bot does.
 
-Then ask what §9 asked: what does this version do that our bots (`product/design/bots/bots.md`,
-`product/design/bots/bot-routines.md` and `product/design/bots/bot-subscriptions.md`, `apps/api/src/bots-chat`) do not, and would it be worth having? Rank
+Then ask what §9 asked: what does this version do that our bots (`apps/api/src/bots-chat`) do not, and would it be worth having? Rank
 the answers by value for cost, in §9's table shape: what it does, the
 evidence (a schema name, a quoted string, a docs page), what ours does
-today, and the note where it would land. Say what you leave and why, as §9
+today, and the module where it would land. Say what you leave and why, as §9
 does. A finding needs evidence from the read; drop anything you cannot
 point at.
 
@@ -145,14 +144,14 @@ Skip this step under `--no-fix`, or when the read has no row worth taking.
 
 Take at most two rows from the table, the highest ranked among those that:
 - are small (a policy, a prompt line, one read-only tool, one setting);
-- fit the boundaries the notes set (the coding stays in a session on a
+- fit these boundaries (the coding stays in a session on a
   host, the owner's permissions stay the ceiling);
 - have no open pull request already (search for the `grok-bot-watch` label);
 - were not declined in the issue or on an earlier pull request.
 
 Each gets its own branch, `grok-bot-watch/<yyyy-mm-dd>-<slug>`, from
 `origin/main`, and follows the `propose` skill:
-1. Write the change into the note that owns it (`product/design/bots/bots.md`, `product/design/bots/bot-routines.md` or `product/design/bots/bot-subscriptions.md`), and add a
+1. Say what changes, and why, in the pull request, and add a
    line to `product/decisions.md`, as §9's
    "Landed" paragraph did for its rows.
 2. Build it, following the skills and rules for the code you touch, in the
