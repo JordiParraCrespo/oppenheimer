@@ -105,16 +105,18 @@ export function App() {
   useActiveAccountSync();
   useAccountNotice();
 
+  function page() {
+    if (isPending) return <AppPending />;
+    if (isError) {
+      // Restoring failed: the router would treat the reader as signed out.
+      return <SessionRestoreError onRetry={() => refetch()} isRetrying={isFetching} />;
+    }
+    return <RouterProvider router={router} context={{ auth: { isAuthenticated } }} />;
+  }
+
   return (
     <LoadingAnnouncer>
-      {isPending ? (
-        <AppPending />
-      ) : isError ? (
-        // Restoring failed: the router would treat the reader as signed out.
-        <SessionRestoreError onRetry={() => refetch()} isRetrying={isFetching} />
-      ) : (
-        <RouterProvider router={router} context={{ auth: { isAuthenticated } }} />
-      )}
+      {page()}
       <Toaster theme={resolvedTheme} position="bottom-right" />
     </LoadingAnnouncer>
   );

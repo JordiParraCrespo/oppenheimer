@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { workAnalyticsSearchSchema } from '@/features/tasks/lib/work-analytics';
-import { WorkAnalyticsScreen } from '@/features/tasks/screens/work-analytics';
+import { workAnalyticsSearchSchema } from '@/tasks/screens/work-analytics/lib/work-analytics';
+import { WorkAnalyticsScreen } from '@/tasks/screens/work-analytics/work-analytics';
 
 /**
  * Analytics' Work tab: how tasks, milestones and the To do list moved over

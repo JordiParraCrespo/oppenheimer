@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { PlanOpenScreen } from '@/features/tasks/screens/plan-open';
+import { PlanOpenScreen } from '@/tasks/screens/plan-open';
 
 /**
  * Plan's front door, where the rail's Plan item and the console's landing

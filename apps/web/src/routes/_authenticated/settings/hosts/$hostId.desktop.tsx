@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { HostDesktopScreen } from '@/features/hosts/screens/host-desktop';
+import { HostDesktopScreen } from '@/hosts/screens/host-desktop';
 
 /**
  * Settings → Hosts → a host's Desktop: the machine's own screen, a page inside
