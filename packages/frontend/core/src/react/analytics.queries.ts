@@ -1,10 +1,10 @@
 'use client';
 
 import { type UseMutationOptions, useMutation } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
 import type { AnalyticsProperties } from '../modules/analytics/analytics.client';
 import type { AnalyticsEvent } from '../modules/analytics/analytics.events';
 import { useOppenheimerApp } from './context';
+import { useOncePer } from './effects';
 
 export interface CaptureEventVariables {
   event: AnalyticsEvent;
@@ -48,23 +48,7 @@ export function useCaptureEvent(
  */
 export function useCaptureOnMount(event: AnalyticsEvent, properties?: AnalyticsProperties): void {
   const { mutate } = useCaptureEvent();
-
-  // Kept current by an effect, not in render: a ref written during render makes
-  // the React Compiler skip the whole hook. Declared first, so it runs before
-  // the capture.
-  const latestProperties = useRef(properties);
-  useEffect(() => {
-    latestProperties.current = properties;
-  });
-
-  const capturedEvent = useRef<AnalyticsEvent | null>(null);
-
-  useEffect(() => {
-    if (capturedEvent.current === event) return;
-
-    capturedEvent.current = event;
-    mutate({ event, properties: latestProperties.current });
-  }, [mutate, event]);
+  useOncePer(event, () => mutate({ event, properties }));
 }
 
 /**
@@ -75,8 +59,5 @@ export function useCaptureOnMount(event: AnalyticsEvent, properties?: AnalyticsP
  */
 export function usePageView(path: string): void {
   const app = useOppenheimerApp();
-
-  useEffect(() => {
-    app.analytics.pageView(path);
-  }, [app, path]);
+  useOncePer(path, () => app.analytics.pageView(path));
 }

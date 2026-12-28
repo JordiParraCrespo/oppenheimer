@@ -152,38 +152,6 @@ function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-/**
- * Legacy: the starter's gradient hero band, drawn as a flat tonal panel
- * because gradients are not part of this system. No screen uses it.
- */
-function DialogHero({
-  className,
-  gradient: _gradient,
-  ...props
-}: React.ComponentProps<'div'> & { gradient?: string }) {
-  return (
-    <div
-      data-slot="dialog-hero"
-      className={cn('flex items-center justify-center gap-3 bg-control px-7 py-8', className)}
-      {...props}
-    />
-  );
-}
-
-/** Legacy companion of `DialogHero`. */
-function DialogHeroPlate({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="dialog-hero-plate"
-      className={cn(
-        'flex size-14 items-center justify-center rounded-md bg-card text-fg',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 export {
   Dialog,
   DialogBody,
@@ -192,8 +160,6 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogHero,
-  DialogHeroPlate,
   DialogOverlay,
   DialogPortal,
   DialogTitle,

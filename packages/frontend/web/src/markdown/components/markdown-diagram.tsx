@@ -7,7 +7,7 @@ import {
   useCopy,
 } from '@oppenheimer/design-system-web';
 import { CheckIcon, CopyIcon, InfoIcon, Maximize2Icon } from '@oppenheimer/design-system-web/icons';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DiagramDialog } from '../dialogs/diagram-dialog';
 import { useDiagram } from '../hooks/use-diagram';
@@ -118,8 +118,7 @@ function DiagramSource({ source }: { source: string }) {
  */
 export function MarkdownDiagram({ source, children }: { source: string; children: ReactNode }) {
   const { t } = useTranslation();
-  const frame = useRef<HTMLDivElement>(null);
-  const state = useDiagram(source, frame);
+  const { frame, state } = useDiagram(source);
   const [view, setView] = useState<'diagram' | 'source'>('diagram');
   const [expanded, setExpanded] = useState(false);
   // Each opening starts fitted: the dialog is keyed by it, and stays mounted to close gently.

@@ -10,7 +10,7 @@ concern map, the layering and the "add a concern" cookbook are
 
 ## Where things go
 
-- A component more than one feature renders → `src/<concern>/components/`, exported
+- A component more than one module renders → `src/<concern>/components/`, exported
   by name from `src/<concern>/index.ts`. A dialog goes in `dialogs/`, a hook
   in `hooks/`, a pure helper in `lib/` (no JSX there).
 - A new concern → `src/<concern>/` with only the kind directories it needs,
@@ -18,10 +18,10 @@ concern map, the layering and the "add a concern" cookbook are
   `src/index.ts`, and the concern's name in the `leaves`, `middle` or `top`
   list of [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs). Add it to
   `sideEffects` in `package.json` only if it runs code at import.
-- Something only one feature needs → it stays in that feature's
-  `<kind>/` directory. It moves here when a second feature asks for it.
-- A hook over a product package's data → not here. It is a feature in the
-  app; the kit may hold the presentational half.
+- Something only one module needs → it stays in that module of the app
+  (`apps/web/src/<module>/`). It moves here when a second module asks for it.
+- A hook over a product package's data → not here. It belongs to a
+  module of the app; the kit may hold the presentational half.
 
 ## Before pushing
 

@@ -1,11 +1,11 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import type { ActiveAccountState } from '../modules/active-account/active-account.state';
 import { unsavedInput } from '../modules/active-account/unsaved-input';
 import { useOppenheimerApp } from './context';
+import { useSubscription } from './effects';
 import { expireSession } from './query-client';
 
 /** The tab's account, the device's accounts, and what the console has to say about a change. */
@@ -48,24 +48,19 @@ export function useActiveAccountSync(): void {
   const queryClient = useQueryClient();
 
   // Synchronises the cache with the tab's account, a store outside React.
-  useEffect(
-    () =>
-      app.activeAccount.store.subscribe((state, previous) => {
-        if (previous.accountId === null || state.accountId === previous.accountId) return;
-        // On app start the account is settled inside the session restore,
-        // whose own `reconcileCacheOwner` keeps or drops the restored cache.
-        if (!app.auth.store.getState().isAuthenticated) return;
-        void queryClient.cancelQueries();
-        queryClient.clear();
-      }),
-    [app, queryClient],
+  useSubscription(app, () =>
+    app.activeAccount.store.subscribe((state, previous) => {
+      if (previous.accountId === null || state.accountId === previous.accountId) return;
+      // On app start the account is settled inside the session restore,
+      // whose own `reconcileCacheOwner` keeps or drops the restored cache.
+      if (!app.auth.store.getState().isAuthenticated) return;
+      void queryClient.cancelQueries();
+      queryClient.clear();
+    }),
   );
 
   // Listens to the device's other tabs over a BroadcastChannel.
-  useEffect(
-    () => app.activeAccount.listen(() => expireSession(app, queryClient)),
-    [app, queryClient],
-  );
+  useSubscription(app, () => app.activeAccount.listen(() => expireSession(app, queryClient)));
 }
 
 /**
@@ -74,5 +69,5 @@ export function useActiveAccountSync(): void {
  */
 export function useUnsavedInput(dirty: boolean): void {
   // Registers with the unsaved-input registry, a store outside React.
-  useEffect(() => (dirty ? unsavedInput.register(() => true) : undefined), [dirty]);
+  useSubscription(dirty ? 'dirty' : null, () => unsavedInput.register(() => true));
 }

@@ -42,34 +42,35 @@ product and cannot be tested without a DOM; UI in a product package would pull
 is two things glued together — the hook goes down to the product package, the
 component sideways to the kit.
 
-## Inside an app: routes compose, features contain
+## Inside the console: routes compose, modules contain
 
-An app is its routes, its features and a small `lib/`. A feature is named after
-a module of the kernel or of the app's product package (or the one
-name allowlisted in `apps/web`, `public`), and holds
-kind directories and nothing else:
+The console is its routes, its modules and a small `lib/`. A module is named
+after one of the kernel or of the product package (or is `public`, the pages
+that render no entity), and groups its files by the view that owns them:
 
 ```
-features/<module>/
-├── screens/      # what a route mounts; may fetch, may use the router
-├── sections/     # a pane, a table, a card group; may fetch
-├── dialogs/      # one dialog per file, owns its mutation; may fetch
-├── forms/        # React Hook Form over a shared Zod schema; props in, onSubmit out; never fetches
-├── components/   # entity UI: row, cell, pill, hero; props only; never fetches
-├── hooks/        # use-*.ts; queries + UI state; the only place an effect lives
-├── lib/          # types, mappers, config; no JSX
+apps/web/src/<module>/
+├── screens/      # what a route mounts
+├── tables/       # a folder per table; the files beside them are the parts tables share
+├── dialogs/      # one dialog per unit, owns its mutation
+├── forms/        # a form several units use; props in, onSubmit out; never fetches
+├── <unit>/       # a pane or a control outside those families: <unit>/<unit>.tsx
+├── components/   # entity UI several units use; props only; never fetches
+├── hooks/        # use-*.ts several units use
+├── lib/          # types, mappers, search schemas; no JSX
 └── __tests__/
 ```
 
-- A kind directory holds files, never a sub-directory. A feature that wants one
-  is two features.
-- Features never import each other. What two of them need moves to the kit when
+- A unit is one file in a family, or a folder entered through the file with its
+  name. It keeps its private components beside the entry, its hooks in its
+  `hooks/` and its helpers in its `lib/`.
+- Outside a folder unit, only its entry and its skeleton are imported. Inside
+  it, only the entry and its hooks read data or the router; the rest take
+  props. `apps/web/units.cjs` lists the exceptions.
+- Modules never import each other. What two of them need moves to the kit when
   the second consumer appears.
-- `forms/` and `components/` never import `@oppenheimer/frontend-*/react`,
-  `@tanstack/react-query` or `@tanstack/react-router`.
-- A route file composes screens, sections and dialogs and stays under 120
-  lines.
-- There is no `index.ts` inside a feature; a route imports the screen by path.
+- A route file mounts screens and other units and stays under 120 lines.
+- There is no `index.ts` inside a module; a route imports the screen by path.
 
 ## Render rules
 
@@ -79,9 +80,10 @@ features/<module>/
   component that shows the value, and `select` narrows a query to what a row
   renders.
 - One component per file.
-- An effect synchronises with something outside React and says which system in
-  a comment. It lives in a `hooks/` file. Never for deriving state, resetting
-  on a prop change or fetching.
+- No effects: nothing in the console calls `useEffect`. A value is derived in
+  render, an action happens in its handler, and a few shared hooks
+  (`useGlobalEvent`, `useElement`, `useSubscription`, `useTimeout`,
+  `useOncePer`) cover what React cannot do.
 - The React Compiler is on in every app, so no manual `useMemo`, `useCallback`
   or `memo` outside `hooks/`.
 
@@ -127,12 +129,13 @@ persistence policy.
 
 - `pnpm arch` — dependency-cruiser in every frontend package and app: no
   cycles, `domain-knows-no-react`, `products-never-meet`,
-  `domain-knows-no-platform`, `kit-knows-no-product`, `features-are-islands`,
-  `routes-compose`, `forms-and-components-stay-pure`, `one-product-per-app`.
-- `pnpm check:structure` — feature names against the module lists, the kind
-  directories, the route line cap, and app files whose basename the kit already
+  `domain-knows-no-platform`, `kit-knows-no-product`, `modules-are-islands`,
+  `routes-mount-units`, `module-components-stay-pure`, `one-product-per-app`,
+  and what each unit keeps private.
+- `pnpm check:structure` — module names against the domain packages, the layout
+  of a module, calls to an effect, the route line cap, and app files whose basename the kit already
   ships.
-- Biome — `useEffect` outside `hooks/`, nested component definitions, and the
+- Biome — nested component definitions, and the
   manual memo imports the React Compiler makes unnecessary.
 
 The full rules are `.agents/rules/frontend-architecture.md` and
@@ -140,16 +143,16 @@ The full rules are `.agents/rules/frontend-architecture.md` and
 
 ## Accounts and the workspace (web)
 
-The consumer app's account flows sit under `apps/web/src/routes`:
+The console's account flows sit under `apps/web/src/routes`:
 
-| Route                     | What it does                                                                                                                                                                                           | Feature                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `/login`, `/register`     | Email/password plus the social providers the deployment exposes. Only `/register` passes the sign-up intent; a provider identity with no account here is refused on `/login` (`?error=signup_disabled`) and redirected to `/register`. | `features/auth`                |
-| `/forgot-password`, `/reset-password` | Requests a reset link and consumes it; the link's `token` and any `error` come in through the search params.                                                                                | `features/auth`                |
-| `/onboarding`             | The steps a new account goes through: its workspace, GitHub, a first host. `WorkspaceGate` also sends here an account whose workspace was not made at sign-up. | `features/organizations`       |
-| `/settings/profile`       | The signed-in user's own account. | `features/profile`             |
-| `/settings`               | Goes to `/settings/profile`. Every other section is a route of its own beside it (`hosts`, `repositories`, `model-providers`, `memory`…), under `apps/web/src/routes/_authenticated/settings/`. | the section's feature |
-| `/oauth/consent`          | The consent screen an OAuth client is sent to.                                                                                                                                                         | `features/auth`                |
+| Route | What it does | Module |
+| --- | --- | --- |
+| `/login`, `/register` | Email/password plus the social providers the deployment exposes. Only `/register` passes the sign-up intent; a provider identity with no account here is refused on `/login` (`?error=signup_disabled`) and redirected to `/register`. | `auth` |
+| `/forgot-password`, `/reset-password` | Requests a reset link and consumes it; the link's `token` and any `error` come in through the search params. | `auth` |
+| `/onboarding` | The steps a new account goes through: its workspace, GitHub, a first host. `WorkspaceGate` also sends here an account whose workspace was not made at sign-up. | `organizations`, `installations`, `hosts` |
+| `/settings/profile` | The signed-in user's own account. | `profile` |
+| `/settings` | Goes to `/settings/profile`. Every other section is a route of its own beside it (`hosts`, `repositories`, `model-providers`, `memory`…), under `apps/web/src/routes/_authenticated/settings/`. | the section's module |
+| `/oauth/consent` | The consent screen an OAuth client is sent to. | `auth` |
 
 The sidebar and command palette read their rows from `apps/web/src/lib/nav.ts`.
 No row is gated today: a workspace is personal, so its owner reaches everything
