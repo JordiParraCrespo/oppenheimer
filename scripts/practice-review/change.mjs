@@ -11,6 +11,7 @@ import {
   fetchBranch,
   git,
   parentsOfNext,
+  remoteAnswers,
 } from '../../.agents/hooks/branch.mjs';
 import { changeSince, treeOf } from '../../.agents/hooks/change-since.mjs';
 import { isShown } from '../../.agents/hooks/verification.mjs';
@@ -94,7 +95,9 @@ function named(name) {
   const known = [name, `origin/${branch}`].find(idOf);
   if (!known) {
     throw new Error(
-      `there is no branch or commit \`${name}\`, here or on the remote. If it was merged into \`main\` and is gone: git merge origin/main, and leave --base out`,
+      remoteAnswers(ROOT)
+        ? `there is no branch or commit \`${name}\`, here or on the remote. If it was merged into \`main\` and is gone: git merge origin/main, and leave --base out`
+        : `there is no branch or commit \`${name}\` here, and the remote does not answer. Once it does, \`git fetch origin\`, and run this again`,
     );
   }
   const below = branchIn(askGit('rev-parse', '--symbolic-full-name', known));

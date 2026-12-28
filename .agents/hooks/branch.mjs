@@ -40,6 +40,17 @@ export function fetchBranch(root, branch) {
   spawnSync('git', fetch, { cwd: root, stdio: 'ignore', timeout: FETCH_TIMEOUT_MS });
 }
 
+/** Whether the remote can be asked at all. One that does not answer may well have what is not here. */
+export function remoteAnswers(root) {
+  const ask = ['ls-remote', '--heads', 'origin', 'main'];
+  const { status } = spawnSync('git', ask, {
+    cwd: root,
+    stdio: 'ignore',
+    timeout: FETCH_TIMEOUT_MS,
+  });
+  return status === 0;
+}
+
 /** How long a `main` that was fetched counts as the one of now. */
 const FRESH_FOR_MS = 10 * 60 * 1000;
 

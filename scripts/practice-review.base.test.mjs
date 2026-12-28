@@ -51,6 +51,16 @@ describe('the base of a review', () => {
       });
   });
 
+  // Regression: the refusal said that the remote has no such branch, and nobody had been able to ask it.
+  it('says that the remote does not answer, where it does not', () => {
+    git('remote', 'set-url', 'origin', '.git/gone.git');
+    assert.deepEqual(startedFrom('lowr'), {
+      status: 2,
+      said: 'practice-review: there is no branch or commit `lowr` here, and the remote does not answer. Once it does, `git fetch origin`, and run this again\n',
+    });
+    git('remote', 'set-url', 'origin', '.git/server.git');
+  });
+
   // Regression: git kept what it fetched under no name, and the refusal said that no server has it.
   it('is a branch that the server alone has also in a clone that follows one branch', () => {
     git('config', 'remote.origin.fetch', '+refs/heads/main:refs/remotes/origin/main');
