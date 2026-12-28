@@ -11,7 +11,7 @@ export function LandingPhone() {
       className="flex h-96 justify-center overflow-hidden rounded-xl bg-hover-surface px-5 pt-8"
     >
       <div className="flex w-full max-w-72 flex-col gap-4 rounded-t-xl border-x-6 border-t-6 border-device-bezel bg-canvas px-3 pt-5 shadow-popover">
-        <p className="truncate px-1 text-operate font-medium">
+        <p className="shrink-0 truncate px-1 text-operate font-medium">
           {t('public.landing.example.sessions.auth')}
         </p>
         <ApprovalPanel
