@@ -1899,7 +1899,7 @@
         "excuse-is-true",
         "linter-asks-as-much-as-before"
       ],
-      "in part": "an effect that calls a function of its file, `void load()`, which sets state or fetches, or that reads through a repository, `hosts.list().then(setNames)`; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
+      "in part": "an effect that calls a function of its file, `void load()`, which sets state or fetches, or that reads through a repository, `hosts.list().then(setNames)`; state that an async function sets in the `else` of an `if` that waits; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
     },
     "Add a feature": {
       "check": ["package.json#check:structure"],
@@ -2387,6 +2387,7 @@
       "in part": "a flag read in a browser through `feature-flags` and its Zod, and a function in `agents/catalog.ts` that does more than look up"
     },
     "What does not live here": {
+      "check": ["packages/tsconfig/depcruise/shared-package.cjs#declares-what-it-imports"],
       "review": ["each-piece-is-in-its-layer"],
       "in part": "a sum that a component works out inside its markup, and a verdict there on a count with `===`"
     },

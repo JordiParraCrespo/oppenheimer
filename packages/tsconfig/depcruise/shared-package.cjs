@@ -17,6 +17,14 @@ module.exports = function sharedPackage() {
         to: { circular: true },
       },
       {
+        name: 'declares-what-it-imports',
+        comment:
+          "An import of a package that this one's package.json does not list resolves all the same, to what another one installed: `react` is in the repository and has no place in what the API, `opp` and the MCP server load.",
+        severity: 'error',
+        from: {},
+        to: { dependencyTypes: ['npm-no-pkg', 'npm-unknown'] },
+      },
+      {
         name: 'time-has-no-dependency',
         comment:
           'time/ imports no package, no Node module and no other folder, so a browser, the API and a script read one clock. What parses or formats a time with a library goes beside its caller; time/duration.ts does its own arithmetic.',

@@ -178,6 +178,7 @@ const PACKAGES = [
         'src/feature-flags/index.ts',
         'src/protocol/index.ts',
       ],
+      'declares-what-it-imports': ['react'],
       'no-circular': ['src/schemas/host.ts'],
       'sessions-have-no-schema': [
         'src/feature-flags/index.ts',
