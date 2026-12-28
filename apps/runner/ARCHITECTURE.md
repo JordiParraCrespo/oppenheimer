@@ -180,9 +180,9 @@ on a different `net.Listener`.
 | `module.go`   | its own context, the wire, any `packages/go` module              | other contexts                   |
 | wire (`link`, `direct`) | each other, a context's `domain`, any `packages/go` module | a context's `app` or adapters |
 | `server`, `cli` | everything                                                     | `command`                        |
-| `daemon`      | a context's module, `app` and `domain`, the wire, `layout`, `localapi`   | `cli`, `server`, `config`        |
+| `daemon`      | a context's module, `app` and `domain`, the wire, `layout`, `localapi`   | `cli`, `config`                  |
 | `layout`, `localapi` | a context's `domain` and `app` constants                          | `cli`, `daemon`, any adapter     |
-| `command`     | `cli`, `daemon`, `server`, `config`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
+| `command`     | `cli`, `daemon`, `config`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
 | `packages/go` | other `packages/go` modules                                      | any app                          |
 
 `internal/arch/arch_test.go` enforces the table. It walks every file, tests
