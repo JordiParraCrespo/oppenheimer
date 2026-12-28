@@ -11,6 +11,15 @@ type EffortStop<V extends string = string> = { value: V; label: string };
 
 const KNOB = 30;
 
+/** How many stops a key moves the knob, before clamping: Home and End overshoot. 0 for any other key. */
+function stepOf(key: string, stopCount: number): number {
+  if (key === 'ArrowRight' || key === 'ArrowUp') return 1;
+  if (key === 'ArrowLeft' || key === 'ArrowDown') return -1;
+  if (key === 'Home') return -stopCount;
+  if (key === 'End') return stopCount;
+  return 0;
+}
+
 /**
  * EffortSlider — how long the agent may think, as a stepped track rather
  * than a list: one stop per level the caller passes, a 30px knob in full ink,
@@ -82,16 +91,7 @@ function EffortSlider<V extends string>({
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    const step =
-      event.key === 'ArrowRight' || event.key === 'ArrowUp'
-        ? 1
-        : event.key === 'ArrowLeft' || event.key === 'ArrowDown'
-          ? -1
-          : event.key === 'Home'
-            ? -stops.length
-            : event.key === 'End'
-              ? stops.length
-              : 0;
+    const step = stepOf(event.key, stops.length);
     if (!step) return;
     event.preventDefault();
     const next = stops[Math.max(0, Math.min(last, index + step))];

@@ -674,19 +674,14 @@ for (const file of skeletonFiles) {
   for (const { line, message } of slabs) fail(`${name}:${line}: ${message}`);
 }
 
-// A rule that landed on code which broke it has a ledger: a file that had some
-// is held to its count, like the slabs above, and the list only shrinks.
-const debtOf = (file) =>
-  file ? JSON.parse(readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')) : {};
-const COUNTED = [
+// Forms refused wherever they appear, each read off the syntax tree.
+const REFUSED = [
   {
-    ledger: 'nested-ternary-debt.json',
     covers: () => true,
     linesOf: nestedTernaryLines,
     what: 'a ternary inside another',
-    many: 'nested ternaries',
     instead:
-      'return each case early from a function in lib/, or read it off a record keyed by the state',
+      'return each case early from a named function, or read it off a record keyed by the state',
   },
   {
     covers: effectsBanned,
@@ -708,28 +703,13 @@ const frontendFiles = [
   ),
   ...sources(join(root, 'packages/frontend')),
 ].filter((file) => !GENERATED.test(file));
-for (const { ledger, covers, linesOf, what, many, instead } of COUNTED) {
-  const debt = debtOf(ledger);
-  const counted = new Set();
-  for (const file of frontendFiles) {
-    const name = relative(root, file);
+for (const file of frontendFiles) {
+  const name = relative(root, file);
+  const source = readFileSync(file, 'utf8');
+  for (const { covers, linesOf, what, instead } of REFUSED) {
     if (!covers(name)) continue;
-    counted.add(name);
-    const lines = linesOf(readFileSync(file, 'utf8'), name);
-    const owed = debt[name] ?? 0;
-    if (lines.length > owed) {
-      const allowed = owed ? `; the file may hold ${owed}, from before the rule` : '';
-      fail(`${name}: ${what} (line ${lines.join(', ')}${allowed}) — ${instead}`);
-    } else if (lines.length < owed) {
-      fail(
-        `${name}: holds ${lines.length} ${many}, scripts/${ledger} says ${owed} — lower its count there (remove it at zero)`,
-      );
-    }
-  }
-  for (const name of Object.keys(debt)) {
-    if (!counted.has(name)) {
-      fail(`scripts/${ledger}: ${name} is not a frontend file it covers; move or remove its entry`);
-    }
+    const lines = linesOf(source, name);
+    if (lines.length > 0) fail(`${name}: ${what} (line ${lines.join(', ')}) — ${instead}`);
   }
 }
 

@@ -675,6 +675,11 @@ function InboxDock({
   );
 }
 
+function stepTone(index: number, current: number): string {
+  if (index < current) return 'bg-primary/60';
+  return index === current ? 'bg-primary' : 'bg-border';
+}
+
 /**
  * InboxQuestionSteps — over a questionnaire taken one question at a time: a
  * bar per question (done, in view, to come), where it stands in words
@@ -703,7 +708,7 @@ function InboxQuestionSteps({
           aria-hidden
           className={cn(
             'h-1 w-6 rounded-pill',
-            index < current ? 'bg-primary/60' : index === current ? 'bg-primary' : 'bg-border',
+            stepTone(index, current),
           )}
         />
       ))}

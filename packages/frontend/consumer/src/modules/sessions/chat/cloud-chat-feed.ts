@@ -301,7 +301,8 @@ export class CloudChatFeed {
       // is read at once, not a tick later: a long chat came in 500 lines a
       // tick and showed its oldest turns for a minute before its latest.
       const more = page.lines.length >= CLOUD_CHAT_PAGE_LINES;
-      const history = this.loading ? (more ? 'more' : 'end') : undefined;
+      let history: 'more' | 'end' | undefined;
+      if (this.loading) history = more ? 'more' : 'end';
       if (first || read.length > 0 || history === 'end') {
         this.chat.apply({ reset: first, history, entries: read.map((each) => each.line) });
       }

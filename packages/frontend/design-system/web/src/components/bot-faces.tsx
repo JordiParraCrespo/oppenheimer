@@ -108,6 +108,12 @@ function BotFaces({
   );
 }
 
+function dotTone(needsInput: boolean, unread: boolean): string | null {
+  if (needsInput) return 'bg-warning';
+  if (unread) return 'bg-primary';
+  return null;
+}
+
 /**
  * BotFaceItem — one bot in a folded list's `BotFaces`: its 20px face, which
  * opens its chat (`render`, a link). The state its row would show rides on
@@ -145,7 +151,7 @@ function BotFaceItem({
   /** The element the face is: a link to the chat, so it reads and opens as one. */
   render?: React.ReactElement;
 }) {
-  const dot = needsInput ? 'bg-warning' : unread ? 'bg-primary' : null;
+  const dot = dotTone(needsInput, unread);
   return (
     <Tooltip>
       <TooltipTrigger

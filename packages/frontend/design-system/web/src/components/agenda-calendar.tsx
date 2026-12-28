@@ -144,6 +144,12 @@ function useEntryDrag(entry: AgendaEntryData, onOpen?: (id: string) => void) {
   };
 }
 
+/** An automation fires at a time; anything else runs from one to another. */
+function timeLabel(kind: AgendaEntryData['kind'], start: number, end: number): string {
+  if (kind === 'automation') return timeOf(start);
+  return `${timeOf(start)}–${timeOf(end)}`;
+}
+
 /**
  * Where a placed block sits and how it reads: its box on the hours, short
  * (a row) under 40px, the surface and ink its kind takes, whether its time
@@ -177,12 +183,7 @@ function blockLook(placed: Placed, hourHeight: number, compact: boolean, over: b
       free || entry.done || entry.kind === 'automation' ? 'font-normal text-fg-muted' : 'font-medium text-fg',
       entry.done && 'line-through',
     ),
-    time:
-      short && compact
-        ? null
-        : entry.kind === 'automation'
-          ? timeOf(start)
-          : `${timeOf(start)}–${timeOf(end)}`,
+    time: short && compact ? null : timeLabel(entry.kind, start, end),
   };
 }
 

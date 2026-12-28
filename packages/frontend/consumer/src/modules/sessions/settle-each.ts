@@ -31,6 +31,10 @@ export async function settleEach<T>(
   const first = order.length > 0 ? refused.get(order[0] as number) : undefined;
   return {
     failed: order.map((index) => items[index] as T),
-    reason: order.length === 0 ? null : first instanceof Error ? first : new Error(String(first)),
+    reason: order.length === 0 ? null : errorOf(first),
   };
+}
+
+function errorOf(thrown: unknown): Error {
+  return thrown instanceof Error ? thrown : new Error(String(thrown));
 }
