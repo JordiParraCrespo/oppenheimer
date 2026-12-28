@@ -46,6 +46,8 @@ const FUNCTIONS = [UNIT, `${UNIT}/host-problems`, CONSOLE].map((at) => `${at}/li
 /** A path or a line for each of these words. */
 const forEachOf = (words, said) => words.split(' ').map(said);
 
+const PRODUCT_NOTES = forEachOf('decisions roadmap', (note) => `product/${note}.md`);
+
 /** The questions on a decision, each with the kinds of file that it has to be asked about. */
 const ASKED_OF_ANY_CHANGE = {
   'rule-is-in-the-domain-once': [
@@ -151,6 +153,15 @@ const ASKED_OF_ANY_CHANGE = {
     'apps/extension/src/popup/app.tsx',
   ],
   'change-reaches-every-open-screen': ['packages/frontend/consumer/src/react/hosts/use-host.ts'],
+  'address-and-guard-still-hold': [
+    'apps/web/src/routes/_authenticated/hosts.tsx',
+    'apps/web/src/auth/screens/login/login.tsx',
+    'apps/web/src/lib/nav.ts',
+    `${CONSOLE}/lib/hosts-search.ts`,
+    `${CONSOLE}/tables/hosts-table/lib/hosts-search.ts`,
+    'packages/frontend/web/src/auth/components/auth-form-failure.tsx',
+    'packages/frontend/web/src/auth/lib/redirect-signed-in.ts',
+  ],
   'runner-rule-is-in-its-domain': [
     `${RUNNER}/sessions/app/service.go`,
     `${RUNNER}/sessions/adapters/tmux/tmux.go`,
@@ -184,6 +195,8 @@ const ASKED_OF_ANY_CHANGE = {
     'apps/api/src/main.ts',
     'docker/docker-compose.prod.yml',
   ],
+  'nothing-still-says-the-old-thing': PRODUCT_NOTES,
+  'decision-is-in-its-note': PRODUCT_NOTES,
 };
 
 /** Each other question with the files and lines that have to raise it. */
@@ -353,6 +366,8 @@ const RAISES = {
         '      ALTER TABLE host ADD code TEXT;',
         '        code CHARACTER VARYING(64),',
         '      ALTER TABLE host ADD COLUMN code TEXT',
+        // The last column of a new table has nothing after its type.
+        '        "code" TEXT',
       ],
     ],
     [
@@ -378,6 +393,16 @@ const RAISES = {
       ['  token: z.string(),', '  feedToken: z.string(),', '  feed_token: z.string(),'],
     ]),
   ],
+  'one-instant-and-the-readers-day': [
+    [
+      'apps/web/src/automations/lib/time.ts',
+      ["  return dateFormatter(locale, { month: 'short', timeZone }).format(at);"],
+    ],
+    [
+      'apps/web/src/automations/run-history-card/run-history-card.tsx',
+      ['  const zone = viewerTimeZone();'],
+    ],
+  ],
   'linter-asks-as-much-as-before': [
     ['scripts/practices/questions/api.json', ['      "apps/api/src/**/*.repository.ts"']],
     ['scripts/practices/count-then-insert.mjs', ['  /^(archive|cancel|create)(?![a-z])/;']],
@@ -388,9 +413,13 @@ const RAISES = {
   ],
   'command-to-a-host-can-come-twice': [
     [`${RUNNER}/daemon/link_commands.go`, ['\t\tif subject.CommandID == "" {']],
+    [`${RUNNER}/link/replays.go`, ['func (r *Replays[T]) Get(commandID string) (T, bool) {']],
+    [`${RUNNER}/direct/handshake.go`, ['\tcase m.T == msgHello && !h.proved:']],
   ],
   'terminal-bytes-stay-whole': [
     [`${RUNNER}/sessions/adapters/terminal/attach.go`, ['\t\t\t\tatt.flow.Credit(n)']],
+    [`${RUNNER}/link/outbox.go`, ['const attachmentQueue = 64']],
+    [`${RUNNER}/direct/direct.go`, ['\tfor dc.BufferedAmount() > bufferHigh {']],
   ],
   'host-stays-the-record': [
     [
@@ -469,6 +498,14 @@ const RAISES = {
       `${RUNNER}/arch/sessions_test.go`,
       ['var readsOfSessions = []string{"Get", "List", "Rename"}'],
     ],
+    ...forEachOf('agents exceptions', (file) => [
+      `${RUNNER}/arch/${file}_test.go`,
+      ['\t"cli/mcp.go":                          1,'],
+    ]),
+    [
+      `${RUNNER}/arch/arch_test.go`,
+      ['\t"go.mau.fi/":                   {"whatsapp/adapters/whatsmeow"},'],
+    ],
     // An exception can be a line of the check itself.
     [
       'scripts/check-api-structure.mjs',
@@ -503,8 +540,17 @@ const RAISES = {
     ['  useHostEvents(workspaceId);'],
   ]),
   'file-is-in-its-records-feature': [
-    ...DRAWN.map((path) => [path, ['export function HostRow({ host }: { host: HostEntity }) {']]),
-    ...HOOKS.map((path) => [path, ['export function useHostName(host: HostEntity) {']]),
+    ...[
+      ...DRAWN,
+      ...forEachOf(
+        'screens sections dialogs forms components',
+        (kind) => `apps/mobile/features/hosts/${kind}/host-row.tsx`,
+      ),
+    ].map((path) => [path, ['export function HostRow({ host }: { host: HostEntity }) {']]),
+    ...[
+      ...HOOKS,
+      ...forEachOf('hooks lib', (kind) => `apps/mobile/features/hosts/${kind}/use-host-name.ts`),
+    ].map((path) => [path, ['export function useHostName(host: HostEntity) {']]),
     [
       'apps/web/units.cjs',
       ["    exposes: ['lib/host-order'],", '    reads: [', "      'host-row',"],
@@ -514,10 +560,13 @@ const RAISES = {
     `${CONSOLE}/screens/${screen}.tsx`,
     ["    <PageBar title={t('hosts.title')}>", '    <main className="overflow-auto">'],
   ]),
-  'surface-is-the-one-the-design-names': DRAWN.map((path) => [
-    path,
-    ['export function HostsTable() {'],
-  ]),
+  'surface-is-the-one-the-design-names': [
+    ...DRAWN,
+    ...forEachOf(
+      'screens sections dialogs',
+      (kind) => `apps/mobile/features/hosts/${kind}/hosts-table.tsx`,
+    ),
+  ].map((path) => [path, ['export function HostsTable() {']]),
   'screen-has-a-spec-that-uses-it': [
     ...DRAWN.map((path) => [path, ['export function HostsTable() {']]),
     ...HOOKS.map((path) => [path, ['  const rename = useRenameHost({ onSuccess });']]),
@@ -638,6 +687,75 @@ test('a question on the console is asked in every place where a module can have 
   assert.deepEqual(
     missed.filter(({ id }) => id !== 'shell-draws-the-frame'),
     [],
+  );
+});
+
+/**
+ * The questions on a module of the console, each named once: here those that are asked about its hooks
+ * and its plain functions too, below those about what it draws alone. A new one goes into one of the two.
+ */
+const ASKED_OF_ALL_ITS_CODE = [
+  'agent-is-described-in-one-place',
+  'browser-keeps-only-what-is-safe',
+  'bulk-action-takes-what-is-seen',
+  'catalog-has-no-row-for-it',
+  'change-does-what-was-asked',
+  'dates-and-money-follow-the-reader',
+  'decision-is-in-its-note',
+  'each-line-has-a-spec-that-needs-it',
+  'each-piece-is-in-its-layer',
+  'edit-sends-only-what-was-changed',
+  'effect-joins-something-outside-react',
+  'excuse-is-true',
+  'failed-send-keeps-the-text',
+  'file-is-in-its-records-feature',
+  'file-reads-once',
+  'flag-closes-the-route-too',
+  'form-refuses-as-the-api-does',
+  'helper-was-searched-for',
+  'keyboard-does-what-the-pointer-does',
+  'last-record-is-found-by-typing',
+  'layout-holds-long-many-and-narrow',
+  'line-that-went-is-not-missed',
+  'matched-by-id',
+  'new-origin-is-let-through',
+  'no-text-outside-the-catalogs',
+  'nothing-crosses-to-the-next-account',
+  'nothing-still-says-the-old-thing',
+  'older-answer-changes-nothing',
+  'press-is-answered-and-can-be-undone',
+  'read-and-state-sit-where-they-are-drawn',
+  'screen-has-a-spec-that-uses-it',
+  'screen-is-true-in-every-state',
+  'set-is-typed-once',
+  'state-has-one-home',
+  'state-is-told-in-words',
+];
+const ASKED_OF_WHAT_IT_DRAWS = [
+  'caller-composes-the-parts',
+  'design-notes-still-hold',
+  'looks-like-its-nearest-neighbour',
+  'nothing-matched-has-a-way-out',
+  'placeholder-is-the-shape-that-lands',
+  'refusal-says-why-and-what-next',
+  'shell-draws-the-frame',
+  'surface-is-the-one-the-design-names',
+];
+
+// Regression: the glob over the console, or one of `ts` and `tsx` in it, could go out of most of these
+// with every case green: the one above compares only the places that a question still names.
+test('each question on the console is asked about what a module draws, or about all its code', () => {
+  const about = (places) =>
+    QUESTIONS.filter(({ paths }) => places.some((path) => isIn(paths, path)))
+      .map(({ id }) => id)
+      .toSorted();
+  assert.deepEqual(
+    { drawn: about(DRAWN), hooks: about(HOOKS), functions: about(FUNCTIONS) },
+    {
+      drawn: [...ASKED_OF_ALL_ITS_CODE, ...ASKED_OF_WHAT_IT_DRAWS].toSorted(),
+      hooks: ASKED_OF_ALL_ITS_CODE.toSorted(),
+      functions: ASKED_OF_ALL_ITS_CODE.toSorted(),
+    },
   );
 });
 

@@ -144,7 +144,7 @@
       "apps/runner/internal/{daemon,direct,link}/!(*_test|*.gen).go",
       "apps/runner/internal/**/linkhandler/**/!(*_test).go"
     ],
-    "adds": "commandId|CommandID|\\btype: '|\\bcase |[dD]ispatch|\\.[sS]end\\(",
+    "adds": "[cC]ommandI[dD]|\\btype: '|\\bcase |[dD]ispatch|\\.[sS]end\\(",
     "ask": "Deliver each new command to a host twice, again after its runner restarts, and once with the link dropped before the answer. Does the second delivery do nothing new and answer as the first did? Does a command that has to arrive, such as a launch, a stop or a close, stay owed on a row until the host itself says how it ended?"
   },
   {
