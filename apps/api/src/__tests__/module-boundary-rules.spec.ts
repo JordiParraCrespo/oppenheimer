@@ -154,6 +154,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         'src/mail/guards/mail.guard.ts',
         'src/mail/interceptors/mail.interceptor.ts',
         { type: 'src/slack/decorators/account.decorator.ts' },
+        { type: 'express' },
       ],
     },
     allowed: {
@@ -248,6 +249,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/mail/commands/send-mail/send-mail.command.ts': [
         { type: 'src/mail/commands/send-mail/send-mail.request.dto.ts' },
         { type: 'express' },
+        { type: 'express-serve-static-core' },
       ],
       'src/mail/queries/find-mail/find-mail.query-handler.ts': [
         'src/mail/queries/find-mail/find-mail.http.controller.ts',
@@ -374,11 +376,15 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       ...inEach(['domain', ...LAYERS], { type: 'src/mail/database/mail.orm-entity.ts' }),
       'src/mail/application/own.resolver.ts': 'src/mail/database/mail.orm-entity.ts',
       'src/mail/database/mail.repository.port.ts': 'src/mail/database/mail.orm-entity.ts',
+      'src/mail/infrastructure/mail-archive.port.ts': {
+        type: 'src/mail/database/mail.orm-entity.ts',
+      },
       'src/slack/application/__tests__/account.resolver.spec.ts':
         'src/mail/database/mail.orm-entity.ts',
     },
     allowed: {
       'src/slack/database/account.repository.ts': 'src/mail/database/mail.orm-entity.ts',
+      'src/mail/infrastructure/mail-archive.adapter.ts': 'src/mail/database/mail.orm-entity.ts',
       'src/mail/mail.mapper.ts': 'src/mail/database/mail.orm-entity.ts',
     },
   },

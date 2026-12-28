@@ -73,10 +73,10 @@ This is the part that is local to writing code, rather than to laying it out:
   interceptors inject the **port** via its DI token — never a `*.repository.ts`,
   `*.adapter.ts` or `*.gateway.ts`.
 - A command, a query and their handlers name no controller, request DTO, guard,
-  decorator or interceptor, not even with `import type`. Neither does
-  `application/`, which names no response DTO and imports no handler either.
-  `database/` and `infrastructure/` import no handler, and name no controller or
-  request DTO either.
+  decorator or interceptor and nothing of Express, not even with `import type`.
+  Neither does `application/`, which names no response DTO and imports no handler
+  either. `database/` and `infrastructure/` import no handler, and name no
+  controller or request DTO either.
 - In a module, only `database/`, `infrastructure/`, `probes/` and its wiring
   name TypeORM or run a statement: a use case hands the `manager` of its
   transaction on to its ports. Only `infrastructure/` (and the auth module's own
@@ -150,7 +150,8 @@ single-responsibility is enforced (no god-services).
   `RepositoryPort<Aggregate>` from `@oppenheimer/backend-ddd` (`insert`, `save`,
   `findOneById`, `delete`). Lookups return `Option<T>` (from `oxide.ts`), not
   `T | null`. A list is declared on the port that needs it, bounded; the base
-  port has none.
+  port has none. A port, in `infrastructure/` too, hands out the domain entity
+  or a record that it declares itself, never an `*.orm-entity.ts`.
 - The TypeORM adapter implements the port, maps domain ↔ ORM via the mapper, and
   stages the aggregate's domain events on the **transactional outbox** inside
   the same transaction as the write (see "Event-driven async processing").

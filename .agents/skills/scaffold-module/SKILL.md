@@ -116,12 +116,14 @@ there; do not lean on the check to catch it.
   `*.port.ts` and a token beside it; a class registered directly in the module
   is the mistake this contract exists to stop.
 - Only `database/` references the `*.orm-entity.ts`, and only `database/` and
-  `infrastructure/` name TypeORM or run a statement. A use case hands the `manager`
-  of its transaction on to its ports, and runs nothing on it.
+  `infrastructure/` name TypeORM or run a statement. A port hands out the domain
+  entity, or a record that it declares itself. A use case hands the `manager` of its
+  transaction on to its ports, and runs nothing on it.
 - A command, a query and their handlers name no controller, request DTO, guard,
-  decorator or interceptor, not even with `import type`. Neither does `application/`,
-  which names no response DTO and imports no handler either. `database/` and
-  `infrastructure/` import no handler, and name no controller or request DTO either.
+  decorator or interceptor and nothing of Express, not even with `import type`.
+  Neither does `application/`, which names no response DTO and imports no handler
+  either. `database/` and `infrastructure/` import no handler, and name no controller
+  or request DTO either.
 - A controller dispatches on the bus and maps; it calls no handler, injects no port and
   never touches `database/`.
 - No imports between sibling slices — coordinate via the bus or events.

@@ -64,6 +64,9 @@ const CROSS_MODULE_PUBLIC_SURFACE = [
 /** Files that another module may import, and that would hand on to it whatever they pass on themselves. */
 const HANDED_TO_OTHERS = ['\\.(port|di-tokens|command|query|resource)\\.ts$', '^src/[^/]+/dtos/'];
 
+/** The request and the response of a route, by either of the names that have their types. */
+const EXPRESS = 'node_modules/(@types/)?express(-serve-static-core)?/';
+
 /** What may name Better Auth. */
 const BETTER_AUTH_ADAPTERS = [
   '^src/[^/]+/infrastructure/',
@@ -161,7 +164,7 @@ module.exports = {
     {
       name: 'application-knows-no-interface',
       comment:
-        'A policy, a resolver or a factory in application/ serves a job or a listener as well as a route, so it names no response DTO, guard, decorator or interceptor. What one of those shares with it is declared in application/ or domain/, and imported from there. A handler may name a response DTO, since many answer with one: `use-cases-know-no-route` keeps the rest from it.',
+        'A policy, a resolver or a factory in application/ serves a job or a listener as well as a route, so it names no response DTO, guard, decorator or interceptor and nothing of Express. What one of those shares with it is declared in application/ or domain/, and imported from there. A handler may name a response DTO, since many answer with one: `use-cases-know-no-route` keeps the rest from it.',
       severity: 'error',
       from: {
         path: '^src/[^/]+/application/',
@@ -172,7 +175,7 @@ module.exports = {
           '^src/sessions/application/session-response\\.factory\\.ts$',
         ],
       },
-      to: { path: '^src/[^/]+/(dtos|guards|decorators|interceptors)/' },
+      to: { path: ['^src/[^/]+/(dtos|guards|decorators|interceptors)/', EXPRESS] },
     },
     {
       name: 'use-cases-are-the-outer-layer',
@@ -220,7 +223,7 @@ module.exports = {
         path: [
           '\\.(request\\.dto|controller)\\.ts$',
           '^src/[^/]+/(guards|decorators|interceptors)/',
-          'node_modules/(@types/)?express/',
+          EXPRESS,
         ],
       },
     },
@@ -296,12 +299,12 @@ module.exports = {
     {
       name: 'orm-entity-stays-in-database',
       comment:
-        'TypeORM persistence models (*.orm-entity.ts) belong to the database layer. Outer layers use the domain entity instead, and a repository’s port hands out that entity, or a record that it declares itself. (The mapper and module wiring are exempt.)',
+        'TypeORM persistence models (*.orm-entity.ts) belong to the database layer. Outer layers use the domain entity instead, and a port hands out that entity, or a record that it declares itself. (The mapper and module wiring are exempt.)',
       severity: 'error',
       from: {
         path: [
           '^src/[^/]+/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
-          '^src/[^/]+/database/[^/]+\\.port\\.ts$',
+          '^src/[^/]+/(database|infrastructure)/[^/]+\\.port\\.ts$',
         ],
       },
       to: { path: '\\.orm-entity\\.ts$' },
