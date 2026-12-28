@@ -208,12 +208,7 @@ module.exports = {
       from: { path: HANDED_TO_OTHERS },
       // The factories of the catalogs, and the three façades of Better Auth, which make theirs
       // beside the invoker.
-      to: {
-        path: [
-          '-errors\\.factory\\.ts$',
-          '^src/(admin/infrastructure/admin-error\\.util|organizations/infrastructure/organization-error\\.util|profile/profile-error\\.mapper)\\.ts$',
-        ],
-      },
+      to: { path: '-(errors\\.factory|error\\.util)\\.ts$' },
     },
     {
       name: 'use-cases-know-no-route',
@@ -388,10 +383,9 @@ module.exports = {
         path: '^src/',
         pathNot: [
           ...BETTER_AUTH_ADAPTERS,
-          // Accepted: two mappers narrow what Better Auth answers with the toolkit's readers, and
-          // the profile makes its invoker beside its error classes, where admin and organizations
-          // make theirs in `infrastructure/`. The rule above refuses all three the instance.
-          '^src/(admin/admin-user|organizations/organization|profile/profile-error)\\.mapper\\.ts$',
+          // Accepted: these two narrow what Better Auth answers, with the toolkit's readers. The
+          // rule above refuses them the instance.
+          '^src/(admin/admin-user|organizations/organization)\\.mapper\\.ts$',
         ],
       },
       to: { path: '^src/auth/infrastructure/better-auth\\.util\\.ts$' },

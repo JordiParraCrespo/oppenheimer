@@ -58,9 +58,9 @@ const member =
 For what Better Auth answers, the shaping helpers (`asRecord`, `asArray`, `unwrap`,
 `unwrapArray`) are in `src/auth/infrastructure/better-auth.util.ts`. Only an
 `infrastructure/` and the three mappers that the import rule
-`better-auth-toolkit-is-for-adapters` names may import them. A module that narrows
-something else keeps its own in its `infrastructure/`, as
-`automations/infrastructure/stored-json.util.ts` does.
+`better-auth-toolkit-is-for-adapters` names may import them. What is not Better Auth's
+is not narrowed with them: where a helper for that goes is "Reuse" in
+`.agents/rules/readable-code.md`.
 
 **One mapper per aggregate, named for it** — `subscription.mapper.ts`, not a
 `*.mappers.ts` bag of loose functions. `pnpm check:api-structure` rejects the
@@ -216,11 +216,12 @@ copy of every row it deletes. The handlers of `update-user`, `delete-user`,
 are the worked examples.
 
 **Wrap every `auth.api.*` call in the module's own invoker** —
-`invokeOrganizationApi` (`organizations/infrastructure/organization-error.util.ts`)
-or `invokeAdminApi` (`admin/infrastructure/admin-error.util.ts`), both built
-with `betterAuthInvoker` and kept beside the gateways that call them. They fold Better Auth's `APIError` onto the module's error
-catalog so the response is a proper problem document with an `ORG_*`/`ADMIN_*`
-code, keeping the upstream code as an `upstreamCode` extension. Throwing a bare
+`invokeOrganizationApi` (`organizations/infrastructure/organization-error.util.ts`),
+`invokeAdminApi` (`admin/infrastructure/admin-error.util.ts`) or `invokeProfileApi`
+(`profile/infrastructure/profile-error.util.ts`), each built
+with `betterAuthInvoker` and kept beside the gateways that call it. They fold Better Auth's `APIError` onto the module's error
+catalog so the response is a proper problem document with an `ORG_*`,
+`ADMIN_*` or `PROFILE_*` code, keeping the upstream code as an `upstreamCode` extension. Throwing a bare
 `HttpException` here loses the code entirely — see "Structured errors" in
 `.agents/rules/nestjs-architecture.md`.
 

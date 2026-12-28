@@ -33,8 +33,7 @@ const moduleOf = (file: string) => relative(SRC, file).split('/')[0];
 /** A module that raises another module's catalog as its own: the bots' chat is half of the bots. */
 const ADOPTED: Readonly<Record<string, string>> = { 'bots-chat': 'bots' };
 
-const NAMED_IN =
-  /(-errors\.factory|admin-error\.util|organization-error\.util|profile-error\.mapper)\.ts$/;
+const NAMED_IN = /-(errors\.factory|error\.util)\.ts$/;
 
 /** An entry the raising code is handed and cannot name: GitHub's own refusal. */
 const PLAIN_BY_DESIGN = ['pull-requests/application/app-address.policy.ts app.error'];

@@ -232,7 +232,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/admin/infrastructure/admin-auth.port.ts': 'src/admin/infrastructure/admin-error.util.ts',
       'src/organizations/organization.di-tokens.ts':
         'src/organizations/infrastructure/organization-error.util.ts',
-      'src/profile/application/profile.port.ts': 'src/profile/profile-error.mapper.ts',
+      'src/profile/application/profile.port.ts': 'src/profile/infrastructure/profile-error.util.ts',
     },
     allowed: {
       'src/mail/commands/send-mail/send-mail.command-handler.ts': [
@@ -506,7 +506,6 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     allowed: {
       'src/admin/admin-user.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
       'src/organizations/organization.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
-      'src/profile/profile-error.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
       'src/users/infrastructure/account-sessions.gateway.ts':
         'src/auth/infrastructure/better-auth.util.ts',
       'src/auth/guards/api-auth.guard.ts': 'src/auth/infrastructure/better-auth.util.ts',

@@ -2,7 +2,7 @@ import { AllExceptionsFilter, AppError } from '@oppenheimer/backend-core';
 import { APIError } from 'better-auth/api';
 import { describe, expect, it, vi } from 'vitest';
 import { ProfileErrors } from '../domain/profile.errors';
-import { invokeProfileApi, mapProfileError } from '../profile-error.mapper';
+import { invokeProfileApi, mapProfileError } from '../infrastructure/profile-error.util';
 
 describe('mapProfileError', () => {
   it('maps a wrong current password onto its own code', () => {
