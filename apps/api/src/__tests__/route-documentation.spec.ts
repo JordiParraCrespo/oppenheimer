@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { operationIdFor } from '../openapi-document';
+import { raisedNames } from './raised-errors.spec-support';
 
 /**
  * What a route tells the people who call it, read from the committed
@@ -92,20 +94,10 @@ function errorCodes(sources: readonly string[]): Codes {
   return codes;
 }
 
-/** The codes a slice raises itself. Comparing with a catalog entry raises nothing. */
-function raisedBy(source: string, codes: Codes): string[] {
-  const body = source.replace(/^import[\s\S]*?;$/gm, '');
-  const named = [
-    ...[...body.matchAll(/\b([A-Z]\w*Error)\b/g)].map(([, name]) => name),
-    ...[...body.matchAll(/(?:new AppError\(\s*|requireFound\([^;]*?,\s*)(\w+Errors\.\w+)/g)].map(
-      ([, entry]) => entry,
-    ),
-    ...(/\brequire(?:Tenant|Organization)\(/.test(body)
-      ? ['TenancyErrors.NO_ACTIVE_ORGANIZATION']
-      : []),
-  ];
-  return [...new Set(named.flatMap((name) => codes.get(name) ?? []))];
-}
+/** The codes a slice raises itself, its files read one by one. */
+const raisedBy = (sources: readonly string[], codes: Codes) => [
+  ...new Set(sources.flatMap(raisedNames).flatMap((name) => codes.get(name) ?? [])),
+];
 
 /** Nest answers 201 to a POST and 200 to the rest, unless `@HttpCode` or the response itself says. */
 function answersAnotherStatus(method: string, operation: Operation, controller: string): boolean {
@@ -139,15 +131,15 @@ const CODES = errorCodes([
 
 /** Every use case reached over HTTP: its operation's id, and its controller and handler. */
 const SLICES = FILES.filter((file) => file.endsWith('.http.controller.ts')).map((file) => {
-  // The operation is named after the class (`operationIdFor`), not the file.
-  const [, name] = read(file).match(/export class (\w+)HttpController\b/) ?? ['', ''];
+  // A use case's controller holds one route, so the class alone names the operation.
+  const [, controller] = read(file).match(/export class (\w+HttpController)\b/) ?? ['', ''];
   const siblings = FILES.filter(
     (other) => dirname(other) === dirname(file) && /(handler|http\.controller)\.ts$/.test(other),
   );
   return {
-    id: name.charAt(0).toLowerCase() + name.slice(1),
+    id: operationIdFor(controller, ''),
     controller: read(file),
-    source: siblings.map(read).join('\n'),
+    sources: siblings.map(read),
   };
 });
 
@@ -175,10 +167,10 @@ describe('what a route documents', () => {
     const operations = new Map(
       operationsOf(DOCUMENT).map((operation) => [operation.id, operation]),
     );
-    const missing = SLICES.flatMap(({ id, source }) => {
+    const missing = SLICES.flatMap(({ id, sources }) => {
       const operation = operations.get(id);
       if (!operation) return [];
-      return undocumented(operation, raisedBy(source, CODES)).map((code) => `${id} ${code}`);
+      return undocumented(operation, raisedBy(sources, CODES)).map((code) => `${id} ${code}`);
     });
     expect(missing.sort()).toEqual(Object.keys(NOT_REACHED).sort());
   });
@@ -188,7 +180,7 @@ describe('what a route documents', () => {
     const unmatched = SLICES.filter(({ id }) => !operations.has(id)).map(({ id }) => id);
     // Kept out of the document: what a vendor calls, and one route that answers a file.
     expect(unmatched.sort()).toEqual(['findCloudFile', 'handleGithubWebhook', 'receiveSlackEvent']);
-    expect(SLICES.flatMap(({ source }) => raisedBy(source, CODES)).length).toBeGreaterThan(300);
+    expect(SLICES.flatMap(({ sources }) => raisedBy(sources, CODES)).length).toBeGreaterThan(300);
   });
 });
 
@@ -232,7 +224,9 @@ describe('the checks themselves', () => {
       `const { classes } = namedCatalogErrors('Widget', WidgetErrors);\nexport const WidgetNotFoundError = classes.NOT_FOUND;\nexport const WIDGET_CLASSES = classes;\nexport const WidgetFullError = WIDGET_CLASSES.FULL;`,
     ]);
     const raised = raisedBy(
-      `import { WidgetNotFoundError } from './x';\nrequireTenant(scope);\nrequireFound(found, WidgetNotFoundError);\nthrow new WidgetFullError();`,
+      [
+        `import { WidgetNotFoundError } from './x';\nrequireTenant(scope);\nrequireFound(found, WidgetNotFoundError);\nthrow new WidgetFullError();`,
+      ],
       codes,
     );
 
@@ -245,9 +239,11 @@ describe('the checks themselves', () => {
       'throw new AppError(WidgetErrors.FULL);',
       'requireFound(await find(id), WidgetErrors.FULL);',
     ]) {
-      expect(raisedBy(line, codes), line).toEqual(['WIDGET_002']);
+      expect(raisedBy([line], codes), line).toEqual(['WIDGET_002']);
     }
-    expect(raisedBy(`if (error.code === WidgetErrors.FULL.code) return null;`, codes)).toEqual([]);
-    expect(raisedBy(`import { WidgetNotFoundError } from './x';`, codes)).toEqual([]);
+    expect(raisedBy([`if (error.code === WidgetErrors.FULL.code) return null;`], codes)).toEqual(
+      [],
+    );
+    expect(raisedBy([`import { WidgetNotFoundError } from './x';`], codes)).toEqual([]);
   });
 });
