@@ -3,18 +3,22 @@
 package devices
 
 import (
+	"log/slog"
 	"path/filepath"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/adapters/argent"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/adapters/jpegfit"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 )
 
-// Options are the host's devices and where Argent is.
-type Options struct {
+// Deps are the host's devices and where Argent is.
+type Deps struct {
 	Devices []domain.Device
-	// SimulatorServer is Argent's simulator-server binary.
+	// SimulatorServer is Argent's simulator-server binary; empty is the one of
+	// the `argent` on PATH, when there is one.
 	SimulatorServer string
 	// ToolsURL and ToolsToken reach Argent's tool-server.
 	ToolsURL, ToolsToken string
@@ -32,28 +36,42 @@ type Options struct {
 	ScreenWidth int
 }
 
-// New builds the context, or nil when the host offers no device: none
-// named and no discovery, or no simulator-server to stream one with.
-func New(opts Options) *app.Service {
-	if opts.SimulatorServer == "" || (len(opts.Devices) == 0 && !opts.Discover) {
-		return nil
+// Module is the host's devices. The zero value is a host that offers none.
+type Module struct {
+	Service *app.Service
+}
+
+// New builds the module, which offers nothing when the host has no device:
+// none named and no discovery, or no simulator-server to stream one with.
+func New(d Deps) Module {
+	if d.SimulatorServer == "" {
+		d.SimulatorServer = argent.SimulatorServer()
+	}
+	if d.SimulatorServer == "" || (len(d.Devices) == 0 && !d.Discover) {
+		return Module{}
 	}
 	adb := ""
-	if opts.AndroidHome != "" {
-		adb = filepath.Join(opts.AndroidHome, "platform-tools", "adb")
+	if d.AndroidHome != "" {
+		adb = filepath.Join(d.AndroidHome, "platform-tools", "adb")
 	}
 	var finder app.Finder
-	if opts.Discover {
+	if d.Discover {
 		finder = argent.Finder{ADB: adb}
 	}
-	return app.New(app.Options{
-		Devices: opts.Devices,
-		Screens: argent.NewScreens(argent.ScreensOptions{Binary: opts.SimulatorServer, AndroidHome: opts.AndroidHome}),
+	return Module{Service: app.New(app.Options{
+		Devices: d.Devices,
+		Screens: argent.NewScreens(argent.ScreensOptions{Binary: d.SimulatorServer, AndroidHome: d.AndroidHome}),
 		Controls: argent.NewControls(argent.ControlsOptions{
-			URL: opts.ToolsURL, Token: opts.ToolsToken, Home: opts.ArgentHome,
+			URL: d.ToolsURL, Token: d.ToolsToken, Home: d.ArgentHome,
 		}),
 		Waker:  argent.ADBWaker{ADB: adb},
 		Finder: finder,
-		Fitter: jpegfit.Fitter{Width: opts.ScreenWidth},
-	})
+		Fitter: jpegfit.Fitter{Width: d.ScreenWidth},
+	})}
+}
+
+// Route takes the devices' messages off the link. moved is told when a
+// person moves a session onto another device.
+func (m Module) Route(port link.Port, logger *slog.Logger, moved func(sessionID string, device domain.Device)) link.Route {
+	return linkhandler.New(m.Service, port, logger, moved)
 }

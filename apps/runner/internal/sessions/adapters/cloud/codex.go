@@ -18,7 +18,7 @@ package cloud
 // The budget. OpenAI publishes no limit for this service; it counts against
 // the ChatGPT account the host is signed in as, so that is the bucket. A
 // start is two calls (Prewarm, AddUserMessage); following one is one
-// ListTurns a minute per unsettled task (internal/cli/link_cloud_codex.go).
+// ListTurns a minute per unsettled task (internal/daemon/link_cloud_codex.go).
 // "Stop" is HTTP 429 or gRPC RESOURCE_EXHAUSTED: the account is paused for
 // the answer's Retry-After (a minute when it names none), nothing is sent for
 // it until then, and the refusal is SESS_011.

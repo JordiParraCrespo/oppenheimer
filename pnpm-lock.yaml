@@ -658,27 +658,15 @@ importers:
 
   apps/runner:
     devDependencies:
-      '@oppenheimer/go-auth':
-        specifier: workspace:*
-        version: link:../../packages/go/auth
-      '@oppenheimer/go-config':
-        specifier: workspace:*
-        version: link:../../packages/go/config
       '@oppenheimer/go-core':
         specifier: workspace:*
         version: link:../../packages/go/core
       '@oppenheimer/go-execx':
         specifier: workspace:*
         version: link:../../packages/go/execx
-      '@oppenheimer/go-health':
-        specifier: workspace:*
-        version: link:../../packages/go/health
       '@oppenheimer/go-httpx':
         specifier: workspace:*
         version: link:../../packages/go/httpx
-      '@oppenheimer/go-postgres':
-        specifier: workspace:*
-        version: link:../../packages/go/postgres
       '@oppenheimer/go-selfupdate':
         specifier: workspace:*
         version: link:../../packages/go/selfupdate
@@ -1845,33 +1833,9 @@ importers:
         specifier: ^4.6.5
         version: 4.6.5
 
-  packages/go/auth:
-    devDependencies:
-      '@oppenheimer/go-core':
-        specifier: workspace:*
-        version: link:../core
-      '@oppenheimer/go-httpx':
-        specifier: workspace:*
-        version: link:../httpx
-
-  packages/go/config:
-    devDependencies:
-      '@oppenheimer/env':
-        specifier: workspace:*
-        version: link:../../env
-
   packages/go/core: {}
 
   packages/go/execx: {}
-
-  packages/go/health:
-    devDependencies:
-      '@oppenheimer/go-core':
-        specifier: workspace:*
-        version: link:../core
-      '@oppenheimer/go-httpx':
-        specifier: workspace:*
-        version: link:../httpx
 
   packages/go/httpx:
     devDependencies:
@@ -1879,21 +1843,9 @@ importers:
         specifier: workspace:*
         version: link:../core
 
-  packages/go/postgres: {}
-
   packages/go/selfupdate: {}
 
-  packages/go/ws:
-    devDependencies:
-      '@oppenheimer/go-auth':
-        specifier: workspace:*
-        version: link:../auth
-      '@oppenheimer/go-core':
-        specifier: workspace:*
-        version: link:../core
-      '@oppenheimer/go-httpx':
-        specifier: workspace:*
-        version: link:../httpx
+  packages/go/ws: {}
 
   packages/http-client:
     dependencies:

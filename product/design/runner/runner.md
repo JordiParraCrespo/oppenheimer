@@ -20,10 +20,9 @@ Installing it and keeping it current are their own document:
 - **The only local listener is a Unix socket**, `~/.oppenheimer/run/runner.sock`,
   mode 0600, owned by the user. It answers the git credential helper and
   the read-only queries `status` uses.
-- It is **its own small router**, not the template's API bound to a
-  socket. `httpx` and `problem` are reused for the middleware and the
-  error documents; `apikeys`, the scope guards, the bearer middleware
-  and `/v1/ws` are not mounted on it and must never be. A host agent
+- It is **its own small router**, not an API bound to a
+  socket. `httpx` and `problem` give it the middleware and the
+  error documents; it mints no keys and has no scopes. A host agent
   that exposes nothing should not carry a copy of the control plane's
   inbound surface, and the way to keep that true is to keep the route
   list short enough to read: health, host facts, sessions, updates, and
@@ -55,11 +54,11 @@ user-facing diagnostics are the same artifact and the same version.
 | Subcommand | Role |
 |---|---|
 | `run` | the daemon: link, sessions, tmux, worktrees, credential socket. What the service unit starts |
-| `serve` | the control-plane-facing HTTP service on a TCP port, which is what the container image runs. The host agent is `run`, which opens no port |
 | `register` | redeem a registration token: generate the keypair, send the public key and host facts, receive the host id and the control plane's key fingerprint, write `config.json`. The token comes from `--token-file`, `OPPENHEIMER_REGISTRATION_TOKEN` or `--token`; `--workspaces` chooses where sessions live; `--keep-existing` keeps a pairing to the same control plane instead of spending the token again; a machine that looks temporary is refused unless `--allow-container` (`runner-install-and-update.md` §3) |
 | `install` / `uninstall` | write, load and remove the launchd or systemd user unit; `uninstall` also revokes the host key, and refuses while the runner's sessions run unless `--force`, which ends them (`runner-install-and-update.md` §4) |
 | `workspaces` | where sessions' checkouts live and why (`config`, `env` or `default`); `--set` moves it for new sessions, refused while any session has a checkout in the old one |
 | `status` | local diagnostics: link state, sessions, versions, preflight, disk. Exit codes are a contract, as in `apps/cli` |
+| `doctor` | what is wrong with this host and what to do about each thing (§10) |
 | `credential-helper` | git's credential protocol on stdin/stdout, answered over the Unix socket (§8) |
 | `update` | check, apply, pin or roll back a version (`runner-install-and-update.md` §5) |
 | `agents update` | bring every installed agent CLI current now, the round `run` does on its own (§10) |
@@ -82,15 +81,14 @@ tmux server — and the contexts follow the aggregates, not the surfaces.
 apps/runner/
 cmd/runner/main.go          signals, flags, subcommand dispatch — no wiring
 internal/
-  cli/                      composition root of the subcommands (the host agent)
-  server/                   composition root of `serve`, the template's HTTP service
+  cli/                      composition root of the subcommands
   pairing/                  identity: registration token, host keypair, boot JWT
   sessions/                 the aggregate: worktree + tmux session + windows
     adapters/tmux git manifest state
   host/                     the inventory a preflight and a heartbeat report
   service/                  the launchd agent and the systemd user unit
   updates/                  channel, safe window, staging, health gate, rollback
-  config/ scopes/           as today
+  config/                   what the runner reads from the shell it was started in
 packages/go/
   selfupdate/               verify a signed manifest, swap a binary atomically
 ```
@@ -108,9 +106,9 @@ before disk — and an error catalog the installer, the CLI and the console
 all render. It is a small one, and it should stay small: everything else
 about a host is heartbeat payload.
 
-`apikeys` is the template's inbound credential surface. It goes when the
-link lands: what dies with it is the TCP listener, the `opr_` keys and
-HS256 as the host's identity.
+The starter template's own HTTP service (`serve`, its `apikeys` context, its
+Postgres store and its container image) was removed on 2026-12-28: nothing
+called it, and the runner opens no port.
 
 One error catalog per context, in `<ctx>/domain/errors.go`, and adapters
 map their failures onto it: `TMUX_*` and `GIT_*` are how the tmux and git
@@ -146,15 +144,30 @@ What belongs here is what the runner does with it:
   read loop hands each one to a lane per session and goes back to
   reading, so a slow create never holds up the pongs that keep the link
   up, or the `credentials.grant` its own clone is waiting on. A lane runs
-  its session's commands one at a time, in arrival order: an input or a
-  stop sent right after a create waits for the session, and a
+  its session's commands one at a time, in arrival order: an input sent
+  right after a create waits for the session, and a
   redelivered create runs once the first has ended. **An attach is the
   one command that does not use the lane.** It needs the session's tmux
   name and nothing else, and that exists long before the create lands, so
   it waits on the session's own terminal instead; queued, it would sit
   out the clone and the agent launch for work it does not depend on,
   which is what building the terminal first exists to avoid. Nothing else
-  is let past: a stop sent during a create is still answered after it. The context those
+  is let past, but **a stop or a close is heard on arrival** (2026-12-27):
+  it keeps its place in the lane, and the create at work, or queued ahead
+  of it, is cut short instead of finishing a clone for a session nobody
+  wants anymore. That is not a failure of the create, so none is reported.
+  It is saved like one a runner's death cut short: after a stop, Restart
+  finishes it, first task included; a close removes what it had made,
+  whichever runner cut it, and pushes or refuses like any other close when
+  somebody left work there. A stopped one is reported started and
+  then stopped, whoever stopped it: its row may still be `starting`, and a
+  hello sends the create of such a row again. That one makes nothing, here or
+  on the next runner, and is answered with the stop: only a restart finishes
+  a stopped create. The files of a first task are
+  the one thing a stop waits for (at most a minute), because the control
+  plane hands each over only once. A git that is cut short is asked to end
+  before it is killed, so it takes its locks and its half-written checkout
+  with it; what a killed one leaves is made again, never adopted. The context those
   commands run on is the daemon's, so a link that drops mid-clone does
   not take the clone with it; their outcomes reach the control plane
   through the event log, which is resent on the next link. The one
@@ -191,7 +204,7 @@ What belongs here is what the runner does with it:
   stays): unpairing is a person removing the host, which stops the
   sessions on it (`../foundations/control-plane.md`, `hosts-settings.md`), and an agent left running would work where no
   console can see it. A dropped link still leaves sessions running.
-- **As built (`internal/link`, `internal/cli/link*.go`):** the link is a
+- **As built (`internal/link`, `internal/daemon/link*.go`):** the link is a
   port with one transport adapter, as §3 says; the composition root maps
   each message onto the session service. The launch argv comes from
   `sessions/domain/launch_catalog.gen.go`, **generated** from
@@ -277,19 +290,25 @@ Then, in order:
    The path is derived from the session id, so what an interrupted
    attempt left there is this session's own and the next create takes it
    over rather than refusing it: a worktree registered on the session's
-   branch is adopted (one git left locked `initializing` has its checkout
-   finished), a registration whose directory is gone is pruned, and a
+   branch is adopted (one still locked was cut short with its files half
+   written, and is made again, once the git a killed runner left writing
+   them is ended), a registration whose directory is gone is pruned, and a
    branch the attempt cut is reused only while it holds nothing the base
    does not. Anything else at the path is `SESS_004`.
-   Each store keeps one **spare** worktree beside the sessions'
-   (`worktrees/.spare`), detached at the base the last create used and
+   **Sessions started together** on one repository are registered with git one
+   after another, under the store's lock, and write their files side by side
+   outside it, at most four at a time on the host. They share a fetch: one that
+   began after a create was asked for is as fresh as that create's own. A
+   session over several repositories clones and checks them out side by side.
+   Each store keeps one **spare** worktree
+   (`repos/.spares/<owner>--<repo>`), detached at the base the last create used and
    fully checked out. A create for a new branch moves it to the
    session's path and checks out the session's branch there, which
    writes only what changed on the base since; the runner then makes
    the next spare in the background. A spare still being made is waited
-   for — it is already writing the files a plain add would write again
-   beside it — a finished one on disk is taken after a restart, and
-   something at `.spare` the store never registered is left alone.
+   for by one create, since it is already writing the files a plain add
+   would write again beside it; other creates make their own. A finished
+   one on disk is taken after a restart, and something at its path the store never registered is left alone.
    `repository.prepare` (`../foundations/protocol.md`) builds the store and the spare **before** a
    create is asked for: New session sends it as soon as a host and a
    repository are picked, so the create that follows only moves the spare
@@ -450,8 +469,8 @@ same from outside, so `closed` means nothing of the session runs. And
 the daemon looks at boot and every 5 minutes for a wrapper whose session
 has no tmux session (closing and stopping kill it), and ends it the same
 way, logging the session and pid. The tmux session is the witness, not
-the daemon's map: `runner sessions restart` runs in a process of its own,
-and a session it restarts still reads stopped in the daemon for a while. A wrapper is this runner's only when it runs
+the daemon's map, which can be behind: a runner older than the rule in §11
+restarts a session in a process of its own. A wrapper is this runner's only when it runs
 as this account and its command line is `pty --report <file> --` with
 the file in this runner's own `state/program-status/`: the user's own
 tmux and their other `claude` processes are never looked at.
@@ -603,8 +622,8 @@ follows (`apps/web/src/sessions/session-terminal/lib/cursor-frames.ts`).
 
 ### 9. Screen manifests and state
 
-- The classifier reads `capture-pane` on window 0 — every 1 s while a
-  client is attached, every 10 s when none is — and maps the screen to
+- The classifier reads `capture-pane` on window 0 every 10 s and maps the
+  screen to
   working, blocked, done, idle or unknown (`../../archive/machines-and-vm-provisioning.md` §1), plus the login
   URL. There is a manifest per agent: Claude Code's is the one watched
   on real hosts; Codex's is provisional; OpenCode's is one title rule
@@ -671,6 +690,14 @@ follows (`apps/web/src/sessions/session-terminal/lib/cursor-frames.ts`).
   that soon after it sees an agent block, and the second report is now
   what tells the person (`../console/inbox.md`, "A question reaches you in
   seconds").
+- **An agent that reports is heard at once** (2026-12-27). Its wrapper
+  writes each report to a file beside the session; the runner asks every
+  half second whether one was written, and looks at the sessions whose agent
+  now says something else. Only its state and why it is blocked count: the
+  words beside them change many times in a turn. A block is looked at once
+  it has lasted 3 s, and reported a second time a second later, so a
+  question answered sooner is never confirmed. The look every 10 s stays
+  the truth, for an agent that says nothing and for a report that was missed.
 
 ### 10. Host facts and health
 
@@ -761,6 +788,31 @@ gets each missing tool onto the host. Asking for the install from the
 console — a session for an agent the host lacks offering to install it —
 needs a link message and is open question 10.
 
+**What the log says** (2026-12-27). Each command off the link has one line
+in `log/runner.log` once it is over: its type, its id and session, how long
+it waited in its lane and ran, and `command done`, `command cut short` for a
+create that a stop or a close ended, or `command failed` with the code and
+detail the console was given. The ones a console sends many a
+minute, as somebody types or looks around, are written at `debug`, unless they
+failed or took 10 s. A line never holds what a command carries (a prompt, a
+file, a key); the detail of one that failed is the console's own message, which may name
+a folder or a program, or quote a pattern that does not read. Before, the log had a line only for a failure, with an id and no
+type, and a command that never ended left nothing to compare.
+
+**The doctor** (2026-12-27, `internal/doctor`). Each check answers with a
+finding: a code that never changes its meaning, one sentence, since when, and
+what to do. The checks run side by side, ten seconds each at most, and one that
+hangs or breaks says so instead of taking the report with it. The daemon makes
+all of them (`GET /v1/health` on the local socket), the ones on itself
+included: each account's link and its last error, and whether the sessions are
+reaching the disk, which before failed in silence. With no daemon, `runner
+doctor` says so and makes the rest itself, without what a broken
+`~/.oppenheimer` would stop (`newForDoctor`), after trying what a start does
+first, so what keeps a runner from starting is named too. `--report` writes one readable file
+with the findings, the logs' ends, the crashes and every goroutine; nothing is
+sent anywhere. The findings alone also answer `host.diagnose` over the link, so
+Settings → Hosts shows them on the host's card.
+
 ### 11. State on disk
 
 One tree, named here and pointed at from `runner-install-and-update.md`:
@@ -770,19 +822,38 @@ One tree, named here and pointed at from `runner-install-and-update.md`:
   config.json          0600  control plane URL, host id, key fingerprint, channel, pin,
                              where sessions live, and when the host was unpaired
   host.key             0600  the ed25519 private key (F8; rotation arrives with the link, `runner-install-and-update.md` §3)
-  state/sessions.json  0600  session id → checkouts (path, branch, repo, mode), cwd, agent
+  state/sessions/<id>.json  0600  one session: checkouts (path, branch, repo, mode), cwd, agent, the boot it was saved in
+  state/sessions.json  0600  all of them in one list, as earlier versions kept them, for a rollback
   state/update.json    0600  what the last update did, and how often it has booted
   manifests/                 agent manifests newer than the bundled ones (§9)
   images/<session>/    0700  files pasted into or attached to a session's prompt (images, PDF, text), 0600 each, named by command id; dropped when the tmux session ends (stop, close, a reboot)
   bin/                       runner-<version> binaries and the `current` symlink (`runner-install-and-update.md` §5)
-  run/                       runner.sock, runner.lock
-  log/                       runner.log, rotated at 10 MB × 3
+  run/                       runner.sock, runner.lock, sessions.lock
+  log/                       runner.log and runner.err.log, each rotated at 10 MB × 3; crash-<time>.txt, the last five
 ~/oppenheimer/<account>/<workspace>/{repos/<store>.git, sessions/<slug>/<dir>}   the work folder, the user's code (`../sessions/session-places.md` §2)
 ```
 
+**One process changes the sessions** (2026-12-27). It is the daemon for as
+long as it runs, holding `run/sessions.lock`: `runner sessions
+create|restart|close|window|ls`, `unpair` and `uninstall` ask it over the
+local socket. The daemon's git takes that shell's ssh-agent and git's own ssh
+settings, and the agent it starts is the one on its own `PATH`, as from the
+console. With no daemon, the command takes the lock and does the work
+itself, and a daemon that starts meanwhile waits for it, then reads the
+sessions again. Before, each command worked in its own process, and the
+daemon neither knew a session made that way nor noticed one closed.
+
+**Each session is a file of its own** (2026-12-27). One list held them all,
+so one bad write cost every session, each change wrote the whole list, and a
+reboot was guessed from the list's modification time, which a changed clock or
+one save after the reboot made wrong. Now a change writes one small file, with
+the id of the machine's boot in it. The list stays, written as a copy, until no
+rollback can reach a version that reads only it. A closed session keeps its
+file: its chat and transcript are found through it.
+
 **The boot path trusts tmux.** It is the only one of the three that
 cannot be stale: a tmux session either exists on our socket or it does
-not. `state/sessions.json` is a cache that says which of those sessions
+not. `state/sessions/` is a cache that says which of those sessions
 is which, and the control plane is the source of truth for what *should*
 exist — which is a different question, and one the runner cannot ask
 while the link is down.
@@ -802,20 +873,24 @@ offline. Logs never contain PTY bytes or tokens.
 | Control plane says the runner is too old | Update within the urgent delay, ignoring the safe window (`runner-install-and-update.md` §5) |
 | Runner killed or updated | tmux untouched; adopt on boot, rehydrate buffers, resume streams |
 | Runner killed or updated while a session is being created | The create is on disk with its first task and files. Sent again, it takes over the terminal and checkout left behind; when the console already shows the session, it shows stopped, and Restart finishes the create |
+| A session stopped or closed while it is being created | The create ends at once, whatever its clone was waiting for. Stopped, Restart finishes it; closed, what it made is removed |
 | Host rebooted | Sessions stopped, worktrees intact, Restart recreates window 0; a kept session is restarted on its own (§5) |
 | A session left finished and unwatched | Stopped after `RUNNER_IDLE_STOP` (2 h), never closed; opening it restarts it (§5) |
-| `state/sessions.json` damaged | Set aside as `sessions.json.damaged-<time>`, logged, never written over. A running runner writes back every session it holds; one that starts on a damaged list starts empty, and what tmux still runs shows as unclaimed. Closing such a session from the console ends its terminal; Restart of one is refused, and leaves its row as it is |
+| A session's file in `state/sessions/` damaged | Set aside as `<id>.json.damaged-<time>`, logged, by a runner that starts on it; the session is restored from its copy in `state/sessions.json`, and every other session is untouched. A running runner holds the session, and writes it again at its next change. With both damaged, what tmux still runs of that one session shows as unclaimed. Closing it from the console ends its terminal; Restart of it is refused, and leaves its row as it is |
+| `state/sessions.json` damaged | Set aside the same way and written again from the sessions' files |
+| Rolled back to a version that knows only `state/sessions.json` | It finds every session there. What it changes is taken into the sessions' files when a later version starts |
 | `tmux` missing | Sessions refuse to start with `TMUX_001`; the UI shows the fix |
 | `claude` missing | Session starts; the terminal shows the install hint |
 | Disk nearly full | Status event and a banner before the failure, refuse new sessions under the floor |
 | Branch push rejected on close | Session closes, worktree kept, event carries the git error |
+| A command meets a bug in the runner (a panic) | That command fails with `RUNNER_500`, a create also as `session.failed`; the stack is in the log, and every other session goes on |
+| The runner itself crashes | The service manager starts it again; what the runtime printed, every goroutine included, is kept as `log/crash-<time>.txt`, and the next start's log says when and why. A process killed from outside (memory, `SIGKILL`) leaves nothing |
 | A second runner starts | Fails on the lock with `RUNNER_001`, never a split brain |
 
 ### 13. Configuration
 
 The daemon reads `~/.oppenheimer/config.json` (written by `register`) for
-everything that identifies the host, and the repo's root `.env` only in
-development, through `internal/config` as today. Where sessions live is the
+everything that identifies the host, and never a `.env`. Where sessions live is the
 one path a user chooses: `config.json` holds it, so every process — the
 service, `status`, `sessions` — resolves the same directory, and
 `RUNNER_WORKSPACES` still overrides it for development. The service unit

@@ -169,10 +169,10 @@ test('the frontend audit eval is needed when its cases or the checks it runs cha
 });
 
 test("only a change inside the console's own sources is followed to the tests it reaches", () => {
-  const reader = 'apps/web/src/features/sessions/__tests__/reads-css.spec.ts';
+  const reader = 'apps/web/src/sessions/__tests__/reads-css.spec.ts';
   const follow = (changed, packages = ['@oppenheimer/web'], exists = () => true) =>
     consoleFilesToFollow({ changed, packages, readers: [reader], exists });
-  const file = 'apps/web/src/features/hosts/components/host-row.tsx';
+  const file = 'apps/web/src/hosts/screens/hosts-settings/host-row.tsx';
 
   // The spec that reads from disk comes along: no import says what it needs.
   assert.deepEqual(follow([file, 'README.md']), [file, reader]);

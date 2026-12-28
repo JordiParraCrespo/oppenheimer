@@ -147,10 +147,10 @@ func (s *Service) pruneWatches() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.watches.keepOnly(func(id string) bool {
-		if _, creating := s.creating[id]; creating {
+		if s.creationLocked(id) != nil {
 			return true
 		}
-		session, ok := s.sessions[id]
+		session, ok := s.recordLocked(id)
 		return ok && session.State.Live()
 	})
 }

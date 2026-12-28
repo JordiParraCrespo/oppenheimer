@@ -629,7 +629,8 @@ What changed:
   `Action Required` it writes into the terminal title while it waits, and
   the approval's and question's own words; OpenCode's read its
   permission dialog and its footer. The captured screens are
-  `apps/runner/internal/sessions/adapters/manifest/testdata/screens/`, and
+  `testdata/screens/` in each agent's folder under
+  `apps/runner/internal/sessions/adapters/agents/`, and
   every one is classified in a test.
 - **The control plane adds no wait.** A block confirmed by a second report
   is `waiting-on-you` at once (`session-group.policy.ts`). The debounce's
@@ -645,7 +646,10 @@ What changed:
 So a question shows 3–13 s after it is drawn: up to 10 s for the loop to
 see it, 3 s to confirm (the runner's sessions service keeps that clock, from
 when it saw the block, and tells its loop when to look). Measured on a real
-runner with the console in a second tab, never reloaded: 6–13 s.
+runner with the console in a second tab, never reloaded: 6–13 s. Since
+2026-12-27 an agent that reports what it does shows it in about 5 s: its
+report brings the look forward (`../runner/runner.md` §9). The others are as
+above.
 
 Not yet: a browser notification and the Chrome extension telling you
 about a runner session come next, as their own changes; a phone push
