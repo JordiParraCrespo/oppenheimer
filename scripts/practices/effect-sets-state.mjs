@@ -13,6 +13,7 @@
  */
 import ts from 'typescript';
 import { effectsBanned } from '../react-effects.mjs';
+import { isAssignment } from './support/comparisons.mjs';
 import { isClient, isProduction } from './support/paths.mjs';
 import { calledName, meaningsOf, namesIn, nodesUnder } from './support/statements.mjs';
 
@@ -56,9 +57,6 @@ const setsState = (call, hook, names) =>
       KEEPS_STATE.test(calledName(initializer)) &&
       name.elements[1]?.name.getText() === call.expression.text,
   );
-
-const isAssignment = (node) =>
-  ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken;
 
 /** More than setting state: a call, a `new`, a write that is not to a ref, a function left behind. */
 const isMore = (node) =>

@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { operatorOf } from '../practices/support/comparisons.mjs';
 
 /** What the breaks ask about a piece of TypeScript, from its syntax alone. */
 
@@ -22,11 +23,6 @@ export const unwrapped = (node) => {
   return inner;
 };
 
-export const operatorOf = (node) =>
-  ts.isBinaryExpression(node) ? node.operatorToken.kind : undefined;
-export const isAssignment = (node) =>
-  operatorOf(node) >= ts.SyntaxKind.FirstAssignment &&
-  operatorOf(node) <= ts.SyntaxKind.LastAssignment;
 export const isLogical = (node) => LOGICAL.includes(operatorOf(node));
 export const isNullish = (node) =>
   node.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(node) && node.text === 'undefined');

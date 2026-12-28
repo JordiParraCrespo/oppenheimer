@@ -1,8 +1,8 @@
 import ts from 'typescript';
+import { isAssignment, operatorOf } from '../practices/support/comparisons.mjs';
 import { shortened } from '../practices/support/text.mjs';
 import { sqlBreaks } from './sql-breaks.mjs';
 import {
-  isAssignment,
   isCreated,
   isFunction,
   isLogical,
@@ -11,7 +11,6 @@ import {
   isSchemaCheck,
   isTest,
   leavesEarly,
-  operatorOf,
   runsAtLoad,
   stepOf,
   unwrapped,

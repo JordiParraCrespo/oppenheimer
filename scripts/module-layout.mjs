@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url);
 const {
   FAMILIES,
   SHARED,
+  TAKES_PROPS,
   UNIT_DIRS,
   modulesIn,
   nameOf,
@@ -156,15 +157,15 @@ export function moduleLayoutProblems(appDir, { app, allowed }) {
   return problems;
 }
 
-/** What several units share and hand what it shows, by its path under `src/`: it takes props and never reads. */
-const TAKES_PROPS = /^[^/]+\/(?:components\/|forms\/|tables\/[^/]+$)/;
+/** Whether a file takes props and never reads, by its path under `src/`. */
+const takesProps = (path) => new RegExp(`^[^/]+/(?:${TAKES_PROPS})`).test(path);
 
 /** Whether a module's component may read data itself, by its file: the same line the import rules draw. */
 function mayRead(path, declared) {
   const parts = path.replace(/\.tsx?$/, '').split('/');
   const file = parts.pop();
   const [, group] = parts;
-  if (TAKES_PROPS.test(path)) return false;
+  if (takesProps(path)) return false;
   if (parts.length === 2 && FAMILIES.includes(group)) return true;
   return file === parts.at(-1) || (declared[parts.join('/')]?.reads ?? []).includes(file);
 }
@@ -196,7 +197,7 @@ export function* moduleComponents(appDir) {
           if (/^[A-Z]/.test(local)) locals.set(local, { path, reads: mayRead(path, declared) });
         }
       }
-      yield { file, source, locals, takesProps: TAKES_PROPS.test(`${name}/${entry}`) };
+      yield { file, source, locals, takesProps: takesProps(`${name}/${entry}`) };
     }
   }
 }

@@ -16,7 +16,13 @@
  * it, so the boundary is the unit instead of the kind directory.
  */
 const { join } = require('node:path');
-const { modulesIn, nameOf, publicFilesOf, unitsIn } = require('./frontend-modules.cjs');
+const {
+  TAKES_PROPS,
+  modulesIn,
+  nameOf,
+  publicFilesOf,
+  unitsIn,
+} = require('./frontend-modules.cjs');
 const frontendPackagePath = require('./frontend-package-path.cjs');
 
 const QUERY_PORT = [
@@ -192,8 +198,7 @@ function moduleRules({ src, units, routes, providers, lib, libThatReads }) {
   if (modules.length === 0) return [];
   const module = `^${src}/${anyOf(modules)}/`;
   const tests = `${module}__tests__/`;
-  /** What takes props and never reads: components/, forms/ and the files directly in tables/. */
-  const pure = `${module}(components/|forms/|tables/[^/]+$)`;
+  const pure = `${module}(${TAKES_PROPS})`;
   /** Every lib/ of a module: its own, and each unit's. */
   const libs = [`${module}lib/`, `${module}.+/lib/`];
   const all = modules.flatMap((name) =>
