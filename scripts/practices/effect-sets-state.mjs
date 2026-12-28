@@ -31,6 +31,7 @@ function callsOf({ body }, isPastAwait = false) {
     if (ts.isFunctionLike(node)) return;
     if (isCall(node)) calls.push(node);
     if (ts.isAwaitExpression(node)) awaits.push(node);
+    if (ts.isForOfStatement(node) && node.awaitModifier) awaits.push(node.expression);
     ts.forEachChild(node, walk);
   })(body);
   const [first] = awaits;

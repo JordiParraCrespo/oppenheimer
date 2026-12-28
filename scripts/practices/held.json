@@ -868,6 +868,7 @@
     "Repository ports & adapters": {
       "check": [
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
+        "apps/api/.dependency-cruiser.cjs#published-files-hand-out-no-adapter",
         "apps/api/.dependency-cruiser.cjs#guards-depend-on-port-not-adapter",
         "scripts/practices/event-skips-outbox.mjs",
         "scripts/practices/hand-built-entity.mjs",
@@ -1379,7 +1380,7 @@
         "apps/api/.dependency-cruiser.cjs#published-files-hand-out-no-error-class"
       ],
       "review": ["matched-by-id", "helper-was-searched-for"],
-      "in part": "an `AppError` that is imported under another name, and a class made with `namedErrorClass` outside a factory"
+      "in part": "an `AppError` that is imported under another name, a class made with `namedErrorClass` outside a factory, and one that a guard, a decorator or an interceptor hands on to another module"
     },
     "Third-party services are providers": {
       "review": ["next-vendor-is-one-class", "provider-falls-back-by-the-rule"],
@@ -1619,6 +1620,7 @@
         "apps/api/.dependency-cruiser.cjs#member-tables-have-one-writer",
         "scripts/practices/decision-outside-domain.mjs",
         "scripts/practices/unknown-setting.mjs",
+        "scripts/practices/setting-default-typed-twice.mjs",
         "apps/api/.dependency-cruiser.cjs#domain-no-outward-imports",
         "apps/api/.dependency-cruiser.cjs#application-knows-no-interface",
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
@@ -1640,6 +1642,7 @@
       "check": [
         "scripts/check-api-module-graph.mjs",
         "apps/api/.dependency-cruiser.cjs#no-cross-module-internals",
+        "apps/api/.dependency-cruiser.cjs#no-module-imports-the-root",
         "apps/api/.dependency-cruiser.cjs#only-wiring-imports-a-module",
         "apps/api/.dependency-cruiser.cjs#auth-is-a-kernel",
         "apps/api/.dependency-cruiser.cjs#no-circular"
@@ -1651,6 +1654,7 @@
       "check": [
         "scripts/check-api-structure.mjs#list-route-unbounded",
         "apps/api/.dependency-cruiser.cjs#typeorm-stays-in-the-adapters",
+        "scripts/practices/statement-in-a-use-case.mjs",
         "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter"
       ],
       "review": [
@@ -1899,7 +1903,7 @@
         "excuse-is-true",
         "linter-asks-as-much-as-before"
       ],
-      "in part": "an effect that calls a function of its file, `void load()`, which sets state or fetches, or that reads through a repository, `hosts.list().then(setNames)`; state that an async function sets in the `else` of an `if` that waits; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
+      "in part": "an effect that calls a function of its file, `void load()`, which sets state or fetches, or that reads through a repository, `hosts.list().then(setNames)`; state that an async function sets where it may not have waited, in the `else` of an `if` that waits or after it; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
     },
     "Add a feature": {
       "check": ["package.json#check:structure"],
@@ -1969,7 +1973,7 @@
         "surface-is-the-one-the-design-names",
         "file-is-in-its-records-feature"
       ],
-      "in part": "a decision that the markup, an `if` or a loop of a component that was there takes from an id, or from a count with `===`"
+      "in part": "a decision that the markup, an `if` or a loop of a component that was there takes from an id, from whether a date is there, from two flags, or from a count with `===`"
     },
     "Telling the user something worked, or didn't": {
       "review": [
@@ -2121,7 +2125,7 @@
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
       ],
       "review": ["each-piece-is-in-its-layer", "kit-piece-has-two-features"],
-      "in part": "`window` or `document` in a function that `core` or `consumer` already has, and a decision that the markup, an `if` or a loop of a component that was there takes from an id, or from a count with `===`"
+      "in part": "`window` or `document` in a function that `core` or `consumer` already has, and a decision that the markup, an `if` or a loop of a component that was there takes from an id, from whether a date is there, from two flags, or from a count with `===`"
     },
     "The placement grid": {
       "check": [
@@ -2129,7 +2133,7 @@
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
       ],
       "review": ["each-piece-is-in-its-layer", "kit-piece-has-two-features"],
-      "in part": "a decision that the markup, an `if` or a loop of a component that was there takes from an id, or from a count with `===`"
+      "in part": "a decision that the markup, an `if` or a loop of a component that was there takes from an id, from whether a date is there, from two flags, or from a count with `===`"
     },
     "Dependency direction": {
       "check": [
@@ -2389,7 +2393,7 @@
     "What does not live here": {
       "check": ["packages/tsconfig/depcruise/shared-package.cjs#declares-what-it-imports"],
       "review": ["each-piece-is-in-its-layer"],
-      "in part": "a sum that a component works out inside its markup, and a verdict there on a count with `===`"
+      "in part": "a sum that a component works out inside its markup, and a verdict there on whether a date is there, on two flags or on a count with `===`"
     },
     "Schemas carry no message strings": {
       "check": ["scripts/practices/message-in-schema.mjs"],

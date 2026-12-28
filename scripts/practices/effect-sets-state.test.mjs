@@ -28,6 +28,7 @@ test('state that an effect sets as it runs is a hit', () => {
     'useInsertionEffect(() => { setText((held) => held.trim()); }, [text]);',
     'useEffect(() => { for (const each of query.data) dispatch(each); }, [query.data]);',
     'useEffect(() => { void (async () => { setText(null); await save(note); })(); }, [note]);',
+    'useEffect(() => { void (async () => { setText(null); for await (const part of read(note)) show(part); })(); }, [note]);',
     'useEffect(() => { void (async () => { await save(note); })(); setText(null); }, [note]);',
   ];
   for (const effect of effects) assert.deepEqual(inEffect(effect), [5], effect);
@@ -52,7 +53,8 @@ test('what a callback of the effect does later, or an answer that it waits for, 
   for (const effect of [
     'useEffect(() => { void loadCatalog().then(setText); }, []);',
     'useEffect(() => { void (async () => { setText(await loadCatalog()); })(); }, []);',
-    'useEffect(() => { void (async () => { const read = await loadCatalog(); setText(read); })(); }, []);',
+    'useEffect(() => { void (async () => { const read = await loadCatalog(); setText(read); await save(read); })(); }, []);',
+    'useEffect(() => { void (async () => { for await (const part of read(note)) setText(part); })(); }, [note]);',
     'useEffect(() => { void (async () => { await wait(); (() => { setText(null); })(); })(); }, []);',
     "useEffect(() => { const stop = listen('online', () => setText(null)); return stop; }, []);",
     'useEffect(() => { const timer = setTimeout(() => setText(null), WAIT_MS); return () => clearTimeout(timer); }, []);',
