@@ -107,7 +107,7 @@ func (d *Daemon) passHealthGate(ctx context.Context, logger *slog.Logger) bool {
 		}
 		return true
 	case refused:
-		logger.Error("the control plane refuses this version; going back to the one before", slog.String("version", d.Version))
+		logger.Error("the control plane refuses this version; going back to the one before")
 		if err := d.Updates.RollBackUnlinked(ctx); err != nil {
 			logger.Error("could not go back to the version before", slog.Any("error", err))
 			return false
