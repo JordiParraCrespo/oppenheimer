@@ -12,8 +12,8 @@ export interface AppErrorOptions {
   detail?: string;
   /**
    * The words of a system we do not run, when it refused the call. Never
-   * serialised to the client, whose `detail` is our own sentence: they are for
-   * a caller that works with that system and can act on them (a bot's tool).
+   * serialised to the client, whose `detail` is our own sentence: they are
+   * logged, and read by a caller that can act on them (a bot's tool).
    */
   upstreamMessage?: string;
   /** Extra members merged into the problem document (RFC 7807 §3.2). */

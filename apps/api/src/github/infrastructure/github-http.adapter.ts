@@ -175,6 +175,7 @@ export class GithubHttp {
         message: 'GitHub rejected a request',
         url: pathOf(url),
         status,
+        said: messageOf(errorBody),
       });
       if (status === 401 && options.onUnauthorized) {
         await options
