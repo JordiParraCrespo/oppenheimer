@@ -223,6 +223,7 @@
     },
     "/api/v1/profile/avatar": {
       "post": {
+        "description": "A PNG, JPEG or WebP of up to 2 MB, in the `file` field of a multipart form. It replaces the picture the account had, and the old file is removed once the new one is saved.",
         "operationId": "uploadAvatar",
         "parameters": [],
         "requestBody": {
@@ -317,6 +318,7 @@
         ]
       },
       "delete": {
+        "description": "The console falls back to the person’s initials. Removing a picture that is not there succeeds.",
         "operationId": "deleteAvatar",
         "parameters": [],
         "responses": {
@@ -724,6 +726,16 @@
               }
             }
           },
+          "404": {
+            "description": "PROFILE_001 — Profile not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "429": {
             "description": "RATE_001 — Rate limit reached",
             "content": {
@@ -748,6 +760,7 @@
     },
     "/api/v1/profile": {
       "get": {
+        "description": "The caller’s own account: name, username, phone, job title and picture.",
         "operationId": "getProfile",
         "parameters": [],
         "responses": {
@@ -803,6 +816,7 @@
         ]
       },
       "patch": {
+        "description": "Only the fields sent are written; the others keep their value. A username is unique across accounts.",
         "operationId": "updateProfile",
         "parameters": [],
         "requestBody": {
@@ -939,6 +953,7 @@
     },
     "/api/v1/users": {
       "get": {
+        "description": "Every account on this deployment, a page at a time, whatever organization it belongs to. `role` and `search` narrow the list.",
         "operationId": "findUsers",
         "parameters": [
           {
@@ -1030,6 +1045,7 @@
     },
     "/api/v1/users/me": {
       "get": {
+        "description": "The account the credential acts as. `GET /v1/profile` answers the same person with the fields they can edit.",
         "operationId": "getMe",
         "parameters": [],
         "responses": {
@@ -1125,6 +1141,7 @@
     },
     "/api/v1/users/{id}": {
       "get": {
+        "description": "An administrator reads any account on this deployment; anyone else reads only their own.",
         "operationId": "findUserById",
         "parameters": [
           {
@@ -1189,6 +1206,7 @@
         ]
       },
       "patch": {
+        "description": "Changes the first and last name. Only the fields sent are written.",
         "operationId": "updateUser",
         "parameters": [
           {
@@ -1263,6 +1281,7 @@
         ]
       },
       "delete": {
+        "description": "Deletes the account and what it holds elsewhere: its sessions’ work, hosts, projects, automations and workspace. The account itself goes last, so a delete that failed part way can be asked for again. It cannot be undone.",
         "operationId": "deleteUser",
         "parameters": [
           {
@@ -1541,6 +1560,16 @@
               }
             }
           },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -1598,7 +1627,7 @@
             }
           },
           "400": {
-            "description": "GRANT_003 — The named principal does not belong to this organization",
+            "description": "GRANT_003 — The named principal does not belong to this organization\n\nTENANT_001 — No active workspace",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1618,7 +1647,7 @@
             }
           },
           "403": {
-            "description": "GRANT_002 — An access grant cannot exceed the granter's own access",
+            "description": "GRANT_002 — An access grant cannot exceed the granter's own access\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1656,6 +1685,16 @@
         "responses": {
           "204": {
             "description": "Revoked"
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -1833,7 +1872,7 @@
             }
           },
           "403": {
-            "description": "TOKEN_010 / TOKEN_002 / TOKEN_008 — The caller’s email address is not verified, requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization\n\nFLAG_003 — The \"api_token_creation\" feature is switched off for the caller",
+            "description": "TOKEN_010 / TOKEN_002 / TOKEN_008 — The caller’s email address is not verified, requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization\n\nFLAG_003 — The \"api_token_creation\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2195,7 +2234,7 @@
             }
           },
           "403": {
-            "description": "ROLE_005 — The role grants more than the caller holds",
+            "description": "ROLE_005 — The role grants more than the caller holds\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2347,7 +2386,7 @@
             }
           },
           "403": {
-            "description": "ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit",
+            "description": "ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2405,7 +2444,7 @@
             }
           },
           "403": {
-            "description": "ROLE_003 / ROLE_006 — A system role, or a role that is not the active organization’s to delete",
+            "description": "ROLE_003 / ROLE_006 — A system role, or a role that is not the active organization’s to delete\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2492,7 +2531,7 @@
             }
           },
           "403": {
-            "description": "ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit",
+            "description": "ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2640,7 +2679,7 @@
             }
           },
           "403": {
-            "description": "ROLE_005 — Assigning a role that grants more than the caller holds",
+            "description": "ROLE_005 — Assigning a role that grants more than the caller holds\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2763,6 +2802,7 @@
     },
     "/api/v1/organizations": {
       "post": {
+        "description": "The caller becomes its owner, and it becomes their active organization, open on a workspace named General. Without a `slug`, one is made from the name.",
         "operationId": "createOrganization",
         "parameters": [],
         "requestBody": {
@@ -2848,6 +2888,7 @@
         ]
       },
       "get": {
+        "description": "The organizations the caller is a member of, the active one first. A credential restricted to some organizations sees only those.",
         "operationId": "listOrganizations",
         "parameters": [],
         "responses": {
@@ -3030,6 +3071,7 @@
     },
     "/api/v1/organizations/check-slug": {
       "post": {
+        "description": "Asks and reserves nothing: another person can still take the slug before the organization is created.",
         "operationId": "checkSlug",
         "parameters": [],
         "requestBody": {
@@ -3043,7 +3085,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -3117,6 +3159,7 @@
     },
     "/api/v1/organizations/{id}": {
       "get": {
+        "description": "The organization and its members, invitations and workspaces in one answer.",
         "operationId": "getOrganization",
         "parameters": [
           {
@@ -3201,6 +3244,7 @@
         ]
       },
       "patch": {
+        "description": "Only the fields sent are written. The provider decides whether the caller’s role in the organization allows it.",
         "operationId": "updateOrganization",
         "parameters": [
           {
@@ -3295,6 +3339,7 @@
         ]
       },
       "delete": {
+        "description": "Deletes it for every member and answers with what was deleted. One that still holds sessions cannot be deleted. It cannot be undone.",
         "operationId": "deleteOrganization",
         "parameters": [
           {
@@ -3381,6 +3426,7 @@
     },
     "/api/v1/organizations/{id}/set-active": {
       "post": {
+        "description": "What later requests on this session read and write when they name no organization. It changes this session only, not the person’s other ones.",
         "operationId": "setActiveOrganization",
         "parameters": [
           {
@@ -3393,7 +3439,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -3467,6 +3513,7 @@
     },
     "/api/v1/organizations/{orgId}/members/me": {
       "get": {
+        "description": "The caller’s role in the organization the path names, which need not be the active one.",
         "operationId": "getMembership",
         "parameters": [
           {
@@ -3533,6 +3580,7 @@
     },
     "/api/v1/organizations/{orgId}/members": {
       "get": {
+        "description": "Each member with their role in the organization and the account behind it. An organization holds 100 members at most.",
         "operationId": "listMembers",
         "parameters": [
           {
@@ -3657,6 +3705,7 @@
         ]
       },
       "post": {
+        "description": "Joins an existing account with no invitation and no email. An organization’s own owner invites people instead.",
         "operationId": "addMember",
         "parameters": [
           {
@@ -3753,6 +3802,7 @@
     },
     "/api/v1/organizations/{orgId}/members/{memberId}": {
       "patch": {
+        "description": "Changes the role in the organization and what it lets the member do in the product, or neither.",
         "operationId": "updateMemberRole",
         "parameters": [
           {
@@ -3857,6 +3907,7 @@
     },
     "/api/v1/organizations/{orgId}/members/{memberIdOrEmail}": {
       "delete": {
+        "description": "Ends the membership and the roles, access and API tokens that came with it. The person stays signed in, in another of their organizations if they have one. The last owner cannot be removed.",
         "operationId": "removeMember",
         "parameters": [
           {
@@ -3951,6 +4002,7 @@
     },
     "/api/v1/organizations/{orgId}/leave": {
       "post": {
+        "description": "Ends the caller’s own membership and the access that came with it. It asks for a role that may read the member list, and the last owner cannot leave.",
         "operationId": "leaveOrganization",
         "parameters": [
           {
@@ -3963,7 +4015,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -4037,6 +4089,7 @@
     },
     "/api/v1/organizations/{orgId}/invitations": {
       "post": {
+        "description": "Emails a link that works for two days. The person joins when they accept it.",
         "operationId": "inviteMember",
         "parameters": [
           {
@@ -4141,6 +4194,7 @@
         ]
       },
       "get": {
+        "description": "Those nobody has answered or cancelled yet, found among 100 of the organization’s invitations: one that has sent more can miss some. `GET /v1/organizations/{orgId}/invitations/page` reads every one.",
         "operationId": "listOrganizationInvitations",
         "parameters": [
           {
@@ -4287,7 +4341,7 @@
             }
           },
           "403": {
-            "description": "ORG_009 / ORG_004 / ORG_011 — The invitation was issued to another account, the caller may not manage invitations, or their email is unverified\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "description": "ORG_003 — The caller is not a member of the organization\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4340,6 +4394,7 @@
     },
     "/api/v1/invitations": {
       "get": {
+        "description": "Those sent to the caller’s own email address that they have not answered.",
         "operationId": "listMyInvitations",
         "parameters": [],
         "responses": {
@@ -4522,6 +4577,7 @@
     },
     "/api/v1/invitations/{id}": {
       "get": {
+        "description": "What the invitation page shows before the person answers.",
         "operationId": "getInvitation",
         "parameters": [
           {
@@ -4608,6 +4664,7 @@
     },
     "/api/v1/invitations/{id}/accept": {
       "post": {
+        "description": "Joins the organization with the role the invitation offers. The caller must hold the invited address and have verified it. Accepting again after a failure is safe.",
         "operationId": "acceptInvitation",
         "parameters": [
           {
@@ -4620,7 +4677,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -4694,6 +4751,7 @@
     },
     "/api/v1/invitations/{id}/reject": {
       "post": {
+        "description": "Turns the invitation down for good; joining later takes a new one.",
         "operationId": "rejectInvitation",
         "parameters": [
           {
@@ -4706,7 +4764,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -4780,6 +4838,7 @@
     },
     "/api/v1/invitations/{id}/cancel": {
       "post": {
+        "description": "The link in the email stops working. Someone who has already joined stays a member.",
         "operationId": "cancelInvitation",
         "parameters": [
           {
@@ -4792,7 +4851,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -4866,6 +4925,7 @@
     },
     "/api/v1/workspaces/mine": {
       "get": {
+        "description": "Across every organization the caller belongs to. A credential restricted to some organizations sees only theirs.",
         "operationId": "listMyWorkspaces",
         "parameters": [],
         "responses": {
@@ -5048,6 +5108,7 @@
     },
     "/api/v1/workspaces": {
       "get": {
+        "description": "Those of the organization that `organizationId` names, or of the active one without it.",
         "operationId": "listWorkspaces",
         "parameters": [
           {
@@ -5135,6 +5196,7 @@
         ]
       },
       "post": {
+        "description": "In the organization that `organizationId` names, or in the active one without it. Nobody is added to it, the caller included.",
         "operationId": "createWorkspace",
         "parameters": [],
         "requestBody": {
@@ -5342,6 +5404,7 @@
     },
     "/api/v1/workspaces/{id}": {
       "patch": {
+        "description": "Changes the name alone; its members stay as they are.",
         "operationId": "renameWorkspace",
         "parameters": [
           {
@@ -5436,6 +5499,7 @@
         ]
       },
       "delete": {
+        "description": "Its members stay in the organization. The last workspace of an organization cannot be deleted.",
         "operationId": "deleteWorkspace",
         "parameters": [
           {
@@ -5515,6 +5579,7 @@
     },
     "/api/v1/workspaces/{id}/set-active": {
       "post": {
+        "description": "It changes this session only, not the person’s other ones.",
         "operationId": "setActiveWorkspace",
         "parameters": [
           {
@@ -5527,7 +5592,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -5601,6 +5666,7 @@
     },
     "/api/v1/workspaces/{id}/members": {
       "get": {
+        "description": "Who is in the workspace, by user id. Their names and roles are the organization’s, at `GET /v1/organizations/{orgId}/members`.",
         "operationId": "listWorkspaceMembers",
         "parameters": [
           {
@@ -5688,6 +5754,7 @@
         ]
       },
       "post": {
+        "description": "The person must already be a member of the organization.",
         "operationId": "addWorkspaceMember",
         "parameters": [
           {
@@ -5784,6 +5851,7 @@
     },
     "/api/v1/workspaces/{id}/members/{userId}": {
       "delete": {
+        "description": "The person stays in the organization and in its other workspaces.",
         "operationId": "removeWorkspaceMember",
         "parameters": [
           {
@@ -5965,7 +6033,7 @@
             }
           },
           "403": {
-            "description": "GITHUB_004 — The authorizing account is not the installation’s account or an owner of its organization, or GitHub does not list the installation for it",
+            "description": "GITHUB_004 — The authorizing account is not the installation’s account or an owner of its organization, or GitHub does not list the installation for it\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7620,7 +7688,7 @@
             }
           },
           "403": {
-            "description": "TOKEN_010 — The caller’s email address is not verified",
+            "description": "TOKEN_010 — The caller’s email address is not verified\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8024,6 +8092,7 @@
     },
     "/api/v1/hosts/{id}": {
       "get": {
+        "description": "The host as the list of hosts shows it: whether it is online, and what its runner last reported. A host the caller cannot see answers 404, as one that does not exist does.",
         "operationId": "findHost",
         "parameters": [
           {
@@ -8452,7 +8521,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"host_desktop\" feature is switched off for the caller",
+            "description": "FLAG_003 — The \"host_desktop\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8635,6 +8704,7 @@
     },
     "/api/v1/admin/users": {
       "get": {
+        "description": "The identity provider’s list of accounts, with their role and any ban. It answers 100 unless `limit` says otherwise, and `offset` reads further.",
         "operationId": "listUsers",
         "parameters": [
           {
@@ -8777,6 +8847,7 @@
         ]
       },
       "post": {
+        "description": "The account exists at once. Without a `password` the person cannot sign in with one until it is set.",
         "operationId": "createUser",
         "parameters": [],
         "requestBody": {
@@ -8874,10 +8945,11 @@
     },
     "/api/v1/admin/stop-impersonating": {
       "post": {
+        "description": "Ends the session `POST /v1/admin/users/{id}/impersonate` issued and puts the administrator’s own back, in the cookies of this answer.",
         "operationId": "stopImpersonating",
         "parameters": [],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -8961,6 +9033,7 @@
     },
     "/api/v1/admin/users/{id}/sessions/revoke": {
       "post": {
+        "description": "Signs one device out. The id is one from `GET /v1/admin/users/{id}/sessions`; the session’s token is never asked for.",
         "operationId": "revokeUserSession",
         "parameters": [
           {
@@ -8983,7 +9056,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -9067,6 +9140,7 @@
     },
     "/api/v1/admin/users/{id}": {
       "get": {
+        "description": "The account as the identity provider holds it, with its role and any ban.",
         "operationId": "getUser",
         "parameters": [
           {
@@ -9161,6 +9235,7 @@
         ]
       },
       "patch": {
+        "description": "Only the fields sent are written. The role, a ban and the password have routes of their own.",
         "operationId": "adminUpdateUser",
         "parameters": [
           {
@@ -9265,6 +9340,7 @@
         ]
       },
       "delete": {
+        "description": "Deletes the account through the identity provider alone, which fails for one that has started a session or connected GitHub. `DELETE /v1/users/{id}` clears what the account holds first: use it instead. It cannot be undone.",
         "operationId": "removeUser",
         "parameters": [
           {
@@ -9361,6 +9437,7 @@
     },
     "/api/v1/admin/users/{id}/role": {
       "post": {
+        "description": "Replaces the account’s role on the whole deployment, not its role in an organization. Only a superadmin may.",
         "operationId": "setUserRole",
         "parameters": [
           {
@@ -9383,7 +9460,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -9467,6 +9544,7 @@
     },
     "/api/v1/admin/users/{id}/ban": {
       "post": {
+        "description": "Signs the account out everywhere and refuses its sign-ins until the ban ends. `banExpiresIn` is in seconds; without it a new ban stays until it is lifted, and one already timed keeps its end.",
         "operationId": "banUser",
         "parameters": [
           {
@@ -9489,7 +9567,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -9573,6 +9651,7 @@
     },
     "/api/v1/admin/users/{id}/unban": {
       "post": {
+        "description": "The person can sign in again. The sessions the ban ended do not come back.",
         "operationId": "unbanUser",
         "parameters": [
           {
@@ -9585,7 +9664,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -9669,6 +9748,7 @@
     },
     "/api/v1/admin/users/{id}/impersonate": {
       "post": {
+        "description": "The caller’s browser acts as this person for up to an hour, on the session in the cookies of this answer. `POST /v1/admin/stop-impersonating` ends it.",
         "operationId": "impersonateUser",
         "parameters": [
           {
@@ -9681,7 +9761,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -9765,6 +9845,7 @@
     },
     "/api/v1/admin/users/{id}/sessions": {
       "get": {
+        "description": "The sessions that have not expired, newest first. Their tokens are never answered.",
         "operationId": "listUserSessions",
         "parameters": [
           {
@@ -9984,6 +10065,7 @@
     },
     "/api/v1/admin/users/{id}/revoke-sessions": {
       "post": {
+        "description": "Signs the person out on every device. They can sign in again.",
         "operationId": "revokeUserSessions",
         "parameters": [
           {
@@ -9996,7 +10078,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -10103,7 +10185,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -10411,6 +10493,16 @@
           },
           "403": {
             "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FLAG_004 — Someone deleted the segment as it was made",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11242,7 +11334,7 @@
             }
           },
           "400": {
-            "description": "PROJECTS_006 — The repository list is not one a project can hold",
+            "description": "TENANT_001 — No active workspace\n\nPROJECTS_006 — The repository list is not one a project can hold",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11282,7 +11374,7 @@
             }
           },
           "409": {
-            "description": "PROJECTS_009 — The name is the Unassigned project’s, in some locale",
+            "description": "PROJECTS_009 — The name is the Unassigned project’s, in some locale\n\nPROJECTS_007 — No address is free for a project of that name",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11674,7 +11766,7 @@
             }
           },
           "403": {
-            "description": "SESSIONS_023 — Not shared with you",
+            "description": "SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11747,7 +11839,7 @@
             }
           },
           "403": {
-            "description": "SESSIONS_023 — Not shared with you",
+            "description": "SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12040,6 +12132,16 @@
               }
             }
           },
+          "400": {
+            "description": "SESSIONS_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -12071,7 +12173,7 @@
             }
           },
           "409": {
-            "description": "SESSIONS_017 — The host’s runner takes no images\n\nSESSIONS_011 / SESSIONS_025 / SESSIONS_048 — The host's runner predates the agent or a launch option it asks for\n\nSESSIONS_006 — That project is archived",
+            "description": "SESSIONS_017 — The host’s runner takes no images\n\nSESSIONS_011 / SESSIONS_025 / SESSIONS_048 — The host's runner predates the agent or a launch option it asks for\n\nSESSIONS_006 — The project is archived",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12166,6 +12268,16 @@
               }
             }
           },
+          "400": {
+            "description": "SESSIONS_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -12187,7 +12299,7 @@
             }
           },
           "404": {
-            "description": "GITHUB_010 — That repository is not one this GitHub installation covers",
+            "description": "GITHUB_010 / SESSIONS_001 — The installation covers no such repository, or the vendor has no such agent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12284,7 +12396,7 @@
             }
           },
           "400": {
-            "description": "SESSIONS_015 — No file attached",
+            "description": "SESSIONS_002 — No active workspace\n\nSESSIONS_015 — No file attached",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12721,7 +12833,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"session_browser_preview\" feature is switched off for the caller",
+            "description": "FLAG_003 — The \"session_browser_preview\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13386,7 +13498,7 @@
             }
           },
           "403": {
-            "description": "SESSIONS_050 — Only the person who launched a cloud session can follow it up",
+            "description": "SESSIONS_050 — Only the person who launched a cloud session can follow it up\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13706,6 +13818,16 @@
               }
             }
           },
+          "400": {
+            "description": "SESSIONS_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -13780,6 +13902,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClaimedCloudRepliesResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SESSIONS_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -13861,6 +13993,16 @@
               }
             }
           },
+          "400": {
+            "description": "SESSIONS_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -13914,6 +14056,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConfirmedCloudReplyResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SESSIONS_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -15309,7 +15461,7 @@
             }
           },
           "403": {
-            "description": "SESSIONS_030 — Not readable",
+            "description": "SESSIONS_030 — Not readable\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15649,7 +15801,7 @@
             }
           },
           "403": {
-            "description": "SESSIONS_030 — Not readable",
+            "description": "SESSIONS_030 — Not readable\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15746,7 +15898,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"session_browser_preview\" feature is switched off for the caller",
+            "description": "FLAG_003 — The \"session_browser_preview\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17520,6 +17672,16 @@
               }
             }
           },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -17572,6 +17734,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PersonAboutResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -20391,6 +20563,16 @@
               }
             }
           },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -20598,6 +20780,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TriggerPreviewResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -20841,6 +21033,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "AUTOMATIONS_003 — Someone else changed the automation",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -20908,6 +21110,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "AUTOMATIONS_003 — Someone else changed the automation",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -20968,6 +21180,16 @@
           },
           "404": {
             "description": "AUTOMATIONS_001 — Automation not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AUTOMATIONS_003 — Someone else changed the automation",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21496,6 +21718,16 @@
               }
             }
           },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -21548,6 +21780,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AutomationSettingsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -21839,6 +22081,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "AUTOMATIONS_003 — Someone else changed the automation",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -21991,7 +22243,7 @@
             }
           },
           "403": {
-            "description": "TOKEN_010 — The caller’s email address is not verified",
+            "description": "TOKEN_010 — The caller’s email address is not verified\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22223,7 +22475,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"workspace_event_stream\" feature is switched off for the caller",
+            "description": "FLAG_003 — The \"workspace_event_stream\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22491,6 +22743,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TaskResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -23483,6 +23745,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MilestoneResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -28357,7 +28629,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
+            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28424,7 +28696,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
+            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28492,7 +28764,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
+            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28569,7 +28841,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"artifact_sharing\" feature is switched off for the caller",
+            "description": "FLAG_003 — The \"artifact_sharing\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28647,7 +28919,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller",
+            "description": "FLAG_003 — The \"artifacts\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28835,6 +29107,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CalendarEventResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -29205,6 +29487,16 @@
               }
             }
           },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -29284,7 +29576,7 @@
             }
           },
           "400": {
-            "description": "CALENDAR_006 — Google refused\n\nCALENDAR_005 — State rejected",
+            "description": "TENANT_001 — No active workspace\n\nCALENDAR_006 — Google refused\n\nCALENDAR_005 — State rejected",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29594,6 +29886,16 @@
               }
             }
           },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -29673,7 +29975,7 @@
             }
           },
           "400": {
-            "description": "MAIL_006 — Google refused\n\nMAIL_005 — State rejected",
+            "description": "TENANT_001 — No active workspace\n\nMAIL_006 — Google refused\n\nMAIL_005 — State rejected",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32802,7 +33104,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"voice_dictation\" feature is switched off for the caller",
+            "description": "FLAG_003 — The \"voice_dictation\" feature is switched off for the caller\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33987,6 +34289,7 @@
     },
     "/api/v1/health/capabilities": {
       "get": {
+        "description": "What this deployment has set up, so a client offers only what works: sign-in providers, the GitHub App, Google Calendar and Gmail, pairing a host and previews. It needs no credential, because the sign-in page reads it.",
         "operationId": "deploymentCapabilities",
         "parameters": [],
         "responses": {

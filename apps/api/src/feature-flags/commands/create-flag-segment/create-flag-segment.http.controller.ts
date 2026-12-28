@@ -41,6 +41,11 @@ export class CreateFlagSegmentHttpController {
   })
   @ApiResponse({ status: 201, type: FlagSegmentResponseDto })
   @ApiProblemResponse({ status: 409, description: 'Segment key taken', code: 'FLAG_005' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'Someone deleted the segment as it was made',
+    code: 'FLAG_004',
+  })
   @ApiProblemResponse({ status: 422, description: 'Invalid segment conditions', code: 'FLAG_007' })
   async createFlagSegment(
     @Body() body: CreateFlagSegmentRequest,

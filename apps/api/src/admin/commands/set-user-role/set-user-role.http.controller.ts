@@ -41,8 +41,12 @@ export class SetUserRoleHttpController {
   @Version('1')
   @RequireScopes('admin:write')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: "Set a user's global role" })
-  @ApiResponse({ status: 200, type: AdminUserResponseDto })
+  @ApiOperation({
+    summary: "Set a user's global role",
+    description:
+      'Replaces the account’s role on the whole deployment, not its role in an organization. Only a superadmin may.',
+  })
+  @ApiResponse({ status: 201, type: AdminUserResponseDto })
   async setRole(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

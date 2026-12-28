@@ -48,6 +48,11 @@ export class PauseAutomationHttpController {
       'Triggers are ignored until it is resumed; Run now still works. Its schedule stops firing now.',
   })
   @ApiResponse({ status: 200, type: AutomationResponseDto })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'Someone else changed the automation',
+    code: 'AUTOMATIONS_003',
+  })
   @ApiProblemResponse({ status: 404, description: 'Automation not found', code: 'AUTOMATIONS_001' })
   async handle(
     @CurrentAccessScope() scope: AccessScope,

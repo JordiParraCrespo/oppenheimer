@@ -75,6 +75,7 @@ export class UploadSessionAttachmentHttpController {
   })
   @ApiProblemResponse({ status: 400, description: 'No file attached', code: 'SESSIONS_015' })
   @ApiProblemResponse({ status: 429, description: 'Too many files waiting', code: 'SESSIONS_020' })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async upload(
     @CurrentAccessScope() scope: AccessScope,

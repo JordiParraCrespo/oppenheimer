@@ -65,11 +65,7 @@ export class CreateSessionHttpController {
     description: 'That repository is not one this GitHub installation covers',
     code: 'GITHUB_010',
   })
-  @ApiProblemResponse({
-    status: 409,
-    description: 'That project is archived',
-    code: 'SESSIONS_006',
-  })
+  @ApiProblemResponse({ status: 409, description: 'The project is archived', code: 'SESSIONS_006' })
   @ApiProblemResponse({
     status: 409,
     description: "The host's runner predates the agent or a launch option it asks for",
@@ -82,6 +78,7 @@ export class CreateSessionHttpController {
     code: 'SESSIONS_017',
   })
   @ApiProblemResponse({ status: 410, description: 'Attachment gone', code: 'SESSIONS_019' })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit', code: ['RATE_001', 'GITHUB_015'] })
   async create(
     @CurrentAccessScope() scope: AccessScope,

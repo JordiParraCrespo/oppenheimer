@@ -28,7 +28,11 @@ export class DeleteOrganizationHttpController {
   @RequireScopes('organizations:write')
   @OrganizationScoped('id')
   @CheckPolicies({ action: 'delete', subject: 'Organization' })
-  @ApiOperation({ summary: 'Delete an organization' })
+  @ApiOperation({
+    summary: 'Delete an organization',
+    description:
+      'Deletes it for every member and answers with what was deleted. One that still holds sessions cannot be deleted. It cannot be undone.',
+  })
   @ApiResponse({ status: 200, type: OrganizationResponseDto })
   remove(
     @Req() req: Request,

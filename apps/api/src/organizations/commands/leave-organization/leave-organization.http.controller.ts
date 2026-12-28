@@ -28,8 +28,12 @@ export class LeaveOrganizationHttpController {
   @RequireScopes('members:write')
   @OrganizationScoped('orgId')
   @CheckPolicies({ action: 'read', subject: 'Member' })
-  @ApiOperation({ summary: 'Leave an organization' })
-  @ApiResponse({ status: 200, type: MemberResponseDto })
+  @ApiOperation({
+    summary: 'Leave an organization',
+    description:
+      'Ends the caller’s own membership and the access that came with it. It asks for a role that may read the member list, and the last owner cannot leave.',
+  })
+  @ApiResponse({ status: 201, type: MemberResponseDto })
   leave(
     @Req() req: Request,
     @Param('orgId', ParseUUIDPipe) orgId: string,
