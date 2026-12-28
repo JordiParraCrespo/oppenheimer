@@ -117,10 +117,11 @@ export function useSentGlide(sentId: string | undefined, answering: boolean): vo
     const onScroll = () => {
       if (!busy.current && !gliding.current) giveBack(box, room);
     };
-    box.addEventListener('scroll', onScroll, { passive: true });
+    // Captured, so the pane's own listener reads the end as this leaves it.
+    box.addEventListener('scroll', onScroll, { passive: true, capture: true });
     return () => {
       observer.disconnect();
-      box.removeEventListener('scroll', onScroll);
+      box.removeEventListener('scroll', onScroll, { capture: true });
     };
   });
 

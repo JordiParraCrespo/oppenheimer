@@ -2,5 +2,5 @@
 "@oppenheimer/web": patch
 ---
 
-Scrolling a bot's chat up and back down ends at its last message. The empty
-space a message you send leaves under a short answer goes as you scroll past it.
+The empty space under a bot's short answer goes as you scroll up past it, so
+scrolling back down ends at the last message instead of a gap over the composer.
