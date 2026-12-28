@@ -18,7 +18,6 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import { ReadInboxReportImageQuery } from './read-inbox-report-image.query';
 import type { InboxReportImageContent } from './read-inbox-report-image.query-handler';
 
@@ -34,7 +33,6 @@ export class ReadInboxReportImageHttpController {
   @Version('1')
   @NoPolicy('reads a picture of a report in the Inbox of the workspace the credential acts in')
   @RequireScopes('inbox-reports:read')
-  @RequireFlag('inbox')
   // A picture's bytes never change under its id; only this browser keeps them.
   @Header('Cache-Control', 'private, max-age=86400, immutable')
   @ApiOperation({

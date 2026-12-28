@@ -33078,7 +33078,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33160,7 +33160,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33231,7 +33231,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33309,7 +33309,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33378,7 +33378,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33449,7 +33449,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33552,7 +33552,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33649,7 +33649,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33756,7 +33756,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33834,7 +33834,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33921,7 +33921,7 @@
             }
           },
           "403": {
-            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
             "content": {
               "application/problem+json": {
                 "schema": {
