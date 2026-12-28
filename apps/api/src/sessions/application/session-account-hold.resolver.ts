@@ -5,7 +5,7 @@ import type { AccountHoldPort } from '../../users/application/account-erasure.po
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import { WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
 
-/** A session keeps who started it, and stays in a workspace that outlives them. */
+/** A session keeps who started it and the host it ran on, and stays in a workspace that outlives them. */
 @Injectable()
 export class SessionAccountHold implements AccountHoldPort {
   constructor(

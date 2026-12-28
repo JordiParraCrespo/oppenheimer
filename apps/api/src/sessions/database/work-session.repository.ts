@@ -777,7 +777,9 @@ export class WorkSessionRepository
     const [row]: { held: boolean }[] = await this.dataSource.query(
       `SELECT EXISTS (
          SELECT 1 FROM "work_session"
-          WHERE "createdByUserId" = $1 AND NOT ("organizationId" = ANY($2::uuid[]))
+          WHERE ("createdByUserId" = $1
+                 OR "hostId" IN (SELECT "id" FROM "host" WHERE "ownerUserId" = $1))
+            AND NOT ("organizationId" = ANY($2::uuid[]))
        ) AS "held"`,
       [userId, organizationIds],
     );

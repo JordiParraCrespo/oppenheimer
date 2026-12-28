@@ -57,7 +57,11 @@ describe('Admin delete-user (integration)', () => {
       [organizationId, ++lastGithubInstallationId, userId],
     );
 
-  async function startSession(userId: string, organizationId: string): Promise<void> {
+  async function startSession(
+    userId: string,
+    organizationId: string,
+    startedBy = userId,
+  ): Promise<void> {
     const [host] = await api.dataSource.query(
       `INSERT INTO "host" ("ownerUserId", "name", "publicKey", "publicKeyFingerprint")
        VALUES ($1, 'devbox', 'key', $2) RETURNING "id"`,
@@ -71,7 +75,7 @@ describe('Admin delete-user (integration)', () => {
       `INSERT INTO "work_session"
          ("organizationId", "projectId", "createdByUserId", "hostId", "name", "slug", "agent")
        VALUES ($1, $2, $3, $4, 'work', 's-1', 'claude-code')`,
-      [organizationId, project.id, userId, host.id],
+      [organizationId, project.id, startedBy, host.id],
     );
   }
 
@@ -92,8 +96,12 @@ describe('Admin delete-user (integration)', () => {
   });
 
   it.each([
-    ['a session', startSession],
+    ['a session', (userId: string, organizationId: string) => startSession(userId, organizationId)],
     ['a GitHub installation', connectGithub],
+    [
+      'a session on their host',
+      (userId: string, organizationId: string) => startSession(userId, organizationId, admin.id),
+    ],
   ])('refuses one that %s in another’s workspace names, and erases nothing', async (what, hold) => {
     const owner = await signUp(`${what.replaceAll(' ', '-')}@example.com`);
     const workspace = await workspaceOf(owner.id);

@@ -374,7 +374,7 @@
       "USER_001": "That user could not be found.",
       "USER_002": "That username is already taken. Try another.",
       "USER_003": "Type your email address exactly to confirm.",
-      "USER_004": "This account cannot be deleted yet: a workspace that somebody else owns still has sessions it started or a GitHub connection it made.",
+      "USER_004": "This account cannot be deleted yet: a workspace that somebody else owns still has sessions or a GitHub connection that depend on it.",
       "TOKEN_001": "That API token could not be found.",
       "TOKEN_002": "You cannot grant a token more access than you have yourself.",
       "TOKEN_003": "That API token is invalid or has expired.",
