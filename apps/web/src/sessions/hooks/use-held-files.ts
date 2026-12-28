@@ -2,7 +2,7 @@ import { SESSION_FILE_MAX_BYTES, sessionFileOffered } from '@oppenheimer/shared/
 import { useState } from 'react';
 import type { FileRefusal } from '../lib/session-files';
 
-/** One file a composer holds, keyed so two files with one name stay two chips. */
+/** One file a composer holds, keyed so two files with one name stay two. */
 export interface HeldFile {
   id: string;
   file: File;

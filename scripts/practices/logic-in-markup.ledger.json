@@ -31,6 +31,7 @@
   "apps/web/src/sessions/screens/new-session/new-session-form/new-session-place/place-row-item.tsx": 2,
   "apps/web/src/sessions/screens/new-session/new-session-form/new-session-place/place-select.tsx": 1,
   "apps/web/src/sessions/screens/new-session/new-session-form/new-session-repositories/new-session-repositories.tsx": 1,
+  "apps/web/src/sessions/session-chat/session-chat-send/chat-held-files.tsx": 1,
   "apps/web/src/sessions/session-chat/session-chat-send/chat-permission-card.tsx": 1,
   "apps/web/src/sessions/session-chat/session-chat-send/session-chat-composer.tsx": 1,
   "apps/web/src/sessions/session-pane/session-cloud-summary/session-cloud-continue.tsx": 2,
