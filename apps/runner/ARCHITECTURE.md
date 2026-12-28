@@ -2,8 +2,9 @@
 
 The service is a hexagon, the same shape as `apps/api`, expressed in idiomatic
 Go: interfaces for ports, constructors for injection, `internal/` for
-everything not meant to be imported, and one composition root that is the
-only place concrete adapters are named. Everything domain-agnostic lives in
+everything not meant to be imported, a `module.go` in each context that is the
+only place its adapters are named, and one composition root that wires the
+contexts. Everything domain-agnostic lives in
 the shared modules under `packages/go/` (the Go counterpart of
 `packages/backend/*`); this app holds only what is specific to it.
 
