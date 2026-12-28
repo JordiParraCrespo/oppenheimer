@@ -21,7 +21,7 @@
  * Run: pnpm check:structure
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STRUCTURE_DEBT } from './frontend-structure-debt.mjs';
 import { listReadProblems } from './list-reads.mjs';
@@ -73,7 +73,8 @@ const modulesOf = (pkg) => {
 const kernel = modulesOf('core');
 
 /**
- * `folders` hold the app's own code, the ones its `arch` script reads.
+ * `folders` hold the app's own code, the ones its `arch` script reads. `beside`
+ * is what the app keeps in `home` next to its routes and features.
  * `laterFailure` is how a section there says that a refetch failed over the data
  * it has drawn: `said` finds it, and `unsaid` words what a section without it does.
  */
@@ -81,6 +82,8 @@ const APPS = [
   {
     app: 'apps/web',
     folders: ['src'],
+    home: 'src',
+    beside: ['__tests__', 'lib', 'providers', 'types'],
     routes: 'src/routes',
     features: 'src/features',
     product: 'consumer',
@@ -96,6 +99,8 @@ const APPS = [
   {
     app: 'apps/mobile',
     folders: ['app', 'features', 'lib'],
+    home: '',
+    beside: ['__tests__', 'lib', 'types'],
     routes: 'app',
     features: 'features',
     product: 'consumer',
@@ -390,7 +395,10 @@ const MISPLACED = [
   },
 ];
 
-for (const { app, routes, features, product, allow, kit } of APPS) {
+/** What an install or a build leaves in an app: no code of ours. */
+const LEFT_BY_A_TOOL = /^\.|^(node_modules|android|ios|dist|coverage)$/;
+
+for (const { app, home, beside, routes, features, product, allow, kit } of APPS) {
   const appDir = join(root, app);
   if (!existsSync(appDir)) continue;
   const allowed = new Set([...kernel, ...modulesOf(product), ...allow]);
@@ -497,12 +505,18 @@ for (const { app, routes, features, product, allow, kit } of APPS) {
     }
   }
 
-  // components/ at the app root is the pre-features layout
-  for (const legacy of ['src/components', 'components']) {
-    if (existsSync(join(appDir, legacy)))
+  // An app owns its routes, its features and what starts them. No rule reads what another folder holds.
+  const own = [...beside, basename(routes), basename(features)];
+  const homeDir = join(appDir, home);
+  for (const entry of existsSync(homeDir) ? readdirSync(homeDir, { withFileTypes: true }) : []) {
+    const { name } = entry;
+    if (!entry.isDirectory() || own.includes(name) || LEFT_BY_A_TOOL.test(name)) continue;
+    const dir = join(homeDir, name);
+    if ([...walk(dir)].some((file) => /\.tsx?$/.test(file))) {
       fail(
-        `${app}/${legacy}: components live in ${features}/<module>/<kind>/ or in the platform kit, not at the app root`,
+        `${relative(root, dir)}: an app has no code beside its routes, its features and ${beside.join('/, ')}/. What one feature uses is in ${features}/<module>/<kind>/, and what two use is in the platform kit`,
       );
+    }
   }
 }
 

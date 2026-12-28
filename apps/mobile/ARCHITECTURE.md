@@ -146,7 +146,8 @@ directories, no barrel and no sub-directory inside a kind, what a file of each
 kind is (a `use-*` name in `hooks/`, no markup in `lib/`, a sheet in `dialogs/`,
 a spec in `__tests__/`, a form or a component that calls no hook which reads),
 one component per file, the 120-line route
-cap, the `lib/` allowlist, no app file whose basename the kit already ships,
+cap, no folder of code beside `app/`, `features/`, `lib/`, `types/` and
+`__tests__/`, the `lib/` allowlist, no app file whose basename the kit already ships,
 no `refetchInterval`, a section that says when its Suspense read fails later,
 and that this app carries a README, an AGENTS.md linking a rule file, and this
 document.

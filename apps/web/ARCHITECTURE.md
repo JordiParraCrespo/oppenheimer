@@ -189,9 +189,8 @@ makes a new feature name legal. Anything else has to become a module of
 
 `pnpm check:structure` — the layout and the render rules this document states
 that a cruiser cannot see: feature names and kinds, what a file of each kind is,
-the route cap, what may sit
-in `src/lib/`, and where a query is subscribed. `scripts/check-frontend-structure.mjs`
-is the list.
+the route cap, which folders of code `src/` has, what may sit in `src/lib/`, and
+where a query is subscribed. `scripts/check-frontend-structure.mjs` is the list.
 
 `pnpm check:practices`: the rules of `.agents/rules/` that a script can see (a bare
 control, markup that decides, a late answer that wins). `scripts/practices/` is the
