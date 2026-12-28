@@ -62,13 +62,15 @@ function glideOf(
  * rests, one top padding down, and shrinking as the answer fills it, so once
  * the answer outgrows the pane following the latest carries on as before.
  * The room stays after the turn ends (taking it away would yank the settled
- * chat), but the reader scrolling up gives back what they scroll past, out of
- * sight, so scrolling down again ends at the last line and not in a gap.
+ * chat), but once nothing is `answering`, a scroll gives back what of it is
+ * out of sight, so scrolling down again ends at the last line and not in a gap.
+ * While the bot answers it stays whole: giving it back would leave a reader who
+ * scrolled up at the pane's end, and the growing answer would pull them down.
  *
  * The glide owns the scroll while it runs (`hold`), and lets go the moment
  * the scroll is not where it left it: the reader took hold.
  */
-export function useSentGlide(sentId: string | undefined): void {
+export function useSentGlide(sentId: string | undefined, answering: boolean): void {
   const pane = useContext(ChatScroll);
   // One glide per send: the stored message taking the place of the one drawn
   // on send keeps its glide, running or done, and only moves the anchor.
@@ -81,6 +83,7 @@ export function useSentGlide(sentId: string | undefined): void {
   // How much of this send's room the reader has scrolled past and given back.
   const given = useRef(0);
   const newest = useLatest(sentId);
+  const busy = useLatest(answering);
   // The gliding message as it is drawn now: another element once its stored
   // message takes the place of the one drawn on send.
   const anchorIn = (box: HTMLElement) => {
@@ -102,7 +105,7 @@ export function useSentGlide(sentId: string | undefined): void {
   };
 
   // Sizes the room to the pane and the transcript as they change, and gives it
-  // back as the reader scrolls up.
+  // back as the reader scrolls.
   useSubscription(pane, () => {
     const box = pane?.scroller.current;
     const room = pane?.room.current;
@@ -111,10 +114,8 @@ export function useSentGlide(sentId: string | undefined): void {
     const observer = new ResizeObserver(() => reserve(box, room, anchorIn(box), given.current));
     observer.observe(box);
     observer.observe(transcript);
-    let last = box.scrollTop;
     const onScroll = () => {
-      if (box.scrollTop < last && !gliding.current) giveBack(box, room);
-      last = box.scrollTop;
+      if (!busy.current && !gliding.current) giveBack(box, room);
     };
     box.addEventListener('scroll', onScroll, { passive: true });
     return () => {
@@ -158,7 +159,6 @@ export function useSentGlide(sentId: string | undefined): void {
       frame = undefined;
       if (Math.abs(box.scrollTop - left) > 1) {
         own(false);
-        if (box.scrollTop < left) giveBack(box, room);
         return;
       }
       const elapsed = performance.now() - start;

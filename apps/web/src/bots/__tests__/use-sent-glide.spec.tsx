@@ -13,7 +13,8 @@ import { ChatScroll, useSentGlide } from '../hooks/use-sent-glide';
  * while the first is answering not gliding at all. Also: the scroll held only
  * once the browser drew the send, so the pane follows the growth first; and the
  * room sized from a drawn message that its stored one has replaced, and the
- * empty room still under the last line once the reader has scrolled past it.
+ * empty room still under the last line once the reader has scrolled past it, or
+ * given back mid-answer, which pulls a reader who scrolled up back down.
  */
 
 let held = false;
@@ -42,8 +43,8 @@ afterEach(() => {
   cleanup();
 });
 
-function Transcript({ sent }: { sent: string[] }) {
-  useSentGlide(sent.at(-1));
+function Transcript({ sent, answering }: { sent: string[]; answering: boolean }) {
+  useSentGlide(sent.at(-1), answering);
   return sent.map((id) => <div key={id} data-message-id={id} />);
 }
 
@@ -57,7 +58,7 @@ class BeforePaint extends Component<{ children: ReactNode }> {
   }
 }
 
-function Harness({ sent }: { sent: string[] }) {
+function Harness({ sent, answering = false }: { sent: string[]; answering?: boolean }) {
   const scroller = useRef<HTMLDivElement>(null);
   const room = useRef<HTMLDivElement>(null);
   return (
@@ -73,7 +74,7 @@ function Harness({ sent }: { sent: string[] }) {
       <div ref={scroller} data-testid="scroller">
         <div>
           <BeforePaint>
-            <Transcript sent={sent} />
+            <Transcript sent={sent} answering={answering} />
           </BeforePaint>
         </div>
         <div ref={room} data-testid="room" />
@@ -193,7 +194,7 @@ describe('useSentGlide', () => {
     expect(room.style.height).toBe('300px');
   });
 
-  it('gives the room back as the reader scrolls up, and keeps it for the glide itself', () => {
+  it('gives the room back as the reader scrolls, once the glide and the answer are over', () => {
     const view = render(<Harness sent={['m1']} />);
     const box = view.getByTestId('scroller');
     const room = view.getByTestId('room');
@@ -206,6 +207,10 @@ describe('useSentGlide', () => {
     view.rerender(<Harness sent={['m1', 'm2']} />);
     fireEvent.scroll(box);
     act(() => vi.advanceTimersByTime(400));
+    view.rerender(<Harness sent={['m1', 'm2']} answering />);
+    scrollTo(600);
+    expect(room.style.height).toBe('300px');
+    view.rerender(<Harness sent={['m1', 'm2']} />);
     scrollTo(700);
     expect(room.style.height).toBe('300px');
 
