@@ -10,6 +10,7 @@ import {
   consoleFilesToFollow,
   readsFromDisk,
   rootManifestChange,
+  selectedPackages,
 } from './selection.mjs';
 
 test('the pipeline, the lockfile and the workflow still force a full run', () => {
@@ -62,6 +63,15 @@ test("an eval's own code selects the evals, whose typecheck reads it", () => {
   // TypeScript a graded agent is given is a case, not the eval's code.
   const given = 'scripts/evals/frontend-audit/cases/u7-slab/src/panel.ts';
   assert.deepEqual(classify([given]), { global: [], lintOnly: [given], owners: [] });
+});
+
+test("Turborepo counting an eval's case as the evals package's selects nothing", () => {
+  const evals = '@oppenheimer/evals';
+  assert.deepEqual(selectedPackages([evals], []), []);
+  assert.deepEqual(selectedPackages([evals, '@oppenheimer/web'], []), ['@oppenheimer/web']);
+  // Their own code, and the API's, are what they compile.
+  assert.deepEqual(selectedPackages([evals], [evals]), [evals]);
+  assert.deepEqual(selectedPackages(['@oppenheimer/api', evals], []), ['@oppenheimer/api', evals]);
 });
 
 test('the bundle check selects the app it weighs, not everything', () => {
