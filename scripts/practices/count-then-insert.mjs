@@ -9,7 +9,10 @@ import { wordsIn } from './support/constants.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
 import {
   calledName,
-  isFunction,
+  functionAround,
+  helperOf,
+  isHandedManager,
+  isOfFile,
   methodCallsIn,
   namesIn,
   nodesUnder,
@@ -19,10 +22,11 @@ import {
 
 /** `TOKENS_MAX`, `MAX_TOKENS`, `WATCHES_PER_BOT`, and the same handed in: `limits.maxRuns`, `max`, `cap`. */
 const CAP = /(^|_)(MAX|LIMIT|CAP|PER)(_|$)|^(max|cap)([A-Z]|$)|(^l|L)imit$/;
-/** A write by one of these names adds no row, so nothing has to find room. */
+/** A write by one of these names adds no row, so nothing has to find room. `closeAndOpenNext` and `updateOrInsert` may. */
 const ADDS_NONE =
-  /^(archive|cancel|clear|close|delete|expire|finish|mark|pause|prune|purge|remove|resume|retire|revoke|touch|update)/;
-const READS = /^(find|count|exists|list|get|read|is|has)/;
+  /^(archive|cancel|clear|close|delete|expire|finish|mark|pause|prune|purge|remove|resume|retire|revoke|touch|update)(?!\w*(And|Or)[A-Z])/;
+/** `isFull`, not `issue`. */
+const READS = /^(find|count|exists|list|get|read|is|has)(?![a-z])/;
 const INSERTS = /INSERT\s+INTO|\.(insert|save)\(/;
 /** `notes.count(…)`, `findAndCount(…)` and the `count(*)` of SQL, not `accountOf(…)`. */
 const COUNTS = /(\bcount|Count|COUNT)(?![a-z])\w*\(/;
@@ -84,20 +88,29 @@ function portCounted(node, names) {
   return (counted ?? found)?.[1];
 }
 
-/** Whether that port is asked to add a row here, and no write of its is handed the cap. */
-function addsWithout(cap, port, source) {
+/** The write that this port is asked for here and that may add a row, where none of them is handed the cap. */
+function writeWithout(cap, port, source) {
   const isAdded = (name) => !READS.test(name) && !ADDS_NONE.test(name);
   const writes = methodCallsIn(source).filter(
     (call) => call.expression.expression.getText() === `this.${port}` && isAdded(calledName(call)),
   );
-  return writes.length > 0 && !writes.some((call) => call.getText().includes(cap));
+  return writes.some((call) => call.getText().includes(cap)) ? undefined : writes[0];
 }
 
 /** `this.flags.serialized(async (manager) => …)`: the port holds its lock while the work runs that it is handed. */
-const isSerialized = (node) =>
+const isInSerialized = (node) =>
   Boolean(
     ts.findAncestor(node, (at) => ts.isCallExpression(at) && calledName(at) === 'serialized'),
   );
+
+/** Under that lock: there, or in a method of the class that is asked for nowhere else. */
+function isSerialized(node) {
+  if (isInSerialized(node)) return true;
+  const method = functionAround(node);
+  const isAsk = (at) => ts.isCallExpression(at) && helperOf(at) === method;
+  const asks = method ? nodesUnder(node.getSourceFile(), isAsk) : [];
+  return asks.length > 0 && asks.every(isInSerialized);
+}
 
 /** Outside a repository: a refusal at the cap, by a count that the same port's write does not take again. */
 function countsBeforeTheWrite({ source, facts }) {
@@ -107,9 +120,11 @@ function countsBeforeTheWrite({ source, facts }) {
     .flatMap(({ expression }) => spelledOut(expression, names))
     .flatMap((said) => capsAsked(said, facts));
   // By node: one count is one hit, however many refusals read it.
-  return [...new Map(asked)].filter(([node, cap]) => {
+  return [...new Map(asked)].flatMap(([node, cap]) => {
     const port = portCounted(node, names);
-    return port && !isSerialized(node) && addsWithout(cap, port, source);
+    const write = port && !isSerialized(node) && writeWithout(cap, port, source);
+    if (!write) return [];
+    return [[node, `${cap} before \`${port}.${calledName(write)}\`, which is not handed it`]];
   });
 }
 
@@ -131,21 +146,32 @@ function isOfTriesOrBatch(node, names) {
   return !isCounted && said.flatMap(wordsNamed).some((word) => TRIES_OR_BATCH.has(word));
 }
 
-/** `grantWithin(manager, grant, maxGrants)`: the write that is handed the cap, whose own method is read for its lock. */
-const isHandedOn = (node) =>
-  asksFunction(node) && node.arguments.some((given) => given.getText() === 'manager');
+/** `grantWithin(manager, grant, maxGrants)`: a write that is handed the cap. One of this file is read for its own lock. */
+function isWriteUnder(call) {
+  const helper = helperOf(call);
+  const isWrite = helper
+    ? INSERTS.test(helper.getText())
+    : isHandedManager(call) && !READS.test(calledName(call));
+  return isWrite && Boolean(capIn(call));
+}
 
-/** In a repository: a cap that a method which inserts holds something to, and takes no lock. */
+/** In a repository: a cap that a method which inserts holds something to, with no lock on it by then. */
 function countsWithoutLock({ source, facts }) {
   const names = namesIn(source);
-  const asked = nodesUnder(source, isFunction)
-    .filter((method) => INSERTS.test(method.getText()) && !takesLock(method))
-    .flatMap((method) => nodesUnder(method, ts.isIfStatement))
-    .flatMap(({ expression }) => spelledOut(expression, names))
-    .flatMap((said) => capsAsked(said, facts));
-  return [...new Map(asked)].filter(
-    ([node]) => !isHandedOn(node) && !isOfTriesOrBatch(node, names),
+  const writers = nodesUnder(source, isOfFile).filter((at) => INSERTS.test(at.getText()));
+  const writerAround = (node) => ts.findAncestor(node, (at) => writers.includes(at));
+  const asked = writers.flatMap((writer) =>
+    nodesUnder(writer, ts.isIfStatement)
+      .filter(({ expression }) => !takesLock(writer, expression))
+      .flatMap(({ expression }) => spelledOut(expression, names))
+      .flatMap((said) => capsAsked(said, facts))
+      // A cap in another writer, which a name led to, is read with that one and its lock.
+      .filter(([node]) => (writerAround(node) ?? writer) === writer),
   );
+  const isHandedOn = (node) => nodesUnder(node, ts.isCallExpression).some(isWriteUnder);
+  return [...new Map(asked)]
+    .filter(([node]) => !isHandedOn(node) && !isOfTriesOrBatch(node, names))
+    .map(([node, cap]) => [node, `${cap} with no lock`]);
 }
 
 export default {
@@ -157,9 +183,8 @@ export default {
   file(file) {
     const isRepository = file.path.includes('/database/');
     const counts = isRepository ? countsWithoutLock(file) : countsBeforeTheWrite(file);
-    const where = isRepository ? 'with no lock' : 'before the write that adds a row';
-    for (const [node, cap] of counts) {
-      file.hit(node, `counts against ${cap} ${where}`, { excusable: isRepository });
+    for (const [node, said] of counts) {
+      file.hit(node, `counts against ${said}`, { excusable: isRepository });
     }
   },
 };

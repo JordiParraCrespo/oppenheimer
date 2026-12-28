@@ -5,7 +5,14 @@
  */
 import ts from 'typescript';
 import { isApi, isProduction, SEED } from './support/paths.mjs';
-import { calledName, callsOf, isWholeChain, nodesUnder, ownMethod } from './support/statements.mjs';
+import {
+  calledName,
+  callsOf,
+  isHandedManager,
+  isWholeChain,
+  nodesUnder,
+  ownMethod,
+} from './support/statements.mjs';
 
 /** The array methods that call back once for each row. */
 const EACH = /^(map|flatMap|forEach)$/;
@@ -103,7 +110,7 @@ function statementOf(chain) {
 /** Whether a chain asks the database something: 'read', 'write' or null. */
 function queryOf(chain, types) {
   const [first] = callsOf(chain);
-  if (first.arguments.some((argument) => argument.getText() === 'manager')) return 'write';
+  if (isHandedManager(first)) return 'write';
   if (calledName(first) === 'execute') return QUERY.test(first.getText()) ? 'read' : null;
   const type = types.get(first.expression.expression?.getText()) ?? '';
   if (CONNECTION.test(type)) return statementOf(chain);

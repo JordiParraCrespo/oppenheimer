@@ -17,6 +17,10 @@ const TYPEORM_WRITES =
   /^(insert|update|upsert|save|delete|remove|softDelete|softRemove|restore|increment|decrement)$/;
 
 export const isFunction = (node) => ts.isMethodDeclaration(node) || ts.isFunctionDeclaration(node);
+/** What a file declares by name: a method, a function, or `const add = async (manager) => …` at its top. */
+export const isOfFile = (node) =>
+  isFunction(node) ||
+  (ts.isVariableDeclaration(node) && ts.isSourceFile(node.parent.parent.parent));
 export const functionAround = (node) => ts.findAncestor(node.parent, isFunction);
 export const calledName = ({ expression }) => (expression.name ?? expression).text;
 const isDeclaration = (node) =>
@@ -28,19 +32,25 @@ const isDeclaration = (node) =>
 /** `lock: { mode }`, `setLock(…)`, `pg_advisory_xact_lock(…)`, `this.lockBot(…)`, `FOR NO KEY UPDATE`. */
 const LOCKS = /\b(lock|lock[A-Z]\w*|setLock|pg_advisory_xact_lock)[:(]|\bFOR (NO KEY )?UPDATE\b/;
 const locks = (node) => LOCKS.test(withoutComments(node.getText()));
-/** `this.rowsOf(…)` and `rowsOf(…)`, which a file may declare itself, not `manager.rowsOf(…)`. */
-const asksOwnFile = (node) =>
-  ts.isCallExpression(node) &&
-  (ts.isIdentifier(node.expression) ||
-    node.expression.expression?.kind === ts.SyntaxKind.ThisKeyword);
 
-/** Whether a method locks a row, or an owner, while it runs: itself, or in a helper of its file that it calls. */
-export function takesLock(method) {
+/** `write(manager, row)`: the call works in the transaction that it is asked in. */
+export const isHandedManager = ({ arguments: given }) =>
+  given.some((argument) => argument.getText() === 'manager');
+
+/** Whether a node is in the work that a call is handed to run: `this.withRow(id, async (row, manager) => …)`. */
+const isInWorkOf = ({ arguments: given }, node) =>
+  given.some((work) => ts.isFunctionLike(work) && ts.findAncestor(node, (at) => at === work));
+
+/**
+ * Whether a method holds a lock when it comes to a node: its own, or that of a
+ * helper of its file, taken by then in the same transaction or held around the work.
+ */
+export function takesLock(method, node) {
   if (locks(method)) return true;
-  const asked = new Set(nodesUnder(method, asksOwnFile).map(calledName));
-  return nodesUnder(method.getSourceFile(), isFunction).some(
-    (helper) => asked.has(helper.name?.getText()) && locks(helper),
+  const asked = nodesUnder(method, ts.isCallExpression).filter(
+    (call) => isInWorkOf(call, node) || (isHandedManager(call) && call.pos < node.end),
   );
+  return asked.map(helperOf).some((helper) => helper && locks(helper));
 }
 
 /** The tables whose rows SQL adds, changes or takes out; undefined for a name it works out. */
@@ -90,6 +100,13 @@ export function ownMethod(chain) {
   if (first.expression.expression?.kind !== ts.SyntaxKind.ThisKeyword) return undefined;
   const owner = ts.findAncestor(chain, ts.isClassLike);
   return owner?.members.find((m) => m.body && m.name?.getText() === calledName(first));
+}
+
+/** What `this.rowsOf(…)` or `rowsOf(…)` runs, where its class or its file declares it. */
+export function helperOf(call) {
+  if (!ts.isIdentifier(call.expression)) return ownMethod(call);
+  const isAsked = (node) => isOfFile(node) && node.name?.getText() === calledName(call);
+  return nodesUnder(call.getSourceFile(), isAsked)[0];
 }
 
 /** The names that a declaration gives: `rows`, or `total` and `id` of `{ total, rows: [{ id }] }`. */

@@ -60,8 +60,37 @@ test('a row locked, changed and saved in one method', () => {
   const helper = 'async rowFor(manager, id) { return manager.findOne(Note, { lock: { mode } }); }';
   assert.deepEqual(linesOf(byHelper, helper), []);
   assert.deepEqual(linesOf(byHelper), [6]);
+  const apart = inTransaction('const note = await this.rowFor(id);');
+  assert.deepEqual(linesOf(apart, helper), [6], 'the lock of another transaction');
   assert.deepEqual(linesOf(inTransaction('// under the lock: nobody else saves it')), [6]);
   assert.deepEqual(linesOf(inTransaction('const note = await repository.findOneBy({ id });')), [6]);
+});
+
+test('a lock that a helper takes only after the save, or for other work, is none', () => {
+  const place =
+    'async place(manager, id) { await manager.query(`SELECT 1 FROM note FOR UPDATE`); }';
+  const placed = linesOf(
+    'async save(note) { return this.outbox.transaction(async (manager) => {',
+    '  await manager.save(NoteOrmEntity, toRecord(note));',
+    '  if (note.placement) await this.place(manager, note.id);',
+    '}); }',
+    place,
+  );
+  assert.deepEqual(placed, [4]);
+  const asArgument =
+    'async add(manager) { await this.place(id, await manager.save(toRecord(note))); }';
+  assert.deepEqual(linesOf(asArgument, place), [3]);
+
+  const withNote =
+    'async withNote(id, work) { await this.outbox.transaction(async (manager) => { await this.place(manager, id); await manager.query(`SELECT 1 FROM note FOR UPDATE`); await work(manager); }); }';
+  const handed = linesOf(
+    'async edit(id) {',
+    '  await this.withNote(id, async (manager) => { await manager.save(toRecord(note)); });',
+    '  await this.notes.save(toRecord(note));',
+    '}',
+    withNote,
+  );
+  assert.deepEqual(handed, [5]);
 });
 
 test('on the manager it was given, a method leaves the lock to its caller', () => {

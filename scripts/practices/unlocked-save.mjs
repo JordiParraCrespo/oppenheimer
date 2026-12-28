@@ -42,7 +42,7 @@ export default {
       const isSave = calledName(call) === 'save' && isTypeOrm(call, names);
       if (!isSave && !writesWholeRecord(call)) continue;
       const method = functionAround(call);
-      if (!method || takesLock(method) || isCallers(call, method)) continue;
+      if (!method || takesLock(method, call) || isCallers(call, method)) continue;
       const what = isSave ? '`save`' : 'every column written';
       file.hit(call, `${what} on a row this method has not locked`);
     }
