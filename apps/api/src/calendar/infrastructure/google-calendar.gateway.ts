@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { GoogleOAuthClient, googleBucketsOf, UpstreamLimiter } from '@oppenheimer/backend-core';
+import { addCalendarDays } from '@oppenheimer/shared/time';
 import { CalendarGoogleRateLimitedError } from '../application/calendar-errors.factory';
 import {
   type CalendarGrant,
@@ -13,7 +14,7 @@ import {
   type ProviderCalendarEvent,
   type ProviderEventsRead,
 } from './calendar-provider.port';
-import { googleEventsToProvider, nextDay } from './google-calendar-event.util';
+import { googleEventsToProvider } from './google-calendar-event.util';
 import { accountOfIdToken } from './google-id-token.util';
 
 /** A page is 2 500 events at most; a month of anyone's calendar fits in one or two. */
@@ -101,8 +102,8 @@ export class GoogleCalendarGateway implements CalendarProviderPort {
       );
       // A day either side of the range in UTC covers every zone; the util keeps
       // only the days asked for, read in `timeZone`.
-      url.searchParams.set('timeMin', `${previousDay(range.from)}T00:00:00Z`);
-      url.searchParams.set('timeMax', `${nextDay(nextDay(range.to))}T00:00:00Z`);
+      url.searchParams.set('timeMin', `${addCalendarDays(range.from, -1)}T00:00:00Z`);
+      url.searchParams.set('timeMax', `${addCalendarDays(range.to, 2)}T00:00:00Z`);
       url.searchParams.set('timeZone', range.timeZone);
       url.searchParams.set('singleEvents', 'true');
       url.searchParams.set('orderBy', 'startTime');
@@ -145,9 +146,4 @@ function pageOf(text: string): { nextPageToken?: unknown } {
       cause,
     });
   }
-}
-
-function previousDay(date: string): string {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
 }

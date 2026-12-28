@@ -1,4 +1,4 @@
-import { calendarDaysBetween } from '@oppenheimer/shared/time';
+import { addCalendarDays, calendarDaysBetween } from '@oppenheimer/shared/time';
 
 /**
  * A place's opening hours as Google Places (New) describes them, and which
@@ -108,12 +108,6 @@ export function weekdayOf(date: string): number {
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
-/** The date `days` after `date`. */
-export function addDays(date: string, days: number): string {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-}
-
 /**
  * Today where the place is: from its UTC offset when Google gave one, else in
  * `fallbackZone` (the person's), which is right whenever the place is near them.
@@ -148,7 +142,7 @@ export function hoursOn(
   today: string,
 ): DayHours {
   const weekday = weekdayOf(date);
-  const inCurrent = date >= today && date < addDays(today, CURRENT_HOURS_DAYS);
+  const inCurrent = date >= today && date < addCalendarDays(today, CURRENT_HOURS_DAYS);
   if (hours.current && inCurrent) {
     return {
       date,
