@@ -1,6 +1,6 @@
 import { ChatViewToggle } from '../components/chat-view-toggle';
 import { useChatReading } from '../hooks/use-session-chat';
-import type { PaneReading } from '../lib/chat-blocks';
+import type { PaneReading } from '../lib/chat-view';
 
 /**
  * What a session's status line carries in the side pane: the Terminal / Chat

@@ -1,6 +1,5 @@
-import type { ChatPendingPermission } from '@oppenheimer/frontend-consumer';
+import { type ChatPendingPermission, type PermissionChoice } from '@oppenheimer/frontend-consumer';
 import type { TFunction } from 'i18next';
-import type { PermissionChoice } from './permission-choices';
 
 /** The card's words for each kind of row; an "always" or a "decline" row adds the agent's own after. */
 const LABELS = {

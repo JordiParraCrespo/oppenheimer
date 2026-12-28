@@ -1,6 +1,6 @@
+import { type StartLogReadState, startLogStallDeadline } from '@oppenheimer/frontend-consumer';
 import { useSubscription } from '@oppenheimer/frontend-core/react';
 import { useState } from 'react';
-import { type StartLogReadState, startLogStallDeadline } from '../lib/start-log-stall';
 
 /**
  * Whether the start log has failed long enough to say so

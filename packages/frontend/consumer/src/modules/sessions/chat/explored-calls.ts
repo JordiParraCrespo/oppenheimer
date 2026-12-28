@@ -1,14 +1,14 @@
 import {
   type CallRun,
-  type ChatToolCall,
   cutRuns,
   type ExploredPart,
   type ExploreTarget,
   exploredParts,
-} from '@oppenheimer/frontend-consumer';
+} from '../../chat/chat-runs';
+import type { ChatToolCall } from './session-chat-types';
 
 /**
- * Which of the agent's calls only look around, for the product package's
+ * Which of the agent's calls only look around, for the chats' shared
  * fold (`cutRuns`, `exploredParts`): `Read`, `NotebookRead`, `Grep`,
  * `Glob`, `LS`, and a `Bash` command that is one obvious reader, lister or
  * searcher (`exploringCommand`). Any other call ends the run.
@@ -58,10 +58,13 @@ function listOf(path: string): ExploreTarget {
 
 /** Anything that may write, run something else, or start a second statement. */
 const UNSAFE = /[<>`;&\n\r]|\$\(|(^|\s)-(i\S*|exec\S*|delete|ok\S*|fprint\S*)(\s|$)/;
+
 /** A leading `cd <dir> &&`, the one second statement allowed. */
 const LEADING_CD = /^\s*cd\s+[^\s|]+\s*&&\s*/;
+
 /** What may take an exploring command's output: it only narrows what came before. */
 const FILTER = /^(head|tail|wc|sort|grep)(\s|$)/;
+
 /** The predicates a `find` may carry and still only list. */
 const FIND_PREDICATES = new Set(['-name', '-iname', '-type', '-path', '-maxdepth', '-mindepth']);
 

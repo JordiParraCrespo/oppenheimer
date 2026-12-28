@@ -1,7 +1,7 @@
 import { IconButton } from '@oppenheimer/design-system-web';
 import { MessageSquareIcon, SquareTerminalIcon } from '@oppenheimer/design-system-web/icons';
 import { useTranslation } from 'react-i18next';
-import type { SessionView } from '../lib/chat-blocks';
+import type { SessionView } from '../lib/chat-view';
 
 /**
  * Terminal / Chat in the session's bar: two square icons on one soft pill,

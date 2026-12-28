@@ -12,7 +12,7 @@ import { TerminalColumn } from '../../components/terminal-column';
 import { TerminalFailure } from '../../components/terminal-failure';
 import { ToLatestChip } from '../../components/to-latest-chip';
 import { useChatReading } from '../../hooks/use-session-chat';
-import type { PaneReading } from '../../lib/chat-blocks';
+import type { PaneReading } from '../../lib/chat-view';
 import { useTerminal } from '../../session-terminal/hooks/use-terminal';
 
 /**
