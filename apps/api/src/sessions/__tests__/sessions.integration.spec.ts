@@ -473,7 +473,10 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         );
 
       expect(await owedOnHost()).toEqual([]);
-      await repository.appendEvents(work, [entry(SESSION_EVENT_KINDS.STOPPED, { owed: true })]);
+      await repository.appendEvents(work, [
+        entry(SESSION_EVENT_KINDS.STARTED),
+        entry(SESSION_EVENT_KINDS.STOPPED, { owed: true }),
+      ]);
       const [owed] = await owedOnHost();
       expect(owed?.stopOwedSince).toBeInstanceOf(Date);
       expect(owed?.stopOwedSince).toEqual(owed?.stoppedAt);
