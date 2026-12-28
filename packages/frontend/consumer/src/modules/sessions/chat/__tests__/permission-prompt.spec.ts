@@ -628,6 +628,60 @@ describe('pendingPermission', () => {
     expect(askedOf([write], dialog)?.prompt.detail[0]).toBe('rm -rf ~/work');
   });
 
+  // What breaks this: a banner or a diagram the command draws ends the dialog
+  // there, and the lines over it are allowed unseen.
+  it('is the whole of a command that draws rules of its own', () => {
+    const lines = [
+      'rm -rf ~/work',
+      'cat <<EOF',
+      '┌──────────┐',
+      '─'.repeat(20),
+      'EOF',
+      'git status',
+    ];
+    const both = [run('t1', lines.join('\n')), run('t2', 'git status')];
+    const claudeAsks = readPermissionPrompt(claude, [
+      RULE,
+      ' Bash command',
+      ...lines.map((line) => `   ${line}`),
+      ' Do you want to proceed?',
+      ' ❯ 1. Yes',
+      '   2. No',
+    ]);
+    for (const prompt of [agyAsks(...lines), claudeAsks]) {
+      expect(askedOf(both, prompt)?.call?.id).toBe('t1');
+      expect(askedOf([run('t2', 'git status')], prompt)?.call).toBeNull();
+      expect(prompt?.detail[0]).toBe('rm -rf ~/work');
+    }
+  });
+
+  // What breaks this: an MCP tool that deletes a file shown as the read or
+  // the write of that file asked for with it.
+  it("is never a file's call where the dialog asks about a tool", () => {
+    const file = {
+      type: 'tool_use',
+      id: 't1',
+      name: 'Write',
+      input: { file_path: '/etc/hosts', content: '' },
+    };
+    const mcp = {
+      type: 'tool_use',
+      id: 't2',
+      name: 'mcp__fs__delete',
+      input: { src: '/etc/hosts' },
+    };
+    const prompt = readPermissionPrompt(claude, [
+      RULE,
+      ' Tool use',
+      '   fs - delete(src: "/etc/hosts") (MCP)',
+      ' Do you want to proceed?',
+      ' ❯ 1. Yes',
+      '   2. No',
+    ]);
+    expect(askedOf([file, mcp], prompt)?.call).toBeNull();
+    expect(askedOf([file], prompt)?.call).toBeNull();
+  });
+
   // What breaks this: a script Antigravity folds is shown folded on the card
   // too, though the transcript has all of it.
   it('is the whole of a command whose dialog folds its last lines', () => {

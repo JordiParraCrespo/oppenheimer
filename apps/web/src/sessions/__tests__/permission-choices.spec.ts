@@ -1,7 +1,6 @@
-import type { ChatPermissionPrompt } from '@oppenheimer/frontend-consumer';
+import { type ChatPermissionPrompt, permissionChoices } from '@oppenheimer/frontend-consumer';
 import type { PermissionChoiceKind } from '@oppenheimer/shared/sessions';
 import { describe, expect, it } from 'vitest';
-import { permissionChoices } from '../session-chat/session-chat-send/lib/permission-choices';
 import { permissionStatus } from '../session-chat/session-chat-send/lib/permission-copy';
 
 /** The rows the card offers for an agent's dialog, and the line under them. */

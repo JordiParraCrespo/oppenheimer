@@ -44,6 +44,11 @@ const OPTION = /^(\s*)([❯›>▶➤])?(\s*)([1-9])[.)]\s+(\S.*)$/u;
 const RULE = /^[\s─━═╭╮╰╯┌┐└┘]{8,}$/u;
 /** A dotted rule round a dialog's command or diff, which bounds nothing. */
 const DOTTED = /^[\s╌┄┈]{8,}$/u;
+/**
+ * The rule over a dialog, from the screen's edge: what a command draws is
+ * indented under it, a banner or a diagram of its own included.
+ */
+const DIALOG_TOP = /^[╭┌]?[─━═]{8,}[╮┐]?$/u;
 /** A box's sides, taken off a line before it is read. */
 const SIDES = /^[\s│┃]+|[\s│┃]+$/gu;
 /** What an option's label ends with to name its key, which the card says in its own way. */
@@ -168,8 +173,10 @@ export function readPermissionPrompt(
   } else {
     for (let at = titleAt - 1; at >= 0; at--) {
       const raw = rows[at] ?? '';
-      if (RULE.test(raw)) {
-        over = clean(rows[at - 1] ?? '') || null;
+      const above = rows[at - 1] ?? '';
+      // A banner too long for its row goes on at the edge, under an indented one.
+      if (DIALOG_TOP.test(raw) && !(spec.headOverRule && /^(?:\s|$)/u.test(above))) {
+        over = clean(above) || null;
         cut = false;
         break;
       }
@@ -251,6 +258,20 @@ const asksCommand = ({ title, head, detail }: ChatPermissionPrompt) =>
     COMMAND.test(said),
   ) || detail.some((line) => PROMPT.test(line));
 
+/** What a dialog about a file or a page calls it. One about a tool is neither's, whatever its arguments name. */
+const FILE = /\b(?:file|files|edits?|write|create|changes)\b/iu;
+const LOOK = /\b(?:file|read|fetch|url|web|search|access)\b/iu;
+const TOOL = /\btools?\b/iu;
+
+/** Whether the dialog, by what it calls itself, can be about a call of this kind. */
+function canBeAbout(prompt: ChatPermissionPrompt, { kind }: ChatToolCall): boolean {
+  if (asksCommand(prompt)) return kind === 'command';
+  const said = `${prompt.title} ${prompt.head ?? prompt.detail[0] ?? ''}`;
+  if (TOOL.test(said)) return false;
+  if (kind === 'edit' || kind === 'write') return FILE.test(said);
+  return (kind === 'read' || kind === 'web' || kind === 'search') && LOOK.test(said);
+}
+
 /** What Antigravity puts for the rest of a command too long to draw. */
 const HIDDEN = /^⋯ \((\d+) lines? hidden\)$/u;
 
@@ -306,14 +327,14 @@ function asksAbout(prompt: ChatPermissionPrompt, call: ChatToolCall): boolean {
  * its own, or shows only part of the command.
  */
 function askedCall(prompt: ChatPermissionPrompt, open: ChatToolCall[]): ChatToolCall | null {
-  const command = asksCommand(prompt);
-  const calls = open.filter((call) => (call.kind === 'command') === command);
-  const [only] = calls;
-  if (prompt.cut || prompt.detail.length === 0) {
-    if (!only || open.length > 1) return null;
+  const [only] = open;
+  if (prompt.cut) {
+    if (only?.kind !== 'command' || open.length > 1) return null;
     const target = bare(only.target ?? '');
     return prompt.detail.every((line) => target.includes(bare(line))) ? only : null;
   }
+  const calls = open.filter((call) => canBeAbout(prompt, call));
+  if (prompt.detail.length === 0) return open.length === 1 ? (calls[0] ?? null) : null;
   const named = calls.filter((call) => asksAbout(prompt, call));
   const [first] = named;
   if (!first) return null;
