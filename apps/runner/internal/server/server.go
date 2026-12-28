@@ -141,7 +141,7 @@ func authorizeEvents(_ context.Context, p *auth.Principal, topic string) error {
 }
 
 // Start launches background work. Nothing runs in the background yet; the
-// hook stays so main.go and the tests keep one lifecycle.
+// hook stays so internal/command/serve.go and the tests keep one lifecycle.
 func (s *Server) Start(context.Context) {}
 
 // Shutdown closes long-lived connections.
