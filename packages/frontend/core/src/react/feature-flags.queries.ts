@@ -7,11 +7,12 @@ import type {
   FeatureFlagValueOf,
 } from '@oppenheimer/shared/feature-flags';
 import { type UseQueryOptions } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CORE_CONFIG } from '../config';
 import type { OppenheimerApp } from '../di/oppenheimer-app';
 import { isFlagEnabled, resolveFlagValue } from '../modules/feature-flags/feature-flags';
 import { useOppenheimerApp } from './context';
+import { useOncePer } from './effects';
 import { useAuthState } from './hooks';
 import { useQuery } from './query';
 
@@ -113,9 +114,9 @@ export function useFeatureFlagValue<K extends ClientFeatureFlagKey>(
   if (sticky && isSuccess && !holds) setLatched({ key, audience, value: live });
   const value = sticky && holds ? (latched as Latch<FeatureFlagValueOf<K>>).value : live;
 
-  useEffect(() => {
-    if (isSuccess) app.featureFlags.recordExposure(key, value);
-  }, [app, key, value, isSuccess]);
+  useOncePer(isSuccess ? `${key}:${value}` : null, () =>
+    app.featureFlags.recordExposure(key, value),
+  );
 
   return value;
 }

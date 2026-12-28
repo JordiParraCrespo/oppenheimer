@@ -1,0 +1,115 @@
+import { ApprovalPanel, Button, Textarea } from '@oppenheimer/design-system-web';
+import { type ChatPendingPermission, riskyCommand } from '@oppenheimer/frontend-consumer';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ChatPermissionDetail } from './chat-permission-detail';
+import { type PermissionChoice, permissionChoices } from './lib/permission-choices';
+import { permissionRow, permissionStatus, permissionTitle } from './lib/permission-copy';
+
+/**
+ * The permission the agent stopped on, answered where the composer was:
+ * what it would do (the command, the file and its diff, the tool), then
+ * Allow once, Always allow where the agent offers it (in its own words for
+ * what it would stop asking about) and Deny. Focus lands on Allow once as
+ * the card appears, so 1, 2, 3 pick a row, Enter takes the one focused and
+ * Escape denies, as in the agent's terminal. Deny with a note opens a field
+ * for what the agent should do instead. A command that can delete or
+ * overwrite work tints the card amber, a hint and not a gate.
+ *
+ * `picked` is the row already chosen, by the dialog's option: the card holds
+ * it filled and says where the answer stands until the transcript moves on.
+ * `onAnswer` says whether the keys went; when they could not, the card stays
+ * to be answered again.
+ */
+export function ChatPermissionCard({
+  pending,
+  agentName,
+  picked,
+  onAnswer,
+}: {
+  pending: ChatPendingPermission;
+  /** Who asks, named in the card's lines ("Claude Code"). */
+  agentName: string;
+  picked: number | null;
+  onAnswer: (option: number, note: string | null) => boolean;
+}) {
+  const { t } = useTranslation();
+  const [noting, setNoting] = useState(false);
+  const [note, setNote] = useState('');
+  const { call, prompt } = pending;
+  const choices = permissionChoices(prompt);
+  const refusal = choices.find((choice) => choice.kind === 'deny') ?? null;
+  const answered = picked !== null;
+  const caution = call?.kind === 'command' && call.target ? riskyCommand(call.target) : false;
+
+  function choose(choice: PermissionChoice | undefined, words: string | null = null) {
+    if (!choice || answered) return;
+    onAnswer(choice.option, words);
+  }
+
+  return (
+    <ApprovalPanel
+      autoFocus={!noting}
+      tone={caution ? 'caution' : 'default'}
+      className="motion-safe:animate-appear"
+      title={permissionTitle(pending, t)}
+      tool={call?.label ?? prompt.head ?? undefined}
+      detail={<ChatPermissionDetail pending={pending} />}
+      choices={choices.map((choice) => permissionRow(choice, agentName, t))}
+      picked={answered ? choices.findIndex((choice) => choice.option === picked) : null}
+      disabled={answered || noting}
+      onChoose={(index) => choose(choices[index])}
+      onDismiss={() => choose(refusal ?? undefined)}
+      foot={
+        noting && refusal ? (
+          <div className="flex w-full flex-col gap-2">
+            <Textarea
+              rows={1}
+              autoFocus
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setNoting(false);
+                } else if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault();
+                  if (note.trim()) choose(refusal, note);
+                }
+              }}
+              placeholder={t('sessions.chat.permission.note', { agent: agentName })}
+              aria-label={t('sessions.chat.permission.noteLabel', { agent: agentName })}
+            />
+            <div className="flex items-center gap-2">
+              <span className="flex-1">{t('sessions.chat.permission.noteHint')}</span>
+              <Button variant="ghost" size="sm" onClick={() => setNoting(false)}>
+                {t('sessions.chat.permission.back')}
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={!note.trim() || answered}
+                onClick={() => choose(refusal, note)}
+              >
+                {t('sessions.chat.permission.sendNote')}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <span className="flex-1" aria-live="polite">
+              {permissionStatus({ choices, picked, caution, agent: agentName }, t)}
+            </span>
+            {refusal && !answered ? (
+              <Button variant="ghost" size="sm" onClick={() => setNoting(true)}>
+                {t('sessions.chat.permission.withNote')}
+              </Button>
+            ) : null}
+          </>
+        )
+      }
+    />
+  );
+}

@@ -53,9 +53,16 @@ export function cardView(
         ? context.milestoneName(task.milestoneId)
         : null,
     due: due ? [context.dayLabel(due), task.dueTime].filter(Boolean).join(' · ') : null,
-    dueTone: away === null ? 'default' : away < 0 ? 'overdue' : away <= 1 ? 'soon' : 'default',
+    dueTone: dueToneOf(away),
     priority: task.isDone ? null : task.priority,
   };
+}
+
+/** `daysAway` is null with no due date to draw. */
+function dueToneOf(daysAway: number | null): TaskDueTone {
+  if (daysAway === null) return 'default';
+  if (daysAway < 0) return 'overdue';
+  return daysAway <= 1 ? 'soon' : 'default';
 }
 
 /** `Today`, `Tomorrow`, `Yesterday` or `Oct 7`: the words a due date reads as. */

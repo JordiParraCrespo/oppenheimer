@@ -41,21 +41,21 @@ const seedUsers: SeedUser[] = [
     password: seedPassword('SEED_SUPERADMIN_PASSWORD', 'superadmin123456'),
     firstName: 'Super',
     lastName: 'Admin',
-    role: 'superadmin',
+    role: ROLES.SUPERADMIN,
   },
   {
     email: 'admin@oppenheimer.dev',
     password: seedPassword('SEED_ADMIN_PASSWORD', 'admin123456'),
     firstName: 'Admin',
     lastName: 'User',
-    role: 'admin',
+    role: ROLES.ADMIN,
   },
   {
     email: 'user@oppenheimer.dev',
     password: seedPassword('SEED_USER_PASSWORD', 'user123456'),
     firstName: 'Test',
     lastName: 'User',
-    role: 'user',
+    role: ROLES.USER,
   },
 ];
 

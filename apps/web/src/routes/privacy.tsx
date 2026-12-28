@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { PrivacyScreen } from '@/features/public/screens/privacy';
+import { PrivacyScreen } from '@/public/screens/privacy';
 
 export const Route = createFileRoute('/privacy')({ component: PrivacyPage });
 

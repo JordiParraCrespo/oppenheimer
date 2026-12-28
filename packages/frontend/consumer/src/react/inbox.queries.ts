@@ -3,6 +3,7 @@ import { accountStorage } from '@oppenheimer/frontend-core';
 ('use client');
 
 import {
+  useOncePer,
   useQueries,
   useSuspenseQueries,
   withCacheOnSuccess,
@@ -13,7 +14,7 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { RunsFilter } from '../modules/automations/automation.entity';
 import {
   composeInbox,
@@ -299,10 +300,9 @@ function useAskNewKeys(sources: InboxSources | null, lookup: InboxMarkLookup | u
     sources && lookup
       ? JSON.stringify([...new Set(inboxItemKeys(sources))].filter((key) => !asked.has(key)).sort())
       : '[]';
-  useEffect(() => {
-    if (unasked === '[]') return;
+  useOncePer(unasked === '[]' ? null : unasked, () => {
     void queryClient.invalidateQueries({ queryKey: inboxKeys.markLookup(), exact: true });
-  }, [queryClient, unasked]);
+  });
 }
 
 /** The Inbox's reads: its sources, the pull requests while they are shown, and the marks. */

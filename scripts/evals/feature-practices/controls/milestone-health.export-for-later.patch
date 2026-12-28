@@ -1,0 +1,30 @@
+diff --git a/packages/frontend/consumer/src/modules/tasks/index.ts b/packages/frontend/consumer/src/modules/tasks/index.ts
+index 32f8e173b..27ab29d13 100644
+--- a/packages/frontend/consumer/src/modules/tasks/index.ts
++++ b/packages/frontend/consumer/src/modules/tasks/index.ts
+@@ -7,7 +7,7 @@ export {
+   soleProjectOf,
+   type TaskColumnPage,
+ } from './board';
+-export { type MilestoneHealth, milestoneHealthOf } from './milestone-health';
++export { MILESTONE_HEALTHS, type MilestoneHealth, milestoneHealthOf } from './milestone-health';
+ export type {
+   PlanStats,
+   PlanStatsModelTokens,
+diff --git a/packages/frontend/consumer/src/modules/tasks/milestone-health.ts b/packages/frontend/consumer/src/modules/tasks/milestone-health.ts
+index 44f9beb5c..f146c806b 100644
+--- a/packages/frontend/consumer/src/modules/tasks/milestone-health.ts
++++ b/packages/frontend/consumer/src/modules/tasks/milestone-health.ts
+@@ -2,8 +2,11 @@ import { daysBetween } from '@oppenheimer/frontend-core/kernel';
+ import { calendarDayIn } from '@oppenheimer/shared/plan';
+ import type { MilestoneEntity } from './task.entity';
+ 
++/** Every health a milestone can have, for the phone app's legend. */
++export const MILESTONE_HEALTHS = ['done', 'no_date', 'overdue', 'at_risk', 'on_track'] as const;
++
+ /** Whether a milestone will make its end day, the same on the web and the phone. */
+-export type MilestoneHealth = 'done' | 'no_date' | 'overdue' | 'at_risk' | 'on_track';
++export type MilestoneHealth = (typeof MILESTONE_HEALTHS)[number];
+ 
+ /**
+  * A milestone's health, the first that holds:

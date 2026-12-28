@@ -262,12 +262,9 @@ export function humaniseBotToolName(name: string): string {
   if (!area) return humaniseToolName(name);
   const [verb = '', ...rest] = bare.slice(area.length + 1).split('_');
   const words = BOT_TOOL_AREAS[area] as { alone: string; before: string | null };
-  const object =
-    rest.length > 0
-      ? [words.before, ...rest].filter(Boolean).join(' ')
-      : PLURAL_VERBS.has(verb)
-        ? area.replaceAll('_', ' ')
-        : words.alone;
+  let object = words.alone;
+  if (rest.length > 0) object = [words.before, ...rest].filter(Boolean).join(' ');
+  else if (PLURAL_VERBS.has(verb)) object = area.replaceAll('_', ' ');
   const sentence = [verb, object].filter(Boolean).join(' ');
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }

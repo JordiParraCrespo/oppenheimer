@@ -28,5 +28,13 @@ export {
 } from './outbox/outbox-relay';
 export * from './paging';
 export { type KeysetOrder, type KeysetPage, keysetAfter, keysetPage } from './paging/keyset';
+export {
+  claimSend,
+  mayHaveGone,
+  type SendAccountRef,
+  type SendClaim,
+  type SendClaimRow,
+  type SendClaimStore,
+} from './send-claims';
 export { type PersistenceTracked, TypeOrmRepositoryBase } from './typeorm-repository.base';
 export { retryOnVersionConflict, type Versioned, writeVersioned } from './versioned-write';

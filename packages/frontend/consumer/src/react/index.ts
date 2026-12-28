@@ -405,11 +405,8 @@ export {
 } from './slack.queries';
 export {
   type BoardColumnRead,
-  HOST_HOME,
-  type HostHomeSessionInput,
   type LinkTaskSessionVariables,
   type MoveTaskVariables,
-  type StartTaskSessionVariables,
   type UpdateMilestoneVariables,
   type UpdateTaskVariables,
   /** @public The phone's board. */

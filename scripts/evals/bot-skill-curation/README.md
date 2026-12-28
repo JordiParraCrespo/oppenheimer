@@ -2,8 +2,7 @@
 
 While a bot is idle, once a day at most, its own model reads the bot's
 skills and merges the ones that say the same thing; the others are archived,
-never deleted (`product/design/bots/bots.md`, Skills, "Curated while idle";
-issue #1342). Unused skills are archived by rule before the call, so this
+never deleted (issue #1342). Unused skills are archived by rule before the call, so this
 eval covers the merges only. It sends the real prompt
 (`domain/prompts/skills/job-curate.md`) and the real message
 (`composeCurationRequest`) for each case in `cases.json`, reads the answer

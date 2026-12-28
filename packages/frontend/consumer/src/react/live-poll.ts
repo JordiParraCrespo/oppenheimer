@@ -185,6 +185,32 @@ function intervalFor(kind: LivePollKind, queryHash: string): number {
   return now - began < poll.openingForMs ? poll.openingInterval : poll.interval;
 }
 
+/** The interval a query polls at while `active` holds, and `false` once it does not. */
+function intervalWhile<TData>(
+  kind: LivePollKind,
+  active: boolean | ((data: TData | undefined) => boolean),
+): Poll<TData>['refetchInterval'] {
+  const poll = LIVE_POLL[kind];
+  const opens = 'openingInterval' in poll;
+  // A poll with no opening phase stays a number, which is what it means: one
+  // pace, whoever asks.
+  const paced = (query: PollQuery<TData>) =>
+    opens ? intervalFor(kind, query.queryHash) : poll.interval;
+  if (typeof active === 'function') {
+    return (query) => {
+      if (!active(query.state.data)) {
+        // Settled: forget when it started, so the next thing this query
+        // waits on opens fast rather than continuing an old clock.
+        if (opens) askingSince.delete(query.queryHash);
+        return false;
+      }
+      return paced(query);
+    };
+  }
+  if (!active) return false;
+  return opens ? paced : poll.interval;
+}
+
 /**
  * The options that make a query poll as `kind` says, while `active` holds:
  * `true` for as long as the query is mounted, or a predicate over the rows the
@@ -197,31 +223,9 @@ export function pollWhile<TData>(
   kind: LivePollKind,
   active: boolean | ((data: TData | undefined) => boolean),
 ): Poll<TData> {
-  const poll = LIVE_POLL[kind];
-  const { inBackground } = poll;
-  const opens = 'openingInterval' in poll;
-  // A poll with no opening phase stays a number, which is what it means: one
-  // pace, whoever asks.
-  const paced = (query: PollQuery<TData>) =>
-    opens ? intervalFor(kind, query.queryHash) : poll.interval;
   return {
-    refetchInterval:
-      typeof active === 'function'
-        ? (query) => {
-            if (!active(query.state.data)) {
-              // Settled: forget when it started, so the next thing this query
-              // waits on opens fast rather than continuing an old clock.
-              if (opens) askingSince.delete(query.queryHash);
-              return false;
-            }
-            return paced(query);
-          }
-        : active
-          ? opens
-            ? paced
-            : poll.interval
-          : false,
-    refetchIntervalInBackground: inBackground,
+    refetchInterval: intervalWhile(kind, active),
+    refetchIntervalInBackground: LIVE_POLL[kind].inBackground,
   };
 }
 

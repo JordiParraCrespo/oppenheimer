@@ -50,6 +50,14 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   );
 }
 
+type DialogSize = 'md' | 'form' | 'lg';
+
+const DIALOG_WIDTH: Record<DialogSize, string> = {
+  md: 'max-w-110',
+  form: 'max-w-135',
+  lg: 'max-w-160',
+};
+
 function DialogContent({
   className,
   children,
@@ -58,7 +66,7 @@ function DialogContent({
   closeLabel = 'Close',
   ...props
 }: DialogPrimitive.Popup.Props & {
-  size?: 'md' | 'form' | 'lg';
+  size?: DialogSize;
   showCloseButton?: boolean;
   closeLabel?: string;
 }) {
@@ -70,7 +78,7 @@ function DialogContent({
         data-size={size}
         className={cn(
           'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100svh-3rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-popover text-fg shadow-modal outline-none transition-[opacity,transform] duration-base ease-out data-starting-style:translate-y-[calc(-50%+4px)] data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:translate-y-[calc(-50%+4px)] data-ending-style:scale-[0.98] data-ending-style:opacity-0',
-          size === 'lg' ? 'max-w-160' : size === 'form' ? 'max-w-135' : 'max-w-110',
+          DIALOG_WIDTH[size],
           className,
         )}
         {...props}
@@ -152,38 +160,6 @@ function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-/**
- * Legacy: the starter's gradient hero band, drawn as a flat tonal panel
- * because gradients are not part of this system. No screen uses it.
- */
-function DialogHero({
-  className,
-  gradient: _gradient,
-  ...props
-}: React.ComponentProps<'div'> & { gradient?: string }) {
-  return (
-    <div
-      data-slot="dialog-hero"
-      className={cn('flex items-center justify-center gap-3 bg-control px-7 py-8', className)}
-      {...props}
-    />
-  );
-}
-
-/** Legacy companion of `DialogHero`. */
-function DialogHeroPlate({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="dialog-hero-plate"
-      className={cn(
-        'flex size-14 items-center justify-center rounded-md bg-card text-fg',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 export {
   Dialog,
   DialogBody,
@@ -192,8 +168,6 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogHero,
-  DialogHeroPlate,
   DialogOverlay,
   DialogPortal,
   DialogTitle,

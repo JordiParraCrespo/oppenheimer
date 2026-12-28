@@ -1,3 +1,5 @@
+import { addCalendarDays, calendarDaysBetween } from '@oppenheimer/shared/time';
+
 /**
  * A place's opening hours as Google Places (New) describes them, and which
  * hours hold on one local date. Google gives two schedules: the regular week
@@ -106,12 +108,6 @@ export function weekdayOf(date: string): number {
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
-/** The date `days` after `date`. */
-export function addDays(date: string, days: number): string {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-}
-
 /**
  * Today where the place is: from its UTC offset when Google gave one, else in
  * `fallbackZone` (the person's), which is right whenever the place is near them.
@@ -146,7 +142,7 @@ export function hoursOn(
   today: string,
 ): DayHours {
   const weekday = weekdayOf(date);
-  const inCurrent = date >= today && date < addDays(today, CURRENT_HOURS_DAYS);
+  const inCurrent = date >= today && date < addCalendarDays(today, CURRENT_HOURS_DAYS);
   if (hours.current && inCurrent) {
     return {
       date,
@@ -189,8 +185,7 @@ const WEEK_MINUTES = 7 * DAY_MINUTES;
 
 /** Days since 1970-01-01 of a `YYYY-MM-DD`. */
 function dayNumberOf(date: string): number {
-  const [year, month, day] = date.split('-').map(Number);
-  return Math.round(Date.UTC(year, month - 1, day) / 86_400_000);
+  return calendarDaysBetween('1970-01-01', date);
 }
 
 /**

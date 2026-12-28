@@ -99,7 +99,7 @@ function CalendarMiniMonth({
                     aria-hidden
                     className={cn(
                       'absolute bottom-[3px] left-1/2 size-[3px] -translate-x-1/2 rounded-pill',
-                      isToday ? 'bg-primary-foreground' : day.inMonth ? 'bg-fg-muted' : 'bg-fg-subtle',
+                      markTone(isToday, day.inMonth),
                     )}
                   />
                 ) : null}
@@ -110,6 +110,13 @@ function CalendarMiniMonth({
       </MonthGrid>
     </section>
   );
+}
+
+/** The ink of the dot under a day with something on it, against the ground the day sits on. */
+function markTone(isToday: boolean, inMonth: boolean): string {
+  if (isToday) return 'bg-primary-foreground';
+  if (inMonth) return 'bg-fg-muted';
+  return 'bg-fg-subtle';
 }
 
 function MonthStep({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {

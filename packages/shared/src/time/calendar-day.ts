@@ -1,0 +1,30 @@
+import { Duration } from './duration.js';
+
+/**
+ * Arithmetic on calendar days (`YYYY-MM-DD`) in no time zone. Each is read as
+ * its UTC midnight, where every day is 24 hours long, so a clock change never
+ * adds or drops one. Which day an instant falls on in a zone is the caller's
+ * question, asked before this.
+ */
+
+const DAY_MS = Duration.days(1).toMilliseconds();
+
+function midnightOf(day: string): number {
+  return Date.parse(`${day}T00:00:00Z`);
+}
+
+/** The day `count` days after `day`; before it when `count` is negative. */
+export function addCalendarDays(day: string, count: number): string {
+  return new Date(midnightOf(day) + count * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Days from `from` to `to`: 1 for the next day, -1 for the one before, `NaN` for a day that is none. */
+export function calendarDaysBetween(from: string, to: string): number {
+  return Math.round((midnightOf(to) - midnightOf(from)) / DAY_MS);
+}
+
+/** The Monday of the week `day` is in. */
+export function mondayOf(day: string): string {
+  const weekday = (new Date(midnightOf(day)).getUTCDay() + 6) % 7;
+  return addCalendarDays(day, -weekday);
+}

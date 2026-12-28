@@ -36,7 +36,7 @@ export const KIT_INDEX = 'packages/frontend/web/src/index.ts';
 const MARKER = /^\s*\/\/\s*uncatalogued:(.*)$/m;
 const COMPONENT = /^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*$/;
 
-/** A component's name: PascalCase with a lower-case letter, so not `AVATAR_GRADIENTS` or `badgeVariants`. */
+/** A component's name: PascalCase with a lower-case letter, so not `STATUS_LABEL` or `badgeVariants`. */
 export const isComponentName = (name) => COMPONENT.test(name);
 
 const COMPILER_OPTIONS = {

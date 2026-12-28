@@ -1,0 +1,76 @@
+import { Button, Callout, EmptyState, SettingsGroup } from '@oppenheimer/design-system-web';
+import { Send } from '@oppenheimer/design-system-web/icons';
+import { useSuspenseTelegramSettings } from '@oppenheimer/frontend-consumer/react';
+import { ErrorAlert } from '@oppenheimer/frontend-web';
+import { Fragment, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ConnectTelegramBotDialog } from '../../dialogs/connect-telegram-bot/connect-telegram-bot';
+import { telegramHostsOf } from '../../lib/telegram-hosts';
+import { connectRefusal } from './lib/connect-refusal';
+import { TelegramAccountRow } from './telegram-account-row';
+import { TelegramAnsweringRow } from './telegram-answering-row/telegram-answering-row';
+
+/**
+ * The reader's connected bots, one row each with who answers them there
+ * under it, and Connect another bot above them, up to three,
+ * under a callout on what a bot hears in groups (privacy mode). With none yet,
+ * the card that says what connecting gives the bots; with no host paired,
+ * Connect is off with that as its reason. Read under Suspense, in the
+ * screen's `QueryState`; a refetch that fails keeps the rows and says so.
+ */
+export function TelegramAccounts() {
+  const { t } = useTranslation();
+  const { accounts, hosts, bots, error } = useSuspenseTelegramSettings();
+  const [connecting, setConnecting] = useState(false);
+  const choices = telegramHostsOf(hosts);
+  const noHosts = choices.length === 0;
+  const refused = connectRefusal({ accounts: accounts.length, hosts: choices.length }, t);
+
+  const connect = (
+    <Button
+      variant={accounts.length === 0 ? 'primary' : 'secondary'}
+      size="sm"
+      disabled={refused !== undefined}
+      title={refused}
+      onClick={() => setConnecting(true)}
+    >
+      {t(accounts.length === 0 ? 'settings.telegram.connect' : 'settings.telegram.connectAnother')}
+    </Button>
+  );
+
+  return (
+    <>
+      <Callout className="mb-4">{t('settings.telegram.privacy')}</Callout>
+      <ErrorAlert error={error} fallback={t('settings.telegram.loadFailed')} />
+      {accounts.length === 0 ? (
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Media variant="icon">
+              <Send />
+            </EmptyState.Media>
+            <EmptyState.Title>{t('settings.telegram.emptyTitle')}</EmptyState.Title>
+            <EmptyState.Description>
+              {noHosts ? t('settings.telegram.noHosts') : t('settings.telegram.emptyDescription')}
+            </EmptyState.Description>
+          </EmptyState.Header>
+          <EmptyState.Content>{connect}</EmptyState.Content>
+        </EmptyState>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="flex justify-end">{connect}</div>
+          <SettingsGroup>
+            {accounts.map((account) => (
+              <Fragment key={account.id}>
+                <TelegramAccountRow account={account} hosts={choices} />
+                <TelegramAnsweringRow account={account} bots={bots} />
+              </Fragment>
+            ))}
+          </SettingsGroup>
+        </div>
+      )}
+      {connecting ? (
+        <ConnectTelegramBotDialog hosts={choices} onClose={() => setConnecting(false)} />
+      ) : null}
+    </>
+  );
+}

@@ -14,6 +14,11 @@ export type {
   PlanStatsTotals,
 } from './plan-stats';
 export {
+  HOST_HOME,
+  type HostHomeSessionInput,
+  type StartTaskSessionVariables,
+} from './start-task-session';
+export {
   comparePriority,
   compareRank,
   type MilestoneEntity,

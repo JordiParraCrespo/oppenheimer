@@ -676,13 +676,9 @@ function ChipSelectList({
     ),
     style: capped === undefined ? style : { maxHeight: capped, ...style },
   };
-  const body = loading ? (
-    <ChipSelectEmpty live>{loadingText}</ChipSelectEmpty>
-  ) : empty ? (
-    <ChipSelectEmpty>{emptyText}</ChipSelectEmpty>
-  ) : (
-    children
-  );
+  let body = children;
+  if (loading) body = <ChipSelectEmpty live>{loadingText}</ChipSelectEmpty>;
+  else if (empty) body = <ChipSelectEmpty>{emptyText}</ChipSelectEmpty>;
   if (registerList) {
     return (
       <ComboboxPrimitive.List

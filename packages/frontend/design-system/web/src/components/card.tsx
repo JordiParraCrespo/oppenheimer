@@ -45,7 +45,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card-header"
       className={cn(
-        'flex items-start justify-between gap-4 px-(--card-padding) pt-5 has-data-[slot=card-description]:flex-col has-data-[slot=card-description]:gap-0.5 has-data-[slot=card-action]:flex-row',
+        'flex items-start justify-between gap-4 px-(--card-padding) pt-5 has-data-[slot=card-description]:flex-col has-data-[slot=card-description]:gap-0.5',
         className,
       )}
       {...props}
@@ -73,12 +73,6 @@ function CardDescription({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-function CardAction({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div data-slot="card-action" className={cn('ml-auto shrink-0', className)} {...props} />
-  );
-}
-
 function CardContent({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -102,4 +96,4 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-export { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };
+export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };

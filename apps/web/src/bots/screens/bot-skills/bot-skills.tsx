@@ -1,0 +1,28 @@
+import { SettingsTitle } from '@oppenheimer/design-system-web';
+import { QueryState } from '@oppenheimer/frontend-web';
+import { useTranslation } from 'react-i18next';
+import { BotSkills } from './bot-skills-list/bot-skills-list';
+import { BotSkillsSkeleton } from './bot-skills-skeleton';
+
+/**
+ * `/bots/$botId/settings/skills`: the bot's skills, each a way of doing one
+ * task the person runs as `/<name>` and the bot uses when a request fits.
+ */
+export function BotSkillsScreen({ botId }: { botId: string }) {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <SettingsTitle title={t('bots.settings.skills.title')} />
+      <QueryState>
+        <QueryState.Pending>
+          <BotSkillsSkeleton />
+        </QueryState.Pending>
+        <QueryState.Error fallback={t('bots.settings.skills.loadFailed')} />
+        <QueryState.Data>
+          <BotSkills botId={botId} />
+        </QueryState.Data>
+      </QueryState>
+    </>
+  );
+}

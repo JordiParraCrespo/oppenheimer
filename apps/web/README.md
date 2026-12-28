@@ -1,9 +1,9 @@
 # @oppenheimer/web
 
-The console: sign-up and sign-in, the first-run flow, and then one screen —
-a sidebar of sessions beside the pane a session opens in. There is no settings
-page and no profile page; the version-1 artboards have neither, and the account
-menu at the foot of the sidebar holds appearance, language and log out.
+The console: sign-up and sign-in, the first-run flow, and then a rail, a
+sidebar and a pane. The rail leads to the Inbox, bots, sessions, automations,
+Plan and analytics; Settings is its own chrome beside them, one route per
+page.
 
 ## Stack
 
@@ -40,7 +40,7 @@ pnpm --filter @oppenheimer/e2e e2e:web    # Playwright, against a live API
 src/
 ├── main.tsx, app.tsx     # bootstrap, router, the single <Toaster />
 ├── routes/               # Route + a mount, under 120 lines each
-├── features/             # <module>/{screens,sections,dialogs,forms,components,hooks,lib,__tests__}
+├── <module>/             # sessions/, hosts/, …: screens, tables, dialogs and other units, and what they share
 ├── providers/            # oppenheimer-provider.tsx, query-provider.tsx
 ├── lib/                  # configuration only: oppenheimer.ts, auth-client.ts, nav.ts, console.ts
 ├── styles/
@@ -57,12 +57,14 @@ public/
   `@oppenheimer/frontend-web` (`packages/frontend/web`).
 - Primitives are in `@oppenheimer/design-system-web`.
 - Domain logic is in `@oppenheimer/frontend-core` (session, users, user settings,
-  capabilities, analytics) and `@oppenheimer/frontend-consumer` (sessions,
-  hosts, and the account chrome: organizations, profile, and the permission
-  catalog OAuth consent reads).
+  capabilities, analytics) and `@oppenheimer/frontend-consumer` (the
+  product, one directory per module in its `src/modules/`, and the account
+  chrome: organizations, profile, and the permission catalog OAuth consent
+  reads).
 
 ## More
 
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — the layers, the kind table, the
-  route contract, the render rules, what the checkers enforce.
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — the layers, a module's
+  layout, where a new file goes, one screen file by file, the route contract,
+  the render rules, and which check holds each rule.
 - [`AGENTS.md`](./AGENTS.md) — the short version for agents.

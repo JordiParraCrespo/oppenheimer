@@ -20,6 +20,11 @@ type Step = {
   state: StepState;
 };
 
+function StepMark({ state }: { state: StepState }) {
+  if (state === 'done') return <CheckIcon className="size-2.5" strokeWidth={3} />;
+  return state === 'failed' ? '×' : null;
+}
+
 /**
  * Stepper — the provisioning pane. A session is not instant: the host has to
  * be reached, the repo cloned, the branch checked out and the harness started.
@@ -68,11 +73,7 @@ function Stepper({
                   step.state === 'failed' && 'border-danger bg-danger text-white',
                 )}
               >
-                {step.state === 'done' ? (
-                  <CheckIcon className="size-2.5" strokeWidth={3} />
-                ) : step.state === 'failed' ? (
-                  '×'
-                ) : null}
+                <StepMark state={step.state} />
               </span>
               {index < steps.length - 1 ? (
                 <span
