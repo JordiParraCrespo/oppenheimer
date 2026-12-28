@@ -12,7 +12,7 @@
  *                                      practice whose `rule` is another heading
  *   "review": ["<question's id>"]      a question whose `rule` is another heading
  *   "in part": "<what is left>"        a rule under it that nothing named sees
- *   "whole": true                      somebody broke each rule under it, and each was seen
+ *   "no hole known": true              somebody broke each rule under it, and each was seen
  *   "text": "<why nothing better>"     only written down
  *   "background": true                 no rule under it: a map, an example
  *
@@ -97,6 +97,27 @@ function isThere(check, read) {
   return files.map(read).every((text) => text !== null && (name === '' || whole.test(text)));
 }
 
+const REPOSITORY_CHECK = /^scripts\/check-[\w-]+\.mjs$/;
+
+/** What a command that failed is followed by where the next one hides it: `a || true`, `a; b`. */
+const LETS_FAILURE_PASS = /\|\||;/;
+
+/** Why a check that a line names holds nothing, with what to do about it; undefined for one that does. */
+function flawOf(check, read) {
+  if (!isThere(check, read)) {
+    return 'there is no such check: name the one that does (`<file>` or `<file>#<name in it>`), or say what holds it now';
+  }
+  const [path, name] = splitRule(check);
+  const isStarted = ['package.json', PLAN].some((file) => read(file)?.includes(path));
+  if (REPOSITORY_CHECK.test(path) && !isStarted) {
+    return `nothing starts it: put it back into the script of \`package.json\` or the step of \`${PLAN}\` that did`;
+  }
+  const command = path.endsWith('package.json') ? JSON.parse(read(path)).scripts?.[name] : '';
+  if (LETS_FAILURE_PASS.test(command))
+    return 'that script passes when it fails: join its commands with `&&`';
+  return undefined;
+}
+
 /**
  * Every heading at `##` or deeper of the documents, with what holds it. A rule
  * is written at either depth, and each heading answers for the lines directly
@@ -116,7 +137,7 @@ export function mapOf({ documents, practices, questions, held, read }) {
           questions: [...naming(questions, `${file}#${title}`), ...(line.review ?? [])],
           checks: line.check ?? [],
           left: line['in part'],
-          isWhole: line.whole === true,
+          hasNoKnownHole: line['no hole known'] === true,
           text: line.text,
           isBackground: line.background === true,
         };
@@ -160,12 +181,10 @@ function problemsOfLine(rule, { check = [], review = [] }, world) {
     ...practices.filter((one) => one.rule === rule).map(({ id }) => `scripts/practices/${id}.mjs`),
     ...questions.filter((one) => one.rule === rule).map(({ id }) => id),
   ];
-  const unknown = check
-    .filter((one) => !isThere(one, read))
-    .map(
-      (one) =>
-        `${HELD} says ${one} holds ${rule}, and there is no such check: name the one that does (\`<file>\` or \`<file>#<name in it>\`), or say what holds it now.`,
-    );
+  const unheld = check
+    .map((one) => ({ one, flaw: flawOf(one, read) }))
+    .filter(({ flaw }) => flaw)
+    .map(({ one, flaw }) => `${HELD} says ${one} holds ${rule}, and ${flaw}.`);
   const unasked = review
     .filter((id) => !questions.some((question) => question.id === id))
     .map(
@@ -178,12 +197,12 @@ function problemsOfLine(rule, { check = [], review = [] }, world) {
       (one) =>
         `${HELD} says ${one} holds ${rule}, which is its own \`rule\` and is read there: delete it from the line.`,
     );
-  return [...unknown, ...unasked, ...repeated];
+  return [...unheld, ...unasked, ...repeated];
 }
 
 /** That nothing holds a heading, that its line is out of date, or that it does not say, once, how much is held. */
 function problemsOfHeading(heading) {
-  const { practices, questions, text, isBackground, left, isWhole } = heading;
+  const { practices, questions, text, isBackground, left, hasNoKnownHole } = heading;
   const rule = `${heading.file}#${heading.title}`;
   const holder = holderOf(heading);
   if (holder === 'nothing') {
@@ -191,7 +210,9 @@ function problemsOfHeading(heading) {
       `${rule} is held by nothing. Write a practice or a question that names it, or a line in ${HELD}: scripts/practices/README.md says how to choose.`,
     ];
   }
-  const amounts = [isWhole && '"whole"', left !== undefined && '"in part"'].filter(Boolean);
+  const amounts = [hasNoKnownHole && '"no hole known"', left !== undefined && '"in part"'].filter(
+    Boolean,
+  );
   if (['text', 'background'].includes(holder)) {
     if (amounts.length === 0) return [];
     return [
@@ -206,12 +227,12 @@ function problemsOfHeading(heading) {
   }
   if (amounts.length === 2) {
     return [
-      `${rule} says "whole" and "in part", and only one of the two can be so: delete the other from its line in ${HELD}.`,
+      `${rule} says ${amounts.join(' and ')}, and only one of the two can be so: delete the other from its line in ${HELD}.`,
     ];
   }
-  if (isWhole || left?.trim()) return [];
+  if (hasNoKnownHole || left?.trim()) return [];
   return [
-    `${rule} is held by ${holders}, and nobody says how much of it. Break each rule under it: name what they let through in "in part" on its line in ${HELD}, or write "whole": true.`,
+    `${rule} is held by ${holders}, and nobody says how much of it. Break each rule under it: name what they let through in "in part" on its line in ${HELD}, or write "no hole known": true.`,
   ];
 }
 
@@ -273,12 +294,13 @@ function printTable(headings) {
 
 function printDocument(headings) {
   for (const heading of headings) {
-    const { title, practices, questions, checks, left, isWhole, text, isBackground } = heading;
+    const { title, practices, questions, checks, left, hasNoKnownHole, text, isBackground } =
+      heading;
     console.log(`\n${title}`);
     const print = (label, value) => value && console.log(`  ${label.padEnd(8)} ${value}`);
     print('check', [...practices.map((id) => `practice ${id}`), ...checks].join(', '));
     print('review', questions.join(', '));
-    print('left', left ?? (isWhole ? 'nothing' : undefined));
+    print('left', left ?? (hasNoKnownHole ? 'nothing that we know of' : undefined));
     print('text', text);
     print('-', isBackground && 'no rule');
     print('NOTHING', holderOf(heading) === 'nothing' && 'holds it');

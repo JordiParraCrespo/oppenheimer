@@ -107,7 +107,7 @@ map"). Each correction updates it:
 
 - a practice or a question whose `rule` is that heading is not repeated in the
   line, any other check or question is named there, and either way the line says
-  `"in part"`, with the rule that is still free, or `"whole": true`;
+  `"in part"`, with the rule that is still free, or `"no hole known": true`;
 - if the rule was already there and its line says `text`, or `in part` names
   it, the correction is a repeat: fix it at the highest level in the same
   change and update the line;

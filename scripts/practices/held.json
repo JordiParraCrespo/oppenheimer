@@ -95,8 +95,9 @@
       "in part": "a made-up value or a `.trim()` where a setting is read, outside `src/config/`, and a capability put on the wire that no client asks about"
     },
     "Required vs optional — keep the boundary explicit": {
+      "check": ["scripts/practices/setting-default-typed-twice.mjs"],
       "review": ["missing-setting-takes-one-feature-away"],
-      "whole": true
+      "in part": "a made-up value for a required setting that is put in later than where it is read, `secret ?? '…'`, and one read from `process.env` in `app.module.ts`"
     },
     "Reading config in services — private getters, not inline lookups": {
       "in part": "a wrong key that is held in a constant or read off a namespace with no type, and a setting looked up with its default in a method of a resolver, a gateway or a processor"
@@ -131,7 +132,7 @@
         "scripts/check-api-structure.mjs#controller-not-named-after-slice"
       ],
       "review": ["excuse-is-true", "nothing-still-says-the-old-thing"],
-      "whole": true
+      "in part": "a route whose verb is inside a decorator of ours, and a null that only the Zod schema of a response knows of"
     },
     "Validation": {
       "check": [
@@ -145,9 +146,10 @@
         "helper-was-searched-for",
         "text-is-safe-where-it-lands",
         "row-past-the-last-is-reached",
-        "left-out-is-not-null"
+        "left-out-is-not-null",
+        "shared-is-read-on-both-sides"
       ],
-      "whole": true
+      "no hole known": true
     },
     "Rate limiting": {
       "check": [
@@ -826,11 +828,14 @@
         "scripts/check-api-structure.mjs#controller-over-cap",
         "scripts/check-api-structure.mjs#handler-over-cap",
         "apps/api/.dependency-cruiser.cjs#no-cross-slice-imports",
+        "apps/api/.dependency-cruiser.cjs#no-module-imports-the-root",
+        "apps/api/.dependency-cruiser.cjs#use-cases-know-no-route",
+        "scripts/practices/statement-in-a-use-case.mjs",
         "apps/api/.dependency-cruiser.cjs#no-cross-module-internals",
         "apps/api/.dependency-cruiser.cjs#only-wiring-imports-a-module"
       ],
       "review": ["file-does-what-its-suffix-says", "rule-is-in-the-domain-once"],
-      "whole": true
+      "in part": "a file of `application/` that answers what the mapper built, whose response DTO it does not name"
     },
     "Reads": {
       "in part": "a write once for each row through a port, where its transaction or its handler loops"
@@ -885,7 +890,7 @@
         "listener-runs-twice-and-late",
         "line-that-went-is-not-missed"
       ],
-      "whole": true
+      "in part": "a raced write in SQL of small letters, and one inside an expression (`Promise.all([this.forms.approve(form)])`) by a verb that the question does not list"
     },
     "A limit, a side effect or a loop is part of the write": {
       "review": [
@@ -968,11 +973,11 @@
   ".agents/rules/nestjs-di.md": {
     "NEVER use `import type` for DI-injected classes": {
       "check": ["scripts/check-api-client.mjs"],
-      "whole": true
+      "in part": "a class with `Scope.REQUEST`, which Nest builds for a request and not at the start"
     },
     "When `import type` IS safe": {
       "check": ["scripts/practices/unparsed-body.mjs"],
-      "whole": true
+      "no hole known": true
     },
     "Inject repository ports through a DI token": {
       "check": [
@@ -1189,9 +1194,10 @@
   ".agents/rules/typeorm.md": {
     "Union-typed columns need explicit `type`": {
       "check": [
-        "apps/api/src/__tests__/schema.integration.spec.ts#has entities that say what the migrations built"
+        "apps/api/src/__tests__/schema.integration.spec.ts#has entities that say what the migrations built",
+        "scripts/practices/misdeclared-column.mjs"
       ],
-      "whole": true
+      "no hole known": true
     },
     "Points in time are `timestamptz`": {
       "check": [
@@ -1365,10 +1371,11 @@
     "Raise a catalog entry as its named class": {
       "check": [
         "apps/api/src/__tests__/named-errors.spec.ts",
-        "apps/api/.dependency-cruiser.cjs#no-cross-module-internals"
+        "apps/api/.dependency-cruiser.cjs#no-cross-module-internals",
+        "apps/api/.dependency-cruiser.cjs#ports-hand-out-no-error-class"
       ],
       "review": ["matched-by-id", "helper-was-searched-for"],
-      "whole": true
+      "in part": "an `AppError` that is imported under another name, and a class made with `namedErrorClass` outside a factory"
     },
     "Third-party services are providers": {
       "review": ["next-vendor-is-one-class", "provider-falls-back-by-the-rule"],
@@ -1402,10 +1409,11 @@
         "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
         "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
         "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
+        "apps/api/.dependency-cruiser.cjs#use-cases-know-no-route",
         "scripts/practices/controller-skips-the-bus.mjs"
       ],
       "review": ["file-does-what-its-suffix-says"],
-      "whole": true
+      "no hole known": true
     },
     "The module contract": {
       "check": ["package.json#check:api-structure"],
@@ -1526,7 +1534,7 @@
         "scripts/practices/misdescribed-answer.mjs"
       ],
       "review": ["row-past-the-last-is-reached", "excuse-is-true", "line-that-went-is-not-missed"],
-      "whole": true
+      "no hole known": true
     },
     "The paging primitives": {
       "check": ["apps/api/src/config/__tests__/list-pages.integration.spec.ts"],
@@ -1538,7 +1546,7 @@
         "left-out-is-not-null",
         "line-that-went-is-not-missed"
       ],
-      "whole": true
+      "no hole known": true
     },
     "Moving a bare array to a page": {
       "check": ["apps/api/src/config/__tests__/list-pages.integration.spec.ts"],
@@ -1592,7 +1600,7 @@
         "scripts/check-practices.mjs"
       ],
       "review": ["excuse-is-true", "exception-in-a-check-is-true", "linter-asks-as-much-as-before"],
-      "whole": true
+      "no hole known": true
     }
   },
   "apps/api/CONTRIBUTING.md": {
@@ -1875,7 +1883,8 @@
         "package.json#check:compiler",
         "biome.json#noNestedComponentDefinitions",
         "package.json#check:structure",
-        "biome-plugins/react-through-its-namespace.grit"
+        "biome-plugins/react-through-its-namespace.grit",
+        "scripts/practices/effect-sets-state.mjs"
       ],
       "review": [
         "read-and-state-sit-where-they-are-drawn",
@@ -1884,7 +1893,7 @@
         "excuse-is-true",
         "linter-asks-as-much-as-before"
       ],
-      "whole": true
+      "in part": "an effect that calls a function of its file, `void load()`, which sets state or fetches; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
     },
     "Add a feature": {
       "check": ["package.json#check:structure"],
@@ -2048,7 +2057,8 @@
         "biome.json#noRestrictedImports",
         "biome.json#noNestedComponentDefinitions",
         "package.json#check:structure",
-        "biome-plugins/react-through-its-namespace.grit"
+        "biome-plugins/react-through-its-namespace.grit",
+        "scripts/practices/effect-sets-state.mjs"
       ],
       "review": [
         "read-and-state-sit-where-they-are-drawn",
@@ -2057,7 +2067,7 @@
         "excuse-is-true",
         "linter-asks-as-much-as-before"
       ],
-      "in part": "a function that the compiler leaves as it is: the script that sees one reads the console alone"
+      "in part": "what goes by under the console's `Render rules`, and a function that the compiler leaves as it is: the script that sees one reads the console alone"
     },
     "Add a feature": {
       "check": ["package.json#check:structure"],
@@ -2187,10 +2197,11 @@
       "check": [
         "packages/tsconfig/depcruise/frontend-kit.cjs#leaves-stay-leaves",
         "packages/tsconfig/depcruise/frontend-kit.cjs#middle-below-top",
-        "packages/tsconfig/depcruise/frontend-kit.cjs#concern-has-a-layer"
+        "packages/tsconfig/depcruise/frontend-kit.cjs#concern-has-a-layer",
+        "package.json#check:structure"
       ],
       "review": ["linter-asks-as-much-as-before"],
-      "whole": true
+      "in part": "a global declared in `src/types/` that takes its type from a concern above"
     },
     "Concerns meet at their index": {
       "check": [
@@ -2225,12 +2236,13 @@
     "What `pnpm arch` enforces": {
       "check": [
         "packages/frontend/web/package.json#arch",
+        ".agents/hooks/arch-check.packages.test.mjs#is written in this form and no other, over all of `src/` where there is one",
         "scripts/check-dependency-map.mjs",
         "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
         "package.json#check:structure"
       ],
       "review": ["linter-asks-as-much-as-before"],
-      "whole": true
+      "in part": "what `import.meta.glob` reaches"
     }
   },
   "packages/frontend/mobile/ARCHITECTURE.md": {
@@ -2244,18 +2256,20 @@
         "packages/tsconfig/depcruise/frontend-kit.cjs#leaves-stay-leaves",
         "packages/tsconfig/depcruise/frontend-kit.cjs#leaves-import-no-leaf",
         "packages/tsconfig/depcruise/frontend-kit.cjs#middle-below-top",
-        "packages/tsconfig/depcruise/frontend-kit.cjs#concern-has-a-layer"
+        "packages/tsconfig/depcruise/frontend-kit.cjs#concern-has-a-layer",
+        "package.json#check:structure"
       ],
       "review": ["linter-asks-as-much-as-before"],
-      "whole": true
+      "in part": "a global declared in `src/types/` that takes its type from a concern above"
     },
     "Concerns meet at their index": {
       "check": [
         "packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index",
-        "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one"
+        "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
+        "package.json#check:structure"
       ],
       "review": ["linter-asks-as-much-as-before"],
-      "whole": true
+      "no hole known": true
     },
     "The query cache": {
       "check": ["packages/frontend/core/src/react/__tests__/persistence.spec.ts"],
@@ -2281,12 +2295,13 @@
     "What `pnpm arch` enforces": {
       "check": [
         "packages/frontend/mobile/package.json#arch",
+        ".agents/hooks/arch-check.packages.test.mjs#is written in this form and no other, over all of `src/` where there is one",
         "scripts/check-dependency-map.mjs",
         "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
         "package.json#check:structure"
       ],
       "review": ["linter-asks-as-much-as-before"],
-      "whole": true
+      "no hole known": true
     }
   },
   "packages/frontend/design-system/AGENTS.md": {

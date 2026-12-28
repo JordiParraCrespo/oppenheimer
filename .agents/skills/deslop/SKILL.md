@@ -49,9 +49,10 @@ identifier (`CURVE25519_P`, not `P` under `/** 2^255 - 19 */`) and then drop
 it. Never leave a bare field in a shared contract whose unit or construction
 rule only the deleted comment gave.
 
-Always keep: comments that say why, Go doc comments on exported identifiers,
-directives (`biome-ignore`, `@ts-expect-error`, `//go:`, `//nolint`),
-TODOs and license headers.
+Always keep: comments that say why, the one that names what an effect follows
+outside React, Go doc comments on exported identifiers, directives
+(`biome-ignore`, `@ts-expect-error`, `//go:`, `//nolint`), TODOs and license
+headers.
 
 ## Report, never edit
 
