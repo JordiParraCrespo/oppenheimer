@@ -65,7 +65,7 @@ test("the frontend's checks and their helpers select nothing", () => {
     'scripts/reading-hooks.mjs',
     'scripts/skeleton-shape.mjs',
     'scripts/ui-catalog.mjs',
-    'scripts/control-heights.mjs',
+    'scripts/control-heights.test.mjs',
     'scripts/control-height-debt.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });

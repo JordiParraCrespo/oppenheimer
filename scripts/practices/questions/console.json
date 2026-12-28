@@ -124,9 +124,7 @@
     "rule": ".agents/rules/frontend-architecture.md#Render rules",
     "paths": [
       "packages/frontend/**/src/**/!(*.spec).{ts,tsx}",
-      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
-      "apps/{web/src,mobile,extension/src}/**/!(*.spec).{ts,tsx}",
-      "apps/{web,extension}/src/**/!(*.spec).{ts,tsx}"
+      "apps/{web/src,mobile,extension/src}/**/!(*.spec).{ts,tsx}"
     ],
     "adds": [
       "\\buse(Layout|Insertion)?Effect\\(|useSyncExternalStore\\(|^\\s*\\}, \\[.*\\]\\);?$",

@@ -48,7 +48,7 @@ function modulesIn(src) {
 
 /**
  * A module's folder units, nested ones included, as paths under the module:
- * `tables/runs-table`, `dialogs/automation-editor/trigger-step`.
+ * `tables/runs-table`, `dialogs/automation-editor-dialog/editor-trigger-step`.
  */
 function unitsIn(moduleDir) {
   const units = [];
