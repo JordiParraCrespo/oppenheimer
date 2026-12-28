@@ -1,7 +1,6 @@
-import type { ProjectEntity } from '@oppenheimer/frontend-consumer';
+import { type ProjectEntity, projectPrefill } from '@oppenheimer/frontend-consumer';
 import { useHostsSnapshot } from '@oppenheimer/frontend-consumer/react';
 import { onlyFields, type ProjectFilled } from '../../../../../lib/new-session-draft';
-import { projectPrefill } from '../../../../../lib/session-options';
 import { useNewSessionDraft } from '../../hooks/use-new-session-form';
 
 /**

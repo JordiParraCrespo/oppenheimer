@@ -1,6 +1,14 @@
 import { TokenSentence, TriggerCard, useNow } from '@oppenheimer/design-system-web';
 import { Clock } from '@oppenheimer/design-system-web/icons';
-import { calendarDate, daysText, WEEK_ORDER, weekdayName } from '@oppenheimer/frontend-consumer';
+import {
+  calendarDate,
+  daysText,
+  localDate,
+  type ScheduleCard,
+  WEEK_ORDER,
+  weekdayName,
+  withFrequency,
+} from '@oppenheimer/frontend-consumer';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useLocale, viewerTimeZone, wallClock } from '@oppenheimer/frontend-web';
 import {
@@ -10,8 +18,7 @@ import {
 } from '@oppenheimer/shared/automations';
 import { useTranslation } from 'react-i18next';
 import { ChoiceToken } from '../../../components/choice-token';
-import { localDate, pad2 } from '../../../lib/time';
-import { type ScheduleCard, withFrequency } from '../lib/automation-draft';
+import { pad2 } from '../../../lib/time';
 import { GridToken } from './grid-token';
 import { MultiToken } from './multi-token';
 import { SchedulePreview } from './schedule-preview';

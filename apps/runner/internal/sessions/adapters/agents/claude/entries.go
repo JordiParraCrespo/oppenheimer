@@ -75,11 +75,9 @@ func (Conversations) chatEntry(line []byte, max int) ([]byte, bool) {
 			return nil, false
 		}
 		kept := make([]chat.Block, 0, len(blocks))
-		images := 0
 		for _, block := range blocks {
 			if compact, ok := compactBlock(block); ok {
 				kept = append(kept, compact)
-				images += len(compact.Sources)
 			}
 		}
 		if len(kept) == 0 {
@@ -90,34 +88,11 @@ func (Conversations) chatEntry(line []byte, max int) ([]byte, bool) {
 		if err != nil {
 			return nil, false
 		}
-		if images == 0 {
-			return encoded, true
-		}
-		return withPreviews(out, kept, encoded, images, max)
+		return chat.WithPreviews(out, kept, encoded, max), true
 	}
 	encoded, err := json.Marshal(out)
 	if err != nil {
 		return nil, false
-	}
-	return encoded, true
-}
-
-// withPreviews fills in the previews of the entry's images, the room it
-// has left under max shared between them, and encodes it again. An entry the
-// previews took over max (they cannot, by their budget) goes without them.
-func withPreviews(out chat.Entry, kept []chat.Block, bare []byte, images, max int) ([]byte, bool) {
-	share := (max - len(bare) - images*chat.PreviewOverhead) / images
-	if share < chat.PreviewMinBytes {
-		return bare, true
-	}
-	for i := range kept {
-		for n, slot := range kept[i].Slots() {
-			*slot = chat.PreviewImage(kept[i].Sources[n], share)
-		}
-	}
-	encoded, err := json.Marshal(out)
-	if err != nil || len(encoded) > max {
-		return bare, true
 	}
 	return encoded, true
 }

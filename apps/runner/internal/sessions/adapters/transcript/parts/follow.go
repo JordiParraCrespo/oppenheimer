@@ -343,7 +343,7 @@ func (f *follower) readUser(message Message) {
 			blocks = append(blocks, chat.Block{Type: "text", Text: text, Truncated: cut})
 		case "file":
 			if len(part.Mime) > 6 && part.Mime[:6] == "image/" {
-				blocks = append(blocks, chat.Block{Type: "image"})
+				blocks = append(blocks, chat.ImageBlock(chat.DataURLImage(part.URL)))
 			} else {
 				blocks = append(blocks, chat.Block{Type: "document"})
 			}
@@ -502,6 +502,9 @@ func (f *follower) add(entry chat.Entry) {
 	encoded, err := json.Marshal(entry)
 	if err != nil || len(encoded) > f.entryMax {
 		return
+	}
+	if blocks, ok := entry.Message.Content.([]chat.Block); ok {
+		encoded = chat.WithPreviews(entry, blocks, encoded, f.entryMax)
 	}
 	f.out.Pending = append(f.out.Pending, string(encoded))
 }

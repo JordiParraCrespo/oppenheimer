@@ -4,6 +4,7 @@ import {
   DialogDescription,
   FieldDescription,
 } from '@oppenheimer/design-system-web';
+import { startDefaults } from '@oppenheimer/frontend-consumer';
 import {
   useCloudAgentStatus,
   useProject,
@@ -16,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { useStartLaunch } from './hooks/use-start-launch';
 import { useStartRepositories } from './hooks/use-start-repositories';
 import { cloudHostOptions, hostOptions } from './lib/host-options';
-import { placeOptions, startDefaults } from './lib/start-session';
+import { placeOptions } from './lib/start-session';
 import { StartSessionAccount } from './start-session-account';
 import { StartSessionBranch } from './start-session-branch';
 import { StartSessionFolder } from './start-session-folder';

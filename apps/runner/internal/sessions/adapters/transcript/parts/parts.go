@@ -127,10 +127,12 @@ type (
 		Text      string `json:"text"`
 		Synthetic bool   `json:"synthetic"`
 		Ignored   bool   `json:"ignored"`
-		Time      *Span  `json:"time"`
-		CallID    string `json:"callID"`
-		Tool      string `json:"tool"`
-		State     *struct {
+		// URL is a file's address: its bytes, for one pasted.
+		URL    string `json:"url"`
+		Time   *Span  `json:"time"`
+		CallID string `json:"callID"`
+		Tool   string `json:"tool"`
+		State  *struct {
 			Status string          `json:"status"`
 			Input  json.RawMessage `json:"input"`
 			Output string          `json:"output"`

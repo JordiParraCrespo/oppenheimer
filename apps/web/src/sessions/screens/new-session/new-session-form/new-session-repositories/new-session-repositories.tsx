@@ -1,4 +1,5 @@
 import type { RepositoryScope } from '@oppenheimer/design-system-web';
+import { parseRepositoryKey, pickOverCarried } from '@oppenheimer/frontend-consumer';
 import {
   useInstallationRepositoriesFor,
   useInstallations,
@@ -11,11 +12,7 @@ import { ErrorAlert, useManageRepositoryAccess } from '@oppenheimer/frontend-web
 import { useState } from 'react';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import {
-  parseRepositoryKey,
-  pickOverCarried,
-  toRepositoryOptions,
-} from '../../../../lib/session-options';
+import { toRepositoryOptions } from '../../../../lib/session-options';
 import { useNewSessionDraft } from '../hooks/use-new-session-form';
 import { RepositoryBranchSelect } from './repository-branch-select';
 

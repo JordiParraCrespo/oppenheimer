@@ -84,6 +84,28 @@ export {
   subagentTurnOf,
 } from './chat/subagent-calls';
 export { canContinueOnHost, continueOnHost } from './cloud-continue';
+export { cannotStartCloud, hostCloudHost } from './launch/host-cloud';
+export {
+  hasPlace,
+  toCheckouts,
+  toCreateInput,
+  toStartCloudInput,
+} from './launch/launch-input';
+export {
+  type CodexEnvironmentPick,
+  capRepositories,
+  DEFAULT_HOST_CLOUD_AGENT,
+  type EffortPicks,
+  engineFor,
+  engineForPlace,
+  isHostCloud,
+  type PickedRepository,
+  pickedEnvironment,
+  pickOverCarried,
+  projectPrefill,
+  type SessionDraft,
+  takesPermission,
+} from './launch/session-draft';
 export {
   type AttachTicket,
   type CreateSessionCheckout,

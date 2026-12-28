@@ -1,9 +1,10 @@
 import { TranscriptDivider } from '@oppenheimer/design-system-web';
 import { CircleAlert, Terminal } from '@oppenheimer/design-system-web/icons';
+import { isJobFailure } from '@oppenheimer/frontend-consumer';
 import { formatTimeAway, useLocale } from '@oppenheimer/frontend-web';
 import type { BotJobEvent } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
-import { isJobFailure, jobEventText } from '../../lib/job-event';
+import { jobEventText } from '../../lib/job-event';
 
 /**
  * A job the bot started that ended after its turn: "Job build finished in
