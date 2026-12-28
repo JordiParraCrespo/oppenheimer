@@ -43,6 +43,8 @@ An entry in `questions/<area>.json`:
 
 It is asked when a changed file matches `paths` and, where there is an `adds`, gains a line that matches it, or, where there is a `takesOut`, loses one that matches that. Each of the two is one pattern or a list of them, and a line has to match one. A pattern has one theme and at most 100 characters, not counting what it leaves out (`(?!…)`): in one long string no diff shows what somebody added. Each choice in a glob's braces has to match a file that is there, and each pattern a line in a file of its `paths`, or the question is quietly never asked (`questions.test.mjs`). For a pattern that no line matches yet, write one that it is for into `MADE_UP` there. A word in a pattern that nothing says yet may stay, for the change that says it first.
 
+A question about a decision has no pattern: which layer a piece is in, where a rule is made, whether two clients give the same answer. Such a decision takes any words, and whatever list of words these questions had, a line went by it in others. `ASKED_OF_ANY_CHANGE` in `questions.raised.test.mjs` names them. A pattern is for a rule about something that has a name, such as a lease or a clock. Before you narrow a question with one, count the changes that it would spare a reviewer: for most of these it was few.
+
 Which lines count:
 
 - One with nothing but a comment on it counts only with `"inComments": true`, for a question about comments, such as the one on excuses.
@@ -98,7 +100,7 @@ Which of the two it is shows only when the rules are broken: a heading with one 
 node scripts/practices/try.mjs <folder>   # each practice that refuses it, and each question that it raises
 ```
 
-A rule is held where a practice refuses each spelling, or where a question is raised whose `ask` leads to it. One that is asked of every file seldom does. A practice may refuse another file than the one with the breach, as it does the controller of a handler that raises a new error, and that shows only when the other file is in the folder too. What an import rule, a linter, the types or a spec refuses does not show there, so run that check on the breach. What nothing notices goes into `"in part"`, and so does what you are in doubt about. Have somebody else try before you write that no hole is known: of nineteen headings that said so, eighteen let something through when others broke them once more.
+A rule is held where a practice refuses each spelling, or where a question is raised whose `ask` leads to it. One that is asked of every file seldom does. A practice may refuse another file than the one with the breach, as it does the controller of a handler that raises a new error, and that shows only when the other file is in the folder too. What an import rule, a linter, the types or a spec refuses does not show there, so run that check on the breach. What nothing notices goes into `"in part"`, and so does what you are in doubt about. Have somebody else try before you write that no hole is known: of about twenty headings that said so, nearly all let something through when others broke them once more.
 
 ## An excuse
 

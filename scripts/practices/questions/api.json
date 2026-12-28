@@ -78,7 +78,8 @@
     ],
     "adds": [
       "INSERT INTO|CREATE (UNIQUE|TABLE)|\\bUNIQUE\\b|insertWithin",
-      "\\.(insert\\w*|save)\\(|\\.count(?!By\\()[A-Z]\\w*\\(|\\.exists\\w*\\("
+      "\\.(insert\\w*|save)\\(|\\.count(?!By\\()[A-Z]\\w*\\(|\\.exists\\w*\\(",
+      "\\bfind(One)?By(Name|Slug|Email|Title|Handle)\\("
     ],
     "ask": "Send the request that makes this row twice at the same moment. Where the product means one, does the database refuse the second: with part of the key null, with the older row deleted, in another letter case? May two workspaces still use the same name? Does a row from another system keep that system's id and its time? Is an \"at most N\" counted in the transaction that inserts, under one lock, also when the count and the insert are in two files?"
   },
@@ -127,7 +128,6 @@
     "id": "reads-of-the-same-rows-agree",
     "rule": "apps/api/CONTRIBUTING.md#3. Query boundaries",
     "paths": ["apps/api/src/**/*.repository.ts"],
-    "adds": "\\bWHERE\\b|^\\s*AND |\\.where\\(|\\.andWhere\\(|\\bHAVING\\b|FILTER \\(|ORDER BY|[oO]rderBy\\(|\\border: \\{",
     "ask": "Take each condition this change adds to a read: a filter, a state, what counts. Which other reads answer about the same rows (the count, the summary, the export, the single row, another screen)? Do they take the condition from the same function, so that no two of them disagree? Does a list that clients already read keep its order, with a new one behind a parameter?"
   },
   {
@@ -159,31 +159,18 @@
       "apps/api/src/**/*.{entity,orm-entity,value-object}.ts",
       "apps/api/src/**/migrations/*.ts"
     ],
-    "adds": [
-      "@Column|ADD (COLUMN\\b|\")|CREATE TABLE",
-      "@Check\\(|\\bCHECK \\(",
-      "^\\s+(readonly )?\\w+\\??: (number|string|Date|boolean)( \\| null)?;",
-      "this\\.props\\.\\w+ = |Object\\.assign\\(this\\.props",
-      "\\bget \\w+\\(\\): (?!readonly |Readonly)[\\w<>]+(\\[\\]|>)"
-    ],
     "ask": "For each new field, and each that a new method sets, list what the product refuses: negative, empty, too long, an end before its start, one value without its partner. Does the entity refuse each however the row is made or changed, and does the column's type or a `CHECK` refuse it too? Is each list the entity hands out `readonly` or a copy? Is a state that came at a moment kept as its time (`revokedAt`), and not as a flag?"
   },
   {
     "id": "last-release-can-still-write",
     "rule": "apps/api/CONTRIBUTING.md#5. Migrations",
     "paths": ["apps/api/src/**/migrations/*.ts"],
-    "adds": "CHECK|UNIQUE|FOREIGN KEY|NOT NULL|INDEX|ALTER|UPDATE",
     "ask": "Run the code of `main` on the schema this migration leaves. Is all that it still writes, and every row that is there, accepted by each new `CHECK`, unique index, foreign key and `NOT NULL`? On a table of a million rows, is each statement quick, with no lock held while it reads or rewrites them all? Does one that edits a role raise the counter its permissions are cached by?"
   },
   {
     "id": "index-and-query-fit",
     "rule": ".agents/rules/database-design.md#Indexes",
     "paths": ["apps/api/src/**/*.{repository,orm-entity}.ts", "apps/api/src/**/migrations/*.ts"],
-    "adds": [
-      "\\bWHERE\\b|^\\s+AND |ORDER BY|CREATE (UNIQUE )?INDEX|@Index",
-      "\\.(and|or)?[wW]here\\(|\\bwhere(: | = )|\\border: \\{|[oO]rderBy\\(",
-      "\\.(find|findOne|exists|count)By\\(|\\.(update|delete)\\("
-    ],
     "ask": "For each query this change adds or narrows: does an index begin with its equality filters, the workspace first, and end with its sort, the `id` last where two rows can tie? For each new index: does it serve a query of this change and hold only the rows that query can return, as its comment says? Does a claim of waiting rows skip those that another worker holds (`SKIP LOCKED`)?"
   },
   {
@@ -269,7 +256,6 @@
       "apps/api/src/**/*.{http.controller,probe.controller,dto,decorator}.ts",
       "packages/backend/core/src/{decorators,dtos,responses}/*.ts"
     ],
-    "adds": "description:|summary:|@ApiProperty|\\w+ResponseDto extends createZodDto|^\\s+['\"`]",
     "ask": "Read each new or changed summary and description beside the code it describes. Is it true in every case: what the route or the tool does and refuses, what a value is and in which unit, why a field is null, what it holds after a second call? Does a write say what it leaves as it was? Is there one on each new field whose name does not say its unit or meaning, and none that only repeats the name? May every caller of the route read the field?"
   },
   {
@@ -308,7 +294,9 @@
     "adds": [
       "([aA]ccess|[rR]efresh|[bB]earer|[sS]ession|[aA]pi|[bB]ot|[iI]nstallation|[pP]airing)_?[tT]oken\\b",
       "\\w[sS]ecret\\b|\\bsecret\\b|[pP]assword|[aA]pi_?[kK]ey\\b|[pP]rivateKey|tokenHash|\\bpresented\\b",
-      "[aA]uthorization\\b|[cC]ookie|CredentialResolverPort"
+      "[aA]uthorization\\b|[cC]ookie|CredentialResolverPort",
+      "\"\\w+\" (character varying|varchar|text|jsonb|bytea)\\b|\\brandom(Bytes|Int)\\(|getRandomValues\\(",
+      "^\\s+(readonly )?(?!next|page)\\w*[tT]oken[!?]?: string"
     ],
     "ask": "Follow each secret this change touches (a token, a key, a password, a code, a signed link) into the answer, the log, an error's detail, an event, a job's payload, a cache key, a limiter's bucket and a vendor's URL. Is it in none of them, shown at most once, and stored only as a digest or encrypted? Does a credential that is refused get one answer, whatever was wrong with it?"
   },
@@ -413,7 +401,7 @@
       "\\.([nN]ame|[tT]itle|[lL]abel|[bB]ranch) == [a-z]\\w*\\b",
       "\\b([eE]rror|cause|reason|failure|refusal)\\.message( [=!]==|\\.(includes|startsWith|match|test)\\()",
       "getStatus\\(\\) [=!]==|\\.name [=!]== '(?!Abort|Timeout|Type|Syntax|Zod)\\w+Error'",
-      "\\b([eE]rr(or)?|cause|reason|failure|refusal)\\??\\.name\\b"
+      "\\b([eE]rr(or)?|cause|reason|failure|refusal)(\\??| as \\w+\\))\\.name\\b"
     ],
     "ask": "Give two rows the same name, label, branch and text. Does every lookup, match, resume and log line of this change still mean the right one, by its id? Is a refusal of ours told by its class or its `code`, and never by its name, its status or its words?"
   },

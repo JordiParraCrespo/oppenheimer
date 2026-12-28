@@ -149,7 +149,7 @@
         "left-out-is-not-null",
         "shared-is-read-on-both-sides"
       ],
-      "no hole known": true
+      "in part": "a page that a helper of the controller with no return type puts together"
     },
     "Rate limiting": {
       "check": [
@@ -229,7 +229,7 @@
     "A failure never looks like an answer": {
       "check": ["package.json#check:structure", "scripts/practices/hand-drawn-states.mjs"],
       "review": ["change-reaches-every-open-screen"],
-      "in part": "one of several answers that failed and is left out before the screen sees it (`answers.filter((answer) => answer.ok)`), a part that is handed the rows and not that their refresh failed, an unknown kind that gets the look of another by its place in a table, and a missing time drawn as a date"
+      "in part": "a send that a guard under a name of its own drops in silence, `if (!online) return;`"
     },
     "Layout holds at every width, and every control has focus": {
       "review": ["layout-holds-long-many-and-narrow", "keyboard-does-what-the-pointer-does"],
@@ -294,7 +294,7 @@
         "scripts/practices/check-behind-its-catalog.mjs"
       ],
       "review": ["secret-stays-inside", "two-creates-make-one", "index-and-query-fit"],
-      "in part": "an `id` in a `varchar`, a calendar date as a `timestamptz`, an amount with no currency beside it, JSON in a `text`, a column that may be null and does not say when, a `NOT NULL` with no `DEFAULT` in a new table, and a range with no upper bound"
+      "in part": "an `id` in a `varchar`, a calendar date as a `timestamptz`, an amount with no currency beside it, JSON in a `text`, a column that may be null and does not say when, a `NOT NULL` with no `DEFAULT` in a new table, a range with no upper bound, and a secret in the clear in a column that is there, under a name that does not say so"
     },
     "Timestamps and lifecycle": {
       "check": ["apps/api/src/__tests__/schema-rules.ts#dates every row with createdAt"],
@@ -534,7 +534,7 @@
         "packages/tsconfig/depcruise/frontend-domain.cjs#domain-knows-no-platform",
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
       ],
-      "in part": "a decision of one condition written inside markup or an argument"
+      "in part": "a piece of the kit that only one feature uses once the other is gone"
     },
     "Routing is its own skill": {
       "in part": "a route that was changed without reading the skill"
@@ -837,7 +837,7 @@
         "apps/api/.dependency-cruiser.cjs#only-wiring-imports-a-module"
       ],
       "review": ["file-does-what-its-suffix-says", "rule-is-in-the-domain-once"],
-      "in part": "a file of `application/` that answers what the mapper built, whose response DTO it does not name"
+      "in part": "a file of `application/` that answers what the mapper built, whose response DTO it does not name, and a statement with no SQL in it on another name for the manager, `const rows = manager`"
     },
     "Reads": {
       "in part": "a write once for each row through a port, where its transaction or its handler loops"
@@ -911,7 +911,7 @@
         "scripts/practices/hand-built-response.mjs"
       ],
       "review": ["file-does-what-its-suffix-says", "secret-stays-inside", "description-is-true"],
-      "in part": "a mapper that does not implement `Mapper`, a column that is not ours in `toPersistence`, and a shape with no id in it that is copied field by field in a handler or a gateway that was there before"
+      "in part": "a mapper that does not implement `Mapper`, and a column that is not ours in `toPersistence`"
     },
     "Pluggable service pattern (backend packages)": {
       "text": "The kinds of email, storage and cache are settled, and a new one is a decision somebody asks for. Not built: a rule against importing a concrete class of a package from `apps/api`."
@@ -1168,7 +1168,7 @@
         "owner-answers-about-its-rows",
         "rule-is-in-the-domain-once"
       ],
-      "in part": "a use case that drops a credential’s session itself instead of raising its event"
+      "in part": "a use case that drops a credential’s session itself instead of raising its event, and a secret in the clear under a name that does not say so, in a column that is there, a cache or a file"
     }
   },
   ".agents/rules/testing-backend.md": {
@@ -1254,7 +1254,7 @@
         "scripts/practices/hand-built-response.mjs"
       ],
       "review": ["new-module-owns-something", "row-past-the-last-is-reached"],
-      "in part": "a page’s envelope returned with no type written down"
+      "in part": "a page’s envelope that a helper with no return type puts together"
     },
     "D3": {
       "check": ["scripts/practices/unscoped-read.mjs"],
@@ -1380,7 +1380,7 @@
         "apps/api/.dependency-cruiser.cjs#published-files-hand-out-no-error-class"
       ],
       "review": ["matched-by-id", "helper-was-searched-for"],
-      "in part": "an `AppError` that is imported under another name, a class made with `namedErrorClass` outside a factory, and one that a guard, a decorator or an interceptor hands on to another module"
+      "in part": "an `AppError` that is imported under another name, a class made with `namedErrorClass` outside a factory, one that a guard, a decorator or an interceptor hands on to another module, and an entry that reaches a helper through a record, a parameter or a second constant of the same name"
     },
     "Third-party services are providers": {
       "review": ["next-vendor-is-one-class", "provider-falls-back-by-the-rule"],
@@ -1528,7 +1528,7 @@
         "apps/api/.dependency-cruiser.cjs#member-tables-have-one-writer"
       ],
       "review": ["file-does-what-its-suffix-says", "secret-stays-inside", "description-is-true"],
-      "in part": "a mapper that does not implement `Mapper`, a column that is not ours in `toPersistence`, a shape with no id in it that is copied field by field in a handler or a gateway that was there before, and a member table that another repository writes itself, through the entity manager or in SQL"
+      "in part": "a mapper that does not implement `Mapper`, a column that is not ours in `toPersistence`, and a member table that another repository writes itself, through the entity manager or in SQL"
     },
     "Request flow": {
       "background": true
@@ -1973,7 +1973,7 @@
         "surface-is-the-one-the-design-names",
         "file-is-in-its-records-feature"
       ],
-      "in part": "a decision that the markup, an `if` or a loop of a component that was there takes from an id, from whether a date is there, from two flags, or from a count with `===`"
+      "in part": "a dialog that was there whose mutation moves up to the screen that opens it"
     },
     "Telling the user something worked, or didn't": {
       "review": [
@@ -2125,7 +2125,7 @@
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
       ],
       "review": ["each-piece-is-in-its-layer", "kit-piece-has-two-features"],
-      "in part": "`window` or `document` in a function that `core` or `consumer` already has, and a decision that the markup, an `if` or a loop of a component that was there takes from an id, from whether a date is there, from two flags, or from a count with `===`"
+      "in part": "`window` or `document` in a function that `core` or `consumer` already has"
     },
     "The placement grid": {
       "check": [
@@ -2133,7 +2133,7 @@
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
       ],
       "review": ["each-piece-is-in-its-layer", "kit-piece-has-two-features"],
-      "in part": "a decision that the markup, an `if` or a loop of a component that was there takes from an id, from whether a date is there, from two flags, or from a count with `===`"
+      "in part": "a piece of the kit that only one feature uses once the other is gone"
     },
     "Dependency direction": {
       "check": [
@@ -2393,7 +2393,7 @@
     "What does not live here": {
       "check": ["packages/tsconfig/depcruise/shared-package.cjs#declares-what-it-imports"],
       "review": ["each-piece-is-in-its-layer"],
-      "in part": "a sum that a component works out inside its markup, and a verdict there on whether a date is there, on two flags or on a count with `===`"
+      "in part": "an export that one side alone reads once the other has stopped"
     },
     "Schemas carry no message strings": {
       "check": ["scripts/practices/message-in-schema.mjs"],

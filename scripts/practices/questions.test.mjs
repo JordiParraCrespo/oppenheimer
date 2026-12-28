@@ -110,7 +110,6 @@ const MADE_UP = {
     '    const text = await this.groq.transcribe(audio);',
   ],
   'refusal-says-why-and-what-next': ["  const canEdit = permissions.includes('hosts:write');"],
-  'screen-is-true-in-every-state': ['const SAMPLE_HOSTS = [];'],
   'shell-draws-the-frame': ['<header className="sticky top-0">'],
 };
 
@@ -154,7 +153,6 @@ test('each pattern of a question is matched by a line in a file that it is about
 /** The questions with `takesOut`: each is about a rule that taking a line out breaks too. */
 const ABOUT_WHAT_GOES = [
   'bulk-action-takes-what-is-seen',
-  'change-reaches-every-open-screen',
   'edit-sends-only-what-was-changed',
   'effect-joins-something-outside-react',
   'failed-send-keeps-the-text',
@@ -167,13 +165,11 @@ const ABOUT_WHAT_GOES = [
   'nothing-matched-has-a-way-out',
   'old-data-and-jobs-still-load',
   'older-answer-changes-nothing',
-  'older-runner-is-sent-only-what-it-knows',
   'open-screens-hear-of-it',
   'phone-starts-and-signs-in',
   'placeholder-is-the-shape-that-lands',
   'press-is-answered-and-can-be-undone',
   'refusal-says-why-and-what-next',
-  'screen-is-true-in-every-state',
   'shell-draws-the-frame',
   'state-is-told-in-words',
   'test-names-what-it-protects',

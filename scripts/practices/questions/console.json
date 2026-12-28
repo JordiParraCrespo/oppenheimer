@@ -11,15 +11,6 @@
       "apps/web/src/{features,lib,providers}/**/!(*.spec).{ts,tsx}",
       "apps/web/src/routes/**/!(*.spec).tsx"
     ],
-    "adds": [
-      "\\bfunction \\w+|\\bclass \\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>",
-      "\\bconst (is|has|can|should|may|must|needs)[A-Z]\\w* = ",
-      "\\b(status|state|kind|phase|role|type)\\b [=!]== '|\\.(includes|has)\\(\\w+\\.\\w",
-      "\\bconst \\w+ = .*(\\.(filter|find|some|every|reduce|sort|toSorted)\\(|[=!]== ['a-z\\d]| && )",
-      " [<>]=? [\\w(]|\\bconst \\w+ = .*(Math\\.\\w|\\w\\)? / \\(?[a-z])",
-      "^\\s*\\.(filter|some|every|reduce)\\((?!Boolean)",
-      "\\bfetch\\(|heyApiSdk"
-    ],
     "ask": "Put the table's questions, in their order, to each new function, hook and component, and to each line that calls the API or decides (`const isLow = …`). Is each that decides something about a record of ours (which ones count, who may act, what a state means) in `core` or `consumer`, and not in a feature's `lib/` or `hooks/`, the kit or the design system? Is none a copy of what another feature has, which now belongs in the kit? Is a new folder of the kit a concern, named after what it does?"
   },
   {
@@ -148,12 +139,6 @@
     "id": "change-reaches-every-open-screen",
     "rule": ".agents/rules/client-state.md#Data other people change arrives without a reload",
     "paths": ["packages/frontend/{core,consumer}/src/react/**/!(*.spec).{ts,tsx}"],
-    "adds": [
-      "queryKey|Keys\\.\\w+|useSuspense\\w*\\(|use(Infinite)?Query\\(|staleTime|gcTime",
-      "useMutation\\(|\\bmutation(<.*>)?\\(|\\brun: |withCacheOnSuccess|invalidate|setQuer(y|ies)Data",
-      "[pP]ollWhile|LIVE_POLL|refetchInterval|inBackground|REFRESHES|streamCanCover|\\bretry(Delay)?: "
-    ],
-    "takesOut": true,
     "ask": "For each new or changed read, name what can change its answer: a write of this console, a second device, an agent, a job. For each new or changed write, search every `*.keys.ts` for the reads that show what it alters, those of other modules too. Is each read written or invalidated by the write, also when it fails half-way, or brought up to date by an event in `workspace-events.ts` or a poll that stops once nothing can move? Has a read that an event covers no poll, and is each wait and retry count in `CORE_CONFIG` or `CONSUMER_CONFIG`?"
   },
   {
@@ -170,23 +155,6 @@
       "packages/frontend/{core,consumer}/src/react/**/!(*.spec).{ts,tsx}",
       "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx"
     ],
-    "adds": [
-      "<QueryState|RecordState|<EmptyState|<ErrorAlert\\b|<\\w*(Failure|Stale|Offline)\\w*\\b",
-      "\\bis(Pending|Error|Loading|Live|Stale|Offline)\\b|\\bfailure(Count|Reason)\\b",
-      "\\bonRetry=|\\berror=\\{|\\bonError: |\\blogger\\.(warn|error)\\(",
-      "\\bcatch (\\(\\w+\\) )?\\{|\\.catch\\((?!undefined)|\\.then\\(set[A-Z]|fallback=\\{null\\}",
-      "\\bdata(: \\w+)? = |\\bdata\\b.* = use[A-Z]|[\\w)]\\.data\\b|\\bdata( \\?|\\?\\.)|\\bdata=\\{\\[",
-      "\\b(initialData|placeholderData): |\\bkeepPrevious|\\benabled: ",
-      "\\?\\? |\\|\\| (0|''|\\[\\]|null)| = (0|\\[\\])[,;) }]|\\bvalue=\\{\\d|\\buseState(<.*>)?\\(\\[\\]\\)",
-      "\\bif \\(!\\w+(\\.\\w+)?\\) return (null|undefined|<)|\\breturn \\[\\];|\\breturn \\w+(\\.\\w+)* && ",
-      "!\\w+(\\.\\w+)*\\?\\.length|\\{\\w+\\??\\.[\\w.]*\\?\\.|\\{\\w+\\?\\.\\w",
-      "\\bstat(e|us)\\b|\\bdefault:|[!=]== '|[!=]==? (null|undefined)\\b",
-      "\\b[A-Z][A-Z_]{2,}(\\[|\\.get\\()|\\b[a-z]\\w*s\\[\\w+(\\.\\w+)+\\]|\\.has\\(\\w+\\.(kind|type)\\)",
-      "\\bt\\(`|\\? .* : t\\(|\\w \\/ \\w+\\}|\\bNumber\\(|\\.filter\\(is[A-Z]\\w*\\)",
-      "\\b(SAMPLE|MOCK|DEMO|FAKE|DUMMY|PLACEHOLDER)|\\b(sample|mock|demo|fake|dummy)(?!Rate)[A-Z]",
-      "= \\[\\d[\\d.]*(, \\d[\\d.]*){2,}"
-    ],
-    "takesOut": true,
     "ask": "Play each read this change draws from (a name's, a count's, a picker's options too), each it now says less about, and each new value: not answered yet, failed, failed later over older or empty data, empty, and a value this build does not know. Is what the screen then says true, beside the part it is about, with a way to try again and the rest still usable? Is nothing missing or unknown mapped or drawn as none, `0`, \"not run yet\" or \"not found\"? Does a mark that the event stream keeps say when the stream is down?"
   },
   {

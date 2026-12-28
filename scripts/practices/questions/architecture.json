@@ -66,15 +66,6 @@
       "apps/api/src/**/*.{command,query,request.dto,response.dto,orm-entity,port,registry}.ts",
       "apps/api/src/**/*.{command-handler,query-handler,domain-event-handler,processor,resolver,factory,repository,adapter,gateway,mapper,util,guard,interceptor,decorator,http.controller}.ts"
     ],
-    "adds": [
-      "\\bif \\(|\\? |\\b(case|CASE) ['\\w]|[!=]== | [<>]=?( |$)| (&&|\\|\\|)( |$)",
-      "\\.(filter|find|some|every|includes|has|at|reduce|sort|toSorted)\\(|^\\s+const \\[\\w+\\] = ",
-      "Math\\.\\w|\\w\\)? / \\(?[a-z]|\\bround\\(|\\bRecord<[A-Z]\\w+, ",
-      "WHERE|HAVING|ORDER BY|\\b(AND|OR) [\"(\\w]|\\.(where|andWhere|having)\\(|[oO]rderBy\\(|\\border: \\{",
-      "\\b(In|Not|Raw|IsNull|LessThan(OrEqual)?|MoreThan(OrEqual)?|Between)\\(|[bB]y\\(\\[",
-      "\\bwhere\\b(: | = |: .* = )\\[",
-      "^\\s+readonly \\w+: [\\w<>| ]+ = "
-    ],
     "ask": "Name each branch and each default outside `domain/` that settles something the product could want otherwise: what counts, who may, which state it is, how soon, how much is enough, what comes first. A table keyed by a state is a branch, and so are the `WHERE`, `HAVING`, `CASE` and `ORDER BY` of the SQL. Does an entity or a `*.policy.ts` give each answer, once, and does the SQL take its dates and limits from there?"
   },
   {
@@ -83,11 +74,6 @@
     "paths": [
       "apps/runner/internal/*/{app,adapters}/**/!(*_test|*.gen).go",
       "apps/runner/internal/{cli,command,link,direct}/!(*_test|*.gen).go"
-    ],
-    "adds": [
-      " [!=]= (?!nil\\b|\"\")[\\w\"]|\\bcase \\w+\\.[A-Z]\\w+",
-      " [<>]=? |\\.(Sub|Since|Before|After|Compare)\\(",
-      "\\btime\\.(Second|Minute|Hour)\\b|\\bsort\\.|\\bslices\\.(Sort|Max|Min)"
     ],
     "ask": "Name each line outside `domain/` that settles something the product could want otherwise: which states count, when something is over, how much is enough, who may, what comes first, what it is called. Is each a function of that context's `domain/`, handed what it needs and the instant, that the use case or the adapter only asks? Where the control plane settles the same thing in `apps/api/src/*/domain/`, do the two answer alike?"
   },
@@ -99,19 +85,12 @@
       "apps/api/src/*/*.mapper.ts",
       "apps/api/src/**/*.{command-handler,query-handler,http.controller,data}.ts"
     ],
-    "adds": [
-      "^export (abstract )?(class|function|async function) ",
-      "^(export )?const \\w+(: [^=]+)? = (async )?(\\(|<|\\w+ => )",
-      "^  (public |protected |private )?(async )?(?!constructor\\b)[a-z]\\w*\\((.*\\{|)$",
-      "\\w+ResponseDto\\b|\\bid: \\w+(\\.\\w+)*\\.id\\b|=> \\(\\{ id\\b"
-    ],
     "ask": "Say in one sentence what each new file and method does. Is it the one job its suffix names? A policy is one step of several handlers, in `domain/` unless handed a port. A resolver loads, a factory builds, a mapper copies, a registry holds, a `*.data.ts` decides nothing. A gateway or adapter only speaks to the other system, beside its port, not its transport. A handler copies no shape and names no response DTO; a command answers an id, or what no query can read back. A controller asks the bus for one use case and maps one answer."
   },
   {
     "id": "port-holds-one-job",
     "rule": ".agents/skills/refactor/references/decisions.md#D3",
     "paths": ["apps/api/src/**/*.port.ts"],
-    "adds": "\\w\\(|\\): |\\binterface ",
     "ask": "Read the whole port that each new method joins. Do its callers want it for the same reason as the methods beside it? Is a statistic, a history, a queue's claim or a question that one other module asks a port of its own, so that nobody implements or fakes what they never use? Is an aggregate, its parts included, read and written through one port? Does a lookup, whatever its name, answer `Option` and not `null`? Does no port offer a `transaction()`, hand out a query builder, or take a `Time` where a `Date` crosses?"
   },
   {
@@ -153,8 +132,6 @@
       "apps/runner/internal/{link,direct}/!(*_test|*.gen).go",
       "apps/runner/internal/**/linkhandler/**/!(*_test).go"
     ],
-    "adds": "\\bz\\.|[cC]apabilit|\\btype: '|\\.send\\(|\\.Send\\(|json:\"|Type:",
-    "takesOut": true,
     "ask": "Take a runner of the last release. For each message, field or value the control plane newly sends it: is a capability of its `hello` checked first, or does ignoring it do no harm? For each one a runner newly sends: does the API still work with a runner that never sends it? Is `packages/shared/protocol-schema/released.schema.json` as it was, unless this change cuts a runner release? Does each uuid, email and instant come from `formats.ts`?"
   },
   {
@@ -243,7 +220,6 @@
       "apps/api/src/bots-chat/application/{turns,channels,messages,memory,tools}/**/!(*.spec|*.spec-support).ts",
       "apps/api/src/{slack,telegram,whatsapp,artifacts}/**/!(*.spec|*.spec-support|*.gen).ts"
     ],
-    "adds": "[cC]ontact|[gG]uest|[sS]ender|[mM]emor(y|ies)|[tT]ranscript|[hH]istory|[tT]oolbox|shareSlug",
     "ask": "When the one who speaks or reads is not the owner (a contact, a guest of a channel, a shared link), is every message, memory, file and tool that reaches that turn or page theirs, or granted to them? Can you name the line that leaves out the owner's?"
   },
   {
@@ -360,11 +336,6 @@
       "apps/cli/src/lib/!(*.spec).ts",
       "apps/mcp/src/!(*.spec).ts"
     ],
-    "adds": [
-      "\\bif \\(|\\bswitch \\(|\\? |[!=]== | [<>]=?( |$)| (&&|\\|\\|)( |$)",
-      "\\.(filter|find|some|every|includes|has|reduce|sort|toSorted)\\(|getTime\\(\\) - ",
-      "Math\\.\\w|\\w\\)? / \\(?[a-z]|\\.default\\("
-    ],
     "ask": "For each state, sum, limit, order or verdict this change shows a person: does the API answer it as a field, so that the phone app, `opp`, the MCP server and a bot say the same without working it out again?"
   },
   {
@@ -406,7 +377,6 @@
       "apps/api/src/bots-chat/{application,domain}/**/!(*.spec|*.spec-support).ts",
       "apps/api/src/bots-chat/infrastructure/*engine*.ts"
     ],
-    "adds": "\\bif \\(|^export (class|function|async function) |\\bcase ",
     "ask": "Sort what this change decides. Is what a turn does (call, go on, stop, compact, retry) in `packages/agents-sdk`, where a plain Node script could run it; who the bot is and what it may do in `bots/`; its conversation, storage, tools and delivery in `bots-chat/`; the words a model reads in `domain/prompts/`?"
   },
   {
@@ -447,10 +417,6 @@
     "paths": [
       "apps/api/src/{organizations,roles,auth,users,admin,profile}/**/!(*.spec|*.spec-support|*.gen).ts"
     ],
-    "adds": [
-      "[mM]ember(ship)?\\b|[iI]nvitation|user_role|[rR]oleVersion",
-      "(Role|User)OrmEntity|USER_REPOSITORY|(UPDATE|INTO|FROM) \"?(role|user|session)\\b"
-    ],
     "ask": "Does each path that makes, changes or ends a membership write the application role with it, through `MembershipAccessPolicy`? Does each of these, and each write of a role or of who holds it, raise in its own transaction the counter that the cached permissions are read by? Does each write of an account or its sessions past Better Auth tell `SESSION_CACHE`?"
   },
   {
@@ -458,10 +424,6 @@
     "rule": "apps/runner/ARCHITECTURE.md#Accounts: what is the machine's and what is an account's",
     "paths": [
       "apps/runner/internal/{cli,command,link,pairing,sessions,telegram,whatsapp,host}/**/!(*_test|*.gen).go"
-    ],
-    "adds": [
-      "AccountSessions|[aA]ccount(ID)?\\b|[oO]wner\\b|[iI]dentit(y|ies)|[rR]eporter|\\.(Sessions|List)\\(",
-      "[sS]tateDir|UserHomeDir\\(|CLAUDE_CONFIG_DIR|CODEX_HOME"
     ],
     "ask": "Name what this change sends, lists, stores or accepts on a link. Is each the machine's, or read and written through its account's `AccountSessions` or identity, so that a second account paired on the same machine can neither see it nor name it? Is an agent's sign-in or history looked for in the directory of the account that runs it?"
   },
@@ -471,14 +433,12 @@
     "paths": [
       "apps/runner/{internal/cli,internal/command,internal/server,cmd/runner}/!(*_test).go"
     ],
-    "adds": "\\bfunc |\\bcase ",
     "ask": "Is what a new link message or subcommand does in its context (`<ctx>/app`, and `<ctx>/adapters/linkhandler` for a message), with `internal/command` reading its flags and `internal/cli` only building it, registering it and calling it?"
   },
   {
     "id": "shared-go-knows-no-product",
     "rule": ".agents/rules/go.md#Modules and the workspace",
     "paths": ["packages/go/**/!(*_test).go"],
-    "adds": "^(func|type|const|var) |oppenheimer/packages/go/",
     "ask": "Would each new name and behaviour in `packages/go` make sense to a service that has no hosts, sessions, keys or scopes of ours, with what is ours handed in through an interface or a callback?"
   },
   {

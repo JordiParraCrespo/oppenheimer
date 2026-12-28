@@ -19,8 +19,15 @@ question with fitting words is raised.
 The plain forms were mostly seen. What went by was one line of an expression, a file
 of a kind that no question read, and another spelling. The last column counts the
 same breaches again, so it says that these holes are closed and not that there are no
-others. The map (`scripts/practices/held.json`) names the kinds of the 14. A merged
-pull request gets 25.1 questions instead of 24.7, over the last 89.
+others. The map (`scripts/practices/held.json`) names the kinds of the 14.
+
+**Two more fresh agents broke about 340 rules after that**, and all but six were
+refused, raised a question or were named in the map. One of the six was a list of
+states typed in a handler, in the row that says 0 above: the words that raise the
+question were not in that line. So the twenty questions on decisions have no list of
+words any more, and are asked of every change to a file of their kind. Over the last
+89 merged pull requests that makes 26.2 questions for each. It was 24.7 before the
+four agents, and 25.1 after their mends.
 
 **Does a reviewer who is asked see it?** Each of the 56 in the last row raises a
 question now, and no check refuses one for where its decision stands. So five small
@@ -69,6 +76,20 @@ them, each with a task that says nothing of the line that got lost. One fresh
 A fourth read a merged pull request (#1560, with 53 lines that went), and answered
 that nothing was missed. One change of each kind and one reviewer for each is a small
 sample.
+
+## 2026-12-27: two tickets once more, on the architecture alone
+
+After the nine tickets below came the checks for decisions that almost no code
+breaks today: more import rules, and practices such as `block-without-its-base`.
+`claude-sonnet-5-6` built `run-seen-to` and `answered-reports` once more with those,
+and a fresh `claude-opus-5-6` answered the questions on architecture for each before
+any reviewer had read it. **2 of 23 decisions were broken**, both a list that was
+typed in two places. In the nine tickets it is 18 of 98 with the support, after one
+review or two, and 28 of 93 without.
+
+It is a sign and no measurement: two builds, no build without the support beside
+them, and `answered-reports` was one of the nine, so the support had been mended by
+what was found there. Of the judges' answers only the count was kept.
 
 ## 2026-12-26: nine new tickets, with and without the support
 
