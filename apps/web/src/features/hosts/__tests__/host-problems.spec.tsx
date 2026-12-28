@@ -66,6 +66,22 @@ describe('HostProblems', () => {
     expect(items[1]).toContain('Crashed once');
   });
 
+  // The API can be newer than an open tab, and a problem left out reads as a host that is well.
+  it('shows a finding whose status it does not know, after what stops the host', () => {
+    shown({
+      data: [
+        { ...finding({ says: 'the clock is an hour off' }), status: 'drifting' },
+        finding({ status: 'fail', says: '1 GiB free' }),
+      ],
+      error: null,
+    });
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+    expect(items).toEqual([
+      expect.stringContaining('1 GiB free'),
+      expect.stringContaining('The clock is an hour off'),
+    ]);
+  });
+
   // A runner newer than this console finds things it has no words for.
   it('shows a problem it does not know in the runner’s words, its command apart', () => {
     shown({

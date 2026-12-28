@@ -1,9 +1,15 @@
 import type { HostFinding } from '@oppenheimer/frontend-consumer';
 
-/** What is wrong among a host's findings: what stops it first, then what will. */
+/**
+ * What is wrong among a host's findings: what stops it first, then the rest. A status that
+ * this build does not know counts as wrong, since the API can be newer than an open tab.
+ */
 export function problemsOf(findings: HostFinding[]): HostFinding[] {
-  const of = (status: HostFinding['status']) => findings.filter((f) => f.status === status);
-  return [...of('fail'), ...of('warn')];
+  const problems = findings.filter((f) => f.status !== 'ok');
+  return [
+    ...problems.filter((f) => f.status === 'fail'),
+    ...problems.filter((f) => f.status !== 'fail'),
+  ];
 }
 
 /** The runner's words, which begin in lower case as a log's do, as a sentence. */
