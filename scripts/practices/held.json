@@ -648,12 +648,15 @@
       "in part": "something that a second service could use, written in the app, and a script of a module that calls `make`"
     },
     "Layout and boundaries": {
-      "check": ["apps/runner/internal/arch/arch_test.go"],
+      "check": [
+        "apps/runner/internal/arch/arch_test.go",
+        "apps/runner/internal/arch/modules_test.go"
+      ],
       "review": ["shared-go-knows-no-product"],
       "in part": "a context that works out `~/.oppenheimer` by itself, and a test of a host tool that names no oldest version"
     },
     "Dependency injection": {
-      "check": ["apps/runner/internal/arch/exceptions_test.go"],
+      "check": ["apps/runner/internal/arch/exceptions_test.go", ".golangci.yml#exhaustruct_v5"],
       "in part": "a port declared beside its adapter, an adapter that does not assert it, a constructor with no `Options`, and a typed nil in an interface"
     },
     "Errors": {
@@ -665,19 +668,17 @@
       ],
       "in part": "a catalog entry that is made inside a function, or whose title carries something of the request"
     },
-    "Authentication and scopes": {
+    "Identity and secrets": {
       "check": [
-        "apps/runner/internal/server/server_test.go",
+        "apps/runner/internal/pairing/app/service_test.go",
         "packages/go/selfupdate/selfupdate_test.go"
       ],
-      "in part": "a scope written at its route and not in `internal/scopes`, a verifier that tells its caller why it refused, and the release-signing key handed to a workflow"
+      "in part": "a user, a key or a scope that the runner checks by itself, and the release-signing key handed to a workflow"
     },
     "HTTP and WebSocket": {
       "check": [
         "packages/go/ws/pump_test.go",
-        "packages/go/ws/ws_test.go#TestASlowClientIsClosedAndHoldsNobodyUp",
-        "apps/runner/internal/server/server_test.go#TestEveryRequestGoesThroughTheWholeChain",
-        "apps/runner/internal/cli/local_router_test.go",
+        "apps/runner/internal/daemon/socket_test.go",
         ".golangci.yml#gosec"
       ],
       "review": ["dependency-does-what-ours-cannot"],
@@ -686,16 +687,18 @@
     "Config and environment": {
       "check": [
         "apps/runner/internal/arch/exceptions_test.go",
-        "apps/runner/internal/config/config_test.go#TestParseCollectsEveryError",
         "scripts/environment-coverage.test.mjs"
       ],
       "review": ["missing-setting-takes-one-feature-away"],
-      "in part": "a variable read in `internal/cli` that `.env.example` does not list, and a new required setting that ends `config.Parse` before the others are read"
+      "in part": "a variable that the runner reads and `.env.example` does not list"
     },
     "Tooling": {
       "check": [
         "scripts/ci/plan.mjs#golangci-lint",
-        "apps/runner/internal/sessions/adapters/manifest/manifest_test.go"
+        "apps/runner/internal/sessions/adapters/manifest/manifest_test.go",
+        "apps/runner/internal/sessions/adapters/agents/agents_test.go",
+        "apps/runner/internal/arch/agents_test.go",
+        "apps/runner/internal/arch/arch_test.go#agentContracts"
       ],
       "review": ["dependency-does-what-ours-cannot"],
       "in part": "a detection rule edited under the same `version`, a screen’s rule written in Go, a login host read from a manifest, and a Go test that needs Docker"
@@ -2440,51 +2443,42 @@
     "Layers and the rule between them": {
       "check": [
         "apps/runner/internal/arch/arch_test.go",
+        "apps/runner/internal/arch/modules_test.go",
         "apps/runner/internal/arch/exceptions_test.go",
-        "apps/runner/internal/arch/catalog_test.go"
+        "apps/runner/internal/arch/catalog_test.go",
+        "apps/runner/internal/arch/siblings_test.go",
+        ".golangci.yml#exhaustruct_v5"
       ],
       "review": ["link-message-is-handled-in-its-context", "exception-in-a-check-is-true"],
       "in part": "a file written by hand through `os.OpenFile`, a `domain` that opens a file through a package that is there for something else, such as `text/template`, and a test of a `domain` or an `app` that takes somebody else’s module"
     },
     "Conventions that replace NestJS machinery": {
-      "check": ["packages/go/httpx/httpx_test.go#TestRouterWritesProblems"],
+      "check": [
+        "apps/runner/internal/arch/modules_test.go",
+        "packages/go/httpx/httpx_test.go#TestRouterWritesProblems"
+      ],
       "review": ["go-error-reaches-the-caller", "go-secret-and-download-are-guarded"],
-      "in part": "an adapter that does not assert its port, a constructor with no `Options`, and the runner’s OpenAPI document, which is not written yet"
+      "in part": "an adapter that does not assert its port, and a service with no `New(opts)`"
     },
     "Request lifecycle": {
-      "check": ["apps/runner/internal/server/server_test.go"],
+      "check": [
+        "apps/runner/internal/daemon/socket_test.go",
+        "packages/go/httpx/httpx_test.go#TestRouterWritesProblems"
+      ],
       "review": ["go-error-reaches-the-caller", "go-secret-and-download-are-guarded"],
-      "in part": "a route of `runner serve` that is moved to the group of a weaker scope"
-    },
-    "Authentication": {
-      "check": [
-        "apps/runner/internal/server/server_test.go",
-        "packages/go/auth/auth_test.go",
-        "apps/runner/internal/apikeys/domain/key_test.go"
-      ],
-      "review": ["go-secret-and-download-are-guarded"],
-      "in part": "a key whose use is not noted in `LastUsedAt`, and a token that is signed with another algorithm than HS256"
-    },
-    "WebSocket": {
-      "check": [
-        "packages/go/ws/ws_test.go",
-        "packages/go/ws/pump_test.go",
-        "apps/runner/internal/server/server_test.go"
-      ],
-      "review": ["go-work-ends-with-its-context", "shared-go-knows-no-product"],
-      "in part": "a shutdown that drains HTTP first and closes the sockets after it"
+      "in part": "the order of what a request goes through before its handler"
     },
     "What the daemon runs": {
       "check": [
         "packages/go/core/lifecycle/lifecycle_test.go",
-        "apps/runner/internal/cli/link_stop_test.go"
+        "apps/runner/internal/daemon/link_stop_test.go"
       ],
       "review": ["go-work-ends-with-its-context"],
       "in part": "the order of the machine’s own parts, which of them end the daemon, and the 15 seconds of the whole stop"
     },
     "Accounts: what is the machine's and what is an account's": {
       "check": [
-        "apps/runner/internal/cli/link_accounts_test.go",
+        "apps/runner/internal/daemon/link_accounts_test.go",
         "apps/runner/internal/cli/agent_homes_test.go"
       ],
       "in part": "what `ports`, `devices`, `desktop` or `direct` send on a link about another account’s session"
@@ -2492,13 +2486,11 @@
     "Adding a bounded context": {
       "check": [
         "apps/runner/internal/arch/catalog_test.go",
-        "apps/runner/internal/arch/arch_test.go"
+        "apps/runner/internal/arch/arch_test.go",
+        "apps/runner/internal/arch/modules_test.go"
       ],
       "review": ["go-error-reaches-the-caller", "link-message-is-handled-in-its-context"],
-      "in part": "a context that no composition root builds, and one whose only repository needs something outside the process"
-    },
-    "Next steps this template leaves open": {
-      "background": true
+      "in part": "a context that `internal/cli` does not wire, and one whose tests need something outside the process"
     }
   },
   "apps/runner/AGENTS.md": {

@@ -73,7 +73,7 @@
     "rule": "AGENTS.md#Before you call it done",
     "paths": [
       "apps/runner/internal/*/{app,adapters}/**/!(*_test|*.gen).go",
-      "apps/runner/internal/{cli,command,link,direct}/!(*_test|*.gen).go"
+      "apps/runner/internal/{cli,command,daemon,doctor,link,direct}/!(*_test|*.gen).go"
     ],
     "ask": "Name each line outside `domain/` that settles something the product could want otherwise: which states count, when something is over, how much is enough, who may, what comes first, what it is called. Is each a function of that context's `domain/`, handed what it needs and the instant, that the use case or the adapter only asks? Where the control plane settles the same thing in `apps/api/src/*/domain/`, do the two answer alike?"
   },
@@ -425,7 +425,7 @@
     "id": "account-sees-only-its-own",
     "rule": "apps/runner/ARCHITECTURE.md#Accounts: what is the machine's and what is an account's",
     "paths": [
-      "apps/runner/internal/{cli,command,link,pairing,sessions,telegram,whatsapp,host}/**/!(*_test|*.gen).go"
+      "apps/runner/internal/{cli,command,daemon,link,pairing,sessions,telegram,whatsapp,host}/**/!(*_test|*.gen).go"
     ],
     "ask": "Name what this change sends, lists, stores or accepts on a link. Is each the machine's, or read and written through its account's `AccountSessions` or identity, so that a second account paired on the same machine can neither see it nor name it? Is an agent's sign-in or history looked for in the directory of the account that runs it?"
   },
@@ -433,9 +433,9 @@
     "id": "link-message-is-handled-in-its-context",
     "rule": ".agents/rules/go.md#Layout and boundaries",
     "paths": [
-      "apps/runner/{internal/cli,internal/command,internal/server,cmd/runner}/!(*_test).go"
+      "apps/runner/{internal/cli,internal/command,internal/daemon,cmd/runner}/!(*_test).go"
     ],
-    "ask": "Is what a new link message or subcommand does in its context (`<ctx>/app`, and `<ctx>/adapters/linkhandler` for a message), with `internal/command` reading its flags and `internal/cli` only building it, registering it and calling it?"
+    "ask": "Is a new link message taken in its context, in `<ctx>/adapters/linkhandler`, with what it settles in `<ctx>/app` or `<ctx>/domain`, and only registered in `internal/daemon/link_routes.go`? Does `internal/command` read the flags of a new subcommand and no more, and does the method of `cli.App` that it calls ask the contexts for what is settled?"
   },
   {
     "id": "shared-go-knows-no-product",

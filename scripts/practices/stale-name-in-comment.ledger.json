@@ -8,7 +8,7 @@
   "apps/api/src/bots-chat/database/bot-turn.repository.ts": 1,
   "apps/api/src/bots-chat/domain/turns/bot-chain.policy.ts": 1,
   "apps/api/src/bots-chat/domain/turns/bot-turn.entity.ts": 2,
-  "apps/runner/internal/cli/link_sessions.go": 1,
+  "apps/runner/internal/daemon/link_sessions.go": 1,
   "apps/runner/internal/pairing/adapters/token/seal.go": 1,
   "apps/runner/internal/pairing/adapters/token/seal_test.go": 1,
   "packages/frontend/core/src/modules/core/entity-props.ts": 1

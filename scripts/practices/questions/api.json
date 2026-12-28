@@ -492,7 +492,7 @@
     "paths": [
       "apps/runner/internal/host/**/!(*_test|*.gen|bot_*).go",
       "apps/runner/internal/link/client.go",
-      "apps/runner/internal/cli/{link,load}.go"
+      "apps/runner/internal/daemon/{link_hello,load}.go"
     ],
     "adds": [
       "Heartbeat|Hello|json:\"|\\bCollect\\(",
@@ -512,14 +512,14 @@
   },
   {
     "id": "go-secret-and-download-are-guarded",
-    "rule": ".agents/rules/go.md#Authentication and scopes",
+    "rule": ".agents/rules/go.md#Identity and secrets",
     "paths": ["apps/runner/internal/**/!(*_test|*.gen).go", "packages/go/**/!(*_test|*.gen).go"],
     "adds": [
       "[tT]oken\\b|[sS]ecret|[pP]assword|0o?600|host\\.key",
       "[dD]ownload|[cC]hecksum|sha256|[sS]ignature",
       "\\bnet\\.Listen|\\bHandle(Func)?\\(\""
     ],
-    "ask": "Is each secret in a 0600 file written through `core/atomicfile` or only in memory, compared with `subtle.ConstantTimeCompare`, and out of logs, errors and command lines? Is each download checked against a signature or a pinned digest before it is opened or run, and deleted when the check fails? Is each new route of `runner serve` behind `auth.Authenticate`, its scope asked by `auth.RequireScopes` and by no `if`, and does the host agent listen on its 0600 socket alone?"
+    "ask": "Is each secret in a 0600 file written through `core/atomicfile` or only in memory, compared with `subtle.ConstantTimeCompare`, and out of logs, errors and command lines? Is each download checked against a signature or a pinned digest before it is opened or run, and deleted when the check fails? Does the runner listen on its 0600 socket alone, and may any process of that user do what each new route there does?"
   },
   {
     "id": "go-error-reaches-the-caller",

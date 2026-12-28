@@ -1,6 +1,5 @@
 {
-  "apps/runner/internal/cli/paths.go": 1,
   "apps/runner/internal/host/app/bot_turn.go": 1,
-  "apps/runner/internal/sessions/adapters/fake/fake.go": 1,
-  "apps/runner/internal/sessions/adapters/transcript/claude_page_test.go": 1
+  "apps/runner/internal/sessions/adapters/agents/claude/page_test.go": 1,
+  "apps/runner/internal/sessions/adapters/fake/fake.go": 1
 }
