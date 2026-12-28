@@ -1,4 +1,4 @@
-/** Operators by what they ask: are two values the same, which is larger, is the first one there. */
+/** Operators by what they ask: are two values the same, which is larger, what is left, is the first one there. */
 import ts from 'typescript';
 
 const { SyntaxKind } = ts;
@@ -18,6 +18,8 @@ const isOneOf = (operators) => (node) =>
 export const comparesSameness = isOneOf(SAME);
 /** `<`, `<=`, `>` and `>=`. */
 export const comparesSize = isOneOf(SIZE);
+/** `-`: how much is left. */
+export const subtracts = isOneOf([SyntaxKind.MinusToken]);
 /** `??` and `||`, which answer one of their sides as it is. */
 export const isFallback = isOneOf(FALLBACKS);
 

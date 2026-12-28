@@ -4,7 +4,8 @@
  * together both find room, and both write.
  */
 import ts from 'typescript';
-import { comparesSameness, comparesSize } from './support/comparisons.mjs';
+import { comparesSameness, comparesSize, subtracts } from './support/comparisons.mjs';
+import { wordsIn } from './support/constants.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
 import {
   calledName,
@@ -20,13 +21,17 @@ import {
 const CAP = /(^|_)(MAX|LIMIT|CAP|PER)(_|$)|^(max|cap)([A-Z]|$)|(^l|L)imit$/;
 const READS = /^(find|count|exists|list|get|read|is|has)/;
 const INSERTS = /INSERT\s+INTO|\.(insert|save)\(/;
-/** `job.attempts + 1 >= max`, `batch.length === MAX_ROWS_PER_INSERT`: how often, or how many at a time, has a cap too. */
-const TRIES_OR_BATCH =
-  /attempt|retr(y|ies)|(?<![a-z])tr(y|ies|ied)(?![a-z])|batch|chunk|per_insert/i;
+/** `job.attempts + 1 >= max`, `rows.length === MAX_ROWS_PER_INSERT`: how often, or how many at a time, has a cap too. */
+const TRIES_OR_BATCH = new Set(
+  wordsIn('attempt attempted retry retried try tried batch chunk insert'),
+);
 
 const isNothing = (node) => /^(null|undefined)$/.test(node.getText());
-/** `held >= NOTES_MAX`, `held === NOTES_MAX`, not `max === null`. `capIn` drops what has no cap in it. */
-const compares = (node) => comparesSize(node) || (comparesSameness(node) && !isNothing(node.right));
+/** `held >= NOTES_MAX`, `held === NOTES_MAX`, `NOTES_MAX - held`, not `max === null`. `capIn` drops what has no cap in it. */
+const compares = (node) =>
+  comparesSize(node) || subtracts(node) || (comparesSameness(node) && !isNothing(node.right));
+/** Not the `max - held` of `max - held <= 0`, which is asked already. */
+const isWhole = (node) => compares(node) && !ts.findAncestor(node.parent, compares);
 const asksFunction = (node) => ts.isCallExpression(node) && ts.isIdentifier(node.expression);
 const capIn = (node) =>
   nodesUnder(node, (at) => ts.isIdentifier(at) && CAP.test(at.text)).at(0)?.text;
@@ -50,7 +55,7 @@ function capsOfPolicies(tree, { parse }) {
 
 /** What an expression holds to a cap, by comparing or by asking a policy that does: `[node, cap]`. */
 function capsAsked(expression, policies) {
-  const compared = nodesUnder(expression, compares).map((node) => [node, capIn(node)]);
+  const compared = nodesUnder(expression, isWhole).map((node) => [node, capIn(node)]);
   const asked = nodesUnder(expression, asksFunction).map((call) => [
     call,
     policies.get(calledName(call)) ?? capIn(call),
@@ -93,6 +98,13 @@ function countsBeforeTheWrite({ source, facts }) {
   });
 }
 
+/** Whether a cap is on tries or on a batch. Rows that are counted are rows, whatever they are called. */
+function isOfTriesOrBatch(node, names) {
+  const said = spelledOut(node, names).map(declaredAs).join('\n');
+  const isCounted = /count\w*\(/i.test(said);
+  return !isCounted && wordsIn(said).some((word) => TRIES_OR_BATCH.has(word));
+}
+
 /** In a repository: a cap that a method which inserts holds something to, and takes no lock. */
 function countsWithoutLock({ source, facts }) {
   const names = namesIn(source);
@@ -101,12 +113,12 @@ function countsWithoutLock({ source, facts }) {
     .flatMap((method) => nodesUnder(method, ts.isIfStatement))
     .flatMap(({ expression }) => spelledOut(expression, names))
     .flatMap((said) => capsAsked(said, facts));
-  return [...new Map(asked)].filter(([node]) => !TRIES_OR_BATCH.test(node.getText()));
+  return [...new Map(asked)].filter(([node]) => !isOfTriesOrBatch(node, names));
 }
 
 export default {
   rule: '.agents/rules/nestjs-architecture.md#A limit, a side effect or a loop is part of the write',
-  fix: 'Hand the cap to the write, which counts under a lock and answers that it is full: `this.skills.insert(skill, BOT_SKILLS_MAX)`, as `insertWithinLimit` in `apps/api/src/api-tokens/database/api-token.repository.ts` does it.',
+  fix: 'Hand the cap to the write, which counts under a lock and answers that it is full: `this.skills.insert(skill, BOT_SKILLS_MAX)`, as `insertWithinLimit` in `apps/api/src/api-tokens/database/api-token.repository.ts` does it. In a repository, a cap that is on no rows says so in a sentence above it: `// allow(count-then-insert): <why>`.',
   excusable: true,
   reads: (path) => isApi(path) && isProduction(path) && !path.includes('/domain/'),
   prepare: capsOfPolicies,
@@ -114,6 +126,8 @@ export default {
     const isRepository = file.path.includes('/database/');
     const counts = isRepository ? countsWithoutLock(file) : countsBeforeTheWrite(file);
     const where = isRepository ? 'with no lock' : 'before the write that adds a row';
-    for (const [node, cap] of counts) file.hit(node, `counts against ${cap} ${where}`);
+    for (const [node, cap] of counts) {
+      file.hit(node, `counts against ${cap} ${where}`, { excusable: isRepository });
+    }
   },
 };

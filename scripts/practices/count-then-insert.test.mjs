@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import practice from './count-then-insert.mjs';
+import countThenInsert from './count-then-insert.mjs';
 import { hitsIn } from './support/harness.mjs';
+
+const practice = { ...countThenInsert, id: 'count-then-insert' };
 
 const POLICIES = {
   'apps/api/src/notes/domain/notes.policy.ts': `
@@ -47,6 +49,7 @@ test('rows counted and refused at the cap, then one more written', () => {
     [`const { count: held } = ${page}`, 'if (held >= NOTES_MAX) throw new NotesFullError();'],
     [`const { length: held } = ${page}`, 'if (held >= NOTES_MAX) throw new NotesFullError();'],
     [`const held = ${page}`, 'if (held.length === NOTES_MAX) throw new NotesFullError();'],
+    [`const held = ${page}`, 'if (NOTES_MAX - held.length < 1) throw new NotesFullError();'],
   ]) {
     assert.deepEqual(linesOf([...byTotal, 'await this.notes.insert(note);']), [2], byTotal[0]);
   }
@@ -126,7 +129,7 @@ test('the repository counts under a lock', () => {
     assert.deepEqual(inRepository([`if (${without}) return 'no cap';`, INSERT]), [], without);
 });
 
-test('with no lock it does not matter where the count comes from, or how the cap is asked', () => {
+test('with no lock, wherever the count comes from', () => {
   const read = 'const mine = await notes.find({ where });';
   for (const [refusal, ...before] of [
     [`if (held >= max) return 'full';`],
@@ -148,6 +151,29 @@ test('with no lock it does not matter where the count comes from, or how the cap
   const isFull = 'const isFull = mine.length >= NOTES_MAX;';
   const asked = [isFull, 'if (isFull) warn();', `if (isFull) return 'full';`];
   assert.deepEqual(inRepository([...asked, read, INSERT]), [1], 'one count is one hit');
+  const byRoom = ['const room = max - held;', `if (room <= 0) return 'full';`];
+  assert.deepEqual(inRepository([...byRoom, INSERT]), [1]);
+});
+
+test('rows that are counted are rows, also where the product calls them tries', () => {
+  const count = 'await notes.count({ where });';
+  for (const [refusal, before] of [
+    [`if (attempts >= MAX_ATTEMPTS) return 'full';`, `const attempts = ${count}`],
+    ...['ATTEMPTS_PER_DAY', 'BATCHES_MAX', 'CHUNKS_MAX'].map((cap) => [
+      `if (held >= ${cap}) return 'full';`,
+      `const held = ${count}`,
+    ]),
+    [`if (tries >= max) return 'full';`, 'const [, tries] = await notes.findAndCount({ where });'],
+  ]) {
+    assert.deepEqual(inRepository([refusal, before, INSERT]), [1], refusal);
+  }
+});
+
+test('a repository may say why a cap is on no rows, and a command handler has no such reason', () => {
+  const why = '// allow(count-then-insert): the hours of one month, which no other request adds to';
+  const early = 'if ((await this.notes.countOwn(scope)) >= NOTES_MAX) throw new NotesFullError();';
+  assert.deepEqual(inRepository(['', why, `if (used >= max) return 'full';`, INSERT]), []);
+  assert.deepEqual(linesOf(['', why, early, 'await this.notes.insert(note);']), [3]);
 });
 
 test('a method that inserts nothing cuts its page, and one that inserts may cut its text', () => {
@@ -164,11 +190,21 @@ test('a cap on tries, or on the size of a batch, needs no lock', () => {
     '(job.attempts ?? 0) >= max',
     'Number(job.tries) >= max',
     'job.tried > limits.maxRuns',
+    'job.tryCount >= max',
+    'made >= limits.maxTries',
+    'attempted >= max',
     'retries >= max',
+    'job.retried >= max',
     'batch.length === limit',
     'chunk.length === max',
     'rows.length === MAX_ROWS_PER_INSERT',
   ]) {
     assert.deepEqual(inRepository([`if (${asked}) return null;`, INSERT]), [], asked);
+  }
+  for (const [refusal, said] of [
+    ['if (next >= max) return null;', 'const next = job.attempts + 1;'],
+    ['if (used >= max) return null;', 'const { attempts: used } = job;'],
+  ]) {
+    assert.deepEqual(inRepository([refusal, said, INSERT]), [], said);
   }
 });

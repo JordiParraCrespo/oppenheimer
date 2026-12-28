@@ -106,7 +106,7 @@ A rule is held where a practice refuses each spelling, or where a question is ra
 
 Where a practice says `excusable: true`, a line that is right to break it says why, on that line or the one above: `// allow(<id>): <why>`. The reason says what is different about this line. A reviewer reads each new one.
 
-A hit that no reason can excuse, in a practice where the others can be, is reported with `{ excusable: false }`. `rewritten-migration` does that where the reason above a migration was given for an earlier change of it, and for the first schema, which ran on an empty database.
+A hit that no reason can excuse, in a practice where the others can be, is reported with `{ excusable: false }`. `rewritten-migration` does that where the reason above a migration was given for an earlier change of it, and for the first schema, which ran on an empty database. `count-then-insert` does it outside a repository, where the write can always be handed the limit.
 
 ## The tests
 
