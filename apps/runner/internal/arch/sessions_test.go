@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"maps"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -202,15 +203,25 @@ func TestAWholeSessionThatIsSavedIsSeen(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{
 		"sessions/app/create.go":      `package app; func (s *Service) end() { s.record(session) }`,
-		"sessions/app/keep.go":        `package app; func (s *Service) Keep() { s.commit(id, edit); ledger.record(id) }`,
+		"sessions/app/account.go":     `package app; func (v *AccountSessions) Rename() { v.svc.record(session) }`,
+		"sessions/app/children.go":    `package app; func (c *Children) Rename() { c.sessions.record(session) }`,
+		"sessions/app/keep.go":        `package app; func (s *Service) Keep() { s.commit(id, edit); ledger.record(id); s.recorded(id) }`,
 		"sessions/app/rename.go":      `package app; func (s *Service) Rename() { session, _ := s.recorded(id); s.record(session) }`,
 		"sessions/app/rename_test.go": `package app; func TestRename() { s.record(session) }`,
 	})
-	want := []string{"sessions/app/rename.go saves a whole session"}
+	want := []string{
+		"sessions/app/account.go saves a whole session",
+		"sessions/app/children.go saves a whole session",
+		"sessions/app/rename.go saves a whole session",
+	}
 	if got := wholeSessionsSaved(t, root); !slices.EqualFunc(got, want, strings.HasPrefix) {
 		t.Fatalf("saw %q, want %q", got, want)
 	}
 }
+
+// wholeSave is `record` of the sessions' service, which its own methods call
+// `s`, and the two types that hold one `svc` and `sessions`.
+var wholeSave = regexp.MustCompile(`(^|\.)(s|svc|sessions)\.record$`)
 
 // wholeSessionsSaved says which commands of the sessions under root, which is
 // `internal/`, save the session as they read it.
@@ -227,7 +238,7 @@ func wholeSessionsSaved(t *testing.T, root string) []string {
 		}
 		rel, _ := filepath.Rel(root, path)
 		ast.Inspect(file, func(node ast.Node) bool {
-			if called, ok := node.(*ast.SelectorExpr); ok && typeName(called) == "s.record" {
+			if called, ok := node.(*ast.SelectorExpr); ok && wholeSave.MatchString(typeName(called)) {
 				saves = append(saves, filepath.ToSlash(rel)+" saves a whole session, over what was written since it was read: save the edit alone, with decide or changeWindows")
 			}
 			return true

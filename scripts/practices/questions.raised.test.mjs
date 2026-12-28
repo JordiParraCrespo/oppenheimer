@@ -610,6 +610,10 @@ const RAISES = {
         (asks) => `\ts.${asks}(session)`,
       ),
     ],
+    [
+      `${RUNNER}/sessions/app/account.go`,
+      forEachOf('v.svc c.sessions', (service) => `\t${service}.record(session)`),
+    ],
     [`${RUNNER}/sessions/app/restart.go`, ['func (s *Service) Relaunch(id string) error {']],
     ...forEachOf('cli/sessions command/sessions_stop daemon/socket_lifecycle', (file) => [
       `${RUNNER}/${file}.go`,
@@ -696,7 +700,8 @@ test('a question on the console is asked in every place where a module can have 
 
 /**
  * The questions on a module of the console, each named once: here those that are asked about its hooks
- * and its plain functions too, below those about what it draws alone. A new one goes into one of the two.
+ * and its plain functions too, below those about what it draws alone. A new one goes into one of the
+ * two. One about its hooks alone, or its plain functions alone, starts a third list, which the case takes.
  */
 const ASKED_OF_ALL_ITS_CODE = [
   'agent-is-described-in-one-place',

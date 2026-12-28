@@ -175,8 +175,9 @@ promises:
   is on the host, and a call by its `commandId` (`link.Replays`, in memory, so a
   restart forgets it). A launch and a close stay owed on the session's row until
   the host says how they ended. A stop is recorded at once, so the session reads
-  as stopped, and stays owed until the host no longer lists the session, refuses
-  the stop, or somebody restarts it.
+  as stopped, and stays owed until the host no longer lists the session or
+  refuses the stop, or somebody closes the session or starts it again. A refusal
+  while the session is still being built came too early, and the stop stays owed.
 - **The host is the record of what only it knows**: its windows, its changes,
   its files, a transcript. Its answer goes to whoever asked, and into no table
   and no cache. What is kept is what a host reports by itself (its facts in a

@@ -474,7 +474,7 @@
         "surface-is-the-one-the-design-names",
         "form-refuses-as-the-api-does"
       ],
-      "in part": "a table in one file that is handed its rows, a dialog that was there whose mutation moves up to what opens it and comes back as a callback alone, and a form or a component that mounts a part of the platform kit which reads by itself"
+      "in part": "a table in one file that is handed its rows, a dialog that was there whose mutation moves up to what opens it and comes back as an arrow function alone, and a form or a component that mounts a part of the platform kit which reads by itself"
     },
     "Imports flow one way": {
       "check": [
@@ -699,7 +699,7 @@
         "apps/runner/internal/pairing/app/service_test.go",
         "packages/go/selfupdate/selfupdate_test.go"
       ],
-      "in part": "a user, a key or a scope that the runner checks by itself, the release-signing key handed to a workflow, and a port that is opened without `net.Listen`, by `tls.Listen` or a `net.ListenConfig`"
+      "in part": "a user, a key or a scope that the runner checks by itself, the release-signing key handed to a workflow, and a port that is opened without `net.Listen`, by `tls.Listen` for example"
     },
     "HTTP and WebSocket": {
       "check": [
@@ -993,7 +993,7 @@
         "half-done-work-is-finished",
         "old-data-and-jobs-still-load"
       ],
-      "in part": "a getter or a method on an event’s class, which the payload that a listener gets does not have, a row that an adapter writes itself, of which no open screen hears, and a workspace event that carries the row by a spread, through a variable, or in a variant written without `Changed`"
+      "in part": "a getter or a method on an event’s class, which the payload that a listener gets does not have, a row that an adapter writes itself, of which no open screen hears, and a workspace event that carries the row by a spread, by a cast, through a variable, in a variant that is not `Changed` alone, or because the adapter or the controller that sends it adds a field"
     },
     "Cross-cutting concerns": {
       "check": [
@@ -1938,7 +1938,7 @@
         "read-and-state-sit-where-they-are-drawn",
         "effect-joins-something-outside-react"
       ],
-      "in part": "a table in one file that is handed its rows, a private part of a unit that reads through a hook of the unit or of the module, a dialog that was there whose mutation moves up to what opens it and comes back as a callback alone, and a form or a component that mounts a part of the platform kit which reads by itself"
+      "in part": "a table in one file that is handed its rows, a private part of a unit that reads through a hook of the unit or of the module, a dialog that was there whose mutation moves up to what opens it and comes back as an arrow function alone, and a form or a component that mounts a part of the platform kit which reads by itself"
     },
     "Where a new file goes": {
       "check": [
@@ -2076,7 +2076,7 @@
         "surface-is-the-one-the-design-names",
         "file-is-in-its-records-feature"
       ],
-      "in part": "a dialog that was there whose mutation moves up to the screen that opens it and comes back as a callback alone"
+      "in part": "a dialog that was there whose mutation moves up to the screen that opens it and comes back as an arrow function alone"
     },
     "Telling the user something worked, or didn't": {
       "review": [
@@ -2156,7 +2156,7 @@
         "effect-joins-something-outside-react",
         "file-is-in-its-records-feature"
       ],
-      "in part": "a dialog that is handed its mutation as a callback alone, and a form or a component that mounts what reads by itself: a dialog, or a component of the platform kit"
+      "in part": "a dialog that is handed its mutation as an arrow function alone, and a form or a component that mounts what reads by itself: a dialog, or a component of the platform kit"
     },
     "A route file composes": {
       "check": [
@@ -2559,7 +2559,7 @@
         "apps/runner/internal/sessions/app/owner_test.go",
         "apps/runner/internal/sessions/app/unfinished_test.go"
       ],
-      "in part": "a read or a typing that takes a session’s turn, a daemon that lets the lock go while it runs, what `hostCommands` promises (a command outlives its client, holds an update back and is waited for at the stop), a subcommand that hands the sessions on in a field, a `var` or as an interface, and a saved field with a meaning that changes in the code alone, or below the first line of its comment"
+      "in part": "a read or a typing that takes a session’s turn, a daemon that lets the lock go while it runs, what `hostCommands` promises (a command outlives its client, holds an update back and is waited for at the stop), a subcommand that hands the sessions on in a field, a `var` or as an interface, and a saved field with a meaning that changes in the code alone, below the first line of its comment, or in a comment that does not begin with the field’s name"
     },
     "What the runner knows of a coding agent": {
       "check": [

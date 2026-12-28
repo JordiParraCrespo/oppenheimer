@@ -451,7 +451,7 @@
       "apps/runner/internal/sessions/adapters/{linkhandler,state}/!(*_test).go"
     ],
     "adds": [
-      "\\bs\\.(hold|takeTurn|recorded|record|decide|changeWindows|commit)\\(",
+      "\\b(s|svc|sessions)\\.(hold|takeTurn|recorded|record|decide|changeWindows|commit)\\(",
       "func \\(s \\*Service\\) [A-Z]",
       "\\bSessions\\.(?!Get\\(|List\\(|Running\\(|Refresh|Reload\\()\\w+\\(",
       "HandleFunc\\(\"(POST|PUT|PATCH|DELETE) /v1/sessions|link\\.On\\(func\\(m link\\.Session",
