@@ -9,7 +9,7 @@ node scripts/rules-held.mjs <file>   # its headings, what holds each, and what i
 
 ## Choose
 
-1. **A script can tell from the code alone, and is right nearly every time.** Write a practice. A boundary between folders belongs in dependency-cruiser and a table's shape in `apps/api/src/__tests__/schema-rules.ts`, which see more than a practice can.
+1. **A script can tell from the code alone, and is right nearly every time.** Write a practice. A boundary between folders belongs in dependency-cruiser (the runner's in `apps/runner/internal/arch`) and a table's shape in `apps/api/src/__tests__/schema-rules.ts`, which see more than a practice can.
 2. **It takes reading what is around the line.** Write a question.
 3. **Neither.** Write in `held.json` why not.
 

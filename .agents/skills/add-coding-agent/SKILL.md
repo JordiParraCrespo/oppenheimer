@@ -85,7 +85,7 @@ into `CODING_AGENTS`. The doc comments on `CodingAgentDefinition` and
   for an updater seen working on that install. A failed install
   removes what it put on `PATH`. No terminal release: no `install`, and the
   catalog spec's install test names the agent and why.
-- A field the catalog lacks is three edits: `catalog.ts`, its line in
+- A field the catalog lacks is three edits: `definition.ts`, its line in
   `scripts/emit-agent-catalog.cjs` (emitted only for agents that set it), and
   the Go that reads it (`internal/sessions/domain/input.go` or `launch_args.go`),
   with a runner test.
@@ -195,7 +195,8 @@ implements the interfaces of `transcript/chat` the agent supports.
   `chattest.Saved`, rewritten with `go test <package> -update`).
   Take tokens and personal paths out before saving. Say in the
   reader when the store's shape is undocumented.
-- The guide's Sessions page and the runner README name the agents with a chat.
+- The guide's Sessions page names the agents with a chat, and the runner README
+  those of them that `transcript.read` refuses (`SESS_018`).
 
 ## 6. The console and the docs
 
