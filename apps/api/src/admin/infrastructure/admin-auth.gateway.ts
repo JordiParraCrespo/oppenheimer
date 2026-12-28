@@ -1,6 +1,12 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Inject, Injectable } from '@nestjs/common';
-import type { AdminCreateUserDto, AdminUpdateUserDto, ListUsersQuery } from '@oppenheimer/shared';
+import { ConfigService } from '@nestjs/config';
+import type {
+  AdminCreateUserDto,
+  AdminUpdateUserDto,
+  ListUsersQuery,
+  PlatformRole,
+} from '@oppenheimer/shared';
 import { DELEGATED_SESSION } from '../../auth/auth.di-tokens';
 import { auth } from '../../auth/infrastructure/better-auth.config';
 import { asRecord, betterAuthHeaders } from '../../auth/infrastructure/better-auth.util';
@@ -19,18 +25,6 @@ import {
   invokeAdminApi,
 } from './admin-error.util';
 
-/**
- * Better Auth infers the admin `role` type from the configured `adminRoles`.
- * The REST layer accepts free-form role strings, so we cast at the boundary.
- */
-type AdminRole = 'user' | 'admin' | 'superadmin';
-function asAdminRole(role: string | string[]): AdminRole | AdminRole[] {
-  return role as AdminRole | AdminRole[];
-}
-
-/** How many session rows are read at a time; the list reads every page. */
-const SESSION_PAGE = 500;
-
 type SessionAction = 'list' | 'revoke';
 
 /**
@@ -42,6 +36,7 @@ export class AdminAuthGateway implements AdminAuthPort {
   constructor(
     @Inject(DELEGATED_SESSION)
     private readonly delegatedSessions: DelegatedSessionPort,
+    private readonly configService: ConfigService,
   ) {}
 
   async listUsers(
@@ -78,7 +73,7 @@ export class AdminAuthGateway implements AdminAuthPort {
           email: input.email,
           name: input.name,
           password: input.password,
-          role: input.role ? asAdminRole(input.role) : undefined,
+          role: input.role,
         },
         headers: betterAuthHeaders(headers),
       }),
@@ -102,11 +97,11 @@ export class AdminAuthGateway implements AdminAuthPort {
   async setRole(
     headers: IncomingHttpHeaders,
     userId: string,
-    role: string | string[],
+    role: PlatformRole | PlatformRole[],
   ): Promise<void> {
     await invokeAdminApi(() =>
       auth.api.setRole({
-        body: { userId, role: asAdminRole(role) },
+        body: { userId, role },
         headers: betterAuthHeaders(headers),
       }),
     );
@@ -169,7 +164,8 @@ export class AdminAuthGateway implements AdminAuthPort {
     await this.assertMay(headers, 'list');
     const context = await auth.$context;
     const rows: Record<string, unknown>[] = [];
-    for (let offset = 0; ; offset += SESSION_PAGE) {
+    const pageSize = this.sessionPageSize;
+    for (let offset = 0; ; offset += pageSize) {
       const page = await context.adapter.findMany<Record<string, unknown>>({
         model: 'session',
         where: [
@@ -178,11 +174,11 @@ export class AdminAuthGateway implements AdminAuthPort {
         ],
         sortBy: { field: 'createdAt', direction: 'desc' },
         // Better Auth caps `findMany` at 100 unless told otherwise.
-        limit: SESSION_PAGE,
+        limit: pageSize,
         offset,
       });
       rows.push(...page);
-      if (page.length < SESSION_PAGE) break;
+      if (page.length < pageSize) break;
     }
     return AdminUserMapper.toSessionsResponse(rows);
   }
@@ -261,6 +257,10 @@ export class AdminAuthGateway implements AdminAuthPort {
       auth.api.stopImpersonating({ headers: betterAuthHeaders(headers), returnHeaders: true }),
     );
     return { user: AdminUserMapper.fromEnvelope(response), cookies: outHeaders.getSetCookie() };
+  }
+
+  private get sessionPageSize(): number {
+    return this.configService.getOrThrow<number>('admin.sessionPageSize');
   }
 
   /**

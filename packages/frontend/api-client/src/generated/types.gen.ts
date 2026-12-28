@@ -1309,7 +1309,7 @@ export type AdminCreateUserRequest = {
     email: string;
     name: string;
     password?: string;
-    role?: string | Array<string>;
+    role?: 'superadmin' | 'admin' | 'user' | Array<'superadmin' | 'admin' | 'user'>;
 };
 
 export type RevokeSessionRequest = {
@@ -1328,7 +1328,7 @@ export type AdminUpdateUserRequest = {
 };
 
 export type SetUserRoleRequest = {
-    role: string | Array<string>;
+    role: 'superadmin' | 'admin' | 'user' | Array<'superadmin' | 'admin' | 'user'>;
 };
 
 export type BanUserRequest = {

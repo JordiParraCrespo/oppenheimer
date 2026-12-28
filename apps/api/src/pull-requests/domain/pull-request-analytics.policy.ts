@@ -4,11 +4,11 @@ import {
   type CiFindingRelation,
   type PullRequestAnalyticsRange,
 } from '@oppenheimer/shared';
-import { Duration, Time } from '@oppenheimer/shared/time';
+import { addCalendarDays, Duration, mondayOf, Time } from '@oppenheimer/shared/time';
 import { isSessionBranch } from './pull-request-merge.policy';
 
 /** A UTC calendar day, for stepping dates and labels; an elapsed span is a `Duration`. */
-const DAY_MS = 86_400_000;
+const DAY_MS = Duration.days(1).toMilliseconds();
 
 /**
  * The most closed pull requests one Analytics read takes in full, newest
@@ -56,7 +56,7 @@ export function analyticsWindow(
       days,
       from: startOfLocalDay(localDay, timeZone),
       to,
-      previousFrom: startOfLocalDay(addDays(localDay, -1), timeZone),
+      previousFrom: startOfLocalDay(addCalendarDays(localDay, -1), timeZone),
       localDay,
     };
   }
@@ -118,10 +118,6 @@ function zonedParts(at: Date, timeZone: string) {
     minute: read('minute'),
     second: read('second'),
   };
-}
-
-function addDays(day: string, count: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);
 }
 
 function pad(value: number): string {
@@ -269,13 +265,6 @@ export function barsOf(window: AnalyticsWindow, bucket: AnalyticsBucket): string
 export function barOf(at: string, window: AnalyticsWindow, bucket: AnalyticsBucket): string {
   if (window.localDay) return window.localDay;
   return bucket === 'week' ? mondayOf(at.slice(0, 10)) : at.slice(0, 10);
-}
-
-/** The Monday of a day's week, as `YYYY-MM-DD`. Weeks start on Monday, as the artboard labels them. */
-export function mondayOf(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  const weekday = (date.getUTCDay() + 6) % 7;
-  return new Date(date.getTime() - weekday * DAY_MS).toISOString().slice(0, 10);
 }
 
 /**

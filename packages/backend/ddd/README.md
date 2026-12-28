@@ -38,6 +38,7 @@ rules.
 - **Exceptions**: `ExceptionBase`, `NotFoundException`,
   `ConflictException`, `VersionConflictException`, `ArgumentInvalidException`, `ArgumentNotProvidedException`,
   `ArgumentOutOfRangeException`.
+- **Share addresses**: `generateShareSlug()`, the unguessable part of a public link.
 - **Transactional outbox**: `OutboxService` (`transaction(fn)` runs a
   multi-statement write and wakes the relay after commit when it staged
   anything; stage domain events / BullMQ jobs in the same transaction as the

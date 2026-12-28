@@ -38074,12 +38074,23 @@
           "role": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "superadmin",
+                  "admin",
+                  "user"
+                ]
               },
               {
+                "minItems": 1,
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "superadmin",
+                    "admin",
+                    "user"
+                  ]
                 }
               }
             ]
@@ -38140,12 +38151,23 @@
           "role": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "superadmin",
+                  "admin",
+                  "user"
+                ]
               },
               {
+                "minItems": 1,
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "superadmin",
+                    "admin",
+                    "user"
+                  ]
                 }
               }
             ]

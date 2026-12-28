@@ -7,6 +7,8 @@ import {
   DEFAULT_OAUTH_SCOPES,
   DEVICE_ACCOUNTS_MAX,
   PASSWORD_MIN_LENGTH,
+  PLATFORM_ADMIN_ROLES,
+  PLATFORM_ROLES,
   SCOPES,
 } from '@oppenheimer/shared';
 import { betterAuth } from 'better-auth';
@@ -495,9 +497,13 @@ export const auth = betterAuth({
       // (list/ban/impersonate/...; set-role is a superadmin's alone). CASL
       // still governs the app's own REST routes; this only gates
       // `/api/auth/admin/*`.
-      roles: { superadmin: superadminAc, admin: adminRoleAc, user: userAc },
-      adminRoles: ['superadmin', 'admin'],
-      defaultRole: 'user',
+      roles: {
+        [PLATFORM_ROLES.SUPERADMIN]: superadminAc,
+        [PLATFORM_ROLES.ADMIN]: adminRoleAc,
+        [PLATFORM_ROLES.USER]: userAc,
+      },
+      adminRoles: [...PLATFORM_ADMIN_ROLES],
+      defaultRole: PLATFORM_ROLES.USER,
       adminUserIds,
       // Impersonation sessions last 1 hour by default; make it explicit.
       impersonationSessionDuration: Duration.hours(1).toSeconds(),

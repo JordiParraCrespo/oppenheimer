@@ -1,9 +1,10 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   AggregateRoot,
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
+  generateShareSlug,
 } from '@oppenheimer/backend-ddd/domain';
 import {
   ARTIFACT_CONTENT_MAX,
@@ -30,9 +31,6 @@ export interface ArtifactProps {
    */
   shareApprovalIds: string[];
 }
-
-/** 16 random bytes: a 22-character address nobody can guess, as a shared session's. */
-const SHARE_SLUG_BYTES = 16;
 
 /** An artifact as the list shows it: everything but its content, and how long that is. */
 export interface ArtifactSummary {
@@ -138,7 +136,7 @@ export class ArtifactEntity extends AggregateRoot<ArtifactProps> {
    */
   share(approvalId: string | null = null, now: Date = new Date()): string {
     if (this.props.shareSlug !== null) return this.props.shareSlug;
-    const slug = randomBytes(SHARE_SLUG_BYTES).toString('base64url');
+    const slug = generateShareSlug();
     this.props.shareSlug = slug;
     this.props.sharedAt = now;
     if (approvalId !== null && !this.props.shareApprovalIds.includes(approvalId)) {

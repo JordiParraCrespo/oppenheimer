@@ -1,3 +1,5 @@
+import { calendarDaysBetween } from '@oppenheimer/shared/time';
+
 /**
  * A place's opening hours as Google Places (New) describes them, and which
  * hours hold on one local date. Google gives two schedules: the regular week
@@ -189,8 +191,7 @@ const WEEK_MINUTES = 7 * DAY_MINUTES;
 
 /** Days since 1970-01-01 of a `YYYY-MM-DD`. */
 function dayNumberOf(date: string): number {
-  const [year, month, day] = date.split('-').map(Number);
-  return Math.round(Date.UTC(year, month - 1, day) / 86_400_000);
+  return calendarDaysBetween('1970-01-01', date);
 }
 
 /**
