@@ -169,6 +169,7 @@ export function botTurnRepositoryFake(
       answers.findQueuedBySourcePrefix ?? fake.unexpected('findQueuedBySourcePrefix'),
     ),
     findLastContext: vi.fn(answers.findLastContext ?? fake.unexpected('findLastContext')),
+    findLastTimeZone: vi.fn(answers.findLastTimeZone ?? fake.unexpected('findLastTimeZone')),
     findHeartbeatView: vi.fn(answers.findHeartbeatView ?? fake.unexpected('findHeartbeatView')),
     findLastOnProvider: vi.fn(answers.findLastOnProvider ?? fake.unexpected('findLastOnProvider')),
     findForConversation: vi.fn(

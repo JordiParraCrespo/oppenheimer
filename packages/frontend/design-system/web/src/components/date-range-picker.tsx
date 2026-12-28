@@ -189,7 +189,7 @@ function DateRangePicker({
         data-dirty={size === 'sm' && dirty ? '' : undefined}
         className={cn(
           size === 'sm'
-            ? 'inline-flex h-(--control-h-sm) shrink-0 items-center gap-1.5 rounded-pill bg-hover-surface px-2.5 text-[13px] whitespace-nowrap text-fg outline-none transition-[background-color,box-shadow] duration-fast ease-standard hover:bg-control-hover focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 data-popup-open:bg-selected-surface data-popup-open:ring-3 data-popup-open:ring-ring data-dirty:bg-selected-surface data-dirty:text-link'
+            ? 'inline-flex h-(--control-h-sm) shrink-0 items-center gap-1.5 rounded-pill bg-hover-surface px-2.5 text-[13px] whitespace-nowrap text-fg transition-[background-color,box-shadow] duration-fast ease-standard hover:bg-control-hover focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 data-popup-open:bg-selected-surface data-popup-open:ring-3 data-popup-open:ring-ring data-dirty:bg-selected-surface data-dirty:text-link'
             : 'inline-flex h-(--control-h-md) shrink-0 items-center gap-2 rounded-pill border border-border-subtle pr-3 pl-3.5 text-[13.5px] whitespace-nowrap text-fg outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:ring-3 focus-visible:ring-ring data-popup-open:bg-hover-surface',
           className,
         )}

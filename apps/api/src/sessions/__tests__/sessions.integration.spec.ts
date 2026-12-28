@@ -457,6 +457,79 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(refused.closeRefusalDetail).toBe('rejected');
     });
 
+    /**
+     * What a heartbeat reads to send a stop again. Regression: a stop that missed
+     * its host was kept nowhere, and the agent worked on under "Stopped".
+     */
+    it('persists a stop owed to the host, and reads it back until it is confirmed', async () => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const entry = (kind: string, payload = {}) => ({
+        idempotencyKey: `${kind}:${randomUUID()}`,
+        source: 'api' as const,
+        kind,
+        payload,
+      });
+      const owedOnHost = async (held: string[] = []) =>
+        (await repository.findStoppedToSettleForMachine(hostId, held)).filter(
+          (row) => row.id === work.id,
+        );
+
+      expect(await owedOnHost()).toEqual([]);
+      await repository.appendEvents(work, [
+        entry(SESSION_EVENT_KINDS.STARTED),
+        entry(SESSION_EVENT_KINDS.STOPPED, { owed: true }),
+      ]);
+      const [owed] = await owedOnHost();
+      expect(owed?.stopOwedSince).toBeInstanceOf(Date);
+      expect(owed?.stopOwedSince).toEqual(owed?.stoppedAt);
+
+      // The time read back is the one the lock's read compares, to the millisecond.
+      const since = owed?.stopOwedSince?.getTime();
+      await repository.appendEventsIf(
+        work,
+        [entry(SESSION_EVENT_KINDS.STOP_CONFIRMED)],
+        (fold) => fold.stopOwedSince?.getTime() === since,
+      );
+      expect(await owedOnHost()).toEqual([]);
+      // Stopped with none owed, it is still read when its host says it runs it.
+      expect(await owedOnHost([work.id])).toHaveLength(1);
+    });
+
+    it('sends an owed stop only until a restart takes its place, which waits for it', async () => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const entry = (kind: string, payload = {}) => ({
+        idempotencyKey: `${kind}:${randomUUID()}`,
+        source: 'api' as const,
+        kind,
+        payload,
+      });
+      await repository.appendEvents(work, [
+        entry(SESSION_EVENT_KINDS.STARTED),
+        entry(SESSION_EVENT_KINDS.STOPPED, { owed: true }),
+      ]);
+      const since = work.stopOwedSince;
+      if (!since) throw new Error('no stop is owed');
+
+      const order: string[] = [];
+      let restart: Promise<unknown> = Promise.resolve();
+      await repository.whileStopOwed(work, since, async () => {
+        restart = repository
+          .appendEvents(work, [entry(SESSION_EVENT_KINDS.RESTART_REQUESTED)])
+          .then(() => order.push('restart'));
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        order.push('stop');
+        return true;
+      });
+      await restart;
+      expect(order).toEqual(['stop', 'restart']);
+
+      const late = vi.fn(async () => true);
+      expect(await repository.whileStopOwed(work, since, late)).toBe(false);
+      expect(late).not.toHaveBeenCalled();
+    });
+
     it('lets two sessions with no idempotency key both land', async () => {
       // The partial unique is `WHERE "idempotencyKey" IS NOT NULL`: absent header,
       // absent protection — not a constraint several nulls collide on.

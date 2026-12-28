@@ -108,7 +108,11 @@ export class UserEntity extends AggregateRoot<UserProps> {
   }
 
   updateProfile(props: UpdateUserProps): void {
-    if (props.firstName !== undefined) this.props.firstName = props.firstName;
+    if (props.firstName !== undefined) {
+      if (!props.firstName)
+        throw new ArgumentNotProvidedException('User firstName cannot be empty');
+      this.props.firstName = props.firstName;
+    }
     if (props.lastName !== undefined) this.props.lastName = props.lastName;
     if (props.phone !== undefined) this.props.phone = props.phone;
     if (props.jobTitle !== undefined) this.props.jobTitle = props.jobTitle;
@@ -142,12 +146,11 @@ export class UserEntity extends AggregateRoot<UserProps> {
     );
   }
 
-  public validate(): void {
-    if (!this.props.firstName) {
-      throw new ArgumentNotProvidedException('User firstName cannot be empty');
-    }
-    if (!this.props.lastName) {
-      throw new ArgumentNotProvidedException('User lastName cannot be empty');
-    }
-  }
+  /**
+   * Nothing to refuse on a read. Better Auth writes these rows too, and GitHub
+   * and Google give people of one name (or none) an empty last name: an
+   * account that signed up is one this module can read. What a change may
+   * write is `updateProfile`'s to check.
+   */
+  public validate(): void {}
 }

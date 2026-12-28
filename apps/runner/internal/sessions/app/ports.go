@@ -371,6 +371,10 @@ type Transcripts interface {
 	// in the transcript yet, as the decision it asks; false when there is none,
 	// or no transcript to read.
 	OpenQuestion(agent domain.Agent, conversation string) (domain.Decision, bool)
+	// OpenCommands is the shell commands the agent asked to run that have no
+	// result in the transcript yet, as it wrote them: what a permission dialog
+	// on its screen may be asking about.
+	OpenCommands(agent domain.Agent, conversation string) []string
 	// Teleported is the conversation an agent opened in dir on or after
 	// since, by the name its CLI gave it: what a session that continues a
 	// cloud one reads its transcript by, since the CLI names a teleported
