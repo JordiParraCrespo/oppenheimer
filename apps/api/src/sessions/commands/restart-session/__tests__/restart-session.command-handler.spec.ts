@@ -114,15 +114,29 @@ describe('RestartSessionCommandHandler', () => {
     expect(dispatch.restart).toHaveBeenCalledOnce();
   });
 
-  it('launches a session its host never started, with its first task', async () => {
-    // Stopped while the host was away: the host answers a restart of an id it
-    // does not know with a refusal, so the session could never be brought back.
+  it('launches a session its host has not said it started, then restarts it', async () => {
+    // A host that never had it refuses a restart alone; one stopped before its
+    // word got here takes a launch alone as sent before the stop. Either way
+    // the session could never be brought back.
     work = session();
 
     await expect(handler.execute(command())).resolves.toEqual({ sessionId: work.id, hints: [] });
 
     expect(launches.build).toHaveBeenCalledWith(work, { prompt: 'delete the old branches' });
     expect(dispatch.create).toHaveBeenCalledOnce();
+    expect(dispatch.restart).toHaveBeenCalledOnce();
+    expect(dispatch.create.mock.invocationCallOrder[0]).toBeLessThan(
+      dispatch.restart.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('sends no restart after a launch that found the host away', async () => {
+    work = session();
+    dispatch.create.mockResolvedValue({ delivered: false, hints: ['host_offline'] });
+
+    const { hints } = await handler.execute(command());
+
+    expect(hints).toEqual(['host_offline']);
     expect(dispatch.restart).not.toHaveBeenCalled();
   });
 

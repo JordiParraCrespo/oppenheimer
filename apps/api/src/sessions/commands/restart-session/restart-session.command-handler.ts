@@ -72,12 +72,17 @@ export class RestartSessionCommandHandler
   }
 
   /**
-   * A session its host never started has nothing to restart: it is sent the
-   * launch, with its first task, which the runner answers with the session it
-   * already has when it made one after all.
+   * A session its host has not said it started is sent the launch, with its first task,
+   * and then the restart, which the host takes in that order. If it never had the session,
+   * the launch makes it and the restart finds it running. If it had it and was stopped
+   * before its word got here, it answers the launch as one sent before that stop, and only
+   * the restart starts it. A cloud session has nothing on the host to restart.
    */
   private async launch(session: HostSession): Promise<SessionDispatchOutcome> {
     const first = await this.sessions.findFirstPrompt(session);
-    return this.dispatch.create(session, await this.launches.build(session, first));
+    const spec = await this.launches.build(session, first);
+    const launched = await this.dispatch.create(session, spec);
+    if (!launched.delivered || session.place === 'cloud') return launched;
+    return this.dispatch.restart(session, spec);
   }
 }
