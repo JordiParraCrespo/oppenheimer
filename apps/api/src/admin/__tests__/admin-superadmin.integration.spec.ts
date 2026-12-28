@@ -38,6 +38,7 @@ describe('A superadmin’s account (integration)', () => {
   };
 
   const stateOf = async (id: string) => ({
+    roles: await api.dataSource.query(`SELECT "roleId" FROM "user_role" WHERE "userId" = $1`, [id]),
     user: await api.dataSource.query(
       `SELECT "name", "email", "role", "banned" FROM "user" WHERE "id" = $1`,
       [id],
@@ -81,8 +82,13 @@ describe('A superadmin’s account (integration)', () => {
       });
     }
     const own = `/api/v1/users/${superadmin.id}`;
-    for (const [method, body] of [['DELETE'], ['PATCH', { firstName: 'Renamed' }]] as const) {
-      expect(await call(own, { method, token: admin.sessionToken, body })).toMatchObject({
+    const ofUsers: [string, string, object?][] = [
+      ['DELETE', own],
+      ['PATCH', own, { firstName: 'Renamed' }],
+      ['PUT', `${own}/roles`, { roleIds: [] }],
+    ];
+    for (const [method, path, body] of ofUsers) {
+      expect(await call(path, { method, token: admin.sessionToken, body })).toMatchObject({
         status: 403,
         body: { code: 'USER_005' },
       });

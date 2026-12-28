@@ -9594,7 +9594,7 @@ export type AssignUserRolesErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ROLE_005 — Assigning a role that grants more than the caller holds
+     * ROLE_005 / USER_005 — Assigning a role that grants more than the caller holds, or changing the roles of a superadmin without being one
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */

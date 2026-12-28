@@ -93,9 +93,13 @@ import { UserErrors } from '../../domain/user.errors';`,
 edit(
   'P2',
   api('users/commands/delete-user/delete-user.http.controller.ts'),
-  `  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  `  async remove(
+    @CurrentUser('id') actorId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
     await this.commandBus.execute`,
   `  async remove(
+    @CurrentUser('id') actorId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Query('confirm') confirm?: string,
   ): Promise<void> {

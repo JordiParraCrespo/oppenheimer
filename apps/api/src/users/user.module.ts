@@ -82,7 +82,14 @@ const ports: Provider[] = [
     AccountErasureRegistry,
     AccountChangePolicy,
   ],
-  exports: [USER_REPOSITORY, USER_LOOKUP, CREDENTIAL_OWNER, TypeOrmModule, AccountErasureRegistry],
+  exports: [
+    USER_REPOSITORY,
+    USER_LOOKUP,
+    CREDENTIAL_OWNER,
+    TypeOrmModule,
+    AccountErasureRegistry,
+    AccountChangePolicy,
+  ],
 })
 export class UsersModule {
   /**
