@@ -23386,7 +23386,7 @@ export type FindInboxMarksErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -23425,7 +23425,7 @@ export type FindInboxMarksPageErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -23455,7 +23455,7 @@ export type LookupInboxMarksErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -23492,7 +23492,7 @@ export type DeleteInboxMarkErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -23532,7 +23532,7 @@ export type PutInboxMarkErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23568,7 +23568,7 @@ export type PutInboxMarksErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23606,7 +23606,7 @@ export type FindInboxReportsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -23648,7 +23648,7 @@ export type PostInboxReportErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23696,7 +23696,7 @@ export type FindInboxReportErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23733,7 +23733,7 @@ export type ReadInboxReportImageErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23770,7 +23770,7 @@ export type AnswerInboxReportErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
