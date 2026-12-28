@@ -70,7 +70,7 @@ export function SessionShareButton({
       type="button"
       title={t('sessions.share.statusTitle')}
       onClick={() => dialogs.open({ kind: 'share-session', sessionId })}
-      className="ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-fg outline-none hover:text-link focus-visible:text-link"
+      className="ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-fg hover:text-link focus-visible:text-link rounded-xs"
     >
       <Icon className="size-3" />
       {label}

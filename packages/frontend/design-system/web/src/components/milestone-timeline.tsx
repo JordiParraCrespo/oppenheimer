@@ -241,7 +241,7 @@ function MilestoneMarker({
       <button
         type="button"
         aria-label={m.name}
-        className="absolute top-13.25 flex size-5 -translate-x-1/2 items-center justify-center outline-none"
+        className="absolute top-13.25 flex size-5 -translate-x-1/2 items-center justify-center rounded-xs"
         style={{ left: x }}
         {...handlers}
       >
@@ -423,7 +423,7 @@ function MilestoneTimeline({
                 <button
                   type="button"
                   onClick={() => onOpenRow?.(row.id)}
-                  className="sticky left-4 flex w-max items-center gap-2 text-[15px] font-medium tracking-[-0.011em] whitespace-nowrap text-fg outline-none hover:text-link focus-visible:text-link"
+                  className="sticky left-4 flex w-max items-center gap-2 text-[15px] font-medium tracking-[-0.011em] whitespace-nowrap text-fg hover:text-link focus-visible:text-link rounded-xs"
                 >
                   <FolderIcon className="size-3.75 text-fg-muted" />
                   {row.name}

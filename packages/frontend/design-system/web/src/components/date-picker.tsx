@@ -128,7 +128,7 @@ function DatePicker({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => pick(day.iso)}
-                className="group/day mx-auto rounded-pill outline-none focus-visible:outline-2 focus-visible:outline-ring"
+                className="group/day mx-auto rounded-pill focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <DayNumber
                   day={day}
@@ -172,7 +172,7 @@ function MonthStep({ label, onClick, children }: { label: string; onClick: () =>
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="flex size-(--control-h-sm) items-center justify-center rounded-pill text-fg-muted outline-none transition-colors duration-instant ease-standard hover:bg-hover-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex size-(--control-h-sm) items-center justify-center rounded-pill text-fg-muted transition-colors duration-instant ease-standard hover:bg-hover-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
     >
       {children}
     </button>

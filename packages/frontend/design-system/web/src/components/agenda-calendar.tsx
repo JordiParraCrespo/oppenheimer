@@ -218,7 +218,7 @@ function AgendaBlock({
       title={entry.tip ?? entry.title}
       style={look.box}
       className={cn(
-        'absolute flex touch-none overflow-hidden rounded-xs border text-left outline-none transition-[background-color] duration-instant ease-standard focus-visible:outline-2 focus-visible:outline-ring data-dragging:opacity-40',
+        'absolute flex touch-none overflow-hidden rounded-xs border text-left transition-[background-color] duration-instant ease-standard focus-visible:outline-2 focus-visible:outline-ring data-dragging:opacity-40',
         look.className,
       )}
     >
@@ -371,7 +371,7 @@ function AgendaCalendar({
               aria-current={isToday ? 'date' : undefined}
               onClick={() => onOpenDay?.(date)}
               className={cn(
-                'flex min-w-0 items-center justify-center gap-2 border-l border-border-subtle px-2.5 py-2.5 outline-none transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                'flex min-w-0 items-center justify-center gap-2 border-l border-border-subtle px-2.5 py-2.5 transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                 isWeekend(date) && WEEKEND_GROUND,
               )}
             >

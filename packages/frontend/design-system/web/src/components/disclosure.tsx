@@ -52,7 +52,7 @@ function DisclosureTrigger({
       data-slot="disclosure-trigger"
       data-tone={tone}
       className={cn(
-        'group/disclosure flex w-full items-center gap-2 rounded-xs text-left outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
+        'group/disclosure flex w-full items-center gap-2 rounded-xs text-left focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
         className,
       )}
       {...props}

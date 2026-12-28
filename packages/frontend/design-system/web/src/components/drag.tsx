@@ -574,7 +574,7 @@ function SortableItem({
       data-dragging={isDragging || undefined}
       style={{ ...style, ...slide }}
       className={cn(
-        'relative outline-none select-none focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-ring data-dragging:rounded-md',
+        'relative select-none focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-ring data-dragging:rounded-md',
         SORTABLE_SLOT,
         className,
       )}

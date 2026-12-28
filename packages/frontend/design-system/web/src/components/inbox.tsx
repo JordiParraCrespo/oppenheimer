@@ -174,7 +174,7 @@ function InboxItem({
       nativeButton={nativeButton ?? render === undefined}
       className={cn(
         ITEM_FRAME,
-        'group/inbox items-baseline text-left text-fg outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-active:bg-selected-surface data-selected:bg-selected-surface data-done:opacity-50',
+        'group/inbox items-baseline text-left text-fg transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-active:bg-selected-surface data-selected:bg-selected-surface data-done:opacity-50',
         withAction && ROW_BUTTON_WITH_ACTION,
         className,
       )}
@@ -736,7 +736,7 @@ function InboxAnswerSummary({
           key={index}
           aria-label={row.editLabel}
           onClick={row.onEdit}
-          className="flex items-baseline gap-3 border-t border-border-subtle px-4 py-2.5 text-left text-[13.5px] outline-none first:border-t-0 hover:bg-hover-surface focus-visible:bg-hover-surface"
+          className="flex items-baseline gap-3 border-t border-border-subtle px-4 py-2.5 text-left text-[13.5px] first:border-t-0 hover:bg-hover-surface focus-visible:bg-hover-surface focus-visible:-outline-offset-2"
         >
           <span className="w-24 shrink-0 truncate text-fg-subtle">{row.label}</span>
           <span className="min-w-0 flex-1 text-fg">{row.answer}</span>

@@ -158,7 +158,7 @@ const TRIGGER_CLASSES =
  * on the grey band, which is why none of them is drawn as a control.
  */
 const TAB_TRIGGER_CLASSES =
-  'group/chip-select inline-flex h-(--control-h-sm) shrink-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] whitespace-nowrap text-fg-muted outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface hover:text-fg data-popup-open:bg-hover-surface data-popup-open:text-fg focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0';
+  'group/chip-select inline-flex h-(--control-h-sm) shrink-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] whitespace-nowrap text-fg-muted transition-colors duration-fast ease-standard hover:bg-hover-surface hover:text-fg data-popup-open:bg-hover-surface data-popup-open:text-fg focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0';
 
 /** `chip` on its own; `tab` is the borderless form inside the composer's scope band. */
 type ChipSelectTriggerVariant = 'chip' | 'tab';
@@ -368,7 +368,7 @@ function ChipSelectBack({
       type="button"
       data-slot="chip-select-back"
       className={cn(
-        'flex w-full items-center bg-popover text-left text-fg outline-none focus-visible:bg-hover-surface',
+        'flex w-full items-center bg-popover text-left text-fg focus-visible:bg-hover-surface focus-visible:-outline-offset-2',
         BACK_CLASSES[density],
         className,
       )}
@@ -428,7 +428,7 @@ function ChipSelectTab({
       aria-selected={selected}
       data-slot="chip-select-tab"
       className={cn(
-        'relative flex h-9 items-center gap-1.5 text-[13px] text-fg-muted outline-none transition-colors duration-fast hover:text-fg focus-visible:text-fg aria-selected:text-fg',
+        'relative flex h-9 items-center gap-1.5 text-[13px] text-fg-muted transition-colors duration-fast hover:text-fg focus-visible:text-fg aria-selected:text-fg focus-visible:-outline-offset-2',
         className,
       )}
       {...props}

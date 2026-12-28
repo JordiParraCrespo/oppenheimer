@@ -22,10 +22,7 @@ const NewBotButton = lazy(() =>
 export function ConsoleBrand({ list }: { list: ConsoleList }) {
   return (
     <>
-      <Link
-        to="/"
-        className="rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-primary"
-      >
+      <Link to="/" className="rounded-sm focus-visible:outline-2 focus-visible:outline-primary">
         <Wordmark size={18} />
       </Link>
       {list === 'bots' ? (

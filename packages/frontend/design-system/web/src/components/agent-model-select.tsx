@@ -218,7 +218,7 @@ function AgentModelStar({
       title={label}
       onClick={onToggle}
       className={cn(
-        'flex shrink-0 rounded-pill p-1.25 outline-none transition-colors duration-fast hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring',
+        'flex shrink-0 rounded-pill p-1.25 transition-colors duration-fast hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring',
         starred ? 'text-warning' : 'text-fg-subtle',
       )}
     >
@@ -362,7 +362,7 @@ function AgentModelMore({
                 role="menuitemradio"
                 aria-checked={on}
                 onClick={() => onPick(row)}
-                className="flex h-(--control-h-md) items-center gap-3 rounded-sm px-2.5 text-left text-[13px] text-fg outline-none hover:bg-hover-surface focus-visible:bg-hover-surface"
+                className="flex h-(--control-h-md) items-center gap-3 rounded-sm px-2.5 text-left text-[13px] text-fg hover:bg-hover-surface focus-visible:bg-hover-surface focus-visible:-outline-offset-2"
               >
                 <span className="min-w-0 flex-1 truncate">{row.model?.label ?? row.agent.label}</span>
                 <span className="flex w-3.5 shrink-0 justify-center text-link">

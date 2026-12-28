@@ -112,7 +112,7 @@ export function DeviceFrame({
               trail.current = null;
             }}
             onKeyDown={onKeyDown}
-            className="relative min-h-0 flex-1 cursor-pointer touch-none select-none overflow-hidden rounded-[48px] bg-device-bezel outline-none focus-visible:outline-2 focus-visible:outline-primary"
+            className="relative min-h-0 flex-1 cursor-pointer touch-none select-none overflow-hidden rounded-[48px] bg-device-bezel focus-visible:outline-2 focus-visible:outline-primary"
           >
             <img
               src={frameUrl}
