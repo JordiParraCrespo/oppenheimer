@@ -283,15 +283,15 @@ export interface WorkSessionRepositoryPort {
 
   /**
    * Runs `send` under the session's lock, only while the stop owed since `since`
-   * still is; null when it is not. A restart takes the owed stop's place under the
+   * still is, and says whether it was sent. A restart takes the owed stop's place under the
    * same lock before it is sent to the host, so the stop it replaced never follows it
    * there. `send` queues on the host's link and must not touch the session's row.
    */
-  whileStopOwed<T>(
+  whileStopOwed(
     session: WorkSessionEntity,
     since: Date,
-    send: () => Promise<T>,
-  ): Promise<T | null>;
+    send: () => Promise<boolean>,
+  ): Promise<boolean>;
 
   /**
    * Records a title from the conversation, only while, under the session's

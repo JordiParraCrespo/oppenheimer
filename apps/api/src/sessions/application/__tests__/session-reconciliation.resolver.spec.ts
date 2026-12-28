@@ -96,7 +96,7 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
     appendEventsIf: async (row, _events, holds) =>
       holds(row.fold, null) ? { accepted: ['k'], rejected: [], appended: [] } : null,
     whileStopOwed: async (row, since, send) =>
-      row.stopOwedSince?.getTime() === since.getTime() ? send() : null,
+      row.stopOwedSince?.getTime() === since.getTime() ? send() : false,
   });
   const dispatch = sessionDispatchFake({
     create: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
@@ -381,7 +381,7 @@ describe('a stop still owed to its host', () => {
   it('is not sent once a restart took its place', async () => {
     const restarted = stopping('open', 60_000);
     const h = harness([{ session: restarted }]);
-    h.sessions.whileStopOwed.mockResolvedValue(null);
+    h.sessions.whileStopOwed.mockResolvedValue(false);
 
     const outcome = await h.resolver.reconcile(HOST, 'run-1', EPOCH, [restarted.id]);
     await h.resolver.settleStops(HOST, [restarted.id]);

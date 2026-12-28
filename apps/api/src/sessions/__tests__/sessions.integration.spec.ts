@@ -520,12 +520,13 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
           .then(() => order.push('restart'));
         await new Promise((resolve) => setTimeout(resolve, 200));
         order.push('stop');
+        return true;
       });
       await restart;
       expect(order).toEqual(['stop', 'restart']);
 
-      const late = vi.fn(async () => 'sent');
-      expect(await repository.whileStopOwed(work, since, late)).toBeNull();
+      const late = vi.fn(async () => true);
+      expect(await repository.whileStopOwed(work, since, late)).toBe(false);
       expect(late).not.toHaveBeenCalled();
     });
 

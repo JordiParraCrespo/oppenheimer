@@ -157,11 +157,12 @@ export class SessionReconciliationResolver implements SessionReconciliationPort 
    * Sent only while that same stop is owed: the rows were read before the ones ahead of
    * it were dispatched, and a restart asked for since must not be followed by the stop.
    */
-  private async stopAgain(session: WorkSessionEntity, since: Date): Promise<boolean> {
-    const sent = await this.sessions.whileStopOwed(session, since, () =>
-      this.dispatch.stop(session),
+  private stopAgain(session: WorkSessionEntity, since: Date): Promise<boolean> {
+    return this.sessions.whileStopOwed(
+      session,
+      since,
+      async () => (await this.dispatch.stop(session)).delivered,
     );
-    return sent?.delivered ?? false;
   }
 
   /** Written only while the session reads stopped by that same stop, and nobody is deleting it. */
