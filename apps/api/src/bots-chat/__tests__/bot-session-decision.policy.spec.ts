@@ -152,8 +152,12 @@ describe('isDestructiveDecision', () => {
     'git rm --cached notes.txt',
     'curl -s https://example.com/a.json -o a.json && cat a.json',
     'pnpm test | tee bash.log',
+    'git commit -m "fix the checkout page flow"',
   ])('lets %s through to the bot', (command) => {
     expect(isDestructiveDecision(permission(`Bash command\n  ${command}`))).toBe(false);
+    // As Claude Code draws it, with what the command is for on the line under it.
+    const described = `Bash command\n\n${command}\nSwitch to the main branch`;
+    expect(isDestructiveDecision(permission(described))).toBe(false);
   });
 
   it('reads a command cut before its end as destructive, and a long edit as an edit', () => {

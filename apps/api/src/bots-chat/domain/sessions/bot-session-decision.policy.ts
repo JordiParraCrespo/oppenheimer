@@ -44,6 +44,8 @@ const END = String.raw`(?:\s+-)?\s*(?:$|[\n;&|)}])`;
 const FROM_STDIN = String.raw`(?:\s+-(?!m\b)\S+)*(?:${END}|\s+-\s)`;
 /** What may stand before a command and still run it: `env FOO=1`, `timeout 60`, `(`, `/usr/bin/`. */
 const WRAPPED = String.raw`[\s({!]*(?:(?:\S*/)?(?:env|exec|command|nohup|time|timeout|nice|stdbuf|xargs)\s${ARGS}?)?(?:\w+=\S*\s+)*(?:\S*/)?`;
+/** `git checkout` itself, past git's own options only, so a commit's message naming a checkout is not one. */
+const CHECKOUT = String.raw`\bgit(?:[ \t]+-[cC][ \t]+\S+|[ \t]+--?\w\S*)*[ \t]+checkout\b`;
 const DESTRUCTIVE: readonly RegExp[] = [
   new RegExp(String.raw`\brm\b${ARGS}\s(?:-[a-z]*r[a-z]*\b|--recursive\b)`, 'i'),
   /\b(?:rimraf|shred|mkfs(?:\.\w+)?|wipefs)\b/i,
@@ -74,9 +76,9 @@ const DESTRUCTIVE: readonly RegExp[] = [
   ),
   // The same with a commit before the paths, or a directory; and `-B`, which moves a branch.
   new RegExp(
-    String.raw`${GIT}checkout\b(?!${ARGS}\s(?:-b|-t|--track|--orphan)\b)${ARGS}?\s(?:[^\s;&|<>-][^\s;&|<>]*\s+[^\s;&|<>-][^\s;&|<>]*(?=[\s;&|]|$)|[^\s;&|<>-][^\s;&|<>]*/(?=[\s;&|]|$))`,
+    String.raw`${CHECKOUT}(?!${ARGS}\s(?:-b|-t|--track|--orphan)\b)${ARGS}?[ \t](?:[^\s;&|<>-][^\s;&|<>]*[ \t]+[^\s;&|<>-][^\s;&|<>]*(?=[\s;&|]|$)|[^\s;&|<>-][^\s;&|<>]*/(?=[\s;&|]|$))`,
   ),
-  new RegExp(String.raw`${GIT}checkout\b${ARGS}\s-[a-zA-Z]*B`),
+  new RegExp(String.raw`${CHECKOUT}${ARGS}\s-[a-zA-Z]*B`),
   new RegExp(String.raw`${GIT}rm\b${ARGS}\s(?:-[a-z]*f[a-z]*\b|--force\b)`, 'i'),
   new RegExp(
     String.raw`${GIT}switch\b${ARGS}\s(?:-[a-zA-Z]*[fC][a-zA-Z]*\b|--force\b|--discard-changes\b)`,
