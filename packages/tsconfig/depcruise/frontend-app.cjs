@@ -26,6 +26,7 @@ const ROUTER = ['node_modules/@tanstack/react-router/', 'node_modules/expo-route
  * @param {string} options.features the feature directory, `src/features` or `features`
  * @param {'web' | 'mobile'} options.platform which kit the app builds on
  * @param {string} [options.providers] the app's provider directory, `src/providers` by default
+ * @param {string} [options.lib] the directory of the app's own configuration, `src/lib` by default
  * @param {string[]} [options.libThatReads] files of a feature's `lib/` that `lib-stays-pure` lets be, as patterns
  */
 module.exports = function frontendApp({
@@ -34,6 +35,7 @@ module.exports = function frontendApp({
   features,
   platform,
   providers = 'src/providers',
+  lib = 'src/lib',
   libThatReads = [],
 }) {
   const other = product === 'consumer' ? 'admin' : 'consumer';
@@ -69,6 +71,14 @@ module.exports = function frontendApp({
         severity: 'error',
         from: { path: `^${features}/` },
         to: { path: [`^${routes}/`, `^${providers}/`] },
+      },
+      {
+        name: 'app-lib-below-features',
+        comment:
+          'The app’s own lib/ holds its configuration, and every feature reads it. So it imports no feature, route or provider: through it one feature would reach another. What two features need belongs in the kit.',
+        severity: 'error',
+        from: { path: `^${lib}/` },
+        to: { path: [`^${features}/`, `^${routes}/`, `^${providers}/`] },
       },
       {
         name: 'routes-compose',

@@ -104,7 +104,8 @@ shared ─► core ─► consumer ─► apps/web
   (`features-query-through-the-product`); it reads and writes through the
   product package's hooks.
 - `src/providers/` imports a feature's `dialogs/` and nothing else of a
-  feature (`providers-mount-dialogs`).
+  feature (`providers-mount-dialogs`), and the app's `lib/` imports none
+  (`app-lib-below-features`).
 - The kit is imported by its package name (`@oppenheimer/frontend-web`), never by a
   path into its `src/`.
 - The API is called through `@oppenheimer/api-client`'s root (`heyApiSdk`),

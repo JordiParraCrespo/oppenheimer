@@ -271,8 +271,8 @@ in `packages/tsconfig/depcruise/`.
 - `resolves` — every import leads to a file, so none goes by an app's alias.
 
 `frontend-app.cjs` (`apps/web`, `apps/mobile`): `no-circular`, `features-are-islands`,
-`features-below-routes`, `routes-compose`, `forms-and-components-stay-pure`,
-`lib-stays-pure`, `lib-has-no-jsx`,
+`features-below-routes`, `app-lib-below-features`, `routes-compose`,
+`forms-and-components-stay-pure`, `lib-stays-pure`, `lib-has-no-jsx`,
 `providers-mount-dialogs`, `features-query-through-the-product`,
 `one-product-per-app`, `kit-through-its-entry`. Their meanings are in
 [`apps/web/ARCHITECTURE.md`](../../apps/web/ARCHITECTURE.md), "What the checkers enforce".

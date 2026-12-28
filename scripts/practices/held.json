@@ -470,6 +470,7 @@
         "package.json#check:structure",
         "packages/tsconfig/depcruise/frontend-app.cjs#no-circular",
         "packages/tsconfig/depcruise/frontend-app.cjs#features-below-routes",
+        "packages/tsconfig/depcruise/frontend-app.cjs#app-lib-below-features",
         "packages/tsconfig/depcruise/frontend-domain.cjs#repositories-call-the-api"
       ],
       "review": [
@@ -477,7 +478,7 @@
         "each-piece-is-in-its-layer",
         "kit-piece-has-two-features"
       ],
-      "in part": "a route of the phone app that calls the API client itself"
+      "in part": "a query hook that `src/lib/query.ts` passes on to a feature"
     },
     "The kit is concerns, not kinds, at its top level": {
       "check": [
@@ -570,7 +571,7 @@
     },
     "Never ship a placeholder number": {
       "review": ["screen-is-true-in-every-state"],
-      "in part": "sample rows under a name that does not say so"
+      "in part": "a number that nobody worked out, in a line of copy"
     },
     "Every visual change is photographed": {
       "check": [".agents/hooks/screenshot-guard.mjs"],
@@ -1343,7 +1344,7 @@
         "scripts/check-api-structure.mjs#mapper-over-cap"
       ],
       "review": ["outside-data-is-parsed-once", "file-does-what-its-suffix-says"],
-      "in part": "the props of a domain method put together in a handler or a gateway, and a mapper that takes a service into its constructor"
+      "in part": "a function of `domain/` that copies a shape and decides nothing, and a decorator that puts one together"
     },
     "No `as`-cast soup — narrow once, in the mapper": {
       "check": [
@@ -1850,9 +1851,10 @@
         "packages/tsconfig/depcruise/frontend-app.cjs#one-product-per-app",
         "packages/tsconfig/depcruise/frontend-domain.cjs#kernel-knows-no-product",
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product",
-        "packages/tsconfig/depcruise/frontend-app.cjs#features-below-routes"
+        "packages/tsconfig/depcruise/frontend-app.cjs#features-below-routes",
+        "packages/tsconfig/depcruise/frontend-app.cjs#app-lib-below-features"
       ],
-      "in part": "a design system that imports the kit or the kernel, and a file of `src/lib/` that imports a feature"
+      "in part": "a design system that imports the kit or the kernel"
     },
     "The anatomy of a feature": {
       "check": [
@@ -2022,7 +2024,7 @@
         "screen-is-true-in-every-state",
         "catalog-has-no-row-for-it"
       ],
-      "in part": "an error in a plain element, shown by a flag of another name than `isError`, and one more prop of a plain type that only hands a value down"
+      "in part": "one more prop of a plain type that only hands a value down"
     }
   },
   "apps/mobile/ARCHITECTURE.md": {
@@ -2032,9 +2034,10 @@
         "packages/tsconfig/depcruise/frontend-app.cjs#features-query-through-the-product",
         "packages/tsconfig/depcruise/frontend-app.cjs#kit-through-its-entry",
         "packages/tsconfig/depcruise/frontend-app.cjs#one-product-per-app",
-        "packages/tsconfig/depcruise/frontend-app.cjs#features-below-routes"
+        "packages/tsconfig/depcruise/frontend-app.cjs#features-below-routes",
+        "packages/tsconfig/depcruise/frontend-app.cjs#app-lib-below-features"
       ],
-      "in part": "a design system that imports a kit or the kernel, and a file of `lib/` that imports a feature"
+      "in part": "a design system that imports a kit or the kernel"
     },
     "The anatomy of a feature": {
       "check": [

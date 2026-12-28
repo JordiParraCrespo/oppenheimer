@@ -125,6 +125,8 @@ Anything else has to become a module of `@oppenheimer/frontend-consumer` first.
 - `no-circular` — no import cycles, type-only edges excepted.
 - `features-are-islands` — a feature never imports another feature.
 - `features-below-routes` — a feature never imports a route.
+- `app-lib-below-features` — nor does `lib/`, which every feature reads, and it
+  imports no feature either: through it one would reach another.
 - `routes-compose` — a route never imports a feature's `forms/`, `components/`
   or `hooks/`.
 - `forms-and-components-stay-pure` — neither touches the query port or

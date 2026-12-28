@@ -258,6 +258,11 @@ const PACKAGES = [
       libThatReads: ['^src/features/hosts/lib/host-memory\\.ts$'],
     }),
     breaches: {
+      'app-lib-below-features': [
+        'src/features/sessions/lib/session.ts',
+        'src/providers/dialogs.ts',
+        'src/routes/hosts.ts',
+      ],
       'features-are-islands': ['src/features/sessions/lib/session.ts'],
       'features-below-routes': ['src/providers/dialogs.ts', 'src/routes/hosts.ts'],
       'features-query-through-the-product': [
