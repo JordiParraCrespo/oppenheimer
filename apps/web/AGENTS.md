@@ -37,7 +37,8 @@ The standard is [`.agents/rules/interface-design.md`](../../.agents/rules/interf
 ## Where code goes
 
 A module is `src/<module>/`, its files grouped by the view that owns them
-([`ARCHITECTURE.md`](./ARCHITECTURE.md), "A module in the unit layout").
+([`ARCHITECTURE.md`](./ARCHITECTURE.md), "A module in the unit layout"). When
+the list below does not settle it, "Where a new file goes" there does.
 
 - A screen → `src/<module>/screens/`, mounted by a route under 120 lines.
 - A table → its folder in `src/<module>/tables/`, rows and facets beside the entry.
@@ -134,7 +135,7 @@ recovery path for an account that ended up with no workspace. Only
   for a form value, `src/sessions/screens/session.tsx` for a query:
   the route composes, and the screen that branches on a session's state is the
   one that asked for it. `pnpm check:structure` fails a query a screen holds
-  for one sibling, and a prop that is only forwarded.
+  for one sibling; a prop that is only forwarded is the reviewer's to find.
 - A grey slab of a guessed height in `QueryState.Pending`, or a `?? 0` count
   while the read is pending: the page jumps, or says "none", before the data
   lands.

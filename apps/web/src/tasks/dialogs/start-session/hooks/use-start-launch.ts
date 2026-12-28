@@ -8,7 +8,7 @@ import {
   type StartRepository,
   type StartSessionValues,
   toStartSession,
-} from '../../../lib/start-session';
+} from '../lib/start-session';
 
 /**
  * Starting the session the form describes: a start closes the dialog and says

@@ -9,7 +9,7 @@ import {
   repositoryChipOptions,
   type StartRepository,
   type StartSessionValues,
-} from '../../lib/start-session';
+} from './lib/start-session';
 
 /** The repositories the chip offers, and what it asks of whoever reads them. */
 export interface RepositoryChoices {

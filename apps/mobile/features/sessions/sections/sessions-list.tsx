@@ -24,6 +24,7 @@ import {
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { formatAge, ListGroup } from '@oppenheimer/frontend-mobile';
 import { Link } from 'expo-router';
+import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -159,12 +160,7 @@ export function SessionsList() {
     );
   };
 
-  const empty =
-    all.length === 0
-      ? t('sessions.sidebar.noSessionsPhone')
-      : query.trim()
-        ? t('sessions.sidebar.noMatches', { query: query.trim() })
-        : t('sessions.filters.noMatches');
+  const empty = emptyText(all.length, query.trim(), t);
 
   return (
     <View className="gap-1 pb-6">
@@ -230,4 +226,11 @@ export function SessionsList() {
       ) : null}
     </View>
   );
+}
+
+/** Why the list is empty: no session at all, none the search finds, or none under the chip. */
+function emptyText(sessionCount: number, search: string, t: TFunction): string {
+  if (sessionCount === 0) return t('sessions.sidebar.noSessionsPhone');
+  if (search) return t('sessions.sidebar.noMatches', { query: search });
+  return t('sessions.filters.noMatches');
 }

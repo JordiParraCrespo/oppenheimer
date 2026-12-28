@@ -18,10 +18,14 @@ function CountedFigure({ value, format }: { value: number; format?: VisualNumber
   );
 }
 
+/** Whether a change went the way the metric wants: up, unless it says down is good. */
+function deltaTone({ delta, good }: Metric): 'good' | 'bad' | 'flat' {
+  if (delta === undefined || delta === 0) return 'flat';
+  return delta > 0 === (good !== 'down') ? 'good' : 'bad';
+}
+
 function MetricTile({ item, format }: { item: Metric; format?: VisualNumberFormat }) {
   const rising = (item.delta ?? 0) > 0;
-  const good =
-    item.delta === undefined || item.delta === 0 ? null : rising === (item.good !== 'down');
   const Arrow = rising ? ArrowUpRight : ArrowDownRight;
   return (
     <div
@@ -38,7 +42,7 @@ function MetricTile({ item, format }: { item: Metric; format?: VisualNumberForma
       </span>
       {item.delta !== undefined || item.hint ? (
         <StatDelta
-          tone={good === null ? 'flat' : good ? 'good' : 'bad'}
+          tone={deltaTone(item)}
           value={
             item.delta !== undefined ? (
               <span className="inline-flex items-center gap-0.5">

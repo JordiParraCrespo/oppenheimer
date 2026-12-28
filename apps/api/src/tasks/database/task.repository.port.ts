@@ -102,12 +102,16 @@ export type TaskPlaceOutcome = 'placed' | 'stale-position';
 
 /**
  * A create that answers the task an earlier request with the same idempotency
- * key made, instead of making a second one.
+ * key made, instead of making a second one. `milestone-changed` when the
+ * milestone it is filed in left that project or was deleted meanwhile; nothing
+ * was made.
  */
-export type TaskInsertOutcome = TaskPlaceOutcome | { existingId: string };
+export type TaskInsertOutcome = TaskPlaceOutcome | 'milestone-changed' | { existingId: string };
 
 /** `version-conflict` when the row no longer holds the version the write needs; nothing changed. */
 export type TaskWriteOutcome = 'saved' | 'version-conflict';
+/** `milestone-changed` as on an insert: file the task again (`followMilestone`). */
+export type TaskSaveOutcome = TaskWriteOutcome | 'milestone-changed';
 export type TaskMoveOutcome = TaskPlaceOutcome | 'version-conflict';
 
 /** `session-not-found` when the session is missing or in another workspace. */
@@ -174,7 +178,7 @@ export interface TaskRepositoryPort {
    * read at, named or not, so an edit made since is never undone: on `version-conflict`, read
    * the task again and edit that (`editOverRivals`).
    */
-  saveFields(task: TaskEntity): Promise<TaskWriteOutcome>;
+  saveFields(task: TaskEntity): Promise<TaskSaveOutcome>;
   /** Write that its person took it up (`triagedAt`), and nothing else. */
   saveTriage(task: TaskEntity): Promise<void>;
   /** Move the task to `placement`, setting its status and rank. */

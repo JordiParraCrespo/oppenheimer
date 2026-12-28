@@ -7,6 +7,20 @@ import { cn } from '../lib/utils';
 import { Input, type InputProps } from './input';
 
 type SlugStatus = 'idle' | 'checking' | 'ok' | 'taken';
+type SlugVerdict = Exclude<SlugStatus, 'idle'>;
+
+function SlugGlyph({ status }: { status: SlugVerdict }) {
+  if (status === 'checking') {
+    return (
+      <span
+        aria-hidden
+        className="size-3.5 rounded-pill border-[1.5px] border-border-strong border-t-primary motion-safe:animate-spin"
+      />
+    );
+  }
+  if (status === 'ok') return <CheckIcon className="size-4 text-success" strokeWidth={2.5} aria-hidden />;
+  return <XIcon className="size-4 text-danger" strokeWidth={2.5} aria-hidden />;
+}
 
 /**
  * SlugInput — an Input for an address checked as you type (the workspace URL
@@ -39,6 +53,7 @@ function SlugInput({
   okLabel?: string;
   takenLabel?: string;
 }) {
+  const labels: Record<SlugVerdict, string> = { checking: checkingLabel, ok: okLabel, taken: takenLabel };
   return (
     <Input
       autoCapitalize="none"
@@ -57,21 +72,10 @@ function SlugInput({
             data-slot="slug-status"
             data-status={status}
             role="status"
-            aria-label={
-              status === 'checking' ? checkingLabel : status === 'ok' ? okLabel : takenLabel
-            }
+            aria-label={labels[status]}
             className="flex size-4 items-center justify-center"
           >
-            {status === 'checking' ? (
-              <span
-                aria-hidden
-                className="size-3.5 rounded-pill border-[1.5px] border-border-strong border-t-primary motion-safe:animate-spin"
-              />
-            ) : status === 'ok' ? (
-              <CheckIcon className="size-4 text-success" strokeWidth={2.5} aria-hidden />
-            ) : (
-              <XIcon className="size-4 text-danger" strokeWidth={2.5} aria-hidden />
-            )}
+            <SlugGlyph status={status} />
           </span>
         )
       }

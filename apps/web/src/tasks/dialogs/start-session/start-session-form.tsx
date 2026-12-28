@@ -19,11 +19,7 @@ import { AUTOMATION_PLACE_RULES } from '@oppenheimer/shared/automations';
 import type { BaseSyntheticEvent, ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import {
-  type StartRepository,
-  type StartSessionValues,
-  startReadiness,
-} from '../../lib/start-session';
+import { type StartRepository, type StartSessionValues, startReadiness } from './lib/start-session';
 import { StartSessionEngine } from './start-session-engine';
 import { type RepositoryChoices, StartSessionRepository } from './start-session-repository';
 import { StartSessionWhere } from './start-session-where';

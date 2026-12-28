@@ -7,6 +7,7 @@ import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
+import { ModelProviderResolver } from '../application/model-access/model-provider.resolver';
 import { NewBotProviderResolver } from '../application/model-access/new-bot-provider.resolver';
 import { BotMapper } from '../bot.mapper';
 import { BotDocumentMapper } from '../bot-document.mapper';
@@ -17,6 +18,8 @@ import { CreateBotCommand } from '../commands/create-bot/create-bot.command';
 import { CreateBotCommandHandler } from '../commands/create-bot/create-bot.command-handler';
 import { DeleteBotCommand } from '../commands/delete-bot/delete-bot.command';
 import { DeleteBotCommandHandler } from '../commands/delete-bot/delete-bot.command-handler';
+import { DeleteModelProviderCredentialCommand } from '../commands/delete-model-provider-credential/delete-model-provider-credential.command';
+import { DeleteModelProviderCredentialCommandHandler } from '../commands/delete-model-provider-credential/delete-model-provider-credential.command-handler';
 import { BotOrmEntity } from '../database/bot.orm-entity';
 import { BotRepository } from '../database/bot.repository';
 import { BotDocumentOrmEntity } from '../database/bot-document.orm-entity';
@@ -43,7 +46,7 @@ import { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
 import { BotSkillEntity } from '../domain/skills/bot-skill.entity';
 import { ModelProviderCredentialMapper } from '../model-provider-credential.mapper';
 import { PersonMemoryMapper } from '../person-memory.mapper';
-import { botRepositoryFake } from './bots-ports.spec-support';
+import { botRepositoryFake, providerKeySealerFake } from './bots-ports.spec-support';
 
 /**
  * Bots against a real Postgres: the migration's keys and checks, the sidebar
@@ -855,7 +858,7 @@ describe('bots (integration)', () => {
       person.edit({ body: 'Pull, migrate, then deploy.' }, userActor(userId));
       expect(await skills.save(person)).toBe('saved');
       read.edit({ body: 'Pull, build, then deploy.' }, { kind: 'bot' });
-      expect(await skills.save(read, expected)).toBe('missing');
+      expect(await skills.save(read, expected)).toBe('changed');
       const kept = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
       expect(kept).toMatchObject({ body: 'Pull, migrate, then deploy.', source: 'user' });
       const fresh = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
@@ -898,7 +901,7 @@ describe('bots (integration)', () => {
       expect(await skills.save(person)).toBe('saved');
       read.edit({ body: 'Merged steps.' }, { kind: 'bot' });
       const expected = { body: 'Pull, then deploy.', source: 'bot' as const, pinned: false };
-      expect(await skills.save(read, expected)).toBe('missing');
+      expect(await skills.save(read, expected)).toBe('changed');
       expect((await skills.findOneById(scope(), bot.id, read.id)).unwrap().body).toBe(
         'Pull, then deploy.',
       );
@@ -922,7 +925,7 @@ describe('bots (integration)', () => {
       };
       used.edit({ archived: true }, { kind: 'bot' });
       idle.edit({ archived: true }, { kind: 'bot' });
-      expect(await skills.save(used, expected)).toBe('missing');
+      expect(await skills.save(used, expected)).toBe('changed');
       expect(await skills.save(idle, { ...expected, body: idle.body, source: idle.source })).toBe(
         'saved',
       );
@@ -1318,6 +1321,25 @@ describe('bots (integration)', () => {
     expect(await credentials.deleteKey(scope(), 'glm', first.id)).toBe(true);
     expect(await credentials.defaultProvider(scope())).toBe('glm');
     expect(await credentials.deleteKey(scope(), 'openai', first.id)).toBe(false);
+  });
+
+  // What breaks this: removing a provider's key that takes another provider's, or leaves its spares.
+  it("forgets every key of the provider removed and no other's, and refuses one that is not a provider", async () => {
+    await credentials.put(credential('first-key-1111'));
+    await credentials.add(credential('second-key-2222'));
+    await credentials.put(credential('openai-key-3333', organizationId, 'openai'));
+    const remove = new DeleteModelProviderCredentialCommandHandler(
+      new ModelProviderResolver(providerKeySealerFake()),
+      credentials,
+    );
+    const removing = (provider: string) =>
+      remove.execute(new DeleteModelProviderCredentialCommand({ scope: scope(), provider }));
+
+    await removing('glm');
+    await removing('glm');
+    await expect(removing('nobody')).rejects.toMatchObject({ code: 'BOTS_012' });
+
+    expect((await credentials.findAll(scope())).map((key) => key.provider)).toEqual(['openai']);
   });
 
   it("reads and deletes no other workspace's key", async () => {

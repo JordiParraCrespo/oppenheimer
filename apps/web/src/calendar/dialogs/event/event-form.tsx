@@ -27,7 +27,7 @@ import {
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { input } from 'zod';
-import { EVENT_HOURS } from '../../lib/event-changes';
+import { EVENT_HOURS } from './lib/event-changes';
 
 export type EventFormValues = input<typeof createCalendarEventSchema>;
 

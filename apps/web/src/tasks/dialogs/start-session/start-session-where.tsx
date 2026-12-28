@@ -11,7 +11,7 @@ import {
   type StartSessionValues,
   whereChipOptions,
   whereValue,
-} from '../../lib/start-session';
+} from './lib/start-session';
 
 /**
  * Where the session runs, bound to the form: the host and where on it as one

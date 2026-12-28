@@ -40,6 +40,40 @@ function daysIn(range: DateRange) {
   return Math.round((+dateOf(range.to) - +dateOf(range.from)) / 864e5) + 1;
 }
 
+/** What the trigger says: the preset's name and the dates, or one of the two when `compact`. */
+function TriggerPeriod({
+  compact,
+  size,
+  preset,
+  customLabel,
+  rangeLabel,
+}: {
+  compact: boolean;
+  size: 'md' | 'sm';
+  preset: DateRangePreset | undefined;
+  customLabel: string;
+  rangeLabel: string;
+}) {
+  if (!compact) {
+    return (
+      <>
+        <span className="text-fg-muted">{preset?.label ?? customLabel}</span>
+        <span className="figures font-mono text-[12.5px]">{rangeLabel}</span>
+      </>
+    );
+  }
+  if (preset) return <span>{preset.label}</span>;
+  return (
+    <span className={cn('figures', size === 'sm' ? 'text-[12.5px]' : 'font-mono text-[12.5px]')}>{rangeLabel}</span>
+  );
+}
+
+function dayTone(isEnd: boolean, inside: boolean): string {
+  if (isEnd) return 'rounded-sm bg-fg text-canvas';
+  if (inside) return 'bg-selected-surface text-fg';
+  return 'rounded-sm text-fg hover:bg-hover-surface';
+}
+
 /**
  * DateRangePicker — the period a page reports on (Plan's Stats). A 34px
  * hairline pill: the calendar glyph, the preset's name in muted ink
@@ -161,20 +195,13 @@ function DateRangePicker({
         )}
       >
         {size === 'sm' ? null : <CalendarIcon className="size-3.5 shrink-0 text-fg-muted" aria-hidden />}
-        {compact ? (
-          preset ? (
-            <span>{preset.label}</span>
-          ) : (
-            <span className={cn('figures', size === 'sm' ? 'text-[12.5px]' : 'font-mono text-[12.5px]')}>
-              {rangeLabel}
-            </span>
-          )
-        ) : (
-          <>
-            <span className="text-fg-muted">{preset?.label ?? label.custom}</span>
-            <span className="figures font-mono text-[12.5px]">{rangeLabel}</span>
-          </>
-        )}
+        <TriggerPeriod
+          compact={compact}
+          size={size}
+          preset={preset}
+          customLabel={label.custom}
+          rangeLabel={rangeLabel}
+        />
         <ChevronDownIcon
           className={cn('shrink-0 text-fg-subtle', size === 'sm' ? 'size-3' : 'size-3.25')}
           aria-hidden
@@ -259,11 +286,7 @@ function DateRangePicker({
                           onMouseEnter={() => anchor !== null && setPointer(day.iso)}
                           className={cn(
                             'figures h-8 font-mono text-[12px] outline-none focus-visible:z-1 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-30',
-                            isEnd
-                              ? 'rounded-sm bg-fg text-canvas'
-                              : inside
-                                ? 'bg-selected-surface text-fg'
-                                : 'rounded-sm text-fg hover:bg-hover-surface',
+                            dayTone(isEnd, inside),
                             day.iso === today && !isEnd && 'shadow-[inset_0_0_0_1px_var(--border)]',
                           )}
                         >

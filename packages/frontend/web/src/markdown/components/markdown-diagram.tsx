@@ -125,77 +125,85 @@ export function MarkdownDiagram({ source, children }: { source: string; children
   const [openings, setOpenings] = useState(0);
   const { copied, copy } = useCopy(source);
   const copyLabel = copied ? t('common.copied') : t('common.markdown.diagram.copy');
+
+  let body: ReactNode;
+  if (state.status === 'failed') {
+    body = (
+      <>
+        {children}
+        <p className="mt-1.5 flex items-center gap-1.5 text-[12.5px] leading-normal text-fg-subtle">
+          <InfoIcon aria-hidden className="size-3.5 shrink-0" />
+          {t('common.markdown.diagram.unreadable')}
+        </p>
+      </>
+    );
+  } else if (state.status === 'pending') {
+    body = <DiagramSkeleton source={source} label={t('common.markdown.diagram.drawing')} />;
+  } else {
+    body = (
+      <figure className={cn(FRAME, 'm-0')}>
+        {view === 'diagram' ? (
+          <DiagramPicture
+            diagram={state.diagram}
+            alt={state.diagram.title ?? t('common.markdown.diagram.title')}
+          />
+        ) : (
+          <DiagramSource source={source} />
+        )}
+        <div
+          className={cn(
+            'absolute top-2 right-2 flex items-center gap-0.5 rounded-pill border border-border-subtle bg-popover/90 p-0.5 shadow-xs backdrop-blur-sm transition-opacity duration-fast ease-standard',
+            view === 'diagram' &&
+              'pointer-fine:opacity-0 pointer-fine:group-hover/diagram:opacity-100 pointer-fine:has-focus-visible:opacity-100',
+          )}
+        >
+          <SegmentedControl
+            aria-label={t('common.markdown.diagram.views')}
+            value={view}
+            onValueChange={(next) => setView(next as 'diagram' | 'source')}
+          >
+            <SegmentedControlItem value="diagram">
+              {t('common.markdown.diagram.diagram')}
+            </SegmentedControlItem>
+            <SegmentedControlItem value="source">
+              {t('common.markdown.diagram.source')}
+            </SegmentedControlItem>
+          </SegmentedControl>
+          <IconButton
+            size="sm"
+            aria-label={copyLabel}
+            title={copyLabel}
+            onClick={copy}
+            className="text-fg-subtle"
+          >
+            {copied ? <CheckIcon /> : <CopyIcon />}
+          </IconButton>
+          <IconButton
+            size="sm"
+            aria-label={t('common.markdown.diagram.expand')}
+            title={t('common.markdown.diagram.expand')}
+            onClick={() => {
+              setOpenings(openings + 1);
+              setExpanded(true);
+            }}
+            className="text-fg-subtle"
+          >
+            <Maximize2Icon />
+          </IconButton>
+        </div>
+        <DiagramDialog
+          key={openings}
+          diagram={state.diagram}
+          open={expanded}
+          onOpenChange={setExpanded}
+        />
+      </figure>
+    );
+  }
+
   return (
     <div ref={frame} data-slot="markdown-diagram" className="min-w-0">
-      {state.status === 'failed' ? (
-        <>
-          {children}
-          <p className="mt-1.5 flex items-center gap-1.5 text-[12.5px] leading-normal text-fg-subtle">
-            <InfoIcon aria-hidden className="size-3.5 shrink-0" />
-            {t('common.markdown.diagram.unreadable')}
-          </p>
-        </>
-      ) : state.status === 'pending' ? (
-        <DiagramSkeleton source={source} label={t('common.markdown.diagram.drawing')} />
-      ) : (
-        <figure className={cn(FRAME, 'm-0')}>
-          {view === 'diagram' ? (
-            <DiagramPicture
-              diagram={state.diagram}
-              alt={state.diagram.title ?? t('common.markdown.diagram.title')}
-            />
-          ) : (
-            <DiagramSource source={source} />
-          )}
-          <div
-            className={cn(
-              'absolute top-2 right-2 flex items-center gap-0.5 rounded-pill border border-border-subtle bg-popover/90 p-0.5 shadow-xs backdrop-blur-sm transition-opacity duration-fast ease-standard',
-              view === 'diagram' &&
-                'pointer-fine:opacity-0 pointer-fine:group-hover/diagram:opacity-100 pointer-fine:has-focus-visible:opacity-100',
-            )}
-          >
-            <SegmentedControl
-              aria-label={t('common.markdown.diagram.views')}
-              value={view}
-              onValueChange={(next) => setView(next as 'diagram' | 'source')}
-            >
-              <SegmentedControlItem value="diagram">
-                {t('common.markdown.diagram.diagram')}
-              </SegmentedControlItem>
-              <SegmentedControlItem value="source">
-                {t('common.markdown.diagram.source')}
-              </SegmentedControlItem>
-            </SegmentedControl>
-            <IconButton
-              size="sm"
-              aria-label={copyLabel}
-              title={copyLabel}
-              onClick={copy}
-              className="text-fg-subtle"
-            >
-              {copied ? <CheckIcon /> : <CopyIcon />}
-            </IconButton>
-            <IconButton
-              size="sm"
-              aria-label={t('common.markdown.diagram.expand')}
-              title={t('common.markdown.diagram.expand')}
-              onClick={() => {
-                setOpenings(openings + 1);
-                setExpanded(true);
-              }}
-              className="text-fg-subtle"
-            >
-              <Maximize2Icon />
-            </IconButton>
-          </div>
-          <DiagramDialog
-            key={openings}
-            diagram={state.diagram}
-            open={expanded}
-            onOpenChange={setExpanded}
-          />
-        </figure>
-      )}
+      {body}
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { PlatformRole } from '@oppenheimer/shared';
 
 export class SetUserRoleCommand extends CommandBase {
   readonly headers: IncomingHttpHeaders;
   readonly userId: string;
-  readonly role: string | string[];
+  readonly role: PlatformRole | PlatformRole[];
 
   constructor(props: CommandProps<SetUserRoleCommand>) {
     super(props);
