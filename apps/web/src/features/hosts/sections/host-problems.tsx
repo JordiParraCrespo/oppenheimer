@@ -1,4 +1,5 @@
 import { Button, HostCardProblems } from '@oppenheimer/design-system-web';
+import type { HostFinding } from '@oppenheimer/frontend-consumer';
 import { useHostDiagnosis } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { RelativeTime } from '@oppenheimer/frontend-web';
@@ -23,27 +24,35 @@ export function HostProblems({ hostId }: { hostId: string }) {
   const { data, error, isFetched, isFetching, refetch } = useHostDiagnosis(hostId);
 
   const problems = problemsOf(data ?? []);
-  // Asking again forgets the error of a check that never had an answer.
-  const failed = error !== null || (data === undefined && isFetched);
-  const note = failed
-    ? error
-      ? resolveError(error, t('hosts.problems.failed')).message
-      : t('hosts.problems.failed')
-    : data === null
-      ? t('errors.byCode.HOSTS_011')
-      : undefined;
+  const noteOf = () => {
+    if (error) return resolveError(error, t('hosts.problems.failed')).message;
+    // Asking again forgets the error of a check that never had an answer.
+    if (data === undefined && isFetched) return t('hosts.problems.failed');
+    if (data === null) return t('errors.byCode.HOSTS_011');
+    return undefined;
+  };
+  const note = noteOf();
   if (!note && problems.length === 0) return null;
 
   const worded = (part: 'title' | 'fix', code: string | null) => {
     const key = `hosts.problems.${part}.${code}`;
     return code && i18n.exists(key) ? (i18n.t(key as never) as string) : null;
   };
+  const fixOf = (finding: HostFinding) => {
+    const known = worded('fix', finding.code);
+    if (known) return <HostProblemFix fix={known} />;
+    if (!finding.fix) return null;
+    return (
+      <span lang="en">
+        <HostProblemFix fix={finding.fix} />
+      </span>
+    );
+  };
 
   return (
     <HostCardProblems
       problems={problems.map((finding, index) => {
         const title = worded('title', finding.code);
-        const fix = worded('fix', finding.code);
         const severity = finding.status === 'fail' ? 'fail' : 'warn';
         const { since } = finding;
         return {
@@ -61,13 +70,7 @@ export function HostProblems({ hostId }: { hostId: string }) {
               ) : null}
             </>
           ),
-          fix: fix ? (
-            <HostProblemFix fix={fix} />
-          ) : finding.fix ? (
-            <span lang="en">
-              <HostProblemFix fix={finding.fix} />
-            </span>
-          ) : null,
+          fix: fixOf(finding),
         };
       })}
       note={note}

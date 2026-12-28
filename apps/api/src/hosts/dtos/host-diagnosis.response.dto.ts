@@ -23,14 +23,18 @@ export class HostFindingResponseDto {
   @ApiProperty({ description: 'One sentence, in the runner’s English.' })
   says!: string;
 
-  @ApiProperty({ type: String, nullable: true, description: 'What to do about it.' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'What to do about it; null when the check is `ok`, or nothing can be done.',
+  })
   fix!: string | null;
 
   @ApiProperty({
     type: String,
     format: 'date-time',
     nullable: true,
-    description: 'When it began or happened, where the runner knows.',
+    description: 'When it began or happened; null where the runner does not know.',
   })
   since!: string | null;
 }

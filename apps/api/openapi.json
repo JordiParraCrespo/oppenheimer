@@ -38059,13 +38059,13 @@
           "fix": {
             "type": "string",
             "nullable": true,
-            "description": "What to do about it."
+            "description": "What to do about it; null when the check is `ok`, or nothing can be done."
           },
           "since": {
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "When it began or happened, where the runner knows."
+            "description": "When it began or happened; null where the runner does not know."
           }
         },
         "required": [

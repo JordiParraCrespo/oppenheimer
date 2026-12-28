@@ -12,6 +12,7 @@ import {
   DEVICE_INPUT_KINDS,
   DEVICE_KEYS,
 } from './link.js';
+import { catalogCodeSchema } from './primitives.js';
 
 /**
  * The browser attach socket's control vocabulary — the second of the two
@@ -194,7 +195,7 @@ export const attachHintSchema = attachTicketHintSchema.extend({
 /** The runner refused the attach (`command.failed`), with its catalog code. */
 export const attachRefusedSchema = z.object({
   type: z.literal('refused'),
-  code: z.string().min(1).max(32),
+  code: catalogCodeSchema,
   detail: z.string().max(500).optional(),
 });
 
