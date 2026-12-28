@@ -553,6 +553,17 @@ export function canTeleport(agent: unknown): agent is CodingAgentId {
   return isCodingAgentId(agent) && CODING_AGENTS[agent].launch.teleport !== undefined;
 }
 
+/** The model a session of `agent` runs when nobody picks one: the default, else its first. The blank terminal has none. */
+export function defaultModelFor(agent: CodingAgentId): string | null {
+  const { models } = CODING_AGENTS[agent];
+  return (models.find((model) => model.default) ?? models[0])?.id ?? null;
+}
+
+/** Whether `agent` is launched at a permission level the person picks. The blank terminal takes none. */
+export function agentTakesPermission(agent: CodingAgentId): boolean {
+  return CODING_AGENTS[agent].launch.permission !== undefined;
+}
+
 /**
  * The effort levels a session of `agent` on `model` offers, or `undefined` when
  * it has none — the blank terminal, Haiku under Claude Code, or a model id the

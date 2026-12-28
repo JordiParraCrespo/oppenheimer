@@ -10,7 +10,6 @@ import { useSuspenseWhatsappSettings } from '@oppenheimer/frontend-consumer/reac
 import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { whatsappHostsOf } from '../lib/whatsapp-hosts';
 import { WhatsappChats } from '../tables/whatsapp-chats-table/whatsapp-chats-table';
 import { WhatsappChatsSkeleton } from '../tables/whatsapp-chats-table/whatsapp-chats-table-skeleton';
 import { WhatsappAccountRow } from '../whatsapp-account-row/whatsapp-account-row';
@@ -27,7 +26,7 @@ export function WhatsappNumber({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
   const { accounts, hosts, bots, error } = useSuspenseWhatsappSettings();
   const account = accounts.find((row) => row.id === accountId);
-  const hostName = whatsappHostsOf(hosts).find((host) => host.id === account?.hostId)?.name;
+  const hostName = hosts.find((host) => host.id === account?.hostId)?.name;
 
   if (!account) {
     return (

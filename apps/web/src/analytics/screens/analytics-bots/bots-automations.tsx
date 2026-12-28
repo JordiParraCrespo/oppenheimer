@@ -6,10 +6,9 @@ import {
   Panel,
 } from '@oppenheimer/design-system-web';
 import type { BotAnalytics, BotAnalyticsAutomation } from '@oppenheimer/frontend-consumer';
-import { formatPoints } from '@oppenheimer/frontend-web';
+import { formatPoints, shareOf } from '@oppenheimer/frontend-web';
 import { Link as RouterLink } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { shareOf } from '../../lib/analytics-view';
 import { calendarBars } from '../../lib/calendar-bars';
 
 /**

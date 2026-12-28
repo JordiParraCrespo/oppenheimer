@@ -5,7 +5,6 @@ import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConnectTelegramBotDialog } from '../../dialogs/connect-telegram-bot/connect-telegram-bot';
-import { telegramHostsOf } from '../../lib/telegram-hosts';
 import { connectRefusal } from './lib/connect-refusal';
 import { TelegramAccountRow } from './telegram-account-row';
 import { TelegramAnsweringRow } from './telegram-answering-row/telegram-answering-row';
@@ -22,9 +21,8 @@ export function TelegramAccounts() {
   const { t } = useTranslation();
   const { accounts, hosts, bots, error } = useSuspenseTelegramSettings();
   const [connecting, setConnecting] = useState(false);
-  const choices = telegramHostsOf(hosts);
-  const noHosts = choices.length === 0;
-  const refused = connectRefusal({ accounts: accounts.length, hosts: choices.length }, t);
+  const noHosts = hosts.length === 0;
+  const refused = connectRefusal({ accounts: accounts.length, hosts: hosts.length }, t);
 
   const connect = (
     <Button
@@ -61,7 +59,7 @@ export function TelegramAccounts() {
           <SettingsGroup>
             {accounts.map((account) => (
               <Fragment key={account.id}>
-                <TelegramAccountRow account={account} hosts={choices} />
+                <TelegramAccountRow account={account} hosts={hosts} />
                 <TelegramAnsweringRow account={account} bots={bots} />
               </Fragment>
             ))}
@@ -69,7 +67,7 @@ export function TelegramAccounts() {
         </div>
       )}
       {connecting ? (
-        <ConnectTelegramBotDialog hosts={choices} onClose={() => setConnecting(false)} />
+        <ConnectTelegramBotDialog hosts={hosts} onClose={() => setConnecting(false)} />
       ) : null}
     </>
   );

@@ -47,6 +47,7 @@ export type {
   ChatTranscriptImage,
   ChatTurn,
 } from './chat/session-chat-types';
+export { canContinueOnHost, continueOnHost } from './cloud-continue';
 export {
   type AttachTicket,
   type CreateSessionCheckout,

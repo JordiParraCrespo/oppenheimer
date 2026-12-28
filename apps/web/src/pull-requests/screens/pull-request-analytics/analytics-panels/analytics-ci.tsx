@@ -1,8 +1,8 @@
 import { BarList, ChartRow, Panel, RingChart, StatCard } from '@oppenheimer/design-system-web';
 import type { PullRequestAnalyticsCi } from '@oppenheimer/frontend-consumer';
-import { useLocale } from '@oppenheimer/frontend-web';
+import { shareOf, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { percentOf, RELATION_TONE, shareOf } from '../lib/analytics-view';
+import { percentOf, RELATION_TONE } from '../lib/analytics-view';
 
 /**
  * The failing checks someone looked into: how many, the share found flaky,
