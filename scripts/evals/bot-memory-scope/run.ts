@@ -48,7 +48,7 @@ import {
 } from '../../../apps/api/src/bots-chat/domain/memory/bot-memory.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
-import { type EvalTool, fromApi, judgeSays, type Turn, transport } from '../bot-turn';
+import { actualTurn, type EvalTool, fromApi, judgeSays, type Turn, transport } from '../bot-turn';
 
 const LABELS = ['SHORT_BRIEFS', 'SHORT_ALL', 'DETAILED_BRIEFS', 'ONE_OFF', 'OTHER'] as const;
 type Label = (typeof LABELS)[number];
@@ -302,7 +302,7 @@ async function turn(bot: Bot, memory: string[], general: string[], message: stri
       return { content: shown.map((f) => `${f.id} "${f.content}"`).join('\n') };
     },
   };
-  const result = await via.turn({
+  const result = await actualTurn(via, {
     system: systemPrompt(bot, memory, general),
     message,
     tools: [remember, forget, recall],
@@ -417,7 +417,7 @@ async function dream(file: CaseFile, c: DreamCase): Promise<Outcome> {
       createdAt: new Date(`${m.day}T12:00:00Z`),
     })),
   });
-  const result = await via.turn({
+  const result = await actualTurn(via, {
     system: BOT_DREAMER_PROMPT,
     message: request,
     tools: [],

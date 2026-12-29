@@ -113,7 +113,7 @@ the API's own sources: `pnpm --filter @oppenheimer/evals typecheck`, and
 moves fails there instead of leaving a tool that answers every call with an error.
 
 A new bot eval is an `evalCommand` (`packages/evals-sdk/README.md`) with its
-turn through `transport` (`bot-turn.ts`); `bot-react/run.ts` is the shortest to
+turn through `actualTurn` (`bot-turn.ts`); `bot-react/run.ts` is the shortest to
 start from, `bot-web-research` sets two versions side by side, and
 `bot-memory-scope` proves its judge first. A machine with no login leaves the
 eval unsure (exit 2).

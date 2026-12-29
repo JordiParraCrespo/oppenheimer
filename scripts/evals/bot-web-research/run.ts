@@ -44,7 +44,7 @@ import type {
   WebPagePort,
   WebPageResult,
 } from '../../../apps/api/src/bots-chat/infrastructure/web-page.port';
-import { type EvalTool, fromApi, judgeSays, type Turn, transport } from '../bot-turn';
+import { actualTurn, type EvalTool, fromApi, judgeSays, type Turn, transport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -279,7 +279,7 @@ async function research(item: Case, { beforeFind }: Version): Promise<Turn & { s
     lastContext: null,
   });
   const started = Date.now();
-  const turn = await via.turn({
+  const turn = await actualTurn(via, {
     system,
     message: withTurnContext(turnContext, item.message),
     tools,

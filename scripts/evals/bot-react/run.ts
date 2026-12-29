@@ -36,7 +36,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import { type EvalTool, fromApi, type Turn, transport } from '../bot-turn';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -137,7 +137,7 @@ function answer(item: Case): Promise<Turn> {
     lastContext: null,
   });
   const message = `Your last message in this chat:\n<message>\n${item.history}\n</message>\n\nThe person's answer:\n${item.message}`;
-  return via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(context, message),
     tools: TOOLS,

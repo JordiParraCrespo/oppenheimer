@@ -71,10 +71,9 @@ write(`${AGENTS}/node_modules/@modelcontextprotocol/sdk/types.js`, '');
 
 write(
   'turn.ts',
-  `import { transport } from './scripts/evals/bot-turn';
+  `import { actualTurn, transport } from './scripts/evals/bot-turn';
   const maxTokens = Number(process.env.MAX_TOKENS) || undefined;
-  transport('a-model')
-    .turn({ system: '', message: '', tools: [], maxTurns: 2, maxTokens })
+  actualTurn(transport('a-model'), { system: '', message: '', tools: [], maxTurns: 2, maxTokens })
     .then((turn) => console.log(JSON.stringify(turn)));`,
 );
 

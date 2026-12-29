@@ -108,6 +108,13 @@ export interface Transport {
 /** The ways a transport says the turn reached its cap: the model was working, and is graded on what it did. */
 const AT_CAP = /max_turns|maximum number of turns/i;
 
+/**
+ * One turn, to grade as far as it came: an answer that is cut off is the bot's own. Where no model
+ * answered, the transport has ended the eval.
+ */
+export const actualTurn = (via: Transport, request: TurnRequest): Promise<Turn> =>
+  via.turn(request);
+
 /** What a judge model says of one thing: a grading turn with no tools. A verdict that is cut off throws. */
 export async function judgeSays(
   via: Transport,
