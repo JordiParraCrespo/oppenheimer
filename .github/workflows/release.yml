@@ -1,8 +1,17 @@
 name: Release
 
+# The release pull request is written from the pending changesets and the
+# packages' versions. A push that changes neither would rebuild it as it was.
 on:
   push:
     branches: [main]
+    paths:
+      - '.changeset/**'
+      - '**/package.json'
+      - '**/CHANGELOG.md'
+      - pnpm-workspace.yaml
+      - .github/workflows/release.yml
+  workflow_dispatch:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
