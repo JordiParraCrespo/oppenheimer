@@ -6,17 +6,11 @@
  * switches it off.
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import {
-  check,
-  excusedIn,
-  LEDGER,
-  modulesWithPrompts,
-  sentencesIn,
-} from './check-prompt-strings.mjs';
+import { check, excusedIn, filesToRead, LEDGER, sentencesIn } from './check-prompt-strings.mjs';
 
 const starts = (text) => sentencesIn(text).map((sentence) => sentence.text.slice(0, 24));
 
@@ -212,14 +206,22 @@ test('an entry that matches nothing is reported, so the ledger cannot outlive it
 });
 
 // A module that moved inside another took its words with it, and they went unread here.
-test('a module inside another that has prompts is read as well', () => {
+test('a module inside another that has prompts is read as well, and what is in both once', () => {
   const src = mkdtempSync(join(tmpdir(), 'prompt-strings-'));
-  for (const dir of ['bots/modules/places/domain/prompts', 'bots/domain', 'hosts/domain/prompts']) {
-    mkdirSync(join(src, dir), { recursive: true });
+  const outer = ['hosts/domain/prompts/text.md', 'hosts/domain/host.policy.ts'];
+  const inBoth = ['hosts/modules/places/domain/prompts/text.md', 'hosts/modules/places/place.ts'];
+  const inOneWithout = ['bots/modules/tone/domain/prompts/text.md', 'bots/modules/tone/tone.ts'];
+  for (const file of [...outer, ...inBoth, ...inOneWithout, 'bots/domain/bot.policy.ts']) {
+    mkdirSync(dirname(join(src, file)), { recursive: true });
+    writeFileSync(join(src, file), '');
   }
-  const modules = modulesWithPrompts(src);
+  const read = filesToRead(src);
   rmSync(src, { recursive: true });
-  assert.deepEqual(modules, ['bots/modules/places', 'hosts']);
+  assert.deepEqual(read.sort(), [
+    'bots/modules/tone/tone.ts',
+    'hosts/domain/host.policy.ts',
+    'hosts/modules/places/place.ts',
+  ]);
 });
 
 test('every entry of the ledger says why', () => {

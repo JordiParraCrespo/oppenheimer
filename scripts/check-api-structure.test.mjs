@@ -123,6 +123,16 @@ test('modules/ holds modules, and is one level deep', () => {
   assert.deepEqual(kinds(check({ ...INSIDE, 'gallery/modules/widget/modules/cog/cog.ts': '' })), [
     'module-too-deep',
   ]);
+  // So a folder that is no layer is not sent into a `modules/` that the next run refuses.
+  const advice = (files) =>
+    check(files)
+      .outstanding.map(({ message }) => message)
+      .join();
+  assert.match(advice({ ...CONFORMING, 'widget/cogs/cog.ts': '' }), /smaller modules in modules\//);
+  assert.doesNotMatch(
+    advice({ ...INSIDE, 'gallery/modules/widget/cogs/cog.ts': '' }),
+    /smaller modules/,
+  );
   assert.deepEqual(kinds(check({ ...CONFORMING, 'widget/domain/modules/cog/cog.entity.ts': '' })), [
     'layer-too-deep',
   ]);
@@ -319,10 +329,12 @@ test('an empty directory is a placeholder, not a layer', () => {
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, contents ?? '');
   }
-  mkdirSync(join(src, 'widget/application'), { recursive: true });
+  const empty = ['widget/application', 'widget/modules'];
+  for (const folder of empty) mkdirSync(join(src, folder), { recursive: true });
+  const { outstanding } = checkApiStructure(src, { root, ledger: [], clockReads: {} });
   assert.deepEqual(
-    checkApiStructure(src, { root, ledger: [], clockReads: {} }).outstanding.map((e) => e.kind),
-    ['empty-directory'],
+    outstanding.map(({ kind, path }) => [kind, path]),
+    empty.map((folder) => ['empty-directory', `src/${folder}`]),
   );
 });
 

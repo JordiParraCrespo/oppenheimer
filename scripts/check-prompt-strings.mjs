@@ -2,8 +2,9 @@
 /**
  * What a model is told is prose in `domain/prompts/`, not a string in the code
  * (`apps/api/AGENTS.md`, "What a model is told is prose"). This holds it: in
- * an API module that has prompt files, a sentence written as a string literal
- * fails, unless the ledger below says why it is not for a model.
+ * an API module that has prompt files, and in those inside it, a sentence
+ * written as a string literal fails, unless the ledger below says why it is
+ * not for a model.
  *
  * A sentence is a literal (a string, a template, or a list of them joined by
  * a literal) whose own words number at least four and its characters at
@@ -505,16 +506,19 @@ export function check(files, ledger = LEDGER) {
 }
 
 /** The modules of `src` that keep their words for a model in prompt files. */
-export const modulesWithPrompts = (src) =>
+const modulesWithPrompts = (src) =>
   modulesIn(src).filter((name) => existsSync(join(src, name, 'domain/prompts')));
 
+/** The files of those modules under `src`. One in a module inside another is among both's, and comes once. */
+export function filesToRead(src) {
+  const paths = modulesWithPrompts(src).flatMap((name) => filesOf(join(src, name)));
+  return [...new Set(paths)].map((path) => relative(src, path));
+}
+
 function main() {
-  const modules = modulesWithPrompts(API_SRC);
-  // What is in a module inside another is among the files of both, and is read once.
-  const paths = new Set(modules.flatMap((name) => filesOf(join(API_SRC, name))));
-  const files = [...paths].map((path) => ({
-    file: relative(API_SRC, path),
-    text: readFileSync(path, 'utf8'),
+  const files = filesToRead(API_SRC).map((file) => ({
+    file,
+    text: readFileSync(join(API_SRC, file), 'utf8'),
   }));
   if (process.argv.includes('--excused')) {
     for (const { file, text } of files) {
@@ -529,7 +533,7 @@ function main() {
   const { outstanding, stale } = check(files);
   if (!outstanding.length && !stale.length) {
     console.log(
-      `Prompt strings: ${files.length} files of ${modules.join(', ')} hold no sentence outside the ledger's ${LEDGER.length} entries.`,
+      `Prompt strings: ${files.length} files of ${modulesWithPrompts(API_SRC).join(', ')} hold no sentence outside the ledger's ${LEDGER.length} entries.`,
     );
     return;
   }

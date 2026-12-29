@@ -77,9 +77,10 @@ const DOMAIN_EVENT_IMPORT = /^\s*import\s[^;]*?from\s+['"][^'"]*\.domain-event['
  * The layer directories a module may have, each with the file names it may
  * hold and the sub-directories it may nest. `files` are matched against the
  * basename; a directory with no entry here does not exist as far as the
- * contract is concerned, except in a `grouped` layer: that one may also sort
- * its files into folders named for a capability, one level deep, each holding
- * what the layer itself may hold.
+ * contract is concerned (but `modules/`, which holds modules and no layer:
+ * `checkInner`), except in a `grouped` layer: that one may also sort its files
+ * into folders named for a capability, one level deep, each holding what the
+ * layer itself may hold.
  */
 const LAYERS = {
   domain: {
@@ -698,9 +699,12 @@ function checkMapper(file) {
   }
 }
 
+/** Whether the module of this name is inside another one, and so holds none itself. */
+const isInner = (name) => name.includes(`/${INNER}/`);
+
 /** The `modules/` of a module: what is in it is a module, and is checked as one. */
 function checkInner(dir, label, holder) {
-  if (holder.includes(`/${INNER}/`)) {
+  if (isInner(holder)) {
     fail(
       label,
       'module-too-deep',
@@ -786,7 +790,7 @@ function checkModule(name) {
       fail(
         subLabel,
         'not-a-layer',
-        `${subLabel}: not a layer. A module holds ${Object.keys(LAYERS).join(', ')}, and smaller modules in ${INNER}/`,
+        `${subLabel}: not a layer. A module holds ${Object.keys(LAYERS).join(', ')}${isInner(name) ? '' : `, and smaller modules in ${INNER}/`}`,
       );
       continue;
     }
