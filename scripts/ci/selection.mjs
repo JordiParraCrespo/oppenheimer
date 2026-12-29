@@ -45,10 +45,10 @@ const TOOL_PATHS = [
   /^\.agents\/hooks\//,
   /^\.claude\/(hooks\/|settings\.json$)/,
   // A practice asks this one in which files no effect may be called.
-  /^scripts\/react-effects\.mjs$/,
+  /^scripts\/checks\/frontend\/structure\/react-effects\.mjs$/,
   // The practices ask this one, as the import rules do, what a module of the API is.
   /^packages\/tsconfig\/depcruise\/api-modules\.cjs$/,
-  /^scripts\/check-practices(\.test)?\.mjs$/,
+  /^scripts\/checks\/repo\/practices(\.test)?\.mjs$/,
   /^scripts\/practices\//,
 ];
 
@@ -68,15 +68,9 @@ export const isTool = (file) =>
  */
 export const LINT_ONLY_PATHS = [
   ...TOOL_PATHS,
-  /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
-  /^scripts\/check-(dependency-map|frontend-structure|react-compiler)(\.test)?\.mjs$/,
-  /^scripts\/check-(api-module-graph|changesets|comments|duplication)(\.test)?\.mjs$/,
-  /^scripts\/(dependency-map\.json|environment-coverage\.test\.mjs)$/,
-  /^scripts\/(frontend-structure-debt|skeleton-slab-debt)\.mjs$/,
-  /^scripts\/(module-boundaries|module-layout|scaffold-feature)(\.test)?\.mjs$/,
-  /^scripts\/(list-reads|query-state-slots|reading-hooks|skeleton-shape|ui-catalog)(\.test)?\.mjs$/,
-  /^scripts\/(control-heights|control-height-debt)(\.test)?\.mjs$/,
-  /^scripts\/duplication-budget\.json$/,
+  // Those left out have a row in `OWNED_PATHS`, or run with the packages they read (`public-api`).
+  /^scripts\/checks\/(?!api\/(client|public-api)\.|frontend\/(bundle-size|singletons)\.)/,
+  /^scripts\/scaffold\//,
   /^knip\.backend\.json$/,
   /^scripts\/evals\//,
 ];
@@ -91,12 +85,12 @@ export const LINT_ONLY_PATHS = [
  */
 export const OWNED_PATHS = [
   // `First-load budgets` and `One copy of each React singleton`, two steps of the web app's.
-  [/^scripts\/check-(bundle-size|singletons)(\.test)?\.mjs$/, '@oppenheimer/web'],
+  [/^scripts\/checks\/frontend\/(bundle-size|singletons)(\.test)?\.mjs$/, '@oppenheimer/web'],
   // Where there is no `.env`, the stack that the API's suites run against takes its values from this.
   [/^\.env\.example$/, '@oppenheimer/api'],
   // `API document and client are current`. The client's, not the API's: the
   // plan runs it for the API only when `apiSuites` holds, which this file never sets.
-  [/^scripts\/check-api-client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
+  [/^scripts\/checks\/api\/client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
   // The API and the runner each have a test that looks up their error codes in this page.
   [/^apps\/docs\/docs\/errors\.md$/, '@oppenheimer/api', '@oppenheimer/runner'],
   // The API's spec on access logs runs each path that holds a secret through the map in this file.
@@ -115,7 +109,7 @@ export const OWNED_PATHS = [
     '@oppenheimer/tsconfig',
   ],
   // A spec of the API's asks this test whether it still tries a rule that has no case there.
-  [/^scripts\/check-api-structure\.test\.mjs$/, '@oppenheimer/api'],
+  [/^scripts\/checks\/api\/structure\.test\.mjs$/, '@oppenheimer/api'],
   // The type check of `e2e` reads it by its path, so nothing in its manifest says so.
   [/^packages\/shared\/src\/sessions\/question-keys\.ts$/, '@oppenheimer/e2e'],
 ];
@@ -200,9 +194,8 @@ export function rootManifestChange(before, after) {
  */
 const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
-  /^scripts\/(check-frontend-structure|check-react-compiler)\.mjs$/,
-  /^scripts\/(frontend-structure-debt|list-reads|query-state-slots|reading-hooks)\.mjs$/,
-  /^scripts\/(module-layout|react-effects|skeleton-shape|skeleton-slab-debt)\.mjs$/,
+  /^scripts\/checks\/frontend\/(structure|react-compiler)\.mjs$/,
+  /^scripts\/checks\/frontend\/structure\//,
   /^apps\/web\/\.dependency-cruiser\.cjs$/,
   /^packages\/tsconfig\/depcruise\//,
   /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,

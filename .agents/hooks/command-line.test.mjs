@@ -18,7 +18,7 @@ const start = (script, ...args) => {
   return { status, stdout, stderr };
 };
 
-for (const script of ['scripts/check-practices.mjs'])
+for (const script of ['scripts/checks/repo/practices.mjs'])
   describe(script, () => {
     const help = start(script, '--help');
 

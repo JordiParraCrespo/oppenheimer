@@ -47,7 +47,7 @@ One incident is a bug fix, not a class.
    tier's), `apps/runner/internal/arch/arch_test.go`, a `noRestrictedImports`
    in `biome.json`. Replace a hand-synced list with one source of truth or a
    coverage spec that holds the two sides together, the way
-   `scripts/environment-coverage.test.mjs` holds `.env.example`.
+   `scripts/checks/repo/environment-coverage.test.mjs` holds `.env.example`.
    Delete old ways and dead code an agent would copy.
 2. **Make the bad state unwritable with types**: a Zod schema in
    `packages/shared`, a union instead of a string, a branded id. If bad code
@@ -56,8 +56,8 @@ One incident is a bug fix, not a class.
    file in `scripts/practices/`. `scripts/practices/README.md` says how to
    write and test one, and how its ledger lets the old breaches stand and
    fails a new one. Three kinds of rule have a check that sees more:
-   - the layout of a module or a feature: `scripts/check-api-structure.mjs`,
-     `scripts/check-frontend-structure.mjs`;
+   - the layout of a module or a feature: `scripts/checks/api/structure.mjs`,
+     `scripts/checks/frontend/structure.mjs`;
    - what only the running API or its schema knows: a coverage spec under
      `apps/api/src/__tests__/`;
    - Go: a test under `apps/runner/internal/arch/`.

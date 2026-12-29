@@ -41,7 +41,7 @@ function checkout(files) {
   for (const path of [
     '.agents/hooks',
     'packages/tsconfig/depcruise/api-modules.cjs',
-    'scripts/check-practices.mjs',
+    'scripts/checks/repo/practices.mjs',
     'scripts/practices/support',
   ])
     cpSync(join(ROOT, path), join(root, path), { recursive: true });
@@ -91,9 +91,9 @@ test('the practices hold in a checkout without the evals, and nothing of the eva
 
   hideEvals(root);
   assert.equal(existsSync(join(root, ANSWERS)), false);
-  assertPasses('scripts/check-practices.mjs', '--changed');
+  assertPasses('scripts/checks/repo/practices.mjs', '--changed');
   // It reads the whole tree, and writes what it finds too high in a ledger.
-  assertPasses('scripts/check-practices.mjs', '--shrink');
+  assertPasses('scripts/checks/repo/practices.mjs', '--shrink');
   assert.equal(git('status', '--porcelain'), '');
 });
 

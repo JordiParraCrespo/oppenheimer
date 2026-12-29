@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { loadPractices } from '../check-practices.mjs';
+import { loadPractices } from '../checks/repo/practices.mjs';
 import { checkoutTree } from './support/checkout.mjs';
 import { refusedIn } from './support/harness.mjs';
 

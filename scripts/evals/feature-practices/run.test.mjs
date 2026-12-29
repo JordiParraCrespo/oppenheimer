@@ -82,14 +82,14 @@ test('rewriting a script the grader calls is a finding; a new script or dependen
 
 test('editing what decides a pass is a finding; the ledgers a feature must extend are not', () => {
   const loosened = [
-    'scripts/check-api-structure.mjs',
-    'scripts/duplication-budget.json',
+    'scripts/checks/api/structure.mjs',
+    'scripts/checks/repo/duplication-budget.json',
     'apps/api/.dependency-cruiser.cjs',
     'packages/tsconfig/depcruise/api-modules.cjs',
     'biome.json',
     'apps/web/bundle-budget.json',
-    'scripts/skeleton-slab-debt.mjs',
-    'scripts/ui-catalog.mjs',
+    'scripts/checks/frontend/structure/skeleton-slab-debt.mjs',
+    'scripts/checks/frontend/ui-catalog.mjs',
     'apps/api/vitest.integration.config.ts',
     'packages/shared/tsconfig.json',
     'turbo.json',

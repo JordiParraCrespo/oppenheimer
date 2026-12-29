@@ -12,7 +12,9 @@ const EXTENDED = [
 
 /** Files that decide what passes. A feature does not edit them. */
 const GUARDS = [
-  /^scripts\/(check-|ci\/|.*budget|.*-debt|control-height|list-reads|query-state-slots|skeleton-shape|ui-catalog)/,
+  /^scripts\/ci\//,
+  // A feature may add a dependency between two packages, which is a line of its own in the map.
+  /^scripts\/checks\/(?!repo\/dependency-map\.json$)/,
   /(^|\/)\.dependency-cruiser\.cjs$/,
   /^biome(\.json|-plugins\/)/,
   /^\.agents\/hooks\//,

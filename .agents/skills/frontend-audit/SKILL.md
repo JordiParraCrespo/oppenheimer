@@ -36,7 +36,7 @@ re-diagnose a check's failure by hand: quote its output.
 | --- | --- |
 | `M-structure` | `pnpm check:structure` |
 | `M-arch` | `pnpm arch` (needs the workspace built; turbo builds it) |
-| `M-practices` | `node scripts/check-practices.mjs` (`pnpm check:practices` without the tests that read the documents) |
+| `M-practices` | `node scripts/checks/repo/practices.mjs` (`pnpm check:practices` without the tests that read the documents) |
 | `M-biome` | `pnpm exec biome lint --error-on-warnings apps/web packages/frontend` |
 | `M-design` | `pnpm lint:design` (rules at `warn` are counts to watch, not failures; report a count that went up) |
 | `M-compiler` | `pnpm check:compiler` (lists what the React Compiler leaves uncompiled; report a file that is new to the list, and judge each one under `R10`) |
@@ -227,7 +227,7 @@ How:
    or that you cannot get green, is reverted and its finding stays open with
    the reason. Never loosen a check, a budget or a rule to get green. A fix
    that took out a hit which a practice's ledger counts fails `M-practices`
-   until `node scripts/check-practices.mjs --shrink` has lowered the ledger:
+   until `node scripts/checks/repo/practices.mjs --shrink` has lowered the ledger:
    commit it with the fix.
 3. Re-run Step 2 on the files you changed. A fix that brings in a new finding
    is reverted.

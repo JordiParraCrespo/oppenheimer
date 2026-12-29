@@ -193,7 +193,7 @@ export function plan(
   // The pending changesets assemble into the plan the Release workflow builds
   // on main; a changeset mixing an ignored package with versioned ones fails here.
   add('lint', 'Changesets', 'pnpm', ['check:changesets']);
-  // How much of the code is a copy, held under `scripts/duplication-budget.json`;
+  // How much of the code is a copy, held under `scripts/checks/repo/duplication-budget.json`;
   // raising a ceiling is the user's call, like the bundle budget's.
   add('lint', 'Duplication budget', 'pnpm', ['check:duplication'], { lane: 'lint repo' });
   // The runner release path's refusals: no keys, unsigned, tampered.
@@ -202,10 +202,10 @@ export function plan(
   add('lint', 'Dev deployment', 'pnpm', ['check:deploy'], { lane: 'lint repo' });
   add('lint', 'Frontend structure', 'pnpm', ['check:structure'], { lane: 'lint web' });
   // The design-system catalog names only public components, and every
-  // component has a row or an `// uncatalogued:` reason (`scripts/ui-catalog.mjs`).
+  // component has a row or an `// uncatalogued:` reason (`scripts/checks/frontend/ui-catalog.mjs`).
   add('lint', 'UI catalog', 'pnpm', ['check:ui-catalog'], { lane: 'lint web' });
   // Every control stands on the 28 / 34 / 42 ramp; a hand-written height
-  // fails beyond its debt (`scripts/control-heights.mjs`).
+  // fails beyond its debt (`scripts/checks/frontend/control-heights.mjs`).
   add('lint', 'Control heights', 'pnpm', ['check:control-heights'], { lane: 'lint web' });
   // The React Compiler gives up silently on a function it cannot compile (the
   // build prints nothing). The web tier is at zero bail-outs; keep it.
@@ -237,7 +237,7 @@ export function plan(
     // commits, so it has nothing to say about uncommitted work.
     add('lint', 'Product notes in sync', 'sh', [
       '-c',
-      'node scripts/check-product-sync.mjs && node --test scripts/check-product-sync.test.mjs',
+      'node scripts/checks/repo/product-sync.mjs && node --test scripts/checks/repo/product-sync.test.mjs',
     ]);
   }
   // The guide every bot reads (`@oppenheimer/shared/guide`) is the docs
@@ -388,7 +388,7 @@ export function plan(
     if (needsApiClient) {
       add('test', 'API document and client are current', 'sh', [
         '-c',
-        'node scripts/check-api-client.mjs && node --test scripts/check-api-client.test.mjs',
+        'node scripts/checks/api/client.mjs && node --test scripts/checks/api/client.test.mjs',
       ]);
     }
     // The go job runs every Go module's tests once, or has none to run;

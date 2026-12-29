@@ -17,7 +17,7 @@
  * throwaway spec, git-ignored, that reaches a state an empty account cannot
  * (a dialog open, a host online) and screenshots it there. It empties
  * `.screenshots/` first, so the folder never mixes two runs. Chromium is the
- * machine's own where it ships one (`scripts/chromium.mjs`), so nothing is
+ * machine's own where it ships one (`scripts/lib/chromium.mjs`), so nothing is
  * downloaded.
  *
  * The manifest records the fingerprint of the branch's visual change
@@ -31,7 +31,7 @@ import { connect } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { visualChange } from '../../.agents/hooks/visual-change.mjs';
-import { chromiumPath } from '../chromium.mjs';
+import { chromiumPath } from '../lib/chromium.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = resolve(ROOT, '.screenshots');

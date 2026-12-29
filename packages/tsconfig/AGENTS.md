@@ -35,7 +35,7 @@ the same way.
 - A new rule in `depcruise/` needs a breach in the `leaky` fixture of its
   configuration and a line in `depcruise/package-rules.test.mjs`, which fails
   without one. A rule for the console's modules (`moduleRules` in
-  `frontend-app.cjs`) has its case in `scripts/module-boundaries.test.mjs`
+  `frontend-app.cjs`) has its case in `scripts/checks/frontend/structure/module-boundaries.test.mjs`
   instead, which fails without one too.
 
 The dependency-cruiser factories in `depcruise/` are described in [`.agents/rules/frontend-architecture.md`](../../.agents/rules/frontend-architecture.md),

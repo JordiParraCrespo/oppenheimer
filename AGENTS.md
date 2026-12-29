@@ -39,7 +39,7 @@ lifecycle from the host. `apps/runner/README.md` says what works today.
   starter's kernel design, kept as history).
 - When a decision changes, add a dated line to `product/decisions.md`; never
   rewrite an earlier line. Keep `product/brief.html` in sync.
-  `scripts/check-product-sync.mjs` fails a branch that changes the roadmap or
+  `scripts/checks/repo/product-sync.mjs` fails a branch that changes the roadmap or
   the archive without both; an edit that changes no decision says so in a
   commit trailer, `Product-Sync: <why>`.
 - The runner is `apps/runner/README.md` and `apps/runner/ARCHITECTURE.md`; the
@@ -161,7 +161,7 @@ Two steps, on what the branch changes. They find what agents here most often
 leave wrong while every other check is green.
 
 1. **Read your own diff once more**, against the list below.
-2. **Run the practices**: `node scripts/check-practices.mjs --changed`. Each one
+2. **Run the practices**: `node scripts/checks/repo/practices.mjs --changed`. Each one
    says what to write instead. A ledger counts the breaches from before and only
    shrinks: never raise one.
 
@@ -196,6 +196,7 @@ a rule by the paths in its frontmatter; open it yourself all the same.
 | writing any TypeScript or a script | `readable-code.md` (branches, named values, closed sets, comments, reuse) |
 | writing anything in `apps/api` | `apps/api/CONTRIBUTING.md` (each kind of piece, with the file to copy), `apps/api/ARCHITECTURE.md` (Domain-Driven Hexagon), `nestjs-architecture.md` (slices, CQRS, errors as RFC 7807, events), `nestjs-di.md`, `api-config.md` (config, controllers, Swagger, rate limits); a new module is `/scaffold-module` |
 | touching a table, an entity or a migration | `database-design.md`, `typeorm.md`; a new table is `/design-database` |
+| adding or moving a script or a repo check | `scripts/README.md` (which folder, and how CI finds it) |
 | writing or pruning a backend test | `testing-backend.md`; the value bar is `/test-audit` |
 | writing a test of the console or of a frontend package, or a change there that needs one | `testing-frontend.md` |
 | building a `packages/backend/*` package | `backend-packages.md` (exports, pluggable vs library) |
@@ -247,7 +248,7 @@ pnpm arch                 # Architecture boundaries (dependency-cruiser), API an
 pnpm check:structure      # Frontend layout contract
 pnpm check:flags          # Feature flags: none past expiry, none declared but unread
 pnpm check:practices      # The written rules a script can see (scripts/practices/)
-pnpm check:duplication    # Copied code under its budget (scripts/duplication-budget.json)
+pnpm check:duplication    # Copied code under its budget (scripts/checks/repo/duplication-budget.json)
 pnpm check:singletons     # One installed copy of each React singleton for apps/web (pnpm-lock.yaml)
 pnpm docker:dev           # Start Postgres + Redis
 pnpm ci:local             # CI, locally: what the branch touches (--all for everything, --dirty to lint uncommitted work)

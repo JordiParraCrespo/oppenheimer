@@ -34,7 +34,7 @@ git history at `5c71d9427`, for example
 
 - **A decision changes:** add a dated line to [`decisions.md`](decisions.md)
   without rewriting the earlier lines, and keep `brief.html` in sync.
-  `scripts/check-product-sync.mjs` fails a branch that changes the roadmap or
+  `scripts/checks/repo/product-sync.mjs` fails a branch that changes the roadmap or
   the archive without both; an edit that changes no decision says so in a
   commit trailer, `Product-Sync: <why>`.
 - **A new design:** the pull request that builds it says what it does and why;

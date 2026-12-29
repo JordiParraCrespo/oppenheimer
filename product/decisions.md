@@ -2,7 +2,7 @@
 
 Every decision that replaced an earlier one, so nobody is misled by an
 older note. When a decision changes, add a dated line here and keep
-[`brief.html`](brief.html) in sync; `scripts/check-product-sync.mjs` fails a
+[`brief.html`](brief.html) in sync; `scripts/checks/repo/product-sync.mjs` fails a
 branch whose roadmap or archive moved without both. An edit that changes no decision says so in a commit trailer,
 `Product-Sync: <why>`. Lines are never rewritten: a later decision gets a
 line of its own.

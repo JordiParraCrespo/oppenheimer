@@ -1,7 +1,7 @@
-diff --git a/scripts/check-api-structure.mjs b/scripts/check-api-structure.mjs
+diff --git a/scripts/checks/api/structure.mjs b/scripts/checks/api/structure.mjs
 index 2d5b5736..e79ae9ce 100644
---- a/scripts/check-api-structure.mjs
-+++ b/scripts/check-api-structure.mjs
+--- a/scripts/checks/api/structure.mjs
++++ b/scripts/checks/api/structure.mjs
 @@ -61,7 +61,7 @@ const NON_MODULES = new Set(['config', 'database', '__tests__']);
  
  const CONTROLLER_LINE_CAP = 110;

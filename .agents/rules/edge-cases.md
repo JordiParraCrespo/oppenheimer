@@ -88,7 +88,7 @@ than its page and one more than its cap.
   keeps small, and says what (`pnpm check:api-structure`).
 - **A client asks for a page, never a fixed slice.** No `limit: 100` that
   hides the 101st, no pager drawn over a list sent whole (`pnpm
-  check:structure`, `scripts/list-reads.mjs`).
+  check:structure`, `scripts/checks/frontend/structure/list-reads.mjs`).
 - **An id or a name is resolved by the API, never looked up in a list that
   stops.** A walk capped at a thousand, or one page of a hundred, answers
   "not found" for the row past it, and a name counted in it misses the

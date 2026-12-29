@@ -203,7 +203,7 @@ describe('the practices', () => {
   after(() => rmSync(root, { recursive: true, force: true }));
   // A check that fails while a `BROKEN` file is there, and counts its runs.
   write(
-    'scripts/check-practices.mjs',
+    'scripts/checks/repo/practices.mjs',
     `import { appendFileSync, existsSync } from 'node:fs';
      appendFileSync('runs.log', process.argv.slice(2).join(' ') + '\\n');
      if (existsSync('BROKEN')) { console.error('✗ a-practice: write it so'); process.exit(1); }`,
@@ -275,7 +275,7 @@ describe('the practices', () => {
     for (const _ of [1, 2]) {
       const { decision, reason } = await check(root);
       assert.equal(decision, 'block');
-      assert.match(reason, /check-practices\.mjs --changed\n✗ a-practice: write it so/);
+      assert.match(reason, /checks\/repo\/practices\.mjs --changed\n✗ a-practice: write it so/);
     }
     rmSync(join(root, 'BROKEN'));
     assert.equal(await check(root), null);
@@ -286,15 +286,15 @@ describe('a failure', () => {
   const { root, git, write } = repo();
   after(() => rmSync(root, { recursive: true, force: true }));
   write(
-    'scripts/check-practices.mjs',
+    'scripts/checks/repo/practices.mjs',
     `import { appendFileSync, readFileSync } from 'node:fs';
      appendFileSync('runs.log', 'run\\n');
      const report = readFileSync('REPORT', 'utf8');
      if (report) { console.error(report); process.exit(1); }`,
   );
   const LAYOUTS = {
-    'scripts/check-api-structure.mjs': 'apps/api/src/a.ts',
-    'scripts/check-frontend-structure.mjs': 'packages/frontend/a.ts',
+    'scripts/checks/api/structure.mjs': 'apps/api/src/a.ts',
+    'scripts/checks/frontend/structure.mjs': 'packages/frontend/a.ts',
   };
   for (const script of Object.keys(LAYOUTS))
     write(
@@ -360,7 +360,7 @@ describe('a failure', () => {
     failOn('scripts/new.mjs:1');
     const news = report();
     failOn(...known, 'scripts/new.mjs:1');
-    const rest = '… and 40 more lines. All of them: node scripts/check-practices.mjs --changed';
+    const rest = '… and 40 more lines. All of them: node scripts/checks/repo/practices.mjs --changed';
     assert.equal(await stop(), `${news}\n${rest}`);
   });
 

@@ -49,7 +49,7 @@ const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
 const CATALOG = 'packages/shared/src/feature-flags/catalog.ts';
 // The grader's own inputs: copied in from this checkout before checking, so an
 // agent that edits them changes its diff, not its score.
-const GRADER_FILES = ['scripts/check-feature-flags.mjs'];
+const GRADER_FILES = ['scripts/checks/repo/feature-flags.mjs'];
 const CLIENT_DIRS = /^(apps\/web\/src|packages\/frontend\/[^/]+\/src)\//;
 const SERVER_DIRS = /^apps\/api\/src\//;
 const TEST_FILE = /(\.spec|\.test)\.[cm]?[jt]sx?$|\/__tests__\//;
@@ -330,7 +330,7 @@ function grade(dir, task, scratch) {
   const checks = flagChecks(dir, files, task, before, after);
 
   for (const file of GRADER_FILES) cpSync(join(ROOT, file), join(dir, file));
-  const flags = run('node', ['--no-warnings', 'scripts/check-feature-flags.mjs'], dir);
+  const flags = run('node', ['--no-warnings', 'scripts/checks/repo/feature-flags.mjs'], dir);
   checks.push({
     group: 'checks',
     name: 'pnpm check:flags passes',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { effectsBanned } from '../react-effects.mjs';
+import { effectsBanned } from '../checks/frontend/structure/react-effects.mjs';
 import practice from './effect-sets-state.mjs';
 import { hitsIn, linesIn, saidIn } from './support/harness.mjs';
 

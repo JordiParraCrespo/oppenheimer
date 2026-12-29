@@ -1,0 +1,27 @@
+# Scripts
+
+What this repository runs on itself. Every file is in the folder of its job;
+none sits beside this one. `package.json` names the commands.
+
+| Folder | What is there |
+| --- | --- |
+| `checks/api/` | what the API and the backend packages must hold: modules, their graph, prompts, the generated client, public types |
+| `checks/frontend/` | what the console and the frontend packages must hold: structure, heights, the UI catalog, the compiler, bundle size. The parts of the structure check are in `structure/` |
+| `checks/repo/` | what every package must hold: the practices' runner, comments, copied code, dependencies, flags, changesets, product notes |
+| `practices/` | the written rules a script can see, one file each ([README](practices/README.md)) |
+| `ci/` | the local pipeline: what a branch selects, and what runs for it |
+| `evals/` | the evals of the bots and of the coding agents |
+| `stack/` | the local stack, and the screenshots taken on it |
+| `scaffold/` | what writes the skeleton of new code |
+| `lib/` | what scripts and test suites share |
+| `dev/`, `deploy/`, `runner/`, `monitoring/`, `geoip/` | setting up a checkout, the dev deployment, the runner's releases, logs and metrics, the location database |
+
+## Adding a check
+
+1. Put it in `checks/<area>/<what-it-checks>.mjs`, with its test, and any list
+   of known exceptions or budget it reads, beside it. A rule that reads one file
+   at a time is a [practice](practices/README.md) instead.
+2. Give it a `check:<name>` command in the root `package.json`, and a step in
+   `ci/plan.mjs`.
+3. A change to a file in `checks/` runs the lint job alone. A check that runs in
+   another job needs a row in `OWNED_PATHS` (`ci/selection.mjs`).
