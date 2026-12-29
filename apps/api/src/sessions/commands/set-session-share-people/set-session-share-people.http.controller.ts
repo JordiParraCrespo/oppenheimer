@@ -20,11 +20,11 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { SessionShareNotFoundError } from '../../application/session-errors.factory';
 import { SessionShareResponseDto } from '../../dtos/session-share.response.dto';
+import { SessionShareResponseMapper } from '../../dtos/session-share-response.mapper';
 import {
   FindSessionShareQuery,
   type FoundSessionShare,
 } from '../../queries/find-session-share/find-session-share.query';
-import { SessionShareMapper } from '../../session-share.mapper';
 import { SetSessionSharePeopleCommand } from './set-session-share-people.command';
 import { SetSessionSharePeopleRequest } from './set-session-share-people.request.dto';
 
@@ -38,7 +38,7 @@ export class SetSessionSharePeopleHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: SessionShareMapper,
+    private readonly mapper: SessionShareResponseMapper,
   ) {}
 
   @Patch(':id/share/people')

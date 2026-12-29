@@ -14,7 +14,6 @@ import { FindInstallationsQuery } from '../../../github/queries/find-installatio
 import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../../pull-requests/queries/find-pull-request/find-pull-request.query';
 import { botSubscriptionRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
@@ -68,7 +67,6 @@ function setup(
     new BotPullRequestWatchResolver(
       botSubscriptionRepositoryFake(subscriptions),
       queryBusFake(queries.execute),
-      new BotSubscriptionMapper(),
       new BotRepositoryLookupResolver(
         queryBusFake(queries.execute),
         repositoryAccessFake({ repositoryOf: async () => ({ ...REPO, archived: false }) as never }),

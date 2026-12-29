@@ -4,8 +4,8 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import { CalendarResource } from '../calendar.resource';
-import { CalendarConnectionMapper } from '../calendar-connection.mapper';
 import type { CalendarConnectionEntity } from '../domain/calendar-connection.entity';
+import { CalendarConnectionMapper } from './calendar-connection.mapper';
 import { CalendarConnectionOrmEntity } from './calendar-connection.orm-entity';
 import type { CalendarConnectionRepositoryPort } from './calendar-connection.repository.port';
 

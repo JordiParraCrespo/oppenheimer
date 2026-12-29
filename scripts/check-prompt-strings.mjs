@@ -57,7 +57,7 @@ export const LEDGER = [
     why: "a log record's message, for whoever reads the API's log",
   },
   {
-    file: 'bots-chat/domain/places/spanish-municipalities.data.ts',
+    file: 'bots-chat/modules/places/domain/spanish-municipalities.data.ts',
     why: "Spain's municipality names, data a place is looked up in, not words for a model",
   },
   {
@@ -198,17 +198,17 @@ export const LEDGER = [
     why: "the line on the person's approval card for a cloud session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/application/sessions/bot-session-text.policy.ts',
     starts: ', and hear back when it ends',
     why: "part of the line on the person's approval card for a session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/application/sessions/bot-session-text.policy.ts',
     starts: ', even with work never pushed',
     why: "part of the line on the person's approval card for closing a session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/application/sessions/bot-session-text.policy.ts',
     starts: 'Close the session "',
     why: "the line on the person's approval card for closing a session",
   },

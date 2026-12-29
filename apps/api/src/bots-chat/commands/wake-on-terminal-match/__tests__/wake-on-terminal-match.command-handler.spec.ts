@@ -26,7 +26,6 @@ import {
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
-import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
@@ -97,14 +96,7 @@ function setup(stored: BotSubscriptionEntity | null = subscription()) {
   const handler = new WakeOnTerminalMatchCommandHandler(
     subscriptions,
     subjects,
-    new BotSessionWakeResolver(
-      subscriptions,
-      turns,
-      stream,
-      new BotSubscriptionMapper(),
-      botSessionWatchResolverFake(watches),
-    ),
-    new BotSubscriptionMapper(),
+    new BotSessionWakeResolver(subscriptions, turns, stream, botSessionWatchResolverFake(watches)),
     commandBusFake(commands.execute),
   );
   const run = (count: number) =>

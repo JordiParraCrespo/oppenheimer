@@ -13,7 +13,7 @@ import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
 import { GithubTokenProblemResponses } from '../../decorators/github-token-problem-responses.decorator';
 import { GithubTokenPageResponseDto } from '../../dtos/github-token.response.dto';
-import { GithubTokenMapper } from '../../github-token.mapper';
+import { GithubTokenResponseMapper } from '../../dtos/github-token-response.mapper';
 import { FindGithubTokensPageQuery, type ListedGithubToken } from './find-github-tokens-page.query';
 
 @ApiTags('GitHub tokens')
@@ -26,7 +26,7 @@ import { FindGithubTokensPageQuery, type ListedGithubToken } from './find-github
 export class FindGithubTokensPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: GithubTokenMapper,
+    private readonly mapper: GithubTokenResponseMapper,
   ) {}
 
   @Get('page')

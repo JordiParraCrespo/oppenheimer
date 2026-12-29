@@ -8,12 +8,6 @@ import type { ProjectEntity, SessionEntity } from '@oppenheimer/frontend-consume
  */
 export const HIDDEN_PROJECTS_KEY = 'oppenheimer.sidebar.hidden';
 
-/** `hidden` with `id` hidden, or shown. */
-export function withHidden(hidden: readonly string[], id: string, shown: boolean): string[] {
-  const rest = hidden.filter((hiddenId) => hiddenId !== id);
-  return shown ? rest : [...rest, id];
-}
-
 /**
  * What the sidebar lists once the hidden projects are taken out: which
  * projects are drawn (a hidden one is, while the project filter picks it),

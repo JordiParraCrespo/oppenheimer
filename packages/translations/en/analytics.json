@@ -487,10 +487,18 @@
       "cacheHit": "Cache hit rate",
       "cacheHitDetail": "Cache reads as a share of input",
       "perMessage": "Tokens per message",
-      "perMessageDetail": "Input, cache and output per model response in sessions",
-      "botMessages": "Bot messages",
-      "botMessagesDetail": "Messages in the bots' chats. A different unit from a model response, so counted apart.",
-      "notMeasured": "Not measured"
+      "perMessageDetail": "Average per model response in sessions",
+      "notMeasured": "Not measured",
+      "shareOfInput": "Share of all input",
+      "cacheHits": "Cache hits",
+      "none": "No session or bot reported tokens in this range.",
+      "restOfInput": "The rest of the input",
+      "part": {
+        "cached": "Read from cache",
+        "written": "Written to cache",
+        "fresh": "New input",
+        "output": "Output"
+      }
     },
     "models": {
       "loadFailed": "Could not load the models' numbers. Reload the page to try again.",

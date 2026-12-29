@@ -3,7 +3,7 @@ import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { pairedHosts } from '../../support/fleet';
 import { connectInstallation, createSession } from '../../support/sessions';
-import { linkLive, signInAs } from '../../support/web';
+import { linkLive, showTerminal, signInAs } from '../../support/web';
 
 /**
  * Keys typed as the terminal's connection drops reach the pane once: the ones
@@ -58,8 +58,7 @@ test('typing goes on over a connection that drops', async ({ page }) => {
   await signInAs(page, user);
   await page.goto(`/sessions/${session}`);
   await expect.poll(() => screen.includes('CLAUDE-SHIM argv='), { timeout: 120_000 }).toBe(true);
-  const toggle = page.getByRole('group', { name: 'How to read this session' });
-  await toggle.getByRole('button', { name: 'Terminal' }).click();
+  await showTerminal(page);
   await page.locator('.xterm').first().click();
 
   for (const round of [1, 2, 3]) {

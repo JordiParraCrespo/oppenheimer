@@ -8,8 +8,8 @@ import { WorkTaskLogResolver } from '../../application/work-task-log.resolver';
 import type { WorkAnalyticsReader, WorkRange } from '../../database/work-analytics.repository.port';
 import { milestonesNamed, sessionMeasures, workReport } from '../../domain/work-analytics.policy';
 import type { WorkAnalyticsResponseDto } from '../../dtos/work-analytics.response.dto';
+import { WorkAnalyticsResponseMapper } from '../../dtos/work-analytics-response.mapper';
 import { WORK_ANALYTICS_READER } from '../../tasks.di-tokens';
-import { WorkAnalyticsMapper } from '../../work-analytics.mapper';
 import { FindWorkAnalyticsQuery } from './find-work-analytics.query';
 
 /**
@@ -30,7 +30,7 @@ export class FindWorkAnalyticsQueryHandler
     @Inject(SESSION_ANALYTICS_READER)
     private readonly sessions: SessionAnalyticsReader,
     private readonly log: WorkTaskLogResolver,
-    private readonly mapper: WorkAnalyticsMapper,
+    private readonly mapper: WorkAnalyticsResponseMapper,
   ) {}
 
   async execute({ scope, range }: FindWorkAnalyticsQuery): Promise<WorkAnalyticsResponseDto> {

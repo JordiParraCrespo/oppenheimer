@@ -27,6 +27,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SKIPPABLE = ['push-ready', 'lint', 'evals', 'go', 'test', 'integration', 'e2e'];
 
 const BUILD = 'test/turbo build';
+/** What builds the stack's API when the job above is skipped. */
+const BUILD_API = 'services/build the API';
 const REACHED = 'Console tests the change reaches';
 /** The step that runs the unit tests: the console's reached ones, or every selected package's. */
 const unitTests = (consoleFiles) => `test/${consoleFiles ? REACHED : 'turbo test'}`;
@@ -75,7 +77,9 @@ const STACK_UP = 'services/stack up';
  * @param {object} selection  `affected.mjs`'s outputs: scope, packages,
  *   filters, lintOnly (the changed files that the lint job reads and that force
  *   no full run), apiSuites (false when nothing that the API's suites check has
- *   changed), auditEval (false when nothing the frontend audit eval runs changed),
+ *   changed), go (false when nothing the Go job reads changed, though a package
+ *   it covers is affected), auditEval (false when nothing the frontend audit
+ *   eval runs changed),
  *   consoleFiles (the changed console sources, when they are all that needs
  *   the console's tests; null runs the whole suite)
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
@@ -91,6 +95,7 @@ export function plan(
     filters,
     lintOnly = [],
     apiSuites = true,
+    go = true,
     auditEval = true,
     consoleFiles = null,
   },
@@ -116,13 +121,22 @@ export function plan(
     if (pushReady && isFirst) step.after = [pushReady.id, ...(extra.after ?? [])];
     steps.push(step);
   };
-  /** Waits for the build, when this run has one. */
-  const afterBuild = () => (any && !dirty && !skip.has('test') ? { after: [BUILD] } : {});
 
   const apiChanged = touches('@oppenheimer/api') && apiSuites;
   const needsIntegration = !dirty && apiChanged && !skip.has('integration');
   const needsE2e = !dirty && (apiChanged || touches('@oppenheimer/e2e')) && !skip.has('e2e');
   const needsStack = needsIntegration || needsE2e;
+
+  /** The step that builds: the test job's, or the stack's own when that job is skipped. */
+  const findBuildStep = () => {
+    if (!any || dirty) return null;
+    if (!skip.has('test')) return BUILD;
+    return needsStack ? BUILD_API : null;
+  };
+  const buildStep = findBuildStep();
+  /** Waits for the build, when this run has one. */
+  const afterBuild = () => (buildStep ? { after: [buildStep] } : {});
+
   // The backend packages' and the agents SDK's declarations, checked whatever else the diff touched.
   const needsPublicApi =
     scope === 'all' ||
@@ -201,6 +215,8 @@ export function plan(
   add('lint', 'Duplication budget', 'pnpm', ['check:duplication'], { lane: 'lint repo' });
   // The runner release path's refusals: no keys, unsigned, tampered.
   add('lint', 'Runner release publishing', 'pnpm', ['check:runner-release'], { lane: 'lint repo' });
+  // A server's setting never breaks the release already running on it.
+  add('lint', 'Dev deployment', 'pnpm', ['check:deploy'], { lane: 'lint repo' });
   add('lint', 'Frontend structure', 'pnpm', ['check:structure'], { lane: 'lint web' });
   // The design-system catalog names only public components, and every
   // component has a row or an `// uncatalogued:` reason (`scripts/ui-catalog.mjs`).
@@ -261,8 +277,8 @@ export function plan(
     ]);
   }
   // The frontend audit's fixtures: each case still typechecks, and the
-  // mechanical checks fail only where the case says they should. Slow (a
-  // worktree and a typecheck per case, about eight minutes), so it is a job of its
+  // mechanical checks fail only where the case says they should. Slow (its
+  // own worktree, and every whole-console check run over it), so it is a job of its
   // own, and runs when the eval or a check that it uses changed, and with `--all`:
   // the scheduled run catches the console moving under a case. What a new practice
   // refuses in one shows in the eval's own tests, above.
@@ -299,17 +315,25 @@ export function plan(
 
   if (dirty) return steps;
 
-  let goTouched =
-    packages.some((name) => name.startsWith('@oppenheimer/go-')) || touches('@oppenheimer/runner');
-  // e2e/netsim, the network simulator, is a Go module inside the e2e package.
-  goTouched ||= touches('@oppenheimer/e2e');
-  if (goTouched) {
+  // Three ways in: the shared modules, the runner, and the network simulator
+  // (`e2e/netsim`), a Go module inside the e2e package.
+  const goSelected =
+    packages.some((name) => name.startsWith('@oppenheimer/go-')) ||
+    touches('@oppenheimer/runner') ||
+    touches('@oppenheimer/e2e');
+  if (go && goSelected) {
     // After the build and the generated-files check: both have
     // `packages/shared` write the runner's `*.gen.go`, and a Go step reading
     // one mid-write fails to parse it.
     const regenerates = touches('@oppenheimer/shared') || touches('@oppenheimer/runner');
-    const goAfter = afterBuild().after
-      ? { after: [BUILD, ...(regenerates ? ['test/Generated files unchanged'] : [])] }
+    const built = afterBuild().after;
+    const goAfter = built
+      ? {
+          after: [
+            ...built,
+            ...(regenerates && !skip.has('test') ? ['test/Generated files unchanged'] : []),
+          ],
+        }
       : {};
     add('go', 'go vet', 'go', ['vet', 'github.com/jordiparracrespo/oppenheimer/...'], goAfter);
     // NUL-delimited, like `packages/go/Makefile`: unquoted, the module
@@ -384,8 +408,11 @@ export function plan(
         'node scripts/check-api-client.mjs && node --test scripts/check-api-client.test.mjs',
       ]);
     }
-    // The go job runs every Go module's tests once; Turborepo would run them again.
-    const notGo = goTouched ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner'] : [];
+    // The go job runs every Go module's tests once, or has none to run;
+    // Turborepo would run them again.
+    const notGo = goSelected
+      ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner']
+      : [];
     if (consoleFiles) {
       // Vitest follows the imports from each spec, `import()` included, and
       // runs those that lead to one of these files. A spec that reads a source
@@ -453,8 +480,18 @@ export function plan(
       'api-port-free',
     ]);
     add('services', 'stack services', 'node', ['scripts/stack/stack.mjs', 'up', '--no-api']);
+    // With the test job skipped, nothing else builds the API the stack runs.
+    if (buildStep === BUILD_API) {
+      add('services', 'build the API', 'pnpm', [
+        'turbo',
+        'run',
+        'build',
+        '--filter=@oppenheimer/api',
+        '--filter=@oppenheimer/e2e',
+      ]);
+    }
     add('services', 'stack up', 'node', ['scripts/stack/stack.mjs', 'up', '--no-build'], {
-      after: [BUILD],
+      after: [buildStep],
     });
     if (needsIntegration) {
       // Ryuk is one more image to pull from Docker Hub; every suite stops its

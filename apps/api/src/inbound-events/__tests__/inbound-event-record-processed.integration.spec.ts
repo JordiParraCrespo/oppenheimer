@@ -2,13 +2,13 @@ import { type DomainEvent, OutboxMessageSchema, OutboxService } from '@oppenheim
 import { DataSource, type EntityManager, type Logger as TypeOrmLogger } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { InboundDeliveryOrmEntity } from '../database/inbound-delivery.orm-entity';
+import { InboundEventMapper } from '../database/inbound-event.mapper';
 import { InboundEventOrmEntity } from '../database/inbound-event.orm-entity';
 import {
   INBOUND_EVENT_INSERT_BATCH,
   InboundEventRepository,
 } from '../database/inbound-event.repository';
 import type { ExternalEvent, InboundDelivery } from '../domain/external-event.types';
-import { InboundEventMapper } from '../inbound-event.mapper';
 
 /**
  * `recordProcessed` against a real Postgres, where its inserts are written in

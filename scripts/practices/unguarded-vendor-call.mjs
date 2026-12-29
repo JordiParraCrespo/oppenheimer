@@ -62,7 +62,7 @@ function checkSend(send, file) {
 
 export default {
   rule: 'apps/api/CONTRIBUTING.md#12. Outbound transport',
-  fix: 'Send it as `apps/api/src/bots-chat/infrastructure/google-places.gateway.ts` does: `fetchUpstream` as the `send` of one `UpstreamLimiter.exchange`, the caller’s `signal` given to both. A new gateway also adds its entry to `GATEWAYS` in `apps/api/src/__tests__/upstream-transport.spec.ts`.',
+  fix: 'Send it as `apps/api/src/bots-chat/modules/places/infrastructure/google-places.gateway.ts` does: `fetchUpstream` as the `send` of one `UpstreamLimiter.exchange`, the caller’s `signal` given to both. A new gateway also adds its entry to `GATEWAYS` in `apps/api/src/__tests__/upstream-transport.spec.ts`.',
   reads: (path) => isBackend(path) && isProduction(path) && !SENDS_ITSELF.test(path),
   prepare: (tree, { parse }) => provenFiles(tree, parse),
   on: {

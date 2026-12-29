@@ -20,15 +20,15 @@ It shows the four pieces the generator most often gets wrong:
   write is versioned;
 - a **command** that answers only the id, with the controller reading the
   result back through a query;
-- a **mapper limited to translation**: domain ↔ ORM ↔ response, and the page
-  envelope. No rule, no domain event, no default the domain decides.
+- two **mappers limited to translation**, each in the layer it serves: rows ↔
+  domain in `database/`, the answer and its page envelope in `dtos/`. No rule,
+  no domain event, no default the domain decides.
 
 ```
 bookmarks/
 ├── bookmarks.module.ts
 ├── bookmarks.di-tokens.ts
 ├── bookmarks.resource.ts
-├── bookmark.mapper.ts
 ├── domain/
 │   ├── bookmark.entity.ts
 │   ├── bookmarks.errors.ts
@@ -36,6 +36,7 @@ bookmarks/
 ├── application/
 │   └── bookmark-errors.factory.ts
 ├── database/
+│   ├── bookmark.mapper.ts
 │   ├── bookmark.orm-entity.ts
 │   ├── bookmark.repository.port.ts
 │   └── bookmark.repository.ts
@@ -53,7 +54,9 @@ bookmarks/
 ├── queries/find-bookmark/            # no controller: the rename's read-back
 │   ├── find-bookmark.query.ts
 │   └── find-bookmark.query-handler.ts
-├── dtos/bookmark.response.dto.ts
+├── dtos/
+│   ├── bookmark.response.dto.ts
+│   └── bookmark-response.mapper.ts
 └── __tests__/
     ├── bookmark.entity.spec.ts
     └── bookmarks-ports.spec-support.ts   # the port's fake, for every handler's spec
@@ -291,9 +294,9 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { OutboxService, Paginated, writeVersioned } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
-import { BookmarkMapper } from '../bookmark.mapper';
 import { BookmarkResource } from '../bookmarks.resource';
 import type { BookmarkEntity } from '../domain/bookmark.entity';
+import { BookmarkMapper } from './bookmark.mapper';
 import { BookmarkOrmEntity } from './bookmark.orm-entity';
 import type { BookmarkRepositoryPort, FindBookmarksParams } from './bookmark.repository.port';
 
@@ -347,23 +350,19 @@ export class BookmarkRepository
 }
 ```
 
-## The mapper: `bookmark.mapper.ts`
+## The mapper between rows and the domain: `database/bookmark.mapper.ts`
 
-Field-for-field translation and the page envelope, and nothing else. It is where a response DTO is built: a controller that writes `new BookmarkResponseDto()` or `as BookmarkResponseDto` fails `response-dto-outside-mapper`. A rule (a cursor codec, a default, the events a write owes) is a `domain/*.policy.ts` or `*.factory.ts`, and a mapper that imports a `*.domain-event.ts` fails `mapper-imports-domain-event`.
+Field-for-field translation for the repository beside it, and nothing else. A rule (a cursor codec, a default, the events a write owes) is a `domain/*.policy.ts` or `*.factory.ts`, and a mapper that imports a `*.domain-event.ts` fails `mapper-imports-domain-event`. It names nothing of `dtos/` (`database-knows-no-response`).
 
 ```typescript
 import { Injectable } from '@nestjs/common';
-import { toPageMeta } from '@oppenheimer/backend-core';
-import type { Mapper, Paginated } from '@oppenheimer/backend-ddd';
-import { BookmarkOrmEntity } from './database/bookmark.orm-entity';
-import { BookmarkEntity } from './domain/bookmark.entity';
-import { BookmarkPageResponseDto, BookmarkResponseDto } from './dtos/bookmark.response.dto';
+import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
+import { BookmarkEntity } from '../domain/bookmark.entity';
+import { BookmarkOrmEntity } from './bookmark.orm-entity';
 
 /** Translation only: no rule, no default the domain decides, no domain event. */
 @Injectable()
-export class BookmarkMapper
-  implements Mapper<BookmarkEntity, BookmarkOrmEntity, BookmarkResponseDto>
-{
+export class BookmarkMapper implements PersistenceMapper<BookmarkEntity, BookmarkOrmEntity> {
   toPersistence(entity: BookmarkEntity): BookmarkOrmEntity {
     const record = new BookmarkOrmEntity();
     record.id = entity.id;
@@ -381,23 +380,6 @@ export class BookmarkMapper
       updatedAt: record.updatedAt,
       props: { organizationId: record.organizationId, title: record.title, url: record.url },
     });
-  }
-
-  toResponse(entity: BookmarkEntity): BookmarkResponseDto {
-    const dto = new BookmarkResponseDto();
-    dto.id = entity.id;
-    dto.title = entity.title;
-    dto.url = entity.url;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
-    return dto;
-  }
-
-  toPageResponse(page: Paginated<BookmarkEntity>): BookmarkPageResponseDto {
-    const dto = new BookmarkPageResponseDto();
-    dto.data = page.data.map((bookmark) => this.toResponse(bookmark));
-    dto.meta = toPageMeta(page);
-    return dto;
   }
 }
 ```
@@ -445,6 +427,38 @@ export class BookmarkPageResponseDto extends PaginatedResponseDto(
   BookmarkResponseDto,
   BookmarkPageMetaDto,
 ) {}
+```
+
+## The mapper that builds the answer: `dtos/bookmark-response.mapper.ts`
+
+The fields a client is shown, and the page envelope. It is the one place a response DTO is built: a controller that writes `new BookmarkResponseDto()` or `as BookmarkResponseDto` fails `response-dto-outside-mapper`. It is handed the entity and never sees the ORM record (`orm-entity-stays-in-database`).
+
+```typescript
+import { Injectable } from '@nestjs/common';
+import { toPageMeta } from '@oppenheimer/backend-core';
+import type { Paginated, ResponseMapper } from '@oppenheimer/backend-ddd';
+import type { BookmarkEntity } from '../domain/bookmark.entity';
+import { BookmarkPageResponseDto, BookmarkResponseDto } from './bookmark.response.dto';
+
+@Injectable()
+export class BookmarkResponseMapper implements ResponseMapper<BookmarkEntity, BookmarkResponseDto> {
+  toResponse(entity: BookmarkEntity): BookmarkResponseDto {
+    const dto = new BookmarkResponseDto();
+    dto.id = entity.id;
+    dto.title = entity.title;
+    dto.url = entity.url;
+    dto.createdAt = entity.createdAt;
+    dto.updatedAt = entity.updatedAt;
+    return dto;
+  }
+
+  toPageResponse(page: Paginated<BookmarkEntity>): BookmarkPageResponseDto {
+    const dto = new BookmarkPageResponseDto();
+    dto.data = page.data.map((bookmark) => this.toResponse(bookmark));
+    dto.meta = toPageMeta(page);
+    return dto;
+  }
+}
 ```
 
 ## The paginated read: `queries/find-bookmarks/find-bookmarks.request.dto.ts`
@@ -524,9 +538,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BookmarkMapper } from '../../bookmark.mapper';
 import type { BookmarkEntity } from '../../domain/bookmark.entity';
 import { BookmarkPageResponseDto } from '../../dtos/bookmark.response.dto';
+import { BookmarkResponseMapper } from '../../dtos/bookmark-response.mapper';
 import { FindBookmarksQuery } from './find-bookmarks.query';
 import { FindBookmarksRequest } from './find-bookmarks.request.dto';
 
@@ -539,7 +553,7 @@ import { FindBookmarksRequest } from './find-bookmarks.request.dto';
 export class FindBookmarksHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BookmarkMapper,
+    private readonly mapper: BookmarkResponseMapper,
   ) {}
 
   @Get()
@@ -727,9 +741,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BookmarkMapper } from '../../bookmark.mapper';
 import type { BookmarkEntity } from '../../domain/bookmark.entity';
 import { BookmarkResponseDto } from '../../dtos/bookmark.response.dto';
+import { BookmarkResponseMapper } from '../../dtos/bookmark-response.mapper';
 import { FindBookmarkQuery } from '../../queries/find-bookmark/find-bookmark.query';
 import { RenameBookmarkCommand } from './rename-bookmark.command';
 import { RenameBookmarkRequest } from './rename-bookmark.request.dto';
@@ -744,7 +758,7 @@ export class RenameBookmarkHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BookmarkMapper,
+    private readonly mapper: BookmarkResponseMapper,
   ) {}
 
   @Patch(':id')
@@ -781,20 +795,21 @@ export class RenameBookmarkHttpController {
 
 ## Wiring: `bookmarks.module.ts`
 
-Handlers, the mapper, and the port bound to its adapter. A tenant-scoped module registers its resource with the authorization kernel (`AuthzKernelModule.forFeature`, as `projects` and `hosts` do); without it the resource is missing from the authorization catalog. `exports` lists what another module injects, and that is only what a module publishes (its ports by their tokens), never the adapter class.
+Handlers, the two mappers, and the port bound to its adapter. A tenant-scoped module registers its resource with the authorization kernel (`AuthzKernelModule.forFeature`, as `projects` and `hosts` do); without it the resource is missing from the authorization catalog. `exports` lists what another module injects, and that is only what a module publishes (its ports by their tokens), never the adapter class.
 
 ```typescript
 import { Module, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
-import { BookmarkMapper } from './bookmark.mapper';
 import { BOOKMARK_REPOSITORY } from './bookmarks.di-tokens';
 import { BookmarkResource } from './bookmarks.resource';
 import { RenameBookmarkCommandHandler } from './commands/rename-bookmark/rename-bookmark.command-handler';
 import { RenameBookmarkHttpController } from './commands/rename-bookmark/rename-bookmark.http.controller';
+import { BookmarkMapper } from './database/bookmark.mapper';
 import { BookmarkOrmEntity } from './database/bookmark.orm-entity';
 import { BookmarkRepository } from './database/bookmark.repository';
+import { BookmarkResponseMapper } from './dtos/bookmark-response.mapper';
 import { FindBookmarkQueryHandler } from './queries/find-bookmark/find-bookmark.query-handler';
 import { FindBookmarksHttpController } from './queries/find-bookmarks/find-bookmarks.http.controller';
 import { FindBookmarksQueryHandler } from './queries/find-bookmarks/find-bookmarks.query-handler';
@@ -813,6 +828,7 @@ const queryHandlers: Provider[] = [FindBookmarksQueryHandler, FindBookmarkQueryH
     ...commandHandlers,
     ...queryHandlers,
     BookmarkMapper,
+    BookmarkResponseMapper,
     { provide: BOOKMARK_REPOSITORY, useClass: BookmarkRepository },
   ],
 })

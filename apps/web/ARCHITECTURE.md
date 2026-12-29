@@ -211,7 +211,9 @@ it.
 into the console sit under it: `_auth/_public/` holds the four sign-in screens,
 `_auth/onboarding/` the numbered first-run steps. It is not "everything outside
 the console" — `/`, `/about`, `/privacy`, `/terms`, `/oauth/consent` and the
-pages of a shared artifact or session are outside it too, each its own page with no shared chrome.
+pages of a shared artifact or session are outside it too, each its own page with no shared chrome. `/` and
+`/about` draw nothing: the first opens the console or the sign-in form, the
+second leads to the landing page, a site of its own (`apps/landing`).
 
 The layout route carries no guard, because the two subtrees want opposite ones:
 `_auth/_public.tsx` sends a signed-in visitor to the console,

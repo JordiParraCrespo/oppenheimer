@@ -1,10 +1,11 @@
 import { AgentModelSelect } from '@oppenheimer/design-system-web';
 import { botEffort } from '@oppenheimer/frontend-consumer';
+import { toEffortStops } from '@oppenheimer/frontend-web';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type { BotProvider } from '@oppenheimer/shared/schemas/bot';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { botEngineValue, botProviderOptions, effortStops, providerOfMark } from '../lib/bot-engine';
+import { botEngineValue, botProviderOptions, providerOfMark } from '../lib/bot-engine';
 
 /**
  * The composer's engine, for a bot: the models of the providers the
@@ -57,7 +58,7 @@ export function BotEngineChips({
       effort={
         levels
           ? {
-              stops: effortStops(levels.levels, {
+              stops: toEffortStops(levels.levels, {
                 none: t('common.launch.effort.none'),
                 minimal: t('common.launch.effort.minimal'),
                 low: t('common.launch.effort.low'),

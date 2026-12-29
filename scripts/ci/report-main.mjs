@@ -2,12 +2,13 @@
 /**
  * Says what the scheduled CI run on main found, where someone will see it: a
  * red run opens the `main-red` issue (or comments on the open one) with the
- * failed rows of `.ci-local/report.md`, and a green run closes it.
+ * failed rows of its parts' reports, and a green run closes it.
  *
- *   OUTCOME=success|failure|unheard node scripts/ci/report-main.mjs
+ *   OUTCOME=success|failure PARTS=a,b node scripts/ci/report-main.mjs
  *
- * `unheard` is the workflow's `report-unheard` job, speaking for a run that
- * ended before it could report itself: nearly always a lost runner.
+ * The run is split into PARTS, each on its own VM, and each leaves its report
+ * in `.ci-local/parts/ci-report-<part>/report.md`. A part without one ended
+ * before it could report itself: nearly always a lost runner.
  *
  * Reads GITHUB_TOKEN (issues: write), GITHUB_API_URL, GITHUB_REPOSITORY,
  * GITHUB_SHA and RUN_URL from the workflow. A red outcome is not an exit code
@@ -16,7 +17,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 
 const LABEL = 'main-red';
-const { GITHUB_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_SHA, RUN_URL, OUTCOME } =
+const { GITHUB_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_SHA, RUN_URL, OUTCOME, PARTS } =
   process.env;
 const api = `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}`;
 const headers = {
@@ -42,29 +43,31 @@ async function openIssues() {
   return items.filter((item) => !item.pull_request);
 }
 
-/** The rows of the report that failed, or a pointer to the log without one. */
-function failedRows() {
-  const path = '.ci-local/report.md';
-  if (!existsSync(path)) return 'The run ended before `ci:local` wrote a report; see the log.';
-  const lines = readFileSync(path, 'utf8').split('\n');
-  const header = lines.filter((line) => line.startsWith('| Job') || line.startsWith('| ---'));
-  const failed = lines.filter((line) => line.includes('❌'));
-  return failed.length ? [...header, ...failed].join('\n') : 'No step failed; see the log.';
-}
+/** Each part's report, or null for a part that left none. */
+const reports = PARTS.split(',').map((part) => {
+  const path = `.ci-local/parts/ci-report-${part}/report.md`;
+  return { part, text: existsSync(path) ? readFileSync(path, 'utf8') : null };
+});
 
 /** What the run found, as the issue says it. */
 function findings() {
-  if (OUTCOME === 'unheard') {
-    return [
-      'The run ended before it could say what it found, which is what a lost runner looks like.',
-      'If its log names no failed step, nothing is known about this commit: run the workflow again.',
-    ].join('\n');
+  const lines = reports.flatMap(({ text }) => text?.split('\n') ?? []);
+  const failed = lines.filter((line) => line.startsWith('|') && line.includes('❌'));
+  const silent = reports.filter(({ text }) => text === null).map(({ part }) => `\`${part}\``);
+  const found = [];
+  if (failed.length) {
+    found.push(
+      ['| Job | Step | Result | Time |', '| --- | --- | --- | --- |', ...failed].join('\n'),
+      `Reproduce with \`pnpm ci:local --all\` on \`${sha}\`: it is the program this run ran.`,
+    );
   }
-  return [
-    failedRows(),
-    '',
-    `Reproduce with \`pnpm ci:local --all\` on \`${sha}\`: it is the program this run ran.`,
-  ].join('\n');
+  if (silent.length) {
+    found.push(
+      `These parts ended before they could say what they found, which is what a lost runner looks like: ${silent.join(', ')}. ` +
+        'If the log names no failed step, nothing is known about them on this commit: run the workflow again.',
+    );
+  }
+  return found.length ? found.join('\n\n') : 'No step failed; see the log.';
 }
 
 const sha = GITHUB_SHA.slice(0, 12);

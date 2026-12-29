@@ -12,7 +12,7 @@ import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
 import type { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { InboxMarkPageResponseDto } from '../../dtos/inbox-mark.response.dto';
-import { InboxMarkMapper } from '../../inbox-mark.mapper';
+import { InboxMarkResponseMapper } from '../../dtos/inbox-mark-response.mapper';
 import { FindInboxMarksPageQuery } from './find-inbox-marks-page.query';
 
 @ApiTags('Inbox')
@@ -23,7 +23,7 @@ import { FindInboxMarksPageQuery } from './find-inbox-marks-page.query';
 export class FindInboxMarksPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: InboxMarkMapper,
+    private readonly mapper: InboxMarkResponseMapper,
   ) {}
 
   @Get('marks/page')

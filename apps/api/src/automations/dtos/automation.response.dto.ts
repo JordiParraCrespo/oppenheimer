@@ -18,6 +18,7 @@ import {
   type TriggerSource,
   WEBHOOK_EVENT_TYPES,
 } from '@oppenheimer/shared/automations';
+import { AUTOMATION_STATUSES, type AutomationStatus } from '../domain/automation-status.policy';
 
 export class AutomationRepositoryResponseDto {
   @ApiProperty({ format: 'uuid', description: 'The installation its tokens are minted through.' })
@@ -253,10 +254,10 @@ export class AutomationResponseDto {
   name!: string;
 
   @ApiProperty({
-    enum: ['active', 'paused', 'running'],
+    enum: AUTOMATION_STATUSES,
     description: '`running` while any run is live, else `active` or `paused`.',
   })
-  status!: 'active' | 'paused' | 'running';
+  status!: AutomationStatus;
 
   @ApiPropertyOptional({ nullable: true, type: Date })
   pausedAt!: Date | null;

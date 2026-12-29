@@ -14,6 +14,7 @@ import {
   type RoutineNoticeOutcome,
   type RoutineRunReport,
 } from '@oppenheimer/shared/automations';
+import { AUTOMATION_STATUSES, type AutomationStatus } from '../domain/automation-status.policy';
 import {
   AutomationRunSummaryResponseDto,
   AutomationTriggerResponseDto,
@@ -75,10 +76,10 @@ export class BotRoutineResponseDto {
   prompt!: string;
 
   @ApiProperty({
-    enum: ['active', 'paused', 'running'],
+    enum: AUTOMATION_STATUSES,
     description: '`running` while a run is queued or its turn runs, else `active` or `paused`.',
   })
-  status!: 'active' | 'paused' | 'running';
+  status!: AutomationStatus;
 
   @ApiPropertyOptional(nullableEnum(AUTOMATION_PAUSED_REASONS))
   pausedReason!: AutomationPausedReason | null;

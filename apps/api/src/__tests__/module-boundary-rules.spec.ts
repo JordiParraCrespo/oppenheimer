@@ -205,6 +205,8 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/mail/infrastructure/gmail.gateway.ts': {
         type: 'src/mail/queries/find-mail/find-mail.http.controller.ts',
       },
+      'src/mail/dtos/mail-response.mapper.ts':
+        'src/mail/commands/send-mail/send-mail.request.dto.ts',
       'src/mail/mail.mapper.ts': 'src/mail/commands/send-mail/send-mail.request.dto.ts',
     },
     allowed: {
@@ -389,6 +391,25 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/slack/database/account.repository.ts': 'src/mail/database/mail.orm-entity.ts',
       'src/mail/infrastructure/mail-archive.adapter.ts': 'src/mail/database/mail.orm-entity.ts',
       'src/mail/mail.mapper.ts': 'src/mail/database/mail.orm-entity.ts',
+      'src/mail/database/mail.mapper.ts': 'src/mail/database/mail.orm-entity.ts',
+    },
+  },
+  {
+    rule: 'database-knows-no-response',
+    refused: {
+      'src/mail/database/mail.mapper.ts': 'src/mail/dtos/mail.response.dto.ts',
+      'src/mail/database/mail.repository.ts': {
+        type: 'src/slack/dtos/account.response.dto.ts',
+      },
+    },
+    allowed: {
+      'src/mail/dtos/mail-response.mapper.ts': [
+        'src/mail/dtos/mail.response.dto.ts',
+        { type: 'src/mail/database/mail.repository.port.ts' },
+      ],
+      // Where a module's mappers are until they move into the layers they serve.
+      'src/slack/slack.mapper.ts': 'src/slack/dtos/account.response.dto.ts',
+      ...inTestsOf('mail', 'src/mail/dtos/mail.response.dto.ts'),
     },
   },
   {
@@ -396,6 +417,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     refused: {
       ...inEach(['domain', ...LAYERS], ['typeorm', { type: '@nestjs/typeorm' }]),
       'src/slack/slack.mapper.ts': 'typeorm',
+      'src/slack/database/account.mapper.ts': 'typeorm',
       'src/slack/slack.di-tokens.ts': '@nestjs/typeorm',
       'src/slack/slack.resource.ts': { type: 'typeorm' },
     },
@@ -417,6 +439,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       ],
       'src/mail/queries/find-mail/find-mail.http.controller.ts': 'node:http',
       'src/slack/slack.mapper.ts': 'node:fs',
+      'src/slack/infrastructure/slack-message.mapper.ts': 'node:fs',
       'src/slack/slack.di-tokens.ts': 'ioredis',
       'src/slack/slack.resource.ts': 'pg',
     },
@@ -485,8 +508,6 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         '@oppenheimer/auth',
       ],
       'src/users/users.module.ts': 'src/auth/infrastructure/better-auth.config.ts',
-      // It reads what the library answers, and calls nothing of it.
-      'src/admin/admin-user.mapper.ts': 'src/auth/infrastructure/better-auth.config.ts',
     },
     allowed: {
       'src/users/infrastructure/account-sessions.gateway.ts': [
@@ -505,18 +526,32 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     },
   },
   {
+    rule: 'bot-tools-are-made-in-bots-chat',
+    refused: {
+      'src/relay/application/relay-tools.factory.ts':
+        'src/bots-chat/application/tools/bot-tool.factory.ts',
+    },
+    allowed: {
+      'src/bots-chat/application/mail/bot-mail-tools.factory.ts':
+        'src/bots-chat/application/tools/bot-tool.factory.ts',
+      'src/bots-chat/modules/places/application/bot-places-tools.factory.ts':
+        'src/bots-chat/application/tools/bot-tool.factory.ts',
+      ...inTestsOf('relay', 'src/bots-chat/application/tools/bot-tool.factory.ts'),
+    },
+  },
+  {
     rule: 'better-auth-toolkit-is-for-adapters',
     refused: {
       'src/users/application/user.resolver.ts': 'src/auth/infrastructure/better-auth.util.ts',
       'src/users/commands/ban-user/ban-user.command-handler.ts': {
         type: 'src/auth/infrastructure/better-auth.util.ts',
       },
-      'src/users/user.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      'src/users/dtos/user-response.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
       'src/users/guards/users.guard.ts': 'src/auth/infrastructure/better-auth.util.ts',
     },
     allowed: {
-      'src/admin/admin-user.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
-      'src/organizations/organization.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      'src/admin/infrastructure/admin-user.mapper.ts':
+        'src/auth/infrastructure/better-auth.util.ts',
       'src/users/infrastructure/account-sessions.gateway.ts':
         'src/auth/infrastructure/better-auth.util.ts',
       'src/auth/guards/api-auth.guard.ts': 'src/auth/infrastructure/better-auth.util.ts',
@@ -640,6 +675,8 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     refused: {
       'src/bots/application/bot.resolver.ts': [
         'src/bots-chat/bots-chat.mapper.ts',
+        'src/bots-chat/database/bot-turn.mapper.ts',
+        'src/bots-chat/dtos/bot-turn-response.mapper.ts',
         'src/bots-chat/application/bot-turn-context.resolver.ts',
         'src/bots-chat/commands/run-bot-turn/run-bot-turn.command-handler.ts',
         'src/bots-chat/database/bot-turn.repository.ts',
@@ -673,6 +710,8 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         'src/roles/application/ability.factory.ts',
         'src/roles/application/missing-system-role.factory.ts',
       ],
+      'src/bots-chat/modules/places/application/bot-places-tools.factory.ts':
+        'src/bots-chat/application/tools/bot-tool.factory.ts',
       'src/bots/queries/find-bot/find-bot.http.controller.ts': [
         'src/bots-chat/decorators/bot-turn.decorator.ts',
         'src/bots-chat/dtos/bot-turn.response.dto.ts',

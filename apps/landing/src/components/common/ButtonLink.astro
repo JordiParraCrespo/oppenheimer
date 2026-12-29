@@ -1,0 +1,15 @@
+---
+import { buttonVariants } from '@oppenheimer/design-system-web/button';
+import { cn } from '@oppenheimer/design-system-web/utils';
+
+interface Props {
+  href: string;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'outline';
+  size?: 'md' | 'lg';
+  class?: string;
+}
+
+const { href, variant = 'primary', size = 'md', class: className } = Astro.props;
+---
+
+<a href={href} class={cn(buttonVariants({ variant, size }), className)}><slot /></a>

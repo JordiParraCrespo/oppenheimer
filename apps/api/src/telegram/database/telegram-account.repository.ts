@@ -6,7 +6,7 @@ import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import { TelegramResource } from '../telegram.resource';
-import { TelegramAccountMapper } from '../telegram-account.mapper';
+import { TelegramAccountMapper } from './telegram-account.mapper';
 import { TelegramAccountOrmEntity } from './telegram-account.orm-entity';
 import type { TelegramAccountRepositoryPort } from './telegram-account.repository.port';
 

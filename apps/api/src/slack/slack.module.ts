@@ -21,8 +21,10 @@ import { ReceiveSlackEventHttpController } from './commands/receive-slack-event/
 import { RemoveSlackAccountCommandHandler } from './commands/remove-slack-account/remove-slack-account.command-handler';
 import { RemoveSlackAccountHttpController } from './commands/remove-slack-account/remove-slack-account.http.controller';
 import { ReplyOnSlackCommandHandler } from './commands/reply-on-slack/reply-on-slack.command-handler';
+import { SlackAccountMapper } from './database/slack-account.mapper';
 import { SlackAccountOrmEntity } from './database/slack-account.orm-entity';
 import { SlackAccountRepository } from './database/slack-account.repository';
+import { SlackAccountResponseMapper } from './dtos/slack-account-response.mapper';
 import { SlackEventSource } from './infrastructure/slack-event-source.adapter';
 import { mountSlackEventsBodyParser } from './infrastructure/slack-events-body.util';
 import { SlackWebApiGateway } from './infrastructure/slack-web-api.gateway';
@@ -37,7 +39,6 @@ import { FindSlackAppSetupQueryHandler } from './queries/find-slack-app-setup/fi
 import { FindSlackImagesQueryHandler } from './queries/find-slack-images/find-slack-images.query-handler';
 import { SLACK_ACCOUNT_REPOSITORY, SLACK_SEALER, SLACK_WEB_API } from './slack.di-tokens';
 import { SlackResource } from './slack.resource';
-import { SlackAccountMapper } from './slack-account.mapper';
 
 const httpControllers = [
   FindSlackAccountsHttpController,
@@ -95,6 +96,7 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     SlackAccountMapper,
+    SlackAccountResponseMapper,
     SlackLineResolver,
     SlackBotAppResolver,
     SlackChannelWatchResolver,

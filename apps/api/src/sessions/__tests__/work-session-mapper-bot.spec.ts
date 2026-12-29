@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { WorkSessionMapper } from '../work-session.mapper';
+import { WorkSessionResponseMapper } from '../dtos/work-session-response.mapper';
 
 /**
  * Plan's task dialog says which bot works a task by reading `botId` off the
@@ -21,18 +21,20 @@ describe('a session’s response', () => {
 
   it('names the bot that started it', () => {
     expect(
-      new WorkSessionMapper().toResponse(request('bot-bohr'), {
+      new WorkSessionResponseMapper().toResponse(request('bot-bohr'), {
         unattendedAfterMinutes: 10,
         muted: false,
+        now: new Date(),
       }).botId,
     ).toBe('bot-bohr');
   });
 
   it('names no bot for a person’s session', () => {
     expect(
-      new WorkSessionMapper().toResponse(request(null), {
+      new WorkSessionResponseMapper().toResponse(request(null), {
         unattendedAfterMinutes: 10,
         muted: false,
+        now: new Date(),
       }).botId,
     ).toBeNull();
   });

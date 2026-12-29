@@ -20,7 +20,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { SessionEventPage } from '../../database/work-session.repository.port';
 import { SessionEventPageResponseDto } from '../../dtos/session-event.response.dto';
-import { WorkSessionEventMapper } from '../../work-session-event.mapper';
+import { WorkSessionEventResponseMapper } from '../../dtos/work-session-event-response.mapper';
 import { FindSessionEventsQuery } from './find-session-events.query';
 import { FindSessionEventsRequest } from './find-session-events.request.dto';
 
@@ -60,7 +60,7 @@ export class FindSessionEventsHttpController {
       new FindSessionEventsQuery({ scope, sessionId: id, ...query }),
     );
     return {
-      data: page.events.map((event) => WorkSessionEventMapper.toResponse(event)),
+      data: page.events.map((event) => WorkSessionEventResponseMapper.toResponse(event)),
       nextSeq: page.nextSeq,
     };
   }

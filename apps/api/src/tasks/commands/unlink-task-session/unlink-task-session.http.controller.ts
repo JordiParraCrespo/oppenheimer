@@ -21,8 +21,8 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import { userActor } from '../../domain/plan-change.types';
 import type { TaskEntity } from '../../domain/task.entity';
 import { TaskResponseDto } from '../../dtos/task.response.dto';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTaskQuery } from '../../queries/find-task/find-task.query';
-import { TaskMapper } from '../../task.mapper';
 import { UnlinkTaskSessionCommand } from './unlink-task-session.command';
 
 @ApiTags('Tasks')
@@ -35,7 +35,7 @@ export class UnlinkTaskSessionHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Delete(':id/sessions/:sessionId')

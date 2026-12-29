@@ -8,7 +8,7 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiAuthGuard } from '../../../../auth/guards/api-auth.guard';
 import { InboxReportEntity } from '../../../domain/inbox-report.entity';
-import { InboxReportMapper } from '../../../inbox-report.mapper';
+import { InboxReportResponseMapper } from '../../../dtos/inbox-report-response.mapper';
 import { PostInboxReportCommand } from '../post-inbox-report.command';
 import { PostInboxReportHttpController } from '../post-inbox-report.http.controller';
 
@@ -38,7 +38,7 @@ describe('POST /v1/inbox/reports', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [PostInboxReportHttpController],
       providers: [
-        InboxReportMapper,
+        InboxReportResponseMapper,
         { provide: CommandBus, useValue: { execute } },
         { provide: QueryBus, useValue: { execute: async () => stored } },
       ],

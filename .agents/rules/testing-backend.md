@@ -115,6 +115,11 @@ infrastructure started by **testcontainers** (`postgres:16-alpine`,
   what is server-wide in Redis (`CLIENT PAUSE` stalls every client) takes
   `usePrivateRedis()`, a server of the file's own, as
   `session-cache.integration.spec.ts` does;
+- the files share one module graph per worker, as the unit specs do, and
+  `vitest.integration.shared-guard.ts` fails one that leaves something behind.
+  A spec whose imports lead to the auth config, as the app's do, gets a graph of
+  its own from `vitest.integration.config.ts`: that config reads `DB_*` once, when
+  it is imported. So does one with a module mock;
 - prefer a bare `DataSource` over the entities under test, with a real
   `OutboxService`, to booting the application: the app adds Redis and Better
   Auth to what can make the suite red. Boot the app only when the wiring is

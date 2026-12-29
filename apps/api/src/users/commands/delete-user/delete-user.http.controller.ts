@@ -3,6 +3,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
@@ -32,8 +33,18 @@ export class DeleteUserHttpController {
     description: 'A workspace that stays still has sessions or a GitHub connection of theirs',
     code: 'USER_004',
   })
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  @ApiProblemResponse({
+    status: 403,
+    description: 'The account is a superadmin’s and the caller is not one',
+    code: 'USER_005',
+  })
+  async remove(
+    @CurrentUser('id') actorId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
     // allow(undocumented-failure): the route sends no confirmation; `DELETE /profile` does
-    await this.commandBus.execute<DeleteUserCommand, void>(new DeleteUserCommand({ userId: id }));
+    await this.commandBus.execute<DeleteUserCommand, void>(
+      new DeleteUserCommand({ userId: id, actorId }),
+    );
   }
 }

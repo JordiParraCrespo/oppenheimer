@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { BOT_MEMORY_FACT_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
-import { BotMemoryDreamMapper } from '../../bot-memory-dream.mapper';
 import {
   BOT_CONVERSATION_SUMMARY_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
@@ -21,6 +20,7 @@ import {
 import { BOT_COMPLETION_TIME_LIMIT_MS } from '../../domain/turns/bot-turn.entity';
 import { BotCompletionResolver } from '../turns/bot-completion.resolver';
 import { BotModelAccessResolver } from '../turns/bot-model-access.resolver';
+import { dreamFactOf } from './bot-dream-fact.factory';
 
 /**
  * What a dream would write: the bot (the trigger already decided it should
@@ -38,7 +38,6 @@ export class BotDreamResolver {
   constructor(
     private readonly access: BotModelAccessResolver,
     private readonly completions: BotCompletionResolver,
-    private readonly mapper: BotMemoryDreamMapper,
     @Inject(BOT_MEMORY_FACT_REPOSITORY) private readonly memory: BotMemoryFactRepositoryPort,
     @Inject(BOT_CONVERSATION_SUMMARY_REPOSITORY)
     private readonly summaries: BotConversationSummaryRepositoryPort,
@@ -59,7 +58,7 @@ export class BotDreamResolver {
       this.summaries.findForBot(organizationId, botId),
       this.messages.findRecent(organizationId, botId, BOT_DREAM_READ_MAX),
     ]);
-    const facts = stored.map((fact) => this.mapper.toDreamFact(fact)).reverse();
+    const facts = stored.map((fact) => dreamFactOf(fact)).reverse();
     const rewrite = rewritableFacts(facts, botId);
     if (rewrite.length === 0) return null;
     const rewriting = new Set(rewrite.map((fact) => fact.id));

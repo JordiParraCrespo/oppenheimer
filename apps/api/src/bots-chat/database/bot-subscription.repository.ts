@@ -4,8 +4,8 @@ import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import type { BotPlanWatchScope } from '@oppenheimer/shared';
 import { type FindOptionsWhere, In, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
-import { BotSubscriptionMapper } from '../bot-subscription.mapper';
 import type { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
+import { BotSubscriptionMapper } from './bot-subscription.mapper';
 import { BotSubscriptionOrmEntity } from './bot-subscription.orm-entity';
 import type { BotSubscriptionRepositoryPort } from './bot-subscription.repository.port';
 

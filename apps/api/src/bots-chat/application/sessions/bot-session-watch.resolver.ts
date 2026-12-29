@@ -9,7 +9,6 @@ import {
 } from '../../../sessions/commands/watch-session-terminal/watch-session-terminal.command';
 import type { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { BOT_STALL_CHECKS, BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
@@ -25,6 +24,7 @@ import {
 } from '../../domain/subscriptions/bot-subscription.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import type { BotStallChecksPort } from '../../infrastructure/bot-stall-checks.port';
+import { subscribePropsOf } from '../subscriptions/bot-subscription-props.factory';
 import { type BotToolCallContext, BotToolRefusal } from '../tools/bot-tool.factory';
 
 /** What `sessions_start`, `send_to_session` and `answer_session` answer once the task they set going is followed. */
@@ -55,7 +55,6 @@ export class BotSessionWatchResolver {
     @Inject(BOT_STALL_CHECKS) private readonly stallChecks: BotStallChecksPort,
     private readonly queries: QueryBus,
     private readonly commands: CommandBus,
-    private readonly mapper: BotSubscriptionMapper,
   ) {}
 
   /**
@@ -170,9 +169,7 @@ export class BotSessionWatchResolver {
       );
     }
     const subscription = await this.subscriptions.subscribe(
-      BotSubscriptionEntity.subscribe(
-        this.mapper.toSubscribeProps(context, session, choose(current ?? null)),
-      ),
+      BotSubscriptionEntity.subscribe(subscribePropsOf(context, session, choose(current ?? null))),
     );
     return { subscription, session };
   }

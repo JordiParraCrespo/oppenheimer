@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { Repository } from 'typeorm';
-import { CiFindingMapper } from '../ci-finding.mapper';
 import type { CiFindingEntity } from '../domain/ci-finding.entity';
 import type { CiDiagnosisTally } from '../domain/pull-request-analytics.policy';
 import { PullRequestResource } from '../pull-requests.resource';
+import { CiFindingMapper } from './ci-finding.mapper';
 import { CiFindingOrmEntity } from './ci-finding.orm-entity';
 import type {
   CiFindingHead,

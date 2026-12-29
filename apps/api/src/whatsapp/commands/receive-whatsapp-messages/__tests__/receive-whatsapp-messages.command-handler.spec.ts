@@ -19,7 +19,6 @@ import { WhatsappReplyResolver } from '../../../application/whatsapp-reply.resol
 import type { WhatsappAccountRepositoryPort } from '../../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../../../domain/whatsapp-account.entity';
-import { WhatsappMessageMapper } from '../../../whatsapp-message.mapper';
 import { ReceiveWhatsappMessagesCommand } from '../receive-whatsapp-messages.command';
 import { ReceiveWhatsappMessagesCommandHandler } from '../receive-whatsapp-messages.command-handler';
 
@@ -88,12 +87,11 @@ function setup(answered: () => Promise<void>) {
   const linked = account();
   const accountRows = accounts(linked);
   const messageRows = messages();
-  const mapper = new WhatsappMessageMapper();
   const answers = new WhatsappAnswerResolver(
     // The bus is Nest's class, not a port: nothing on this path may ask it anything.
     guarded(queryBusFake()),
     scopes(),
-    new WhatsappReplyResolver(device(), messageRows, mapper),
+    new WhatsappReplyResolver(device(), messageRows),
     grants(),
     accountRows,
     messageRows,
@@ -104,12 +102,7 @@ function setup(answered: () => Promise<void>) {
     actionOf: () => stop,
   }));
   const answer = vi.spyOn(answers, 'answer').mockImplementation(answered);
-  const handler = new ReceiveWhatsappMessagesCommandHandler(
-    accountRows,
-    messageRows,
-    mapper,
-    answers,
-  );
+  const handler = new ReceiveWhatsappMessagesCommandHandler(accountRows, messageRows, answers);
   return { linked, handler, answer };
 }
 

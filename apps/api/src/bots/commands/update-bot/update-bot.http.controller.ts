@@ -18,9 +18,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotMapper } from '../../bot.mapper';
 import type { BotEntity } from '../../domain/bot.entity';
 import { BotResponseDto } from '../../dtos/bot.response.dto';
+import { BotResponseMapper } from '../../dtos/bot-response.mapper';
 import { FindBotQuery } from '../../queries/find-bot/find-bot.query';
 import { UpdateBotCommand } from './update-bot.command';
 import { UpdateBotRequest } from './update-bot.request.dto';
@@ -35,7 +35,7 @@ export class UpdateBotHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotMapper,
+    private readonly mapper: BotResponseMapper,
   ) {}
 
   @Patch(':id')
