@@ -36,6 +36,7 @@ import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { CreateBotSkillCommand } from '../../../apps/api/src/bots/commands/create-bot-skill/create-bot-skill.command';
 import { DeleteBotSkillCommand } from '../../../apps/api/src/bots/commands/delete-bot-skill/delete-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../apps/api/src/bots/commands/update-bot-skill/update-bot-skill.command';
+import type { BotSkillRepositoryPort } from '../../../apps/api/src/bots/database/bot-skill.repository.port';
 import { BotErrors } from '../../../apps/api/src/bots/domain/bots.errors';
 import { FindBotSkillQuery } from '../../../apps/api/src/bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../../apps/api/src/bots/queries/find-bot-skills/find-bot-skills.query';
@@ -233,7 +234,9 @@ function skillStore(skills: readonly SkillSpec[]) {
       throw new Error(`The eval's skills run no ${(command as object).constructor.name}.`);
     },
   } as unknown as CommandBus;
-  return { rows, queryBus, commandBus };
+  // `use_skill` notes when a skill was used; no case reads the date.
+  const skillRows = { markUsed: async () => undefined } as unknown as BotSkillRepositoryPort;
+  return { rows, queryBus, commandBus, skillRows };
 }
 
 /**
@@ -480,7 +483,7 @@ async function main(): Promise<void> {
     const spec = { ...file.workspace, hosts: c.hosts ?? file.workspace.hosts };
     const space = workspace(spec);
     const store = skillStore(c.skills);
-    const skills = new BotSkillToolsFactory(store.queryBus, store.commandBus);
+    const skills = new BotSkillToolsFactory(store.queryBus, store.commandBus, store.skillRows);
     const skillTools = skills.definitions().map((definition) => {
       const bound = definition.bind(space.context);
       return {

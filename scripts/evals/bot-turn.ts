@@ -7,9 +7,9 @@
 // the Claude bot engine serves them
 // (`packages/backend/agents/src/claude/claude-tool-server.ts`).
 //
-// Also the evals' common plumbing: their flags, a bounded pool, and the
-// report each writes under its own `reports/`.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+// The evals not on `evalCommand` yet take their flags, pool and report from
+// here too: the SDK's, passed on.
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -31,6 +31,9 @@ import {
   claudeSystemPrompt,
   DEFER_TOOLS_ABOVE_CHARS,
 } from '../../packages/backend/agents/src/claude/claude-options';
+
+export { pool } from '@oppenheimer/evals-sdk';
+export { arg, writeReport } from '@oppenheimer/evals-sdk/node';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -101,10 +104,36 @@ export interface Transport {
   turn(request: TurnRequest): Promise<Turn>;
 }
 
-/** The value after `--<name>` on the command line. */
-export function arg(name: string): string | undefined {
-  const at = process.argv.indexOf(`--${name}`);
-  return at === -1 ? undefined : process.argv[at + 1];
+/** The ways a transport says the turn reached its cap: the model was working, and is graded on what it did. */
+const AT_CAP = /max_turns|maximum number of turns/i;
+
+/**
+ * One turn that has to have happened. A model that could not be reached (no
+ * login, a refused key, a provider's error) throws, so the run is unsure:
+ * Claude Code writes such an error as the answer, and a check on that answer
+ * alone can call it right.
+ */
+export async function actualTurn(via: Transport, request: TurnRequest): Promise<Turn> {
+  const turn = await via.turn(request);
+  if (turn.stopped && !AT_CAP.test(turn.stopped)) throw new Error(`no turn: ${turn.stopped}`);
+  return turn;
+}
+
+/** What a judge model says of one thing: a grading turn with no tools. */
+export async function judgeSays(
+  via: Transport,
+  { system, message, maxTokens }: { system: string; message: string; maxTokens?: number },
+): Promise<string> {
+  const turn = await actualTurn(via, {
+    grading: true,
+    system,
+    message,
+    tools: [],
+    maxTurns: 1,
+    ...(maxTokens ? { maxTokens } : {}),
+    temperature: 0,
+  });
+  return turn.answer;
 }
 
 /**
@@ -115,13 +144,10 @@ export function arg(name: string): string | undefined {
  * login.
  */
 export function transport(model: string): Transport {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
   if (process.env.BOT_EVAL_ENGINE === 'own') {
-    // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
     const own = process.env.BOT_EVAL_MODEL ?? model;
     return { engine: 'own', model: own, turn: ownLoop(own) };
   }
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
   const apiKey = process.env.ANTHROPIC_API_KEY;
   return apiKey
     ? { engine: 'messages-api', model, turn: messagesApi(apiKey, model) }
@@ -207,10 +233,8 @@ function messagesApi(apiKey: string, model: string): Transport['turn'] {
 function ownLoop(model: string): Transport['turn'] {
   const agents = fromAgents('./dist/index.js') as typeof import('@oppenheimer/backend-agents');
   const engine = agents.createBotEngine();
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
   const provider = (process.env.BOT_EVAL_PROVIDER ??
     'glm') as import('@oppenheimer/backend-agents').BotProvider;
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
   const apiKey = process.env.BOT_EVAL_PROVIDER_KEY ?? 'set-by-the-proxy';
   return async (request) => {
     const calls: TurnCall[] = [];
@@ -259,7 +283,6 @@ function ownLoop(model: string): Transport['turn'] {
  * them all, as before 2026-11-23.
  */
 function toolSearchMode(): 'engine' | 'true' | 'false' {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
   const mode = process.env.BOT_EVAL_TOOL_SEARCH ?? 'engine';
   if (mode !== 'engine' && mode !== 'true' && mode !== 'false') {
     throw new Error(`BOT_EVAL_TOOL_SEARCH is engine, true or false, not "${mode}".`);
@@ -271,14 +294,14 @@ function toolSearchMode(): 'engine' | 'true' | 'false' {
 function ownToolNames(): ReadonlySet<string> {
   const none = undefined as never;
   return alwaysLoaded([
-    new BotSelfToolsFactory(none, none, none),
-    new BotSkillToolsFactory(none, none),
+    new BotSelfToolsFactory(none, none),
+    new BotSkillToolsFactory(none, none, none),
     new BotGuideToolsFactory(none),
-    new BotGoalToolsFactory(none, none),
-    new BotLoopToolsFactory(none, none),
+    new BotGoalToolsFactory(none, none, none),
+    new BotLoopToolsFactory(none, none, none),
     new BotQuestionToolsFactory(none, none),
     new BotNoticeToolsFactory(none, none),
-    new BotCheckBackToolsFactory(none, none),
+    new BotCheckBackToolsFactory(none, none, none),
     new BotVisualToolsFactory(none),
     new BotFormToolsFactory(none, none),
   ]);
@@ -424,9 +447,7 @@ function claudeCode(model: string): Transport['turn'] {
  * `BOT_EVAL_EFFORT` an effort level. Either set, the run ends with what each
  * model spent, the advisor's apart.
  */
-// biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
 const EVAL_ADVISOR = process.env.BOT_EVAL_ADVISOR;
-// biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
 const EVAL_EFFORT = process.env.BOT_EVAL_EFFORT as
   | 'low'
   | 'medium'
@@ -439,7 +460,6 @@ const EVAL_EFFORT = process.env.BOT_EVAL_EFFORT as
  * system prompt telling it to consult the advisor before it acts, to
  * measure whether advice it is made to ask for changes what it gets right.
  */
-// biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
 const EVAL_ADVISOR_NUDGE = process.env.BOT_EVAL_ADVISOR_NUDGE === '1';
 const ADVISOR_NUDGE =
   'You have an advisor. Before you take an action that changes something (a merge, a session, a message sent, a look set or not set), call the advisor once with what you plan to do, and weigh its answer.';
@@ -478,30 +498,4 @@ if (EVAL_ADVISOR || EVAL_EFFORT) {
       );
     }
   });
-}
-
-/** Runs `work` over `items`, at most `limit` at a time, in order. */
-export async function pool<T, R>(
-  items: T[],
-  limit: number,
-  work: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const at = next++;
-      results[at] = await work(items[at] as T);
-    }
-  });
-  await Promise.all(workers);
-  return results;
-}
-
-/** Writes `data` to `<dir>/reports/<now>.json` and says where. */
-export function writeReport(dir: string, data: unknown): string {
-  mkdirSync(join(dir, 'reports'), { recursive: true });
-  const report = join(dir, 'reports', `${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-  writeFileSync(report, `${JSON.stringify(data, null, 2)}\n`);
-  return report;
 }

@@ -836,7 +836,10 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
 
   private foldTurn(entry: SessionLogEntry): void {
     const before = this.props.latestTurn;
-    const after = foldTurnEvent(before, entry, this.props.origin);
+    // The same second report the sidebar waits for. What a cloud vendor says of
+    // its own session is no guess from a screen, and it says so once a minute.
+    const blockConfirmed = this.props.observedSince !== null || this.props.place === 'cloud';
+    const after = foldTurnEvent(before, entry, this.props.origin, blockConfirmed);
     if (!after || sameTurn(before, after)) return;
     this.props.latestTurn = after;
     this.changedTurns.set(after.seq, after);
