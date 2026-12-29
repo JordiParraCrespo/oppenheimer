@@ -56,7 +56,11 @@ export function checkout(files) {
     const [command] = /node scripts\/practice-review\.mjs --task .*/.exec(said);
     return run(`cd ${inShell(root)} && ${command.replace(/<.*?>/, task)}`);
   };
-  const written = () => readdirSync(join(root, '.practices')).sort();
+  /** What is there to be read: the note of which review it belongs to is the script's own. */
+  const written = () =>
+    readdirSync(join(root, '.practices'))
+      .filter((file) => file !== 'held-review.txt')
+      .sort();
   const brief = (name = 'api') => readFileSync(join(root, `.practices/${name}.md`), 'utf8');
   /** Makes a branch cut from `main` whose change was reviewed, and its author's list of what was found. */
   const reviewed = (branch, text = code(40)) => {
