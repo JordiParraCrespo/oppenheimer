@@ -3,6 +3,7 @@ import type {
   AttachmentDirectAnswerMessage,
   AttachmentDirectRefusedMessage,
   AttachmentHistoryPageMessage,
+  AttachmentInputReceivedMessage,
   AttachmentPathMessage,
   DesktopPointerMessage,
   DeviceInfoMessage,
@@ -33,6 +34,13 @@ export interface AttachmentSink {
    * a terminal implements it.
    */
   history?(message: AttachmentHistoryPageMessage): void;
+  /**
+   * How much of the browser's typing reached the terminal
+   * (`attachment.input.received`), so it can send again what a lost
+   * connection swallowed. Relayed, never read here. Only a terminal
+   * implements it.
+   */
+  inputReceived?(message: AttachmentInputReceivedMessage): void;
   /**
    * Which device a device attachment shows (`device.info`), before its
    * frames. Only a device attachment implements it; a terminal never hears one.

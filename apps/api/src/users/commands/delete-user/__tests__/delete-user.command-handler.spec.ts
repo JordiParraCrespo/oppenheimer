@@ -39,6 +39,7 @@ describe('DeleteUserCommandHandler', () => {
   let repo: Pick<UserRepositoryPort, 'findOneById' | 'delete'>;
   let calls: string[];
   let sessionCache: SessionCacheFake;
+  let held: boolean;
 
   const contribution = (step: AccountErasurePort['step']): AccountErasurePort => ({
     step,
@@ -49,6 +50,7 @@ describe('DeleteUserCommandHandler', () => {
 
   beforeEach(() => {
     calls = [];
+    held = false;
     repo = {
       findOneById: vi.fn().mockResolvedValue(Some(makeUser())),
       delete: vi.fn(async () => {
@@ -64,6 +66,7 @@ describe('DeleteUserCommandHandler', () => {
       contribution('hosts'),
       contribution('projects'),
     ]);
+    registry.registerHolds([{ holdsAccount: async () => held }]);
     sessionCache = sessionCacheFake({
       evictUser: async () => {
         calls.push('evict');
@@ -110,6 +113,15 @@ describe('DeleteUserCommandHandler', () => {
     await expect(
       service.execute(new DeleteUserCommand({ userId: 'user-uuid', confirmation: 'nope' })),
     ).rejects.toMatchObject({ code: UserErrors.DELETE_CONFIRMATION_MISMATCH.code });
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses an account a workspace that stays still names, before anything goes', async () => {
+    held = true;
+
+    await expect(
+      service.execute(new DeleteUserCommand({ userId: 'user-uuid' })),
+    ).rejects.toMatchObject({ code: UserErrors.HELD_ELSEWHERE.code });
     expect(calls).toEqual([]);
   });
 
