@@ -74,7 +74,8 @@ through a `Symbol` token.
 4. It leaves the process → a port and an adapter or gateway in
    `infrastructure/`.
    Example: [`gmail.gateway.ts`](./src/mail/infrastructure/gmail.gateway.ts).
-5. It turns one shape into another and decides nothing → the mapper
+5. It turns one shape into another and decides nothing → a mapper, in the layer it
+   serves
    ([section 7](#7-dtos-and-mappers)).
 
 **Start from a real module.** [`projects/`](./src/projects/) is the smallest
@@ -504,16 +505,25 @@ route's `@ApiResponse` alone. A probe's answer does not.
 A request class name ends in `Request` and a response class name in `Dto`, or
 the generated client does not export it.
 
-**Mappers.** One class per aggregate at the module root, named for it, at most
-300 lines, importing no domain event.
-[`project.mapper.ts`](./src/projects/project.mapper.ts) is the whole shape in
-one file: `toPersistence`, `toDomain`, `toResponse`, `toPageResponse`.
+**Mappers.** Each is in the layer it serves, named for its aggregate, at most 300
+lines, importing no domain event:
+
+- between rows and the domain, in `database/`:
+  [`project.mapper.ts`](./src/projects/database/project.mapper.ts)
+  (`toPersistence`, `toDomain`);
+- the answer, in `dtos/` beside its class:
+  [`project-response.mapper.ts`](./src/projects/dtos/project-response.mapper.ts)
+  (`toResponse`, `toPageResponse`);
+- what a vendor answers, in `infrastructure/`.
+
+The modules in `ROOT_MAPPERS` (`scripts/check-api-structure.mjs`) still have theirs
+at the root, both halves in one class: do not copy that.
 
 What goes in the mapper and what does not:
 
 | It | Goes in | Example |
 | --- | --- | --- |
-| copies fields from one shape to another | the mapper | `ProjectMapper.toResponse` |
+| copies fields from one shape to another | the mapper of that layer | `ProjectResponseMapper.toResponse` |
 | narrows an `unknown` vendor answer | the mapper, once | [`organization.mapper.ts`](./src/organizations/organization.mapper.ts) |
 | parses stored JSON under rules of its own | a domain policy the mapper calls | [`bot-message-step.policy.ts`](./src/bots-chat/domain/messages/bot-message-step.policy.ts) |
 | encodes a cursor | `domain/` or `application/*-cursor.policy.ts` | [`project-list-cursor.policy.ts`](./src/projects/domain/project-list-cursor.policy.ts) |
@@ -533,7 +543,8 @@ generated client would otherwise leave out of its type.
 `pnpm ci:local` fails when either is stale.
 
 > **Enforced by** `check:api-structure` (`response-dto-outside-mapper`,
-> `mapper-over-cap`, `mapper-imports-domain-event`),
+> `mapper-over-cap`, `mapper-imports-domain-event`, `mapper-at-module-root`),
+> `arch` (`database-knows-no-response`, `orm-entity-stays-in-database`),
 > [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts),
 > [`route-documentation.spec.ts`](./src/__tests__/route-documentation.spec.ts)
 > (a description, a refusal for an id, the codes a use case raises), the

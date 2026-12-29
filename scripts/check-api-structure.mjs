@@ -8,8 +8,11 @@
  * required only once it has something to hold, but what it may hold, and what
  * that file may be called, is fixed.
  *
- *  - a module's root carries its wiring and nothing else: the module, its
- *    mappers, its DI tokens, its CASL resource
+ *  - a module's root carries its wiring and nothing else: the module, its DI
+ *    tokens, its CASL resource
+ *  - a mapper is in the layer it serves: the one that reads and writes rows in
+ *    database/, the one that builds the answer in dtos/, a vendor's in
+ *    infrastructure/
  *  - a module too large to read holds smaller ones in its `modules/`, each cut
  *    like any other and holding none itself
  *  - every other file lives in one of the layer directories below, and its
@@ -111,8 +114,8 @@ const LAYERS = {
     },
   },
   database: {
-    what: 'persistence: the ORM model, the repository port and its TypeORM adapter',
-    files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/],
+    what: 'persistence: the ORM model, the repository port, its TypeORM adapter, and the *.mapper.ts between rows and the domain',
+    files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/, /\.mapper\.ts$/],
     dirs: {
       __tests__: { files: [/\.spec\.ts$/] },
       // The module's own migrations (apps/api/src/config/migration-paths.ts).
@@ -123,11 +126,12 @@ const LAYERS = {
     },
   },
   infrastructure: {
-    what: 'outbound adapters for everything that is not the database: the port, its adapter, and the wiring that external system needs',
+    what: 'outbound adapters for everything that is not the database: the port, its adapter, the *.mapper.ts that reads what the other system answers, and the wiring it needs',
     files: [
       /\.port\.ts$/,
       /\.adapter\.ts$/,
       /\.gateway\.ts$/,
+      /\.mapper\.ts$/,
       /\.processor\.ts$/,
       /\.config\.ts$/,
       /\.util\.ts$/,
@@ -150,8 +154,8 @@ const LAYERS = {
     },
   },
   dtos: {
-    what: 'the response contracts this module publishes',
-    files: [/\.response\.dto\.ts$/],
+    what: 'the response contracts this module publishes, and the *-response.mapper.ts that builds them',
+    files: [/\.response\.dto\.ts$/, /-response\.mapper\.ts$/],
     dirs: {},
   },
   guards: {
@@ -183,9 +187,47 @@ const LAYERS = {
 
 const ROOT_FILES = [
   { pattern: /\.module\.ts$/, what: 'the NestJS module' },
-  { pattern: /\.mapper\.ts$/, what: 'a mapper between domain, persistence and response' },
   { pattern: /\.di-tokens\.ts$/, what: 'the injection tokens the ports are bound to' },
   { pattern: /\.resource\.ts$/, what: 'the CASL resource this module owns' },
+];
+
+/**
+ * The modules whose mappers are still at their root, by their path under `src/`.
+ * A module leaves the list when its mappers move into the layers they serve, and
+ * none joins it: a module that is not here has no mapper at its root.
+ */
+const ROOT_MAPPERS = [
+  'admin',
+  'analytics',
+  'api-tokens',
+  'artifacts',
+  'auth',
+  'authz',
+  'automations',
+  'bots',
+  'bots-chat',
+  'bots-chat/modules/places',
+  'calendar',
+  'cloud-agents',
+  'feature-flags',
+  'github',
+  'health',
+  'hosts',
+  'inbound-events',
+  'inbox',
+  'mail',
+  'organizations',
+  'profile',
+  'pull-requests',
+  'queue',
+  'roles',
+  'sessions',
+  'slack',
+  'tasks',
+  'telegram',
+  'users',
+  'voice',
+  'whatsapp',
 ];
 
 /**
@@ -722,8 +764,11 @@ function checkInner(dir, label, holder) {
   }
 }
 
-/** Checks one module, by its path under `src/`. What another module inside it holds is that one's. */
-function checkModule(name) {
+/**
+ * Checks one module, by its path under `src/`. What another module inside it holds is that one's.
+ * `rootMappers` says whether its mappers may still be at its root (`ROOT_MAPPERS`).
+ */
+function checkModule(name, rootMappers) {
   const moduleDir = join(srcDir, name);
   const label = `${relative(reportRoot, srcDir)}/${name}`;
   const inner = join(moduleDir, INNER);
@@ -744,14 +789,29 @@ function checkModule(name) {
       `${label}: ${moduleFiles.join(', ')} — one module per directory; split it or merge them`,
     );
   }
+  if (rootMappers && !rootFiles.some((file) => file.endsWith('.mapper.ts'))) {
+    fail(
+      label,
+      'stale-root-mappers',
+      `ROOT_MAPPERS: ${name} has no mapper at its root any more — delete its entry in scripts/check-api-structure.mjs`,
+    );
+  }
   for (const file of rootFiles) {
-    if (file.endsWith('.mapper.ts')) checkMapper(join(moduleDir, file));
+    if (file.endsWith('.mapper.ts')) {
+      if (rootMappers) continue;
+      fail(
+        `${label}/${file}`,
+        'mapper-at-module-root',
+        `${label}/${file}: a mapper is in the layer it serves. The one between rows and the domain is database/*.mapper.ts, the one that builds the answer is dtos/*-response.mapper.ts, and the one that reads a vendor's answer is infrastructure/*.mapper.ts`,
+      );
+      continue;
+    }
     if (ROOT_FILES.some(({ pattern }) => pattern.test(file))) continue;
     if (file.endsWith('.mappers.ts')) {
       fail(
         `${label}/${file}`,
         'plural-mappers-file',
-        `${label}/${file}: one mapper per aggregate, named for it — ${file.replace(/\.mappers\.ts$/, '.mapper.ts')}, not a bag of functions`,
+        `${label}/${file}: one mapper per aggregate, named for it and in the layer it serves — database/${file.replace(/\.mappers\.ts$/, '.mapper.ts')}, not a bag of functions`,
       );
     } else if (file.endsWith('.service.ts')) {
       fail(
@@ -802,6 +862,7 @@ function checkModule(name) {
   // Routes, and the caps that keep a controller a controller.
   for (const file of walk(moduleDir, inner)) {
     if (!file.endsWith('.ts')) continue;
+    if (file.endsWith('.mapper.ts')) checkMapper(file);
     const source = readFileSync(file, 'utf8');
     if (!MAY_BUILD_RESPONSE.test(file) && RESPONSE_DTO_BUILT.test(source)) {
       fail(
@@ -905,7 +966,7 @@ function checkClock(dir, reads) {
  * only way to assert on a violation the repository does not currently have.
  *
  * @param {string} dir the `src` directory to check
- * @param {{ root?: string, ledger?: Array<{path: string, kind: string}>, clockReads?: Record<string, string> }} [options]
+ * @param {{ root?: string, ledger?: Array<{path: string, kind: string}>, rootMappers?: string[], clockReads?: Record<string, string> }} [options]
  */
 export function checkApiStructure(dir, options = {}) {
   const previous = [srcDir, reportRoot];
@@ -914,7 +975,8 @@ export function checkApiStructure(dir, options = {}) {
   errors = [];
 
   const modules = modulesIn(dir);
-  for (const name of modules) checkModule(name);
+  const rootMappers = options.rootMappers ?? ROOT_MAPPERS;
+  for (const name of modules) checkModule(name, rootMappers.includes(name));
   checkClock(dir, options.clockReads ?? CLOCK_READS);
 
   // Subtract the ledger, and hold the ledger to being current: an entry that no

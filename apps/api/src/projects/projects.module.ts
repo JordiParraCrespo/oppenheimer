@@ -21,10 +21,11 @@ import { RestoreProjectCommandHandler } from './commands/restore-project/restore
 import { RestoreProjectHttpController } from './commands/restore-project/restore-project.http.controller';
 import { UpdateProjectCommandHandler } from './commands/update-project/update-project.command-handler';
 import { UpdateProjectHttpController } from './commands/update-project/update-project.http.controller';
+import { ProjectMapper } from './database/project.mapper';
 import { ProjectOrmEntity } from './database/project.orm-entity';
 import { ProjectRepository } from './database/project.repository';
 import { ProjectRepositoryOrmEntity } from './database/project-repository.orm-entity';
-import { ProjectMapper } from './project.mapper';
+import { ProjectResponseMapper } from './dtos/project-response.mapper';
 import { PROJECT_LOOKUP, PROJECT_REPOSITORY } from './projects.di-tokens';
 import { ProjectResource } from './projects.resource';
 import { FindProjectHttpController } from './queries/find-project/find-project.http.controller';
@@ -48,7 +49,7 @@ const commandHandlers: Provider[] = [
   RestoreProjectCommandHandler,
 ];
 const queryHandlers: Provider[] = [FindProjectsQueryHandler, FindProjectQueryHandler];
-const mappers: Provider[] = [ProjectMapper];
+const mappers: Provider[] = [ProjectMapper, ProjectResponseMapper];
 const repositories: Provider[] = [{ provide: PROJECT_REPOSITORY, useClass: ProjectRepository }];
 
 @Module({

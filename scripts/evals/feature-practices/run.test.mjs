@@ -111,7 +111,7 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
 test('the specs of the modules a change touches run, once each', () => {
   assert.deepEqual(
     touchedModules([
-      'apps/api/src/projects/project.mapper.ts',
+      'apps/api/src/projects/database/project.mapper.ts',
       'apps/api/src/projects/domain/project.entity.ts',
       'apps/api/src/automations/automations.module.ts',
       'apps/api/src/__tests__/route-scopes.inventory.json',

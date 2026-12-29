@@ -20,7 +20,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ProjectEntity } from '../../domain/project.entity';
 import { ProjectResponseDto } from '../../dtos/project.response.dto';
-import { ProjectMapper } from '../../project.mapper';
+import { ProjectResponseMapper } from '../../dtos/project-response.mapper';
 import { UpdateProjectCommand } from './update-project.command';
 import { UpdateProjectRequest } from './update-project.request.dto';
 
@@ -33,7 +33,7 @@ import { UpdateProjectRequest } from './update-project.request.dto';
 export class UpdateProjectHttpController {
   constructor(
     private readonly commandBus: CommandBus,
-    private readonly mapper: ProjectMapper,
+    private readonly mapper: ProjectResponseMapper,
   ) {}
 
   @Patch(':id')

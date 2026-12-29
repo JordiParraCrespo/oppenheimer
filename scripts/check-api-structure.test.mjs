@@ -34,7 +34,7 @@ function check(files, options = {}) {
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, contents ?? '');
   }
-  return checkApiStructure(src, { root, ledger: [], clockReads: {}, ...options });
+  return checkApiStructure(src, { root, ledger: [], rootMappers: [], clockReads: {}, ...options });
 }
 
 const kinds = (result) => result.outstanding.map((e) => e.kind).sort();
@@ -42,7 +42,6 @@ const kinds = (result) => result.outstanding.map((e) => e.kind).sort();
 /** A module that satisfies the contract, used as the base for the breaches. */
 const CONFORMING = {
   'widget/widget.module.ts': 'export class WidgetModule {}',
-  'widget/widget.mapper.ts': 'export class WidgetMapper {}',
   'widget/widget.di-tokens.ts': "export const WIDGET_REPOSITORY = Symbol('WIDGET_REPOSITORY');",
   'widget/domain/widget.entity.ts': 'export class WidgetEntity {}',
   'widget/domain/widget.errors.ts': 'export const WidgetErrors = {};',
@@ -51,7 +50,9 @@ const CONFORMING = {
   'widget/database/widget.orm-entity.ts': 'export class WidgetOrmEntity {}',
   'widget/database/widget.repository.port.ts': 'export interface WidgetRepositoryPort {}',
   'widget/database/widget.repository.ts': 'export class WidgetRepository {}',
+  'widget/database/widget.mapper.ts': 'export class WidgetMapper {}',
   'widget/dtos/widget.response.dto.ts': 'export class WidgetResponseDto {}',
+  'widget/dtos/widget-response.mapper.ts': 'export class WidgetResponseMapper {}',
   'widget/commands/create-widget/create-widget.command.ts': 'export class CreateWidgetCommand {}',
   'widget/commands/create-widget/create-widget.command-handler.ts':
     'export class CreateWidgetCommandHandler {}',
@@ -517,34 +518,37 @@ test('nobody adds to the raw clock, a named file included', () => {
 
 test('a mapper maps: under its cap, and building no domain event', () => {
   const long = (n) => `${'// x\n'.repeat(n)}export class WidgetMapper {}`;
-  assert.deepEqual(kinds(check({ ...CONFORMING, 'widget/widget.mapper.ts': long(300) })), [
+  assert.deepEqual(kinds(check({ ...CONFORMING, 'widget/database/widget.mapper.ts': long(300) })), [
     'mapper-over-cap',
   ]);
   // At the cap is within it.
-  assert.deepEqual(check({ ...CONFORMING, 'widget/widget.mapper.ts': long(299) }).outstanding, []);
+  assert.deepEqual(
+    check({ ...CONFORMING, 'widget/database/widget.mapper.ts': long(299) }).outstanding,
+    [],
+  );
 
   // The event classes are the domain's to raise; a mapper may still read an
   // entity, a policy's types or a DTO.
   const raising = [
-    "import { WidgetCreated } from './domain/events/widget-created.domain-event';",
-    "import {\n  WidgetCreated,\n} from './domain/events/widget-created.domain-event';",
+    "import { WidgetCreated } from '../domain/events/widget-created.domain-event';",
+    "import {\n  WidgetCreated,\n} from '../domain/events/widget-created.domain-event';",
     'import type { WidgetCreated } from "./domain/events/widget-created.domain-event";',
   ];
   for (const line of raising) {
     const mapper = `${line}\nexport class WidgetMapper {}`;
     assert.deepEqual(
-      kinds(check({ ...CONFORMING, 'widget/widget.mapper.ts': mapper })),
+      kinds(check({ ...CONFORMING, 'widget/database/widget.mapper.ts': mapper })),
       ['mapper-imports-domain-event'],
       line,
     );
   }
   const mapping = [
-    "import { WidgetEntity } from './domain/widget.entity';",
+    "import { WidgetEntity } from '../domain/widget.entity';",
     "import type { DomainEvent } from '@oppenheimer/backend-ddd';",
     '// a domain-event is mentioned here, not imported',
   ].join('\n');
   assert.deepEqual(
-    check({ ...CONFORMING, 'widget/widget.mapper.ts': `${mapping}\nexport class M {}` })
+    check({ ...CONFORMING, 'widget/database/widget.mapper.ts': `${mapping}\nexport class M {}` })
       .outstanding,
     [],
   );
@@ -558,6 +562,27 @@ test('a mapper maps: under its cap, and building no domain event', () => {
     }).outstanding,
     [],
   );
+});
+
+test('a mapper is in the layer it serves, and not at the root of a module', () => {
+  const atRoot = { ...CONFORMING, 'widget/widget.mapper.ts': 'export class WidgetMapper {}' };
+  assert.deepEqual(kinds(check(atRoot)), ['mapper-at-module-root']);
+  // A module on the list keeps its own until they move, and is held to the rest of the contract.
+  const rootMappers = ['widget'];
+  assert.deepEqual(check(atRoot, { rootMappers }).outstanding, []);
+  const long = `${'// x\n'.repeat(300)}export class WidgetMapper {}`;
+  assert.deepEqual(kinds(check({ ...atRoot, 'widget/widget.mapper.ts': long }, { rootMappers })), [
+    'mapper-over-cap',
+  ]);
+  // Once they have moved, its line in the list has to go.
+  assert.deepEqual(kinds(check(CONFORMING, { rootMappers })), ['stale-root-mappers']);
+
+  const vendors = 'widget/infrastructure/widget-forecast.mapper.ts';
+  assert.deepEqual(check({ ...CONFORMING, [vendors]: '' }).outstanding, []);
+  // In dtos/ the name says that it builds the answer, and no other layer holds one.
+  for (const path of ['widget/dtos/widget.mapper.ts', 'widget/application/widget.mapper.ts']) {
+    assert.deepEqual(kinds(check({ ...CONFORMING, [path]: '' })), ['file-name-not-admitted'], path);
+  }
 });
 
 test('a response DTO built outside a mapper is reported; the mapper and the DTO file may build one', () => {
@@ -587,8 +612,8 @@ test('a response DTO built outside a mapper is reported; the mapper and the DTO 
   assert.deepEqual(
     check({
       ...CONFORMING,
-      'widget/widget.mapper.ts':
-        'export class WidgetMapper { toResponse(w): WidgetResponseDto { const d = new WidgetResponseDto(); return d; } }',
+      'widget/dtos/widget-response.mapper.ts':
+        'export class WidgetResponseMapper { toResponse(w): WidgetResponseDto { const d = new WidgetResponseDto(); return d; } }',
       [controller]:
         '  @Get()\nexport class C { f(): Promise<WidgetResponseDto[]> { return this.q; } }',
     }).outstanding,
