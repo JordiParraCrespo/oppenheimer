@@ -19,7 +19,7 @@ import type {
 } from './session-reconciliation.port';
 
 /**
- * Reconciles a host's hello against the rows, in three cases. A `starting` session
+ * Reconciles a host's hello against the rows, in four cases. A `starting` session
  * the host does not hold is a launch that never arrived (created while it was offline,
  * or lost with the link) and is dispatched again; the runner is idempotent by session
  * id. An `open` session the host does not hold is one tmux lost (a reboot, a kill) and

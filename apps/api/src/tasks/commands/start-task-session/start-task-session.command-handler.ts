@@ -88,8 +88,9 @@ export class StartTaskSessionCommandHandler
 }
 
 /**
- * The task's title as a session name: whole code points, as many as fit the
- * name's bound, which Zod counts in UTF-16 units, so a rename of it still passes.
+ * The task's title as a session name: whole code points, as many as fit the name's
+ * bound in UTF-16 units. The schema counts code points, which are never more, so a
+ * rename of it still passes.
  */
 function sessionNameOf(title: string): string {
   let name = '';

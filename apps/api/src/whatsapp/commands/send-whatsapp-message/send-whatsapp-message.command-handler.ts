@@ -57,7 +57,7 @@ export class SendWhatsappMessageCommandHandler
     if (found.isNone()) throw new WhatsappAccountNotFoundError();
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    if (account.status !== 'connected') {
+    if (!account.isConnected) {
       throw new WhatsappNotConnectedError({ detail: `The number is ${account.status}.` });
     }
     await this.guard.assertMayWrite(account, command.chat.chatId);
