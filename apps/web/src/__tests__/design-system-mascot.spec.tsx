@@ -1,4 +1,5 @@
 import { BotAvatar, Mascot } from '@oppenheimer/design-system-web';
+import { BOT_AVATAR_COLORS, BOT_CHARACTERS } from '@oppenheimer/shared';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -86,6 +87,14 @@ describe('Mascot', () => {
 });
 
 describe('BotAvatar', () => {
+  // Breaks when the API's list and the design system's drift apart: a bot
+  // created as Curie would be drawn as somebody else.
+  it.each(BOT_AVATAR_COLORS)('draws %s as the character the API calls it', (color) => {
+    render(<BotAvatar option={{ initials: 'B' }} size={40} face={{ color }} />);
+    const face = document.querySelector('img')?.getAttribute('src');
+    expect(face).toContain(`/${BOT_CHARACTERS[color].toLowerCase()}/face.webp`);
+  });
+
   // Breaks when a list of bots loads a clip for each row.
   it('is a still face in a row and the moving character where it is large', () => {
     const { rerender } = render(
