@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # `oppctl publish-desktop`: put a signed desktop release where the app is
 # downloaded from and updates itself. Sourced by oppctl, and installed beside
-# publish-release.sh, whose checks and helpers it uses.
+# publish-common.sh, whose checks and helpers it uses.
 #
 #   public/.desktop/<stamp>-<version>/   one set per publish: the channel
 #                                        manifests, their .sig, the artifacts
@@ -10,8 +10,8 @@
 # Apart from the runner's sets, so neither publish copies or replaces the
 # other's. The key is the runner's: the ones its published install.sh carries.
 
-# shellcheck source=deploy/dev/bin/publish-release.sh
-. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/publish-release.sh"
+# shellcheck source=deploy/dev/bin/publish-common.sh
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/publish-common.sh"
 
 DESKTOP_SETS="$PUBLIC/.desktop"
 # Two macOS builds, each as a disk image and an archive, and a Linux one: about

@@ -7,7 +7,7 @@
  *   RELEASE_BASE_URL=https://<host>/releases RELEASE_PUBLIC_KEYS=<key> \
  *     node scripts/desktop/manifest.mjs <version> <directory of artifacts>
  *
- * A version with a pre-release part (0.2.0-beta.1) is a beta; any other is stable.
+ * Prints the channel the version is released on.
  * `darwin/arm64` and the like are what an installed app downloads to update itself;
  * `darwin/arm64/installer` is what a person downloads the first time.
  */
@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { channelOf } from '../../apps/desktop/channel.cjs';
 
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
 
@@ -65,7 +66,7 @@ for (const [target, suffix] of Object.entries(TARGETS)) {
   sums.push(`${sha256}  ./${file}`);
 }
 
-const channel = version.includes('-') ? 'beta' : 'stable';
+const channel = channelOf(version);
 const releasedAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 writeFileSync(
   join(directory, `${channel}.json`),

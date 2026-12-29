@@ -133,6 +133,40 @@ test('each channel is published without losing the other or touching the runner'
   assert.equal(readFileSync(join(root, 'public/releases/stable.json'), 'utf8'), 'the runner’s');
 });
 
+test('publish-dev.sh signs what was built and hands it to the server, and refuses a key the app does not trust', {
+  skip,
+}, () => {
+  const root = server('srv-client');
+  const bin = join(tmp, 'bin');
+  mkdirSync(bin);
+  // Runs the remote command here: admin@host sudo -u deploy oppctl <args>.
+  writeFileSync(join(bin, 'ssh'), `#!/bin/sh\nshift 5\nexec bash "${OPPCTL}" "$@"\n`, {
+    mode: 0o755,
+  });
+  const client = (version, key, dir) =>
+    spawnSync('bash', [join(ROOT, 'scripts/desktop/publish-dev.sh'), version, key.path], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        OPP_ROOT: root,
+        DEV_SSH_HOST: 'server',
+        DEV_HOSTNAME: HOST,
+        RELEASE_DIR: dir,
+      },
+    });
+  const built = release('client', '1.0.0-beta.1', null);
+  const refused = client('1.0.0-beta.1', stranger, built);
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /does not include .*stranger\.key's public key/);
+  assert.equal(existsSync(join(root, 'public/desktop')), false);
+
+  const r = client('1.0.0-beta.1', trusted, built);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /releases\/desktop\/Oppenheimer-1\.0\.0-beta\.1-mac-arm64\.dmg/);
+  assert.ok(existsSync(join(root, 'public/desktop/beta.json.sig')));
+});
+
 test('--check publishes nothing', { skip }, () => {
   const root = server('srv-check');
   assert.equal(publish(root, '--check', release('check', '1.0.0')).status, 0);

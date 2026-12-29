@@ -622,7 +622,7 @@ cmd_setup() {
   install -m 0755 -o root -g root "$HERE/bin/oppctl" "$HERE/bin/deploy-gate" "$LIBEXEC/"
   # publish-release and publish-desktop, and the one signature check they share
   # with release.sh.
-  install -m 0644 -o root -g root "$HERE/bin/publish-release.sh" "$HERE/bin/publish-desktop.sh" "$LIBEXEC/"
+  install -m 0644 -o root -g root "$HERE/bin/publish-common.sh" "$HERE/bin/publish-release.sh" "$HERE/bin/publish-desktop.sh" "$LIBEXEC/"
   install -m 0755 -o root -g root "$HERE/../../scripts/runner/sign-release.sh" "$LIBEXEC/"
   ln -sfn "$LIBEXEC/oppctl" /usr/local/bin/oppctl
   if [ -n "$ci_key" ]; then

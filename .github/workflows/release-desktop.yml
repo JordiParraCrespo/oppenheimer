@@ -100,7 +100,8 @@ jobs:
       - name: Write the manifest
         run: |
           version="${DESKTOP_VERSION:-${GITHUB_REF_NAME#desktop-v}}"
-          node scripts/desktop/manifest.mjs "$version" dist/desktop
+          channel="$(node scripts/desktop/manifest.mjs "$version" dist/desktop)"
+          echo "CHANNEL=$channel" >> "$GITHUB_ENV"
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Attach to the release
@@ -109,7 +110,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           flags=(--latest=false)
-          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+          if [ "$CHANNEL" = beta ]; then flags+=(--prerelease); fi
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --title "desktop $VERSION" --generate-notes "${flags[@]}"
           gh release upload "$GITHUB_REF_NAME" dist/desktop/* --clobber

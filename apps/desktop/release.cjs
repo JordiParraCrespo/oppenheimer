@@ -2,6 +2,7 @@ const { execFileSync } = require('node:child_process');
 const { join } = require('node:path');
 const { parse } = require('semver');
 const base = require('./builder.cjs');
+const { channelOf } = require('./channel.cjs');
 
 const ED25519_KEY = /^[A-Za-z0-9+/]{43}=$/;
 
@@ -16,7 +17,7 @@ function endpoint(name, value) {
 function releaseVersion() {
   const version = parse(process.env.DESKTOP_VERSION);
   if (!version) throw new Error('Set DESKTOP_VERSION to the version to build, such as 0.1.0');
-  return { version: version.version, channel: version.prerelease.length > 0 ? 'beta' : 'stable' };
+  return version.version;
 }
 
 function releaseKeys() {
@@ -30,7 +31,7 @@ function releaseKeys() {
 }
 
 module.exports = () => {
-  const { version, channel } = releaseVersion();
+  const version = releaseVersion();
   const keys = releaseKeys();
   const releases = endpoint('RELEASE_BASE_URL', process.env.RELEASE_BASE_URL);
   const url = `${releases.href.replace(/\/$/, '')}/desktop`;
@@ -59,7 +60,10 @@ module.exports = () => {
     },
     forceCodeSigning: true,
     mac: { ...base.mac, type: 'distribution', notarize: true },
-    extraMetadata: { version, release: { consoleUrl, feed: { url, channel, keys } } },
+    extraMetadata: {
+      version,
+      release: { consoleUrl, feed: { url, channel: channelOf(version), keys } },
+    },
     // Only for the updater's cache folder, which electron-builder writes beside
     // a feed: the app reads the signed manifest (src/releases.cjs).
     publish: { provider: 'generic', url },
