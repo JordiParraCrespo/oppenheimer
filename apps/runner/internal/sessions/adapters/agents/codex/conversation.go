@@ -581,9 +581,10 @@ func (c *chatReader) resultAs(id, at, callID, text string, failed bool) [][]byte
 	return chat.UserEntry(id, at, blocks)
 }
 
-// statusEntry is a token count as the chat's status entry (`status.go`'s
-// shape, which Claude Code's status line fills): how full the context is,
-// and the plan's windows, the 5-hour one and the weekly one by their length.
+// statusEntry is a token count as the chat's status entry (the shape of
+// `transcript/status.go`, which Claude Code's status line fills): how full the
+// context is, and the plan's windows, the 5-hour one and the weekly one by
+// their length.
 func statusEntry(p rolloutPayload) [][]byte {
 	status := map[string]any{"type": chat.StatusEntryType}
 	if info := p.Info; info != nil && info.LastTokenUsage != nil && info.ModelContextWindow > 0 {

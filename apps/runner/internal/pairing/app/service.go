@@ -224,7 +224,7 @@ func (s *Service) SetPin(version string) (domain.Identity, error) {
 }
 
 // SetWorkspaces records where sessions' checkouts live. The caller has
-// already checked the directory (`cli.ChooseWorkspaces`) and that no session
+// already checked the directory (`layout.ChooseWorkspaces`) and that no session
 // still has a checkout under the old one.
 func (s *Service) SetWorkspaces(path string) (domain.Identity, error) {
 	return s.mutate(func(i *domain.Identity) { i.WorkspacesPath = path })
