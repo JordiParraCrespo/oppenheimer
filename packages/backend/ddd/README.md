@@ -100,12 +100,13 @@ entrypoint it came from and `instanceof` holds across them.
 | --- | --- | --- |
 | stores and loads an aggregate, and answers no client from it alone | `PersistenceMapper<Entity, Row>`: `toPersistence`, `toDomain` | `./persistence` |
 | only answers a client | `ResponseMapper<Entity, Response>`: `toResponse` | `./domain` |
-| does all three | `Mapper<Entity, Row, Response>`, which extends both | `./domain` |
+| does all three, in one class not split yet | `Mapper<Entity, Row, Response>`, which extends both | `./domain` |
 
 `TypeOrmRepositoryBase` asks for a `PersistenceMapper`, so a repository takes
 a mapper with no `toResponse`, and a whole `Mapper` still fits. The three are
-types: none loads anything. A class that already implements `Mapper` stays as
-it is, and none is split in two to use the narrower ones.
+types: none loads anything. In the API a new aggregate has two classes, one in
+`database/` and one in `dtos/` (`apps/api/ARCHITECTURE.md`, "Mapper"); a class
+that implements `Mapper` is one of the older ones, which are split module by module.
 
 ```ts
 import type { PersistenceMapper } from "@oppenheimer/backend-ddd/persistence";

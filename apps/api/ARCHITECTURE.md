@@ -75,9 +75,11 @@ What a module's root may carry, and nothing else:
 | File                     | What it is                                     |
 | ------------------------ | ---------------------------------------------- |
 | `<module>.module.ts`     | the NestJS module — exactly one, and required   |
-| `*.mapper.ts`            | one mapper per aggregate, named after it        |
 | `*.di-tokens.ts`         | the `Symbol` tokens its ports are bound to      |
 | `*.resource.ts`          | the CASL resource it owns                       |
+
+A module named in `ROOT_MAPPERS` (`scripts/check-api-structure.mjs`) still has its
+mappers there too, until they move into the layers they serve.
 
 Everything else lives in a layer directory whose name says which layer it is,
 holding only the file names that layer admits:
@@ -85,12 +87,12 @@ holding only the file names that layer admits:
 | Directory                     | Holds                                                                                    |
 | ----------------------------- | ---------------------------------------------------------------------------------------- |
 | `domain/`                     | `*.entity.ts`, `*.errors.ts`, `*.policy.ts`, `*.factory.ts`, `*.types.ts`, `*.data.ts` (a table of facts, no rule in it), and `value-objects/*.value-object.ts`, `events/*.domain-event.ts`, `prompts/*.md` with its `prompts.gen.ts`, in folders one level deep (`prompts/core/*.md`) |
-| `database/`                   | `*.orm-entity.ts`, `*.repository.port.ts`, `*.repository.ts`, and `migrations/<13-digit timestamp>-<Name>.ts` |
-| `infrastructure/`             | `*.port.ts`, `*.adapter.ts`, `*.gateway.ts`, `*.processor.ts`, `*.config.ts`, `*.util.ts`, `*.types.ts` |
+| `database/`                   | `*.orm-entity.ts`, `*.mapper.ts`, `*.repository.port.ts`, `*.repository.ts`, and `migrations/<13-digit timestamp>-<Name>.ts` |
+| `infrastructure/`             | `*.port.ts`, `*.adapter.ts`, `*.gateway.ts`, `*.mapper.ts`, `*.processor.ts`, `*.config.ts`, `*.util.ts`, `*.types.ts` |
 | `commands/<use-case>/`        | `<use-case>.command.ts`, `.command-handler.ts`, `.http.controller.ts`, `.request.dto.ts`   |
 | `queries/<use-case>/`         | `<use-case>.query.ts`, `.query-handler.ts`, `.http.controller.ts`, `.request.dto.ts`       |
 | `application/`                | `*.factory.ts`, `*.policy.ts`, `*.resolver.ts`, `*.registry.ts`, `*.port.ts`, and `event-handlers/*.domain-event-handler.ts` |
-| `dtos/`                       | `*.response.dto.ts`                                                                        |
+| `dtos/`                       | `*.response.dto.ts`, `*-response.mapper.ts`                                                |
 | `guards/`                     | `*.guard.ts`                                                                               |
 | `decorators/`                 | `*.decorator.ts`                                                                           |
 | `interceptors/`               | `*.interceptor.ts`                                                                         |
@@ -181,7 +183,7 @@ users/
 │   └── event-handlers/
 │       └── user-deleted.domain-event-handler.ts
 ├── dtos/user.response.dto.ts         # response contract (@ApiProperty)
-├── user.mapper.ts                    # toPersistence / toDomain / toResponse
+├── user.mapper.ts                    # not split yet: see "Mapper" below for where a new one goes
 ├── user.di-tokens.ts                 # Symbol tokens (e.g. USER_REPOSITORY)
 └── user.module.ts                    # wires CqrsModule + handlers + repo binding
 ```
@@ -331,12 +333,22 @@ to return the full DTO. Needs `@ApiTags`/`@ApiOperation`/`@ApiResponse`,
 
 ### Mapper (`*.mapper.ts`)
 
-Implements `Mapper<DomainEntity, OrmEntity, ResponseDto>`:
-`toPersistence` (write only app-owned columns), `toDomain`, `toResponse` (never
-leak sensitive fields). Field-by-field translation between representations lives
+A mapper is in the layer it serves:
+
+| Mapper | In | Named | Implements |
+| --- | --- | --- | --- |
+| rows ↔ domain | `database/` | `<name>.mapper.ts` | `PersistenceMapper<Entity, OrmEntity>` |
+| domain → the answer, its page included | `dtos/` | `<name>-response.mapper.ts` | `ResponseMapper<Entity, ResponseDto>` |
+| what a vendor answers → our own shape | `infrastructure/` | `<name>.mapper.ts` | nothing |
+
+The first has `toPersistence` (write only app-owned columns) and `toDomain`, the
+second `toResponse` (never leak sensitive fields). So `database/` names no response
+DTO, and what builds an answer sees no ORM entity; `.dependency-cruiser.cjs` holds
+both. `projects/` is the example. A module named in `ROOT_MAPPERS`
+(`scripts/check-api-structure.mjs`) still has one mapper for both, at its root. Field-by-field translation between representations lives
 here, not in handlers — including turning a vendor's answer into our own shape,
 as `OrganizationMapper` does with Better Auth's. A mapper may add methods
-beyond the three interface ones for these cross-boundary shapes.
+beyond the interface's for these cross-boundary shapes.
 
 A mapper does not build what the domain decides. The entries a create request
 owes a session's log are `domain/session-log-entry.factory.ts`, not a
@@ -352,7 +364,8 @@ the log through `SessionCheckoutRepository`, `SessionCloudRunRepository`,
 `SessionTurnRepository` and `WorkSessionEventRepository`. Those are plain
 classes the adapter constructs, not providers: nothing else may write a
 member table, and every write runs on the transaction the adapter opened.
-Each member's shapes are its own mapper at the module root
+Each member's shapes are its own mapper, at the module root until they move to
+`database/` and `dtos/`
 (`session-checkout.mapper.ts`, `session-cloud-run.mapper.ts`,
 `session-turn.mapper.ts`, `work-session-event.mapper.ts`), static and
 framework-free; `WorkSessionMapper` keeps the root row and assembles the
@@ -490,7 +503,8 @@ shows what it changed.
 | Repository port    | `<module>.repository.port.ts`   |
 | Repository adapter | `<module>.repository.ts`        |
 | Response DTO       | `<module>.response.dto.ts`      |
-| Mapper             | `<module>.mapper.ts`            |
+| Mapper of rows     | `<module>.mapper.ts`            |
+| Mapper of an answer | `<module>-response.mapper.ts`  |
 | DI tokens          | `<module>.di-tokens.ts`         |
 | Domain policy/rule | `<name>.policy.ts`              |
 | Domain factory     | `<name>.factory.ts`             |
@@ -507,13 +521,13 @@ Run the `/scaffold-module` skill to generate a compliant skeleton, then fill in
 the domain. Manual checklist:
 
 1. `domain/` — aggregate (+ value objects), events, `errors.ts`. Keep it pure.
-2. `database/` — `*.orm-entity.ts`, `*.repository.port.ts` (extends
+2. `database/` — `*.orm-entity.ts`, `*.mapper.ts`, `*.repository.port.ts` (extends
    `RepositoryPort`, or declares scoped methods for tenant data),
    `*.repository.ts` (extends `TypeOrmRepositoryBase` for non-tenant data or
    `ScopedRepositoryBase` for tenant data; multi-statement writes go through
    `outbox.transaction`).
 3. One folder per use case under `commands/` and `queries/`.
-4. `*.mapper.ts`, `*.di-tokens.ts`, `dtos/*.response.dto.ts`.
+4. `*.di-tokens.ts`, `dtos/*.response.dto.ts`, `dtos/*-response.mapper.ts`.
 5. `*.module.ts` — import `CqrsModule` + `TypeOrmModule.forFeature([OrmEntity])`,
    register handlers, bind `{ provide: X_REPOSITORY, useClass: XRepository }`.
    Then name the module in the `imports` of `src/app.module.ts`, one inside

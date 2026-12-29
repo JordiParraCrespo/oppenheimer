@@ -286,18 +286,27 @@ Versioned and conditional writes cover one row. The races around them:
 
 ## Mapper
 
-Use the `Mapper<DomainEntity, OrmEntity, ResponseDto>` interface from
-`@oppenheimer/backend-ddd`:
+A mapper is in the layer it serves. The interfaces are `@oppenheimer/backend-ddd`'s:
+
+| Mapper | In | Named | Implements |
+| --- | --- | --- | --- |
+| rows ↔ domain | `database/` | `<name>.mapper.ts` | `PersistenceMapper<Entity, OrmEntity>` |
+| domain → the answer, its page included | `dtos/` | `<name>-response.mapper.ts` | `ResponseMapper<Entity, ResponseDto>` |
+| what a vendor answers → our own shape | `infrastructure/` | `<name>.mapper.ts` | nothing |
 
 - `toPersistence()` — domain entity → ORM record (only write columns the app owns)
 - `toDomain()` — ORM record → domain entity
 - `toResponse()` — domain entity → response DTO (never expose sensitive fields)
 
+`projects/` is the example. A module named in `ROOT_MAPPERS`
+(`scripts/check-api-structure.mjs`) still has one mapper for both at its root:
+split it when you change what it maps, and never add another there.
+
 **Shape-to-shape translation belongs in the mapper, not in handlers.** Any
 "copy these fields from representation A into representation B" logic — including
 turning a vendor's answer into our own shape, as `OrganizationMapper` does with
 Better Auth's — is a mapper method. Handlers orchestrate; they don't
-hand-assemble object literals field by field. A mapper may add methods beyond the three interface ones for these cross-boundary shapes.
+hand-assemble object literals field by field. A mapper may add methods beyond the interface's for these cross-boundary shapes.
 
 **A mapper decides nothing.** It picks no default but the wire's own empty value
 (`null`, `''`, `0`, `[]`), compares nothing to name a state, and is handed `now`.

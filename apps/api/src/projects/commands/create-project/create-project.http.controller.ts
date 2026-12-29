@@ -11,7 +11,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ProjectEntity } from '../../domain/project.entity';
 import { ProjectResponseDto } from '../../dtos/project.response.dto';
-import { ProjectMapper } from '../../project.mapper';
+import { ProjectResponseMapper } from '../../dtos/project-response.mapper';
 import { CreateProjectCommand } from './create-project.command';
 import { CreateProjectRequest } from './create-project.request.dto';
 
@@ -24,7 +24,7 @@ import { CreateProjectRequest } from './create-project.request.dto';
 export class CreateProjectHttpController {
   constructor(
     private readonly commandBus: CommandBus,
-    private readonly mapper: ProjectMapper,
+    private readonly mapper: ProjectResponseMapper,
   ) {}
 
   @Post()

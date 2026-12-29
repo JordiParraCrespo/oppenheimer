@@ -50,7 +50,7 @@ const CROSS_MODULE_PUBLIC_SURFACE = [
   `^src/${MODULE}/application/[^/]+\\.port\\.ts$`, // ports an application layer publishes
   `^src/${MODULE}/application/[^/]+/[^/]+\\.port\\.ts$`, // the same, in a capability folder
   `^src/${MODULE}/domain/`, // entities, value objects, events, errors
-  `^src/${MODULE}/dtos/`, // the response contracts it publishes
+  `^src/${MODULE}/dtos/[^/]+\\.dto\\.ts$`, // the response contracts it publishes, and not the mapper that builds them
   '\\.(command|query)\\.ts$', // a bus message, to dispatch it
   `^src/${MODULE}/(guards|decorators|interceptors)/`, // the inbound adapters it offers
   '\\.resource\\.ts$', // the CASL resource it owns
@@ -199,10 +199,10 @@ module.exports = {
     {
       name: 'request-dto-stays-in-its-use-case',
       comment:
-        'A request DTO is the shape of one route, and the controller of that route turns it into a message. So application/, database/, infrastructure/ and a mapper name no request DTO and no controller, not even with `import type`. They declare for themselves what they take, as FindUsersParams in user.repository.port.ts.',
+        'A request DTO is the shape of one route, and the controller of that route turns it into a message. So application/, database/, infrastructure/, dtos/ and a mapper name no request DTO and no controller, not even with `import type`. They declare for themselves what they take, as FindUsersParams in user.repository.port.ts.',
       severity: 'error',
       from: {
-        path: `^src/(${MODULE})/((application|database|infrastructure)/|[^/]+\\.mapper\\.ts$)`,
+        path: `^src/(${MODULE})/((application|database|infrastructure|dtos)/|[^/]+\\.mapper\\.ts$)`,
         pathNot: TESTS,
       },
       to: {
@@ -306,7 +306,7 @@ module.exports = {
     {
       name: 'orm-entity-stays-in-database',
       comment:
-        'TypeORM persistence models (*.orm-entity.ts) belong to the database layer. Outer layers use the domain entity instead, and a port hands out that entity, or a record that it declares itself. (The mapper and module wiring are exempt.)',
+        'TypeORM persistence models (*.orm-entity.ts) belong to the database layer. Outer layers use the domain entity instead, and a port hands out that entity, or a record that it declares itself. The mapper between the two is in database/. (Module wiring is exempt, and so is a mapper still at the root of its module.)',
       severity: 'error',
       from: {
         path: [
@@ -315,6 +315,14 @@ module.exports = {
         ],
       },
       to: { path: '\\.orm-entity\\.ts$' },
+    },
+    {
+      name: 'database-knows-no-response',
+      comment:
+        'What reads and writes rows hands out the domain entity, or a record that its port declares. So database/ names nothing of dtos/, not even with `import type`: the answer is built by dtos/*-response.mapper.ts, for the controller that sends it.',
+      severity: 'error',
+      from: { path: `^src/${MODULE}/database/`, pathNot: TESTS },
+      to: { path: `^src/${MODULE}/dtos/` },
     },
     {
       name: 'typeorm-stays-in-the-adapters',
@@ -326,6 +334,7 @@ module.exports = {
           `^src/${MODULE}/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/`,
           // What a module keeps at its root beside its wiring.
           `^src/${MODULE}/[^/]+\\.(mapper|di-tokens|resource)\\.ts$`,
+          `^src/${MODULE}/(database|infrastructure)/[^/]+\\.mapper\\.ts$`,
         ],
       },
       to: { path: 'node_modules/(typeorm|@nestjs/typeorm)/' },
@@ -339,6 +348,7 @@ module.exports = {
         path: [
           `^src/${MODULE}/(commands|queries|application|dtos|guards|decorators|interceptors)/`,
           `^src/${MODULE}/[^/]+\\.(mapper|di-tokens|resource)\\.ts$`,
+          `^src/${MODULE}/(database|infrastructure)/[^/]+\\.mapper\\.ts$`,
         ],
         pathNot: [
           ...TESTS,
