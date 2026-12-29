@@ -21,12 +21,13 @@ that shows one is `Mascot` in
 
 | File | Size | For |
 | --- | --- | --- |
-| `assets/<name>/face.webp` | 96px, about 3 KB | a list, a tab: anywhere up to 44px |
+| `assets/<name>/face.webp` | 96px, about 3 KB | a list, a tab: anywhere up to 44px, standing still |
 | `assets/<name>/still.webp` | 256px, about 8 KB | the whole character before its clip can play, and under reduced motion |
 | `assets/<name>/<mood>.mp4` | 256px, 30 to 80 KB | the whole character, moving: `idle`, `working`, `needs`, `asleep` (they loop) and `waking` (once) |
+| `assets/<name>/<mood>-face.mp4` | 64px, 5 to 10 KB | the face alone in that clip, for a sidebar row |
 
-A character may lack a clip: `MASCOT_FILES[name].clips[mood]` is then
-undefined, and the component idles, or shows the still.
+A character may lack a clip: `MASCOT_FILES[name].clips[mood]`, and its
+`faceClips[mood]`, is then undefined, and the component idles, or shows the still.
 
 ```ts
 import { MASCOT_FILES, MASCOTS } from '@oppenheimer/mascots';
@@ -52,11 +53,12 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python render.py clip curie idle                  # assets/curie/idle.mp4
 .venv/bin/python render.py clip curie idle --quality large  # .frames/large/idle-curie.mp4
 .venv/bin/python render.py pictures curie                   # its still and its face
+.venv/bin/python render.py faces curie                      # its face, cut again from each clip it has
 ```
 
 | Quality | Size | For | One clip on four cores |
 | --- | --- | --- | --- |
-| `small` | 256px | the console; written into `assets/` | 5 to 10 minutes |
+| `small` | 256px | the console; written into `assets/`, with its face cut from it | 5 to 10 minutes |
 | `large` | 720px | a landing page, a post; left in `.frames/`, never committed here | about an hour |
 
 It renders on the processor, one process a core (`--jobs`). Each frame is kept

@@ -22,6 +22,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -95,8 +97,46 @@ describe('BotAvatar', () => {
     expect(face).toContain(`/${BOT_CHARACTERS[color].toLowerCase()}/face.webp`);
   });
 
-  // Breaks when a list of bots loads a clip for each row.
-  it('is a still face in a row and the moving character where it is large', () => {
+  // Breaks when a list of bots loads the large clips, eight times the weight.
+  it('moves in a row, on the light clip of its face, once told what the bot does', () => {
+    render(
+      <BotAvatar option={{ initials: 'NB' }} size={20} face={{ color: 'lilac' }} mood="working" />,
+    );
+    expect(clips().map((clip) => clip.src)).toEqual([
+      expect.stringContaining('/curie/working-face.mp4'),
+    ]);
+    expect(document.querySelector('img')?.src).toContain('/curie/face.webp');
+  });
+
+  // Breaks when every idle row loops: forty bots keep the computer busy for nothing.
+  it('rests between two turns in a row while idle, and keeps on while it works', () => {
+    vi.useFakeTimers();
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const row = (mood: 'idle' | 'working') => (
+      <BotAvatar option={{ initials: 'NB' }} size={20} face={{ color: 'lilac' }} mood={mood} />
+    );
+    const { rerender } = render(row('idle'));
+    expect(clipOf('idle-face').loop).toBe(false);
+    fireEvent.ended(clipOf('idle-face'));
+    vi.advanceTimersByTime(5_000);
+    expect(play).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(12_000);
+    expect(play).toHaveBeenCalledTimes(1);
+
+    rerender(row('working'));
+    expect(clipOf('working-face').loop).toBe(true);
+  });
+
+  it('is a still face in a row for a reader who asked for less motion', () => {
+    motion.reduced = true;
+    render(
+      <BotAvatar option={{ initials: 'NB' }} size={20} face={{ color: 'lilac' }} mood="idle" />,
+    );
+    expect(clips()).toEqual([]);
+  });
+
+  // Breaks when a tab or a menu, which says no mood, starts to move.
+  it('is a still face while small and the moving character where it is large', () => {
     const { rerender } = render(
       <BotAvatar option={{ initials: 'NB' }} size={44} face={{ color: 'lilac' }} />,
     );

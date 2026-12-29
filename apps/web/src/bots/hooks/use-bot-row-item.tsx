@@ -1,7 +1,8 @@
 import type { BotEntity } from '@oppenheimer/frontend-consumer';
-import { useBotWaitingOnYou, useBotWorking } from '@oppenheimer/frontend-consumer/react';
+import { useBotWaitingOnYou, useBotWorking, useHosts } from '@oppenheimer/frontend-consumer/react';
 import { MarkdownLine } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { botMood } from '../lib/bot-mood';
 import { botRowState } from '../lib/bot-row-state';
 import { useBotUnread } from './use-bot-unread';
 
@@ -14,12 +15,18 @@ import { useBotUnread } from './use-bot-unread';
  * working (a turn queued or running) shimmers the name; done with a message
  * you have not read, or marked unread on this device, is the blue dot. The
  * rows add their own route, menu and drag. `state` names the winner, for a
- * surface that says it in words (a face's label).
+ * surface that says it in words (a face's label), and `mood` is what the
+ * character acts out. Whether its host is offline is read from the hosts as
+ * last fetched: a list of rows starts no poll.
  */
 export function useBotRowItem(bot: BotEntity) {
   const { t } = useTranslation();
   const waiting = useBotWaitingOnYou(bot.id);
   const working = useBotWorking(bot.id);
+  const { data: offline = false } = useHosts({
+    enabled: bot.homeHostId !== null,
+    select: (hosts) => hosts.some((host) => host.id === bot.homeHostId && !host.online),
+  });
   const marked = useBotUnread(bot.id).unread;
   const line = bot.lastMessagePreview || bot.description;
   const state = botRowState({ waiting, working, unread: bot.unread || marked });
@@ -28,6 +35,7 @@ export function useBotRowItem(bot: BotEntity) {
     name: bot.name,
     initials: bot.initials,
     face: bot.face,
+    mood: botMood({ waiting, working, offline }),
     preview: line ? <MarkdownLine source={line} /> : t('bots.sidebar.noMessages'),
     state,
     needsInput: waiting,

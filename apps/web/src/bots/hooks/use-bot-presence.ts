@@ -5,6 +5,7 @@ import {
   useBotWorking,
   useHostPresence,
 } from '@oppenheimer/frontend-consumer/react';
+import { botMood } from '../lib/bot-mood';
 
 export type BotPresence = 'working' | 'connected' | 'offline';
 
@@ -25,17 +26,11 @@ export function useBotPresence(bot: Pick<BotEntity, 'id' | 'homeHostId'>): {
     select: (hosts) => hosts.find((host) => host.id === bot.homeHostId)?.online ?? null,
   });
   const presence = presenceOf(working, online);
-  return { presence, mood: moodOf(presence, waiting) };
+  return { presence, mood: botMood({ waiting, working, offline: online === false }) };
 }
 
 function presenceOf(working: boolean, online: boolean | null | undefined): BotPresence | null {
   if (working) return 'working';
   if (online === null || online === undefined) return null;
   return online ? 'connected' : 'offline';
-}
-
-function moodOf(presence: BotPresence | null, waiting: boolean): MascotMood {
-  if (waiting) return 'needs';
-  if (presence === 'working') return 'working';
-  return presence === 'offline' ? 'asleep' : 'idle';
 }

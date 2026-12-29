@@ -13,7 +13,8 @@ and [`README.md`](./README.md) for the files and how to render one.
 - **The characters are ours.** They are drawn from physicists' lore, never
   from another product's mascot, and never a likeness of a real person's face.
 - **Only small clips in `assets/`.** 256px, H.264, no sound, the index first
-  (`+faststart`), under 100 KB: the console loads one for each large face.
+  (`+faststart`), under 100 KB: the console loads one for each large face. A
+  face's clip is 64px and under 15 KB: a sidebar loads one for each character in it.
   `src/__tests__/files.spec.ts` holds it. A large clip goes where it is used.
 - **`src/files.gen.ts` is generated.** Never edit it; `pnpm generate` writes it
   and `pnpm test` fails when it is stale.

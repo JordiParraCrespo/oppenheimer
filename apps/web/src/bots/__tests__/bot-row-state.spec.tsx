@@ -22,20 +22,24 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-const activity = vi.hoisted(() => ({ working: false, waiting: false }));
+const activity = vi.hoisted(() => ({ working: false, waiting: false, online: true }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useBotWorking: () => activity.working,
   useBotWaitingOnYou: () => activity.waiting,
+  useHosts: ({ select }: { select: (hosts: unknown[]) => boolean }) => ({
+    data: select([{ id: 'h1', online: activity.online }]),
+  }),
 }));
 
 afterEach(() => {
   activity.working = false;
   activity.waiting = false;
+  activity.online = true;
   window.localStorage.clear();
 });
 
-function bot(unread: boolean): BotEntity {
+function bot(unread: boolean, homeHostId: string | null = null): BotEntity {
   const at = new Date('2026-11-20T09:00:00Z');
   return botEntity({
     id: 'b1',
@@ -46,6 +50,7 @@ function bot(unread: boolean): BotEntity {
     lastActivityAt: at,
     lastMessagePreview: 'Shipped.',
     unread,
+    homeHostId,
   });
 }
 
@@ -91,5 +96,29 @@ describe('a bot row’s state', () => {
     act(() => chat.rerender('b2'));
     act(() => chat.rerender('b1'));
     expect(menu.result.current.unread).toBe(false);
+  });
+});
+
+/**
+ * What the character in the row acts out: the same as the one beside the chat,
+ * or the two contradict each other on one screen.
+ */
+describe('a bot row’s mood', () => {
+  const mood = (homeHostId: string | null = 'h1') =>
+    renderHook(() => useBotRowItem(bot(false, homeHostId))).result.current.mood;
+
+  it('asks for you first, then works, then sleeps while its host is offline', () => {
+    activity.online = false;
+    expect(mood()).toBe('asleep');
+    activity.working = true;
+    expect(mood()).toBe('working');
+    activity.waiting = true;
+    expect(mood()).toBe('needs');
+  });
+
+  it('idles on a connected host, and with no host of its own', () => {
+    expect(mood()).toBe('idle');
+    activity.online = false;
+    expect(mood(null)).toBe('idle');
   });
 });
