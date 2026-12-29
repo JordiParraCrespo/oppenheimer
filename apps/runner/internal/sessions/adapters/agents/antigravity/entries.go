@@ -65,6 +65,8 @@ type reading struct {
 	// compacts is whether the last prompt was `/compact`, whose turn ends on
 	// the checkpoint; one agy writes by itself is in the middle of a turn.
 	compacts bool
+	// paged is whether a page is read, not the chat view followed.
+	paged bool
 	// stopped is whether the turn stands on a call the person stopped. It ends
 	// there if agy goes idle or takes another prompt, but agy may also answer
 	// it and go on, so the end waits for which.
@@ -94,7 +96,7 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 	}
 
 	last := c.last
-	c.last = step.StepIndex
+	c.last, c.retried = step.StepIndex, ""
 
 	switch {
 	case step.Source == "SYSTEM" && step.Type == "ERROR_MESSAGE" && attempt.MatchString(step.Error):
@@ -155,7 +157,7 @@ func (s record) stopped() bool {
 
 // leaveOpen notes that the turn stands on step, with agy still to answer it.
 func (c *reading) leaveOpen(id string, step record) {
-	c.open, c.openAt, c.dbAt, c.stopped, c.retried = id, step.CreatedAt, time.Time{}, false, ""
+	c.open, c.openAt, c.dbAt, c.stopped = id, step.CreatedAt, time.Time{}, false
 }
 
 // Quiet ends a turn whose end agy never wrote: stopped before its first step,
@@ -179,20 +181,23 @@ func (c *reading) Quiet(since time.Duration, _ int) [][]byte {
 	if ok && input < c.prompt && c.prompt != 0 {
 		return nil
 	}
-	id := c.open
-	c.open, c.stopped = "", false
+	id, retried := c.open, c.retried
+	c.open, c.stopped, c.retried = "", false, ""
 	if out := c.failure(c.last, math.MaxInt32); out != nil {
 		return out
 	}
 	at := time.Now().Add(-since).UTC().Format(time.RFC3339)
-	if !ok && c.retried != "" {
-		return failed(id+":failed", at, c.retried)
+	if !ok && retried != "" {
+		return failed(id+":failed", at, retried)
 	}
 	// The step says when it began; agy last wrote when it ended.
 	return interrupted(id, at)
 }
 
-func (*reading) Holds() bool { return false }
+// Holds is whether a page ends before a request agy may still be trying again:
+// the next one reads it whole, with what came of it. The chat view waits on
+// nothing, since agy's screen says it is trying.
+func (c *reading) Holds() bool { return c.paged && c.retried != "" }
 
 // interrupted is the line the chat reads as a turn the person stopped.
 func interrupted(id, at string) [][]byte {

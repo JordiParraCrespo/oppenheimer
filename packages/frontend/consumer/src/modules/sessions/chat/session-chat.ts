@@ -608,13 +608,13 @@ export class SessionChat {
    * (`SentMessages`). One typed into a terminal's turn under way goes into
    * that turn, at the agent's next call, so the turn going on lets it go; a
    * source that cannot stop the turn holds it for a prompt of its own. A
-   * slash command may leave no prompt either (`/compact` in Codex), so it too
-   * goes once the conversation moves on.
+   * slash command sent between turns may leave no prompt (`/compact` in
+   * Codex), so it goes once the conversation moves on.
    */
   private startSending(text: string, files: number, images: readonly File[]): string {
     const last = this.state.turns.at(-1);
     const into =
-      last && ((this.busy() && this.state.interruptible) || text.startsWith('/'))
+      last && (this.busy() ? this.state.interruptible : text.startsWith('/'))
         ? last.steps.length
         : null;
     const sent = this.sent.start(text, last?.id ?? null, { files, images, into });

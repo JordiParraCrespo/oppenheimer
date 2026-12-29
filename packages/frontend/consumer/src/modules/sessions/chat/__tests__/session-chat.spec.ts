@@ -1516,28 +1516,31 @@ describe('a message on its way', () => {
   });
 
   // A cloud session's reply waits for the turn to end; the chat drew nothing for it.
-  it('shows a message for a source that cannot stop the turn until its own prompt comes', () => {
-    vi.useFakeTimers();
-    const chat = new SessionChat();
-    chat.connect(() => {}, undefined, { interruptible: false });
-    chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Fix it'))] });
-    chat.post('Hello');
-    expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual(['Hello']);
-    chat.apply({
-      entries: [
-        JSON.stringify(
-          assistant('a1', [
-            { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
-          ]),
-        ),
-      ],
-    });
-    vi.advanceTimersByTime(60_000);
-    expect(chat.snapshot().sending).toHaveLength(1);
-    chat.apply({ entries: [JSON.stringify(user('u2', 'Hello'))] });
-    expect(chat.snapshot().sending).toEqual([]);
-    vi.useRealTimers();
-  });
+  it.each(['Hello', '/review'])(
+    'shows %s for a source that cannot stop the turn until its own prompt comes',
+    (message) => {
+      vi.useFakeTimers();
+      const chat = new SessionChat();
+      chat.connect(() => {}, undefined, { interruptible: false });
+      chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Fix it'))] });
+      chat.post(message);
+      expect(chat.snapshot().sending.map((sent) => sent.text)).toEqual([message]);
+      chat.apply({
+        entries: [
+          JSON.stringify(
+            assistant('a1', [
+              { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'pnpm test' } },
+            ]),
+          ),
+        ],
+      });
+      vi.advanceTimersByTime(60_000);
+      expect(chat.snapshot().sending).toHaveLength(1);
+      chat.apply({ entries: [JSON.stringify(user('u2', message))] });
+      expect(chat.snapshot().sending).toEqual([]);
+      vi.useRealTimers();
+    },
+  );
 
   // Files alone drew no card: nothing showed until the agent wrote the prompt down.
   it('shows files sent without words, counted, until their prompt comes', () => {

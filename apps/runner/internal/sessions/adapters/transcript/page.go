@@ -63,6 +63,7 @@ func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest)
 		if paged, ok := source.(chat.PageSource); ok {
 			t = paged.PageTranscriber()
 		}
+		readsFile(t, path)
 		page, err := readPage(path, start, size, info.ModTime(), t, req)
 		page.Conversation = conversation
 		return page, err
