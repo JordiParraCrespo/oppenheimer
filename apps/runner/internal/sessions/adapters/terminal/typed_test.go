@@ -41,6 +41,26 @@ func TestAnAttachSaysHowMuchOfTheTypingArrived(t *testing.T) {
 	}
 }
 
+// A connection that dropped before the browser heard that nobody knows: told a
+// known zero on the next one, it typed again what the pane had.
+func TestACountNobodyKnowsStaysUnknownUntilAKeyComes(t *testing.T) {
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, nil)
+	for id := uint32(7); id < 9; id++ {
+		// Each attach opens a PTY of its own, and the one before is closed.
+		pty = fake.NewPTY(false)
+		hs.terminals.PTY = pty
+		if got := hs.attachCounting(t, id, streamUnderTest); got.Resumed {
+			t.Fatalf("attach %d: %+v", id, got)
+		}
+	}
+	hs.frame(8, []byte("y"))
+	waitWritten(t, pty, "y")
+	if got := hs.attachCounting(t, 9, streamUnderTest); !got.Resumed || got.Bytes != 1 {
+		t.Fatalf("after a key: %+v", got)
+	}
+}
+
 // The browser sends again what the count says is missing, so a key still
 // waiting on the attachment before must never be typed after the count.
 func TestALaterAttachEndsTheTypingOfTheOneBefore(t *testing.T) {

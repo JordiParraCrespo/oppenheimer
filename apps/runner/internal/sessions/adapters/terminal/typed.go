@@ -59,8 +59,10 @@ type typing struct {
 	// before is what the stream's earlier attachments typed; ready is closed
 	// once it is known.
 	before int64
-	ready  chan struct{}
-	bytes  int64
+	// known says that the browser was told a count it can go by.
+	known bool
+	ready chan struct{}
+	bytes int64
 	// writing and at are the write under way and when the last one ended.
 	writing bool
 	at      time.Time
@@ -183,7 +185,9 @@ func (t *typing) settle() {
 }
 
 // count waits for the typing to end and answers all the stream typed so far,
-// and whether that is known.
+// and whether that is known. One that was not known stays so until a key came:
+// the browser holds them until it hears the answer, and if the connection
+// dropped first it would take this count for the one it asked about.
 func (t *typing) count() (bytes int64, known bool) {
 	limit := time.NewTimer(2 * typedSettle)
 	defer limit.Stop()
@@ -196,7 +200,7 @@ func (t *typing) count() (bytes int64, known bool) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.lost {
+	if t.lost || (!t.known && t.bytes == 0) {
 		return 0, false
 	}
 	return t.before + t.bytes, true
@@ -217,15 +221,18 @@ func (h *Handler) countInput(att *attachment, name string, arrival uint64) bool 
 		}
 		return false
 	}
-	known := false
 	if previous != nil {
 		if h.release(previous) {
 			h.closeAttachment(previous, "the browser attached again")
 		}
-		att.typed.before, known = previous.typed.count()
+		att.typed.before, att.typed.known = previous.typed.count()
+	}
+	// The wait may outlast the link, and the next one gives the id to another.
+	if h.attachmentByID(att.id) != att {
+		return false
 	}
 	_ = h.port.Send(link.AttachmentInputReceived{
-		Type: link.TypeAttachmentInputReceived, AttachmentID: att.id, Bytes: att.typed.before, Resumed: known,
+		Type: link.TypeAttachmentInputReceived, AttachmentID: att.id, Bytes: att.typed.before, Resumed: att.typed.known,
 	})
 	return true
 }
