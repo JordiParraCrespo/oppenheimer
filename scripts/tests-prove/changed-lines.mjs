@@ -12,7 +12,7 @@ const NOT_PRODUCTION = [
   // A tool's own settings. Inside a `src/` the same names hold what a deployment sets.
   /^(?!.*\/src\/).*\.(config|setup)\.tsx?$/,
   /\.d\.ts$/,
-  /^apps\/(docs|web-showcase)\//,
+  /^apps\/(docs|landing|web-showcase)\//,
   /^packages\/(tsconfig|translations|frontend\/api-client)\//,
 ];
 

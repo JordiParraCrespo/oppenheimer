@@ -145,7 +145,19 @@ function serve() {
   process.send('ready');
 }
 
-const crashOf = (error) => ({ crash: { message: messageOf(error), stack: error.stack } });
+const crashOf = (error) => ({ crash: { message: messageOf(error), stack: stackOf(error) } });
+
+/**
+ * The first look at a stack goes through the source maps, and throws where a module
+ * came from the cache: Vitest 5.0 hands Vite 8.4 its bytes, which looks for text.
+ */
+function stackOf(error) {
+  try {
+    return error.stack;
+  } catch {
+    return messageOf(error);
+  }
+}
 
 try {
   vitest = await startVitest();

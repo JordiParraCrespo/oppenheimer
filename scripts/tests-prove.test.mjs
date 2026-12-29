@@ -15,7 +15,7 @@ import {
 } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +27,7 @@ import { dropUnused, moduleCacheOf } from './tests-prove/module-cache.mjs';
 import { instrument } from './tests-prove/probes.mjs';
 import { whenQuiet } from './tests-prove/quiet.mjs';
 import { sqlBreaks } from './tests-prove/sql-breaks.mjs';
+import { readWorkspace, sourceBehind } from './tests-prove/workspace.mjs';
 import { testsProve } from './tests-prove.mjs';
 
 const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -289,6 +290,8 @@ describe('the changed lines', () => {
       'apps/api/vitest.integration.config.ts',
       'packages/frontend/consumer/vitest.setup.ts',
       'packages/shared/src/guide/guide-pages.gen.ts',
+      // Its tests read the built pages, so no spec could notice a break in it.
+      'apps/landing/src/lib/json-ld.ts',
       'scripts/a.ts',
     ]) {
       assert.ok(!isProduction(path), path);
@@ -310,6 +313,42 @@ const manifest = (name, more) => JSON.stringify({ name, ...more });
 const linesOf = (...lines) => `${lines.join('\n')}\n`;
 const configWith = (test) =>
   `import { defineConfig } from 'vitest/config';\nexport default defineConfig({ test: ${JSON.stringify(test)} });\n`;
+
+describe('the source behind an import', () => {
+  const { root, write } = repository();
+  const importer = join(root, 'apps/shop/src/basket.ts');
+  const sourceOf = (specifier) => {
+    const source = sourceBehind(readWorkspace(root), specifier, importer);
+    return source && relative(root, source);
+  };
+
+  before(() => write('apps/shop/package.json', manifest('shop')));
+
+  it('is found in a package with a build for Node and one for a browser', () => {
+    const buildIn = (dir) => ({ types: `${dir}/index.d.ts`, default: `${dir}/index.js` });
+    const exports = { '.': { node: buildIn('./dist'), import: buildIn('./dist/esm') } };
+    write('packages/agents/package.json', manifest('@prove/agents', { exports }));
+    write('packages/agents/src/index.ts', '');
+
+    assert.equal(sourceOf('@prove/agents'), 'packages/agents/src/index.ts');
+  });
+
+  it('is the one that the closest entry names, whatever their order', () => {
+    const exports = {
+      './*': './src/components/*.tsx',
+      './hooks/*': './src/hooks/*.ts',
+      './utils': './src/lib/utils.ts',
+    };
+    write('packages/kit/package.json', manifest('@prove/kit', { exports }));
+    const files = ['components/button.tsx', 'hooks/use-now.ts', 'lib/utils.ts'];
+    for (const file of files) write(`packages/kit/src/${file}`, '');
+
+    assert.deepEqual(
+      ['button', 'hooks/use-now', 'utils', 'none'].map((name) => sourceOf(`@prove/kit/${name}`)),
+      [...files.map((file) => `packages/kit/src/${file}`), undefined],
+    );
+  });
+});
 
 describe('judgeAll', () => {
   const SPECS = ['order.spec.ts', 'basket.spec.ts', 'stock.spec.ts'];
