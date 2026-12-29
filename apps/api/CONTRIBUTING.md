@@ -974,7 +974,7 @@ pnpm --filter @oppenheimer/api test:relay-e2e      # by hand: no CI step runs it
 > (`production-imports-no-tests`), the `Typecheck` step, `port-fakes.spec.ts` and the
 > practices `port-without-a-fake`, `faked-by-cast`, `misplaced-handler-spec`,
 > `rule-without-a-spec`, `refusal-by-class` and `member-read-by-specs-alone`. Whether a
-> spec fails when a line is wrong, nothing checks: break the line and run it.
+> spec fails when a line is wrong: `node scripts/tests-prove.mjs`, by hand.
 > **Status:** partial. A new port has a typed fake and a new spec uses it. Older ports
 > with none, and older specs that cast or write a port out by hand or sit outside their
 > handler's slice, are in the ledgers.
@@ -1048,7 +1048,8 @@ flowchart LR
   no step runs yet gets one in [`plan.mjs`](../../scripts/ci/plan.mjs), nowhere
   else. Never raise a budget, a cap or a ledger to get green.
 
-> **Status:** shipped. What it does not run: the relay e2e and the model evals.
+> **Status:** shipped. What it does not run: the relay e2e, the model evals, and
+> `node scripts/tests-prove.mjs` on the lines you changed.
 > The order of a pull request's steps is the
 > [`/steward` skill](../../.agents/skills/steward/SKILL.md).
 
@@ -1142,3 +1143,5 @@ that is not true is a finding.
 - [ ] A new constraint accepts all that the release before this one still writes.
 - [ ] Each `// allow(…)` gives a reason that is true.
 - [ ] The spec fails when the behaviour it names is broken.
+      `node scripts/tests-prove.mjs` breaks each line you changed and lists the
+      breaks that no spec noticed.

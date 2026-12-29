@@ -155,8 +155,10 @@ export function plan(
   // branch can break one.
   add('lint', 'Practices', 'pnpm', ['check:practices'], { lane: 'lint practices' });
   if (toolsChanged) {
-    // The practices one by one.
+    // The practices one by one, and the list of sentences that may be out of date.
     add('lint', 'Tests of the practices', 'pnpm', ['test:practices'], { lane: 'lint practices' });
+    // The tool that breaks each new line to see whether a spec notices, on fixtures of its own.
+    add('lint', 'Tests prove', 'pnpm', ['check:tests-prove'], { lane: 'lint repo' });
     // What the hooks of an agent's session (`.agents/hooks/`) refuse and let through, case by case.
     add('lint', 'Agent hooks', 'pnpm', ['check:hooks'], { lane: 'lint repo' });
   }

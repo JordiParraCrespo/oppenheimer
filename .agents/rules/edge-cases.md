@@ -167,9 +167,10 @@ promised "Bring back" for done tasks; a read-only bot offered to make
 changes). A prompt template refuses to send an unfilled slot instead of
 falling back to the placeholder.
 
-**Before a change is done, look for what it made untrue**: `git grep` the old
-wording and the neighbours of what was added. A new field, route, state or folder
-(a kit's concern, a package, an eval) is missing from every sentence that lists the
-others: the guide, `product/`, the console's copy in each language, tool and API
+**Before a change is done, look for what it made untrue**: go through what
+`node scripts/stale-sentences.mjs` lists, then `git grep` the old wording and the
+neighbours of what was added. A new field, route, state or folder (a kit's
+concern, a package, an eval) is missing from every sentence that lists the others:
+the guide, `product/`, the console's copy in each language, tool and API
 descriptions, a README's table, comments. A sentence left behind on purpose is
 named in the pull request.
