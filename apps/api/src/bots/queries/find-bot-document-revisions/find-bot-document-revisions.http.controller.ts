@@ -30,7 +30,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotDocumentMapper } from '../../bot-document.mapper';
+import { BotDocumentResponseMapper } from '../../dtos/bot-document-response.mapper';
 import { BotDocumentRevisionPageResponseDto } from '../../dtos/bot-document-revision.response.dto';
 import {
   FindBotDocumentRevisionsQuery,
@@ -47,7 +47,7 @@ import { FindBotDocumentRevisionsRequest } from './find-bot-document-revisions.r
 export class FindBotDocumentRevisionsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotDocumentMapper,
+    private readonly mapper: BotDocumentResponseMapper,
   ) {}
 
   @Get(':id/documents/:name/revisions')

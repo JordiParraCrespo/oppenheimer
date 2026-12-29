@@ -10,12 +10,12 @@ import { UpdateFeatureFlagCommand } from '../commands/update-feature-flag/update
 import { UpdateFeatureFlagCommandHandler } from '../commands/update-feature-flag/update-feature-flag.command-handler';
 import { UpdateFlagSegmentCommand } from '../commands/update-flag-segment/update-flag-segment.command';
 import { UpdateFlagSegmentCommandHandler } from '../commands/update-flag-segment/update-flag-segment.command-handler';
+import { FeatureFlagMapper } from '../database/feature-flag.mapper';
 import { FeatureFlagOrmEntity } from '../database/feature-flag.orm-entity';
 import { FeatureFlagRepository } from '../database/feature-flag.repository';
+import { FlagSegmentMapper } from '../database/flag-segment.mapper';
 import { FlagSegmentOrmEntity } from '../database/flag-segment.orm-entity';
 import { FlagSegmentRepository } from '../database/flag-segment.repository';
-import { FeatureFlagMapper } from '../feature-flag.mapper';
-import { FlagSegmentMapper } from '../flag-segment.mapper';
 
 /**
  * The flag and segment repositories on the migrated schema, driven by the commands that

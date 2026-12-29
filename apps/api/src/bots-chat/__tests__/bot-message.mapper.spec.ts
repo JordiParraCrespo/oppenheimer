@@ -1,9 +1,10 @@
-import { BotMessageMapper } from '../bot-message.mapper';
+import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
 import { approvalFinishedTurn, stoppedLine } from '../domain/approvals/bot-approval.policy';
 import { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
 import { goalPauseLine } from '../domain/follow-ups/bot-goal.policy';
 import { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import { BotMessageResponseMapper } from '../dtos/bot-message-response.mapper';
 
 /**
  * A chat's lines from the row back to the response, each as the rule that
@@ -28,7 +29,7 @@ describe('an approval line through the mapper', () => {
     record.updatedAt = record.createdAt;
     // What the jsonb column hands back: a plain object.
     record.event = JSON.parse(JSON.stringify(record.event));
-    const read = mapper.toResponse(mapper.toDomain(record));
+    const read = new BotMessageResponseMapper().toResponse(mapper.toDomain(record));
     expect(read.event).toMatchObject({
       kind: 'approval',
       outcome: 'stopped',
@@ -65,7 +66,7 @@ describe('an approval line through the mapper', () => {
     record.createdAt = new Date();
     record.updatedAt = record.createdAt;
     record.event = JSON.parse(JSON.stringify(record.event));
-    expect(mapper.toResponse(mapper.toDomain(record)).event).toMatchObject({
+    expect(new BotMessageResponseMapper().toResponse(mapper.toDomain(record)).event).toMatchObject({
       kind: 'approval',
       approvalId: approval.id,
       stage: 'finished',
@@ -91,7 +92,7 @@ describe('a goal line through the mapper', () => {
     record.createdAt = new Date();
     record.updatedAt = record.createdAt;
     record.event = JSON.parse(JSON.stringify(record.event));
-    const read = mapper.toResponse(mapper.toDomain(record));
+    const read = new BotMessageResponseMapper().toResponse(mapper.toDomain(record));
     expect(read.event).toMatchObject({
       kind: 'goal',
       activity: 'paused',
@@ -120,7 +121,7 @@ describe('a compaction line through the mapper', () => {
     record.createdAt = new Date();
     record.updatedAt = record.createdAt;
     record.event = JSON.parse(JSON.stringify(record.event));
-    expect(mapper.toResponse(mapper.toDomain(record)).event).toEqual({
+    expect(new BotMessageResponseMapper().toResponse(mapper.toDomain(record)).event).toEqual({
       kind: 'compaction',
       tokensBefore: 92_000,
       tokensAfter: 21_000,

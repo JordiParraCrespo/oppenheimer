@@ -11,7 +11,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
 import { GmailConnectionResponseDto } from '../../dtos/gmail-connection.response.dto';
-import { GmailConnectionMapper } from '../../gmail-connection.mapper';
+import { GmailConnectionResponseMapper } from '../../dtos/gmail-connection-response.mapper';
 import { FindGmailConnectionsQuery } from './find-gmail-connections.query';
 
 @ApiTags('Mail')
@@ -23,7 +23,7 @@ import { FindGmailConnectionsQuery } from './find-gmail-connections.query';
 export class FindGmailConnectionsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: GmailConnectionMapper,
+    private readonly mapper: GmailConnectionResponseMapper,
   ) {}
 
   @Get('gmail/connections')
@@ -42,6 +42,7 @@ export class FindGmailConnectionsHttpController {
       FindGmailConnectionsQuery,
       GmailConnectionEntity[]
     >(new FindGmailConnectionsQuery({ scope }));
-    return connections.map((connection) => this.mapper.toResponse(connection));
+    const now = new Date();
+    return connections.map((connection) => this.mapper.toResponse(connection, now));
   }
 }

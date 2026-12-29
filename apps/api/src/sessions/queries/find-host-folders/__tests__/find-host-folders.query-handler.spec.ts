@@ -6,7 +6,7 @@ import type {
   HostFoldersOutcome,
   HostFoldersPort,
 } from '../../../application/hosts/host-folders.port';
-import { HostFoldersMapper } from '../../../host-folders.mapper';
+import { HostFoldersResponseMapper } from '../../../dtos/host-folders-response.mapper';
 import { FindHostFoldersQuery } from '../find-host-folders.query';
 import {
   FindHostFoldersQueryHandler,
@@ -105,9 +105,9 @@ describe('FindHostFoldersQueryHandler', () => {
   });
 });
 
-describe('HostFoldersMapper.toResponse', () => {
+describe('HostFoldersResponseMapper.toResponse', () => {
   it('joins each entry onto the listed folder and spells out what the runner left unsaid', () => {
-    const dto = HostFoldersMapper.toResponse(LISTING, RECENT);
+    const dto = HostFoldersResponseMapper.toResponse(LISTING, RECENT);
 
     expect(dto).toEqual({
       path: '/home/jordi/code',
@@ -124,7 +124,7 @@ describe('HostFoldersMapper.toResponse', () => {
   });
 
   it('joins at the root without doubling the separator', () => {
-    const dto = HostFoldersMapper.toResponse(
+    const dto = HostFoldersResponseMapper.toResponse(
       { path: '/', parent: null, home: '/root', entries: [{ name: 'srv' }], truncated: true },
       [],
     );

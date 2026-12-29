@@ -74,7 +74,8 @@ through a `Symbol` token.
 4. It leaves the process → a port and an adapter or gateway in
    `infrastructure/`.
    Example: [`gmail.gateway.ts`](./src/mail/infrastructure/gmail.gateway.ts).
-5. It turns one shape into another and decides nothing → the mapper
+5. It turns one shape into another and decides nothing → a mapper, in the layer it
+   serves
    ([section 7](#7-dtos-and-mappers)).
 
 **Start from a real module.** [`projects/`](./src/projects/) is the smallest
@@ -172,7 +173,8 @@ The contributor spreads `contributeUsage([...])` into its own `providers`, so
 the class is built in the injector that has its ports. With nobody registered
 the registry refuses (`PROJECTS_003`) and never assumes there is nothing open.
 The same shape carries credential kinds (`AuthModule.contributeCredentials`),
-account erasure, host usage, inbound event sources, the subjects routines watch
+account erasure, host usage, the bots' tools of a submodule
+(`BotsChatModule.contributeTools`), inbound event sources, the subjects routines watch
 (`InboundEventsModule.contributeWatchedSubjects`), automation run targets and
 bot copies.
 
@@ -287,7 +289,7 @@ or may stage something, it runs in
 | the same, on a table with no version column | an `UPDATE` of only the columns this edit changed; the entity records which | `save` in [`bot.repository.ts`](./src/bots/database/bot.repository.ts), `saveSettingsIfActive` in [`project.repository.ts`](./src/projects/database/project.repository.ts) |
 | an edit whose rule needs the row as it is now | the row locked, changed by a callback and saved in one transaction | `edit` in [`role.repository.ts`](./src/roles/database/role.repository.ts) |
 | a transition only one writer may win | `UPDATE … WHERE id AND status = <status when loaded>`, won only if one row changed | [`bot-approval.repository.ts`](./src/bots-chat/database/bot-approval.repository.ts) |
-| an insert under a cap | an advisory lock per owner, then count, then insert, in one transaction. `SELECT … FOR UPDATE` on the owner's row does as well. One `INSERT … SELECT` that counts does not: two at once each miss the other's row. A cap kept as one counter row is a conditional upsert on it ([`places-usage.repository.ts`](./src/bots-chat/database/places-usage.repository.ts)) | [`api-token.repository.ts`](./src/api-tokens/database/api-token.repository.ts) |
+| an insert under a cap | an advisory lock per owner, then count, then insert, in one transaction. `SELECT … FOR UPDATE` on the owner's row does as well. One `INSERT … SELECT` that counts does not: two at once each miss the other's row. A cap kept as one counter row is a conditional upsert on it ([`places-usage.repository.ts`](./src/bots-chat/modules/places/database/places-usage.repository.ts)) | [`api-token.repository.ts`](./src/api-tokens/database/api-token.repository.ts) |
 | many rows, some already stored | batched `INSERT … ON CONFLICT DO NOTHING RETURNING` | [`inbound-event.repository.ts`](./src/inbound-events/database/inbound-event.repository.ts) |
 | an update that must respect a scope | the scoped read as a sub-query of the `UPDATE` | [`project.repository.ts`](./src/projects/database/project.repository.ts), `saveSettingsIfActive` |
 | a sweep that claims due work | `FOR UPDATE SKIP LOCKED`, restaging the jobs in the same transaction | `restageStalled` in [`automation-run.repository.ts`](./src/automations/database/automation-run.repository.ts) |
@@ -503,25 +505,31 @@ route's `@ApiResponse` alone. A probe's answer does not.
 A request class name ends in `Request` and a response class name in `Dto`, or
 the generated client does not export it.
 
-**Mappers.** One class per aggregate at the module root, named for it, at most
-300 lines, importing no domain event.
-[`project.mapper.ts`](./src/projects/project.mapper.ts) is the whole shape in
-one file: `toPersistence`, `toDomain`, `toResponse`, `toPageResponse`.
+**Mappers.** Each is in the layer it serves, named for its aggregate, at most 300
+lines, importing no domain event:
+
+- between rows and the domain, in `database/`:
+  [`project.mapper.ts`](./src/projects/database/project.mapper.ts)
+  (`toPersistence`, `toDomain`);
+- the answer, in `dtos/` beside its class:
+  [`project-response.mapper.ts`](./src/projects/dtos/project-response.mapper.ts)
+  (`toResponse`, `toPageResponse`);
+- what a vendor answers, in `infrastructure/`.
 
 What goes in the mapper and what does not:
 
 | It | Goes in | Example |
 | --- | --- | --- |
-| copies fields from one shape to another | the mapper | `ProjectMapper.toResponse` |
-| narrows an `unknown` vendor answer | the mapper, once | [`organization.mapper.ts`](./src/organizations/organization.mapper.ts) |
+| copies fields from one shape to another | the mapper of that layer | `ProjectResponseMapper.toResponse` |
+| narrows an `unknown` vendor answer | the mapper, once | [`organization-auth.mapper.ts`](./src/organizations/infrastructure/organization-auth.mapper.ts) |
 | parses stored JSON under rules of its own | a domain policy the mapper calls | [`bot-message-step.policy.ts`](./src/bots-chat/domain/messages/bot-message-step.policy.ts) |
 | encodes a cursor | `domain/` or `application/*-cursor.policy.ts` | [`project-list-cursor.policy.ts`](./src/projects/domain/project-list-cursor.policy.ts) |
 | decides what a request owes the log, or raises an event | the entity or a domain factory | [`session-log-entry.factory.ts`](./src/sessions/domain/session-log-entry.factory.ts) |
 
 A mapper that outgrows the cap usually holds rules: move those to the domain
 first. If it is still too long, split it by shape and inject one into the
-other, as [`automation.mapper.ts`](./src/automations/automation.mapper.ts)
-takes `AutomationRunMapper`.
+other, as [`automation-response.mapper.ts`](./src/automations/dtos/automation-response.mapper.ts)
+takes `AutomationRunResponseMapper`.
 
 A nullable enum needs no special care: `withNullInEnums`
 ([`openapi-document.ts`](./src/openapi-document.ts)) adds the `null` the
@@ -532,7 +540,8 @@ generated client would otherwise leave out of its type.
 `pnpm ci:local` fails when either is stale.
 
 > **Enforced by** `check:api-structure` (`response-dto-outside-mapper`,
-> `mapper-over-cap`, `mapper-imports-domain-event`),
+> `mapper-over-cap`, `mapper-imports-domain-event`, `mapper-at-module-root`),
+> `arch` (`database-knows-no-response`, `orm-entity-stays-in-database`),
 > [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts),
 > [`route-documentation.spec.ts`](./src/__tests__/route-documentation.spec.ts)
 > (a description, a refusal for an id, the codes a use case raises), the
@@ -710,10 +719,10 @@ one is `sumExact([budget, -spent])`.
 
 | You hold | Use | Copy |
 | --- | --- | --- |
-| a cost that is a `number` on the wire | `sumExact`, `divideExact`, `roundHalfUp` from `@oppenheimer/shared/decimal` | [`analytics.mapper.ts`](./src/analytics/analytics.mapper.ts) |
+| a cost that is a `number` on the wire | `sumExact`, `divideExact`, `roundHalfUp` from `@oppenheimer/shared/decimal` | [`analytics-response.mapper.ts`](./src/analytics/dtos/analytics-response.mapper.ts) |
 | token counts to price | `CostTally` or `costOf` from `@oppenheimer/shared/pricing` | [`bot-tab.policy.ts`](./src/analytics/domain/bot-tab.policy.ts) |
 | an amount in a currency | `Money` from `@oppenheimer/math`: bound to its currency, refuses to mix two | [`formatter.ts`](../../packages/backend/i18n/src/formatter.ts) |
-| a decimal string | `SafeMath`: `divide` and `round` make you name the scale and the rounding | [`tool-analytics.mapper.ts`](./src/analytics/tool-analytics.mapper.ts) |
+| a decimal string | `SafeMath`: `divide` and `round` make you name the scale and the rounding | [`tool-analytics-response.mapper.ts`](./src/analytics/dtos/tool-analytics-response.mapper.ts) |
 
 `domain/` may import `@oppenheimer/shared` but not `math`, which is why the
 bridge lives in `shared`. An exact sum is several times slower than a float:
@@ -821,7 +830,7 @@ await this.limiter.exchange(
 [`upstream-transport.spec.ts`](./src/__tests__/upstream-transport.spec.ts)**: one
 entry in `GATEWAYS` runs it against a stalled, a cut and an oversized answer.
 
-Copy [`google-places.gateway.ts`](./src/bots-chat/infrastructure/google-places.gateway.ts),
+Copy [`google-places.gateway.ts`](./src/bots-chat/modules/places/infrastructure/google-places.gateway.ts),
 which does all of it in one method. What does not go through it, and why, is in
 the [`backend-core` README](../../packages/backend/core/README.md).
 

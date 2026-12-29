@@ -10,7 +10,6 @@ import {
   rfc3339InstantSchema,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
-import { BotFollowUpMapper } from '../../bot-follow-up.mapper';
 import { BOT_FOLLOW_UP_REPOSITORY, BOT_MESSAGE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotFollowUpRepositoryPort } from '../../database/bot-follow-up.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
@@ -38,6 +37,7 @@ import {
   defineBotTool,
 } from '../tools/bot-tool.factory';
 import { BotFollowUpResolver } from './bot-follow-up.resolver';
+import { followUpLine, lastVerifiedText } from './bot-follow-up-text.policy';
 
 const HORIZON_HOURS = String(Duration.milliseconds(BOT_CHECK_BACK_HORIZON_MS).toHours());
 
@@ -212,7 +212,7 @@ export class BotCheckBackToolsFactory implements BotToolArea {
       followUpId: followUp.id,
       startedAt: formatToolTime(followUp.createdAt, zone),
       looks: String(followUp.looks),
-      lastVerified: BotFollowUpMapper.lastVerifiedText(followUp, zone),
+      lastVerified: lastVerifiedText(followUp, zone),
       next: followUp.nextCheckAt ? formatToolTime(followUp.nextCheckAt, zone) : '-',
       deadline: formatToolTime(followUp.deadlineAt, zone),
     });
@@ -336,9 +336,7 @@ export class BotCheckBackToolsFactory implements BotToolArea {
           LIST_LIMIT,
         );
         if (followUps.length === 0) return promptText('core/tools-check-back.list-follow-ups-none');
-        return followUps
-          .map((followUp) => BotFollowUpMapper.toToolLine(followUp, context.timeZone))
-          .join('\n');
+        return followUps.map((followUp) => followUpLine(followUp, context.timeZone)).join('\n');
       },
     });
   }

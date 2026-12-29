@@ -6,8 +6,8 @@ import { CLIENT_CAPABILITIES, type DeploymentCapability } from '@oppenheimer/sha
 import type { Response } from 'express';
 import { NoPolicy } from '../../auth/decorators/check-policies.decorator';
 import { AllowAnyScope } from '../../auth/decorators/require-scopes.decorator';
-import { CapabilitiesMapper } from '../capabilities.mapper';
 import { CapabilitiesResponseDto } from '../dtos/capabilities.response.dto';
+import { CapabilitiesResponseMapper } from '../dtos/capabilities-response.mapper';
 import { LivenessResponseDto, ReadinessResponseDto } from '../dtos/readiness.response.dto';
 import { ReadinessIndicator } from './readiness.indicator';
 
@@ -62,7 +62,7 @@ export class HealthProbeController {
       'Which client-relevant optional features (sign-in providers, the GitHub App, host pairing) this deployment has configured. `false` means not configured, not unhealthy. Server-internal capabilities are not exposed here.',
   })
   deploymentCapabilities(): CapabilitiesResponseDto {
-    return CapabilitiesMapper.toResponse(this.capabilities.pick(CLIENT_CAPABILITIES), {
+    return CapabilitiesResponseMapper.toResponse(this.capabilities.pick(CLIENT_CAPABILITIES), {
       githubAppSlug: this.configService.get<string>('githubApp.slug'),
       previewBaseUrl: this.configService.get<string>('relay.previewBaseUrl'),
       unattendedAfterMinutes: this.configService.getOrThrow<number>(

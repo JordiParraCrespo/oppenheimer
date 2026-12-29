@@ -14,7 +14,6 @@ import type { TelegramAccountRepositoryPort } from '../../../database/telegram-a
 import type { TelegramMessageRepositoryPort } from '../../../database/telegram-message.repository.port';
 import { TelegramAccountEntity } from '../../../domain/telegram-account.entity';
 import type { TelegramMessageDraft } from '../../../domain/telegram-message.types';
-import { TelegramMessageMapper } from '../../../telegram-message.mapper';
 import { ReceiveTelegramMessagesCommand } from '../receive-telegram-messages.command';
 import { ReceiveTelegramMessagesCommandHandler } from '../receive-telegram-messages.command-handler';
 
@@ -74,21 +73,15 @@ function setup(answered: () => Promise<void>) {
   const linked = account();
   const accountRows = accounts(linked);
   const messageRows = messages();
-  const mapper = new TelegramMessageMapper();
   const answers = new TelegramAnswerResolver(
     accountRows,
     messageRows,
-    new TelegramReplyResolver(device(), messageRows, mapper),
+    new TelegramReplyResolver(device(), messageRows),
   );
   vi.spyOn(answers, 'decide').mockResolvedValue(new Map());
   vi.spyOn(answers, 'quoted').mockResolvedValue(new Map());
   const answer = vi.spyOn(answers, 'answer').mockImplementation(answered);
-  const handler = new ReceiveTelegramMessagesCommandHandler(
-    accountRows,
-    messageRows,
-    mapper,
-    answers,
-  );
+  const handler = new ReceiveTelegramMessagesCommandHandler(accountRows, messageRows, answers);
   return { linked, handler, answer };
 }
 

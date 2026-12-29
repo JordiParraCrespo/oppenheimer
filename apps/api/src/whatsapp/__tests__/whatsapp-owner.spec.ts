@@ -20,7 +20,6 @@ import {
   hashWhatsappOwnerCode,
   WHATSAPP_OWNER_CODE_TTL_MS,
 } from '../domain/whatsapp-owner-code.policy';
-import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
 
 /**
  * Whose number a linked number answers: the owner names their own number, the
@@ -164,12 +163,7 @@ describe('RequestWhatsappOwnerCommandHandler', () => {
     const accounts = fakeAccounts(account);
     const messages = fakeMessages();
     const device = fakeDevice(sent);
-    await new RequestWhatsappOwnerCommandHandler(
-      accounts.repository,
-      messages,
-      device,
-      new WhatsappMessageMapper(),
-    ).execute(
+    await new RequestWhatsappOwnerCommandHandler(accounts.repository, messages, device).execute(
       new RequestWhatsappOwnerCommand({ scope, accountId: account.id, phone: '+34 600 999 888' }),
     );
 
@@ -197,7 +191,6 @@ describe('RequestWhatsappOwnerCommandHandler', () => {
         accounts.repository,
         messages,
         fakeDevice(async () => ({ kind: 'host_offline' })),
-        new WhatsappMessageMapper(),
       ).execute(
         new RequestWhatsappOwnerCommand({ scope, accountId: account.id, phone: '+34600999888' }),
       ),
@@ -216,7 +209,6 @@ describe('RequestWhatsappOwnerCommandHandler', () => {
         fakeAccounts(account).repository,
         fakeMessages(),
         device,
-        new WhatsappMessageMapper(),
       ).execute(
         new RequestWhatsappOwnerCommand({ scope, accountId: account.id, phone: '+34600111222' }),
       ),

@@ -86,6 +86,7 @@ type (
 		ParentID  string `json:"parentID"`
 		Directory string `json:"directory"`
 		Time      struct {
+			Created int64 `json:"created"`
 			Updated int64 `json:"updated"`
 		} `json:"time"`
 	}
@@ -102,9 +103,11 @@ type (
 		} `json:"time"`
 		ModelID string `json:"modelID"`
 		Tokens  *struct {
-			Input  int64 `json:"input"`
-			Output int64 `json:"output"`
-			Cache  struct {
+			Input int64 `json:"input"`
+			// Output leaves out Reasoning, which is billed as output.
+			Output    int64 `json:"output"`
+			Reasoning int64 `json:"reasoning"`
+			Cache     struct {
 				Read  int64 `json:"read"`
 				Write int64 `json:"write"`
 			} `json:"cache"`

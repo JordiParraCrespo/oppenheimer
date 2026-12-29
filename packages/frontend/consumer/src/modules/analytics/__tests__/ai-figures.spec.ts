@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cacheHitRate, tightestPace, tokensPerMessage } from '../ai-figures';
+import { cacheHitRate, messageTokens, tightestPace } from '../ai-figures';
 import type { LimitPace } from '../ai-pages';
 
 const tokens = (inputTokens: number, cacheReadTokens: number, outputTokens = 0) => ({
@@ -39,10 +39,16 @@ describe('cacheHitRate', () => {
   });
 });
 
-describe('tokensPerMessage', () => {
+describe('messageTokens', () => {
   it('counts the context a response read, cache included, and none without messages', () => {
-    expect(tokensPerMessage({ ...tokens(100, 800, 100), messages: 2 })).toBe(500);
-    expect(tokensPerMessage({ ...tokens(100, 0), messages: 0 })).toBeNull();
+    expect(messageTokens({ ...tokens(100, 800, 60), cacheWriteTokens: 40, messages: 2 })).toEqual({
+      total: 500,
+      cached: 400,
+      written: 20,
+      fresh: 50,
+      output: 30,
+    });
+    expect(messageTokens({ ...tokens(100, 0), messages: 0 })).toBeNull();
   });
 });
 

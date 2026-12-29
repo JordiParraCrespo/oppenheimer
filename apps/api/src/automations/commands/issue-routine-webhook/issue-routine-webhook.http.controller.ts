@@ -21,7 +21,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { IssuedRoutineWebhookResponseDto } from '../../dtos/routine-webhook.response.dto';
-import { RoutineWebhookMapper } from '../../routine-webhook.mapper';
+import { RoutineWebhookResponseMapper } from '../../dtos/routine-webhook-response.mapper';
 import { IssueRoutineWebhookCommand } from './issue-routine-webhook.command';
 import type { IssuedWebhook } from './issue-routine-webhook.command-handler';
 import { IssueRoutineWebhookRequest } from './issue-routine-webhook.request.dto';
@@ -74,7 +74,7 @@ export class IssueRoutineWebhookHttpController {
     const issued = await this.commandBus.execute<IssueRoutineWebhookCommand, IssuedWebhook>(
       new IssueRoutineWebhookCommand({ scope, botId, routineId, signed: body.signed }),
     );
-    return RoutineWebhookMapper.issuedToResponse(
+    return RoutineWebhookResponseMapper.issuedToResponse(
       issued.view,
       this.configService.get<string>('app.betterAuthUrl') ?? '',
       issued.token,

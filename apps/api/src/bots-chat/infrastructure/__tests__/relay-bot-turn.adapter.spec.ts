@@ -20,7 +20,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LinkRegistryPort, RunnerLink } from '../../../links/application/link-registry.port';
 import { InProcessLinkStreams } from '../../../links/infrastructure/in-process-link-streams.adapter';
-import { BotTurnLinkMapper } from '../../bot-turn-link.mapper';
+import { BotTurnLinkMapper } from '../bot-turn-link.mapper';
 import {
   answerToolCall,
   BOT_HOST_TURN_LINK_CHECK_MS,

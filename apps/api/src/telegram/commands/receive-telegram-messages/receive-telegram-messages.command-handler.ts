@@ -10,8 +10,8 @@ import { TelegramOwnerWroteDomainEvent } from '../../domain/events/telegram-owne
 import type { TelegramAccountEntity } from '../../domain/telegram-account.entity';
 import type { TelegramInboundAction } from '../../domain/telegram-inbound.policy';
 import type { TelegramMessageDraft } from '../../domain/telegram-message.types';
+import { receivedDraftOf } from '../../domain/telegram-message-draft.factory';
 import { TELEGRAM_ACCOUNT_REPOSITORY, TELEGRAM_MESSAGE_REPOSITORY } from '../../telegram.di-tokens';
-import { TelegramMessageMapper } from '../../telegram-message.mapper';
 import { ReceiveTelegramMessagesCommand } from './receive-telegram-messages.command';
 
 /** Old messages one intake deletes at most, so a batch never waits on a long purge. */
@@ -43,7 +43,6 @@ export class ReceiveTelegramMessagesCommandHandler
     private readonly accounts: TelegramAccountRepositoryPort,
     @Inject(TELEGRAM_MESSAGE_REPOSITORY)
     private readonly messages: TelegramMessageRepositoryPort,
-    private readonly mapper: TelegramMessageMapper,
     private readonly answers: TelegramAnswerResolver,
   ) {}
 
@@ -52,7 +51,7 @@ export class ReceiveTelegramMessagesCommandHandler
     const found = await this.accounts.findByHostForSystem(hostId);
     if (found.isNone()) return keys;
     const account = found.unwrap();
-    const drafts = messages.map((message) => this.mapper.fromInbound(account, message));
+    const drafts = messages.map((message) => receivedDraftOf(account, message));
     const actions = await this.answers.decide(account, drafts);
     const actionOf = (draft: TelegramMessageDraft): TelegramInboundAction =>
       actions.get(`${draft.chatId}/${draft.externalId}`) ?? { kind: 'ignore' };

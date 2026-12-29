@@ -15,7 +15,6 @@ import {
   ComposerEmojiButton,
   dictateInto,
   dictationSlots,
-  useComposerDraft,
   useDictation,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
@@ -25,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import type { HeldFile } from '../../hooks/use-held-files';
 import type { FileHandOff } from '../../lib/file-hand-off';
 import { refusalText } from '../../lib/session-files';
+import type { UnsentMessage } from '../../lib/unsent-message';
 import { ChatFilePicker } from './chat-file-picker';
 import { ChatHeldFiles } from './chat-held-files';
 import { ChatTasks } from './chat-tasks';
@@ -75,6 +75,7 @@ export function SessionChatComposer({
   model,
   voice,
   files: handOff,
+  unsent,
   queued,
   context,
   limits,
@@ -97,6 +98,8 @@ export function SessionChatComposer({
   model: string | null;
   /** Where the pane hands the files it catches; present, a message can carry files. */
   files?: FileHandOff;
+  /** Where a message not sent waits while the chat is not on screen. */
+  unsent?: UnsentMessage;
   /** Messages written while the agent worked, waiting for its turn to end. */
   queued: readonly ChatQueued[];
   /** How full the agent's context is, once the host sends its counts. */
@@ -117,9 +120,8 @@ export function SessionChatComposer({
   feedback?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useComposerDraft();
-  const message = useChatMessage({ handOff, setDraft, onSend });
-  const { files, refusal, sending } = message;
+  const message = useChatMessage({ handOff, unsent, onSend });
+  const { draft, setDraft, files, refusal, sending } = message;
   const picker = useRef<HTMLInputElement>(null);
   const dictation = useDictation({ voice, onText: dictateInto(setDraft) });
   const { menu: slash, track } = useSessionSlash({ draft, setDraft, commands });

@@ -20,6 +20,10 @@ import { IconButton } from './icon-button';
  * `DialogDescription`, `DialogBody`, `DialogFooter` with one primary block
  * button. Destructive copy states the cost, and the button says exactly what
  * it does: "Stop run", not "Confirm".
+ *
+ * One modal at a time: a form that asks "Delete it?" sets `open` to false
+ * while the confirm, rendered beside it, is up. `keepMounted` on
+ * `DialogContent` keeps what was typed for when Cancel opens it again.
  */
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -64,14 +68,17 @@ function DialogContent({
   size = 'md',
   showCloseButton = true,
   closeLabel = 'Close',
+  keepMounted = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   size?: DialogSize;
   showCloseButton?: boolean;
   closeLabel?: string;
+  /** Keep the content, hidden, while the dialog is closed. */
+  keepMounted?: boolean;
 }) {
   return (
-    <DialogPortal>
+    <DialogPortal keepMounted={keepMounted}>
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"

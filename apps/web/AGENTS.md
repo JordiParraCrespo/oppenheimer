@@ -30,7 +30,15 @@ What it catches most:
 - an empty search shows the query and a way out; each result highlights the
   characters that matched (wrap them in `<mark>`), so the person sees why;
 - buttons name their result; no "Please", "Oops", "Click", "Learn more";
-- no decoration nothing drives (eyebrows, emoji, badges, gradients, arrows).
+- no decoration nothing drives (eyebrows, emoji, badges, gradients, arrows);
+- a badge only on the row that is the exception; the normal state is muted
+  text or nothing;
+- a row that opens something opens from anywhere on it, never only from a
+  small "View" button;
+- a dialog never opens another over itself: pick inline, and a delete closes
+  the form into its confirm;
+- before committing, take away what the task does not need: greetings, summary
+  tiles, filters nobody asked for, helpers that repeat the label.
 
 The standard is [`.agents/rules/interface-design.md`](../../.agents/rules/interface-design.md).
 

@@ -442,6 +442,11 @@ export class BotRoutineEntity {
     public readonly pausedReason: AutomationPausedReason | null = null,
   ) {}
 
+  /** When its triggers run it next; null while they are paused or have no run ahead. */
+  get comingRunAt(): Date | null {
+    return this.isPaused ? null : this.nextRunAt;
+  }
+
   /** Paused for a reason someone has to fix first, not by a person's switch. */
   get pausedForAReason(): boolean {
     return this.pausedReason !== null && this.pausedReason !== 'user';

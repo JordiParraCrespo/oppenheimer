@@ -139,6 +139,19 @@ type RecountSource interface {
 	Counting() int64
 }
 
+// SessionUsageSource is an agent whose conversations are not files of lines
+// and that measures them itself.
+type SessionUsageSource interface {
+	// NewSessionMeter measures one session from its start.
+	NewSessionMeter() SessionMeter
+}
+
+// SessionMeter adds to a session's running totals what its conversations used
+// since the last call. One it cannot reach adds nothing and is asked again.
+type SessionMeter interface {
+	Measure(session domain.Session, into Tally)
+}
+
 // LineMeter reads one file's lines into a session's running totals; source
 // is the file's name in them.
 type LineMeter interface {

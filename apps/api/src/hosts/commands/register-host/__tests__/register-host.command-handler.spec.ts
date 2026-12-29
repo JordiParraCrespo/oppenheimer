@@ -11,7 +11,6 @@ import type { HostPairingTokenRepositoryPort } from '../../../database/host-pair
 import { HostEntity } from '../../../domain/host.entity';
 import { HostPairingTokenEntity } from '../../../domain/pairing/host-pairing-token.entity';
 import { hashPairingTokenSecret } from '../../../domain/pairing/pairing-token-secret.factory';
-import { HostMapper } from '../../../host.mapper';
 import { keyFingerprint } from '../../../infrastructure/host-assertion.util';
 import { RunnerReleaseConfig } from '../../../infrastructure/runner-release.config';
 import { RegisterHostCommand } from '../register-host.command';
@@ -136,7 +135,6 @@ describe('RegisterHostCommandHandler', () => {
     handler = new RegisterHostCommandHandler(
       hostRepositoryFake(hosts),
       hostPairingTokenRepositoryFake(tokens),
-      new HostMapper(),
       release,
     );
   });

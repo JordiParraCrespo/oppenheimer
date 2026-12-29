@@ -5,28 +5,20 @@ import {
   Panel,
   PanelGrid,
 } from '@oppenheimer/design-system-web';
-import { type Analytics, cacheHitRate, tokensPerMessage } from '@oppenheimer/frontend-consumer';
+import type { Analytics } from '@oppenheimer/frontend-consumer';
 import {
   formatCalendarDay,
-  formatPoints,
-  formatTokens,
   formatUsd,
   niceTicks,
   peakOf,
   weeklyPoints,
 } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { percentOf } from '../../lib/ai-figures';
-import { AnalyticsFigure } from './analytics-figure';
+import { AnalyticsEfficiency } from './analytics-efficiency';
 
 /**
  * Where the spend came from and whether it was spent well: the cost per day
- * by source (the sessions' agents, the bots), and the efficiency figures, the
- * cache hit rate (cache reads as a share of input) and the tokens a session's
- * model response read and wrote. A bot's chat message is a different unit
- * from a session's model response, so it stands beside them, never in them.
- * A figure with nothing to measure says so; with the bots left out by a
- * project, their figures say so instead of reading 0.
+ * by source (the sessions' agents, the bots), beside the efficiency figures.
  */
 export function AnalyticsSources({ data, locale }: { data: Analytics; locale: string }) {
   const { t } = useTranslation();
@@ -39,10 +31,6 @@ export function AnalyticsSources({ data, locale }: { data: Analytics; locale: st
       : []),
   ];
   const cost = { sessions: sessions.costByDay, ...(bots ? { bots: bots.costByDay } : {}) };
-  const notMeasured = t('analytics.ai.efficiency.notMeasured');
-  const rate = (share: number | null) =>
-    share === null ? notMeasured : t('analytics.ai.percent', { value: percentOf(share) });
-  const perMessage = tokensPerMessage(sessions);
 
   return (
     <PanelGrid>
@@ -58,32 +46,7 @@ export function AnalyticsSources({ data, locale }: { data: Analytics; locale: st
           aria-label={t('analytics.ai.bySource.title')}
         />
       </Panel>
-      <Panel title={t('analytics.ai.efficiency.title')}>
-        <dl className="m-0 grid grid-cols-1 gap-5 sm:grid-cols-3">
-          <AnalyticsFigure
-            label={t('analytics.ai.efficiency.cacheHit')}
-            value={rate(cacheHitRate(sessions, bots))}
-            detail={
-              bots
-                ? t('analytics.ai.split', {
-                    sessions: rate(cacheHitRate(sessions)),
-                    bots: rate(cacheHitRate(bots)),
-                  })
-                : t('analytics.ai.efficiency.cacheHitDetail')
-            }
-          />
-          <AnalyticsFigure
-            label={t('analytics.ai.efficiency.perMessage')}
-            value={perMessage === null ? notMeasured : formatTokens(perMessage, locale)}
-            detail={t('analytics.ai.efficiency.perMessageDetail')}
-          />
-          <AnalyticsFigure
-            label={t('analytics.ai.efficiency.botMessages')}
-            value={bots ? formatPoints(bots.messages, locale, 0) : t('analytics.ai.leftOut')}
-            detail={t('analytics.ai.efficiency.botMessagesDetail')}
-          />
-        </dl>
-      </Panel>
+      <AnalyticsEfficiency sessions={sessions} bots={bots} locale={locale} />
     </PanelGrid>
   );
 }

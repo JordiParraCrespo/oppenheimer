@@ -9,7 +9,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { FeatureFlagSegmentNotFoundError } from '../../application/feature-flag-errors.factory';
 import { FlagSegmentResponseDto } from '../../dtos/flag-segment.response.dto';
-import { FlagSegmentMapper } from '../../flag-segment.mapper';
+import { FlagSegmentResponseMapper } from '../../dtos/flag-segment-response.mapper';
 import {
   FindFlagSegmentsQuery,
   type FlagSegmentView,
@@ -26,7 +26,7 @@ export class CreateFlagSegmentHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: FlagSegmentMapper,
+    private readonly mapper: FlagSegmentResponseMapper,
   ) {}
 
   @Post('segments')

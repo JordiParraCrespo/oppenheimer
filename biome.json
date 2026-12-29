@@ -59,6 +59,7 @@
       "!**/.expo",
       "!**/.turbo",
       "!**/.docusaurus",
+      "!**/.astro",
       "!**/coverage",
       "!**/playwright-report",
       "!**/blob-report",
@@ -87,6 +88,14 @@
     ]
   },
   "overrides": [
+    {
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" }
+        }
+      }
+    },
     {
       "includes": [
         "packages/frontend/*/src/**",

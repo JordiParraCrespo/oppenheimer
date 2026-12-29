@@ -60,7 +60,7 @@ function declaredFor(node) {
 
 export default {
   rule: 'apps/api/CONTRIBUTING.md#7. DTOs and mappers',
-  fix: 'Give the module’s mapper a method that returns it, and answer with that: `toResponse` for one, `toPageResponse` for a page with its `meta`, as `apps/api/src/projects/project.mapper.ts` has them.',
+  fix: 'Give the module’s mapper a method that returns it, and answer with that: `toResponse` for one, `toPageResponse` for a page with its `meta`, as `apps/api/src/projects/dtos/project-response.mapper.ts` has them.',
   reads: (path) => isApi(path) && isProduction(path) && !MAY_BUILD.test(path),
   file(file) {
     const imported = importedPaths(file.source);

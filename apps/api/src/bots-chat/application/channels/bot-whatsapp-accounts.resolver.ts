@@ -6,9 +6,9 @@ import {
   FindWhatsappAccountsQuery,
   type WhatsappAccountView,
 } from '../../../whatsapp/queries/find-whatsapp-accounts/find-whatsapp-accounts.query';
-import { describeWhatsappAccount, NO_WHATSAPP } from '../../bot-whatsapp-tool.mapper';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { BotToolRefusal } from '../tools/bot-tool.factory';
+import { describeWhatsappAccount, NO_WHATSAPP } from './bot-whatsapp-text.policy';
 
 /** The number a WhatsApp tool's call means, as the model names it. */
 export const whatsappAccountInput = z

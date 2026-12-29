@@ -55,7 +55,7 @@ export function routineNextText(
   t: TFunction,
 ): string {
   if (routine.isPaused) return t('automations.next.none');
-  if (routine.nextRunAt) return nextInstantText(routine.nextRunAt, now, locale, t);
+  if (routine.comingRunAt) return nextInstantText(routine.comingRunAt, now, locale, t);
   return routine.triggers.some((trigger) => trigger.source === 'github')
     ? t('automations.next.onEvent')
     : t('automations.next.none');

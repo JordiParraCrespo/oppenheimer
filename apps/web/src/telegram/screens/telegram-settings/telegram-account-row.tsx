@@ -10,8 +10,9 @@ import { TelegramStatus } from './telegram-status';
 
 /**
  * One connected bot: its name over its `@username`, its name on Telegram and
- * its host; how it stands; Open in Telegram once its username is known,
- * Connect again with a new token once the token is gone, and Disconnect.
+ * its host; a tag only while it is not connected; Open in Telegram once its
+ * username is known, Connect again with a new token once the token is gone,
+ * and Disconnect.
  * The row owns which dialog is open; each dialog owns its write.
  */
 export function TelegramAccountRow({
@@ -24,7 +25,9 @@ export function TelegramAccountRow({
   const { t } = useTranslation();
   const [open, setOpen] = useState<'reconnect' | 'disconnect' | null>(null);
   const hostName = hosts.find((host) => host.id === account.hostId)?.name ?? null;
+  const connected = account.hostOnline && account.status === 'connected';
   const meta = [
+    connected ? t('settings.telegram.status.connected') : null,
     accountHandle(account, t),
     account.displayName,
     t('settings.telegram.onHost', { host: hostName ?? t('settings.telegram.unknownHost') }),
@@ -39,7 +42,11 @@ export function TelegramAccountRow({
         align="center"
         data-testid="telegram-account"
         meta={meta}
-        kind={<TelegramStatus status={account.status} hostOnline={account.hostOnline} />}
+        kind={
+          connected ? undefined : (
+            <TelegramStatus status={account.status} hostOnline={account.hostOnline} />
+          )
+        }
         actions={
           <>
             <Button

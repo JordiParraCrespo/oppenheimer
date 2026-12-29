@@ -24,7 +24,7 @@ import {
   encodeTimelineCursor,
 } from '../../domain/host-timeline-cursor.policy';
 import { HostTimelinePageResponseDto } from '../../dtos/host-metadata.response.dto';
-import { HostMetadataMapper } from '../../host-metadata.mapper';
+import { HostMetadataResponseMapper } from '../../dtos/host-metadata-response.mapper';
 import { FindHostTimelineQuery } from './find-host-timeline.query';
 import { FindHostTimelineRequest } from './find-host-timeline.request.dto';
 
@@ -62,7 +62,7 @@ export class FindHostTimelineHttpController {
       }),
     );
     return {
-      entries: page.entries.map((entry) => HostMetadataMapper.toTimelineResponse(entry)),
+      entries: page.entries.map((entry) => HostMetadataResponseMapper.toTimelineResponse(entry)),
       next: encodeTimelineCursor(page.next),
     };
   }

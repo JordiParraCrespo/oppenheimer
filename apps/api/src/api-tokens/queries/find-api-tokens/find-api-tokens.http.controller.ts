@@ -7,9 +7,9 @@ import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
-import { ApiTokenMapper } from '../../api-tokens.mapper';
 import type { ApiTokenEntity } from '../../domain/api-token.entity';
 import { ApiTokenResponseDto } from '../../dtos/api-token.response.dto';
+import { ApiTokenResponseMapper } from '../../dtos/api-tokens-response.mapper';
 import { FindApiTokensQuery } from './find-api-tokens.query';
 
 @ApiTags('API tokens')
@@ -20,7 +20,7 @@ import { FindApiTokensQuery } from './find-api-tokens.query';
 export class FindApiTokensHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ApiTokenMapper,
+    private readonly mapper: ApiTokenResponseMapper,
   ) {}
 
   @Get()

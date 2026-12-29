@@ -37,6 +37,24 @@ same rules with its own kit (`useReducedMotion`, its `RecordState`).
   list, a new settings page like the other settings pages, a new detail pane
   like the session pane. A person who knows one screen should already know
   the next.
+- **For a flow the console has no shape for, follow the apps people already
+  use.** Name two or three that do this job well and keep the order they
+  share: fields in the order a person thinks of them, a total or a summary
+  right above the button that commits to it. An order made up here is one
+  more thing to learn.
+
+## One modal at a time
+
+A dialog never opens another dialog over itself: two scrims, two crosses and
+two Escapes leave the person guessing which one they are in, and what they
+typed underneath looks lost.
+
+- **A pick or a small addition stays in the dialog**: a searchable field with
+  chips, a popover or menu off the field, a `Disclosure`, a second step in the
+  same card. A flow that needs more than that is a route.
+- **A delete replaces the dialog it was asked from.** The form closes into the
+  `ConfirmDialog`, and Cancel brings the form back with everything typed
+  still there. `ProjectEditorDialog` is the example.
 
 ## Hierarchy comes from position, size and weight, in that order
 
@@ -58,6 +76,17 @@ same rules with its own kit (`useReducedMotion`, its `RecordState`).
   ramp (the composer and the chips in `scripts/control-height-debt.mjs` keep
   their own sizes).
 
+## A row that opens something is the target
+
+- **The whole row opens it**, with the hover wash, a focus ring and, where
+  nothing else says the row leads somewhere, one quiet trailing chevron. Never
+  a small "View", "Open", "Manage" or eye button as the only way in.
+- **One link or button, stretched over the row**, carries the name, so the
+  keyboard and a screen reader meet it once, and a link still opens in a new
+  tab. The row's other actions (a menu, a switch) sit above it as siblings,
+  never inside it.
+- **A row with nothing to open takes no hover wash and no chevron.**
+
 ## Design every state, not the screenshot
 
 A screen is drawn with real data, then again for each of these. The
@@ -73,6 +102,20 @@ components that draw them are `frontend-ui.md`'s table:
 - **Refused**: a person without the permission sees why, not a dead button.
 - **Narrow**: the widths in `client-state.md`, "Layout holds at every
   width".
+
+## Nothing moves under the pointer
+
+What arrives late lands in room already kept for it, so the button a person is
+reaching for is still there when they press.
+
+- **An image, a thumbnail, a preview or a frame has its size before it
+  loads**: `width` and `height`, an `aspect-*`, or a fixed box the picture fits
+  inside when its size is not known.
+- **A banner, a note or a count that comes after the first paint** has a slot
+  that keeps its height, or lands below what the person is using, never above
+  it. The answer to something they just pressed may push what is under it.
+- A read's placeholder is `frontend-ui.md`, "A placeholder has the shape of
+  what replaces it".
 
 ## Every action answers at once
 
@@ -171,8 +214,13 @@ today are debt, not precedent: fix one when you touch it.
   " · " are fine; "Active · Synced · 3 users · v2" chained for density is cut
   to what changes a decision.
 - **One cue per field.** A visible label, and a placeholder or helper only
-  when it adds something (a format, a limit); never all three saying the
-  same thing.
+  when it adds something (a format, a limit, a consequence); never all three
+  saying the same thing, and never a sentence that reads the label back
+  ("Choose the account you would like to export from" under "Account").
+- **Nothing under a submit button that says what pressing it does** ("Clicking
+  this button will start your export. Your file will download
+  automatically."). The button's own words say it; a cost the person would not
+  expect goes above it.
 - **No slogans** ("Fast. Simple. Yours."): say what the thing does, with
   the facts the code supports.
 - **A button names its result.** "Create project", "Send invite",
@@ -192,8 +240,18 @@ today are debt, not precedent: fix one when you touch it.
 
 **Decoration.**
 
-- **A badge shows state the data has** ("Paused", "Draft", a count). No
-  "New", "Beta", "AI" or "Live" that nothing sets or clears.
+- **A badge is for the exception**: the row that failed, is blocked, is
+  offline or waits on the person, or the one of a list that differs ("Default",
+  "This device"). The state a thing is normally in ("Connected", "Active",
+  "Delivered", "On time") is muted text on the meta line, or nothing. When
+  every row carries a badge, the one that matters is hidden. The tag of a
+  `SettingsListRow` (`kind`) is a badge too.
+- **A badge shows state the data has.** No "New", "Beta", "AI" or "Live" that
+  nothing sets or clears.
+- **No greeting, summary tile or filter nobody asked for.** "Welcome back,
+  Sam", three figures over a list and a row of pills are there to fill the
+  page. A figure earns its tile when someone decides something by it, a filter
+  when the list is too long to read.
 - **A dot or a pulse is bound to live state** (working, waiting on you,
   unread). A decorative dot is the first thing a reader stops trusting.
 - **No decorative emoji or icon**, and no icon in a tinted square beside
@@ -220,3 +278,5 @@ Look at the screen the way a person will, on the local stack (`/local-stack`):
 3. With the keyboard only, from the address bar to the primary action.
 4. Reading only the words: does each string earn its place under the
    section above?
+5. To take things away: against the one-sentence task, what could go without
+   anyone missing it? Remove it, and look again.

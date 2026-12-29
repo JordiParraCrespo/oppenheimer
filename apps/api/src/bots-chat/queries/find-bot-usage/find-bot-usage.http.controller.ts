@@ -18,8 +18,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotUsageMapper } from '../../bot-usage.mapper';
 import { BotUsageResponseDto } from '../../dtos/bot-usage.response.dto';
+import { BotUsageResponseMapper } from '../../dtos/bot-usage-response.mapper';
 import { FindBotUsageQuery } from './find-bot-usage.query';
 
 @ApiTags('Bots')
@@ -31,7 +31,7 @@ import { FindBotUsageQuery } from './find-bot-usage.query';
 export class FindBotUsageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotUsageMapper,
+    private readonly mapper: BotUsageResponseMapper,
   ) {}
 
   @Get(':id/usage')

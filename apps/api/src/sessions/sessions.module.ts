@@ -141,17 +141,22 @@ import { SessionMeterRepository } from './database/session-meter.repository';
 import { SessionMuteOrmEntity } from './database/session-mute.orm-entity';
 import { SessionMuteRepository } from './database/session-mute.repository';
 import { SessionPullActivityRepository } from './database/session-pull-activity.repository';
+import { SessionShareMapper } from './database/session-share.mapper';
 import { SessionShareOrmEntity } from './database/session-share.orm-entity';
 import { SessionShareRepository } from './database/session-share.repository';
+import { SessionTerminalWatchMapper } from './database/session-terminal-watch.mapper';
 import { SessionTerminalWatchOrmEntity } from './database/session-terminal-watch.orm-entity';
 import { SessionTerminalWatchRepository } from './database/session-terminal-watch.repository';
 import { SessionTokenUsageOrmEntity } from './database/session-token-usage.orm-entity';
 import { SessionToolUsageOrmEntity } from './database/session-tool-usage.orm-entity';
 import { SessionTurnOrmEntity } from './database/session-turn.orm-entity';
 import { SessionUsageRepository } from './database/session-usage.repository';
+import { WorkSessionMapper } from './database/work-session.mapper';
 import { WorkSessionOrmEntity } from './database/work-session.orm-entity';
 import { WorkSessionRepository } from './database/work-session.repository';
 import { WorkSessionEventOrmEntity } from './database/work-session-event.orm-entity';
+import { SessionShareResponseMapper } from './dtos/session-share-response.mapper';
+import { WorkSessionResponseMapper } from './dtos/work-session-response.mapper';
 import { CloudReplyWakesProcessor } from './infrastructure/cloud-reply-wakes.processor';
 import { OutboxSessionIdleChecksAdapter } from './infrastructure/outbox-session-idle-checks.adapter';
 import { OutboxSessionWakesAdapter } from './infrastructure/outbox-session-wakes.adapter';
@@ -202,8 +207,6 @@ import { FindSharedSessionQueryHandler } from './queries/find-shared-session/fin
 import { SearchHostFoldersHttpController } from './queries/search-host-folders/search-host-folders.http.controller';
 import { SearchHostFoldersQueryHandler } from './queries/search-host-folders/search-host-folders.query-handler';
 import { SearchSessionsQueryHandler } from './queries/search-sessions/search-sessions.query-handler';
-import { SessionShareMapper } from './session-share.mapper';
-import { SessionTerminalWatchMapper } from './session-terminal-watch.mapper';
 import {
   CLOUD_FILES,
   CLOUD_SESSION_REPLY,
@@ -238,7 +241,6 @@ import {
   WORK_SESSION_REPOSITORY,
 } from './sessions.di-tokens';
 import { SessionResource } from './sessions.resource';
-import { WorkSessionMapper } from './work-session.mapper';
 
 /**
  * Registration order matters: every static path is registered before `:id`, or
@@ -449,8 +451,10 @@ const relayAdapters: Provider[] = [
     ...adapters,
     ...relayAdapters,
     WorkSessionMapper,
+    WorkSessionResponseMapper,
     SessionResponseFactory,
     SessionShareMapper,
+    SessionShareResponseMapper,
     SessionTerminalWatchMapper,
     AttachTicketFactory,
     CloudSessionSyncResolver,

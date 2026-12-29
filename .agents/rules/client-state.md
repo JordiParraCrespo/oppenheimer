@@ -118,6 +118,10 @@ with its stream and its sockets, while the session is read again
   ring**, and so does every button built on it. `outline-none` also silences
   `focus-visible:outline-2`: leave it out, or draw the ring with
   `focus-visible:ring-2`.
+- **The focus outline is for moving with the keys.** After a click it stays
+  hidden until Tab or an arrow (`trackPointerFocus`), so a menu opened with
+  the mouse never leaves one on its button. A field's halo (`FieldSelect`, the
+  bordered chip) is not hidden: it marks the field, however it was reached.
 - **A press inside a draggable row does not start the drag** when it lands
   on a control of its own.
 - **A list of options exposes the active one to screen readers**

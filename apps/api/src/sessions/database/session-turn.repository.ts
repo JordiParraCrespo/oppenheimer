@@ -1,7 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import type { SessionTurnFold } from '../domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
-import { SessionTurnMapper } from '../session-turn.mapper';
+import { SessionTurnMapper } from './session-turn.mapper';
 import type { SessionTurnOrmEntity } from './session-turn.orm-entity';
 
 /**

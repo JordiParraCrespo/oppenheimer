@@ -19,8 +19,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { GithubInstallationResponseMapper } from '../../dtos/github-installation-response.mapper';
 import { RepositoryBranchPageResponseDto } from '../../dtos/repository.response.dto';
-import { GithubInstallationMapper } from '../../github-installation.mapper';
 import type { GithubBranchListing } from '../../infrastructure/github-app.port';
 import { ListRepositoryBranchesQuery } from './list-repository-branches.query';
 import {
@@ -39,7 +39,7 @@ type BranchListing = GithubBranchListing;
 export class ListRepositoryBranchesHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: GithubInstallationMapper,
+    private readonly mapper: GithubInstallationResponseMapper,
   ) {}
 
   @Get(':id/repositories/:githubRepoId/branches')

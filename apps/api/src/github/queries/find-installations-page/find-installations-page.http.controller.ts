@@ -12,8 +12,8 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
 import type { GithubInstallationEntity } from '../../domain/github-installation.entity';
+import { GithubInstallationResponseMapper } from '../../dtos/github-installation-response.mapper';
 import { InstallationPageResponseDto } from '../../dtos/installation.response.dto';
-import { GithubInstallationMapper } from '../../github-installation.mapper';
 import { FindInstallationsPageQuery } from './find-installations-page.query';
 
 @ApiTags('GitHub installations')
@@ -25,7 +25,7 @@ import { FindInstallationsPageQuery } from './find-installations-page.query';
 export class FindInstallationsPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: GithubInstallationMapper,
+    private readonly mapper: GithubInstallationResponseMapper,
   ) {}
 
   @Get('page')

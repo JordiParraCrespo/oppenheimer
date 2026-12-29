@@ -29,7 +29,6 @@ import {
 } from '../../../apps/api/src/bots-chat/__tests__/product-pages.spec-support';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { BotProductToolsFactory } from '../../../apps/api/src/bots-chat/application/web/bot-product-tools.factory';
-import { BotProductOfferMapper } from '../../../apps/api/src/bots-chat/bot-product-offer.mapper';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
@@ -37,6 +36,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { structuredDataOf } from '../../../apps/api/src/bots-chat/infrastructure/product-structured-data.util';
 import type { WebPageResult } from '../../../apps/api/src/bots-chat/infrastructure/web-page.port';
 import {
   arg,
@@ -111,7 +111,7 @@ function productLookup(): EvalTool {
           text: '',
           format: 'html',
           headings: [],
-          structuredData: BotProductOfferMapper.structuredDataOf(html),
+          structuredData: structuredDataOf(html),
           truncated: false,
         },
       };

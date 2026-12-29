@@ -17,8 +17,8 @@ import {
   UNASSIGNED_PROJECT_NAME,
   UNASSIGNED_PROJECT_SLUG,
 } from '../domain/project.entity';
-import { ProjectMapper } from '../project.mapper';
 import { ProjectResource } from '../projects.resource';
+import { ProjectMapper } from './project.mapper';
 import { ProjectOrmEntity } from './project.orm-entity';
 import type {
   ArchiveOutcome,

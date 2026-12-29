@@ -3,7 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
 import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
-import { BotTurnMapper } from '../../bot-turn.mapper';
+import { jobWakeTurnOf } from '../../application/turns/bot-wake-turn.factory';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { jobWakeTurn } from '../../domain/turns/bot-job-wake.policy';
@@ -27,7 +27,6 @@ export class WakeOnJobEndCommandHandler implements ICommandHandler<WakeOnJobEndC
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly owners: BotOwnerScopeResolver,
-    private readonly mapper: BotTurnMapper,
   ) {}
 
   async execute({ hostId, ended, metadata }: WakeOnJobEndCommand): Promise<void> {
@@ -52,7 +51,7 @@ export class WakeOnJobEndCommandHandler implements ICommandHandler<WakeOnJobEndC
     if (!ownerUserId || !owner) return skip('no_owner');
 
     const { turn, opening } = jobWakeTurn(
-      this.mapper.toJobWakeTurnProps(startedBy.unwrap(), bot, ownerUserId),
+      jobWakeTurnOf(startedBy.unwrap(), bot, ownerUserId),
       ended.job,
     );
     const queued = await this.turns.enqueueOnce(turn, opening, metadata.correlationId, null);

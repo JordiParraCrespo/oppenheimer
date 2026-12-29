@@ -4,7 +4,7 @@ import type { PullRequestReadPort } from '../../../github/application/pull-reque
 import { PULL_REQUEST_READS } from '../../../github/github.di-tokens';
 import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
 import type { PullRequestFileDto } from '../../dtos/pull-request.response.dto';
-import { PullRequestMapper } from '../../pull-request.mapper';
+import { PullRequestResponseMapper } from '../../dtos/pull-request-response.mapper';
 import { FindPullRequestFilesQuery } from './find-pull-request-files.query';
 
 /** A pull request's files with their unified diffs, as GitHub hands them over. */
@@ -15,7 +15,7 @@ export class FindPullRequestFilesQueryHandler
   constructor(
     @Inject(PULL_REQUEST_READS)
     private readonly reads: PullRequestReadPort,
-    private readonly mapper: PullRequestMapper,
+    private readonly mapper: PullRequestResponseMapper,
   ) {}
 
   async execute({

@@ -26,12 +26,18 @@ export const UserErrors = {
     httpStatus: 400,
   },
   /**
-   * Sessions the person started, or GitHub installations they connected, stay
-   * in a workspace somebody else owns, and those rows name the account.
+   * Sessions the person started or that ran on their host, or GitHub
+   * installations they connected, stay in a workspace somebody else owns, and
+   * those rows name the account.
    */
   HELD_ELSEWHERE: {
     code: 'USER_004',
     message: 'The account still has sessions or a GitHub connection in a workspace that stays',
     httpStatus: 409,
+  },
+  SUPERADMIN_PROTECTED: {
+    code: 'USER_005',
+    message: 'Only a superadmin can change a superadmin’s account',
+    httpStatus: 403,
   },
 } as const satisfies Record<string, ErrorDefinition>;

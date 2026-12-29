@@ -3,7 +3,7 @@ import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/commo
 import { DiscoveryService } from '@nestjs/core';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import type { Job } from 'bullmq';
-import { JobFailureMapper } from '../job-failure.mapper';
+import { JobFailureMapper } from './job-failure.mapper';
 import { isFinalFailure } from './job-failure-report.util';
 
 /**

@@ -6,11 +6,11 @@ import type { SessionAnalyticsReader } from '../../../sessions/database/session-
 import { SESSION_ANALYTICS_READER } from '../../../sessions/sessions.di-tokens';
 import type { TaskSessionReader } from '../../../tasks/database/task-session.repository.port';
 import { TASK_SESSION_READER } from '../../../tasks/tasks.di-tokens';
-import { AnalyticsMapper } from '../../analytics.mapper';
 import { AnalyticsSourcesResolver } from '../../application/analytics-sources.resolver';
 import { breakdownPage, breakdownRows } from '../../domain/analytics-breakdown.policy';
 import { analyticsPeriod, taskIdsBySession } from '../../domain/analytics-report.policy';
 import type { AnalyticsBreakdownResponseDto } from '../../dtos/analytics-breakdown.response.dto';
+import { AnalyticsResponseMapper } from '../../dtos/analytics-response.mapper';
 import { FindAnalyticsBreakdownQuery } from './find-analytics-breakdown.query';
 
 /**
@@ -29,7 +29,7 @@ export class FindAnalyticsBreakdownQueryHandler
     private readonly sessions: SessionAnalyticsReader,
     @Inject(TASK_SESSION_READER)
     private readonly tasks: TaskSessionReader,
-    private readonly mapper: AnalyticsMapper,
+    private readonly mapper: AnalyticsResponseMapper,
   ) {}
 
   async execute({

@@ -11,9 +11,10 @@ import { credentialIssuedAtOf, type ScopedRequest } from '../../../auth/domain/s
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
-import { ApiTokenMapper } from '../../api-tokens.mapper';
 import type { ApiTokenEntity } from '../../domain/api-token.entity';
+import { mintingReachOf } from '../../domain/minting-reach.policy';
 import { CreatedApiTokenResponseDto } from '../../dtos/api-token.response.dto';
+import { ApiTokenResponseMapper } from '../../dtos/api-tokens-response.mapper';
 import { FindApiTokenByIdQuery } from '../../queries/find-api-token-by-id/find-api-token-by-id.query';
 import { CreateApiTokenCommand } from './create-api-token.command';
 import type { CreateApiTokenResult } from './create-api-token.command-handler';
@@ -28,7 +29,7 @@ export class CreateApiTokenHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: ApiTokenMapper,
+    private readonly mapper: ApiTokenResponseMapper,
   ) {}
 
   @Post()
@@ -72,7 +73,7 @@ export class CreateApiTokenHttpController {
           id: user.id,
           role: user.role,
           organizationId: tenantOrganizationIdOf(request),
-          credential: this.mapper.toMintingReach(request.scopeContext),
+          credential: mintingReachOf(request.scopeContext),
           issuedUnder: credentialIssuedAtOf(request),
         },
         name: body.name,

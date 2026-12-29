@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DEVICE_ACCOUNTS_MAX, type DeviceAccount } from '@oppenheimer/shared';
-import { DeviceAccountMapper } from '../device-account.mapper';
 import { auth } from './better-auth.config';
+import { DeviceAccountMapper } from './device-account.mapper';
 import type {
   DeviceAccountsAnswer,
   DeviceAccountsPort,

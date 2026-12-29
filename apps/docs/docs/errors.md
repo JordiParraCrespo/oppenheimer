@@ -104,6 +104,7 @@ account named is `AUTH_005`.
 | `USER_002` <a id="user_002" /> | That username is already taken                     | 409  |
 | `USER_003` <a id="user_003" /> | The confirmation does not match your email address | 400  |
 | `USER_004` <a id="user_004" /> | The account still has sessions or a GitHub connection in a workspace that stays | 409  |
+| `USER_005` <a id="user_005" /> | Only a superadmin can change a superadmin’s account | 403  |
 
 ## Profile
 
@@ -172,6 +173,7 @@ the link expires after an hour, and the console's alert for this code offers
 | `ROLE_006` <a id="role_006" /> | A role belonging to another organization cannot be modified                 | 403  |
 | `ROLE_007` <a id="role_007" /> | A system role this deployment needs is not installed                        | 500  |
 | `ROLE_008` <a id="role_008" /> | A role is created inside an organization                                    | 400  |
+| `ROLE_009` <a id="role_009" /> | Only a superadmin can change the superadmin role                            | 403  |
 
 ## Authorization
 
@@ -353,6 +355,7 @@ operation, its code is folded onto the catalog, and the original survives as
 | `ADMIN_007` <a id="admin_007" /> | The admin service rejected this request                           | 400  |
 | `ADMIN_008` <a id="admin_008" /> | The admin service failed to handle this request                   | 502  |
 | `ADMIN_009` <a id="admin_009" /> | No such session for that user                                     | 404  |
+| `ADMIN_010` <a id="admin_010" /> | Only a superadmin can change a superadmin’s account | 403  |
 
 ## Feature flags
 

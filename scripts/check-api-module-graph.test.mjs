@@ -125,8 +125,18 @@ test('a module inside another needs a line for each it imports, the one around i
   ]);
 });
 
+test('a module may not import from one inside it, listed or not', async () => {
+  const files = {
+    'src/widget/a.ts': "import { b } from './modules/cog/b';\nexport const a = b;",
+    'src/widget/modules/cog/b.ts': 'export const b = 1;',
+  };
+  assert.deepEqual(await check(files, { widget: ['widget/modules/cog'] }), [
+    'module-imports-its-part',
+  ]);
+});
+
 test('a module and one inside it that import each other are a cycle', async () => {
-  const [error, ...more] = await failures(
+  const [part, error, ...more] = await failures(
     {
       'src/widget/a.ts': "import { b } from './modules/cog/b';\nexport const a = b;",
       'src/widget/c.ts': 'export const c = 1;',
@@ -135,6 +145,7 @@ test('a module and one inside it that import each other are a cycle', async () =
     },
     { widget: ['widget/modules/cog'], 'widget/modules/cog': ['widget'] },
   );
+  assert.equal(part.kind, 'module-imports-its-part');
   assert.match(error.message, /widget → widget\/modules\/cog → widget/);
   assert.deepEqual(more, []);
 });

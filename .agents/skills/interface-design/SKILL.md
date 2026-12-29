@@ -28,6 +28,9 @@ part of it you are changing:
    - not allowed or not possible right now (no permission, a host offline):
      **why, and what to do about it**, in visible text, not only a tooltip.
 4. **The words.** Every string you will add, in English, before you add it.
+5. **For a flow the console has no screen like**, the two or three well-known
+   apps that do the same job, and the order they share (what comes first, what
+   sits beside the button). Follow it; do not invent a layout.
 
 When the request names one state, still list the others it touches, and
 decide for each what it shows after your change. An explanation written for
@@ -57,10 +60,40 @@ Follow `.agents/rules/frontend-ui.md` for components and classes and
 - **No decoration without state**: no eyebrow restating a heading, no emoji,
   no icon in a tinted square per item, no badge or dot nothing drives, no
   gradient (`KeepsakeCard` is the one exception), no arrow on a button.
+- **A badge marks the exception.** The normal state (connected, active, done)
+  is muted text or nothing; only the row that needs attention gets a badge.
+- **A row that opens something is clickable all over**: one link or button
+  stretched over it, its other actions beside that link, not a small "View" or
+  eye button at the end.
+- **A dialog never opens a dialog.** Pick inline (a searchable field, a
+  popover, a step in the same card); a delete closes the form into the
+  confirm, and Cancel brings the form back as it was.
+- **Late content has its room kept**: an image, a preview or a banner that
+  arrives after the first paint moves nothing.
 - **Reuse the existing component** (`EmptyState`'s parts, `ConfirmDialog`,
   the module's own dialogs) rather than hand-built `div`s.
 
-## 3. Before committing: check the diff
+## 3. Critique it, then take things away
+
+Look at the screen you built (the screenshot when the stack is up, the markup
+when it is not) beside the one-sentence task from step 1. Go through
+everything on it and ask what the person would miss if it were gone. Remove
+what they would not:
+
+- a greeting or a line that introduces the page;
+- a summary tile whose figure nobody decides anything by;
+- a filter, a tab or a sort the request did not ask for, on a list short
+  enough to read;
+- a second line on a row that repeats the first, or that no one acts on;
+- a helper that reads the label back, or a note under a button that says what
+  the button says;
+- a badge on a row that is as it should be.
+
+Then look once more. Say in your final message what you removed, or that
+nothing was left to remove. This pass covers what you added; something already
+on the screen that fails it is worth a mention, not a silent deletion.
+
+## 4. Before committing: check the diff
 
 Read your own diff against this list and fix what fails. Say in your final
 message which lines you checked.
@@ -73,6 +106,15 @@ message which lines you checked.
 - [ ] Each search result highlights the characters that matched.
 - [ ] Nothing is deleted or ended without a confirmation that names it.
 - [ ] Every button and link names its result.
+- [ ] No dialog opens over another; Cancel on a delete's confirm returns to
+      the form with what was typed.
+- [ ] A row that opens something opens from anywhere on it, and no button or
+      link sits inside another.
+- [ ] Badges mark only the rows that differ or need attention.
+- [ ] Images, previews and late banners have their room kept before they load.
+- [ ] No helper repeats its label, and nothing under a submit button explains
+      the button.
+- [ ] The subtraction pass (step 3) is done.
 - [ ] No string uses "Please", "Oops", "Sorry", "Click", "Learn more",
       "Submit", an exclamation mark, or an em dash between clauses.
 - [ ] No decoration without state; no new `font-bold`, `transition-all`,

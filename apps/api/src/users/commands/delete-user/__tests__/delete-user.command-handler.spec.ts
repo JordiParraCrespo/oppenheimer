@@ -4,7 +4,10 @@ import {
   type SessionCacheFake,
   sessionCacheFake,
 } from '../../../../auth/__tests__/auth-ports.spec-support';
-import { userRepositoryFake } from '../../../__tests__/users-ports.spec-support';
+import {
+  accountChangePolicyFake,
+  userRepositoryFake,
+} from '../../../__tests__/users-ports.spec-support';
 import type { AccountErasurePort } from '../../../application/account-erasure.port';
 import { AccountErasureRegistry } from '../../../application/account-erasure.registry';
 import type { UserRepositoryPort } from '../../../database/user.repository.port';
@@ -72,7 +75,12 @@ describe('DeleteUserCommandHandler', () => {
         calls.push('evict');
       },
     });
-    service = new DeleteUserCommandHandler(userRepositoryFake(repo), registry, sessionCache);
+    service = new DeleteUserCommandHandler(
+      userRepositoryFake(repo),
+      registry,
+      sessionCache,
+      accountChangePolicyFake(),
+    );
   });
 
   it('erases what the account holds in step order, then the user', async () => {

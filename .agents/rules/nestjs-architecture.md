@@ -261,7 +261,7 @@ Versioned and conditional writes cover one row. The races around them:
   `INSERT … SELECT … WHERE (SELECT count(*) …) < $cap` is not enough: two at
   once each miss the other's uncommitted row and both insert. A cap kept as a
   counter needs no count: a conditional upsert on its row
-  (`bots-chat/database/places-usage.repository.ts`).
+  (`bots-chat/modules/places/database/places-usage.repository.ts`).
 - **What a save implies happens in the save's transaction, or through the
   outbox.** Revoking the URL a trigger used to have, clearing the code
   a request replaced: done as a call after the commit, a failure leaves the
@@ -286,18 +286,26 @@ Versioned and conditional writes cover one row. The races around them:
 
 ## Mapper
 
-Use the `Mapper<DomainEntity, OrmEntity, ResponseDto>` interface from
-`@oppenheimer/backend-ddd`:
+A mapper is in the layer it serves. The interfaces are `@oppenheimer/backend-ddd`'s:
+
+| Mapper | In | Named | Implements |
+| --- | --- | --- | --- |
+| rows ↔ domain | `database/` | `<name>.mapper.ts` | `PersistenceMapper<Entity, OrmEntity>` |
+| domain → the answer, its page included | `dtos/` | `<name>-response.mapper.ts` | `ResponseMapper<Entity, ResponseDto>` |
+| what a vendor answers → our own shape | `infrastructure/` | `<name>.mapper.ts` | nothing |
 
 - `toPersistence()` — domain entity → ORM record (only write columns the app owns)
 - `toDomain()` — ORM record → domain entity
 - `toResponse()` — domain entity → response DTO (never expose sensitive fields)
 
+`projects/` is the example. No mapper is at a module's root
+(`scripts/check-api-structure.mjs`).
+
 **Shape-to-shape translation belongs in the mapper, not in handlers.** Any
 "copy these fields from representation A into representation B" logic — including
-turning a vendor's answer into our own shape, as `OrganizationMapper` does with
+turning a vendor's answer into our own shape, as `OrganizationAuthMapper` does with
 Better Auth's — is a mapper method. Handlers orchestrate; they don't
-hand-assemble object literals field by field. A mapper may add methods beyond the three interface ones for these cross-boundary shapes.
+hand-assemble object literals field by field. A mapper may add methods beyond the interface's for these cross-boundary shapes.
 
 **A mapper decides nothing.** It picks no default but the wire's own empty value
 (`null`, `''`, `0`, `[]`), compares nothing to name a state, and is handed `now`.
@@ -540,5 +548,5 @@ which the console polls; an open chat with a bot has a stream of its own
   ports, mapper interface, domain exceptions) live in `@oppenheimer/backend-ddd`
 - Filters, interceptors, pipes, and shared interfaces go in `@oppenheimer/backend-core`, not in `apps/api`
 - Email layouts go in `packages/backend/email/src/templates/` as React components;
-  a product email's copy is the API's (`queue/email-job.mapper.ts`)
+  a product email's copy is the API's (`queue/infrastructure/email-job.mapper.ts`)
 - Shared types/schemas go in `packages/shared`, not duplicated in apps
