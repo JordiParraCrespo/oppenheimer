@@ -435,7 +435,6 @@
     "chats": {
       "title": "Chats",
       "linkMeta": "Elige qué bot responde a cada grupo y persona en este número, o ninguno.",
-      "manage": "Gestionar chats",
       "manageLabel": "Gestionar los chats de {{label}}",
       "pageTitle": "Número de WhatsApp",
       "goneTitle": "Este número ya no está vinculado.",

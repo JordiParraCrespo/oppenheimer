@@ -88,7 +88,8 @@ controller that is already ledgered as `route-outside-slice`.
 follows the contract, not only the code that changed today, so the review
 covers:
 
-- every directory under `apps/api/src/` that contains a `*.module.ts`, in full;
+- every directory under `apps/api/src/` that contains a `*.module.ts`, in full
+  (one in the `modules/` of another is a module of its own);
 - `packages/backend/ddd/src/**`, the building blocks those modules extend.
 
 Skip `*.spec.ts`, `migrations/` and generated files. `--module <name>` narrows
@@ -98,9 +99,9 @@ List the directories in scope with their size, one row each, so the split is
 by lines and not by count:
 
 ```bash
-{ for m in $(find apps/api/src -mindepth 2 -name '*.module.ts' -printf '%h\n' | cut -d/ -f1-4 | sort -u); do echo "$m"; done
+{ find apps/api/src -mindepth 2 -name '*.module.ts' -printf '%h\n' | sort -u
   echo packages/backend/ddd/src; } | while read -r d; do
-  n=$(find "$d" -name '*.ts' ! -name '*.spec.ts' ! -path '*/migrations/*' -print0 | wc -l --files0-from=- | tail -1 | awk '{print $1}')
+  n=$(find "$d" -path "$d/modules" -prune -o -name '*.ts' ! -name '*.spec.ts' ! -path '*/migrations/*' -print0 | wc -l --files0-from=- | tail -1 | awk '{print $1}')
   echo "$d ${n:-0}"
 done
 ```

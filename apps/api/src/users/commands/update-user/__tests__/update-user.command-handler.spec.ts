@@ -1,7 +1,10 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
-import { userRepositoryFake } from '../../../__tests__/users-ports.spec-support';
+import {
+  accountChangePolicyFake,
+  userRepositoryFake,
+} from '../../../__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../database/user.repository.port';
 import { UserDeactivatedDomainEvent } from '../../../domain/events/user-deactivated.domain-event';
 import { UserEntity } from '../../../domain/user.entity';
@@ -47,6 +50,7 @@ describe('UpdateUserCommandHandler', () => {
     service = new UpdateUserCommandHandler(
       userRepositoryFake(repo),
       sessionCacheFake(sessionCache),
+      accountChangePolicyFake(),
     );
   });
 

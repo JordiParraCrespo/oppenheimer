@@ -37,22 +37,32 @@ func TestTheWorkspaceNamesOneGoVersion(t *testing.T) {
 		t.Error("go.work has no toolchain line: releases would be built with whatever Go is installed")
 	}
 
-	modules, err := filepath.Glob(filepath.Join(repoRoot, "packages/go/*/go.mod"))
-	if err != nil || len(modules) == 0 {
-		t.Fatalf("no shared modules found: %v", err)
-	}
-	runner := filepath.Join(repoRoot, "apps/runner/go.mod")
-	modules = append(modules, runner, filepath.Join(repoRoot, "e2e/netsim/go.mod"))
-	for _, module := range modules {
-		if got := directive(t, module, goLine); got != language {
-			t.Errorf("%s says go %s; go.work says go %s", module, got, language)
+	runner := filepath.Join(repoRoot, "apps/runner")
+	for _, module := range append(sharedModules(t, repoRoot), runner, filepath.Join(repoRoot, "e2e/netsim")) {
+		goMod := filepath.Join(module, "go.mod")
+		if got := directive(t, goMod, goLine); got != language {
+			t.Errorf("%s says go %s; go.work says go %s", goMod, got, language)
 		}
 		want := ""
 		if module == runner {
 			want = toolchain
 		}
-		if got := directive(t, module, toolchainLine); got != want {
-			t.Errorf("%s has toolchain %q, want %q", module, got, want)
+		if got := directive(t, goMod, toolchainLine); got != want {
+			t.Errorf("%s has toolchain %q, want %q", goMod, got, want)
 		}
 	}
+}
+
+// sharedModules lists the folder of each module under packages/go.
+func sharedModules(t *testing.T, root string) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(root, "packages/go/*/go.mod"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no shared modules found: %v", err)
+	}
+	folders := make([]string, len(files))
+	for i, file := range files {
+		folders[i] = filepath.Dir(file)
+	}
+	return folders
 }

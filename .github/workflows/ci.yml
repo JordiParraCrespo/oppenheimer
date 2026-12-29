@@ -5,6 +5,8 @@ name: CI
 # here; each carries the report of the same command, run before it was pushed
 # (a run queued for a shared runner took most of an hour for a few minutes of
 # work). A red run opens the `main-red` issue, and the next green run closes it.
+# A schedule that finds main where its last green run left it, less than a day
+# ago, runs nothing.
 on:
   schedule:
     - cron: '17 */4 * * *'
@@ -16,13 +18,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Main often stands still for hours, and testing the same commit again was
+  # half of this workflow's machine time. Every job here runs on GitHub's own
+  # machines, which cost a public repository nothing: `gha-vm` has room for two
+  # jobs at a time, and the deploys need it.
+  due:
+    name: Is there something to test
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: scripts/ci
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - id: due
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ci/due.mjs
+
   # `pnpm ci:local --all` in four parts, each on a machine of its own. Together
   # they skip nothing: a test holds that every job runs in exactly one part.
-  # They run on GitHub's own machines, which cost a public repository nothing,
-  # because `gha-vm` has room for two jobs at a time and the deploys need it.
   ci:
     name: CI (${{ matrix.part }})
     runs-on: ubuntu-latest
+    needs: due
+    # Also when the job above was lost: only its "false" skips a run.
+    if: ${{ !cancelled() && needs.due.outputs.due != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -118,14 +145,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # One voice for the parts, on a machine of its own: a lost runner takes its part's
-  # remaining steps with it, and that part's report is then the one missing.
+  # One voice for the parts, on a machine of its own: a lost runner takes its
+  # part's remaining steps with it, and that part's report is the one missing.
   # A run a person cancels stays quiet.
   report:
     name: Open or close the main-red issue
     runs-on: ubuntu-latest
-    needs: ci
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    needs: [due, ci]
+    if: ${{ !cancelled() && needs.due.outputs.due != 'false' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
       issues: write
@@ -152,6 +179,7 @@ jobs:
     runs-on: ubuntu-latest
     # Only an image of a commit that passed every job.
     needs: ci
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
     permissions:
       contents: read
       packages: write

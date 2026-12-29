@@ -121,7 +121,9 @@ test('every job of the pipeline runs in exactly one part of the scheduled run', 
 
 test('a job of its own speaks for every part, whatever became of them', () => {
   const [, job] = workflow.split(/^ {2}report:$/m);
-  assert.match(job, /^ {4}needs: ci$/m);
-  assert.match(job, /^ {4}if: \$\{\{ !cancelled\(\) && github\.ref == 'refs\/heads\/main' \}\}$/m);
+  assert.match(job, /^ {4}needs: \[due, ci\]$/m);
+  // Not for a run with nothing to test, whose pipeline never started.
+  assert.match(job, /^ {4}if: .*needs\.due\.outputs\.due != 'false'/m);
+  assert.match(job, /^ {4}if: .*!cancelled\(\).*github\.ref == 'refs\/heads\/main' \}\}$/m);
   assert.match(job, new RegExp(`^ {10}PARTS: ${parts.map(({ part }) => part).join(',')}$`, 'm'));
 });

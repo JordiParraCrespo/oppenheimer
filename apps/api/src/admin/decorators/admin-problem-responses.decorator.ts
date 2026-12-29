@@ -17,8 +17,8 @@ export const AdminProblemResponses = () =>
     ApiProblemResponse({
       status: 403,
       description:
-        'The account may not perform this administrative action, it targets the caller themselves, or the target is banned',
-      code: ['ADMIN_003', 'ADMIN_004', 'ADMIN_006'],
+        'The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned',
+      code: ['ADMIN_003', 'ADMIN_004', 'ADMIN_006', 'ADMIN_010'],
     }),
     ApiProblemResponse({
       status: 409,
