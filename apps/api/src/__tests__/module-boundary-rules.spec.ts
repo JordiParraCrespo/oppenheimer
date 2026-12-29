@@ -505,6 +505,20 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     },
   },
   {
+    rule: 'bot-tools-are-made-in-bots-chat',
+    refused: {
+      'src/relay/application/relay-tools.factory.ts':
+        'src/bots-chat/application/tools/bot-tool.factory.ts',
+    },
+    allowed: {
+      'src/bots-chat/application/mail/bot-mail-tools.factory.ts':
+        'src/bots-chat/application/tools/bot-tool.factory.ts',
+      'src/bots-chat/modules/places/application/bot-places-tools.factory.ts':
+        'src/bots-chat/application/tools/bot-tool.factory.ts',
+      ...inTestsOf('relay', 'src/bots-chat/application/tools/bot-tool.factory.ts'),
+    },
+  },
+  {
     rule: 'better-auth-toolkit-is-for-adapters',
     refused: {
       'src/users/application/user.resolver.ts': 'src/auth/infrastructure/better-auth.util.ts',
@@ -673,6 +687,8 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         'src/roles/application/ability.factory.ts',
         'src/roles/application/missing-system-role.factory.ts',
       ],
+      'src/bots-chat/modules/places/application/bot-places-tools.factory.ts':
+        'src/bots-chat/application/tools/bot-tool.factory.ts',
       'src/bots/queries/find-bot/find-bot.http.controller.ts': [
         'src/bots-chat/decorators/bot-turn.decorator.ts',
         'src/bots-chat/dtos/bot-turn.response.dto.ts',

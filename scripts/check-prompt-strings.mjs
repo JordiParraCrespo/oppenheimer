@@ -57,7 +57,7 @@ export const LEDGER = [
     why: "a log record's message, for whoever reads the API's log",
   },
   {
-    file: 'bots-chat/domain/places/spanish-municipalities.data.ts',
+    file: 'bots-chat/modules/places/domain/spanish-municipalities.data.ts',
     why: "Spain's municipality names, data a place is looked up in, not words for a model",
   },
   {

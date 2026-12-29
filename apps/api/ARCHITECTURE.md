@@ -102,10 +102,11 @@ and the specs stay where they are.
 A module too large to read may hold smaller ones, in its `modules/`:
 `<module>/modules/<part>/`. A part is a module like any other: the whole shape, a
 `*.module.ts`, tables and migrations of its own, and no `modules/`. The one around
-it is another module to it, and it to that one. Each imports only what the other
-publishes, and one of the two imports nothing of the other, since modules form no
-cycle. A part owns something, as every module does: rows, a vendor, a word of the
-product. What only sorts files is a capability folder.
+it is another module to it: a part imports only what that one publishes. The one
+around it never imports a part (`check-api-module-graph.mjs` refuses it); what it
+needs back, the part contributes at start ([CONTRIBUTING.md](./CONTRIBUTING.md),
+`BotsChatModule.contributeTools`). A part owns something, as every module does:
+rows, a vendor, a word of the product. What only sorts files is a capability folder.
 
 Six rules follow from the table and are worth stating on their own, because
 they are the ones that decay first:
