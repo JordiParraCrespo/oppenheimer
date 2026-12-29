@@ -308,7 +308,7 @@
     "id": "set-is-typed-once",
     "rule": ".agents/rules/readable-code.md#Closed sets",
     "paths": [
-      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/{api,web,landing,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx,astro}",
       "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
       "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}"
     ],

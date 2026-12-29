@@ -56,6 +56,11 @@ const REACHES_OUT = forEachOf(
   (kind) => `${HOSTS}/infrastructure/host-facts.${kind}.ts`,
 );
 const PROCESSOR = `${HOSTS}/infrastructure/host-usage.processor.ts`;
+/** Its rows', the responses', and that of what an adapter hears from outside. */
+const MAPPERS = forEachOf(
+  'database/host dtos/host-response infrastructure/host-facts',
+  (which) => `${HOSTS}/${which}.mapper.ts`,
+);
 
 const PRODUCT_NOTES = forEachOf('decisions roadmap', (note) => `product/${note}.md`);
 
@@ -76,7 +81,7 @@ const ASKED_OF_ANY_CHANGE = {
     `${HOSTS}/application/host-kind.registry.ts`,
     `${HOSTS}/application/host-reach.policy.ts`,
     `${HOSTS}/infrastructure/host-facts.gateway.ts`,
-    `${HOSTS}/host.mapper.ts`,
+    ...MAPPERS,
     'apps/api/src/config/mail.config.ts',
     ...forEachOf(
       'domain-event-handler processor resolver factory adapter util interceptor decorator',
@@ -87,7 +92,7 @@ const ASKED_OF_ANY_CHANGE = {
     HANDLER,
     `${HOSTS}/commands/rename-host/rename-host.http.controller.ts`,
     `${HOSTS}/queries/find-host/find-host.query-handler.ts`,
-    `${HOSTS}/host.mapper.ts`,
+    ...MAPPERS,
     ...forEachOf(
       'domain-event-handler processor policy resolver factory registry adapter gateway util data repository guard interceptor',
       (kind) => `${HOSTS}/application/host-usage.${kind}.ts`,
@@ -271,7 +276,7 @@ const RAISES = {
       `${HOSTS}/queries/find-hosts/find-hosts.query-handler.ts`,
       `${HOSTS}/queries/find-hosts/find-hosts.http.controller.ts`,
       `${HOSTS}/application/host-usage.resolver.ts`,
-      `${HOSTS}/host.mapper.ts`,
+      ...MAPPERS,
       ...REACHES_OUT,
     ].map((path) => [path, ['    return { rows, meta };']]),
     [
@@ -404,7 +409,7 @@ const RAISES = {
       ['  token!: string;', '  readonly feedToken: string;', '  feedToken?: string;'],
     ],
     [
-      `${HOSTS}/host.mapper.ts`,
+      `${HOSTS}/dtos/host-response.mapper.ts`,
       ['    response.token = webhook.token;', '    response.feedToken = props.feedToken;'],
     ],
     ['apps/cli/src/lib/credentials.ts', ['  await writeFile(path, JSON.stringify({ token }));']],
@@ -788,6 +793,15 @@ test('each question on the console is asked about what a module draws, or about 
       functions: ASKED_OF_ALL_ITS_CODE.toSorted(),
     },
   );
+});
+
+// It is in English alone and there to introduce the product, which the console's copy is asked not to do.
+test('the landing page’s copy is asked whether it is true, and not what the console’s copy is', () => {
+  const copy = 'packages/translations/en/landing.json';
+  const asked = QUESTIONS.filter(({ paths }) => isIn(paths, copy)).map(({ id }) => id);
+  assert.ok(asked.includes('nothing-still-says-the-old-thing'));
+  for (const id of ['copy-says-the-same-in-each-language', 'each-text-earns-its-place'])
+    assert.ok(!asked.includes(id), id);
 });
 
 /** Lines that a pattern leaves out on purpose: with them, a question would be raised by nearly every file. */

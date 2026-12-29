@@ -55,6 +55,21 @@ test('each question is about files that are there, by every glob it names and ea
   );
 });
 
+/** What the pages and the code of an app are written in. The gallery only shows what others drew. */
+const OF_AN_APP = /^apps\/(?!web-showcase\/)[^/]+\/src\/.*\.(ts|tsx|astro|vue|svelte)$/;
+const NOT_READ = /\.(spec|spec-support|gen)\.\w+$/;
+
+// Regression: `apps/landing` came with thirty files, and a change to one of them was asked nothing.
+test('a change in an app that is new is asked what every change is asked', () => {
+  const { paths } = QUESTIONS.find(({ id }) => id === 'change-does-what-was-asked');
+  const written = FILES.filter((path) => OF_AN_APP.test(path) && !NOT_READ.test(path));
+  assert.ok(written.length > 0);
+  assert.deepEqual(
+    written.filter((path) => !isIn(paths, path)),
+    [],
+  );
+});
+
 /** Files of a module by a pattern that looks in its own folders alone: `src/hosts/domain/*.ts`. */
 const IN_ITS_OWN_FOLDERS = new RegExp(
   `^apps/api/src/(?!\\*\\*/|(?:${NO_MODULES.join('|')})/)[^/]+/(?!\\*\\*/).*\\*`,

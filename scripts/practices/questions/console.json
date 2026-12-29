@@ -506,7 +506,7 @@
   {
     "id": "each-text-earns-its-place",
     "rule": ".agents/rules/interface-design.md#Copy and decoration that read as generated",
-    "paths": ["packages/translations/en/!(index|browser|errors|validation).json"],
+    "paths": ["packages/translations/en/!(index|browser|errors|validation|landing).json"],
     "ask": "Cover each new text on the screen it is for, one at a time. Would the person miss it? A line that says its heading again, introduces the page, tells how to use a control, says under a button what pressing it does, or repeats a label as its placeholder or hint is not missed. Is each in sentence case, with each thing called what the rest of the console calls it?"
   },
   {

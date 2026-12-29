@@ -238,8 +238,9 @@
       "in part": "a send that a guard under a name of its own drops in silence, `if (!online) return;`"
     },
     "Layout holds at every width, and every control has focus": {
+      "check": ["packages/frontend/web/src/platform/lib/pointer-focus.spec.ts"],
       "review": ["layout-holds-long-many-and-narrow", "keyboard-does-what-the-pointer-does"],
-      "in part": "an outline taken away in a stylesheet, and a control added to a row whose drag is set in another file"
+      "in part": "an outline taken away in a stylesheet, an app that starts without `trackPointerFocus`, and a control added to a row whose drag is set in another file"
     },
     "A late answer never wins": {
       "in part": "a message swapped for the stored one in a module of the product package, where its key changes"
@@ -947,12 +948,15 @@
     },
     "Mapper": {
       "check": [
+        "scripts/check-api-structure.mjs#mapper-at-module-root",
         "scripts/check-api-structure.mjs#mapper-over-cap",
         "scripts/check-api-structure.mjs#mapper-imports-domain-event",
+        "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
+        "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
         "scripts/practices/hand-built-response.mjs"
       ],
       "review": ["file-does-what-its-suffix-says", "secret-stays-inside", "description-is-true"],
-      "in part": "a mapper that does not implement `Mapper`, and a column that is not ours in `toPersistence`"
+      "in part": "a mapper that implements neither `PersistenceMapper` nor `ResponseMapper`, and a column that is not ours in `toPersistence`"
     },
     "Pluggable service pattern (backend packages)": {
       "text": "The kinds of email, storage and cache are settled, and a new one is a decision somebody asks for. Not built: a rule against importing a concrete class of a package from `apps/api`."
@@ -1227,7 +1231,8 @@
     "Tiers": {
       "check": [
         "scripts/practices/port-without-a-fake.mjs",
-        "apps/api/src/__tests__/port-fakes.spec.ts"
+        "apps/api/src/__tests__/port-fakes.spec.ts",
+        "apps/api/vitest.integration.shared-guard.ts"
       ],
       "review": [
         "test-names-what-it-protects",
@@ -1406,6 +1411,7 @@
       "check": [
         "scripts/practices/mapper-decides.mjs",
         "scripts/practices/hand-built-response.mjs",
+        "scripts/check-api-structure.mjs#mapper-at-module-root",
         "scripts/check-api-structure.mjs#mapper-imports-domain-event",
         "scripts/check-api-structure.mjs#mapper-over-cap"
       ],
@@ -1594,12 +1600,15 @@
       "check": [
         "scripts/practices/mapper-decides.mjs",
         "scripts/practices/hand-built-response.mjs",
+        "scripts/check-api-structure.mjs#mapper-at-module-root",
         "scripts/check-api-structure.mjs#mapper-over-cap",
         "scripts/check-api-structure.mjs#mapper-imports-domain-event",
+        "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
+        "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
         "apps/api/.dependency-cruiser.cjs#member-tables-have-one-writer"
       ],
       "review": ["file-does-what-its-suffix-says", "secret-stays-inside", "description-is-true"],
-      "in part": "a mapper that does not implement `Mapper`, a column that is not ours in `toPersistence`, and a member table that another repository writes itself, through the entity manager or in SQL"
+      "in part": "a mapper that implements neither `PersistenceMapper` nor `ResponseMapper`, a column that is not ours in `toPersistence`, and a member table that another repository writes itself, through the entity manager or in SQL"
     },
     "Request flow": {
       "background": true
@@ -1805,8 +1814,11 @@
         "scripts/practices/command-returns-entity.mjs",
         "scripts/practices/zod-own-format.mjs",
         "apps/api/src/__tests__/openapi-document.spec.ts",
+        "scripts/check-api-structure.mjs#mapper-at-module-root",
         "scripts/check-api-structure.mjs#mapper-over-cap",
         "scripts/check-api-structure.mjs#mapper-imports-domain-event",
+        "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
+        "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database",
         "apps/api/src/__tests__/route-documentation.spec.ts"
       ],
       "review": [

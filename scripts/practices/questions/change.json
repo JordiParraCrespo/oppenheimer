@@ -4,7 +4,7 @@
     "rule": "AGENTS.md#Before you call it done",
     "job": "every-way-in",
     "paths": [
-      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/{api,web,landing,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx,astro}",
       "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
       "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
       "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
@@ -23,7 +23,7 @@
     "rule": "AGENTS.md#Before you call it done",
     "job": "unproved-lines",
     "paths": [
-      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/{api,web,landing,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx,astro}",
       "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
       "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
       "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
@@ -84,7 +84,7 @@
     "id": "line-that-went-is-not-missed",
     "rule": ".agents/rules/edge-cases.md#Removing, renaming and migrating",
     "paths": [
-      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/{api,web,landing,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx,astro}",
       "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
       "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
       "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
@@ -106,7 +106,7 @@
     "rule": ".agents/rules/edge-cases.md#Copy promises only what the code does",
     "job": "old-text",
     "paths": [
-      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/{api,web,landing,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx,astro}",
       "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
       "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
       "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
@@ -129,7 +129,7 @@
     "id": "decision-is-in-its-note",
     "rule": "AGENTS.md#Product notes",
     "paths": [
-      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/{api,web,landing,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx,astro}",
       "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
       "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
       "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
@@ -207,7 +207,7 @@
     "id": "helper-was-searched-for",
     "rule": ".agents/rules/readable-code.md#Reuse",
     "paths": [
-      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/{api,web,landing,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx,astro}",
       "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
       "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
       "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
@@ -232,7 +232,7 @@
     "id": "file-reads-once",
     "rule": ".agents/rules/readable-code.md#Files and functions",
     "paths": [
-      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/{api,web,landing,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx,astro}",
       "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
       "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
       "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
@@ -253,7 +253,7 @@
   {
     "id": "copy-says-the-same-in-each-language",
     "rule": "packages/translations/AGENTS.md#Conventions",
-    "paths": ["packages/translations/{en,es}/!(index|browser).json"],
+    "paths": ["packages/translations/{en,es}/!(index|browser|landing).json"],
     "ask": "Read each new or changed text in English and in Spanish, beside the code that shows it. Do both say the same, as a person would say it in that language, with one and with five of what it counts? Does a message say what happened and then what to do, and does a button name its result?"
   },
   {
