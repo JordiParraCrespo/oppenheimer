@@ -34,8 +34,8 @@ From the root and from the matching subpath (`./analytics`, `./auth`,
   `PasswordInput`, `SocialLoginButtons`, the sign-in and password forms, and the
   accounts signed in on the phone.
 - **layout** — `ErrorBoundary`, `AppErrorFallback`, `ScreenErrorFallback`. The
-  boundary logs what it catches to the console and reports it nowhere: neither
-  Expo app gets error reporting from this package.
+  boundary logs what it catches to the console and reports it nowhere: no app
+  gets error reporting from this package.
 - **analytics** — `ScreenViewTracker`.
 - **tailwind-config** — the package-owned NativeWind content glob, exported
   separately for app Tailwind configs.

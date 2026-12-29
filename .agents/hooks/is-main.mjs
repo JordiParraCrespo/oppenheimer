@@ -1,4 +1,4 @@
-// For the hooks here and the scripts in `scripts/` that other modules import too.
+// For a hook, or a script in `scripts/`, that other modules import too.
 
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
