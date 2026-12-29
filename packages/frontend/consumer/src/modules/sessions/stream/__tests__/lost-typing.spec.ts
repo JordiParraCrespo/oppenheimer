@@ -204,15 +204,53 @@ describe('typing over a lost connection', () => {
     expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('');
   });
 
-  it('keeps a long burst whole', async () => {
+  // An Enter forty seconds old ran, because a key was typed every ten.
+  it('does not keep an old Enter for the keys typed after it', async () => {
     const stream = terminal();
     (await attach({ bytes: 0 })).drop(1006);
-    for (const key of 'echo') {
+    stream.send('y\r');
+    for (const key of '####') {
+      now += 10_000;
       stream.send(key);
-      now += heldTypingMs - 1;
     }
-    expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('echo');
+    expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('');
   });
+
+  it('types all of what it began to type again, however old or long it gets meanwhile', async () => {
+    const stream = terminal();
+    (await attach({ bytes: 0 })).drop(1006);
+    stream.send('rm -rf ./build');
+    now += heldTypingMs - 1;
+    stream.send('\r');
+    elapse();
+    await settle();
+    const socket = sockets.at(-1) as ScriptedSocket;
+    socket.open();
+    socket.text({ type: 'attached', window: 0, input: true });
+    socket.text({ type: 'input.received', bytes: 0, resumed: true });
+    now += 2;
+    const paste = 'a'.repeat(heldTypingBytes + 1);
+    stream.send(paste);
+    while (timers.length > 0) elapse();
+    expect(socket.typed()).toBe(`rm -rf ./build\r${paste}`);
+  });
+
+  // `rm -rf .`, a paste too long to type, Enter: the paste alone was left out.
+  it.each(['sent into the drop', 'typed while it was down'])(
+    'sends nothing around a paste it refused, %s',
+    async (when) => {
+      const stream = terminal();
+      const socket = await attach({ bytes: 0 });
+      if (when === 'typed while it was down') socket.drop(1006);
+      stream.send('rm -rf .');
+      stream.send('a'.repeat(1024 * 1024 + 1));
+      stream.send('\r');
+      if (when === 'sent into the drop') socket.drop(1006);
+      expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('');
+      stream.send('ls');
+      expect(sockets.at(-1)?.typed()).toBe('ls');
+    },
+  );
 
   it('sends nothing typed after a part it let go', async () => {
     const stream = terminal();
