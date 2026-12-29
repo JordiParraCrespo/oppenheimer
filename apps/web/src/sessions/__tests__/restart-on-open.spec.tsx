@@ -41,6 +41,7 @@ vi.mock('../session-pane/hooks/use-session-attention', () => ({ useSessionAttent
 
 vi.mock('../hooks/use-session-chat', () => ({
   useSessionChat: () => ({}),
+  useChatAvailable: () => false,
   useChatReading: () => ({ offered: false }),
 }));
 

@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
+import { Activity, createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useRecorder } from './use-recorder';
 
@@ -54,6 +55,26 @@ it('closes the microphone when the screen goes', async () => {
   expect(track.stop).not.toHaveBeenCalled();
   unmount();
   expect(track.stop).toHaveBeenCalledOnce();
+});
+
+// What breaks this: a recorder that comes back "recording" with no microphone.
+it('is idle when a hidden screen shows again', async () => {
+  let mode: 'visible' | 'hidden' = 'visible';
+  const { result, rerender } = renderHook(
+    () => useRecorder({ onRecorded: vi.fn(), sampleRate: 16_000, maxSeconds: 60 }),
+    {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(Activity, { mode, children }),
+    },
+  );
+  await act(async () => result.current.start());
+  expect(result.current.state).toBe('recording');
+  mode = 'hidden';
+  rerender();
+  mode = 'visible';
+  rerender();
+  expect(track.stop).toHaveBeenCalledOnce();
+  expect(result.current.state).toBe('idle');
 });
 
 it('closes a microphone that opens after the screen went', async () => {

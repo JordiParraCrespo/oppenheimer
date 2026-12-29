@@ -87,7 +87,8 @@ function follow(pinned: { current: boolean }, box: HTMLElement, on: boolean): vo
  * the reader scrolling up would, for a move up the chat makes itself (a find
  * landing on an earlier match). `jump` is such a move, to a place the chat
  * names: it lands there and stops following, or, that near the end, goes to
- * the latest and follows it. The first layout opens at the bottom.
+ * the latest and follows it. The first layout opens at the bottom, and a chat hidden
+ * and shown again (`Activity`) is where the reader left it.
  *
  * While it follows, the scroller has no scroll anchoring: what leaves the top
  * of a chat that keeps a window of its latest lines would otherwise move the
@@ -138,7 +139,7 @@ export function useStickToBottom({ repin }: { repin?: (content: HTMLElement) => 
     box.addEventListener('scroll', onScroll, { passive: true });
     observer.observe(inner);
     observer.observe(box);
-    box.scrollTop = box.scrollHeight;
+    if (pinned.current) box.scrollTop = box.scrollHeight;
     return () => {
       box.removeEventListener('scroll', onScroll);
       reader.stop();
@@ -153,7 +154,12 @@ export function useStickToBottom({ repin }: { repin?: (content: HTMLElement) => 
 
   const toLatest = () => {
     const box = scroller.current;
-    if (!box) return;
+    if (!box) {
+      // Hidden (`Activity`): it follows the end from when it shows again.
+      pinned.current = true;
+      setAtLatest(true);
+      return;
+    }
     follow(pinned, box, true);
     setAtLatest(true);
     const instant = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

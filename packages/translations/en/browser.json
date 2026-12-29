@@ -1596,7 +1596,8 @@
       },
       "loading": {
         "title": "Loading conversation",
-        "lead": "The agent's history is on its way from the host."
+        "lead": "The agent's history is on its way from the host.",
+        "sendLater": "Not sent yet: the conversation is still loading. Your message is kept, so send it once it has loaded."
       },
       "empty": {
         "title": "Nothing said yet",

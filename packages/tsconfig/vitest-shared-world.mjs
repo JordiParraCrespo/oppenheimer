@@ -1,21 +1,23 @@
-import { vi } from 'vitest';
+import { afterAll, beforeAll, vi } from 'vitest';
 
 /**
- * What a spec in the shared project (`isolate: false`) must leave as it found
- * it, because the next file in its worker runs in the same process:
- * `process.env`, the real timers and the well-known globals below.
- * `vitest.shared-guard.ts` snapshots it before a file and restores it after.
+ * What a spec in a project with `isolate: false` must leave as it found it,
+ * because the next file in its worker runs in the same process: `process.env`,
+ * the real timers and the well-known globals below. {@link guardSharedWorld}
+ * snapshots it before a file and restores it after.
  */
-const GLOBALS = ['fetch', 'WebSocket', 'setTimeout', 'setInterval', 'Date', 'crypto'] as const;
+const GLOBALS = [
+  'fetch',
+  'WebSocket',
+  'setTimeout',
+  'setInterval',
+  'Date',
+  'crypto',
+  'window',
+  'document',
+];
 
-type GlobalName = (typeof GLOBALS)[number];
-
-export interface SharedWorld {
-  env: Record<string, string | undefined>;
-  globals: Map<GlobalName, unknown>;
-}
-
-export function snapshotWorld(): SharedWorld {
+export function snapshotWorld() {
   return {
     env: { ...process.env },
     globals: new Map(GLOBALS.map((name) => [name, globalThis[name]])),
@@ -26,12 +28,12 @@ export function snapshotWorld(): SharedWorld {
  * Puts back everything a file changed, so the next file sees the world as it
  * was, and answers what had leaked.
  */
-export function restoreWorld(world: SharedWorld): string[] {
+export function restoreWorld(world) {
   // `unstubEnvs`/`unstubGlobals` undo a stub before the next test, so the
   // last test's stubs are still in place here; they are not leaks.
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  const leaks: string[] = [];
+  const leaks = [];
   if (vi.isFakeTimers()) {
     vi.useRealTimers();
     leaks.push('fake timers are still installed');
@@ -47,6 +49,10 @@ export function restoreWorld(world: SharedWorld): string[] {
   for (const [name, original] of world.globals) {
     if (globalThis[name] === original) continue;
     leaks.push(`globalThis.${name} was replaced`);
+    if (original === undefined) {
+      delete globalThis[name];
+      continue;
+    }
     Object.defineProperty(globalThis, name, {
       value: original,
       writable: true,
@@ -57,12 +63,33 @@ export function restoreWorld(world: SharedWorld): string[] {
 }
 
 /** The error a leaking file fails with: what leaked, and how to stop it. */
-export function leakError(leaks: string[]): Error {
+export function leakError(leaks) {
   return new Error(
     `This file leaks into the next one in its worker: ${leaks.join('; ')}. ` +
       'Restore it in afterEach (vi.useRealTimers(), or vi.stubEnv/vi.stubGlobal, ' +
       'which the config undoes, instead of assigning by hand). A file that needs ' +
       'a module mock calls vi.mock in the spec itself, which moves it to the ' +
-      'isolated project (vitest.config.ts).',
+      'isolated project.',
   );
+}
+
+/**
+ * For a setup file: puts the world back after each file and fails the file
+ * that changed it, instead of letting a later, unrelated file go red.
+ *
+ * @param {(world: { env: Record<string, string | undefined> }) => void} [forget]
+ *   puts back, without a complaint, what the files change by design
+ */
+export function guardSharedWorld(forget) {
+  let world;
+
+  beforeAll(() => {
+    world = snapshotWorld();
+  });
+
+  afterAll(() => {
+    forget?.(world);
+    const leaks = restoreWorld(world);
+    if (leaks.length > 0) throw leakError(leaks);
+  });
 }
