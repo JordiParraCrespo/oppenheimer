@@ -69,6 +69,7 @@ test('a terminal whose client or runner died is attached again', async ({ page }
     await expect(linkLive(page)).toBeVisible({ timeout: 45_000 });
     await page.keyboard.press('Control+C');
     expect(['', typed]).toContain(box.host.exec(`cat ~/through-${run} 2>/dev/null || true`));
+    await answers(`after-${run}`);
   }
 
   await attachedAgain(() => box.host.killRunner());

@@ -62,7 +62,7 @@ export class TypedKeys {
   /** When the last key `take` handed out was typed. */
   private typedAt: number | null = null;
 
-  /** When the last key that was let go was typed. */
+  /** When typing was last let go: as its last key came or, if later, as that was known. */
   private lostAt = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly now: () => number = Date.now) {}
@@ -83,11 +83,13 @@ export class TypedKeys {
   typed(data: string, bytes: Bytes): Typed[] {
     const at = this.now();
     const report = withoutTerminalReports(data) === '';
-    if (bytes.byteLength > PASTE_BYTES) return [{ bytes: new Uint8Array(), at, refused: true }];
     if (!report && at - this.lostAt < PAUSE_MS) {
-      this.lostAt = at;
-      return [];
+      // Ctrl+C ends the line whose end was let go, so new typing starts there.
+      const cleared = data === '\x03';
+      this.lostAt = cleared ? Number.NEGATIVE_INFINITY : at;
+      if (!cleared) return [];
     }
+    if (bytes.byteLength > PASTE_BYTES) return [{ bytes: new Uint8Array(), at, refused: true }];
     const frames: Typed[] = [];
     for (let from = 0; from < bytes.byteLength; from += FRAME_BYTES) {
       frames.push({ bytes: bytes.slice(from, from + FRAME_BYTES), at, report });
@@ -148,6 +150,8 @@ export class TypedKeys {
     this.letGo();
     if (!typed || !this.sendable(typed)) {
       this.lostAt = Math.max(this.lostAt, last?.at ?? this.lostAt);
+      // Only from here can its reader see that nothing came.
+      if (this.now() - this.lostAt <= CONSUMER_CONFIG.stream.heldTypingMs) this.lostAt = this.now();
     } else {
       this.waiting = typed;
       this.waitingBytes = size(typed);
