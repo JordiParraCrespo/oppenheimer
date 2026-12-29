@@ -244,8 +244,8 @@ export function plan(
     ]);
   }
   // The frontend audit's fixtures: each case still typechecks, and the
-  // mechanical checks fail only where the case says they should. Slow (a
-  // worktree and a typecheck per case, about eight minutes), so it is a job of its
+  // mechanical checks fail only where the case says they should. Slow (its
+  // own worktree, and every whole-console check run over it), so it is a job of its
   // own, and runs when the eval or a check that it uses changed, and with `--all`:
   // the scheduled run catches the console moving under a case. What a new practice
   // refuses in one shows in the eval's own tests, above.
