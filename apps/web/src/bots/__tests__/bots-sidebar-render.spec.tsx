@@ -73,7 +73,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useDeleteBot: idle,
   useBotWorking: () => false,
   useBotWaitingOnYou: () => false,
-  useHosts: () => ({ data: undefined }),
+  useHostPresence: () => ({ data: undefined }),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

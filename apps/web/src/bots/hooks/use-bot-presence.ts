@@ -5,12 +5,11 @@ import {
   useBotWorking,
   useHostPresence,
 } from '@oppenheimer/frontend-consumer/react';
-import { botMood } from '../lib/bot-mood';
 
 export type BotPresence = 'working' | 'connected' | 'offline';
 
 /**
- * What a bot drawn large is up to: `presence`, in words, is whether it is
+ * What a bot whose character moves is up to: `presence`, in words, is whether it is
  * working or, at rest, whether the host it runs on is connected (`null` for a
  * bot with no host of its own, which has no connection to report, and before
  * that is known); `mood` is what its character acts out, asking for you first.
@@ -26,11 +25,17 @@ export function useBotPresence(bot: Pick<BotEntity, 'id' | 'homeHostId'>): {
     select: (hosts) => hosts.find((host) => host.id === bot.homeHostId)?.online ?? null,
   });
   const presence = presenceOf(working, online);
-  return { presence, mood: botMood({ waiting, working, offline: online === false }) };
+  return { presence, mood: moodOf(presence, waiting) };
 }
 
 function presenceOf(working: boolean, online: boolean | null | undefined): BotPresence | null {
   if (working) return 'working';
   if (online === null || online === undefined) return null;
   return online ? 'connected' : 'offline';
+}
+
+function moodOf(presence: BotPresence | null, waiting: boolean): MascotMood {
+  if (waiting) return 'needs';
+  if (presence === 'working') return 'working';
+  return presence === 'offline' ? 'asleep' : 'idle';
 }

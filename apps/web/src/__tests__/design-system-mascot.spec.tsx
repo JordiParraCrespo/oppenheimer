@@ -89,6 +89,10 @@ describe('Mascot', () => {
 });
 
 describe('BotAvatar', () => {
+  const row = (mood: 'idle' | 'working') => (
+    <BotAvatar option={{ initials: 'NB' }} size={20} face={{ color: 'lilac' }} mood={mood} />
+  );
+
   // Breaks when the API's list and the design system's drift apart: a bot
   // created as Curie would be drawn as somebody else.
   it.each(BOT_AVATAR_COLORS)('draws %s as the character the API calls it', (color) => {
@@ -108,23 +112,35 @@ describe('BotAvatar', () => {
     expect(document.querySelector('img')?.src).toContain('/curie/face.webp');
   });
 
-  // Breaks when every idle row loops: forty bots keep the computer busy for nothing.
-  it('rests between two turns in a row while idle, and keeps on while it works', () => {
+  // Breaks when every idle row loops, or all start as one: forty bots keep the
+  // computer busy for nothing.
+  it('takes its first turn in a row a moment after it loads, then rests between turns', () => {
     vi.useFakeTimers();
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
-    const row = (mood: 'idle' | 'working') => (
-      <BotAvatar option={{ initials: 'NB' }} size={20} face={{ color: 'lilac' }} mood={mood} />
-    );
-    const { rerender } = render(row('idle'));
-    expect(clipOf('idle-face').loop).toBe(false);
-    fireEvent.ended(clipOf('idle-face'));
-    vi.advanceTimersByTime(5_000);
-    expect(play).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(12_000);
+    const { unmount } = render(row('idle'));
+    expect(clipOf('idle-face').autoplay).toBe(false);
+    vi.advanceTimersByTime(6_000);
     expect(play).toHaveBeenCalledTimes(1);
 
-    rerender(row('working'));
+    fireEvent.playing(clipOf('idle-face'));
+    fireEvent.ended(clipOf('idle-face'));
+    vi.advanceTimersByTime(5_000);
+    expect(play).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(12_000);
+    expect(play).toHaveBeenCalledTimes(2);
+
+    fireEvent.ended(clipOf('idle-face'));
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // Breaks when a bot that stops working waits its turn, still at its laptop.
+  it('keeps moving in a row while it works, and idles at once when it is done', () => {
+    const { rerender } = render(row('working'));
     expect(clipOf('working-face').loop).toBe(true);
+    fireEvent.playing(clipOf('working-face'));
+    rerender(row('idle'));
+    expect(clipOf('idle-face').autoplay).toBe(true);
   });
 
   it('is a still face in a row for a reader who asked for less motion', () => {

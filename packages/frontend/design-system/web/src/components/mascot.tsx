@@ -19,18 +19,37 @@ function onReducedMotionChange(notify: () => void) {
   return () => query?.removeEventListener('change', notify);
 }
 
-/** The moods a small face acts out once and then rests from: a list of them, moving all at once, never does. */
+/** The moods a small face acts out once and then rests from, so a long list is never all in motion. */
 const RESTFUL: ReadonlySet<MascotMood> = new Set(['idle', 'asleep']);
 /** How long a face rests, in ms: a different time each, so a list's faces take turns. */
 const REST = { least: 6_000, most: 16_000 };
+/** The longest a face waits, in ms, before its first turn: a list that loads does not start as one. */
+const FIRST_WAIT = 6_000;
 
-/** Plays the clip again after a rest, unless its face has left the page by then. */
-function playAfterRest(clip: HTMLVideoElement) {
-  const rest = REST.least + Math.random() * (REST.most - REST.least);
-  globalThis.setTimeout(() => {
-    // A browser that refuses leaves the last frame, where the loop began.
-    if (clip.isConnected) clip.play().catch(() => undefined);
-  }, rest);
+/**
+ * The turns of a clip that rests between them. One that `waits` starts its first
+ * by itself, a moment after it is on the page; `rest` sets the next. A clip that
+ * leaves the page waits for nothing, and one the browser refused tries again.
+ */
+function useTurns(waits: boolean) {
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const playIn = React.useCallback((clip: HTMLVideoElement, wait: number) => {
+    const turn = () => clip.play().catch(() => (clip.isConnected ? playAfter(REST.most) : undefined));
+    const playAfter = (ms: number) => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(turn, ms);
+    };
+    playAfter(wait);
+  }, []);
+  const ref = React.useCallback(
+    (clip: HTMLVideoElement) => {
+      if (waits) playIn(clip, Math.random() * FIRST_WAIT);
+      return () => clearTimeout(timer.current);
+    },
+    [waits, playIn],
+  );
+  const rest = (clip: HTMLVideoElement) => playIn(clip, REST.least + Math.random() * (REST.most - REST.least));
+  return { ref, rest };
 }
 
 /** Without a way to ask (a server, an old browser) the character stands still. */
@@ -107,7 +126,6 @@ function Moving({
   const clips = slot === 'mascot' ? files.clips : files.faceClips;
   const picture = slot === 'mascot' ? files.still : files.face;
   const next = nextMood(clips, mood, playing, woken);
-  const rests = (layer: MascotMood) => slot === 'mascot-face' && RESTFUL.has(layer);
   const layers = still ? [] : [...new Set([playing, next])];
 
   return (
@@ -121,22 +139,17 @@ function Moving({
       <img src={picture} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
       {layers.map((layer) =>
         layer && clips[layer] ? (
-          <video
+          <Clip
             key={`${name}-${layer}`}
             src={clips[layer]}
-            autoPlay
-            muted
-            playsInline
-            loop={layer !== 'waking' && !rests(layer)}
+            plays={playsOf(slot, layer)}
+            first={playing === null}
             onPlaying={() => {
               if (layer !== next) return;
               setPlaying(layer);
               if (layer === 'asleep') setWoken(false);
             }}
-            onEnded={(event) => {
-              if (rests(layer)) playAfterRest(event.currentTarget);
-              else setWoken(true);
-            }}
+            onDone={() => setWoken(true)}
             onError={() => {
               if (layer !== next) return;
               // Waking that cannot play is skipped; any other mood shows the still.
@@ -148,6 +161,53 @@ function Moving({
         ) : null,
       )}
     </span>
+  );
+}
+
+type Plays = 'once' | 'looping' | 'in turns';
+
+function playsOf(slot: 'mascot' | 'mascot-face', mood: MascotMood): Plays {
+  if (mood === 'waking') return 'once';
+  return slot === 'mascot-face' && RESTFUL.has(mood) ? 'in turns' : 'looping';
+}
+
+function Clip({
+  src,
+  plays,
+  first,
+  onPlaying,
+  onDone,
+  onError,
+  className,
+}: {
+  src: string;
+  plays: Plays;
+  /** Nothing plays before it, so a clip in turns may wait for its own. */
+  first: boolean;
+  onPlaying: () => void;
+  /** A clip that plays once has played. */
+  onDone: () => void;
+  onError: () => void;
+  className: string;
+}) {
+  const waits = plays === 'in turns' && first;
+  const { ref, rest } = useTurns(waits);
+  return (
+    <video
+      ref={ref}
+      src={src}
+      autoPlay={!waits}
+      muted
+      playsInline
+      loop={plays === 'looping'}
+      onPlaying={onPlaying}
+      onEnded={(event) => {
+        if (plays === 'in turns') rest(event.currentTarget);
+        else onDone();
+      }}
+      onError={onError}
+      className={className}
+    />
   );
 }
 

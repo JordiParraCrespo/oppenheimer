@@ -37,7 +37,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useBotsStoppedShort: () => listed.stoppedShort,
   useBotWorking: () => false,
   useBotWaitingOnYou: () => false,
-  useHosts: () => ({ data: undefined }),
+  useHostPresence: () => ({ data: undefined }),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
