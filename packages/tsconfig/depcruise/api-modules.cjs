@@ -4,8 +4,7 @@
  * is a module like any other, so it has the whole shape, tables of its own, and a line in
  * `module-graph.json` for each module that it imports, the one around it among them.
  *
- * The import rules, the checks of the structure and of the graph and the practices all ask here, so
- * they cannot disagree.
+ * The import rules and every check that goes through the modules ask here, so they cannot disagree.
  */
 const { existsSync, readdirSync } = require('node:fs');
 const { join } = require('node:path');

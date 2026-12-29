@@ -1,6 +1,6 @@
 /**
- * What a module of the API is, asked by the import rules, the checks and the practices alike. A
- * wrong answer here breaks none of them: they go on, and see one module less.
+ * What a module of the API is, asked by the import rules and the checks alike. A wrong answer here
+ * breaks none of them: they go on, and see one module less.
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
