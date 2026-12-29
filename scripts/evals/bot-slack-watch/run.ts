@@ -26,6 +26,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { composeRunPrompt } from '../../../apps/api/src/automations/domain/runs/run-launch.policy';
 import { FindEveryBotRoutineQuery } from '../../../apps/api/src/automations/queries/find-every-bot-routine/find-every-bot-routine.query';
 import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
@@ -40,7 +42,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import { arg, type EvalTool, pool, type Turn, transport, writeReport } from '../bot-turn';
+import { actualTurn, type EvalTool, type Turn, transport, turnLine } from '../bot-turn';
 import { workspace } from '../bot-workspace';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -194,67 +196,54 @@ function scoreRun(turn: Turn, expect: RunExpect): { right: boolean; note: string
   return kept || notified ? { right: true, note: 'told' } : { right: false, note: 'said nothing' };
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_SLACK_WATCH_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const tools = toolsOf();
-  const system = composeBotSystemPrompt({
-    name: data.bot.name,
-    description: data.bot.description,
-    soul: '',
-    instructions: data.bot.instructions,
-    facts: [],
-    engineCapabilities: [],
-    tools: tools.map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      group: (tool.name === 'update_routine' ? 'automations' : 'self') as never,
-    })),
-  });
-  const context = composeTurnContext({
-    now: new Date('2026-11-29T09:30:00Z'),
-    timeZone: 'Europe/Madrid',
-    homeHost: null,
-    hosts: [],
-    lastContext: null,
-  });
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, async (item) => {
-    const message = item.kind === 'setup' ? item.message : runMessage(data, item.text);
-    const turn = await via.turn({
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_SLACK_WATCH_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const tools = toolsOf();
+const system = composeBotSystemPrompt({
+  name: data.bot.name,
+  description: data.bot.description,
+  soul: '',
+  instructions: data.bot.instructions,
+  facts: [],
+  engineCapabilities: [],
+  tools: tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    group: (tool.name === 'update_routine' ? 'automations' : 'self') as never,
+  })),
+});
+
+const context = composeTurnContext({
+  now: new Date('2026-11-29T09:30:00Z'),
+  timeZone: 'Europe/Madrid',
+  homeHost: null,
+  hosts: [],
+  lastContext: null,
+});
+
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: (item) =>
+    actualTurn(via, {
       system,
-      message: withTurnContext(context, message),
+      message: withTurnContext(
+        context,
+        item.kind === 'setup' ? item.message : runMessage(data, item.text),
+      ),
       tools,
       maxTurns: 6,
       maxTokens: 4096,
-    });
-    const score =
-      item.kind === 'setup' ? scoreSetup(turn, item.expect) : scoreRun(turn, item.expect);
-    return { id: item.id, ...score, calls: turn.calls, answer: turn.answer, stopped: turn.stopped };
-  });
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(26)} ${right}/${mine.length}`);
-    for (const run of mine) if (!run.right) console.log(`        ${run.note}`);
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+    }),
+  grade: (turn, item) => {
+    if (item.kind === 'setup') {
+      const { right, note } = scoreSetup(turn, item.expect);
+      return [check('sets up the watch as asked', right, note)];
+    }
+    const { right, note } = scoreRun(turn, item.expect);
+    return [check(`${item.expect} expected`, right, note)];
+  },
+  show: (turn) => turnLine(turn),
 });
