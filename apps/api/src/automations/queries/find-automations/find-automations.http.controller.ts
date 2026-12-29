@@ -9,10 +9,10 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { AutomationMapper } from '../../automation.mapper';
 import { ApiListFilterQueries } from '../../decorators/api-list-filter-queries.decorator';
 import type { AutomationPage } from '../../domain/automation-read.types';
 import { AutomationPageResponseDto } from '../../dtos/automation-page.response.dto';
+import { AutomationResponseMapper } from '../../dtos/automation-response.mapper';
 import { FindAutomationsQuery } from './find-automations.query';
 import { FindAutomationsRequest } from './find-automations.request.dto';
 
@@ -25,7 +25,7 @@ import { FindAutomationsRequest } from './find-automations.request.dto';
 export class FindAutomationsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: AutomationMapper,
+    private readonly mapper: AutomationResponseMapper,
   ) {}
 
   @Get()

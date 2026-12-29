@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
-import { CiFindingMapper } from '../ci-finding.mapper';
+import { CiFindingMapper } from '../database/ci-finding.mapper';
 import { CiFindingOrmEntity } from '../database/ci-finding.orm-entity';
 import { CiFindingRepository } from '../database/ci-finding.repository';
 import { CiFindingEntity, type CiFindingProps } from '../domain/ci-finding.entity';

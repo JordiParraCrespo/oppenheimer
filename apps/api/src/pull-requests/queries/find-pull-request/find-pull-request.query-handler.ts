@@ -3,10 +3,10 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
 import type { PullRequestReadPort } from '../../../github/application/pull-requests/pull-request-read.port';
 import { PULL_REQUEST_DIRECTORY, PULL_REQUEST_READS } from '../../../github/github.di-tokens';
-import { CiFindingMapper } from '../../ci-finding.mapper';
 import type { CiFindingRepositoryPort } from '../../database/ci-finding.repository.port';
+import { CiFindingResponseMapper } from '../../dtos/ci-finding-response.mapper';
 import type { PullRequestDetailResponseDto } from '../../dtos/pull-request.response.dto';
-import { PullRequestMapper } from '../../pull-request.mapper';
+import { PullRequestResponseMapper } from '../../dtos/pull-request-response.mapper';
 import { CI_FINDING_REPOSITORY } from '../../pull-requests.di-tokens';
 import { FindPullRequestQuery } from './find-pull-request.query';
 
@@ -23,9 +23,9 @@ export class FindPullRequestQueryHandler
     private readonly reads: PullRequestReadPort,
     @Inject(PULL_REQUEST_DIRECTORY)
     private readonly directory: PullRequestDirectoryPort,
-    private readonly mapper: PullRequestMapper,
+    private readonly mapper: PullRequestResponseMapper,
     @Inject(CI_FINDING_REPOSITORY) private readonly findings: CiFindingRepositoryPort,
-    private readonly findingMapper: CiFindingMapper,
+    private readonly findingMapper: CiFindingResponseMapper,
   ) {}
 
   async execute({ scope, address }: FindPullRequestQuery): Promise<PullRequestDetailResponseDto> {

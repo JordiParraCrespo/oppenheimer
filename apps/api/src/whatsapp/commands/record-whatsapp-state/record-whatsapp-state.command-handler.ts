@@ -2,8 +2,8 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
+import { deviceReportOf } from '../../domain/whatsapp-device-report.factory';
 import { WHATSAPP_ACCOUNT_REPOSITORY, WHATSAPP_DEVICE } from '../../whatsapp.di-tokens';
-import { WhatsappAccountMapper } from '../../whatsapp-account.mapper';
 import { RecordWhatsappStateCommand } from './record-whatsapp-state.command';
 
 /** What a host may hold a device in: the control plane unlinks one it no longer knows. */
@@ -26,7 +26,6 @@ export class RecordWhatsappStateCommandHandler
     private readonly accounts: WhatsappAccountRepositoryPort,
     @Inject(WHATSAPP_DEVICE)
     private readonly device: WhatsappDevicePort,
-    private readonly mapper: WhatsappAccountMapper,
   ) {}
 
   async execute({ hostId, report }: RecordWhatsappStateCommand): Promise<void> {
@@ -42,7 +41,7 @@ export class RecordWhatsappStateCommandHandler
       return;
     }
     const account = found.unwrap();
-    account.report(this.mapper.toReport(report));
+    account.report(deviceReportOf(report));
     await this.accounts.save(account);
   }
 }

@@ -7,7 +7,6 @@ import {
 } from '../../__tests__/whatsapp-ports.spec-support';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../../domain/whatsapp-account.entity';
-import { WhatsappMessageMapper } from '../../whatsapp-message.mapper';
 import type { WhatsappSendOutcome } from '../whatsapp-device.port';
 import { WhatsappReplyResolver } from '../whatsapp-reply.resolver';
 
@@ -84,7 +83,7 @@ describe('what a WhatsApp reply logs', () => {
       { kind: 'failed', code: 'WHATSAPP_003', detail: 'not-authorized for 34600111222' },
     ]);
     const store = messages();
-    const replies = new WhatsappReplyResolver(host, store, new WhatsappMessageMapper());
+    const replies = new WhatsappReplyResolver(host, store);
 
     await expect(replies.send(linked, TARGET, TWO_PARTS, 'bot-1')).resolves.toBe(0);
 
@@ -109,7 +108,7 @@ describe('what a WhatsApp reply logs', () => {
     const linked = account();
     const host = device([SENT('wa-1'), { kind: 'timed_out' }]);
     const store = messages();
-    const replies = new WhatsappReplyResolver(host, store, new WhatsappMessageMapper());
+    const replies = new WhatsappReplyResolver(host, store);
 
     await expect(replies.send(linked, TARGET, TWO_PARTS, null)).resolves.toBe(1);
 
@@ -125,7 +124,7 @@ describe('what a WhatsApp reply logs', () => {
     const linked = account();
     const host = device([{ kind: 'failed', code: 'WHATSAPP_004', detail: 'over budget' }]);
     const store = messages();
-    const replies = new WhatsappReplyResolver(host, store, new WhatsappMessageMapper());
+    const replies = new WhatsappReplyResolver(host, store);
 
     await expect(replies.sendVoice(linked, TARGET, 'Done.', VOICE, 'bot-1')).resolves.toBe(0);
 
@@ -146,11 +145,7 @@ describe('what a WhatsApp reply logs', () => {
   it('warns once for a voice note whose answer timed out, and still counts it as gone', async () => {
     const logs = spyOnLogs();
     const linked = account();
-    const replies = new WhatsappReplyResolver(
-      device([{ kind: 'timed_out' }]),
-      messages(),
-      new WhatsappMessageMapper(),
-    );
+    const replies = new WhatsappReplyResolver(device([{ kind: 'timed_out' }]), messages());
 
     await expect(replies.sendVoice(linked, TARGET, 'Done.', VOICE, 'bot-1')).resolves.toBe(1);
 
@@ -170,7 +165,7 @@ describe('what a WhatsApp reply logs', () => {
     const linked = account();
     const host = device([SENT('wa-1'), SENT('wa-2'), SENT('wa-3')]);
     const store = messages();
-    const replies = new WhatsappReplyResolver(host, store, new WhatsappMessageMapper());
+    const replies = new WhatsappReplyResolver(host, store);
 
     await expect(replies.send(linked, TARGET, TWO_PARTS, 'bot-1')).resolves.toBe(2);
     await expect(replies.sendVoice(linked, TARGET, 'Done.', VOICE, 'bot-1')).resolves.toBe(1);

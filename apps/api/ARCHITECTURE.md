@@ -349,7 +349,7 @@ DTO, and what builds an answer sees no ORM entity; `.dependency-cruiser.cjs` hol
 both. `projects/` is the example. A module named in `ROOT_MAPPERS`
 (`scripts/check-api-structure.mjs`) still has one mapper for both, at its root. Field-by-field translation between representations lives
 here, not in handlers — including turning a vendor's answer into our own shape,
-as `OrganizationMapper` does with Better Auth's. A mapper may add methods
+as `OrganizationAuthMapper` does with Better Auth's. A mapper may add methods
 beyond the interface's for these cross-boundary shapes.
 
 A mapper does not build what the domain decides. The entries a create request
@@ -366,12 +366,12 @@ the log through `SessionCheckoutRepository`, `SessionCloudRunRepository`,
 `SessionTurnRepository` and `WorkSessionEventRepository`. Those are plain
 classes the adapter constructs, not providers: nothing else may write a
 member table, and every write runs on the transaction the adapter opened.
-Each member's shapes are its own mapper, at the module root until they move to
-`database/` and `dtos/`
+Each member's rows are its own mapper's in `database/`
 (`session-checkout.mapper.ts`, `session-cloud-run.mapper.ts`,
 `session-turn.mapper.ts`, `work-session-event.mapper.ts`), static and
 framework-free; `WorkSessionMapper` keeps the root row and assembles the
-aggregate from the members' mappers.
+aggregate from the members' mappers. `WorkSessionResponseMapper` in `dtos/`
+builds the answer from the members' response mappers the same way.
 
 ## Request flow
 

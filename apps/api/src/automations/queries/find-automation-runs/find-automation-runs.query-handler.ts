@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AutomationRunMapper } from '../../automation-run.mapper';
+import { runFiltersOf } from '../../application/run-filters.factory';
 import { AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import type { RunPage } from '../../domain/automation-read.types';
@@ -17,14 +17,13 @@ export class FindAutomationRunsQueryHandler
   constructor(
     @Inject(AUTOMATION_RUN_REPOSITORY)
     private readonly runs: AutomationRunRepositoryPort,
-    private readonly mapper: AutomationRunMapper,
   ) {}
 
   execute(query: FindAutomationRunsQuery): Promise<RunPage> {
     const { filters } = query;
     return this.runs.page(
       query.scope,
-      this.mapper.toRunFilters(filters, new Date()),
+      runFiltersOf(filters, new Date()),
       filters.page,
       filters.limit,
     );

@@ -1,9 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { TelegramMessageRepositoryPort } from '../database/telegram-message.repository.port';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
+import { sentDraftOf } from '../domain/telegram-message-draft.factory';
 import { splitTelegramText } from '../domain/telegram-text.policy';
 import { TELEGRAM_DEVICE, TELEGRAM_MESSAGE_REPOSITORY } from '../telegram.di-tokens';
-import { TelegramMessageMapper } from '../telegram-message.mapper';
 import { telegramReplyNotSentLog } from './telegram-delivery-log.factory';
 import type { TelegramDevicePort } from './telegram-device.port';
 
@@ -32,7 +32,6 @@ export class TelegramReplyResolver {
     private readonly device: TelegramDevicePort,
     @Inject(TELEGRAM_MESSAGE_REPOSITORY)
     private readonly messages: TelegramMessageRepositoryPort,
-    private readonly mapper: TelegramMessageMapper,
   ) {}
 
   async send(
@@ -50,7 +49,7 @@ export class TelegramReplyResolver {
         return sentParts;
       }
       await this.messages.recordBotSend(
-        this.mapper.fromBotSend({
+        sentDraftOf({
           account,
           chat: { chatId: target.chatId, chatKind: 'direct', chatName: target.chatName },
           text: part,

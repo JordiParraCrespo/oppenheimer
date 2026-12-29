@@ -12,7 +12,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
 import { GmailConnectionResponseDto } from '../../dtos/gmail-connection.response.dto';
-import { GmailConnectionMapper } from '../../gmail-connection.mapper';
+import { GmailConnectionResponseMapper } from '../../dtos/gmail-connection-response.mapper';
 import { FindGmailConnectionQuery } from '../../queries/find-gmail-connection/find-gmail-connection.query';
 import { ConnectGmailCommand } from './connect-gmail.command';
 import { ConnectGmailRequest } from './connect-gmail.request.dto';
@@ -27,7 +27,7 @@ export class ConnectGmailHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: GmailConnectionMapper,
+    private readonly mapper: GmailConnectionResponseMapper,
   ) {}
 
   @Post('gmail/connection')
@@ -64,6 +64,6 @@ export class ConnectGmailHttpController {
     const connection = await this.queryBus.execute<FindGmailConnectionQuery, GmailConnectionEntity>(
       new FindGmailConnectionQuery({ scope, id }),
     );
-    return this.mapper.toResponse(connection);
+    return this.mapper.toResponse(connection, new Date());
   }
 }

@@ -19,9 +19,9 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { WhatsappChatRouteRow } from '../../domain/whatsapp-chat-route.policy';
+import { WhatsappChatGrantResponseMapper } from '../../dtos/whatsapp-chat-grant-response.mapper';
 import { WhatsappChatRouteResponseDto } from '../../dtos/whatsapp-chat-route.response.dto';
 import { ReadWhatsappChatRoutesQuery } from '../../queries/read-whatsapp-chat-routes/read-whatsapp-chat-routes.query';
-import { WhatsappChatGrantMapper } from '../../whatsapp-chat-grant.mapper';
 import { RouteWhatsappChatsCommand } from './route-whatsapp-chats.command';
 import { RouteWhatsappChatsRequest } from './route-whatsapp-chats.request.dto';
 
@@ -35,7 +35,7 @@ export class RouteWhatsappChatsHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: WhatsappChatGrantMapper,
+    private readonly mapper: WhatsappChatGrantResponseMapper,
   ) {}
 
   @Post('accounts/:id/routes')

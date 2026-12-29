@@ -4,8 +4,8 @@ import type { SessionMuteRepositoryPort } from '../database/session-mute.reposit
 import type { SessionListPage } from '../database/work-session.repository.port';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import type { SessionPageMetaDto, SessionResponseDto } from '../dtos/session.response.dto';
+import { WorkSessionResponseMapper } from '../dtos/work-session-response.mapper';
 import { SESSION_MUTE_REPOSITORY, SESSION_UNATTENDED_AFTER_MINUTES } from '../sessions.di-tokens';
-import { WorkSessionMapper } from '../work-session.mapper';
 
 /**
  * Builds sessions' responses for the person reading them: with the
@@ -15,7 +15,7 @@ import { WorkSessionMapper } from '../work-session.mapper';
 @Injectable()
 export class SessionResponseFactory {
   constructor(
-    private readonly mapper: WorkSessionMapper,
+    private readonly mapper: WorkSessionResponseMapper,
     @Inject(SESSION_UNATTENDED_AFTER_MINUTES)
     private readonly unattendedAfterMinutes: number,
     @Inject(SESSION_MUTE_REPOSITORY)
@@ -51,6 +51,7 @@ export class SessionResponseFactory {
   ): SessionResponseDto {
     return this.mapper.toResponse(session, {
       ...options,
+      now: options.now ?? new Date(),
       unattendedAfterMinutes: this.unattendedAfterMinutes,
       muted: muted.has(session.id),
     });

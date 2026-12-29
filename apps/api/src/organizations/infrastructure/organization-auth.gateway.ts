@@ -13,7 +13,7 @@ import type {
   MemberResponseDto,
   OrganizationResponseDto,
 } from '../dtos/organization.response.dto';
-import { OrganizationMapper } from '../organization.mapper';
+import { OrganizationAuthMapper } from './organization-auth.mapper';
 import type { NewOrganization, OrganizationAuthPort } from './organization-auth.port';
 import { invokeOrganizationApi } from './organization-error.util';
 
@@ -37,7 +37,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toOrganization(result);
+    return OrganizationAuthMapper.toOrganization(result);
   }
 
   async update(
@@ -51,7 +51,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toOrganization(result);
+    return OrganizationAuthMapper.toOrganization(result);
   }
 
   async delete(
@@ -64,7 +64,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toOrganization(result);
+    return OrganizationAuthMapper.toOrganization(result);
   }
 
   async setActive(
@@ -77,14 +77,14 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return result ? OrganizationMapper.toOrganization(result) : null;
+    return result ? OrganizationAuthMapper.toOrganization(result) : null;
   }
 
   async list(headers: IncomingHttpHeaders): Promise<OrganizationResponseDto[]> {
     const result = await invokeOrganizationApi(() =>
       auth.api.listOrganizations({ headers: betterAuthHeaders(headers) }),
     );
-    return OrganizationMapper.toOrganizations(result);
+    return OrganizationAuthMapper.toOrganizations(result);
   }
 
   async getFull(
@@ -97,7 +97,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return result ? OrganizationMapper.toFullOrganization(result) : null;
+    return result ? OrganizationAuthMapper.toFullOrganization(result) : null;
   }
 
   /**
@@ -138,7 +138,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toMember(result);
+    return OrganizationAuthMapper.toMember(result);
   }
 
   async removeMember(
@@ -152,7 +152,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toMember(unwrap(result, 'member'));
+    return OrganizationAuthMapper.toMember(unwrap(result, 'member'));
   }
 
   async updateMemberRole(
@@ -167,7 +167,7 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toMember(result);
+    return OrganizationAuthMapper.toMember(result);
   }
 
   async leave(headers: IncomingHttpHeaders, organizationId: string): Promise<MemberResponseDto> {
@@ -177,6 +177,6 @@ export class OrganizationAuthGateway implements OrganizationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toMember(result);
+    return OrganizationAuthMapper.toMember(result);
   }
 }

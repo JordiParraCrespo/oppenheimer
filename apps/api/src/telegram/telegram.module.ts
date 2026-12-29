@@ -21,11 +21,14 @@ import { ReplyOnTelegramCommandHandler } from './commands/reply-on-telegram/repl
 import { SendTelegramMessageCommandHandler } from './commands/send-telegram-message/send-telegram-message.command-handler';
 import { UpdateTelegramAccountCommandHandler } from './commands/update-telegram-account/update-telegram-account.command-handler';
 import { UpdateTelegramAccountHttpController } from './commands/update-telegram-account/update-telegram-account.http.controller';
+import { TelegramAccountMapper } from './database/telegram-account.mapper';
 import { TelegramAccountOrmEntity } from './database/telegram-account.orm-entity';
 import { TelegramAccountRepository } from './database/telegram-account.repository';
+import { TelegramMessageMapper } from './database/telegram-message.mapper';
 import { TelegramMessageOrmEntity } from './database/telegram-message.orm-entity';
 import { TelegramMessageRepository } from './database/telegram-message.repository';
 import { TelegramSendClaimOrmEntity } from './database/telegram-send-claim.orm-entity';
+import { TelegramAccountResponseMapper } from './dtos/telegram-account-response.mapper';
 import { RelayTelegramDeviceAdapter } from './infrastructure/relay-telegram-device.adapter';
 import { FindTelegramAccountsHttpController } from './queries/find-telegram-accounts/find-telegram-accounts.http.controller';
 import { FindTelegramAccountsQueryHandler } from './queries/find-telegram-accounts/find-telegram-accounts.query-handler';
@@ -38,8 +41,6 @@ import {
   TELEGRAM_MESSAGE_REPOSITORY,
 } from './telegram.di-tokens';
 import { TelegramResource } from './telegram.resource';
-import { TelegramAccountMapper } from './telegram-account.mapper';
-import { TelegramMessageMapper } from './telegram-message.mapper';
 
 const httpControllers = [
   FindTelegramAccountsHttpController,
@@ -102,6 +103,7 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     TelegramAccountMapper,
+    TelegramAccountResponseMapper,
     TelegramMessageMapper,
     TelegramChatResolver,
     TelegramHostAccountResolver,

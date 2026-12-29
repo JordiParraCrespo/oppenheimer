@@ -9,10 +9,10 @@ import type {
   StoredHostInventory,
   TimelineCursor,
 } from '../domain/inventory/host-metadata.types';
-import { HostMetadataMapper } from '../host-metadata.mapper';
 import { HOST_ONLINE_WINDOW_SECONDS } from './host.repository.port';
 import type { HostEventOrmEntity } from './host-event.orm-entity';
 import type { HostInventoryOrmEntity } from './host-inventory.orm-entity';
+import { HostMetadataMapper } from './host-metadata.mapper';
 import type {
   HostMetadata,
   HostMetadataRepositoryPort,

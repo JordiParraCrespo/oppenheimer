@@ -22,7 +22,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { BrowserCloudReply } from '../../database/session-cloud-chat.repository.port';
 import { ClaimedCloudRepliesResponseDto } from '../../dtos/session-cloud-chat.response.dto';
-import { SessionCloudChatMapper } from '../../session-cloud-chat.mapper';
+import { SessionCloudChatResponseMapper } from '../../dtos/session-cloud-chat-response.mapper';
 import { ClaimCloudRepliesCommand } from './claim-cloud-replies.command';
 import { ClaimCloudRepliesRequest } from './claim-cloud-replies.request.dto';
 
@@ -60,6 +60,6 @@ export class ClaimCloudRepliesHttpController {
     const replies = await this.commandBus.execute<ClaimCloudRepliesCommand, BrowserCloudReply[]>(
       new ClaimCloudRepliesCommand({ scope, userId, waitSeconds: body.wait }),
     );
-    return SessionCloudChatMapper.toClaimed(replies);
+    return SessionCloudChatResponseMapper.toClaimed(replies);
   }
 }
