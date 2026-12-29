@@ -25,7 +25,8 @@ import {
   invokeAdminApi,
 } from './admin-error.util';
 
-type SessionAction = 'list' | 'revoke';
+/** What the admin plugin is asked about, in its own resource and action names. */
+type AdminPermission = { session: ['list' | 'revoke'] } | { user: ['delete'] };
 
 /**
  * The admin port, over the Better Auth **admin** plugin (`auth.api.*`). Every
@@ -130,11 +131,13 @@ export class AdminAuthGateway implements AdminAuthPort {
     await this.delegatedSessions.invalidateForUser(userId);
   }
 
-  async remove(headers: IncomingHttpHeaders, userId: string): Promise<AdminSuccessResponseDto> {
-    const result = await invokeAdminApi(() =>
-      auth.api.removeUser({ body: { userId }, headers: betterAuthHeaders(headers) }),
-    );
-    return AdminUserMapper.toSuccess(result);
+  /**
+   * The question alone, never the plugin's `removeUser`: that one deletes the
+   * sign-ins and then the row in separate writes, so a row another table still
+   * holds is left with nobody able to sign in to it.
+   */
+  assertMayDeleteUsers(headers: IncomingHttpHeaders): Promise<void> {
+    return this.assertMay(headers, { user: ['delete'] });
   }
 
   async setPassword(
@@ -162,7 +165,7 @@ export class AdminAuthGateway implements AdminAuthPort {
     headers: IncomingHttpHeaders,
     userId: string,
   ): Promise<AdminSessionResponseDto[]> {
-    await this.assertMay(headers, 'list');
+    await this.assertMay(headers, { session: ['list'] });
     const context = await auth.$context;
     const rows: Record<string, unknown>[] = [];
     const pageSize = this.sessionPageSize;
@@ -185,7 +188,7 @@ export class AdminAuthGateway implements AdminAuthPort {
   }
 
   assertMayListSessions(headers: IncomingHttpHeaders): Promise<void> {
-    return this.assertMay(headers, 'list');
+    return this.assertMay(headers, { session: ['list'] });
   }
 
   /**
@@ -199,7 +202,7 @@ export class AdminAuthGateway implements AdminAuthPort {
     userId: string,
     sessionId: string,
   ): Promise<AdminSuccessResponseDto> {
-    await this.assertMay(headers, 'revoke');
+    await this.assertMay(headers, { session: ['revoke'] });
     const context = await auth.$context;
     const row = await context.adapter.findOne<Record<string, unknown>>({
       model: 'session',
@@ -265,14 +268,16 @@ export class AdminAuthGateway implements AdminAuthPort {
   }
 
   /**
-   * The admin plugin's own answer to whether the caller may do this to
-   * sessions, asked as a question rather than inferred from a list call whose
-   * rows would be thrown away.
+   * The admin plugin's own answer to whether the caller may do this, asked as a
+   * question rather than inferred from a call made for its refusal.
    */
-  private async assertMay(headers: IncomingHttpHeaders, action: SessionAction): Promise<void> {
+  private async assertMay(
+    headers: IncomingHttpHeaders,
+    permissions: AdminPermission,
+  ): Promise<void> {
     const result = await invokeAdminApi(() =>
       auth.api.userHasPermission({
-        body: { permissions: { session: [action] } },
+        body: { permissions },
         headers: betterAuthHeaders(headers),
       }),
     );

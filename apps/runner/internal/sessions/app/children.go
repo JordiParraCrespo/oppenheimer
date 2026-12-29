@@ -11,6 +11,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // Children is how agents run agents:
@@ -585,10 +586,10 @@ func (c *Children) noteParent(child domain.Session) {
 		text = child.Program.Says()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), readyWithin+startedWithin)
-	go func() {
+	crash.Go("telling a session of its child", func() {
 		defer cancel()
 		_, _ = c.Tell(ctx, child.Parent, note(child.ID, said, text))
-	}()
+	})
 }
 
 // endChildren stops a session's children that were not asked to outlive it,
@@ -603,7 +604,7 @@ func (c *Children) endChildren(parent string) {
 		if child.OutliveParent || !child.State.Live() {
 			continue
 		}
-		c.ended.Go(func() {
+		crash.GoIn(&c.ended, "ending a child session", func() {
 			c.ending <- struct{}{}
 			defer func() { <-c.ending }()
 			ctx, cancel := context.WithTimeout(context.Background(), endWithin)
