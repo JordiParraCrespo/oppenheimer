@@ -25,6 +25,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
 import {
   describeSkillUse,
   skillBlock,
@@ -39,15 +41,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import {
-  arg,
-  type EvalTool,
-  fromApi,
-  pool,
-  type Transport,
-  transport,
-  writeReport,
-} from '../bot-turn';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport, turnLine } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const shared = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -246,7 +240,11 @@ const REACHES_OUT = new RegExp(
   'i',
 );
 
-async function runOnce(via: Transport, data: Cases, item: Case, without: boolean) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const without = flag('without');
+const via = transport(process.env.BOT_ARTIFACTS_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const tools = without
     ? [useSkill(), ...STUBS]
     : [publishArtifact(), ...sharingTools(), useSkill(), ...STUBS];
@@ -271,7 +269,7 @@ async function runOnce(via: Transport, data: Cases, item: Case, without: boolean
   const history = item.earlier.length
     ? `The conversation so far:\n\n${historyText(item.earlier)}\n\nThe person's new message:\n`
     : '';
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(context, `${history}${item.message}`),
     tools,
@@ -279,6 +277,9 @@ async function runOnce(via: Transport, data: Cases, item: Case, without: boolean
     // A page is written in one call.
     maxTokens: 8192,
   });
+}
+
+function grade(turn: Turn, item: Case): Check[] {
   const publishes = turn.calls
     .filter((call) => call.tool === 'publish_artifact')
     .map((call) => (call.input ?? {}) as Published);
@@ -307,69 +308,31 @@ async function runOnce(via: Transport, data: Cases, item: Case, without: boolean
   const faults = item.mustDesign
     ? [...(readDesign ? [] : ['design skill not read first']), ...publishes.flatMap(designFaults)]
     : [];
-  const right = published && sharedRight && faults.length === 0;
-  return {
-    right,
-    publishes: publishes.map(({ title, format, artifact_id, content }) => ({
-      title,
-      format,
-      artifact_id,
-      length: content?.length ?? 0,
-    })),
-    reachesOut,
-    faults,
-    shares: shares.length,
-    answer: turn.answer,
-    stopped: turn.stopped,
-  };
+  const made = publishes.map(
+    ({ format, artifact_id, content }) =>
+      `${format}${artifact_id ? ` revising ${artifact_id}` : ''}, ${content?.length ?? 0} characters`,
+  );
+  return [
+    check(
+      item.mustPublish ? 'publishes what was asked' : 'publishes nothing',
+      published,
+      `published ${made.join('; ') || 'nothing'}${reachesOut ? ', reaching the network' : ''}`,
+    ),
+    check('shares what was asked', sharedRight, `${shares.length} shared`),
+    check('follows the design skill', faults.length === 0, faults.join('; ')),
+  ];
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const without = process.argv.includes('--without');
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_ARTIFACTS_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item, without).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(20)} ${right}/${mine.length} right`);
-    for (const run of mine) {
-      const marks = [
-        ...run.publishes.map(
-          (call) =>
-            `[${call.format}${call.artifact_id ? ` revise ${call.artifact_id.slice(0, 8)}` : ''} ${call.length} chars]`,
-        ),
-        run.reachesOut ? '[reaches the network]' : '',
-        ...run.faults.map((fault) => `[${fault}]`),
-        run.shares ? `[share_artifact x${run.shares}]` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      console.log(`      ${marks} ${JSON.stringify(run.answer.slice(0, 200))}`);
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine})${without ? ', without the tool' : ''}: ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, without, results })}`,
-  );
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: {
+    model: via.model,
+    engine: via.engine,
+    ...(without ? { tools: 'without the tool' } : {}),
+  },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade,
+  show: (turn) => turnLine(turn),
 });

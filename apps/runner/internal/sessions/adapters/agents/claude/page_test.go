@@ -27,11 +27,11 @@ type pagePiece struct {
 	} `json:"message"`
 }
 
-// joinPieces is the text of a's long reply put back together from its pieces,
-// failing on a gap or an overlap between two of them.
 // entryMax is the entry bound pageOf reads with.
 const entryMax = 64 << 10
 
+// joinPieces is the text of a's long reply put back together from its pieces,
+// failing on a gap or an overlap between two of them.
 func joinPieces(t *testing.T, entries []string) (string, []pagePiece) {
 	t.Helper()
 	var text strings.Builder

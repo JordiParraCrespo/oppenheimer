@@ -17,7 +17,7 @@
 //   and the other features that ask a model (session titles and the voice
 //   polish). Everywhere, answered by `.evals/passed.json`:
 //   an eval (`pnpm eval:*`, `scripts/evals/`) that exits green records itself
-//   there (`startEvalRecording`), or `node scripts/evals/record.mjs --skip "<why>"`.
+//   there, or `node scripts/evals/record.mjs --skip "<why>"`.
 // - `practices`: the rules that take judgment. Each is a question in
 //   `scripts/practices/questions/`, whose `paths` count here, tests and
 //   documents included, and so does every other file that has to be read

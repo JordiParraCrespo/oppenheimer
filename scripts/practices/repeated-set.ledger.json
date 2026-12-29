@@ -107,10 +107,7 @@
   "apps/api/src/sessions/database/session-terminal-watch.repository.ts": 1,
   "apps/api/src/sessions/database/work-session.orm-entity.ts": 2,
   "apps/api/src/sessions/domain/session-state.policy.ts": 1,
-  "apps/api/src/sessions/dtos/session-changes.response.dto.ts": 2,
-  "apps/api/src/sessions/dtos/session.response.dto.ts": 4,
   "apps/api/src/sessions/queries/find-session-changes/find-session-changes.http.controller.ts": 1,
-  "apps/api/src/sessions/queries/find-session-ports/find-session-ports.query-handler.ts": 1,
   "apps/api/src/slack/database/slack-account.orm-entity.ts": 1,
   "apps/api/src/tasks/database/task.orm-entity.ts": 3,
   "apps/api/src/tasks/domain/work-analytics.policy.ts": 1,
@@ -165,7 +162,7 @@
   "packages/frontend/consumer/src/modules/sessions/chat/session-chat-types.ts": 1,
   "packages/frontend/consumer/src/modules/sessions/chat/subagent-calls.ts": 1,
   "packages/frontend/consumer/src/modules/sessions/session-steps.ts": 1,
-  "packages/frontend/consumer/src/modules/sessions/session.entity.ts": 6,
+  "packages/frontend/consumer/src/modules/sessions/session.entity.ts": 5,
   "packages/frontend/consumer/src/modules/slack/slack-account.entity.ts": 1,
   "packages/frontend/consumer/src/modules/telegram/telegram-account.entity.ts": 1,
   "packages/frontend/consumer/src/modules/whatsapp/whatsapp-account.entity.ts": 1,
@@ -190,7 +187,5 @@
   "packages/shared/src/protocol/whatsapp.ts": 2,
   "packages/shared/src/schemas/bot-analytics.schema.ts": 1,
   "packages/shared/src/schemas/calendar.schema.ts": 1,
-  "packages/shared/src/schemas/session-changes.schema.ts": 1,
-  "packages/shared/src/schemas/session-window.schema.ts": 1,
   "packages/shared/src/sessions/session-launch.ts": 1
 }

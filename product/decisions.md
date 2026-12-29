@@ -8,7 +8,8 @@ branch whose roadmap or archive moved without both. An edit that changes no deci
 line of its own.
 
 Lines cite the design notes as `design/…`. Those notes were removed on
-2026-12-28; read them in git history at `5c71d9427`, under `product/design/`.
+2026-12-28; read them in git history at `5c71d9427`, under `product/design/`, or at `da41f1854`
+for a section written on their last day.
 
 There are three logs, kept as they were written. A new line goes in the
 one its decision belongs to:

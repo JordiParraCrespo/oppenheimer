@@ -775,7 +775,7 @@ export const BOT_TURN_FAILURE_RETRIES: Readonly<Record<BotTurnFailure, boolean>>
 };
 
 /**
- * Which of a bot's waiting turns runs first (`BotQueueLanes`): yours, then what
+ * Which of a bot's waiting turns runs first: yours, then what
  * other bots sent it, then work nobody waits on. Within a lane, the oldest
  * first.
  */

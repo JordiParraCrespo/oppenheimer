@@ -7,8 +7,8 @@
 // the Claude bot engine serves them
 // (`packages/backend/agents/src/claude/claude-tool-server.ts`).
 //
-// The evals not on `evalCommand` yet take their flags, pool and report from
-// here too: the SDK's, passed on.
+// `agentic-ui`, which is not on `evalCommand`, takes its flags, pool and report
+// from here too: the SDK's, passed on.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -124,6 +124,13 @@ export async function judgeSays(
   });
   if (turn.stopped && !AT_CAP.test(turn.stopped)) throw new Error(`no verdict: ${turn.stopped}`);
   return turn.answer;
+}
+
+/** What a run's line shows of its turn: the tools called, in order, and how the answer begins. */
+export function turnLine(turn: Turn): string {
+  const tools = turn.calls.map((call) => `${call.tool}${call.isError ? '!' : ''}`).join(', ');
+  const stopped = turn.stopped ? ` stopped: ${turn.stopped};` : '';
+  return `[${tools}]${stopped} ${JSON.stringify(turn.answer.replace(/\s+/g, ' ').slice(0, 240))}`;
 }
 
 /**

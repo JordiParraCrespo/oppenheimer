@@ -6,6 +6,13 @@ import { cn } from '../../lib/utils';
 import { Icon } from './icon';
 import { Text, TextClassContext } from './text';
 
+type ToolCallStatus = 'running' | 'complete' | 'error';
+
+const ToolCallContext = React.createContext<{ status: ToolCallStatus; open: boolean }>({
+  status: 'complete',
+  open: false,
+});
+
 /**
  * ToolCall — one step an assistant took, folded away by default.
  *
@@ -32,13 +39,6 @@ import { Text, TextClassContext } from './text';
  * because the trigger's chevron needs to know which way to point and the
  * primitive exposes no `data-panel-open` for a class to key off.
  */
-type ToolCallStatus = 'running' | 'complete' | 'error';
-
-const ToolCallContext = React.createContext<{ status: ToolCallStatus; open: boolean }>({
-  status: 'complete',
-  open: false,
-});
-
 function ToolCall({
   status = 'complete',
   open: openProp,

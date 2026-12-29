@@ -113,10 +113,11 @@ export function SessionChatSend({
   const [early, setEarly] = useState(false);
   const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
   const last = state.turns.at(-1);
-  const question = pendingQuestion(last);
-  const live = question || !agent ? null : pendingPermission(last, state.permission);
+  const live = agent ? pendingPermission(last, state.permission) : null;
   const answer = usePermissionAnswer(last, live);
-  const permission = question || !agent ? null : answer.permission;
+  const permission = agent ? answer.permission : null;
+  // The dialog on screen first: it would take the keys that answer the question.
+  const question = permission ? null : pendingQuestion(last);
   const carded = question !== null || permission !== null;
   const wait = useTerminalWait(state.loading ? null : waitingSince, carded);
   const elsewhere =

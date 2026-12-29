@@ -37,7 +37,7 @@ export interface SentBotMessage {
  * A message to a bot: a queued turn on the bot's provider,
  * model and effort as they are now, with your message (its words, its images
  * or both) as its first. It runs when the bot's turn before it ends, unless
- * it is a steer the running turn takes first (`BotSteerPolicy`): words alone
+ * it is a steer the running turn takes first (`takesSteer`): words alone
  * steer (`maySteer`), since the running turn would not read images and a
  * `/<name>` runs its skill as a turn of its own. A provider with no key is
  * refused here, where the person can fix it. A card the bot is waiting on
