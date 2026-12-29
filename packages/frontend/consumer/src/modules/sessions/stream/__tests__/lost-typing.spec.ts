@@ -216,7 +216,7 @@ describe('typing over a lost connection', () => {
     expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('');
   });
 
-  it('types all of what it began to type again, however old it gets meanwhile', async () => {
+  it('types all of what it began to type again, however old or long it gets meanwhile', async () => {
     const stream = terminal();
     (await attach({ bytes: 0 })).drop(1006);
     stream.send('rm -rf ./build');
@@ -229,9 +229,10 @@ describe('typing over a lost connection', () => {
     socket.text({ type: 'attached', window: 0, input: true });
     socket.text({ type: 'input.received', bytes: 0, resumed: true });
     now += 2;
-    stream.send('ls');
+    const paste = 'a'.repeat(heldTypingBytes + 1);
+    stream.send(paste);
     while (timers.length > 0) elapse();
-    expect(socket.typed()).toBe('rm -rf ./build\rls');
+    expect(socket.typed()).toBe(`rm -rf ./build\r${paste}`);
   });
 
   // `rm -rf .`, a paste too long to type, Enter: the paste alone was left out.

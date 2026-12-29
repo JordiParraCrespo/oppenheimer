@@ -53,7 +53,7 @@ export class TypedKeys {
   private waitingBytes = 0;
   /** Some of the typing was let go, and the rest goes with it. */
   private broken = false;
-  /** `resume` found all of it good to send, so its age no longer counts: half of it is typed. */
+  /** `resume` found all of it good to send, so it is let go no more: half of it is typed. */
   private resuming = false;
   /** When the last key `take` handed out was typed. */
   private typedAt: number | null = null;
@@ -106,8 +106,7 @@ export class TypedKeys {
       this.waiting.push(one);
       this.waitingBytes += one.bytes.byteLength;
     }
-    const tooLong = this.waitingBytes > CONSUMER_CONFIG.stream.heldTypingBytes;
-    if (tooLong || (!this.resuming && !this.sendable(this.waiting))) {
+    if (!this.resuming && !(this.fits() && this.sendable(this.waiting))) {
       this.letGo();
       this.broken = true;
     }
@@ -120,7 +119,7 @@ export class TypedKeys {
    */
   resume(received: InputReceived | null): void {
     const lost = this.lost(received);
-    const typed = lost && !this.broken ? [...lost, ...this.waiting] : [];
+    const typed = lost && !this.broken && this.fits() ? [...lost, ...this.waiting] : [];
     this.letGo();
     if (this.sendable(typed)) {
       this.waiting = typed;
@@ -201,6 +200,10 @@ export class TypedKeys {
       start = end;
     }
     return lost;
+  }
+
+  private fits(): boolean {
+    return this.waitingBytes <= CONSUMER_CONFIG.stream.heldTypingBytes;
   }
 
   /** Whether none of it was left out and its first key, the oldest, is recent enough. */
