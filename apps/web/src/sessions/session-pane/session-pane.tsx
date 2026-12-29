@@ -137,6 +137,7 @@ export function SessionPane({
         agent={session.agent}
         readOnly={false}
         attach={{ sessionId, files }}
+        waitingSince={session.state === 'waiting-on-you' ? session.observedSince : null}
         onOpenTerminal={() => setView('terminal')}
       />
     ),

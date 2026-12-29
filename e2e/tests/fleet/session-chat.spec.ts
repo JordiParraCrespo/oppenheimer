@@ -14,7 +14,7 @@ import {
   longTurns,
 } from '../../support/session-chat';
 import { connectInstallation, createSession } from '../../support/sessions';
-import { signInAs } from '../../support/web';
+import { linkLive, showTerminal, signInAs } from '../../support/web';
 
 /**
  * A Claude Code session read as a chat, on a real runner: the host
@@ -248,6 +248,50 @@ test('the chat covers a WebGL grid, and takes clicks over it', async ({ page }) 
   await expectComposerClickable(page);
 });
 
+test('a dialog the chat cannot show takes the composer away and leads to the terminal', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatplan');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatplan');
+  const sessionId = await createSession(api, box.id, installationId);
+  appendTranscript(box.host, sessionId, [entry('user', 'u1', 'Plan the wallet fix')]);
+
+  await signInAs(page, user);
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(linkLive(page)).toBeVisible({ timeout: 120_000 });
+  await showTerminal(page);
+  // What Claude Code draws when it has a plan to approve, read off its screen by the runner.
+  await page.locator('.xterm').first().click();
+  const dialog = [
+    ' Would you like to proceed?',
+    '',
+    ' \\342\\235\\257 1. Yes, and use auto mode',
+    '   2. Yes, manually approve edits',
+    '   3. Tell Claude what to change',
+    '',
+    ' ctrl+g to edit in Vim · esc to cancel',
+  ].join('\\n');
+  await page.keyboard.type(`clear; printf '${dialog}\\n'; read -r _`);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => screenText(page)).toContain('Would you like to proceed?');
+
+  // Opened afresh, as from the Inbox: on the chat, which says the agent waits.
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(page.getByText('Claude Code is waiting for you')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('textbox', { name: 'Message Claude Code' })).toBeHidden();
+  await page.getByRole('button', { name: /Open Terminal/ }).click();
+  await expect.poll(() => screenText(page)).toContain('Yes, manually approve edits');
+  await expect(page.getByText('Claude Code is waiting for you')).toBeHidden();
+});
+
 test('a guest on a view-only link reads the chat, with no composer', async ({ browser }) => {
   const up = await fetch(WEB_URL).then(
     (response) => response.ok,
@@ -279,11 +323,7 @@ test('a guest on a view-only link reads the chat, with no composer', async ({ br
   await expect(page.getByText('View only', { exact: true })).toBeVisible();
   const toggle = page.getByRole('group', { name: 'How to read this session' });
   await expect(toggle).toBeVisible({ timeout: 120_000 });
-  // A shared session opens on its chat, with nothing to press.
-  await expect(toggle.getByRole('button', { name: 'Chat' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await toggle.getByRole('button', { name: 'Chat' }).click();
   await expect(
     page.locator('[data-slot="chat-user-message"]').getByText('Fix the empty wallet'),
   ).toBeVisible();

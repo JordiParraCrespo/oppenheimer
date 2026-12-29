@@ -15,12 +15,14 @@ export function SessionChatAttachingSend({
   chat,
   agent,
   attach,
+  waitingSince,
   onOpenTerminal,
   onSent,
 }: {
   chat: Chat;
   agent: SessionAgent | null;
   attach: ChatAttach;
+  waitingSince?: Date | null;
   onOpenTerminal?: () => void;
   onSent: () => void;
 }) {
@@ -32,6 +34,7 @@ export function SessionChatAttachingSend({
       files={attach.files}
       upload={(file) => paste.mutateAsync(file)}
       hostCommands
+      waitingSince={waitingSince}
       onOpenTerminal={onOpenTerminal}
       onSent={onSent}
     />

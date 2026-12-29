@@ -12,12 +12,17 @@ import type { FileHandOff } from './file-hand-off';
 export type SessionView = 'terminal' | 'chat';
 
 /**
- * The view every session pane opens on, a member's and a guest's. The
- * terminal shows until the host sends the chat, and stays for an agent that
+ * The view a member's session pane opens on. The terminal shows until the host sends the chat, and stays for an agent that
  * has none (`useChatReading`). Coming back to a session draws the chat this
  * tab kept of it (`session-chats.ts`), with no wait for the host.
  */
 export const DEFAULT_SESSION_VIEW: SessionView = 'chat';
+
+/**
+ * The view a share opens on. A guest is not told which agent it is nor when
+ * it waits, so their chat could not say that a dialog is up in the terminal.
+ */
+export const DEFAULT_SHARED_VIEW: SessionView = 'terminal';
 
 /**
  * What a session pane hands its terminal about the chat: the chat its stream

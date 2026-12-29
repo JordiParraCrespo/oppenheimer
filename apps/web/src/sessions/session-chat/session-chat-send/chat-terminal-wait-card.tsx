@@ -1,0 +1,29 @@
+import { ApprovalPanel } from '@oppenheimer/design-system-web';
+import type { SessionAgent } from '@oppenheimer/frontend-consumer';
+import { sessionAgentLabel } from '@oppenheimer/frontend-consumer';
+import { useTranslation } from 'react-i18next';
+
+/**
+ * The agent waits on an answer the chat cannot show (`useTerminalWait`): says
+ * so where the composer was, with the way to its terminal. The composer is
+ * away because its words, and the Enter after them, would land in the dialog
+ * and could pick an option nobody read.
+ */
+export function ChatTerminalWaitCard({
+  agent,
+  onOpenTerminal,
+}: {
+  agent: SessionAgent;
+  onOpenTerminal: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ApprovalPanel
+      className="motion-safe:animate-appear"
+      title={t('sessions.chat.terminalWait.title', { agent: sessionAgentLabel(agent) })}
+      detail={t('sessions.chat.terminalWait.description')}
+      choices={[{ label: t('sessions.chat.terminalWait.open') }]}
+      onChoose={onOpenTerminal}
+    />
+  );
+}

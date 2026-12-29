@@ -3,4 +3,4 @@
 "@oppenheimer/translations": patch
 ---
 
-A session opens on its chat, a shared one too, with the terminal a press away. An agent with no chat still opens on its terminal. An empty chat says a sign-in or a setup question is in Terminal, and a finished run's button reads Open session.
+A session opens on its chat, with the terminal a press away. An agent with no chat still opens on its terminal, and so does a shared session. While the agent waits on something the chat can't show (a plan to approve, a sign-in), a card in the composer's place says so and opens the terminal. A finished run's button reads Open session.

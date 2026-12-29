@@ -8,11 +8,12 @@ import { SessionPane } from '../session-pane/session-pane';
 import { SessionTerminal } from '../session-terminal/session-terminal';
 
 /**
- * The view a live session opens on: its chat, for its owner and for a guest,
- * as soon as the host sends one. The regressions: a pane that opens on the
- * terminal with the chat a press away, one that draws an empty chat for an
- * agent that has none, and a reader who picked Terminal sent back to the chat
- * by the next line.
+ * The view a live session opens on: its chat, as soon as the host sends one;
+ * a share, the terminal. The regressions: a pane that opens on the terminal
+ * with the chat a press away, one that draws an empty chat for an agent that
+ * has none, a reader who picked Terminal sent back to the chat by the next
+ * line, and an agent waiting on a dialog the chat hides, with a composer that
+ * would type into it.
  */
 
 vi.mock('react-i18next', () => ({
@@ -49,10 +50,12 @@ vi.mock('../session-terminal/hooks/use-terminal', () => ({
   }),
 }));
 
-vi.mock('@oppenheimer/frontend-consumer/react', () => ({
+let waiting: { state: 'waiting-on-you'; observedSince: Date } | null;
+vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-consumer/react')>()),
   RESTART_WATCH_MS: 60_000,
   useSuspenseSession: (id: string) => ({
-    data: sessionEntity({ id, state: 'idle', hostId: null }),
+    data: sessionEntity({ id, state: 'idle', hostId: null, ...waiting }),
     error: null,
   }),
   useSessionOpening: () => false,
@@ -105,6 +108,7 @@ const switchTo = (view: 'terminal' | 'chat') =>
   screen.queryByRole('button', { name: `sessions.chat.view.${view}` });
 
 beforeEach(() => {
+  waiting = null;
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   Element.prototype.scrollTo ??= () => {};
 });
@@ -150,9 +154,67 @@ describe('the view a session opens on', () => {
     expect(screen.queryByText(PROMPT)).toBeNull();
   });
 
-  it('is the chat for a guest on a share', () => {
+  it('is the terminal for a guest on a share', () => {
     render(<SharedSessionPane slug="abc" />);
     act(() => hostSendsChat('share:abc'));
-    expect(screen.getAllByText(PROMPT).length).toBeGreaterThan(0);
+    expect(screen.queryByText(PROMPT)).toBeNull();
+  });
+});
+
+describe('the chat of a session whose agent waits on the reader', () => {
+  const WAIT = 'sessions.chat.terminalWait.title';
+  const composer = () => screen.queryByRole('textbox');
+
+  it('says so in place of the composer, and leads to the terminal, when the chat has no card for it', () => {
+    waiting = { state: 'waiting-on-you', observedSince: new Date('2026-12-29T09:00:00Z') };
+    hostSendsChat('s-plan');
+    openSession('s-plan');
+    expect(screen.getByText(WAIT)).toBeTruthy();
+    expect(composer()).toBeNull();
+    fireEvent.click(screen.getByText('sessions.chat.terminalWait.open'));
+    expect(screen.queryByText(PROMPT)).toBeNull();
+  });
+
+  it('leaves a question to its own card, and says nothing more once that is answered', () => {
+    waiting = { state: 'waiting-on-you', observedSince: new Date('2026-12-29T09:00:00Z') };
+    hostSendsChat('s-question');
+    const line = (type: 'user' | 'assistant', content: unknown[]) =>
+      act(() =>
+        sessionChatFor('s-question').apply({
+          entries: [JSON.stringify({ type, uuid: type, message: { role: type, content } })],
+        }),
+      );
+    line('assistant', [
+      {
+        type: 'tool_use',
+        id: 'q1',
+        name: 'AskUserQuestion',
+        input: {
+          questions: [
+            {
+              question: 'Which screen?',
+              header: 'Scope',
+              multiSelect: false,
+              options: [{ label: 'Wallet' }, { label: 'Swap' }],
+            },
+          ],
+        },
+      },
+    ]);
+    openSession('s-question');
+    expect(screen.getAllByText('Which screen?').length).toBeGreaterThan(0);
+    expect(screen.queryByText(WAIT)).toBeNull();
+
+    // The transcript has the answer before the host says the wait is over.
+    line('user', [{ type: 'tool_result', tool_use_id: 'q1', content: 'Wallet' }]);
+    expect(screen.queryByText(WAIT)).toBeNull();
+    expect(composer()).toBeTruthy();
+  });
+
+  it('keeps the composer while the agent waits on nothing', () => {
+    hostSendsChat('s-calm');
+    openSession('s-calm');
+    expect(screen.queryByText(WAIT)).toBeNull();
+    expect(composer()).toBeTruthy();
   });
 });

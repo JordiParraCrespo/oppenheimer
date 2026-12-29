@@ -531,7 +531,7 @@
     },
     "empty": {
       "title": "Nothing said yet",
-      "description": "The agent's words and work appear here as it goes. If it asks you to sign in or set something up, that is in Terminal."
+      "description": "The agent's words and work appear here as it goes."
     },
     "composer": {
       "placeholder": "Message {{agent}}",
@@ -655,6 +655,11 @@
       "waiting": "Waiting for your answer",
       "dismissed": "You dismissed the questions",
       "noAnswer": "No answer read"
+    },
+    "terminalWait": {
+      "title": "{{agent}} is waiting for you",
+      "description": "The chat can't show what it asks. Read it and answer in the terminal.",
+      "open": "Open Terminal"
     },
     "permission": {
       "command": "Run this command?",

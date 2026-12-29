@@ -22,8 +22,10 @@ import type { FileHandOff } from '../../lib/file-hand-off';
 import { isPictureFile } from '../../lib/session-files';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';
 import { ChatPermissionCard } from './chat-permission-card';
+import { ChatTerminalWaitCard } from './chat-terminal-wait-card';
 import type { ChatSendResult } from './hooks/use-chat-message';
 import { usePermissionAnswer } from './hooks/use-permission-answer';
+import { useTerminalWait } from './hooks/use-terminal-wait';
 import { SessionChatComposer } from './session-chat-composer';
 
 /**
@@ -59,9 +61,11 @@ const FILES_SETTLE_MS = 1500;
  * terminal, and the call with no result it asks about), `ChatPermissionCard`
  * takes the composer's place the same way. Once answered it stays, its pick
  * filled, until the transcript gives that call its result or a moment after
- * the dialog left the terminal (`usePermissionAnswer`); a dialog
- * the console does not read leaves the composer and the status line as they
- * were.
+ * the dialog left the terminal (`usePermissionAnswer`).
+ *
+ * While it waits on anything else (`waitingSince`, with no card of the two
+ * above), `ChatTerminalWaitCard` takes the composer's place and leads to the
+ * terminal (`useTerminalWait`).
  */
 export function SessionChatSend({
   chat,
@@ -69,6 +73,7 @@ export function SessionChatSend({
   files,
   upload,
   hostCommands = false,
+  waitingSince = null,
   onOpenTerminal,
   onSent,
 }: {
@@ -85,6 +90,8 @@ export function SessionChatSend({
    * replies take none.
    */
   hostCommands?: boolean;
+  /** Since when the host says the agent waits on the person; null while it does not. */
+  waitingSince?: Date | null;
   /** Shows the session's terminal, where Claude Code's own review of a drafted report opens. */
   onOpenTerminal?: () => void;
   onSent: () => void;
@@ -99,7 +106,10 @@ export function SessionChatSend({
   const live = question || !agent ? null : pendingPermission(last, state.permission);
   const answer = usePermissionAnswer(last, live);
   const permission = question || !agent ? null : answer.permission;
-  const blocked = question !== null || permission !== null;
+  const carded = question !== null || permission !== null;
+  const waits = useTerminalWait(waitingSince, carded) && !state.loading;
+  const elsewhere = waits && agent && onOpenTerminal ? { agent, onOpenTerminal } : null;
+  const blocked = carded || elsewhere !== null;
 
   function deliver(text: string, files: readonly File[]): ChatSendResult {
     // Words alone wait their turn while the agent works; with files, they
@@ -186,6 +196,7 @@ export function SessionChatSend({
           }}
         />
       ) : null}
+      {elsewhere ? <ChatTerminalWaitCard {...elsewhere} /> : null}
       <div hidden={blocked} className={blocked ? undefined : 'contents'}>
         <SessionChatComposer
           agent={agent}
