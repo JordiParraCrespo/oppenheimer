@@ -108,7 +108,6 @@
   "scripts/evals/bot-urgent-notice/run.ts": 1,
   "scripts/evals/bot-web-research/run.ts": 1,
   "scripts/evals/feature-flags/run.mjs": 1,
-  "scripts/evals/feature-practices/run.mjs": 3,
   "scripts/evals/interface-design/run.mjs": 1,
   "scripts/evals/query-keys/run.mjs": 1,
   "scripts/list-reads.mjs": 2,

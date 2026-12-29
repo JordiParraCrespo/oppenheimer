@@ -3,58 +3,20 @@
  * of its task. Here the real command runs in a small repository whose ledgers count eval files.
  */
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
-import { devNull, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { after, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { devNull } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { checkout, ROOT } from '../../practice-review/review-harness.mjs';
 import { hideEvals } from './hide-evals.mjs';
 
 /** As on a machine where git has no name for whoever commits. */
 process.env.GIT_CONFIG_GLOBAL = devNull;
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const ANSWERS = 'scripts/evals/one/run.mjs';
-
-/** A throwaway checkout on a branch cut from `origin/main`, which has these files and the practices' command. */
-function checkout(files) {
-  const root = mkdtempSync(join(tmpdir(), 'hide-evals-'));
-  after(() => rmSync(root, { recursive: true, force: true }));
-  const git = (...args) =>
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
-      cwd: root,
-      encoding: 'utf8',
-    });
-  const write = (path, text) => {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), text);
-  };
-  for (const path of [
-    '.agents/hooks',
-    'packages/tsconfig/depcruise/api-modules.cjs',
-    'scripts/check-practices.mjs',
-    'scripts/practices/support',
-  ])
-    cpSync(join(ROOT, path), join(root, path), { recursive: true });
-  symlinkSync(join(ROOT, 'node_modules'), join(root, 'node_modules'));
-  write('.gitignore', 'node_modules\n');
-  for (const [path, text] of Object.entries(files)) write(path, text);
-  git('init', '-q', '-b', 'main');
-  git('add', '.');
-  git('commit', '-q', '-m', 'init');
-  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  git('checkout', '-q', '-b', 'feature');
-  return { root, git, write };
-}
+/** `pnpm check:practices` runs it too, and the questions name the evals among other files. */
+const QUESTIONS_TEST = 'scripts/practices/questions.test.mjs';
 
 /** A practice against `debugger` in the files whose path matches. */
 const noDebuggerIn = (paths) => `export default {
@@ -72,11 +34,17 @@ test('the practices hold in a checkout without the evals, and nothing of the eva
     'scripts/practices/everywhere.ledger.json': JSON.stringify({ [ANSWERS]: 1, 'src/a.mjs': 1 }),
     'scripts/practices/in-evals.mjs': noDebuggerIn(/^scripts\/evals\//),
     'scripts/practices/in-evals.ledger.json': JSON.stringify({ [ANSWERS]: 1 }),
+    'scripts/practices/questions/code.json': JSON.stringify([
+      { id: 'why', rule: 'README.md#Rules', paths: ['{src,scripts/evals/*}/*.mjs'], ask: 'Why?' },
+    ]),
+    [QUESTIONS_TEST]: readFileSync(join(ROOT, QUESTIONS_TEST), 'utf8'),
   });
   const assertPasses = (...command) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, command, {
       cwd: root,
       encoding: 'utf8',
+      // With it, a test file answers in a format that only the runner reads.
+      env: { ...process.env, NODE_TEST_CONTEXT: undefined },
     });
     assert.equal(status, 0, stdout + stderr);
   };
@@ -94,6 +62,7 @@ test('the practices hold in a checkout without the evals, and nothing of the eva
   assertPasses('scripts/check-practices.mjs', '--changed');
   // It reads the whole tree, and writes what it finds too high in a ledger.
   assertPasses('scripts/check-practices.mjs', '--shrink');
+  assertPasses(QUESTIONS_TEST);
   assert.equal(git('status', '--porcelain'), '');
 });
 

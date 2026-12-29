@@ -1,0 +1,52 @@
+diff --git a/packages/translations/en/browser.json b/packages/translations/en/browser.json
+index 9f844e65..82650dd5 100644
+--- a/packages/translations/en/browser.json
++++ b/packages/translations/en/browser.json
+@@ -941,8 +941,6 @@
+       "gone": "That project is no longer here.",
+       "name": "Name",
+       "namePlaceholder": "Name your project",
+-      "description": "Description",
+-      "descriptionPlaceholder": "What this project is about",
+       "repositories": "Repositories",
+       "addRepository": "Add a repository…",
+       "repositoriesHint": "Sessions in this project can clone these. Add at least one.",
+diff --git a/packages/translations/en/index.json b/packages/translations/en/index.json
+index 60bae941..f4ee3172 100644
+--- a/packages/translations/en/index.json
++++ b/packages/translations/en/index.json
+@@ -941,8 +941,6 @@
+       "gone": "That project is no longer here.",
+       "name": "Name",
+       "namePlaceholder": "Name your project",
+-      "description": "Description",
+-      "descriptionPlaceholder": "What this project is about",
+       "repositories": "Repositories",
+       "addRepository": "Add a repository…",
+       "repositoriesHint": "Sessions in this project can clone these. Add at least one.",
+diff --git a/packages/translations/es/browser.json b/packages/translations/es/browser.json
+index 4ae65545..1a3d7117 100644
+--- a/packages/translations/es/browser.json
++++ b/packages/translations/es/browser.json
+@@ -949,8 +949,6 @@
+       "gone": "Ese proyecto ya no está aquí.",
+       "name": "Nombre",
+       "namePlaceholder": "Ponle nombre al proyecto",
+-      "description": "Descripción",
+-      "descriptionPlaceholder": "De qué trata este proyecto",
+       "repositories": "Repositorios",
+       "addRepository": "Añadir un repositorio…",
+       "repositoriesHint": "Las sesiones de este proyecto pueden clonarlos. Añade al menos uno.",
+diff --git a/packages/translations/es/index.json b/packages/translations/es/index.json
+index ea07ccd7..836a5042 100644
+--- a/packages/translations/es/index.json
++++ b/packages/translations/es/index.json
+@@ -949,8 +949,6 @@
+       "gone": "Ese proyecto ya no está aquí.",
+       "name": "Nombre",
+       "namePlaceholder": "Ponle nombre al proyecto",
+-      "description": "Descripción",
+-      "descriptionPlaceholder": "De qué trata este proyecto",
+       "repositories": "Repositorios",
+       "addRepository": "Añadir un repositorio…",
+       "repositoriesHint": "Las sesiones de este proyecto pueden clonarlos. Añade al menos uno.",

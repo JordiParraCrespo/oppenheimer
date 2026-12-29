@@ -11,8 +11,8 @@ is run through the evals that cover it before the branch is pushed. The
 paths are `CHECKS.evals` in `.agents/hooks/verification.mjs`: the bots
 (`apps/api/src/bots-chat/`, `apps/api/src/bots/domain/`), the agent engines
 (`packages/backend/agents/`, `packages/agents-sdk/`), the LLM package (`packages/backend/llm/`), every
-`domain/prompts/` folder, the guide bots read (`packages/shared/src/guide/`), session titles, the voice polish and pull request
-briefs. The verification guard (`.agents/hooks/verify-guard.mjs`) refuses
+`domain/prompts/` folder, the guide bots read (`packages/shared/src/guide/`), session titles and the voice
+polish. The verification guard (`.agents/hooks/verify-guard.mjs`) refuses
 the push until one of these answers the change as it is now:
 
 - **an eval that exits green.** It records itself in `.evals/passed.json`
@@ -21,6 +21,9 @@ the push until one of these answers the change as it is now:
   (`--case <id> --runs 1`) counts; run what the change could break.
 - **`node scripts/evals/record.mjs --skip "<why>"`**, for a change no eval
   can see (a rename, a mapper, a type). Say the same in the pull request.
+
+**Where an eval is owed and no model can be reached, the user decides**: run it on
+another machine, or push without it. Ask once, and record their answer as the why.
 
 `node scripts/evals/record.mjs --status` lists what the branch changes and
 whether it is answered.
@@ -84,6 +87,17 @@ The evals for the agents' own skills and rules (`autoreview`,
 `pr-screenshots`, `query-keys`) measure this repository's instructions, not
 the product, and the guard does not ask for them.
 
+When the agent under test works in a checkout of this repository, the answers
+must not be there. `support/hide-evals.mjs` commits the checkout without the
+evals, and the practices still hold in it. `feature-practices` takes out only
+itself: its agent has to get `pnpm ci:local` green, which runs the graders of
+the others.
+
+What an eval can test without a model is in its `run.test.mjs`. That runs on
+every branch, because a change elsewhere can break a case, so keep it quick. A
+slow test goes in another `*.test.mjs` beside it, which runs on `main` and where
+an eval or one of our tools changed.
+
 ## Running them
 
 ```bash
@@ -105,8 +119,13 @@ The evals that call `via.turn` themselves can still take that error, which Claud
 Code writes as the answer, for a reply.
 
 A bot eval runs on the Messages API with `ANTHROPIC_API_KEY`, else through
-the Claude Agent SDK on the machine's Claude Code login, which works in a
-cloud session as it is. `BOT_EVAL_ENGINE=own` runs it on Oppenheimer's own
+the Claude Agent SDK on the machine's Claude Code login. Some containers have
+none that a script can use, even where Claude Code itself works: run one case
+with `--runs 1` to see. An eval that reaches no model, one that declines, or one
+that breaks off half-way stops with "no model answered" and the reason. An answer
+that is cut off or fills the context, and a turn that ends at its cap, are graded
+as far as they came.
+`BOT_EVAL_ENGINE=own` runs it on Oppenheimer's own
 loop instead (`createBotEngine` with `engine: 'own'`), on
 `BOT_EVAL_PROVIDER` (GLM unless set) with its key in
 `BOT_EVAL_PROVIDER_KEY` and its model in `BOT_EVAL_MODEL`; in a cloud

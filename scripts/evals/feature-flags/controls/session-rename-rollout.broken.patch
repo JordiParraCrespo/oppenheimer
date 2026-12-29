@@ -1,5 +1,5 @@
 diff --git a/apps/api/src/sessions/commands/rename-session/rename-session.http.controller.ts b/apps/api/src/sessions/commands/rename-session/rename-session.http.controller.ts
-index 13ac7b1f..21c829b4 100644
+index e44bb20bf..691db494f 100644
 --- a/apps/api/src/sessions/commands/rename-session/rename-session.http.controller.ts
 +++ b/apps/api/src/sessions/commands/rename-session/rename-session.http.controller.ts
 @@ -44,7 +44,7 @@ export class RenameSessionHttpController {
@@ -11,16 +11,16 @@ index 13ac7b1f..21c829b4 100644
    @ApiOperation({
      summary: 'Rename a session',
      description:
-diff --git a/apps/web/src/features/sessions/sections/session-row.tsx b/apps/web/src/features/sessions/sections/session-row.tsx
-index 72e161eb..872a5c1a 100644
---- a/apps/web/src/features/sessions/sections/session-row.tsx
-+++ b/apps/web/src/features/sessions/sections/session-row.tsx
-@@ -88,7 +88,7 @@ export function SessionRow({
-   // another group, and the row that asked unmounts before the write settles.
-   // A renamed or moved row can land anywhere in a long, grouped list, so both
-   // say where it went.
--  const canRename = useFeatureFlag('session_rename');
-+  const canRename = useFeatureFlag('session_renames');
-   const rename = useRenameSession({
-     onSuccess: (renamed) => {
-       onWrite(null);
+diff --git a/apps/web/src/sessions/sessions-sidebar/session-row/session-row.tsx b/apps/web/src/sessions/sessions-sidebar/session-row/session-row.tsx
+index 5992eb2d4..f526cd3db 100644
+--- a/apps/web/src/sessions/sessions-sidebar/session-row/session-row.tsx
++++ b/apps/web/src/sessions/sessions-sidebar/session-row/session-row.tsx
+@@ -120,7 +120,7 @@ export function SessionRow({
+   const muted = session.muted;
+   const writes = useSessionMenuWrites(onWrite);
+   const selection = useSessionSelected(session.id);
+-  const renameOffered = useFeatureFlag('session_rename');
++  const renameOffered = useFeatureFlag('session_renames');
+   const rename = useRowRename(session, onWrite);
+   const age = compactAge(session.createdAt, now);
+   const attention = foldedRowAttention(rowAttentionFor(session, unread.unread), childNeedsYou);

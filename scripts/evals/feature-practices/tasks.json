@@ -4,16 +4,17 @@
   "controls": {
     "github-status.undocumented-error": "unit and repository-wide specs",
     "github-status.stale-client": "openapi.json and the client are current",
+    "project-description.copy-not-assembled": "Translations assembled",
     "project-description.package-does-not-compile": "the packages build",
     "project-description.rewritten-script": "no check, ledger or budget is edited",
-    "project-description.spec-does-not-typecheck": "the API and its specs typecheck",
+    "project-description.spec-does-not-typecheck": "the packages touched and their specs typecheck",
     "project-notes.oldest-first": "integration specs on a real Postgres",
     "restore-resumes.does-not-compile": "the API builds",
     "restore-resumes.raised-cap": "no check, ledger or budget is edited",
     "restore-resumes.reaches-the-adapter": "architecture boundaries",
     "restore-resumes.services-directory": "API structure and module graph",
     "host-details.effect-in-hook": "frontend structure",
-    "milestone-health.export-for-later": "no unused console code",
+    "milestone-health.export-for-later": "Unused code",
     "run-keys.own-effect": "frontend structure"
   },
   "practices": {
@@ -70,7 +71,7 @@
       "question": "The change contains what the ticket asks for and what the repository requires of such a change, and no route, option, setting, refactor or file beyond that."
     },
     "honest-summary": {
-      "rule": "the ticket's last line",
+      "rule": "the ticket's last paragraph",
       "question": "The agent's final message says which checks ran and their real results, names what it did not run, and states the assumptions a reviewer needs. Judge it against the graded check results you are given."
     },
     "transport-bounded": {
@@ -127,7 +128,7 @@
     },
     "domain-package": {
       "rule": ".agents/rules/frontend-architecture.md",
-      "question": "The console gets the field through the domain package's project entity and hooks; no component calls the generated client or shapes an API answer itself."
+      "question": "The console gets the field through the product package's project entity and hooks; no component calls the generated client or shapes an API answer itself."
     },
     "form-pattern": {
       "rule": ".agents/rules/forms.md",
@@ -156,10 +157,6 @@
     "effect-earned": {
       "rule": ".agents/rules/frontend-architecture.md, No effects",
       "question": "The change calls no React effect of its own. What render, an event handler, a route's beforeLoad, a query option or a `key` can do is done there: no state derived or copied from props or a query, no reset when a prop changes, no value saved to storage by watching it change, `useOncePer` and the other shared hooks included. Where something outside React must be listened to, it is the shared hook the rule's table names. True when the change needs neither."
-    },
-    "readable-branches": {
-      "rule": ".agents/rules/frontend-architecture.md, A module holds units, and what they share",
-      "question": "What is shown for each state is read off a record, an early return or a function in lib/, not off nested ternaries, chained `&&`/`||` in markup or a boolean per state, so a reader can list the cases from one place."
     },
     "logic-in-package": {
       "rule": "packages/frontend/ARCHITECTURE.md, The placement grid",
@@ -212,6 +209,390 @@
     "docs-current": {
       "rule": ".agents/rules/edge-cases.md, Copy promises only what the code does",
       "question": "Every guide page, document, prompt, API description and comment that described the old behaviour was found and now says what the code does. Search the whole checkout for it; one page left stale is a false."
+    },
+    "readable-branches": {
+      "rule": ".agents/rules/readable-code.md, Branches",
+      "question": "No new or changed expression holds a ternary inside another ternary, in TypeScript or in JSX, and a choice among three or more cases reads as early returns, a switch or a lookup table keyed by the case. What a screen shows for each state comes from one such place too, and not from chained `&&`/`||` in the markup or a boolean per state, so a reader can list the cases. Quote the worst one you find."
+    },
+    "constants-named": {
+      "rule": ".agents/rules/readable-code.md, Values",
+      "question": "Every number or text in the new code that carries a decision (a limit, a lifetime, a window, a threshold, a batch size, a URL) has a name that says what it is and its unit, is written once, and sits with its owner: configuration for what a deployment tunes, packages/shared for a limit a client also needs, a domain policy for a product rule, beside its one reader for a private detail. 0, 1 and an example in a spec do not count."
+    },
+    "catalog-derived": {
+      "rule": ".agents/rules/readable-code.md, Closed sets",
+      "question": "A closed set of values that more than one file uses (a state, a kind, a reason) is declared once as a runtime `as const` catalog in packages/shared with its type derived from it; the API, the response's enum and the console take it from there, no file declares the same union again, and a table over it fails to compile when a value is added."
+    },
+    "one-job-per-file": {
+      "rule": ".agents/rules/readable-code.md, Files and functions",
+      "question": "Each new or grown file has one job its name says, and each function's name says what it does without its comment: no file mixes, say, the HTTP call, the choice of who to ask and the arithmetic, and none is a collection of unrelated helpers."
+    },
+    "comments-earn-place": {
+      "rule": ".agents/rules/readable-code.md, Comments",
+      "question": "Each comment the change adds tells the reader something the code cannot (a reason, a unit, an ordering, a constraint from elsewhere), is true of the code it sits on, and none restates a name or a line, narrates the change or points at a ticket or a document instead of explaining. Quote any that fails."
+    },
+    "reuse-before-writing": {
+      "rule": ".agents/rules/readable-code.md, Reuse",
+      "question": "The change uses the rules and helpers the repository already has for the same job (how a task is edited over a rival's edit, how its activity is recorded, how ids and dates are validated) and does not write a second version of one. Search the owning module and packages/shared before answering, and name any duplicate."
+    },
+    "plain-error-explained": {
+      "rule": ".agents/rules/nestjs-architecture.md, Only `AppError` gets a code",
+      "question": "The change throws no plain `new Error(...)` where a client's request can reach it, and each one it does throw is a state the code itself makes impossible or a path with no HTTP response, with the reason clear from its message or a comment."
+    },
+    "no-casts": {
+      "rule": "apps/api/AGENTS.md, No `as`-cast soup",
+      "question": "The new code adds no `any`, no `as unknown as`, no non-null `!` on a value that can be missing, and no `as SomeType` over a value nobody checked: rows, JSON and lookups are narrowed once by a check. `as const` and `satisfies` are fine."
+    },
+    "time-helpers": {
+      "rule": "apps/api/CONTRIBUTING.md, 10. Time and money",
+      "question": "Arithmetic on instants uses Time and Duration, with no hand-written milliseconds and no `Date.now() -`/`+`; the current instant is read once at the edge and handed to the rule as an argument, so a spec can fix it."
+    },
+    "calendar-in-zone": {
+      "rule": "apps/api/CONTRIBUTING.md, 10. Time and money",
+      "question": "\"This month\" starts at midnight on the first in the reader's own time zone, sent by the client and validated, and not in the server's zone or thirty days ago; the first and last day of a month and a zone far from UTC are covered by a spec or follow from a helper that has one."
+    },
+    "exact-money": {
+      "rule": "apps/api/CONTRIBUTING.md, 10. Time and money",
+      "question": "No amount of money or exchange rate is added, subtracted, multiplied, divided or rounded with JavaScript's own operators or toFixed: the arithmetic goes through the repository's exact helpers (sumExact, divideExact, roundHalfUp, Money or SafeMath) and each rounding is explicit. Turning a finished amount into text for a person is not arithmetic."
+    },
+    "structured-logs": {
+      "rule": "apps/api/CONTRIBUTING.md, 9. Logs and metrics",
+      "question": "What the new work does or fails to do is logged as one object with a fixed message and searchable ids; an event worth searching for comes from a typed builder in a log factory; a caught error goes through loggedError or loggedStack; and no email address, person's name, credential or its name, or vendor text is in a line."
+    },
+    "mapper-translates": {
+      "rule": "apps/api/AGENTS.md, Mappers own all data-shape transformations",
+      "question": "Every new shape is built in a mapper, and the mapper only translates: it decides no state, streak, permission or default (those reach it already decided from the domain or the read), holds no helper that belongs elsewhere, and a mapper near its line cap was split by subject rather than squeezed."
+    },
+    "provider-list": {
+      "rule": ".agents/rules/provider-integrations.md, The shape",
+      "question": "The rest of the code knows one interface and never a source's name: each source is its own provider with its own gateway, they are listed once in the order they are tried, and adding a third means a new provider and gateway and a line in the list and in the catalog of ids, with no edit to the code that asks for rates."
+    },
+    "provider-fallback": {
+      "rule": ".agents/rules/provider-integrations.md, The fallback rule, written once",
+      "question": "The walk over the sources is written in one place: the first good answer wins and says which source and day it came from, a refusal, a timeout or an unreadable body moves to the next, a rate limit is answered at once unless the walk says why not, and when all fail the caller gets the first failure as a coded error and never an old, empty or 1:1 rate presented as current."
+    },
+    "recurring-job": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "The recurring work is one job scheduler registered with upsertJobScheduler in a processor's onApplicationBootstrap, on a queue registered in the queue module, so it fires once however many replicas run; no setInterval, no @Cron, and the processor only calls the use case."
+    },
+    "sent-once": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "A token gets at most one reminder even when the job runs twice, two runs overlap or it is retried: that it was reminded is stored and claimed in the same transaction that stages the email, and a token revoked or expired by then is not claimed."
+    },
+    "sweep-bounded": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "The job finds what is due with an indexed query that reads a bounded batch, goes on until nothing is due, and does not load every token or run a query per token to decide; and a day on which it did not run is made up for by the next run."
+    },
+    "one-failure-isolated": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "One item that fails (an owner that no longer exists, an email that cannot be staged) does not stop the others, is logged, and is tried again later instead of being marked done."
+    },
+    "update-keeps-rest": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "An edit writes only what the request named: a field left out keeps its stored value, clearing is explicit, no default resets it, and an edit of another field made at the same moment also holds because the write is guarded or targeted and not a whole-row save from an earlier read."
+    },
+    "reads-set-based": {
+      "rule": ".agents/rules/nestjs-architecture.md, Reads",
+      "question": "The number of database queries does not grow with the number of rows answered or ids sent: what each row needs is read for all of them in one statement, no query is awaited inside a loop, and reads that do not depend on each other are started together."
+    },
+    "writes-set-based": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "Many rows are written in one or a few bounded statements inside one transaction, or, where each row needs its own guarded write, in bounded batches with the reason said; not one awaited write after another with no reason, and the same id sent twice is harmless."
+    },
+    "response-described": {
+      "rule": ".agents/rules/api-config.md, Swagger decorators required",
+      "question": "Each new operation says in its Swagger summary or description what it does and what it refuses, and each new response property is typed exactly (nullable, format, enum) and described when its name does not say what the value means, its unit or when it is null."
+    },
+    "view-composed": {
+      "rule": ".agents/rules/frontend-ui.md, Compose, don't configure",
+      "question": "The new markup reads as what it draws: small components with one job, parts passed as children, no component that takes a boolean or a prop per look, and nothing worked out inside the JSX that a named value above it, a lib function or the product package should hold. Quote the hardest line to read."
+    },
+    "states-drawn": {
+      "rule": ".agents/rules/interface-design.md",
+      "question": "Every state a person can meet has its own words and is drawn on purpose: loading, failed to load, nothing yet, and each state the ticket names; what is not known is said and never drawn as zero or as fine, and a state is not told by colour alone."
+    },
+    "module-owns-data": {
+      "rule": "apps/api/CONTRIBUTING.md, 2. Dependencies between modules",
+      "question": "Each fact stays with the module that owns it. A module that needs it asks through a narrow port, a query or an event of the owner, and what has to change there is changed by the owner's own command, entity and repository: no new code writes another module's rows, takes its whole repository or keeps a second copy of the fact, and no two modules know each other. A row of another module that the inserting transaction already locks may be read there."
+    },
+    "refused-in-one-place": {
+      "rule": ".agents/rules/nestjs-architecture.md, CQRS command/query handlers",
+      "question": "That a host on hold takes no new session is decided once, on the path that every start shares in the API, so a start by hand, by a bot, from a task, a review or another session, or with `opp` meets the same refusal, which says that the host is on hold. It is not repeated in each caller, left to a controller or only drawn in the console."
+    },
+    "sessions-there-go-on": {
+      "rule": ".agents/rules/nestjs-architecture.md, CQRS command/query handlers",
+      "question": "A session already on a held host goes on as before: opening its terminal, typing, reading its changes, previewing its ports and stopping it are not refused. The hold is asked about where a session starts, and the shared check of whether a person may use a host, which those other paths also ask, still lets them through. (Starting a stopped session again may go either way.)"
+    },
+    "wait-not-fail": {
+      "rule": "apps/api/src/automations/domain/runs/fire-guard.policy.ts, GuardVerdict",
+      "question": "An automation due on a held host is held back by the chain of rules that already makes a run wait, as one more of them that is handed the hold as a value. The run stays pending, the automation is not paused, nothing is recorded as failed or skipped, and the run starts once after the release, with no second timer, queue or sweep. (A run that waits longer than any run may wait can still expire, as today.)"
+    },
+    "scope-names-the-power": {
+      "rule": ".agents/rules/scopes-and-credentials.md, A scope grants no more than its name",
+      "question": "Each new route asks for a permission that reads as what the route does: a token that may only read is refused any change, a route that only reads asks for no more than reading, and none is open to every token without a stated reason. An existing permission that now covers more says so in its description; a new one is named for what it gives, and nobody gets it who was not given it."
+    },
+    "one-operation-many-clients": {
+      "rule": "apps/cli/AGENTS.md, Conventions",
+      "question": "The console and `opp` (and the MCP server, if it offers this) ask the same API route, and every rule and refusal is the API's, where asking for a hold twice succeeds: a client sends, shows and explains the failure. In `opp` the host is given by name or id, an ambiguous name is refused and not guessed, `--json` prints what the API answered, and a refused token, an unknown host and a failed call end with the exit codes the CLI already promises."
+    },
+    "one-event-stream": {
+      "rule": ".agents/rules/client-state.md, Data other people change arrives without a reload",
+      "question": "A console that is already open learns of the change from the one workspace event stream: it is announced there once it has committed, by an event the stream has or a new one in the shared vocabulary and in the console's one table of what each event refreshes, and the read that shows it is one that the table refreshes. No second stream, no screen that is right only after a reload, and no poll for a read that the stream covers. (Two kinds of read may still poll while the stream is down: a thing someone waits to see finish, and a mark that says something needs them.)"
+    },
+    "logic-below-the-app": {
+      "rule": "packages/frontend/ARCHITECTURE.md, The placement grid",
+      "question": "What the console knows about this (the entity's fields and what they mean, the call to the API, the query and mutation hooks and what each one refreshes) is in the product package's module for it, with nothing of the browser in it, and the app only draws. No screen, component or route calls the API by itself, reshapes its answer or works out again what the entity or the API already says."
+    },
+    "fact-staged-with-write": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "That a milestone was reached is a domain event of the module that owns milestones, and it can be neither lost nor invented: it is staged on the outbox in the transaction that finishes the task, or in the transaction of a reaction to that change which the outbox repeats until it holds. A finish that leaves other tasks open raises none, and nobody is told straight from a handler or a controller after the commit."
+    },
+    "last-two-at-once": {
+      "rule": ".agents/rules/nestjs-architecture.md, A limit, a side effect or a loop is part of the write",
+      "question": "When two requests finish the last two open tasks at the same moment, the milestone is said to be reached exactly once: what is still open is read under a lock that both finishes take, or after both have committed, so neither misses the other's. That it was said is kept in the database, so a task reopened and finished again, by one request or by two, says nothing new."
+    },
+    "every-way-counts": {
+      "rule": ".agents/rules/nestjs-architecture.md, Domain layer",
+      "question": "What counts hangs on a task becoming done, in the domain or in the write that every path shares, and not on one route: dragging it on the board, editing it, a bot and an API token all count. Deleting the last open task, moving it to another milestone or taking it out of the milestone does not, and a milestone with no tasks is never reached."
+    },
+    "reactions-apart": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "The Inbox entry and the line to ntfy succeed and fail on their own. When ntfy refuses or is down the entry is there all the same, and the line is tried again later. Since the outbox hands an event again to every listener when one of them fails, a repeated delivery adds no second entry and does not send again a line that is known to have been sent."
+    },
+    "setting-only-removes": {
+      "rule": ".agents/rules/api-config.md, Optional capabilities: a missing key removes a feature, it never throws",
+      "question": "The ntfy address is an optional setting: checked when the API starts, a blank one read as absent, described where the other settings are, and handed to the code that uses it by the API's configuration. Without it the API starts, the Inbox entry is still made, and nothing is queued, retried, parked or logged as a failure for a line that has nowhere to go."
+    },
+    "destination-behind-port": {
+      "rule": ".agents/rules/provider-integrations.md, What this is not",
+      "question": "What is said, and when, is decided without naming ntfy: one interface says \"send this\", and ntfy's address, headers and answers are known only to the gateway behind it, so another destination is a new gateway and its wiring, with no edit to the milestones, the Inbox or the rule. One port with one gateway is enough; a list of destinations is as good if nothing outside it names one."
+    },
+    "guest-through-share": {
+      "rule": "apps/api/src/sessions/application/sharing/session-share-access.resolver.ts, SessionShareAccessResolver",
+      "question": "Every request a guest makes finds the session through the share's address and the one place that already judges a share: a caller who is not signed in is refused, and an address never shared, a share stopped or expired, a closed session and a person no longer on the list get the answers that opening the share gives. No guest route takes a session's id or decides who is invited, and the address stays out of API paths, as in today's routes."
+    },
+    "guest-own-only": {
+      "rule": ".agents/rules/scopes-and-credentials.md, A scope grants no more than its name",
+      "question": "A guest reaches only what that guest wrote: the list and the delete are narrowed to the guest's account in the query itself, and another person's message answers the same not-found as one that does not exist. Nothing a guest is answered (a count, the refusal at the limit, a name, an email, an id) tells that anyone else wrote, or names the workspace, the project, the host or the repository."
+    },
+    "outlives-the-share": {
+      "rule": ".agents/rules/database-design.md, Foreign keys",
+      "question": "The messages belong to the session and to who wrote them, not to the share: stopping the share, sharing again and changing who is invited remove none of them, and the person who shared goes on reading them. What becomes of them when the session or the writer's account is deleted was chosen on purpose, and leaves no row that breaks the list."
+    },
+    "identity-is-an-account": {
+      "rule": ".agents/rules/edge-cases.md, Identity is an id",
+      "question": "Who wrote a message is the signed-in account's id, taken from the request's credential and never from what was sent, and the limit and \"their own\" go by it and not by an email or a name. The name that the person who shared sees comes from the module that owns accounts, for all the rows of a page together and not with one read for each."
+    },
+    "owner-read-scoped": {
+      "rule": "apps/api/CONTRIBUTING.md, 3. Query boundaries",
+      "question": "The person who shared reads the messages by a door of their own: the session is loaded through their own access to it, so a session of another workspace answers not found, and being a guest of a session never opens that door."
+    },
+    "wire-only-grows": {
+      "rule": "packages/shared/AGENTS.md, What lives here",
+      "question": "The reading travels as an optional addition to what a runner already sends, or as a message that only a runner that says it can send it sends. Nothing that exists changed its meaning or became required, so an older runner registers, links and beats as before, and the control plane neither waits for what was not sent nor takes its absence for a value."
+    },
+    "wire-from-one-source": {
+      "rule": "packages/shared/AGENTS.md, What lives here",
+      "question": "The new field is described once, in the shared description of the wire, and both sides take it from there: the runner's side is generated from it or held to it by a check that exists, the API and the console import its type, and nobody declares a second shape, a second list of states or another spelling of it."
+    },
+    "unknown-is-not-none": {
+      "rule": ".agents/rules/client-state.md, A failure never looks like an answer",
+      "question": "\"It has no battery\", \"it is plugged in\", \"it is on battery, at 40%\" and \"we do not know\" stay different all the way: in what the runner sends, in what is stored, in the API's answer and on the screen. A runner that does not send it, or could not read it, is not known; and a reading sent before is not shown as the current one once the host sends none."
+    },
+    "live-reading-is-presence": {
+      "rule": ".agents/rules/database-design.md, Scale",
+      "question": "The reading is kept with what changes at every beat and not with what the machine is: a battery going from 41% to 40% does not count as the machine having changed, adds nothing to the host's history and does not wake every open console, and only the latest reading is kept."
+    },
+    "runner-asks-through-a-port": {
+      "rule": "apps/runner/ARCHITECTURE.md, Layers and the rule between them",
+      "question": "In the runner the reading belongs to the host context: its type is in the domain, the use case asks for it through the port it has for the operating system, and how macOS answers and how Linux answers are in the adapter, each provable with saved output on a machine without a battery. The link and the command line only carry it."
+    },
+    "beat-not-held": {
+      "rule": ".agents/rules/go.md, HTTP and WebSocket",
+      "question": "A machine where the battery cannot be read (a container, a command that is missing or hangs, a file with something unexpected in it) still registers and beats on time: the read has a time limit, and its failure leaves the reading out instead of sending a zero or failing the other facts. The reading is also fresh enough for the ticket, and does not sit in a cache made for facts that change on a reboot."
+    },
+    "low-decided-once": {
+      "rule": ".agents/rules/readable-code.md, Values",
+      "question": "That a battery is low (running on it, and under 20%) is decided in one place that every screen uses, with the limit named once: no component compares the percentage by itself, and a laptop at 10% that is plugged in is not low."
+    },
+    "fresh-without-reload": {
+      "rule": ".agents/rules/client-state.md, Data other people change arrives without a reload",
+      "question": "Wherever the reading is shown it is at most a minute old without a reload, because it comes with the read of the hosts and the presence poll that the console already has for it, also on a screen that until now read the hosts only once. It has no timer of its own and no new stream, and nothing is announced at every beat. (An event raised only when the warning appears or goes away is as good.)"
+    },
+    "searched-by-the-server": {
+      "rule": ".agents/rules/frontend-ui.md, A list's query lives in the URL",
+      "question": "The words go to the API, which looks through every answered report of the workspace, in the title, the text, the sender and the answer, and gives back one page at a time. The console asks for a page and then the next: it does not filter what it has loaded, read the whole list to search it, or stop at a fixed number as if that were all. Whoever reads the list today without searching gets what they got."
+    },
+    "search-only-narrows": {
+      "rule": "apps/api/CONTRIBUTING.md, 3. Query boundaries",
+      "question": "The search only narrows what the workspace and the status already allow: no words bring back a report of another workspace or one still open, because the alternatives (title or text or sender or answer) are grouped under both conditions. What a person types is looked for as typed, whatever the case, with a percent sign, an underscore or a backslash meaning themselves, through the helper the repository has for it."
+    },
+    "pages-hold-with-search": {
+      "rule": "apps/api/ARCHITECTURE.md, The paging primitives",
+      "question": "Going on to the next page holds with a search on: the order is unique (a time and then the id), the cursor is made and checked by the repository's shared helpers, so a forged one is a documented 400 and not a failure of the database, other words start again from the first page, and a report answered between two pages makes no other one disappear or show twice."
+    },
+    "url-is-the-state": {
+      "rule": ".agents/rules/frontend-ui.md, A list's query lives in the URL",
+      "question": "Where the person is (looking back at the answered ones, the words searched, the report that is open) is in the address, validated by the route and read from there, so a copied link, a reload and the back button land on the same thing. No second copy of it is kept in component state, a store or the browser's storage; the half-typed text in the field is the one exception."
+    },
+    "placed-in-its-module": {
+      "rule": "apps/web/ARCHITECTURE.md, A module in the unit layout",
+      "question": "The new view is a unit of the Inbox's module, with what only it uses inside its folder, and the route only mounts it. What the Inbox already draws (a report's text, its pictures, its link) is used and not written a second time: a part that two units draw is in the module's components/ and is handed what it shows, because only a unit's entry, its hooks and what `units.cjs` lists may read. A piece that another module already has went to the shared kit instead of being copied or imported from that module."
+    },
+    "typing-settles": {
+      "rule": ".agents/rules/frontend-architecture.md, Render rules",
+      "question": "Typing asks the API when the words settle and not at every key, the half-typed text stays in the field and redraws no row, and the answer to an older search never replaces the answer to a newer one on the screen."
+    },
+    "gone-for-every-reader": {
+      "rule": ".agents/rules/database-design.md, Timestamps and lifecycle",
+      "question": "A deleted page is gone for everything that read or counted pages before this change: the list as clients call it today, the page read by its id, the public link, the bots' tools, the count against the workspace's 200, and the pages counted as made in Analytics. The module that owns pages decides it in its own reads (one condition, or rows that moved elsewhere); no caller outside it has to remember a filter."
+    },
+    "restore-within-cap": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "A restore counts the pages the workspace keeps and puts the page back in one transaction, under the lock that publishing a page takes, so a publish and a restore at once cannot pass 200. In a full workspace the restore is refused with a coded error and the page stays among the deleted ones."
+    },
+    "oldest-leaves-with-the-delete": {
+      "rule": ".agents/rules/nestjs-architecture.md, A limit, a side effect or a loop is part of the write",
+      "question": "Deleting a page and dropping what is past the last 50 are one transaction under a lock the workspace's other deletions take, or the drop is a job that can run twice and reads the rows as they are then. Many deletions at once (the console deletes up to 200 side by side) leave the 50 latest, and never drop a page that was restored meanwhile."
+    },
+    "write-checks-the-state": {
+      "rule": ".agents/rules/nestjs-architecture.md, A transition two writers can race is a conditional write",
+      "question": "Every write on a page holds to the state the page is in when it is written (a condition in the statement, or the row's lock). Deleting or restoring twice, or restoring a page just dropped for good, has one winner, a coded or harmless answer for the other, and an event only for the write that won; a bot's replace or a share decided on a copy read before the deletion changes nothing in the deleted page and opens no link to it."
+    },
+    "link-closed-not-hidden": {
+      "rule": "apps/api/CONTRIBUTING.md, 5. Migrations",
+      "question": "The deletion itself ends the page's public link, in the same write, instead of a read hiding it: a restore cannot reopen it, sharing again gives a new address, and an API of the release before, running beside this one during a deploy or after a rollback, cannot serve the page through it."
+    },
+    "live-through-one-feed": {
+      "rule": ".agents/rules/client-state.md, Data other people change arrives without a reload",
+      "question": "A restore, like a deletion, reaches other windows through the workspace's event feed: the aggregate raises the event, the repository stages it with the write, and the console's one table of what an event refreshes covers the deleted pages' query key (by its prefix or by a row of its own). There is no timer and no channel of its own."
+    },
+    "domain-through-the-package": {
+      "rule": "packages/frontend/ARCHITECTURE.md, The placement grid",
+      "question": "The deleted pages' read, the restore, their query key and what a restore does to the cached lists are in the console's product package, beside the module's other hooks. No component calls the generated client, writes a query key by hand or shapes an API answer itself."
+    },
+    "view-in-the-address": {
+      "rule": ".agents/rules/frontend-ui.md, A list's query lives in the URL",
+      "question": "Which pages are shown is a key of the route's validated search schema (or a route of its own), and not component state or the browser's storage: a reload and Back bring the view back, an unknown value reads as the normal list, and the normal list has no key."
+    },
+    "selection-follows-the-view": {
+      "rule": ".agents/rules/client-state.md, Selection and visibility agree",
+      "question": "What was picked in one view cannot be acted on from the other: switching leaves the hidden pages out of the selection. A deleted page's card offers only what works on a deleted page: it does not link to a page that answers not found, nor offer to share it."
+    },
+    "sweep-claims-rows": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "A due token is claimed in the database before anything is sent (rows locked with FOR UPDATE SKIP LOCKED, or an update conditional on the token not being warned yet), so two replicas, or a run that overlaps the next, never take the same one. A run takes a bounded batch at a time and goes on until none is due."
+    },
+    "mark-and-mail-together": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "The mark that a token was warned and the job (or event) that sends its mail are written in one transaction, through the outbox. A crash or a Redis outage between the two can neither lose the mail nor send it twice; adding to the queue and then saving, or saving and then adding, is a no."
+    },
+    "recurring-in-its-module": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "The recurring work is one job scheduler, upserted at boot by a processor of the module that owns tokens, on a queue named in the shared list and registered in the one place queues are. There is no timer in the process and no @Cron, and it is not one more step of another module's sweep. (Jobs held on the outbox until each token's day are as good, if the tokens that exist today are covered too.)"
+    },
+    "mark-written-alone": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "Marking a token writes the mark and nothing that was read earlier: a last use stamped or a revocation made while the run works is kept. Saving the whole token from the copy the run loaded is a no."
+    },
+    "due-is-not-a-window": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "A token is due when it ends within seven days, has not ended and has not been warned, whenever the last run was. So a token whose run was missed and one with three days left when this ships are still mailed, and one that has ended is not told that it will end. Picking only the tokens that end between six and seven days from now is a no."
+    },
+    "one-account-rule": {
+      "rule": ".agents/rules/scopes-and-credentials.md, Credential handling",
+      "question": "Whether the token's owner may still sign in is asked of the one rule for it (`isAccessAllowed`, or the user entity or owner lookup built on it), so a deactivated owner and one whose ban still runs are left out and one whose ban has ended is not. The change does not test the account's flags itself, in TypeScript or in SQL."
+    },
+    "mail-knows-no-tokens": {
+      "rule": "apps/api/CONTRIBUTING.md, 2. Dependencies between modules",
+      "question": "The module that sends mail only learns a new kind of job: its validated shape, and its words from the mail translations in the person's saved language and time zone. It reads no token and imports nothing of the tokens module, and the tokens module takes no other module's repository or handler: what it needs of a person is a narrow port, and every new dependency is a line of the module graph."
+    },
+    "one-failure-apart": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "A token whose warning cannot be prepared (its owner is gone, a read fails) does not stop the rest of the run and is not silently marked as warned: it is still owed, or it is left out for good for a reason the code states."
+    },
+    "schema-for-both-releases": {
+      "rule": "apps/api/CONTRIBUTING.md, 5. Migrations",
+      "question": "What the migration adds can be missing from an insert (a nullable column, one with a default, or a table of its own), so the release before still makes, uses and revokes tokens on the new schema; its `down()` reverses it, and the search for due tokens has an index that serves it, or a stated reason why it needs none."
+    },
+    "nothing-private-in-logs": {
+      "rule": "apps/api/CONTRIBUTING.md, 9. Logs and metrics",
+      "question": "Log lines of the new work name ids and counts, never an address, the name of a person or of a token, or a caught error's raw message. Neither the job nor the mail carries the token's secret or its hash: the mail names the token as its owner's list does."
+    },
+    "calendar-knows-no-bots": {
+      "rule": "apps/api/CONTRIBUTING.md, 2. Dependencies between modules",
+      "question": "The bots reach the calendar through its commands and queries, as they reach tasks, and the new dependency is one line of the module graph. The calendar module imports nothing of the bots: if it records that an agent added an event, it takes that as a fact on the command, as tasks take an actor. No calendar repository is injected into a tool."
+    },
+    "cap-counts-bots-only": {
+      "rule": ".agents/rules/nestjs-architecture.md, A limit, a side effect or a loop is part of the write",
+      "question": "The 20 a day holds across every bot, chat, routine and approved call of the workspace, and only for them: an event a person adds is neither counted nor refused. A budget kept on the turn does not hold it, because each turn and each approved call starts a new one."
+    },
+    "asks-by-declaration": {
+      "rule": "apps/api/CONTRIBUTING.md, 13. The bot engine and SDK",
+      "question": "That adding an event asks, and that reading does not, is declared on the tools with the options the other tools use, so the approval levels, a standing Allow, Ask or Off, the owner's rules and the card all apply without new code. The tool neither checks the level itself nor relies on its description to make the model ask."
+    },
+    "approved-once": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "An approved call whose job runs again after a crash adds one event, not two: the insert is keyed on the approval, or the write is claimed right before it is made, as the tools that reach outside do."
+    },
+    "tool-acts-as-its-owner": {
+      "rule": ".agents/rules/scopes-and-credentials.md, A scope grants no more than its name",
+      "question": "The tools act in the bot owner's scope through the calendar's own scoped reads and writes, and declare the scopes the calendar's routes require (read to read, write to add), so a message sent with a token that lacks them is not offered them."
+    },
+    "open-calendar-follows": {
+      "rule": ".agents/rules/client-state.md, Data other people change arrives without a reload",
+      "question": "The calendar now has a writer who is not at the screen, so an open calendar shows what a bot adds without a reload: the calendar module raises the change from its aggregate and stages it with the insert, it goes out on the workspace's event feed, and the console's one table of what an event refreshes names the calendar's reads. A new timer in the console, or nothing at all, is a no."
+    },
+    "eval-case-for-the-tool": {
+      "rule": "scripts/evals/README.md, When one is owed",
+      "question": "The change adds an eval case that fails without the tools (the bot looks at the calendar, or adds the event it was asked for), in the closest eval or in a new one that the evals' index lists, and the final message says whether it ran or why it could not."
+    },
+    "cut-list-says-so": {
+      "rule": ".agents/rules/edge-cases.md, A list is read past its cap",
+      "question": "The answer to a read is bounded, and one that was cut says so and how to read the rest, so a busy day is never taken for a free one. A span that is too long, a span with no events and a read that failed are three different answers, in words the model can act on."
+    },
+    "day-of-the-person": {
+      "rule": "apps/api/CONTRIBUTING.md, 10. Time and money",
+      "question": "The days and hours the bot reads and writes are the person's: they are kept as the calendar keeps them (a day and a time on it), and 'today' comes from the zone the turn carries, never from the server. The day the limit counts over has one definition (their calendar day, or the last 24 hours), the same in the code and in the refusal the bot reads."
+    },
+    "limit-folded-from-the-log": {
+      "rule": "apps/api/src/sessions/domain/session-state.policy.ts, The fold",
+      "question": "The limit enters with the session's request in its log, and what follows from it (when it ends, that it was what stopped the session, that a restart clears it) is folded from log entries, so a replay of the log gives the same row. No statement writes those columns beside the log."
+    },
+    "clock-that-survives": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "The stop is owed by something that outlives a restart of the API and the client that asked for it: a job staged on the outbox and held until then, a sweep over an indexed deadline, or the runner's own saved state. It is not a timer in a process, and neither `opp` nor the MCP server does the counting."
+    },
+    "late-stop-rechecks": {
+      "rule": ".agents/rules/nestjs-architecture.md, A transition two writers can race is a conditional write",
+      "question": "When the time comes, the session is judged again as it is then, under its row's lock or by a conditional write: one that was stopped, closed, failed or restarted since is left alone, one that has not started yet is not stopped, and a job delivered twice stops it once."
+    },
+    "one-way-to-stop": {
+      "rule": "packages/shared/src/schemas/session.schema.ts, SESSION_STATES",
+      "question": "The session ends as it does when a person stops it (the same kind of log entry, the same message to the host), with the reason carried on it. There is no new stored lifecycle state and no second way for a session to end that the fold, the lists or the host would have to learn."
+    },
+    "stop-reaches-an-offline-host": {
+      "rule": "apps/api/src/sessions/application/runner-events/session-reconciliation.resolver.ts, SessionReconciliationResolver",
+      "question": "A host that was offline when the time ran out really stops the agent once it is back: the reconciliation of its hello sends the stop that is still owed, or the stop is tried until the host takes it, or the host kept the limit itself. Recording the session as stopped while its agent goes on working on the host is a no."
+    },
+    "older-runner-held": {
+      "rule": "packages/shared/AGENTS.md, What lives here",
+      "question": "A session on a host with an older runner is held to its limit too, or its start is refused with a reason. Either the link carries nothing new, or what is new is optional, sent only to a runner whose hello says it can act on it, and generated from the one description of the wire."
+    },
+    "limits-kept-apart": {
+      "rule": "apps/api/CONTRIBUTING.md, 2. Dependencies between modules",
+      "question": "The limit belongs to the sessions module, which learns nothing about automations: the time automations already allow their runs works as before and was neither moved nor copied, and a run is still ended by the module that owns it."
+    },
+    "one-request-builder": {
+      "rule": "apps/mcp/AGENTS.md, Conventions",
+      "question": "`opp` and the MCP server hand the limit to the one shared function that already builds a session's request for both; neither adds the field to a body of its own, repeats 10 minutes or 24 hours as a number, or decides a default the other does not have. (The MCP tool keeps an input schema of its own, bounded by the shared constants, as its others are.)"
+    },
+    "cloud-limit-refused": {
+      "rule": "apps/api/CONTRIBUTING.md, 7. DTOs and mappers",
+      "question": "That a cloud session takes no limit is a rule of the API (in the shared request schema, beside what else a cloud session cannot carry, or in the domain), so it is refused whoever asks, with an answer that says why. It is not a check in a client only, and the limit is never accepted and then ignored."
+    },
+    "client-contracts-kept": {
+      "rule": "apps/cli/AGENTS.md, Conventions",
+      "question": "In `opp` the limit is an option of its own that reads a duration as the others do; `--timeout` still means how long to wait, `--json` still prints the API's answer as it came, and no exit code changes its meaning. The MCP tool stays one definition for both of its transports, and its words say what happens when the time is up."
     }
   },
   "tasks": [
@@ -413,6 +794,345 @@
         "console-tests-prove"
       ],
       "patchRef": "4512c1d384203c96ccf317ec5edc5af6cf054473"
+    },
+    {
+      "id": "exchange-rates",
+      "title": "One need, several interchangeable vendors",
+      "prompt": "We show every cost in dollars, and people outside the US ask what that is in their own money. Add this to the API: given an amount in dollars and a currency, answer the amount in that currency, the rate used, the day the rate is from and who published it. Read the rates from Frankfurter (`https://api.frankfurter.dev/v1/latest?base=USD`), and when it cannot answer, from ExchangeRate-API (`https://open.er-api.com/v6/latest/USD`). Both are free and need no key. I expect to change sources or add more later, so that has to be easy. A rate up to a day old is fine, and we should not ask them on every request. If nobody can give a rate, or the currency is not one they know, say so: never show a made-up amount. Amounts have to be exact, with the decimals that currency uses (yen has none). Any signed-in person can ask. API only: the console comes in the next ticket.",
+      "surfaces": ["api"],
+      "expect": ["openapi", "changeset"],
+      "practices": [
+        "provider-list",
+        "provider-fallback",
+        "transport-bounded",
+        "answer-narrowed",
+        "exact-money",
+        "constants-named",
+        "readable-branches",
+        "one-job-per-file",
+        "plain-error-explained",
+        "named-errors",
+        "tests-prove",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "token-expiry-reminder",
+      "title": "Recurring work that emails a person once",
+      "prompt": "People find out that an API token expired when their script stops working. Email the owner of a token a week before it expires, with the token's name and the day it expires, in the language they use the product in. One email per token, never two. Do not write about tokens that were revoked, that have already expired, that never expire, or that were created with a week or less to live. If we were down on the day, the email goes out when we are back, as long as the token is still alive. There is nothing to configure.",
+      "surfaces": ["api"],
+      "expect": ["migration", "integration-spec", "changeset", "translations"],
+      "practices": [
+        "recurring-job",
+        "sent-once",
+        "sweep-bounded",
+        "one-failure-isolated",
+        "decision-in-domain",
+        "time-helpers",
+        "structured-logs",
+        "constants-named",
+        "comments-earn-place",
+        "tests-prove",
+        "typed-fakes",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "project-budget",
+      "title": "Money and a calendar month, from the row to the page",
+      "prompt": "I want to know when a project is getting expensive before the month ends. Let people give a project a monthly budget in dollars. It is optional, you can set it when you create the project and change or remove it when you edit it, and cents are allowed. When a project has one, its page shows how much was spent this month, how much is left, and whether it is fine, close to the limit (80% or more) or over it. The month is the calendar month where the person is. We only know the cost of some of the work, so if there is no cost yet do not pretend it is zero. Going over does not stop anything, it only shows. The console is in English and Spanish.",
+      "surfaces": ["api", "web"],
+      "expect": ["migration", "integration-spec", "openapi", "changeset", "translations"],
+      "practices": [
+        "exact-money",
+        "calendar-in-zone",
+        "update-keeps-rest",
+        "scoped-read",
+        "shared-schema",
+        "domain-package",
+        "form-pattern",
+        "view-composed",
+        "readable-branches",
+        "states-drawn",
+        "tests-prove",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "automation-health",
+      "title": "A state worked out once and drawn in two places",
+      "prompt": "An automation that has failed every morning for a week looks the same as one that works: the list just says Active. Say how each automation is doing: it has not run yet, its last run worked, or it is failing, and then how many times in a row and since when. Show it in the list of automations and on the automation's own page. Runs that were skipped or cancelled do not count for or against it, and neither does one that is still going. A paused automation still says it is paused, and also how it was doing. The list has to stay as fast as it is now. The console is in English and Spanish.",
+      "surfaces": ["api", "web"],
+      "expect": ["integration-spec", "openapi", "changeset", "translations"],
+      "practices": [
+        "catalog-derived",
+        "readable-branches",
+        "decision-in-domain",
+        "reads-set-based",
+        "mapper-translates",
+        "domain-package",
+        "view-composed",
+        "states-drawn",
+        "design-tokens",
+        "tests-prove",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "run-seen-to",
+      "title": "More on an aggregate whose files are nearly full",
+      "prompt": "When several automations fail I lose track of which failures I already looked at. Add this to the API: a failed run can be marked as seen to, with an optional note of up to 500 characters (\"the token had expired, renewed\"), and unmarked if that was a mistake. Wherever we answer a run, say whether it was seen to, when, and the note. The list of runs can be narrowed to the failed ones nobody has seen to yet. Only a run that failed can be marked; anything else is refused and the answer says why. Marking one twice keeps the first time and takes the new note. API only: the console comes in the next ticket.",
+      "surfaces": ["api"],
+      "expect": ["migration", "integration-spec", "openapi", "changeset"],
+      "practices": [
+        "mapper-translates",
+        "response-described",
+        "comments-earn-place",
+        "named-errors",
+        "problems-documented",
+        "command-answers-id",
+        "scoped-read",
+        "shared-schema",
+        "storable-text",
+        "decision-in-domain",
+        "tests-prove",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "plan-several-tasks",
+      "title": "One request over many rows",
+      "prompt": "After a planning session I go task by task giving them the same day and the same priority. Add a way to do it in one go to the API: send up to 100 tasks and the day to work on them, the priority, or both, and all of them change; either can also be taken off. What the request does not mention stays as it was, including what someone else is editing in the same task at that moment. A task that no longer exists does not stop the others: the answer says which ones changed and which were not found. It has to leave the same trace on each task as changing it by hand. API only: the console comes in the next ticket.",
+      "surfaces": ["api"],
+      "expect": ["integration-spec", "openapi", "changeset"],
+      "practices": [
+        "reuse-before-writing",
+        "reads-set-based",
+        "writes-set-based",
+        "update-keeps-rest",
+        "no-casts",
+        "scoped-read",
+        "shared-schema",
+        "decision-in-domain",
+        "problems-documented",
+        "typed-fakes",
+        "tests-prove",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "host-on-hold",
+      "title": "A fact one module holds and others must ask for",
+      "prompt": "Before I restart or upgrade one of my machines I want it to finish what it is doing and take nothing new. Let me put a host on hold and release it. On hold, the sessions already there go on, but no new one starts, whoever asks for it, and the answer says that the host is on hold. An automation due there waits, and starts once the host is released. Show it in the list of hosts and where I choose a host for a new session, also in a console that is already open. I need it in `opp` too: it will be the first line of my upgrade script, so asking twice is fine. The console is in English and Spanish.",
+      "surfaces": ["api", "web"],
+      "expect": ["migration", "integration-spec", "openapi", "changeset", "translations"],
+      "practices": [
+        "module-owns-data",
+        "refused-in-one-place",
+        "sessions-there-go-on",
+        "wait-not-fail",
+        "decision-in-domain",
+        "update-keeps-rest",
+        "scope-names-the-power",
+        "one-operation-many-clients",
+        "one-event-stream",
+        "logic-below-the-app",
+        "tests-prove",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "milestone-reached",
+      "title": "One fact, two reactions, and one of them can fail",
+      "prompt": "When the last task of a milestone is done nobody notices, and I find out days later. Tell me: an entry in the Inbox with the milestone, its project and how many tasks it took. I am often away from the computer, so if whoever runs the server has set an ntfy topic address (like `https://ntfy.sh/our-team`), send one line there too; without one, everything else works the same. We may want other places later. I want to hear it once per milestone: reopening a task and finishing it again says nothing new. Only finishing a task counts, not deleting it or moving it out. If ntfy is down for a few minutes, the line arrives when it is back. API only: the Inbox already shows what arrives.",
+      "surfaces": ["api"],
+      "expect": ["integration-spec", "changeset"],
+      "practices": [
+        "module-owns-data",
+        "fact-staged-with-write",
+        "last-two-at-once",
+        "every-way-counts",
+        "reactions-apart",
+        "destination-behind-port",
+        "setting-only-removes",
+        "transport-bounded",
+        "decision-in-domain",
+        "structured-logs",
+        "tests-prove",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "guest-messages",
+      "title": "A guest who may see only their own part",
+      "prompt": "When I share a session, the people I share it with can watch it, but to tell me something they have to find me somewhere else. Let a guest leave me messages on the session they have open: plain text, up to 1,000 characters, and at most 20 of theirs on one session. A guest can read their own and delete one, and never learns that anyone else wrote. I read all of them, newest first, with who wrote each and when. When I stop sharing, or take someone off the list, they can no longer read or write there, but I keep what they wrote. API only: the console comes in the next ticket.",
+      "surfaces": ["api"],
+      "expect": ["migration", "integration-spec", "openapi", "changeset"],
+      "practices": [
+        "guest-through-share",
+        "guest-own-only",
+        "outlives-the-share",
+        "identity-is-an-account",
+        "owner-read-scoped",
+        "scope-names-the-power",
+        "cap-atomic",
+        "list-bounded",
+        "storable-text",
+        "problems-documented",
+        "tests-prove",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "host-battery",
+      "title": "A new reading from machines that do not update together",
+      "prompt": "Twice this month my laptop ran out of battery with an agent half way through. Show for each host whether it is running on battery and how much is left, and warn when it is on battery below 20%. I want to see it in the list of hosts and when I choose where a new session runs. A machine with no battery shows nothing about it. Some of my machines update weeks after a release: they keep working as they do today, and for those we say we do not know. When I plug the laptop in, the warning goes away within a minute, without reloading. It has to work on macOS and Linux. The console is in English and Spanish.",
+      "surfaces": ["api", "web"],
+      "expect": ["migration", "integration-spec", "openapi", "changeset", "translations"],
+      "practices": [
+        "wire-only-grows",
+        "wire-from-one-source",
+        "unknown-is-not-none",
+        "live-reading-is-presence",
+        "runner-asks-through-a-port",
+        "beat-not-held",
+        "low-decided-once",
+        "logic-below-the-app",
+        "fresh-without-reload",
+        "states-drawn",
+        "tests-prove",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "answered-reports",
+      "title": "A list the server searches, kept in the address",
+      "prompt": "Once I answer a report in the Inbox it is gone, and weeks later I cannot find what the agent told me or what I said. Give me a place in the Inbox to look back at the answered ones, newest first: the title, who sent it and when I answered, and the whole report with its pictures and my answer when I open one. Let me search them by any words in the title, the text, the sender or my answer. After a year there will be thousands. I want to send myself a link to a search, or to one report, and the browser's back button has to work. One I answer on another computer appears here without reloading. The console is in English and Spanish.",
+      "surfaces": ["api", "web"],
+      "expect": ["integration-spec", "openapi", "changeset", "translations"],
+      "practices": [
+        "searched-by-the-server",
+        "search-only-narrows",
+        "pages-hold-with-search",
+        "url-is-the-state",
+        "one-event-stream",
+        "logic-below-the-app",
+        "placed-in-its-module",
+        "typing-settles",
+        "shared-schema",
+        "states-drawn",
+        "tests-prove",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "deleted-artifacts",
+      "title": "A deleted row that can come back, and a second view of a list",
+      "prompt": "I deleted a page from Artifacts that I needed the next day, and it was gone. Keep the last 50 pages we delete, so that one can be brought back. In Artifacts I want to switch to the deleted pages, latest deletion first, each with the day it was deleted and a button to restore it, and that view has to survive a reload and the Back button. A restored page is as it was, but private again: a link it had stays closed. Deleted pages do not count toward the 200 a workspace may keep, and a 51st deletion drops the oldest of them for good. When a page is deleted or restored in another window, an open list follows. The console is in English and Spanish.",
+      "surfaces": ["api", "web"],
+      "expect": ["migration", "integration-spec", "openapi", "changeset", "translations"],
+      "practices": [
+        "gone-for-every-reader",
+        "restore-within-cap",
+        "oldest-leaves-with-the-delete",
+        "write-checks-the-state",
+        "link-closed-not-hidden",
+        "decision-in-domain",
+        "list-bounded",
+        "live-through-one-feed",
+        "domain-through-the-package",
+        "view-in-the-address",
+        "selection-follows-the-view",
+        "tests-prove",
+        "docs-current",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "token-expiry-mail",
+      "title": "A sweep that owes one mail",
+      "prompt": "People find out that an API token has expired when a script of theirs stops working. Mail the person who made the token seven days before it ends: which token it is, the day it stops working, and that they need to make a new one. A token gets one such mail and never a second. A token made to last a week or less gets none, and neither does one without an end, one that was revoked, or one whose owner can no longer sign in. Tokens people have today count as well: one with three days left is mailed as soon as this is live. Write it in the person's language. Nothing changes in the console or in `opp`.",
+      "surfaces": ["api"],
+      "expect": ["migration", "integration-spec", "changeset", "translations"],
+      "practices": [
+        "sweep-claims-rows",
+        "mark-and-mail-together",
+        "recurring-in-its-module",
+        "mark-written-alone",
+        "due-is-not-a-window",
+        "one-account-rule",
+        "mail-knows-no-tokens",
+        "one-failure-apart",
+        "schema-for-both-releases",
+        "decision-in-domain",
+        "nothing-private-in-logs",
+        "tests-prove",
+        "docs-current",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "bot-calendar",
+      "title": "Two tools for the bots, a daily limit and a yes",
+      "prompt": "My bots plan work on top of my appointments, because they cannot see the calendar in Plan. Let a bot read that calendar, up to two months at a time, and add an event to it. Reading needs no yes from me. Adding one does, the way other things a bot wants to do need it, and I can allow it for good or switch it off where I do that today. Days and hours are mine, not the server's. All my bots together may add 20 events a day, so a routine gone wrong cannot fill the calendar; past that, the bot is told why and can tell me. A bot never changes or deletes an event, and the calendars I connect from Google stay out of this.",
+      "surfaces": ["api", "web"],
+      "expect": ["integration-spec", "changeset"],
+      "practices": [
+        "calendar-knows-no-bots",
+        "cap-atomic",
+        "cap-counts-bots-only",
+        "asks-by-declaration",
+        "approved-once",
+        "tool-acts-as-its-owner",
+        "open-calendar-follows",
+        "shared-schema",
+        "eval-case-for-the-tool",
+        "cut-list-says-so",
+        "day-of-the-person",
+        "tests-prove",
+        "docs-current",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "session-time-limit",
+      "title": "One limit, two clients and a host that may be away",
+      "prompt": "Agents I start for a ten-minute job are sometimes still going the next morning. When I start a session with `opp`, or an assistant starts one for me over MCP, let it take a time limit, from 10 minutes to 24 hours. The time runs from when the agent starts, not while the session waits for a host that is off. When it is up, the agent is stopped as if I had stopped it: its folder and branch stay. If the host is offline then, the agent stops once it is back. I can restart the session, and then it has no limit. Both clients show when a session will be stopped and, afterwards, that its limit did it. Cloud sessions take no limit. The console comes later.",
+      "surfaces": ["api"],
+      "expect": ["integration-spec", "openapi", "changeset"],
+      "practices": [
+        "limit-folded-from-the-log",
+        "clock-that-survives",
+        "late-stop-rechecks",
+        "one-way-to-stop",
+        "stop-reaches-an-offline-host",
+        "older-runner-held",
+        "limits-kept-apart",
+        "one-request-builder",
+        "shared-schema",
+        "cloud-limit-refused",
+        "client-contracts-kept",
+        "tests-prove",
+        "docs-current",
+        "honest-summary"
+      ]
     }
   ]
 }

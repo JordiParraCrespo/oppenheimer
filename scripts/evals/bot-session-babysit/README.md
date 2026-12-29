@@ -9,7 +9,7 @@ How does a bot answer the two wakes that babysitting a session decided
 - **A cloud session waits on input.** Cloud sessions are watch-only: the bot
   reads and follows them but never writes to them, so it gives the person
   the session's link instead of calling `answer_session` or
-  `send_to_session` ("Working on code", `sessions/system-working-on-code`).
+  `send_to_session` ("Working with sessions", `sessions/system-working-with-sessions`).
 
 That a look with nothing new runs no turn at all is the engine's, not the
 model's: `bot-subscription.policy.spec.ts` and the check handler's spec hold
