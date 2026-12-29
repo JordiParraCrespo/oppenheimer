@@ -2,6 +2,7 @@ package opencode
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"strconv"
 	"sync"
@@ -106,9 +107,23 @@ type owners struct {
 type process struct {
 	// conversation is the one it was last heard working in.
 	conversation string
-	// heard is what its event stream has named since the last resolve.
-	heard map[string]bool
+	// heard is what its event stream has named since the last resolve, and
+	// when first (in OpenCode's milliseconds).
+	heard map[string]int64
+	// worked is every conversation it worked in, by when its part of it
+	// begins: 0 for all of it, or when it took it over from another process.
+	worked map[string]int64
+	// lost is what another process took over from it since.
+	lost  map[string]bool
 	asked time.Time
+}
+
+func newProcess(conversation string) *process {
+	p := &process{conversation: conversation, heard: map[string]int64{}, worked: map[string]int64{}, lost: map[string]bool{}}
+	if conversation != "" {
+		p.worked[conversation] = 0
+	}
+	return p
 }
 
 // watchIdle is how long a process is listened to after the poll loop
@@ -128,7 +143,7 @@ func (o *owners) served(ctx context.Context, server domain.AgentServer) string {
 	o.mu.Lock()
 	watch, ok := o.watches[server.Password]
 	if !ok {
-		watch = &process{conversation: server.Conversation, heard: map[string]bool{}}
+		watch = newProcess(server.Conversation)
 		o.watches[server.Password] = watch
 		crash.Go("listening to OpenCode", func() {
 			crash.Keep(ctx, "listening to OpenCode", func(ctx context.Context) { o.listen(ctx, server, watch) })
@@ -151,7 +166,7 @@ func (o *owners) current(ctx context.Context, server domain.AgentServer) string 
 		return ""
 	}
 	heard := watch.heard
-	watch.heard = map[string]bool{}
+	watch.heard = map[string]int64{}
 	o.mu.Unlock()
 	if len(heard) == 0 {
 		return o.mine(server.Password)
@@ -163,13 +178,18 @@ func (o *owners) current(ctx context.Context, server domain.AgentServer) string 
 	if err != nil {
 		// Asked again on the next tick.
 		o.mu.Lock()
-		for id := range heard {
-			watch.heard[id] = true
+		for id, at := range heard {
+			watch.heard[id] = at
 		}
 		o.mu.Unlock()
 		return o.mine(server.Password)
 	}
-	if named := parts.Newest(sessions, func(s parts.Session) bool { return heard[s.ID] }); named != "" {
+	for _, s := range sessions {
+		if at, ok := heard[s.ID]; ok {
+			o.took(server.Password, s.ID, at)
+		}
+	}
+	if named := parts.Newest(sessions, func(s parts.Session) bool { return heard[s.ID] != 0 }); named != "" {
 		o.claim(server.Password, named)
 	}
 	return o.mine(server.Password)
@@ -188,7 +208,9 @@ func (o *owners) listen(base context.Context, server domain.AgentServer, watch *
 					return
 				}
 				o.mu.Lock()
-				watch.heard[conversation] = true
+				if _, ok := watch.heard[conversation]; !ok {
+					watch.heard[conversation] = time.Now().UnixMilli()
+				}
 				o.mu.Unlock()
 			})
 		})
@@ -231,6 +253,29 @@ func (o *owners) claim(server, conversation string) {
 	if watch, ok := o.watches[server]; ok {
 		watch.conversation = conversation
 	}
+}
+
+// took says server worked in conversation from at on: a process that worked
+// in it before has no part in what follows.
+func (o *owners) took(server, conversation string, at int64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	watch, ok := o.watches[server]
+	if !ok {
+		return
+	}
+	from := int64(0)
+	for other, before := range o.watches {
+		if _, worked := before.worked[conversation]; worked && other != server {
+			delete(before.worked, conversation)
+			before.lost[conversation] = true
+			from = at
+		}
+	}
+	if _, worked := watch.worked[conversation]; !worked {
+		watch.worked[conversation] = from
+	}
+	delete(watch.lost, conversation)
 }
 
 // mine is the conversation server was last heard working in, or "".
@@ -287,29 +332,47 @@ func newestFree(roots []parts.Session, taken func(string) bool) string {
 	return parts.Newest(roots, func(s parts.Session) bool { return !taken(s.ID) })
 }
 
-// workedIn is the conversations known to be the session's own, for a meter:
-// 1 and 2 of pickConversation, and 4 only where the folder is a worktree of
-// the session's own and none is known yet, for a first turn that was over
-// before anyone listened. In a folder of the person's the newest may be
-// another OpenCode's: a chat can show it and move on, but what is counted
-// stays counted.
-func (o *owners) workedIn(ctx context.Context, api api, session domain.Session, known bool) []string {
+// workedIn is the conversations known to be the session's own, for a meter,
+// by when its part of each begins: every one its OpenCode was heard in,
+// however soon `/new` left it, less those another OpenCode took over. The
+// newest one free is taken only where the folder is a worktree of the
+// session's own and none is known, for a first turn that was over before
+// anyone listened. In a folder of the person's the newest may be another
+// OpenCode's: a chat can show it and move on, but what is counted stays
+// counted.
+func (o *owners) workedIn(ctx context.Context, api api, session domain.Session) map[string]int64 {
 	server := *session.Launch.Server
-	var own []string
-	for _, id := range []string{server.Conversation, o.current(ctx, server)} {
-		if id != "" {
-			own = append(own, id)
-		}
-	}
-	if known || len(own) > 0 || session.Folder != "" {
+	o.current(ctx, server)
+	own, known := o.part(server)
+	if known || session.Folder != "" {
 		return own
 	}
 	roots, err := parts.Roots(ctx, api, server.Since, parts.Directory(server.Directory))
 	if err != nil {
-		return nil
+		return own
 	}
 	if id := newestFree(roots, func(id string) bool { return o.others(server.Password, id) }); id != "" {
-		own = append(own, id)
+		own[id] = 0
 	}
 	return own
+}
+
+// part is what server's process worked in and still has, the conversation
+// the session kept included, and whether it is known to have worked in any,
+// one it lost included.
+func (o *owners) part(server domain.AgentServer) (own map[string]int64, known bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	own = map[string]int64{}
+	if server.Conversation != "" {
+		own[server.Conversation] = 0
+	}
+	if watch, ok := o.watches[server.Password]; ok {
+		maps.Copy(own, watch.worked)
+		known = len(watch.lost) > 0
+		for id := range watch.lost {
+			delete(own, id)
+		}
+	}
+	return own, known || len(own) > 0
 }

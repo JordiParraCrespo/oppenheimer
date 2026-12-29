@@ -28,6 +28,7 @@ const password = "the-session-password"
 // password. It answers `limit` with the newest messages, as OpenCode does.
 type server struct {
 	mu       sync.Mutex
+	password string
 	sessions []map[string]any
 	messages map[string][]map[string]any
 	reads    int
@@ -47,7 +48,7 @@ type server struct {
 
 func newServer(t *testing.T) *server {
 	t.Helper()
-	oc := &server{messages: map[string][]map[string]any{}, done: make(chan struct{})}
+	oc := &server{password: password, messages: map[string][]map[string]any{}, done: make(chan struct{})}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /session", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("roots") != "true" {
@@ -134,7 +135,7 @@ func newServer(t *testing.T) *server {
 	})
 	oc.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, given, ok := r.BasicAuth()
-		if !ok || user != domain.AgentServerUser || given != password {
+		if !ok || user != domain.AgentServerUser || given != oc.password {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}

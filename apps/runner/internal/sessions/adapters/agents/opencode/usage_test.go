@@ -3,6 +3,7 @@ package opencode_test
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
@@ -184,6 +185,58 @@ func TestOnlyTheConversationsTheSessionsOpenCodeWorkedInAreCounted(t *testing.T)
 
 	session.State = domain.StateClosed
 	wantTokens(t, reader.Usage(session), want...)
+}
+
+// A conversation the person left with `/new` moments after opening it counts
+// like the others. Regression: two `/new` between two passes, and the work
+// in the middle one in no total.
+func TestAConversationLeftBetweenTwoPassesIsCounted(t *testing.T) {
+	oc := newServer(t)
+	ids := []string{"ses_brief", "ses_last", "ses_main"}
+	for i, id := range ids {
+		oc.conversation(id, at+int64(i))
+		oc.say(id, replied("msg_"+id, at+1000, true))
+	}
+	reader, session := transcript.New(transcript.Options{}), using(t, oc)
+	reader.ServedConversation(t.Context(), session)
+	oc.listened(t, 1)
+	oc.speaksOf("ses_brief")
+	oc.speaksOf("ses_last")
+	chattest.Eventually(t, "all three", func() bool { return len(reader.Usage(session).Tokens) == 3 })
+}
+
+// A conversation another session's OpenCode opened is that session's from
+// then on, and what came before stays the first one's. Regression: its later
+// replies counted in both.
+func TestAConversationTakenOverCountsOnceInEachSession(t *testing.T) {
+	first, second := newServer(t), newServer(t)
+	now := time.Now().UnixMilli()
+	for _, oc := range []*server{first, second} {
+		oc.conversation("ses_main", at)
+		oc.say("ses_main", replied("msg_1", at+1000, true))
+	}
+	reader, one, two := transcript.New(transcript.Options{}), using(t, first), using(t, second)
+	two.ID, two.Launch.Server.Password, two.Launch.Server.Conversation = "s2", "another", ""
+	second.password = "another"
+	two.Folder = "/home/jordi/shop"
+	reader.ServedConversation(t.Context(), one)
+	reader.ServedConversation(t.Context(), two)
+	wantTokens(t, reader.Usage(one), tokensOf("ses_main", 1))
+
+	second.listened(t, 1)
+	second.speaksOf("ses_main")
+	chattest.Eventually(t, "the second session having it", func() bool { return reader.ServedConversation(t.Context(), two) == "ses_main" })
+	for _, oc := range []*server{first, second} {
+		oc.say("ses_main", replied("msg_2", now+60_000, true))
+		oc.mu.Lock()
+		oc.sessions[0]["time"].(map[string]any)["updated"] = now + 60_000
+		oc.mu.Unlock()
+	}
+	wantTokens(t, reader.Usage(one), tokensOf("ses_main", 1))
+	got := reader.Usage(two)
+	if len(got.Tokens) != 1 || got.Tokens[0].Messages != 1 || got.Tokens[0].Hour == hour {
+		t.Fatalf("second session's tokens = %+v, want only the reply made in it", got.Tokens)
+	}
 }
 
 // A first turn that ends before the runner listens is found in the session's
