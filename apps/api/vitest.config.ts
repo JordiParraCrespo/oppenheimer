@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
+import { moduleCache } from './vitest.module-cache';
 
 const include = ['src/**/*.spec.ts'];
 // Integration suites need Docker (`pnpm test:integration`); the relay e2e
@@ -42,6 +43,7 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
+    ...moduleCache('unit'),
     setupFiles: ['./vitest.setup.ts'],
     // `vi.stubEnv` and `vi.stubGlobal` are undone before every test.
     unstubEnvs: true,
