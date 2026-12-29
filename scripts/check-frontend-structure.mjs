@@ -12,7 +12,7 @@
  *  - a feature holds only the kind directories, and a kind directory holds
  *    files, never a sub-directory; so does a concern of a platform kit
  *  - a file is what its kind directory says: a hook's own name in `hooks/`, no
- *    markup in `lib/`, a spec in `__tests__/`, a dialog in `dialogs/`
+ *    markup in `lib/`; in an app also a spec in `__tests__/`, a dialog in `dialogs/`
  *  - in both apps, what is handed what it shows calls no hook that reads
  *    (`reading-hooks.mjs`)
  *  - nothing in the console calls one of React's effects (`react-effects.mjs`)

@@ -1,12 +1,12 @@
 # @oppenheimer/frontend-mobile — concerns, layered
 
-The mobile kit is what `apps/mobile` shares below
-their routes. Its top level is **concerns**, not kinds: `src/<concern>/<kind>/`,
-where a kind is `components/`, `hooks/` or `lib/`, and in `auth` also `forms/`
-or `screens/` (the sign-in, forgot-password and reset-password forms and the
-two screens both mobile apps mount). Most of what
-is here is glue — native modules, storage, a bundler-level bootstrap — so
-`lib/` is the largest kind, and there is no `dialogs/`.
+The mobile kit is what the routes and features of `apps/mobile` build on. Its
+top level is **concerns**, not kinds: `src/<concern>/<kind>/`, where a kind is
+`components/`, `hooks/` or `lib/`, and in `auth` also `forms/` or `screens/`
+(the sign-in, forgot-password and reset-password forms, and the two screens
+that the app mounts). Most of what is here is glue — native modules, storage, a
+bundler-level bootstrap — so `lib/` is the largest kind, and there is no
+`dialogs/`.
 
 The package is source-exported: `main`, and one subpath per concern
 (`./analytics`, `./auth`, `./forms`, `./i18n`, `./layout`, `./platform`,
