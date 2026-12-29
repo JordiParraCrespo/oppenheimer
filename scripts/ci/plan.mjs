@@ -127,6 +127,8 @@ export function plan(
     add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings'], { lane: 'lint api' });
   // The comment standard (`.claude/skills/deslop/SKILL.md`): its five mechanical shapes.
   add('lint', 'Comment standard', 'pnpm', ['check:comments'], { lane: 'lint repo' });
+  // Which workspace package may depend on which: a new edge joins the list or fails.
+  add('lint', 'Dependency map', 'pnpm', ['check:dependency-map'], { lane: 'lint repo' });
   add('lint', 'Feature flags', 'pnpm', ['check:flags']);
   // The agent git guard (`.agents/hooks/git-guard.mjs`): its policy, case by case.
   add('lint', 'Agent git guard', 'pnpm', ['check:hooks'], { lane: 'lint repo' });

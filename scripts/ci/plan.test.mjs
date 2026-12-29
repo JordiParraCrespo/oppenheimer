@@ -98,6 +98,11 @@ test('the frontend audit eval runs when its cases change and on a full run, not 
   assert.deepEqual(step(plan(everything('@oppenheimer/web')), id).after, ['test/turbo test']);
 });
 
+test('the dependency map is checked whatever changed', () => {
+  const { command, args } = step(plan(affected()), 'lint/Dependency map') ?? {};
+  assert.deepEqual([command, args], ['pnpm', ['check:dependency-map']]);
+});
+
 test('--dirty is the lint job alone, nothing that waits for a build or reads HEAD', () => {
   const steps = plan(affected('@oppenheimer/api', '@oppenheimer/web'), { dirty: true });
   assert.deepEqual([...new Set(steps.map((s) => s.job))], ['lint']);
