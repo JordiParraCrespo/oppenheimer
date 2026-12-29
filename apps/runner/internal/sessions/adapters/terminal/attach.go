@@ -300,6 +300,9 @@ func (h *Handler) pump(ctx context.Context, att *attachment) {
 			}
 		}
 		if err != nil {
+			if ctx.Err() == nil {
+				att.typed.unread()
+			}
 			break
 		}
 		if ctx.Err() != nil {
@@ -315,9 +318,13 @@ func (h *Handler) pump(ctx context.Context, att *attachment) {
 	// Its context ends with it, or inputPump, waiting on it, never returns.
 	att.stop()
 	// Usually its window went. When it did not, only this client of tmux ended.
+	open := h.opts.Sessions.WindowOpen(h.port.Life(), att.sessionID, att.window)
+	// Asking tmux may outlast the link, and the next one gives the id to another.
+	if !h.port.Streams().Live(att.epoch) {
+		return
+	}
 	_ = h.port.Send(link.AttachmentClosed{
-		Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: "pty closed",
-		Reattach: h.opts.Sessions.WindowOpen(h.port.Life(), att.sessionID, att.window),
+		Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: "pty closed", Reattach: open,
 	})
 }
 

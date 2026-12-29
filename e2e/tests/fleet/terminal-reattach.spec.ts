@@ -41,18 +41,23 @@ test('a terminal whose client or runner died is attached again', async ({ page }
   };
   await answers('before');
 
+  // Keys typed as a client or a runner dies are not the next one's to have:
+  // each time, wait for that one.
+  const attachedAgain = async (kill: () => void) => {
+    const attached = page.waitForEvent('websocket', {
+      predicate: (socket) => socket.url().includes('/relay/attach'),
+      timeout: 45_000,
+    });
+    kill();
+    await attached;
+    await expect(linkLive(page)).toBeVisible({ timeout: 45_000 });
+  };
+
   const clients = `tmux -L oppenheimer list-clients -t '=opp-${session}' -F '#{client_pid}'`;
   expect(box.host.exec(clients).trim()).not.toBe('');
-  box.host.exec(`${clients} | xargs kill -9`);
+  await attachedAgain(() => void box.host.exec(`${clients} | xargs kill -9`));
   await answers('client-died');
 
-  // Keys typed as a runner dies are not its next one's to have: wait for that one.
-  const attached = page.waitForEvent('websocket', {
-    predicate: (socket) => socket.url().includes('/relay/attach'),
-    timeout: 45_000,
-  });
-  box.host.killRunner();
-  await attached;
-  await expect(linkLive(page)).toBeVisible({ timeout: 45_000 });
+  await attachedAgain(() => box.host.killRunner());
   await answers('runner-died');
 });

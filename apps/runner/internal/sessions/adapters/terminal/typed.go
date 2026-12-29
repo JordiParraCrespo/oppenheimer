@@ -157,6 +157,20 @@ func (t *typing) write(pty io.Writer, frame []byte) (int, error) {
 	return n, err
 }
 
+// unread says that the PTY's client ended on its own: the kernel went on
+// taking keys nobody was left to read, so what was typed says nothing.
+func (t *typing) unread() {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.writing || t.bytes > 0 {
+		t.lost = true
+	}
+	t.sealed = true
+}
+
 // settling is how long until what was typed is in the pane, at the soonest.
 func (t *typing) settling() time.Duration {
 	t.mu.Lock()

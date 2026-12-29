@@ -61,6 +61,23 @@ func TestACountNobodyKnowsStaysUnknownUntilAKeyComes(t *testing.T) {
 	}
 }
 
+// A tmux client that died left keys in a PTY nobody read. Counted as typed, the
+// browser sent only what came after them: a command without its middle.
+func TestKeysTypedToAClientThatDiedAreNotCounted(t *testing.T) {
+	pty := fake.NewPTY(false)
+	hs := newHarness(t, pty, nil, nil)
+	hs.attachCounting(t, 7, streamUnderTest)
+	hs.frame(7, []byte("rm -rf ."))
+	waitWritten(t, pty, "rm -rf .")
+	_ = pty.Close()
+	waitSent[link.AttachmentClosed](t, hs.sent, nil)
+
+	hs.terminals.PTY = fake.NewPTY(false)
+	if got := hs.attachCounting(t, 8, streamUnderTest); got.Resumed {
+		t.Fatalf("the browser was told %+v", got)
+	}
+}
+
 // The browser sends again what the count says is missing, so a key still
 // waiting on the attachment before must never be typed after the count.
 func TestALaterAttachEndsTheTypingOfTheOneBefore(t *testing.T) {
