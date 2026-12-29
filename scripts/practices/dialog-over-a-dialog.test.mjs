@@ -72,6 +72,30 @@ test('a form that makes way is no hit: by its `open`, its condition or its own h
   );
 });
 
+// Regression: a name of the author's own for closing, or for the condition, was not read.
+test('nor is one that is closed by a call of any name, or whose condition has a name', () => {
+  for (const [form, way] of [
+    ['open onClose={close}', 'close()'],
+    ['open onClose={done}', 'done()'],
+    ['open', 'onOpenChange(false)'],
+    ['open', 'closePreferences()'],
+  ]) {
+    assert.deepEqual(formBeside({ form, onDelete: `{ ${way}; setDeleting(true); }` }), [], way);
+  }
+  const named = (condition, form) => `
+export function Form() {
+  const ${condition};
+  return <>
+    <Dialog ${form}><Button onClick={() => setDeleting(true)} /></Dialog>
+    {deleting ? <DeleteHostDialog onClose={() => setDeleting(false)} /> : null}
+  </>;
+}`;
+  const isAsking = 'isAsking = deleting && host !== undefined';
+  assert.deepEqual(linesIn(practice, FORM, named(isAsking, 'open={!isAsking}')), []);
+  assert.deepEqual(linesIn(practice, FORM, named('isEditing = !deleting', 'open={isEditing}')), []);
+  assert.deepEqual(linesIn(practice, FORM, named(isAsking, 'open={isOpen}')), [6]);
+});
+
 test('nor are two dialogs that the page opens, each closing itself', () => {
   assert.deepEqual(
     at(

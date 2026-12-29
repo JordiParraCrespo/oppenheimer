@@ -50,6 +50,24 @@ test('what a part is made of is one press, not two', () => {
   assert.deepEqual(at(told), []);
 });
 
+test('nor is what a handler builds for later, or a part that a function makes', () => {
+  assert.deepEqual(at('<Button onClick={() => show(<Button>Undo</Button>)}>Delete</Button>'), []);
+  const made = '<TooltipTrigger render={(props) => <span {...props} />}>';
+  assert.deepEqual(at(made, '<Button disabled>Save</Button>', '</TooltipTrigger>'), []);
+});
+
+// Regression: it threw on an import of the icons that names none of them.
+test('the icons can be imported under one name', () => {
+  const text = (icons) =>
+    `${icons}\nexport const Open = () => <Button><Icons.ExternalLink /></Button>;`;
+  const from = "from '@oppenheimer/design-system-web/icons';";
+  assert.deepEqual(linesIn(practice, ROW, text(`import * as Icons ${from}`)), []);
+  assert.deepEqual(
+    linesIn(practice, ROW, text("import '@oppenheimer/design-system-web/icons';")),
+    [2],
+  );
+});
+
 test('an icon called like a link is an icon', () => {
   const icon = "import { ExternalLink } from '@oppenheimer/design-system-web/icons';\n";
   const text = `${icon}export const Open = () => <Button>Open <ExternalLink /></Button>;`;
