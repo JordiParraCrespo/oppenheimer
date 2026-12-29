@@ -60,10 +60,11 @@ src/
 - These base classes define the contracts every `apps/api` module extends:
   aggregates, entities, value objects, commands/queries, ports, and mappers.
 - A mapper declares the contract it honours: `PersistenceMapper` when it only
-  stores and loads, `ResponseMapper` when it only answers a client, `Mapper`
-  when it does both. `TypeOrmRepositoryBase` asks for `PersistenceMapper` and
-  nothing more; keep it so. A mapper is not split in two files to fit a
-  contract. `built-entrypoints.spec.ts` compiles a consumer of each.
+  stores and loads, `ResponseMapper` when it only answers a client. In the API
+  those are two classes, each in the layer it serves (`apps/api/ARCHITECTURE.md`,
+  "Mapper"); `Mapper`, which is both, is for the ones not split yet.
+  `TypeOrmRepositoryBase` asks for `PersistenceMapper` and nothing more; keep it
+  so. `built-entrypoints.spec.ts` compiles a consumer of each.
 - Prefer changing a base here over duplicating patterns in modules — but treat
   the public surface as stable; many modules depend on it.
 - The transactional outbox (`outbox/`) is the durability layer for domain

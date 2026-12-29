@@ -977,6 +977,13 @@ export function checkApiStructure(dir, options = {}) {
   const modules = modulesIn(dir);
   const rootMappers = options.rootMappers ?? ROOT_MAPPERS;
   for (const name of modules) checkModule(name, rootMappers.includes(name));
+  for (const name of rootMappers.filter((listed) => !modules.includes(listed))) {
+    fail(
+      name,
+      'stale-root-mappers',
+      `ROOT_MAPPERS: there is no module ${name} — delete its entry in scripts/check-api-structure.mjs`,
+    );
+  }
   checkClock(dir, options.clockReads ?? CLOCK_READS);
 
   // Subtract the ledger, and hold the ledger to being current: an entry that no

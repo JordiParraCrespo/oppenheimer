@@ -576,6 +576,7 @@ test('a mapper is in the layer it serves, and not at the root of a module', () =
   ]);
   // Once they have moved, its line in the list has to go.
   assert.deepEqual(kinds(check(CONFORMING, { rootMappers })), ['stale-root-mappers']);
+  assert.deepEqual(kinds(check(CONFORMING, { rootMappers: ['gone'] })), ['stale-root-mappers']);
 
   const vendors = 'widget/infrastructure/widget-forecast.mapper.ts';
   assert.deepEqual(check({ ...CONFORMING, [vendors]: '' }).outstanding, []);
