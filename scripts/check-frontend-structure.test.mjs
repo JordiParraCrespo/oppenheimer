@@ -1266,14 +1266,21 @@ const TERNARIES = 'src/things/lib/thing-words.ts';
 const NESTED =
   "export const wordsOf = (n: number) => (n === 0 ? 'none' : n === 1 ? 'one' : 'many');\n";
 
-test('a ternary inside another is reported with its line, through parentheses too, in a kit as in an app', () => {
+test('a ternary inside another is reported with its line, through parentheses too, in a kit and a design system as in an app', () => {
   const wrapped = `export const a = (n: number) =>
   n === 0 ? 'none' : (n === 1 ? 'one' : 'many');
 `;
-  const kit = 'packages/frontend/web/src/words.ts';
-  const { report } = check({ [TERNARIES]: wrapped }, { [kit]: NESTED });
+  const packages = [
+    'packages/frontend/web/src/words.ts',
+    'packages/frontend/design-system/web/src/lib/words.ts',
+    'packages/frontend/design-system/mobile/src/lib/words.ts',
+  ];
+  const nested = Object.fromEntries(packages.map((path) => [path, NESTED]));
+  const { report } = check({ [TERNARIES]: wrapped }, nested);
   assert.match(report, /thing-words\.ts: a ternary inside another \(line 2\)/);
-  assert.match(report, /frontend\/web\/src\/words\.ts: a ternary inside another \(line 1\)/);
+  for (const path of packages) {
+    assert.ok(report.includes(`${path}: a ternary inside another (line 1)`), path);
+  }
 });
 
 test("a ternary in a branch's own markup or in a call's argument stands alone", () => {

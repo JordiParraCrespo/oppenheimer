@@ -989,7 +989,11 @@ for (const file of skeletonFiles) {
   for (const { line, message } of slabs) fail(`${name}:${line}: ${message}`);
 }
 
-for (const file of frontendFiles) {
+// The design systems are frontend packages too, one folder deeper than the others.
+const designSystemFiles = ['web', 'mobile'].flatMap((kit) =>
+  sources(join(root, 'packages/frontend/design-system', kit, 'src')),
+);
+for (const file of [...frontendFiles, ...designSystemFiles]) {
   const name = relative(root, file);
   const lines = nestedTernaryLines(readFileSync(file, 'utf8'), name);
   if (lines.length > 0) {
