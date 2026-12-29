@@ -7,7 +7,8 @@ import { provisionedUser, signInAs } from '../../support/web';
  * longer than the window the API answers with. What breaks this: a strip with
  * no height or drawn over the messages, a press that leaves the chat where it
  * was or that the chat's follow pulls back to its end, older messages that
- * come in without their marks, or a strip left on a chat with no margin.
+ * come in without their marks, a tall strip that
+ * takes the wheel from the chat, or a strip left on a chat with no margin.
  */
 test('the marks in a bot’s chat preview its messages and jump to them', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 900 });
@@ -57,6 +58,18 @@ test('the marks in a bot’s chat preview its messages and jump to them', async 
   await expect(strip.getByRole('button')).toHaveCount(count);
   await expect(message(read)).toBeInViewport();
   await expect(mark(read)).toHaveAttribute('aria-current', 'location');
+
+  // A strip taller than its pane leaves the wheel to the chat, and follows it.
+  await page.setViewportSize({ width: 1920, height: 500 });
+  await mark(count - 9).click();
+  const chatTop = () =>
+    page
+      .locator('[data-slot="chat-transcript"]')
+      .evaluate((chat) => chat.closest('.overflow-y-auto')?.scrollTop ?? 0);
+  const before = await chatTop();
+  await page.mouse.wheel(0, -900);
+  await expect.poll(chatTop).toBeLessThanOrEqual(before - 900);
+  await expect(strip.locator('[aria-current]')).toBeInViewport();
 
   await page.setViewportSize({ width: 900, height: 800 });
   await expect(strip).toBeHidden();

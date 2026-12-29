@@ -13,7 +13,8 @@ function messageAtTop(box: HTMLElement, mark: string): string | null {
 }
 
 /**
- * The message the reader has at the top of the chat, as they scroll; at the
+ * The message the reader has at the top of the chat, as they scroll and as
+ * the pane changes size, which can move the lines with no scroll; at the
  * latest it is `last`, however many short ones are on screen with it.
  */
 export function useReadingMessage({
@@ -34,7 +35,12 @@ export function useReadingMessage({
     if (!box) return;
     const read = () => setTop(messageAtTop(box, mark));
     box.addEventListener('scroll', read, { passive: true });
-    return () => box.removeEventListener('scroll', read);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+    observer?.observe(box);
+    return () => {
+      box.removeEventListener('scroll', read);
+      observer?.disconnect();
+    };
   });
   return atLatest ? last : top;
 }

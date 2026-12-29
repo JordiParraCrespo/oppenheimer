@@ -32,7 +32,8 @@ function keyTarget(key: string, at: number, count: number): number | null {
  * draws for that message (`ChatNavigatorPreview`); pressing it is `onJump`.
  *
  * It is one tab stop: the arrows, Home and End move along it. A strip taller
- * than its box scrolls, and keeps the current mark in view. The card only
+ * than its box shows the stretch around the current mark, and follows it: a
+ * wheel over the marks is the chat's, never the strip's own. The card only
  * shows, so it takes no pointer and nothing in it can be pressed.
  */
 function ChatNavigator({
@@ -95,7 +96,7 @@ function ChatNavigator({
         data-slot="chat-navigator"
         aria-label={label}
         onPointerLeave={() => setPointed(null)}
-        className={cn('no-scrollbar flex w-9 flex-col overflow-y-auto', className)}
+        className={cn('flex w-9 flex-col overflow-hidden', className)}
       >
         {items.map((item, at) => {
           const reach = pointedAt < 0 ? undefined : REACH[Math.abs(at - pointedAt)];

@@ -6,7 +6,8 @@ import { sentMessages } from './lib/sent-messages';
 /**
  * Your messages to a bot as marks in the chat's margin, one for each the chat
  * has read: scrolling up into older history brings theirs. The strip stands
- * in the pane's gutter, as tall as the pane.
+ * in the pane's gutter, as tall as the pane. Your bubbles carry an id of their
+ * own for it: another bot's message has a `data-message-id` too, and no mark.
  */
 export function BotChatNavigator({ blocks }: { blocks: readonly ChatTurnBlock[] }) {
   const scroller = useChatPane();
@@ -16,7 +17,7 @@ export function BotChatNavigator({ blocks }: { blocks: readonly ChatTurnBlock[] 
   return (
     <ChatMessagesNavigator
       messages={messages}
-      mark="data-message-id"
+      mark="data-sent-message"
       scroller={scroller}
       atLatest={place.atLatest}
       jump={place.jump}

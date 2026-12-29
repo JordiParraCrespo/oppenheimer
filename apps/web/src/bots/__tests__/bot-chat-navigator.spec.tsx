@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
@@ -9,7 +9,7 @@ import { replayBotChat } from './replay/bot-chat-replay';
  * that opened a turn given a mark as if you had sent it, a message you
  * steered in left without one, a card that shows the bot's "On it" instead of
  * its answer or another message's, or a message that is only an image with no
- * name.
+ * name, or no mark in ink while another bot's message is what the reader is on.
  */
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -156,6 +156,40 @@ describe('BotChatNavigator', () => {
     );
     expect(screen.getByText('Running it.')).toBeTruthy();
     expect(screen.queryByRole('navigation')).toBeNull();
+  });
+
+  it('stays on your message while the reader is on another bot’s', async () => {
+    const event = {
+      kind: 'bot_message',
+      fromBotId: 'b2',
+      fromBotName: 'Oppie',
+      expectsReply: true,
+    };
+    const chat = await open(
+      [turn('t1'), turn('t2'), turn('t3')],
+      [
+        line('t1', 'user', 'One'),
+        line('t2', 'user', 'Two'),
+        line('t3', 'event', 'From the other bot', { event }),
+        line('t3', 'assistant', 'On it.'),
+      ],
+    );
+    expect(chat.container.querySelector('[data-slot="bot-exchange"]')).toBeTruthy();
+    const box = chat.container.querySelector<HTMLElement>('.overflow-y-auto');
+    if (!box) throw new Error('the chat has no scroller');
+    // Far from its end, with every message at the top line.
+    Object.defineProperty(box, 'scrollHeight', { value: 9000 });
+    Object.defineProperty(box, 'clientHeight', { value: 600 });
+    act(() => {
+      box.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+      box.scrollTop = 1000;
+      box.dispatchEvent(new Event('scroll'));
+      box.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+      box.scrollTop = 900;
+      box.dispatchEvent(new Event('scroll'));
+    });
+    expect(screen.getByRole('button', { name: 'bots.chat.toLatest' })).toBeTruthy();
+    expect(marks().map((mark) => mark.getAttribute('aria-current'))).toEqual([null, 'location']);
   });
 
   it('names a message that is only an image by the image', async () => {
