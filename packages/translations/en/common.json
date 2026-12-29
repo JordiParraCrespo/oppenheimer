@@ -162,6 +162,10 @@
       "more": "More emoji",
       "yourReaction": "Your reaction: {{emoji}}",
       "reactFailed": "Could not save the reaction"
+    },
+    "navigator": {
+      "label": "Messages in this chat",
+      "working": "Working on it"
     }
   },
   "search": {

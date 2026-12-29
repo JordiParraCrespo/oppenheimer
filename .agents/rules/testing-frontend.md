@@ -44,6 +44,19 @@ behavior it protects and the change that breaks it.
 | what one keystroke, poll or tick redraws | `*-render.spec.tsx` ("a component whose cost is the point", `frontend-architecture.md`) |
 | a screen wired to the API | `e2e/tests/web/` |
 
+## Specs that share their modules
+
+In `apps/web` and `packages/frontend/web`, a `*.spec.ts` that names no DOM and
+no module mock runs in Node, in one module graph per worker (the `logic`
+project of `vitest-frontend.mjs`, which picks them from their source).
+
+- One that leaves fake timers on, `process.env` changed or a global replaced
+  fails: undo it in `afterEach`, or use `vi.stubEnv`/`vi.stubGlobal`. State
+  kept in a module (a store, a cache) reaches the next file too: reset it.
+- One whose code needs a browser, or asks `typeof window` and is tested for
+  the browser's answer, starts with `// @vitest-environment jsdom`.
+- A `vi.mock` goes in the spec itself; one in a helper stops the run.
+
 ## Prove the spec
 
 `node scripts/tests-prove.mjs` breaks the conditions and the values of the lines

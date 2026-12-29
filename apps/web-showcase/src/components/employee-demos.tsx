@@ -4,13 +4,11 @@ import * as React from 'react';
 
 import {
   type AvatarColor,
-  AvatarColorPicker,
   AvatarPicker,
   BotAvatar,
+  BotCharacterPicker,
   type AvatarOption,
-  type BotFaceParts,
 } from '@oppenheimer/design-system-web/avatar-picker';
-import { BotFacePicker } from '@oppenheimer/design-system-web/bot-face-picker';
 import { Badge } from '@oppenheimer/design-system-web/badge';
 import { BotFaceItem, BotFaces } from '@oppenheimer/design-system-web/bot-faces';
 import { BotItem, BotList } from '@oppenheimer/design-system-web/bot-item';
@@ -29,6 +27,7 @@ import {
   ActivityPanelText,
 } from '@oppenheimer/design-system-web/activity-panel';
 import { RoutineCard } from '@oppenheimer/design-system-web/routine-card';
+import type { MascotMood } from '@oppenheimer/design-system-web/mascot';
 import { PillTab, PillTabs } from '@oppenheimer/design-system-web/pill-tabs';
 import { SegmentedControl, SegmentedControlItem } from '@oppenheimer/design-system-web/segmented-control';
 import {
@@ -73,7 +72,7 @@ function BuiltInGroup({ active, onPick }: { active: string; onPick: (id: string)
       {open ? (
         <BotList>
           {BUILT_IN.map(({ color, ...bot }) => (
-            <BotItem key={bot.id} {...bot} face={{ color, seed: bot.id }} active={bot.id === active} onClick={() => onPick(bot.id)} />
+            <BotItem key={bot.id} {...bot} face={{ color }} active={bot.id === active} onClick={() => onPick(bot.id)} />
           ))}
         </BotList>
       ) : null}
@@ -98,7 +97,7 @@ export function BotItemsDemo() {
           {open ? (
             <BotList>
               {bots.map(({ color, ...bot }) => (
-                <BotItem key={bot.id} {...bot} face={{ color, seed: bot.id }} active={bot.id === active} onClick={() => setActive(bot.id)} />
+                <BotItem key={bot.id} {...bot} face={{ color }} active={bot.id === active} onClick={() => setActive(bot.id)} />
               ))}
             </BotList>
           ) : null}
@@ -158,7 +157,7 @@ function FoldedBots({ width, count }: { width: string; count: number }) {
                   key={bot.id}
                   {...bot}
                   label={bot.name}
-                  face={{ color, seed: bot.id }}
+                  face={{ color }}
                   active={bot.id === active}
                   onClick={() => setActive(bot.id)}
                 />
@@ -174,7 +173,7 @@ function FoldedBots({ width, count }: { width: string; count: number }) {
       <SidebarFoldPanel open={open}>
         <BotList className="mx-3">
           {bots.map(({ color, ...bot }) => (
-            <BotItem key={bot.id} {...bot} face={{ color, seed: bot.id }} active={bot.id === active} onClick={() => setActive(bot.id)} />
+            <BotItem key={bot.id} {...bot} face={{ color }} active={bot.id === active} onClick={() => setActive(bot.id)} />
           ))}
         </BotList>
       </SidebarFoldPanel>
@@ -224,62 +223,63 @@ export function AvatarPickerDemo() {
   );
 }
 
-const COLOR_NAMES: Record<AvatarColor, string> = {
-  mint: 'Mint',
-  tangerine: 'Tangerine',
-  snow: 'Snow',
-  sky: 'Sky',
-  lilac: 'Lilac',
-  lemon: 'Lemon',
-  coral: 'Coral',
-  moss: 'Moss',
+const CHARACTERS: Record<AvatarColor, string> = {
+  mint: 'Meitner',
+  tangerine: 'Oppie',
+  snow: 'Albert',
+  sky: 'Bohr',
+  lilac: 'Curie',
+  lemon: 'Noether',
+  coral: 'Feynman',
+  moss: 'Wu',
 };
 
-const FACE_NAMES = {
-  hat: { fedora: 'Fedora', porkpie: 'Porkpie', bowler: 'Bowler', tophat: 'Top hat', cap: 'Cap', beanie: 'Beanie' },
-  eyes: { dots: 'Dots', happy: 'Happy', wink: 'Wink', big: 'Wide' },
-  mouth: { smile: 'Smile', grin: 'Grin', o: 'Surprised' },
-};
-
-export function BotFacePickerDemo() {
-  const [face, setFace] = React.useState<BotFaceParts | null>(null);
+export function BotCharacterPickerDemo() {
+  const [character, setCharacter] = React.useState<AvatarColor>('lilac');
   return (
-    <div className="flex w-full flex-wrap items-start gap-8 rounded-lg bg-canvas-recessed p-4">
-      <BotAvatar option={{ initials: 'NB' }} size={72} face={{ color: 'tangerine', seed: 'new-bot', parts: face }} />
-      <div className="rounded-lg bg-card px-5 py-4">
-        <BotFacePicker
-          value={face}
-          onValueChange={setFace}
-          color="tangerine"
-          seed="new-bot"
-          labels={{ hat: 'Hat', eyes: 'Eyes', mouth: 'Mouth', reset: 'Use its own face' }}
-          optionNames={FACE_NAMES}
+    <div className="w-full max-w-180 rounded-lg bg-canvas-recessed p-4">
+      <div className="rounded-lg bg-card px-5 py-5">
+        <BotCharacterPicker
+          value={character}
+          onValueChange={setCharacter}
+          initials="NB"
+          name="New Bot"
+          characterNames={CHARACTERS}
+          label="Character"
         />
       </div>
     </div>
   );
 }
 
-export function AvatarColorPickerDemo() {
-  const [color, setColor] = React.useState<AvatarColor>('tangerine');
+const MOODS: { value: MascotMood; label: string }[] = [
+  { value: 'idle', label: 'Idle' },
+  { value: 'working', label: 'Working' },
+  { value: 'needs', label: 'Needs you' },
+  { value: 'asleep', label: 'Asleep' },
+];
+
+export function MascotDemo() {
+  const [mood, setMood] = React.useState<MascotMood>('idle');
   return (
-    <div className="flex w-full flex-col gap-6">
-      <div className="flex items-center gap-3">
-        {(Object.keys(COLOR_NAMES) as AvatarColor[]).map((key) => (
-          <BotAvatar key={key} option={{ initials: 'NB' }} size={36} face={{ color: key, seed: 'new-bot' }} />
+    <div className="flex w-full flex-col items-start gap-4">
+      <SegmentedControl value={mood} onValueChange={(next) => setMood(next as MascotMood)} aria-label="Mood">
+        {MOODS.map(({ value, label }) => (
+          <SegmentedControlItem key={value} value={value}>
+            {label}
+          </SegmentedControlItem>
         ))}
-      </div>
-      <div className="w-full max-w-180 rounded-lg bg-canvas-recessed p-4">
-        <div className="rounded-lg bg-card px-5 py-4">
-          <AvatarColorPicker
-            value={color}
-            onValueChange={setColor}
-            initials="NB"
-            seed="new-bot"
-            name="New Bot"
-            colorNames={COLOR_NAMES}
-          />
-        </div>
+      </SegmentedControl>
+      <div className="flex flex-wrap gap-4">
+        {(Object.keys(CHARACTERS) as AvatarColor[]).map((color) => (
+          <div key={color} className="flex flex-col items-center gap-2">
+            <BotAvatar option={{ initials: 'NB' }} size={96} face={{ color }} mood={mood} />
+            <span className="flex items-center gap-1.5 text-[13px]">
+              <BotAvatar option={{ initials: 'NB' }} size={20} face={{ color }} />
+              {CHARACTERS[color]}
+            </span>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -493,7 +493,7 @@ export function EmployeesSection() {
         id="botitem"
         title="BotItem"
         meta="bot-item.tsx"
-        desc="An employee in the sidebar, on one line: a 20px square photo (its drawn face until one loads), then the name, which shimmers while the bot works, as a working session's does (a green dot on the photo's corner is `live`, for a surface that wants one). The last message is the row's tooltip, beside it on hover. Unread sets the name at 600 with a blue dot at the end; a bot that needs input reads the same with an amber dot. Groups head with SidebarProjectHeader's eyebrow tone, the Built-in one with a lock marker; before the first bot, SidebarEmptyCard says what will appear and offers New bot; the open chat rests on the selected wash. 32px, the nav radius, rows 1px apart in a BotList. SortableBotItem moves one to another group on the shell's drag layer."
+        desc="An employee in the sidebar, on one line: a 20px square photo (its character's face until one loads), then the name, which shimmers while the bot works, as a working session's does (a green dot on the photo's corner is `live`, for a surface that wants one). The last message is the row's tooltip, beside it on hover. Unread sets the name at 600 with a blue dot at the end; a bot that needs input reads the same with an amber dot. Groups head with SidebarProjectHeader's eyebrow tone, the Built-in one with a lock marker; before the first bot, SidebarEmptyCard says what will appear and offers New bot; the open chat rests on the selected wash. 32px, the nav radius, rows 1px apart in a BotList. SortableBotItem moves one to another group on the shell's drag layer."
         code={`<BotList><SortableBotItem id={bot.id} name="Release Bot" initials="RB" image={photo} preview={last} working active /></BotList>`}
       >
         <BotItemsDemo />
@@ -520,23 +520,23 @@ export function EmployeesSection() {
       </Spec>
 
       <Spec
-        id="avatarcolorpicker"
-        title="AvatarColorPicker"
-        meta="avatar-picker.tsx"
-        desc="A bot's colour, while avatars are drawn rather than photos: the 72px face on the current colour over the bot's name, then the eight colours as 32px swatches, the picked one ringed in ink with the card's gap inside the ring. The colours are the --avatar-* tokens, the same in both themes. BotAvatar and BotItem take face (the colour and the bot's id) to draw it (a hat, eyes and a mouth picked from the id, cut out like a sticker on a darker shade); without one they draw the initials."
-        code={`<AvatarColorPicker value={color} onValueChange={save} initials="NB" seed={bot.id} name="New Bot" colorNames={names} />`}
+        id="mascot"
+        title="Mascot"
+        meta="mascot.tsx"
+        desc="The plush scientists a bot can be, from @oppenheimer/mascots: one for each avatar colour. Mascot is the whole character doing what mood says, a short silent clip that loops; its still stands there until the clip can play, and in place of it under reduced motion. A change of mood holds the clip on screen until the next can play, and one that was asleep wakes first. MascotFace is the face close up, still. BotAvatar picks between them by size: the face up to 44px, the whole character from 56px."
+        code={`<BotAvatar option={{ initials: 'NB' }} size={96} face={{ color: 'lilac' }} mood="working" />`}
       >
-        <AvatarColorPickerDemo />
+        <MascotDemo />
       </Spec>
 
       <Spec
-        id="botfacepicker"
-        title="BotFacePicker"
-        meta="bot-face-picker.tsx"
-        desc="A bot's face, on BotSettings' Profile under its colour: Hat, Eyes and Mouth, each a row of 36px faces in the bot's colour that change only that part, the worn one ringed in ink. Until its owner picks, the rows show the face the bot's id picks; Use its own face goes back to it. BotAvatar and BotItem draw the picked face through face.parts."
-        code={`<BotFacePicker value={bot.avatarFace} onValueChange={save} color={bot.avatarColor} seed={bot.id} labels={labels} optionNames={names} />`}
+        id="botcharacterpicker"
+        title="BotCharacterPicker"
+        meta="avatar-picker.tsx"
+        desc="Which of the eight characters a bot is, on BotSettings' Profile: the 96px one it is now over the bot's name, then the eight as 40px faces over their names, the picked one on the selected wash as in AvatarPicker. The value is the avatar colour that is the character. Arrow keys move through them."
+        code={`<BotCharacterPicker value={color} onValueChange={setColor} initials="NB" name="New Bot" characterNames={names} label="Character" />`}
       >
-        <BotFacePickerDemo />
+        <BotCharacterPickerDemo />
       </Spec>
 
       <Spec
@@ -549,7 +549,7 @@ export function EmployeesSection() {
         <div className="flex flex-wrap items-start gap-6">
           <ActivityPanel className="h-auto rounded-lg border">
             <ActivityPanelHead
-              avatar={<BotAvatar option={{ initials: 'JU' }} size={96} face={{ color: 'mint', seed: 'juno' }} />}
+              avatar={<BotAvatar option={{ initials: 'JU' }} size={96} face={{ color: 'mint' }} />}
               name="Juno"
               status={<StatusDot state="completed" density="compact">Connected</StatusDot>}
             />

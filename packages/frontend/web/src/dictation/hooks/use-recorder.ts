@@ -141,9 +141,9 @@ export function useRecorder({
     setState('recording');
   }
 
+  // Back to idle too: a screen hidden rather than unmounted (`Activity`) keeps its state.
   useOnUnmount(() => {
-    attempt.current += 1;
-    closeRecording(recording);
+    finish(false);
   });
 
   return {
