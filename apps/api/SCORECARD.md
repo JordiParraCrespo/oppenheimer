@@ -206,7 +206,7 @@ The first guide listed 13 gaps that no assignment covered. Twelve are closed:
 | --- | --- |
 | 1. CI did not type-check the API's specs | #1491: the `Typecheck` step compiles them |
 | 2. CI did not check `openapi.json` and the client | #1493: "API document and client are current" |
-| 3. `@ApiProblemResponse` was not compared with what a route can raise | `route-documentation.spec.ts` for what a route's own files raise, and the practice `undocumented-failure` for what every handler it sends to and every function they call raises too. The older routes that leave one out are in its ledger |
+| 3. `@ApiProblemResponse` was not compared with what a route can raise | `route-documentation.spec.ts` for what a route's own files raise, and the practice `undocumented-failure` for what every handler it sends to raises by name, and what a function of theirs raises whatever it is given. What an entity or a port refuses, and what a function refuses in some cases, is a reviewer's question. The older routes that leave one out are in its ledger |
 | 4, 13. Engine purity, and the SDK's public API | #1490 |
 | 5. Bull Board left out ten queues | #1531: it shows whatever is registered |
 | 6. The evals' README named the wrong recorder | fixed with this table |

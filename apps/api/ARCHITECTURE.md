@@ -55,8 +55,9 @@ no import shows, and a practice holds each: that a use case runs no statement
 (`statement-in-a-use-case`), and that a controller is handed the buses and what builds
 its answer, and nothing else of `application/` (`controller-skips-the-bus`). A mapper
 builds it, and has no port. Where an answer needs one, a factory in `application/`
-builds it: `SessionResponseFactory`, which the import rule lets through by name. Four
-controllers of `profile` ask the avatar storage themselves. The rule names them too,
+builds it: `SessionResponseFactory`, which the import rule
+`application-knows-no-interface` lets through by name. Four controllers of `profile`
+ask the avatar storage themselves. `controllers-inject-no-port` names those four,
 until `GetProfileQuery` answers with the avatar's link.
 
 ## The module contract
@@ -630,8 +631,9 @@ still be unnavigable.
 - **`pnpm ci:local`** runs them in its lint job, before a push. Pull requests
   get no GitHub CI: the report they carry is the proof, and the scheduled run
   on `main` repeats it.
-- **Claude Code Stop hook** (`.agents/hooks/arch-check.sh`) runs the same checks
-  at the end of a turn that leaves uncommitted changes in `apps/api/src`, so
-  violations are caught in-loop, and runs one that failed until it passes. What
-  else the turn has committed, it does not look at, and `pnpm ci:local` does.
+- **Claude Code Stop hook** (`.agents/hooks/arch-check.sh`) runs them, all but
+  the module graph, at the end of a turn that leaves uncommitted changes in
+  `apps/api/src`, so violations are caught in-loop, and runs one that failed
+  until it passes. What else the turn has committed, it does not look at, and
+  `pnpm ci:local` does.
 - **`.agents/rules/`** surface the conventions to the agent while editing.

@@ -127,33 +127,28 @@ made-up one (`setting-default-typed-twice`). `get` is for a key a deployment may
 leave out.
 
 ```typescript
-// WRONG — inline lookups + nested ternaries in the use case
-async execute(command: SendInvitationCommand): Promise<void> {
-  const frontendUrl = this.configService.getOrThrow<string>('app.frontendUrl');
-  const acceptUrl =
-    command.acceptUrl ??
-    this.configService.get<string>('invitations.acceptUrl') ??
-    `${frontendUrl}/accept-invitation`;
+// WRONG — the lookups and their fallbacks stand in the method
+async synthesize(text: string): Promise<Buffer> {
+  const baseUrl =
+    this.config.get<string>('voice.ttsBaseUrl') ?? this.config.get<string>('voice.sttBaseUrl');
+  const model = this.config.get<string>('voice.ttsModel');
+  if (!baseUrl || !model) throw new VoiceSynthesisNotConfiguredError();
   // ...
 }
 
-// CORRECT — the use case reads `command.x ?? this.defaultX`
-async execute(command: SendInvitationCommand): Promise<void> {
-  await this.mailer.sendInvitation({
-    acceptUrl: command.acceptUrl ?? this.defaultAcceptUrl,
-    // ...
-  });
+// CORRECT — the method names what it needs, and a getter knows where that comes from
+async synthesize(text: string): Promise<Buffer> {
+  const { baseUrl, model } = this;
+  if (!baseUrl || !model) throw new VoiceSynthesisNotConfiguredError();
+  // ...
 }
 
-private get frontendUrl(): string {
-  return this.configService.getOrThrow<string>('app.frontendUrl');
+private get baseUrl(): string | undefined {
+  return this.config.get<string>('voice.ttsBaseUrl') ?? this.config.get<string>('voice.sttBaseUrl');
 }
 
-private get defaultAcceptUrl(): string {
-  return (
-    this.configService.get<string>('invitations.acceptUrl') ??
-    `${this.frontendUrl}/accept-invitation`
-  );
+private get model(): string | undefined {
+  return this.config.get<string>('voice.ttsModel');
 }
 ```
 
