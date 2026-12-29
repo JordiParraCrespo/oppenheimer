@@ -20,6 +20,7 @@ package git
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -71,6 +72,7 @@ type Client struct {
 	// credentialHelper, when set, is the command git calls for a password.
 	// It is the runner's own `credential-helper` subcommand.
 	credentialHelper string
+	logger           *slog.Logger
 
 	// stores serialises the work on one store, keyed by its path. Creates run
 	// side by side, and two sessions on a repository this host has never
@@ -109,6 +111,8 @@ type Options struct {
 	// Spares keeps one worktree per store checked out ahead of the next
 	// create.
 	Spares bool
+	// Logger hears of a person's hook that failed; nil is the default one.
+	Logger *slog.Logger
 }
 
 // New builds the client.
@@ -117,7 +121,12 @@ func New(opts Options) *Client {
 	if binary == "" {
 		binary = "git"
 	}
+	logger := opts.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &Client{
+		logger: logger,
 		layout: opts.Layout, binary: binary, credentialHelper: opts.CredentialHelper,
 		stores: map[string]chan struct{}{}, prewarm: opts.Spares, spares: map[string]*spare{},
 		deepening: map[string]chan struct{}{}, fetched: map[storeRef]time.Time{},

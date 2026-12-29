@@ -5,9 +5,3 @@
  * API never hears of it, and the bot's chat and routines go on as before.
  */
 export const HIDDEN_BOTS_KEY = 'oppenheimer.bots.hidden';
-
-/** `hidden` with `id` hidden, or shown. */
-export function withHiddenBot(hidden: readonly string[], id: string, shown: boolean): string[] {
-  const rest = hidden.filter((hiddenId) => hiddenId !== id);
-  return shown ? rest : [...rest, id];
-}
