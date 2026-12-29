@@ -10,7 +10,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { assertCanAccessUser } from '../../application/user-access.policy';
 import type { UserEntity } from '../../domain/user.entity';
 import { UserResponseDto } from '../../dtos/user.response.dto';
-import { UserMapper } from '../../user.mapper';
+import { UserResponseMapper } from '../../dtos/user-response.mapper';
 import { FindUserByIdQuery } from './find-user-by-id.query';
 
 @ApiTags('Users')
@@ -21,7 +21,7 @@ import { FindUserByIdQuery } from './find-user-by-id.query';
 export class FindUserByIdHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: UserMapper,
+    private readonly mapper: UserResponseMapper,
   ) {}
 
   @Get(':id')

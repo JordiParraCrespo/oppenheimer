@@ -16,9 +16,9 @@ import type { FindOperator } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
-import { RoleMapper } from '../../roles.mapper';
 import { RoleOrmEntity } from '../role.orm-entity';
 import { RoleRepository } from '../role.repository';
+import { RoleMapper } from '../roles.mapper';
 
 const ORG_A = '00000000-0000-4000-8000-00000000000a';
 const ORG_B = '00000000-0000-4000-8000-00000000000b';

@@ -549,5 +549,5 @@ which the console polls; an open chat with a bot has a stream of its own
   ports, mapper interface, domain exceptions) live in `@oppenheimer/backend-ddd`
 - Filters, interceptors, pipes, and shared interfaces go in `@oppenheimer/backend-core`, not in `apps/api`
 - Email layouts go in `packages/backend/email/src/templates/` as React components;
-  a product email's copy is the API's (`queue/email-job.mapper.ts`)
+  a product email's copy is the API's (`queue/infrastructure/email-job.mapper.ts`)
 - Shared types/schemas go in `packages/shared`, not duplicated in apps

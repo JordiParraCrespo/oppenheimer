@@ -20,8 +20,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { RoleEntity } from '../../domain/role.entity';
 import { RoleResponseDto } from '../../dtos/role.response.dto';
+import { RoleResponseMapper } from '../../dtos/roles-response.mapper';
 import { FindUserRolesQuery } from '../../queries/find-user-roles/find-user-roles.query';
-import { RoleMapper } from '../../roles.mapper';
 import { AssignUserRolesCommand } from './assign-user-roles.command';
 import { AssignUserRolesRequest } from './assign-user-roles.request.dto';
 
@@ -34,7 +34,7 @@ export class AssignUserRolesHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: RoleMapper,
+    private readonly mapper: RoleResponseMapper,
   ) {}
 
   @Put(':userId/roles')

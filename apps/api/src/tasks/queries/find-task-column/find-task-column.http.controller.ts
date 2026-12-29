@@ -27,7 +27,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { TaskColumnPage } from '../../database/task.repository.port';
 import { TaskColumnPageResponseDto } from '../../dtos/task.response.dto';
-import { TaskMapper } from '../../task.mapper';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTaskColumnQuery } from './find-task-column.query';
 import { FindTaskColumnRequest } from './find-task-column.request.dto';
 
@@ -40,7 +40,7 @@ import { FindTaskColumnRequest } from './find-task-column.request.dto';
 export class FindTaskColumnHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Get('columns/:status')

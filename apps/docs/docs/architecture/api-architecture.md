@@ -119,15 +119,12 @@ shape is unclear.
 
 ### Mapper
 
-`UserMapper` implements `Mapper<UserEntity, UserOrmEntity, UserResponseDto>`:
+A mapper is in the layer it serves:
 
-- `toPersistence()` — domain entity → ORM record, writing only app-owned columns
-- `toDomain()` — ORM record → domain entity
-- `toResponse()` — domain entity → response DTO, never leaking sensitive fields
-
-It is still one class at the module's root. New mappers are split by the layer they
-serve, as in `projects/`: `database/project.mapper.ts` for rows and
-`dtos/project-response.mapper.ts` for the answer.
+- `database/user.mapper.ts`: `toPersistence()` turns the domain entity into the ORM
+  record, writing only app-owned columns, and `toDomain()` turns it back
+- `dtos/user-response.mapper.ts`: `toResponse()` turns the domain entity into the
+  response DTO, never leaking sensitive fields
 
 ### Routes
 

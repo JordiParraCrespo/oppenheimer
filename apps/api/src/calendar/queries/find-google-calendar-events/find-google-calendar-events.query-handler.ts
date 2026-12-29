@@ -11,11 +11,11 @@ import {
   CALENDAR_PROVIDER,
   TOKEN_SEALER,
 } from '../../calendar.di-tokens';
-import type { ConnectionCalendarEvent } from '../../calendar-event.mapper';
 import type { CalendarConnectionRepositoryPort } from '../../database/calendar-connection.repository.port';
 import type { CalendarConnectionEntity } from '../../domain/calendar-connection.entity';
 import { dropDuplicateEvents } from '../../domain/calendar-event-dedupe.policy';
 import { isReadableRange } from '../../domain/calendar-range.policy';
+import type { ConnectionCalendarEvent } from '../../infrastructure/calendar-provider.port';
 import {
   CalendarGrantRevokedError,
   type CalendarProviderPort,

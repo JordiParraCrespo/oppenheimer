@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
-import { CloudAgentCredentialMapper } from '../cloud-agent-credential.mapper';
+import { CloudAgentCredentialMapper } from '../database/cloud-agent-credential.mapper';
 import { CloudAgentCredentialOrmEntity } from '../database/cloud-agent-credential.orm-entity';
 import { CloudAgentCredentialRepository } from '../database/cloud-agent-credential.repository';
 import { CloudAgentCredentialEntity } from '../domain/cloud-agent-credential.entity';

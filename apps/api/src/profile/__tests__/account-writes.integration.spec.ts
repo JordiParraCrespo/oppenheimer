@@ -9,9 +9,9 @@ import { DeleteUserCommand } from '../../users/commands/delete-user/delete-user.
 import { DeleteUserCommandHandler } from '../../users/commands/delete-user/delete-user.command-handler';
 import { UpdateUserCommand } from '../../users/commands/update-user/update-user.command';
 import { UpdateUserCommandHandler } from '../../users/commands/update-user/update-user.command-handler';
+import { UserMapper } from '../../users/database/user.mapper';
 import { UserOrmEntity } from '../../users/database/user.orm-entity';
 import { UserRepository } from '../../users/database/user.repository';
-import { UserMapper } from '../../users/user.mapper';
 import { DeleteAvatarCommand } from '../commands/delete-avatar/delete-avatar.command';
 import { DeleteAvatarCommandHandler } from '../commands/delete-avatar/delete-avatar.command-handler';
 import { UpdateProfileCommand } from '../commands/update-profile/update-profile.command';

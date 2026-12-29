@@ -10,7 +10,7 @@ import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import type { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { InboxMarkResponseDto } from '../../dtos/inbox-mark.response.dto';
-import { InboxMarkMapper } from '../../inbox-mark.mapper';
+import { InboxMarkResponseMapper } from '../../dtos/inbox-mark-response.mapper';
 import { FindInboxMarkQuery } from '../../queries/find-inbox-mark/find-inbox-mark.query';
 import { PutInboxMarkCommand } from './put-inbox-mark.command';
 import { PutInboxMarkRequest } from './put-inbox-mark.request.dto';
@@ -24,7 +24,7 @@ export class PutInboxMarkHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: InboxMarkMapper,
+    private readonly mapper: InboxMarkResponseMapper,
   ) {}
 
   @Put('marks/:itemKey')
