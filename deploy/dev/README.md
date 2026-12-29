@@ -223,9 +223,10 @@ configuration](#changing-the-configuration)).
 ## The landing page
 
 `apps/landing` is served on a hostname of its own, by the `landing` container.
-It is off until `LANDING_HOSTNAME` is set, and a deploy never waits for it: a
-landing page that is down does not hold back or roll back the console. The
-pages link to each other by the two addresses at the top of
+It is off until `LANDING_HOSTNAME` is set. A deploy does not wait for it to be
+healthy, so a landing page that is down does not roll back the console; one
+whose image does not build, pull or start does fail the deploy, like any
+other image here. The pages link to each other by the two addresses at the top of
 `.github/workflows/deploy-dev.yml` (`LANDING_URL`, `CONSOLE_URL`), which are
 baked into the images.
 
@@ -236,14 +237,15 @@ To turn it on, from a checkout of the commit that is deployed:
 tar -czf - deploy/dev scripts/runner/sign-release.sh \
   | ssh admin@oppenheimer-dev 'mkdir -p /tmp/oppenheimer && tar -xzf - -C /tmp/oppenheimer'
 ssh admin@oppenheimer-dev sudo /tmp/oppenheimer/deploy/dev/bin/oppctl setup
-# 2. LANDING_HOSTNAME=example.com, the host of LANDING_URL
+# 2. add the line LANDING_HOSTNAME=example.com, the host of LANDING_URL
 ssh -t admin@oppenheimer-dev sudo -u deploy nano /srv/oppenheimer/config/host.env
-# 3. the DNS record, through the same tunnel
+# 3. the DNS record, through the same tunnel (a record already on that name
+#    has to be removed first)
 cloudflared tunnel route dns oppenheimer-dev example.com
 ```
 
 Then run **Deploy dev** again. To turn it off, empty `LANDING_HOSTNAME` and
-deploy.
+deploy, which also removes its container.
 
 ## Runner releases
 

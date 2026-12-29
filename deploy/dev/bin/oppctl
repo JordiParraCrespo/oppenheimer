@@ -70,11 +70,17 @@ load_host_env() {
 # compose file and image pins and this server's settings. It runs from /:
 # compose stats its working directory, and `sudo -u deploy oppctl …` from a
 # home `deploy` cannot read would fail with "stat .: permission denied".
+#
+# The landing page's service is on where the release carries its image, not
+# where LANDING_HOSTNAME is set: the setting comes before the first release
+# that has the image, and compose refuses a whole project over one service
+# without one, the dump and the rollback of the release before included.
 compose() {
-  local rel="$1"; shift
+  local rel="$1" landing=(); shift
+  if grep -q '^LANDING_IMAGE=.' "$rel/release.env"; then landing=(--profile landing); fi
   (cd / && OPP_CONFIG="$CONFIG" docker compose -p "$PROJECT" --project-directory "$rel" -f "$rel/compose.yml" \
     --env-file "$CONFIG/host.env" --env-file "$rel/release.env" \
-    ${LANDING_HOSTNAME:+--profile landing} "$@")
+    "${landing[@]}" "$@")
 }
 
 current_release() { readlink -e "$CURRENT" 2>/dev/null || true; }
@@ -252,6 +258,12 @@ start_release() {
   for svc in "${ROLLED[@]}"; do
     roll "$rel" "$svc" || { warn "$svc did not roll out; nothing after it was touched"; return 1; }
   done
+  # Compose counts a service whose profile is off as neither running nor an
+  # orphan, so the container of a landing page turned off is removed here.
+  if ! grep -q '^LANDING_IMAGE=.' "$rel/release.env"; then
+    docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" \
+      --filter label=com.docker.compose.service=landing | xargs -r docker rm -f >/dev/null || true
+  fi
 }
 
 # Healthy containers, then one request through the same path a browser takes

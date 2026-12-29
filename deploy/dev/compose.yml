@@ -185,10 +185,10 @@ services:
       timeout: 5s
       retries: 3
 
-  # The landing page: static files behind nginx, with no way to the API or the
-  # database. Its profile is on only when host.env sets LANDING_HOSTNAME
-  # (`oppctl`), and nothing waits for it, so a landing page that is down never
-  # holds back or rolls back the console.
+  # The landing page: static files behind nginx. A deploy with LANDING_HOSTNAME
+  # set pulls its image, and `oppctl` turns the profile on for a release that
+  # has one. Its health is not waited for: one that is unhealthy never rolls
+  # back the console.
   landing:
     image: ${LANDING_IMAGE:-}
     restart: unless-stopped
