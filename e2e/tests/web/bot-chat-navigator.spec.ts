@@ -71,6 +71,19 @@ test('the marks in a bot’s chat preview its messages and jump to them', async 
   await expect.poll(chatTop).toBeLessThanOrEqual(before - 900);
   await expect(strip.locator('[aria-current]')).toBeInViewport();
 
+  // Pressing the first mark in view, over and over, gets to the oldest message.
+  const firstInView = () =>
+    strip.evaluate((nav) => {
+      const top = nav.getBoundingClientRect().top;
+      const marks = [...nav.querySelectorAll('button')];
+      const first = marks.find((button) => button.getBoundingClientRect().top >= top);
+      return first?.getAttribute('aria-label') ?? '';
+    });
+  await expect(async () => {
+    await strip.getByRole('button', { name: await firstInView(), exact: true }).click();
+    await expect(mark(0)).toHaveAttribute('aria-current', 'location', { timeout: 200 });
+  }).toPass();
+
   await page.setViewportSize({ width: 900, height: 800 });
   await expect(strip).toBeHidden();
 });
