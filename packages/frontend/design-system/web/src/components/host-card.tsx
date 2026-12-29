@@ -10,7 +10,16 @@ type HostCardStatus = 'running' | 'idle' | 'offline';
 
 // Two columns, the dot's and the rest, so the detail lines up with the name
 // because it sits in the same column, not by an offset.
-const FRAME = 'grid grid-cols-[7px_minmax(0,1fr)] gap-x-3.5 rounded-lg border border-border-subtle bg-card pr-4 pl-5';
+// A container, so the card stacks by its own width, wherever it is drawn.
+const FRAME = '@container grid grid-cols-[7px_minmax(0,1fr)] gap-x-3.5 rounded-lg border border-border-subtle bg-card pr-4 pl-5';
+
+// The card's own row: side by side, or one under the other on a phone, where
+// the actions alone are as wide as the card.
+const ROW = 'flex flex-col gap-2.5 py-4.5 @xl:flex-row @xl:items-center @xl:gap-3.5';
+const DOT = 'mt-6 size-[7px] rounded-pill @xl:mt-0 @xl:self-center';
+const IDENTITY = 'flex min-w-0 flex-col gap-0.75 @xl:flex-1';
+const STATE =
+  'flex flex-wrap items-baseline gap-x-2.5 gap-y-0.75 @xl:min-w-30 @xl:shrink-0 @xl:flex-col @xl:items-end @xl:text-right';
 
 /** What an offline host is holding up, and how to bring it back. */
 type HostCardOffline = {
@@ -31,7 +40,7 @@ type HostCardOffline = {
  * end, which the line never cuts: a narrow card truncates the other facts
  * first, because the version is what tells a stale runner apart. The state
  * and last-seen on the right in mono, and an ellipsis for the host's menu
- * (Rename, Remove host).
+ * (Rename, Remove host). On a phone they stack: name, state, actions.
  *
  * `offline` opens the host's detail under a hairline, in the name's column:
  * the note, the commands as `CommandRow`s, and the action with its answer.
@@ -79,14 +88,14 @@ function HostCard({
       <span
         aria-hidden
         className={cn(
-          'size-[7px] self-center rounded-pill',
+          DOT,
           status === 'running' && 'bg-success',
           status === 'idle' && 'bg-fg-subtle',
           status === 'offline' && 'border-[1.5px] border-fg-subtle',
         )}
       />
-      <div className="flex items-center gap-3.5 py-4.5">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.75">
+      <div className={ROW}>
+        <div className={IDENTITY}>
           {rename ?? <span className="truncate font-mono text-operate text-fg">{name}</span>}
           {meta || runner ? (
             <span className="flex min-w-0 gap-1 text-[12.5px] whitespace-pre text-fg-muted">
@@ -104,7 +113,7 @@ function HostCard({
             </span>
           ) : null}
         </div>
-        <div className="flex min-w-30 shrink-0 flex-col items-end gap-0.75 text-right">
+        <div className={STATE}>
           <span className="text-[13px] text-fg">{state}</span>
           {seen ? <span className="figures text-[11.5px] text-fg-subtle">{seen}</span> : null}
         </div>
@@ -211,9 +220,9 @@ const SKELETON_METAS = ['w-56', 'w-44', 'w-48'] as const;
 function HostCardSkeleton({ index = 0, className, ...props }: React.ComponentProps<'div'> & { index?: number }) {
   return (
     <div aria-hidden data-slot="host-card-skeleton" className={cn(FRAME, className)} {...props}>
-      <Skeleton shape="pill" className="size-[7px] self-center" />
-      <div className="flex items-center gap-3.5 py-4.5">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.75">
+      <Skeleton shape="pill" className={DOT} />
+      <div className={ROW}>
+        <div className={IDENTITY}>
           <span className="flex h-5 items-center">
             <Skeleton shape="sm" className={cn('h-3', variedWidth(index, SKELETON_NAMES))} />
           </span>
@@ -221,7 +230,7 @@ function HostCardSkeleton({ index = 0, className, ...props }: React.ComponentPro
             <Skeleton shape="sm" className={cn('h-2.5 max-w-full', variedWidth(index, SKELETON_METAS))} />
           </span>
         </div>
-        <div className="flex min-w-30 shrink-0 flex-col items-end gap-0.75">
+        <div className={STATE}>
           <span className="flex h-4.75 items-center">
             <Skeleton shape="sm" className="h-2.5 w-16" />
           </span>
