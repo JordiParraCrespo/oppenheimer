@@ -1126,7 +1126,8 @@
   }
 
   /* Focus is always visible: a 2px offset outline everywhere, and fields
-     add their own 3px halo. Never `outline: none` without a replacement. */
+     add their own 3px halo. Never `outline: none` without a replacement.
+     `data-pointer-focus`, at the end of this file, hides it after a click. */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
@@ -1685,4 +1686,14 @@
   [contenteditable]:not([contenteditable='false']) {
     font-size: max(16px, 1em);
   }
+}
+
+/* The app sets this on <html> while the person works with the pointer
+   (`trackPointerFocus` in packages/frontend/web): the browser still matches
+   `:focus-visible` when a menu opened with the mouse closes after a key press,
+   and hands focus back to its button. Text fields keep what they draw. Outside
+   any layer, so it wins over the `focus-visible:outline-2` utilities. */
+:root[data-pointer-focus]
+  :focus-visible:not(input, textarea, [contenteditable]) {
+  outline-style: none;
 }
