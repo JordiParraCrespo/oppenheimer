@@ -27,7 +27,9 @@ here) follows the same contract with a port and gateway in `infrastructure/`:
 
 Ask for / infer:
 
-1. **Module name** and, if there is one, the **aggregate** name.
+1. **Module name** and, if there is one, the **aggregate** name. A part of a module
+   too large to read goes in the `modules/` of that one, is generated alike, and
+   goes by its path (`<module>/modules/<part>`) in `module-graph.json`.
 2. The **aggregate fields** and their types (which become `<Name>Props`).
 3. The **use cases**: which are commands (writes) and which are queries (reads).
    One use case is one directory — name each after what it does, verb first.
@@ -76,7 +78,8 @@ else under a layer fails `layer-dir-not-admitted`, inside a slice
 
 | Under                   | May nest                                   | Holding                                                   |
 | ----------------------- | ------------------------------------------ | --------------------------------------------------------- |
-| the module root         | the layer directories, and `__tests__/`    | the root itself holds only `*.module.ts`, `*.mapper.ts`, `*.di-tokens.ts`, `*.resource.ts` |
+| the module root         | the layer directories, `__tests__/` and `modules/` | the root itself holds only `*.module.ts`, `*.mapper.ts`, `*.di-tokens.ts`, `*.resource.ts` |
+| `modules/`              | one directory per smaller module           | a whole module each, with no `modules/` of its own; no loose file in `modules/` |
 | `commands/`, `queries/` | one directory per use case, kebab-case     | the slice's files; no loose file in `commands/` or `queries/` |
 | a use-case slice        | `__tests__/` only                          | `*.spec.ts`                                               |
 | `domain/`               | `value-objects/`, `events/`, `prompts/`, `__tests__/`, and capability folders (below) | `*.value-object.ts`, `*.domain-event.ts`, `*.md` + `prompts.gen.ts`, `*.spec.ts`; a capability folder holds what `domain/` itself holds, `*.data.ts` (a table of facts, no rule in it) included |
@@ -107,21 +110,31 @@ there; do not lean on the check to catch it.
 - `domain/` imports **only** `@oppenheimer/backend-ddd/domain` (a cursor policy also
   `@oppenheimer/backend-ddd/paging`; the package root for types alone, because it
   loads TypeORM), `@oppenheimer/backend-authz` and `@oppenheimer/shared`, plus
-  another module's `domain/` and node core. No `@nestjs/*`, no `typeorm`, no `oxide.ts`,
-  no `express`.
-- Handlers inject the **port** via its DI token — never a `*.repository.ts`,
+  another module's `domain/` and the part of node core that does no input or output,
+  which the import rule `domain-does-no-io` lists (`node:crypto`, `node:util` and a
+  few more). No `@nestjs/*`, no `typeorm`, no `oxide.ts`, no `express`.
+- Handlers and guards inject the **port** via its DI token — never a `*.repository.ts`,
   `*.adapter.ts` or `*.gateway.ts`. Every adapter you generate gets a
   `*.port.ts` and a token beside it; a class registered directly in the module
   is the mistake this contract exists to stop.
 - Only `database/` references the `*.orm-entity.ts`, and only `database/` and
-  `infrastructure/` name TypeORM.
-- A controller dispatches on the bus and maps; it never touches `database/`.
+  `infrastructure/` name TypeORM or run a statement. A port hands out the domain
+  entity, or a record that it declares itself. A use case hands the `manager` of its
+  transaction on to its ports, and runs nothing on it.
+- A command, a query and their handlers name no controller, request DTO, guard,
+  decorator or interceptor and nothing of Express, not even with `import type`.
+  Neither does `application/`, which names no response DTO and imports no handler
+  either. `database/` and `infrastructure/` import no handler, and name no controller
+  or request DTO either.
+- A controller dispatches on the bus and maps; it calls no handler, injects no port and
+  never touches `database/`.
 - No imports between sibling slices — coordinate via the bus or events.
   Dispatching another slice's `*.command.ts` / `*.query.ts` is fine.
 - Another module's internals are off limits: what it publishes is its
-  `domain/`, `dtos/`, ports, DI tokens, bus messages and inbound adapters. An
-  import from another module (other than the `auth` and `authz` kernels) is an
-  edge in `apps/api/module-graph.json`.
+  `domain/`, `dtos/`, ports, DI tokens, bus messages, inbound adapters, resources
+  and ORM entities. An import from another module (other than the `auth` and
+  `authz` kernels) is an edge in `apps/api/module-graph.json`. No module imports a
+  file at the root of `src/`.
 - **Caps:** a controller is 110 lines, a handler 120, a mapper 300.
 
 ## The four pieces, as the checks hold them

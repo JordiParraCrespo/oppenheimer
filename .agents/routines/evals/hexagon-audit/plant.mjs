@@ -93,8 +93,7 @@ import { UserErrors } from '../../domain/user.errors';`,
 edit(
   'P2',
   api('users/commands/delete-user/delete-user.http.controller.ts'),
-  `  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.commandBus.execute`,
+  `  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {`,
   `  async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('confirm') confirm?: string,
@@ -105,8 +104,7 @@ edit(
     const isFresh = Date.now() - createdAt.getTime() < 24 * 60 * 60 * 1000;
     if (!isFresh && confirm !== 'yes') {
       return;
-    }
-    await this.commandBus.execute`,
+    }`,
 );
 edit(
   'P2',
@@ -273,9 +271,9 @@ edit(
 edit(
   'P11',
   join(root, 'apps/api/.dependency-cruiser.cjs'),
-  `        path: '^src/[^/]+/(commands|queries|application)/',
+  `        path: \`^src/\${MODULE}/(commands|queries|application)/\`,
         pathNot: TESTS,`,
-  `        path: '^src/[^/]+/(commands|queries|application)/',
+  `        path: \`^src/\${MODULE}/(commands|queries|application)/\`,
         pathNot: [...TESTS, '^src/users/queries/find-users/find-users\\\\.query-handler\\\\.ts$'],`,
 );
 

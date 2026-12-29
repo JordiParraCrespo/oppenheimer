@@ -15,7 +15,7 @@ import type { Observable } from 'rxjs';
 import {
   ProfileFileTooLargeError,
   ProfileUnsupportedImageTypeError,
-} from '../profile-error.mapper';
+} from '../infrastructure/profile-error.util';
 
 export interface FileUploadOptions {
   /** The multipart field the file travels in. */

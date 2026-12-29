@@ -57,8 +57,8 @@ const OWNERS: Record<string, string> = {
   'session-image:staged': 'links/infrastructure/cache-parked-file.adapter.ts',
   'slack:name': 'slack/infrastructure/slack-web-api.gateway.ts',
   'slack:unscoped-names': 'slack/infrastructure/slack-web-api.gateway.ts',
-  'weather:aemet': 'bots-chat/infrastructure/aemet-weather.gateway.ts',
-  'weather:world': 'bots-chat/infrastructure/world-weather.gateway.ts',
+  'weather:aemet': 'bots-chat/modules/places/infrastructure/aemet-weather.gateway.ts',
+  'weather:world': 'bots-chat/modules/places/infrastructure/world-weather.gateway.ts',
 };
 
 const SRC = resolve(__dirname, '..');

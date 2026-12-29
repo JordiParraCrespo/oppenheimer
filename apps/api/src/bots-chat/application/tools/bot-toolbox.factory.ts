@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import type { BotEngineTool } from '@oppenheimer/backend-agents';
 import {
   BOT_ATTENDED_ORIGINS,
@@ -51,8 +51,6 @@ import { BotImageToolsFactory } from '../messages/bot-image-tools.factory';
 import { BotVisualToolsFactory } from '../messages/bot-visual-tools.factory';
 import { BotNoticeToolsFactory } from '../notices/bot-notice-tools.factory';
 import { BotPeerToolsFactory } from '../peers/bot-bots-tools.factory';
-import { BotPlacesToolsFactory } from '../places/bot-places-tools.factory';
-import { BotWeatherToolsFactory } from '../places/bot-weather-tools.factory';
 import { BotPlanToolsFactory } from '../projects/bot-plan-tools.factory';
 import { BotPlanWatchToolsFactory } from '../projects/bot-plan-watch-tools.factory';
 import { BotProjectToolsFactory } from '../projects/bot-project-tools.factory';
@@ -81,6 +79,7 @@ import {
   ownersOwnTurn,
   raisedCard,
 } from './bot-tool.factory';
+import { BotToolAreaRegistry } from './bot-tool-area.registry';
 import type { BotToolCatalog } from './bot-tool-catalog.port';
 
 /**
@@ -89,9 +88,9 @@ import type { BotToolCatalog } from './bot-tool-catalog.port';
  * from the same definitions, so the two never disagree.
  */
 @Injectable()
-export class BotToolboxFactory implements BotToolCatalog {
+export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap {
   private readonly logger = new Logger(BotToolboxFactory.name);
-  private readonly areas: readonly BotToolArea[];
+  private readonly readAreas: () => readonly BotToolArea[];
 
   constructor(
     self: BotSelfToolsFactory,
@@ -123,8 +122,6 @@ export class BotToolboxFactory implements BotToolCatalog {
     telegram: BotTelegramToolsFactory,
     peers: BotPeerToolsFactory,
     web: BotWebToolsFactory,
-    weather: BotWeatherToolsFactory,
-    places: BotPlacesToolsFactory,
     products: BotProductToolsFactory,
     visuals: BotVisualToolsFactory,
     subagents: BotSubagentToolsFactory,
@@ -138,8 +135,10 @@ export class BotToolboxFactory implements BotToolCatalog {
     images: BotImageToolsFactory,
     artifacts: BotArtifactToolsFactory,
     effects: BotEffectToolsFactory,
+    contributed: BotToolAreaRegistry,
   ) {
-    this.areas = [
+    // Read after boot: a submodule contributes its areas once this module is built.
+    this.readAreas = () => [
       self,
       skills,
       guide,
@@ -176,8 +175,8 @@ export class BotToolboxFactory implements BotToolCatalog {
       telegram,
       peers,
       web,
-      weather,
-      places,
+      contributed.get('weather'),
+      contributed.get('places'),
       products,
       visuals,
       effects,
@@ -185,6 +184,15 @@ export class BotToolboxFactory implements BotToolCatalog {
       images,
       subagents,
     ];
+  }
+
+  /** Fails the start when a contributed area is missing, rather than a bot's first turn. */
+  onApplicationBootstrap(): void {
+    this.readAreas();
+  }
+
+  private get areas(): readonly BotToolArea[] {
+    return this.readAreas();
   }
 
   /**
