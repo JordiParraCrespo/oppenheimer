@@ -42,7 +42,6 @@ COLORS = dict(
     moss=(0.72, 0.09, 135),
 )
 
-# ---------- body shape ----------
 # Whether the top of the head is under a hat: flat, and its fur short.
 HATTED = [True]
 
@@ -185,7 +184,6 @@ def strands(name, density=1):
     return P.astype(np.float64), warm, pale
 
 
-# ---------- scene ----------
 class Plush:
     """One character in its studio. `rig` holds what moves with the head and body: (object, where it sits)."""
 
@@ -515,7 +513,6 @@ class Plush:
         s.cam.location = (x, -dist, h)
         s.cam.rotation_euler = (Vector(at) - s.cam.location).to_track_quat("-Z", "Y").to_euler()
 
-    # ---------- pose ----------
     def deform(s, p, q):
         """Points of the body at rest -> where pose `q` puts them: turned, squashed, leaned, flipped."""
         p = p.copy()
