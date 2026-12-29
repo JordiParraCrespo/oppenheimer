@@ -1,12 +1,14 @@
 # design-system — Agent Instructions
 
 Shared design system. This directory is a **container for the publishable
-package**, one per platform:
+packages**, one per platform:
 
 - [`web/`](./web) → `@oppenheimer/design-system-web` — Base UI + Tailwind v4 (used by `apps/web`, `apps/web-showcase`, `packages/frontend/web`)
+- [`mobile/`](./mobile) → `@oppenheimer/design-system-mobile` — NativeWind + rn-primitives (used by `apps/mobile`, `packages/frontend/mobile`); its rules are [`mobile/AGENTS.md`](./mobile/AGENTS.md)
 
 > Read the root [`CLAUDE.md`](../../../CLAUDE.md) first. There is no package.json
-> at this level — work inside `web/`.
+> at this level: work inside `web/` or `mobile/`. What follows is written for
+> `web/`, whose component API `mobile/` mirrors.
 
 ## The system
 
@@ -213,8 +215,8 @@ sentence still holds:
   colour the dot already has.
 - **A section is a `Card`.** `Panel` and `StatCard` compose `Card`; a
   numbered sequence is `Stepper`; a share of a whole is `StatBar`, wherever
-  it sits; a weight in ink (a pull request's lane) is a `Badge` variant (`strong`, `soft`), not a component
-  per meaning.
+  it sits; a weight in ink (the mark on the default model provider) is a
+  `Badge` variant (`strong`, `soft`), not a component per meaning.
 - **Data colours are one set of tones.** Charts, stat bars and fact dots
   take a `DataTone` (`chart-1` to `chart-5`, the status hues, `muted`);
   `--chart-1` to `--chart-3` are a categorical order validated for
@@ -273,8 +275,8 @@ sentence still holds:
   time left in mono, the owner first and fixed, a link a row of its own.
 - **A list page's facet is a `FacetSelect`**, unset on its first option and
   lit on the selected wash once narrowed: `pill` on Plan's board, `labelled`
-  in the pull-request queue. Several facets of one menu stay
-  `DropdownMenuSub`s.
+  where every facet's name stays in sight (a bot's permissions). Several
+  facets of one menu stay `DropdownMenuSub`s.
 - **Time on Plan.** Milestones lie on a `MilestoneTimeline` (diamonds on a
   track per project, today a line through every row), marked elsewhere by
   `MilestoneGlyph`; Stats reports over a `DateRangePicker` period, and

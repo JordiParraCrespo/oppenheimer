@@ -1,6 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { PERMISSION_GROUPS } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
-import { fixtureController, type ScopeDeclaration, scanFixture, scanRoutes } from './route-scopes';
+import {
+  fixtureController,
+  type ScopeDeclaration,
+  scanFixture,
+  scanRoutes,
+  withoutComments,
+} from './route-scopes';
 import inventory from './route-scopes.inventory.json';
 
 /**
@@ -19,12 +27,13 @@ import inventory from './route-scopes.inventory.json';
  * `ScopesGuard`'s behaviour is its own spec.
  */
 
+const SRC = resolve(__dirname, '..');
+
 const { routes, unreadable } = scanRoutes();
 const declared = Object.fromEntries(routes.map((route) => [route.route, route.scopes]));
 const expected = inventory as Record<string, ScopeDeclaration>;
-const catalog = new Set<string>(
-  PERMISSION_GROUPS.flatMap((group) => Object.values(group.levels).map((level) => level.scope)),
-);
+const levels = PERMISSION_GROUPS.flatMap((group) => Object.values(group.levels));
+const catalog = new Set<string>(levels.map((level) => level.scope));
 
 /**
  * Routes any credential may call, and why that exposes nothing a scope should
@@ -59,6 +68,57 @@ const WRITE_ON_READ: Record<string, string> = {
   'POST /v1/inbox/marks/lookup':
     "reads the caller's own marks on the keys it names; a POST only because the keys are many",
 };
+
+/**
+ * Routes whose `@CheckPolicies` asks for a rule their scope does not list in the
+ * catalog, and what that means for the person who grants the scope.
+ */
+const BEYOND_ITS_SCOPE: Record<string, string> = {
+  'POST /v1/organizations/:orgId/members': 'also asks for a platform admin, whatever the scope',
+  'POST /v1/organizations/:orgId/leave': 'whoever may read the members may leave',
+  'GET /v1/users': 'asks for "manage User"; users:read lists "read User"',
+  'GET /v1/users/:userId/roles': 'asks for "manage User"; roles:read lists "read Role"',
+  'GET /v1/users/:userId/roles/page': 'asks for "manage User"; roles:read lists "read Role"',
+  'PUT /v1/users/:userId/roles': 'asks for "manage User"; roles:write lists writes of a Role',
+  'PUT /v1/sessions/:id/attention/:spanId': "the caller's own time on a session they may read",
+  'PUT /v1/sessions/:id/mute': "the caller's own mute of a session they may read",
+};
+
+/** Routes that take an organization's id and do not hold a restricted token to it, and why. */
+const ANY_ORGANIZATION: Record<string, string> = {
+  'GET /v1/feature-flags/admin/:key/evaluate':
+    'a platform admin asking what a flag answers for someone; it reads nothing of the organization',
+};
+
+const sourceOf = (file: string) => withoutComments(readFileSync(resolve(SRC, file), 'utf8'));
+
+/**
+ * Whether a route checks a policy that none of its scopes lists. The policies are read from
+ * its file, since a controller that checks any holds one route; none found counts as a yes.
+ */
+function checksBeyondItsScope({ checksPolicies, file, scopes }: (typeof routes)[number]): boolean {
+  if (!checksPolicies || !Array.isArray(scopes)) return false;
+  const listed = levels
+    .filter((level) => scopes.includes(level.scope))
+    .flatMap((level) => level.policies);
+  const checked = [...sourceOf(file).matchAll(/\{\s*action: '(\w+)',\s*subject: '(\w+)',?\s*\}/g)];
+  const isListed = (action: string, subject: string) =>
+    listed.some((rule) => rule.subject === subject && [action, 'manage'].includes(rule.action));
+  return checked.length === 0 || checked.some(([, action, subject]) => !isListed(action, subject));
+}
+
+const { paths, components } = JSON.parse(readFileSync(resolve(SRC, '../openapi.json'), 'utf8'));
+
+/** Whether a route takes an organization's id, in its path, its query or its body. */
+function takesAnOrganization(route: string): boolean {
+  const [verb, path] = route.split(' ');
+  if (/^\/v1\/organizations\/:|:(orgId|organizationId)\b/.test(path)) return true;
+  const documented = paths[`/api${path.replaceAll(/:(\w+)/g, '{$1}')}`]?.[verb.toLowerCase()];
+  const body = documented?.requestBody?.content['application/json']?.schema.$ref?.split('/').at(-1);
+  const fromQuery = (documented?.parameters ?? []).map(({ name }: { name: string }) => name);
+  const fromBody = Object.keys(components.schemas[body]?.properties ?? {});
+  return [...fromQuery, ...fromBody].includes('organizationId');
+}
 
 describe('route scope coverage', () => {
   it('finds the routes to check', () => {
@@ -123,6 +183,28 @@ describe('route scope coverage', () => {
       )
       .map((route) => route.route);
     expect(overAsked).toEqual([]);
+  });
+
+  it('lists under a scope every policy its routes check, unless the ledger says why not', () => {
+    const beyond = routes.filter(checksBeyondItsScope).map((route) => route.route);
+    expect(
+      beyond.sort(),
+      "Add the policy to the scope's entry in packages/shared/src/scopes/catalog.ts, or ask the scope that lists it (scopes-and-credentials.md#The catalog is the single source of truth)",
+    ).toEqual(Object.keys(BEYOND_ITS_SCOPE).sort());
+  });
+
+  // What breaks this: a token held to one organization reads or writes another.
+  it('holds a restricted token to the organization a route takes, unless the ledger says why not', () => {
+    const undeclared = routes
+      .filter(
+        ({ route, file }) =>
+          takesAnOrganization(route) && !sourceOf(file).includes('@OrganizationScoped('),
+      )
+      .map((route) => route.route);
+    expect(
+      undeclared.sort(),
+      'Add @OrganizationScoped with the parameter that holds the organization (scopes-and-credentials.md#Protecting an endpoint)',
+    ).toEqual(Object.keys(ANY_ORGANIZATION).sort());
   });
 });
 

@@ -204,7 +204,7 @@ Then check the plan against the render rules:
   doesn't. A screen that subscribes only to hand the result to one child
   fails `pnpm check:structure`.
 - **Two siblings share one result?** Fetching once above them is fine. Say
-  so in a comment (`SessionScreen` branches on the one session it reads).
+  so in a comment (`SessionPane` reads the one session its branches draw).
 - **Forwarded props:** a component that may read but hands a data
   prop straight on without reading it is the mistake the rule names; the
   structure check does not catch it yet, so the review in step 6 must.

@@ -1,14 +1,17 @@
 # @oppenheimer/frontend-web — concerns, layered
 
 The web kit is what `apps/web` builds on below its routes.
-Its top level is **concerns**, not kinds: `src/<concern>/<kind>/`, where the
-kinds are `components/`, `dialogs/`, `hooks/` and `lib/`. A concern is a subject of the app's UI — the shell, the auth
-chrome, the forms — and everything that subject needs sits in one directory.
+Its top level is **concerns**, not kinds: `src/<concern>/<kind>/`, where a
+kind is `components/`, `dialogs/`, `hooks/` or `lib/`. A concern is a subject
+of the app's UI — the shell, the auth chrome, the forms — and everything that
+subject needs sits in one directory.
 
 The package is source-exported: `main` and `exports` point at
 `src/index.ts`, so each app's Vite build compiles it and tree-shakes it.
-`package.json` `sideEffects` lists one file, `src/i18n/lib/i18n.ts`, because
-importing it configures i18next; everything else is pure and may be dropped.
+`package.json` `sideEffects` lists the two files that do something when they
+are imported: `src/i18n/lib/i18n.ts` configures i18next, and
+`src/markdown/lib/math.ts` loads KaTeX's stylesheet. Everything else is pure
+and may be dropped.
 
 ## The concerns
 
@@ -37,7 +40,9 @@ passes them to `packages/tsconfig/depcruise/frontend-kit.cjs`.
 
 ## The layering, and why
 
-A leaf imports only `@oppenheimer/design-system-web` and `@oppenheimer/frontend-core`.
+A leaf may import the packages below the kit, such as
+`@oppenheimer/design-system-web` and `@oppenheimer/frontend-core`, and another
+leaf, as `chat` does with `markdown`.
 A middle concern may import a leaf. A top concern may import anything below.
 Nothing imports upwards.
 
@@ -73,8 +78,12 @@ what the shell shows — `apps/web/src/routes/_authenticated.tsx`:
 ```tsx
 <AppShell
   nav={NAV}
-  sidebar={<SessionsSidebar />}
-  brand={<Wordmark size={18} />}
+  userMenuLinks={USER_MENU}
+  rail={<ConsoleRail />}
+  menu={<ConsoleMenu />}
+  menuAction={<NewSessionPill />}
+  sidebar={<ConsoleSidebar list={list} />}
+  brand={<ConsoleBrand list={list} />}
   chrome={false}
 >
   <Outlet />
@@ -89,18 +98,19 @@ ability does not satisfy. A gated row takes those `policies` from
 route its screen reads (`ENDPOINT_POLICIES['GET /tokens']`), rather than writing the
 rules out — the API's own `endpoint-policies.spec.ts` pins its controllers to that
 same entry. The kit
-holds no route list: the URLs belong to each app, and the two Vite apps do not
-share them.
+holds no route list: the URLs belong to the app.
 
-The other four are slots, and the console is the app that uses them: `sidebar`
-replaces the nav list between the brand row and the account menu (its own is
-`sessions/sessions-sidebar`, because it reads a product hook), `brand` replaces the workspace row
-at the top, `userMenuLinks` are account-menu rows above appearance and
-language, and `workspace` is what the sidebar header names when no `brand` is
-given. `chrome` is the one that takes things away: `false` drops the 56px bar,
-the ⌘K palette and the hairline above the account row, which is the console —
-its sidebar is its content, and the version-1 artboards draw none of the
-three.
+The others are optional, and the console is the app that uses them. `sidebar`
+replaces the nav list between the brand row and the account menu: the console
+draws the list of the address there, such as `sessions/sessions-sidebar`, which
+reads product hooks and so cannot live in the kit. `rail` is a strip to the left
+of the sidebar that switches between those lists. `menu` and `menuAction` are the
+head and the foot of the drawer on a phone. `brand` replaces the workspace row at
+the top, `userMenuLinks` are account-menu rows above appearance and language, and
+`workspace` is what the sidebar header names when no `brand` is given. `chrome`
+is the one that takes things away: `false` drops the 56px bar, the ⌘K palette and
+the hairline above the account row, which is the console — its sidebar is its
+content, and the version-1 artboards draw none of the three.
 
 A screen says how it wants to be framed with route `staticData.pane`, and
 `AppShell` frames it: the pane paints the ground, holds a bar slot
@@ -109,10 +119,10 @@ measure. `resolveContentPane` reads the innermost match that declares a
 pane, the same way `AuthLayout` reads its legal note. Every console page
 opens on a bar the shell draws, the sidebar toggle (`SidebarToggle`) alone.
 A route that declares `staticData.bar: 'own'` gets none from the shell and
-its screen fills the slot: `PageBar` (the toggle, then `leading`, `title`,
-`meta`, `status`, `tabs` and `actions`) for a bot's chat, or a toolbar of its
-own led by `SidebarToggle` for a pull request. The model is
-`.agents/rules/frontend-architecture.md`, "The page frame is the shell's".
+its screen fills the slot with `PageBar`: the toggle, then `leading`, `title`,
+`meta`, `status`, `tabs` and `actions`, as a session and a bot's chat do. The
+model is `.agents/rules/frontend-architecture.md`, "The page frame is the
+shell's".
 
 ## How an app configures the auth layout
 
@@ -148,11 +158,13 @@ page. An app with only the sign-in half would call `redirectSignedIn` from its
 2. Write `src/<concern>/index.ts` naming each public export.
 3. Add `export * from './<concern>'` to `src/index.ts`.
 4. Put the concern in `leaves`, `middle` or `top` in
-   [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs) — a concern that
-   imports nothing but the design system and the kernel is a leaf.
-5. If a file runs code when imported, add it to `sideEffects` in
+   [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs). It can be a leaf when
+   it imports no concern, or only leaves.
+5. Add its row to the table above, what it holds and its layer, and its line to
+   `README.md`, "What it exports".
+6. If a file runs code when imported, add it to `sideEffects` in
    `package.json`, as `src/i18n/lib/i18n.ts` is.
-6. `pnpm --filter @oppenheimer/frontend-web arch lint typecheck test`.
+7. `pnpm --filter @oppenheimer/frontend-web arch lint typecheck test`.
 
 ## What `pnpm arch` enforces
 
@@ -160,11 +172,19 @@ page. An app with only the sign-in half would call `redirectSignedIn` from its
 - `leaves-stay-leaves` — `platform`, `theme`, `i18n`, `analytics`, `error-reporting`, `forms`,
   `markdown`, `dictation`, `chat`, `desktop`, `stats`, `visual`, `launch` never import a middle or top concern.
 - `middle-below-top` — `layout`, `pairing` never import `shell` or
-  `auth`.
+  `auth`, nor each other.
+- `concern-has-a-layer` — a concern is a leaf, in the middle or on top.
 - `concerns-meet-at-their-index` — a concern reaches another only through
-  that concern's `index.ts`.
+  that concern's `index.ts`, never through `src/index.ts`.
 - `lib-has-no-jsx` — a concern's `lib/` may name React types but not import
-  React for values.
-- `kit-knows-no-product` — nothing here imports `@oppenheimer/frontend-consumer`
-  or any other product package.
+  React, nor `react-dom`, for values.
+- `kit-knows-no-product` — nothing here imports `@oppenheimer/frontend-consumer`,
+  any other product package or `@oppenheimer/api-client`.
 - `kit-knows-no-app` — nothing here imports `apps/`.
+- `resolves` — every import leads to a file, so none goes by an app's alias
+  (`@/…`) or to what a package does not export.
+
+`pnpm check:structure` holds the rest of a concern's shape: its kind
+directories, its `index.ts` with no other file beside it, a `use-*` name in
+`hooks/` and no `.tsx` in `lib/`. It refuses a file beside `src/index.ts`, except
+a `*.spec-support.ts`, since no rule on the layers reads one.

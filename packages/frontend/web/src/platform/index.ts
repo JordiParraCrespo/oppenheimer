@@ -9,6 +9,7 @@ export { useStoredList } from './hooks/use-stored-list';
 export { setStoredMark, useAllStoredMarks, useStoredMark } from './hooks/use-stored-mark';
 export { useStoredText } from './hooks/use-stored-text';
 export { inField } from './lib/in-field';
+export { trackPointerFocus } from './lib/pointer-focus';
 export {
   projectIdsOfSlugs,
   projectParamOf,

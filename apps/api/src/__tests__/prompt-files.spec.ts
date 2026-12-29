@@ -1,7 +1,13 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parsePromptFile, readPrompts, renderPromptModule } from '../../scripts/prompt-files.mjs';
+import {
+  parsePromptFile,
+  promptDirsIn,
+  readPrompts,
+  renderPromptModule,
+} from '../../scripts/prompt-files.mjs';
 
 /**
  * What a model is told is Markdown in a module's `domain/prompts/`, read by
@@ -12,13 +18,7 @@ import { parsePromptFile, readPrompts, renderPromptModule } from '../../scripts/
  * covers how the words reach the code; `bot-prompt.policy.spec.ts` which are
  * sent to which bot.
  */
-const SRC = join(__dirname, '..');
-
-/** Every module's `domain/prompts`, as `emit-prompts.mjs` finds them. */
-const promptDirs = readdirSync(SRC, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => join(SRC, entry.name, 'domain', 'prompts'))
-  .filter((dir) => existsSync(dir));
+const promptDirs = promptDirsIn(join(__dirname, '..'));
 
 /** The text of every source file of a module, its specs and its generated prompts aside. */
 function moduleSources(dir: string): string[] {
@@ -39,6 +39,21 @@ const PROMPT_CEILING = 8_000;
 describe('prompt files', () => {
   it('finds the modules that keep prompts', () => {
     expect(promptDirs.length).toBeGreaterThan(0);
+  });
+
+  // The words of a module that moved inside another would be generated no more, and read as before.
+  it('finds the prompts of a module inside another', () => {
+    const src = mkdtempSync(join(tmpdir(), 'prompt-dirs-'));
+    const prompts = (module: string) => join(src, module, 'domain', 'prompts');
+    const modules = ['bots', 'bots/modules/places'];
+    for (const dir of [...modules.map(prompts), join(src, 'hosts', 'domain')]) {
+      mkdirSync(dir, { recursive: true });
+    }
+
+    const found = promptDirsIn(src);
+    rmSync(src, { recursive: true });
+
+    expect(found).toEqual(modules.map(prompts));
   });
 
   // The words are edited in Markdown and read from the module generated from

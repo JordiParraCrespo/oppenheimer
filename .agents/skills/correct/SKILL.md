@@ -47,7 +47,7 @@ One incident is a bug fix, not a class.
    tier's), `apps/runner/internal/arch/arch_test.go`, a `noRestrictedImports`
    in `biome.json`. Replace a hand-synced list with one source of truth or a
    coverage spec that holds the two sides together, the way
-   `apps/api/src/__tests__/environment-coverage.spec.ts` holds `.env.example`.
+   `scripts/environment-coverage.test.mjs` holds `.env.example`.
    Delete old ways and dead code an agent would copy.
 2. **Make the bad state unwritable with types**: a Zod schema in
    `packages/shared`, a union instead of a string, a branded id. If bad code

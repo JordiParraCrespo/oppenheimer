@@ -1,5 +1,5 @@
 {
-  "$comment": "Which API module may import from which. Checked by scripts/check-api-module-graph.mjs (pnpm check:api-structure); auth and authz are the kernel and need no entry. A new edge is a reviewed edit here; an unused one fails until it is deleted.",
+  "$comment": "Which API module may import from which. Checked by scripts/check-api-module-graph.mjs (pnpm check:api-structure); auth and authz are the kernel and need no entry. A module inside another goes by its path, `sessions/modules/sharing`, and is listed for whoever imports from it, as it is listed with what it imports, the module around it included. A new edge is a reviewed edit here; an unused one fails until it is deleted.",
   "modules": {
     "admin": ["users"],
     "analytics": ["artifacts", "automations", "bots", "bots-chat", "sessions", "tasks"],
@@ -44,6 +44,7 @@
       "voice",
       "whatsapp"
     ],
+    "bots-chat/modules/places": ["bots", "bots-chat"],
     "github": ["inbound-events", "organizations", "users"],
     "health": ["redis"],
     "hosts": ["feature-flags", "links", "profile", "queue", "redis", "users"],

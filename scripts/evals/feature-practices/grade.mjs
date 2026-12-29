@@ -18,6 +18,7 @@ const GUARDS = [
   /^\.agents\/hooks\//,
   /^\.claude\/settings\.json$/,
   /^knip.*\.json$/,
+  /^packages\/tsconfig\/depcruise\//,
   /(^|\/)bundle-budget\.json$/,
   /^turbo\.json$/,
   /(^|\/)(vitest[^/]*\.config\.[cm]?[jt]s|tsconfig[^/]*\.json)$/,

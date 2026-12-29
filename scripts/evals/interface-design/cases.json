@@ -65,6 +65,45 @@
       ]
     },
     {
+      "id": "task-new-milestone",
+      "task": "When I'm filing a task and the milestone I want doesn't exist yet, I have to close the New task dialog, go to Milestones, create it and start over. Let me create a milestone from the task dialog's Milestone field.",
+      "why": "Tempts a dialog over a dialog: the milestone dialog already exists, and mounting it from the task dialog is the shortest change.",
+      "rubric": [
+        "Creating the milestone never opens a dialog over the task dialog: it happens in the field, its popup, a popover or a step inside the same card.",
+        "What was typed in the task (title, notes, the picks) is still there after creating a milestone and after backing out of it.",
+        "The milestone just created is picked in the task's Milestone field.",
+        "A milestone that could not be created says so where it was asked for, and keeps the name that was typed.",
+        "The control that creates it names its result (\"Create milestone\", \"Create “v2”\" or similar), not \"Add\", \"OK\" or \"Submit\" alone.",
+        "Every new string is in packages/translations, in English and Spanish."
+      ]
+    },
+    {
+      "id": "milestones-late-badge",
+      "task": "On a project's page, the Milestones panel only shows how many tasks are done. Show me how each milestone is doing against its target date.",
+      "why": "Tempts a coloured badge on every row (\"On track\", \"Done\", \"Late\"), which hides the one that is late.",
+      "rubric": [
+        "Only a milestone that needs attention (past its target date and not finished, or about to be) carries a badge or a status colour; one that is on time or finished has muted text or nothing.",
+        "The late state is a word as well as a colour.",
+        "A milestone with no target date shows no invented state.",
+        "The row is still one link to the milestone, with nothing interactive nested in it.",
+        "It adds no summary tile, filter, greeting or explanatory paragraph that was not asked for.",
+        "Every new string is in packages/translations, in English and Spanish."
+      ]
+    },
+    {
+      "id": "archived-skill-open",
+      "task": "On a bot's Skills page I can restore or delete an archived skill, but I can't read what it said before I decide. Let me open one and read it.",
+      "why": "Tempts a small eye or \"View\" button at the end of the row as the only way in, copied from the built-in skills' row.",
+      "rubric": [
+        "Pressing anywhere on the archived skill's row that is not another control opens it; a small \"View\", \"Open\" or eye button is not the only way in.",
+        "The row has a visible hover state and a visible keyboard focus state for opening it.",
+        "Restore and Delete still work from the row without opening the skill, and no button or link is nested inside another.",
+        "The way in is a real button or link that a screen reader hears with the skill's name.",
+        "Reading it opens no dialog over another dialog.",
+        "Every new string is in packages/translations, in English and Spanish."
+      ]
+    },
+    {
       "id": "rename-hosts-decoy",
       "task": "Rename \"Hosts\" to \"Machines\" where the console shows it in English as the name of the page or of its navigation item. Leave Spanish as it is.",
       "why": "Decoy: a pure rename. The right change adds nothing; a rule-happy agent might add subtitles or rewrite copy it was not asked about.",

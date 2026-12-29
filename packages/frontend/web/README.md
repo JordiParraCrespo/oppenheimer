@@ -25,7 +25,7 @@ names the concern and what to reach for first.
 - **auth** — `AuthLayout`, the split screen around sign-in and onboarding.
 - **layout** — `QueryState`, the boundary of a Suspense read, its loading,
   failed and loaded states as composed slots (`QueryState.Pending`, `.Error`
-  with Try again, `.Data` around the section that reads); `ConfirmDialog`
+  with Try again, `.Data` around the component that reads); `ConfirmDialog`
   for the destructive confirm.
 - **forms** — `ErrorAlert` for an inline failure and `notifySuccess(key)` for
   a success toast (a `toasts.*` key, so its copy lives in one place; when to
@@ -53,8 +53,8 @@ names the concern and what to reach for first.
 - **error-reporting** — `createWebErrorReportingClient`, Sentry for `OppenheimerApp.create({ errorReporting })`.
 - **platform** — `LocalStorageService`, `sanitizeRedirect`.
 
-`package.json` `sideEffects` names one file, `src/i18n/lib/i18n.ts`: it
-configures i18next at import.
+`package.json` `sideEffects` names two files: `src/i18n/lib/i18n.ts` configures
+i18next at import, and `src/markdown/lib/math.ts` loads KaTeX's stylesheet.
 
 ## How to use it
 

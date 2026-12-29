@@ -70,9 +70,9 @@ everyone else's.
   `components/`, `hooks/`, `lib/` or `forms/`. A form one dialog uses sits in
   that dialog.
 - A unit at the module's root is always a folder, and so is a table; a module
-  root holds no loose file. A dialog lives in `dialogs/` even with one opener,
-  unless it is a private step of another dialog, and owns its mutation; the
-  opener only renders it by name (`pnpm check:structure`).
+  root holds no loose file. A dialog lives in `dialogs/` even with one opener
+  (`pnpm check:structure`), unless it is a private step of another dialog, and
+  owns its mutation; the opener only renders it by name.
 - A hook is always in a `hooks/` and a plain `.ts` always in a `lib/`, even a
   single one. A search schema a route validates stays in the module's `lib/`
   unless a unit already exposes it.
@@ -89,6 +89,10 @@ everyone else's.
   may read, the questions that place a new file, one screen explained file by
   file, and which check holds each rule.
 
+`pnpm check:structure` fails a file that is not what its directory says, in the
+console and in the phone app, which keeps `features/<module>/<kind>/`
+(`apps/mobile/ARCHITECTURE.md`).
+
 ## Imports flow one way
 
 ```
@@ -96,25 +100,32 @@ design system ─► platform kit ─► modules ─► routes
 shared ─► core ─► consumer ─► apps/web
 ```
 
-- `src/<a>/` never imports `src/<b>/`. Forty-one such imports grew in
-  one project before anyone noticed. What two modules need moves to the
-  kit when the second consumer appears, never before.
-- Outside a folder unit, only its entry and `<name>-skeleton` are imported;
-  inside it, only the entry and its hooks import `@oppenheimer/frontend-*/react`
-  or `@tanstack/react-router`. What a unit needs beyond that it declares in
+- `src/<a>/` never imports `src/<b>/` (`modules-are-islands`). Forty-one such
+  imports grew in one project before anyone noticed. What two modules need
+  moves to the kit when the second consumer appears, never before.
+- Outside a folder unit, only its entry and `<name>-skeleton` are imported
+  (`private-to-<unit>`); inside it, only the entry and its hooks import
+  `@oppenheimer/frontend-*/react` or `@tanstack/react-router`
+  (`reads-in-<unit>`). What a unit needs beyond that it declares in
   `apps/web/units.cjs` (`exposes`, `reads`).
 - A module's `forms/`, `components/` and the parts its tables share import
-  neither. The unit that uses them fetches and passes the result down.
+  neither, nor a unit, which reads by itself (`module-components-stay-pure`),
+  nor call a hook of the module or the kit that reads (`pnpm check:structure`).
+  The unit that uses them fetches and passes the result down.
+- A `lib/`, the module's or a unit's, imports neither
+  (`module-lib-stays-pure`): a function there is handed what it works on.
 - A route file composes: it mounts screens and other units, reads a search
   schema, and stays under 120 lines. A 680-line route was a page that had moved
   in.
 - The kernel never imports the product package, and the kit imports only the
   kernel. `pnpm arch` fails either way.
-- A module never imports React Query outside its tests
+- A module never imports React Query or the API client outside its tests
   (`modules-query-through-the-product`); it reads and writes through the
   product package's hooks.
 - `src/providers/` imports a module's `dialogs/` and nothing else of it
-  (`providers-mount-module-dialogs`).
+  (`providers-mount-module-dialogs`). A module imports no route and no provider
+  (`modules-below-routes`), and the app's `src/lib/` none of the three
+  (`app-lib-below-modules`).
 - The kit is imported by its package name (`@oppenheimer/frontend-web`), never by a
   path into its `src/`.
 - The API is called through `@oppenheimer/api-client`'s root (`heyApiSdk`),
@@ -132,7 +143,8 @@ shared ─► core ─► consumer ─► apps/web
 `ARCHITECTURE.md`. A concern is named after what it does, never after a product
 module. Each
 concern has an `index.ts`; a concern imports another only through it. The
-concerns are layered (leaves → middle → top) and `pnpm arch` holds the order.
+concerns are layered (leaves → middle → top) and `pnpm arch` holds the order;
+`pnpm check:structure` holds their kinds and that `index.ts`.
 A concern that needs a product hook belongs to a module of the app, not the
 kit.
 
@@ -163,12 +175,17 @@ name the jobs and split *those*.
   straight to the form and read none of — so every settle of the token list, a
   create, a revoke, a window refocus, went through the create form and the
   picker beside it. What stands in the console now is the same rule from the
-  other side: `SessionScreen` subscribes to the session it branches on and
-  every branch below it renders that one result, and
-  `SessionsSidebarBody` subscribes to the list because it draws the rows. Two siblings genuinely
+  other side: `SessionPane` subscribes to the session it branches on and
+  every branch below it renders that one result, and `SessionsSidebarBody`
+  subscribes to the list because it draws the rows. Two siblings genuinely
   sharing one result passes; a query a screen holds for one sibling does not,
-  and `pnpm check:structure` flags it. A prop a component only forwards is the
-  same mistake, and a reviewer's to find.
+  and `pnpm check:structure` fails it. Four things are a reviewer's to find: a
+  screen that waits on the value itself (`if (!rows) return <RowsSkeleton />`),
+  which no script can tell from its answer to a record that is not there; one
+  that takes the query apart, and draws its wait or its failure or makes a list
+  of a part of it first; one that hands on nothing of the query but what it
+  made of it first (`const rows = byName(hosts.data)`); and a prop that a
+  component only forwards (`/frontend-audit`'s `R2`).
 
 - **A live input value is never a prop of a component that renders a list.**
   What a reader is typing is the field's state until it settles. Hand the list
@@ -187,9 +204,9 @@ name the jobs and split *those*.
   what two siblings share. A list's highlight, cursor or pick lives in a
   component around the rows, so moving it redraws neither the query's owner nor
   the filters and the pager. The exception worth knowing: a dialog opened from a
-  `rowActions` menu cannot own its own open state, because that menu's content
-  unmounts when the popup closes — those stay with the list, and cost it
-  nothing.
+  row's menu cannot own its own open state, because the menu's content
+  unmounts when the popup closes. The row holds it, or the list
+  (`HostRow`'s `removing`).
 - **Subscribe at the leaf.** `useWatch`, `useController` and `useFormState`
   take `control` and run in the component that shows the value; `select`
   narrows a query to what a row renders. A page-level `useWatch` re-rendered a
@@ -293,8 +310,8 @@ name the jobs and split *those*.
   the lowest React package the kit, the apps and the design system's own
   components all share. A hook there knows nothing of the product or of a
   query; one that does belongs in a product package or a module's `hooks/`.
-  Before writing a timer, a controlled/uncontrolled pair or a latest-ref,
-  check that directory.
+  Before writing a controlled/uncontrolled pair, a debounce or a clock, check
+  that directory; a timer or a latest-ref is a shared hook of the table above.
 
 - **A clock is an input, never a read in render.** `Date.now()` or `new Date()`
   inside render is cached by the compiler on the inputs it can see, so an age
@@ -305,12 +322,13 @@ name the jobs and split *those*.
 - **Queries share entities across refetches.** The entities are classes,
   which TanStack Query's default structural sharing does not look into, so
   without `shareEntities` every refetch hands every reader a new object per
-  row. A query hook in a frontend package's `src/react/` calls `useQuery` /
-  `useQueries` from `@oppenheimer/frontend-core/react`, which apply it (a query
-  that must not share passes `structuralSharing: false`); `pnpm
-  check:structure` fences TanStack's own two out of those files. A list hook
-  takes a narrowing `select`, and a read that only happens in an event handler
-  uses the module's `use…Snapshot()` rather than subscribing.
+  row. A query hook in a frontend package's `src/react/` calls `useQuery`,
+  `useQueries` or a `useSuspense…` twin from
+  `@oppenheimer/frontend-core/react`, which apply it (a query that must not
+  share passes `structuralSharing: false`); `pnpm check:structure` fences
+  TanStack's own out of those files. A list hook takes a narrowing `select`,
+  and a read that only happens in an event handler uses the module's
+  `use…Snapshot()` rather than subscribing.
 
 - **A decision about time is config; a unit is not.** How long data stays
   fresh, how often a clock on screen moves, how long input waits, how many
@@ -344,33 +362,34 @@ name the jobs and split *those*.
   Settings has its own shell on the same grey.
 - **A measure is a page the shell frames.** The route names it as
   `staticData.pane`, on the layout route of its subtree where it has one
-  (`plan.tsx`, `automations.tsx`, `pulls.tsx` render nothing but their
-  `Outlet`), and the shell draws the frame at it: the scroll, the measure, the
-  gutter. There are four widths and one gutter (32px, 16px on a phone):
+  (`plan.tsx` and `automations.tsx` render nothing but their `Outlet`), and the
+  shell draws the frame at it: the scroll, the measure, the gutter. There are
+  four widths and one gutter (32px, 16px on a phone):
   `status` (420px) and `composer` (760px), centred in the pane; `prompt`,
   760px inside its gutter at the pane's foot (New session); `narrow`
   (760px, the default, and the session terminal and chat), `wide` (1040px, tables),
   `board` (1240px); and `fluid`, no measure. A page that opens at the top
   opens 24px under the page bar. A bot's chat and Settings take the 760px
   and the gutter too; a screen never invents a width or a padding of its
-  own. A route whose views are search params declares the pane as a
-  function of its search (a pull request's `?view=`). The screen renders content only; the frame opens
-  a new page at the top without remounting it.
-- **A bar that stays put is the shell's slot, not a frame.** A screen hands
-  it to `PaneBar`, which puts it above the page; the page under it is still
-  the route's measure.
+  own. A route whose views are search params may declare the pane as a function
+  of its search. The screen renders content only; the frame opens a new page at
+  the top without remounting it.
+- **A bar that stays put is the shell's slot, not a frame.** The kit's
+  `PageBar` puts what a screen hands it above the page; the page under it is
+  still the route's measure.
 - **Every console page can fold the sidebar away.** The shell draws the bar
   every page opens with, the sidebar toggle alone, so a new page needs
   nothing. A route whose screen has something for that bar declares
   `staticData.bar: 'own'` and its screen draws it: the kit's `PageBar` with
-  its slots filled (a bot's chat), or a toolbar of its own led by
-  `SidebarToggle` (a pull request), in every state it draws, its failure
-  included. An empty `PageBar` on a route the shell draws for is never the
-  answer.
+  its slots filled (a bot's chat), or a head of its own led by `SidebarToggle`
+  (the Inbox's list, which is the page on a phone), in every state it draws,
+  its failure included. An empty `PageBar` on a route the shell draws for is
+  never the answer.
 - **`full` is only a box that is the pane** and must not scroll outside
-  itself: the session terminal. A state of it that is not a route (a session
-  still being prepared) renders the kit's `PageFrame`, the one caller outside
-  the shell.
+  itself: the session terminal, a bot's chat, the Inbox, an artifact in Plan. A
+  state of it that is not a route (a session still being prepared) renders the
+  kit's `PageFrame`, and so does a page outside the console's shell (a shared
+  artifact).
 - **The pane owns its edge.** A screen takes drops with `usePaneDrop`; the
   pane listens and draws the outline. A child that reaches the frame's edge
   opts in with `data-bleed`; the frame cancels its gutter for it.
@@ -415,7 +434,9 @@ product and kit packages, and fails on an unused file, dependency or export.
 - Grouping by technical kind: a row in the module's `components/` that one
   table uses, a hook in the module's `hooks/` that one dialog calls. It goes in
   the unit that uses it.
-- Creating `components/<screen>/` at the app root; the checker rejects it.
+- Creating `components/<screen>/`, `hooks/` or `utils/` in `src/` itself, or a
+  folder of code beside `src/`. No rule on the layers reads such a folder, so
+  the checker rejects it.
 - Naming a module after the page (`settings`, `team`, `home`) instead of the
   domain module it renders.
 - Adding a sub-folder inside `components/`. A piece with private files is a
@@ -426,10 +447,11 @@ product and kit packages, and fails on an unused file, dependency or export.
   it does before writing one, not by the name you would give it: `git grep` the
   selector, the constant or the formula (`86_400_000`, `isContentEditable`,
   `[role="dialog"]`) across `apps/web`, `packages/frontend` and
-  `packages/shared`. Days are `calendar-day.ts` in the kernel, which
-  `packages/shared` cannot import: a rule on days that only the clients read
-  goes in the product package. A second copy in another module moves to the
-  kernel, the kit or the product package in the same change.
+  `packages/shared`. Arithmetic on calendar days is `@oppenheimer/shared/time`;
+  the viewer's own today and a day in words are `calendar-day.ts` in the
+  kernel, which `packages/shared` cannot import, so a rule on days that only
+  the clients read goes in the product package. A second copy in another module
+  moves to the kernel, the kit or the product package in the same change.
 - Putting `useWatch` or a query in the page and threading the value down. The
   page is where an agent lands first, and `/scaffold-feature` hands it a
   screen *and* the panel it composes for exactly that reason.

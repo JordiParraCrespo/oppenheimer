@@ -4,8 +4,11 @@ import { requireFound } from '@oppenheimer/backend-core';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import { USER_REPOSITORY } from '../../../users/user.di-tokens';
 import type { ProfileAuthPort } from '../../infrastructure/profile-auth.port';
+import {
+  ProfileEmailUnchangedError,
+  ProfileNotFoundError,
+} from '../../infrastructure/profile-error.util';
 import { PROFILE_AUTH } from '../../profile.di-tokens';
-import { ProfileEmailUnchangedError, ProfileNotFoundError } from '../../profile-error.mapper';
 import { ChangeEmailCommand } from './change-email.command';
 
 /**

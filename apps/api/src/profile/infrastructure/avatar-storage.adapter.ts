@@ -2,11 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { StorageService } from '@oppenheimer/backend-storage';
 import { AVATAR_MAX_BYTES, AVATAR_MIME_TYPES, type AvatarMimeType } from '@oppenheimer/shared';
-import {
-  ProfileFileTooLargeError,
-  ProfileUnsupportedImageTypeError,
-} from '../profile-error.mapper';
 import type { AvatarStoragePort } from './avatar-storage.port';
+import { ProfileFileTooLargeError, ProfileUnsupportedImageTypeError } from './profile-error.util';
 
 /** File extension to store each accepted image type under. */
 const EXTENSIONS: Record<AvatarMimeType, string> = {
