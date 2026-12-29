@@ -1,4 +1,5 @@
 import { FieldDescription } from '@oppenheimer/design-system-web';
+import type { CalendarEventEntity } from '@oppenheimer/frontend-consumer';
 import { useSuspenseCalendarEvents } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
@@ -13,7 +14,13 @@ import { EventEditor } from './event-editor';
  * an event moved out of the range shown meanwhile, or a refetch that fails,
  * does not take away what was typed.
  */
-export function SavedEventEditor({ eventId }: { eventId: string }) {
+export function SavedEventEditor({
+  eventId,
+  onDelete,
+}: {
+  eventId: string;
+  onDelete: (event: CalendarEventEntity) => void;
+}) {
   const { t } = useTranslation();
   const { range } = useCalendarView();
   const { data: found, error } = useSuspenseCalendarEvents(
@@ -28,7 +35,7 @@ export function SavedEventEditor({ eventId }: { eventId: string }) {
     <>
       <ErrorAlert error={error} fallback={t('calendar.event.loadFailed')} />
       {event ? (
-        <EventEditor key={event.id} event={event} />
+        <EventEditor key={event.id} event={event} onDelete={onDelete} />
       ) : (
         <FieldDescription>{t('calendar.event.gone')}</FieldDescription>
       )}
