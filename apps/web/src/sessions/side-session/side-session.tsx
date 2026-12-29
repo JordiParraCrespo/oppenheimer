@@ -1,4 +1,5 @@
 import { QueryState } from '@oppenheimer/frontend-web';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SessionPane } from '../session-pane/session-pane';
@@ -60,4 +61,9 @@ export function SideSession({
       </QueryState.Data>
     </QueryState>
   );
+}
+
+/** `SideSession` as a bot's chat takes it, on every route that draws one: its controls in the chat's own head. */
+export function besideSession(sessionId: string, controlsIn: HTMLElement | null): ReactNode {
+  return <SideSession sessionId={sessionId} controlsIn={controlsIn} />;
 }

@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { BotOpenTab } from '@/bots/bot-open-tab/bot-open-tab';
 import { BotChatScreen } from '@/bots/screens/bot-chat/bot-chat';
 import { SessionTabs } from '@/sessions/session-tabs/session-tabs';
-import { besideSession } from '@/sessions/side-session/beside-session';
+import { besideSession } from '@/sessions/side-session/side-session';
 
 /**
  * A bot's chat inside Sessions, beside the section's own sidebar, under the

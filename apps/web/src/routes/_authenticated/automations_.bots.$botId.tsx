@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { BotChatRoute } from '@/bots/screens/bot-chat-route';
-import { besideSession } from '@/sessions/side-session/beside-session';
+import { besideSession } from '@/sessions/side-session/side-session';
 
 /**
  * A bot's chat inside Automations, un-nested (`automations_`) from its page,

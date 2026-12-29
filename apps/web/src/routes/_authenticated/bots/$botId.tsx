@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { BotChatScreen } from '@/bots/screens/bot-chat/bot-chat';
-import { besideSession } from '@/sessions/side-session/beside-session';
+import { besideSession } from '@/sessions/side-session/side-session';
 
 /**
  * `/bots/$botId`: a bot's chat. It is the pane (`full`): a header that stays,
