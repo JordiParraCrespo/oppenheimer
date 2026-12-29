@@ -143,6 +143,8 @@ jobs:
           path: .ci-local/report.md
           include-hidden-files: true
           if-no-files-found: ignore
+          # A part run again replaces what its first try said.
+          overwrite: true
           retention-days: 7
 
   # One voice for the parts, on a machine of its own: a lost runner takes its
