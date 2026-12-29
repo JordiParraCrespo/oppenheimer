@@ -43,18 +43,20 @@ import { UnpairHostHttpController } from './commands/unpair-host/unpair-host.htt
 import { UpdateHostRunnerCommandHandler } from './commands/update-host-runner/update-host-runner.command-handler';
 import { UpdateHostRunnerHttpController } from './commands/update-host-runner/update-host-runner.http.controller';
 import { WipeHostHttpController } from './commands/wipe-host/wipe-host.http.controller';
+import { HostMapper } from './database/host.mapper';
 import { HostOrmEntity } from './database/host.orm-entity';
 import { HostRepository } from './database/host.repository';
 import { HostEventOrmEntity } from './database/host-event.orm-entity';
 import { HostInventoryOrmEntity } from './database/host-inventory.orm-entity';
 import { HostMetadataRepository } from './database/host-metadata.repository';
 import { HostNetworkOrmEntity } from './database/host-network.orm-entity';
+import { HostPairingTokenMapper } from './database/host-pairing-token.mapper';
 import { HostPairingTokenOrmEntity } from './database/host-pairing-token.orm-entity';
 import { HostPairingTokenRepository } from './database/host-pairing-token.repository';
 import { HostPresenceOrmEntity } from './database/host-presence.orm-entity';
+import { HostPairingTokenResponseMapper } from './dtos/host-pairing-token-response.mapper';
+import { HostResponseMapper } from './dtos/host-response.mapper';
 import { HostPrincipalGuard } from './guards/host-principal.guard';
-import { HostMapper } from './host.mapper';
-import { HostPairingTokenMapper } from './host-pairing-token.mapper';
 import {
   HOST_ACCESS,
   HOST_ASSERTION,
@@ -144,7 +146,12 @@ const queryHandlers: Provider[] = [
   FindHostDiagnosisQueryHandler,
 ];
 
-const mappers: Provider[] = [HostMapper, HostPairingTokenMapper];
+const mappers: Provider[] = [
+  HostMapper,
+  HostResponseMapper,
+  HostPairingTokenMapper,
+  HostPairingTokenResponseMapper,
+];
 
 const repositories: Provider[] = [
   { provide: HOST_REPOSITORY, useClass: HostRepository },

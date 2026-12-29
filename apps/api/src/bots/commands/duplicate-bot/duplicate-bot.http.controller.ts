@@ -17,9 +17,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotMapper } from '../../bot.mapper';
 import type { BotEntity } from '../../domain/bot.entity';
 import { BotResponseDto } from '../../dtos/bot.response.dto';
+import { BotResponseMapper } from '../../dtos/bot-response.mapper';
 import { FindBotQuery } from '../../queries/find-bot/find-bot.query';
 import { DuplicateBotCommand } from './duplicate-bot.command';
 
@@ -33,7 +33,7 @@ export class DuplicateBotHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotMapper,
+    private readonly mapper: BotResponseMapper,
   ) {}
 
   @Post(':id/duplicate')

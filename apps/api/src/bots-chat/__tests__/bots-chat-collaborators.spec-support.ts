@@ -44,8 +44,6 @@ import { BotOwnerScopeResolver } from '../application/turns/bot-owner-scope.reso
 import { BotSubagentRunnerFactory } from '../application/turns/bot-subagent-runner.factory';
 import { BotTurnAftermathPolicy } from '../application/turns/bot-turn-aftermath.policy';
 import { BotTurnOpeningResolver } from '../application/turns/bot-turn-opening.resolver';
-import { BotAttachmentMapper } from '../bot-attachment.mapper';
-import { BotSubscriptionMapper } from '../bot-subscription.mapper';
 import {
   botApprovalRepositoryFake,
   botAttachmentFilesFake,
@@ -113,7 +111,6 @@ export function botSessionWatchResolverFake(answers: Partial<BotSessionWatchReso
         botStallChecksFake(),
         queryBusFake(),
         commandBusFake(),
-        new BotSubscriptionMapper(),
       ),
       {
         follow: vi.fn(answers.follow ?? fake.unexpected('follow')),
@@ -321,7 +318,6 @@ export function botTurnOpeningResolverFake(answers: Partial<BotTurnOpeningResolv
         botMessageRepositoryFake(),
         botAttachmentRepositoryFake(),
         botAttachmentFilesFake(),
-        new BotAttachmentMapper(),
         botOpeningMediaResolverFake(),
       ),
       {

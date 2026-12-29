@@ -17,13 +17,13 @@ import {
 import { SessionCloudLineOrmEntity } from '../database/session-cloud-line.orm-entity';
 import { SessionCloudReplyOrmEntity } from '../database/session-cloud-reply.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
+import { WorkSessionMapper } from '../database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
 import { adoptedCloudEntries, adoptionKey } from '../domain/session-log-entry.factory';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { WorkSessionMapper } from '../work-session.mapper';
 
 /**
  * A cloud session's replies against the migrations: a reply is kept with its

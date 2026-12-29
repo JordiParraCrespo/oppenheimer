@@ -5,9 +5,9 @@ import { requireOrganization } from '@oppenheimer/backend-authz';
 import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { BotChatgptLoginExpiredError } from '../../application/bot-errors.factory';
 import { ChatgptCredentialResolver } from '../../application/model-access/chatgpt-credential.resolver';
+import { loginFlowOf } from '../../application/model-access/chatgpt-sign-in.factory';
 import { ModelProviderResolver } from '../../application/model-access/model-provider.resolver';
 import { CHATGPT_AUTH, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
-import { ChatgptSignInMapper } from '../../chatgpt-sign-in.mapper';
 import {
   type ChatgptLoginFlow,
   isChatgptLoginOpen,
@@ -38,7 +38,6 @@ export class PollChatgptLoginCommandHandler
     private readonly providers: ModelProviderResolver,
     @Inject(CHATGPT_AUTH) private readonly auth: ChatgptAuthPort,
     @Inject(PROVIDER_KEY_SEALER) private readonly sealer: ProviderKeySealerPort,
-    private readonly mapper: ChatgptSignInMapper,
     private readonly chatgpt: ChatgptCredentialResolver,
     private readonly cache: CacheService,
   ) {}
@@ -80,7 +79,7 @@ export class PollChatgptLoginCommandHandler
   /** The sign-in a `flowId` seals; null for one this server did not seal. */
   private open(flowId: string): ChatgptLoginFlow | null {
     try {
-      return this.mapper.loginFlowOf(this.sealer.open(Buffer.from(flowId, 'base64url')));
+      return loginFlowOf(this.sealer.open(Buffer.from(flowId, 'base64url')));
     } catch {
       return null;
     }

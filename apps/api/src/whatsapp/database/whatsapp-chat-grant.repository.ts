@@ -4,7 +4,7 @@ import { None, type Option, Some } from 'oxide.ts';
 import { In, Repository } from 'typeorm';
 import type { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import type { WhatsappRouteChanges } from '../domain/whatsapp-chat-route.policy';
-import { WhatsappChatGrantMapper } from '../whatsapp-chat-grant.mapper';
+import { WhatsappChatGrantMapper } from './whatsapp-chat-grant.mapper';
 import { WhatsappChatGrantOrmEntity } from './whatsapp-chat-grant.orm-entity';
 import type {
   WhatsappChatGrantRepositoryPort,

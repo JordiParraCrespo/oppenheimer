@@ -298,13 +298,12 @@ A mapper is in the layer it serves. The interfaces are `@oppenheimer/backend-ddd
 - `toDomain()` — ORM record → domain entity
 - `toResponse()` — domain entity → response DTO (never expose sensitive fields)
 
-`projects/` is the example. A module named in `ROOT_MAPPERS`
-(`scripts/check-api-structure.mjs`) still has one mapper for both at its root:
-split it when you change what it maps, and never add another there.
+`projects/` is the example. No mapper is at a module's root
+(`scripts/check-api-structure.mjs`).
 
 **Shape-to-shape translation belongs in the mapper, not in handlers.** Any
 "copy these fields from representation A into representation B" logic — including
-turning a vendor's answer into our own shape, as `OrganizationMapper` does with
+turning a vendor's answer into our own shape, as `OrganizationAuthMapper` does with
 Better Auth's — is a mapper method. Handlers orchestrate; they don't
 hand-assemble object literals field by field. A mapper may add methods beyond the interface's for these cross-boundary shapes.
 

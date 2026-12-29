@@ -17,9 +17,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { AutomationRunMapper } from '../../automation-run.mapper';
 import type { TriggerPreview } from '../../domain/automation-read.types';
 import { TriggerPreviewResponseDto } from '../../dtos/automation-run.response.dto';
+import { AutomationRunResponseMapper } from '../../dtos/automation-run-response.mapper';
 import { PreviewTriggerQuery } from './preview-trigger.query';
 import { PreviewTriggerRequest } from './preview-trigger.request.dto';
 
@@ -32,7 +32,7 @@ import { PreviewTriggerRequest } from './preview-trigger.request.dto';
 export class PreviewTriggerHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: AutomationRunMapper,
+    private readonly mapper: AutomationRunResponseMapper,
   ) {}
 
   @Post('trigger-preview')

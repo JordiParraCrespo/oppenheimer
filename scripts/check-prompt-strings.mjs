@@ -198,17 +198,17 @@ export const LEDGER = [
     why: "the line on the person's approval card for a cloud session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/application/sessions/bot-session-text.policy.ts',
     starts: ', and hear back when it ends',
     why: "part of the line on the person's approval card for a session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/application/sessions/bot-session-text.policy.ts',
     starts: ', even with work never pushed',
     why: "part of the line on the person's approval card for closing a session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/application/sessions/bot-session-text.policy.ts',
     starts: 'Close the session "',
     why: "the line on the person's approval card for closing a session",
   },

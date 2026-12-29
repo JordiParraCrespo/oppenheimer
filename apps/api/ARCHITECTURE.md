@@ -78,9 +78,6 @@ What a module's root may carry, and nothing else:
 | `*.di-tokens.ts`         | the `Symbol` tokens its ports are bound to      |
 | `*.resource.ts`          | the CASL resource it owns                       |
 
-A module named in `ROOT_MAPPERS` (`scripts/check-api-structure.mjs`) still has its
-mappers there too, until they move into the layers they serve.
-
 Everything else lives in a layer directory whose name says which layer it is,
 holding only the file names that layer admits:
 
@@ -346,10 +343,9 @@ A mapper is in the layer it serves:
 The first has `toPersistence` (write only app-owned columns) and `toDomain`, the
 second `toResponse` (never leak sensitive fields). So `database/` names no response
 DTO, and what builds an answer sees no ORM entity; `.dependency-cruiser.cjs` holds
-both. `projects/` is the example. A module named in `ROOT_MAPPERS`
-(`scripts/check-api-structure.mjs`) still has one mapper for both, at its root. Field-by-field translation between representations lives
+both. `projects/` is the example. Field-by-field translation between representations lives
 here, not in handlers — including turning a vendor's answer into our own shape,
-as `OrganizationMapper` does with Better Auth's. A mapper may add methods
+as `OrganizationAuthMapper` does with Better Auth's. A mapper may add methods
 beyond the interface's for these cross-boundary shapes.
 
 A mapper does not build what the domain decides. The entries a create request
@@ -366,12 +362,12 @@ the log through `SessionCheckoutRepository`, `SessionCloudRunRepository`,
 `SessionTurnRepository` and `WorkSessionEventRepository`. Those are plain
 classes the adapter constructs, not providers: nothing else may write a
 member table, and every write runs on the transaction the adapter opened.
-Each member's shapes are its own mapper, at the module root until they move to
-`database/` and `dtos/`
+Each member's rows are its own mapper's in `database/`
 (`session-checkout.mapper.ts`, `session-cloud-run.mapper.ts`,
 `session-turn.mapper.ts`, `work-session-event.mapper.ts`), static and
 framework-free; `WorkSessionMapper` keeps the root row and assembles the
-aggregate from the members' mappers.
+aggregate from the members' mappers. `WorkSessionResponseMapper` in `dtos/`
+builds the answer from the members' response mappers the same way.
 
 ## Request flow
 

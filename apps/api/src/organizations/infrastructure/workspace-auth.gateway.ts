@@ -6,7 +6,7 @@ import type {
   WorkspaceMemberResponseDto,
   WorkspaceResponseDto,
 } from '../dtos/workspace.response.dto';
-import { OrganizationMapper } from '../organization.mapper';
+import { OrganizationAuthMapper } from './organization-auth.mapper';
 import { invokeOrganizationApi } from './organization-error.util';
 import type { WorkspaceAuthPort } from './workspace-auth.port';
 
@@ -22,7 +22,7 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toWorkspace(result);
+    return OrganizationAuthMapper.toWorkspace(result);
   }
 
   async rename(
@@ -36,7 +36,7 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toWorkspace(result);
+    return OrganizationAuthMapper.toWorkspace(result);
   }
 
   async remove(headers: IncomingHttpHeaders, teamId: string): Promise<void> {
@@ -55,7 +55,7 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return result ? OrganizationMapper.toWorkspace(result) : null;
+    return result ? OrganizationAuthMapper.toWorkspace(result) : null;
   }
 
   async listForOrganization(
@@ -68,14 +68,14 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toWorkspaces(result);
+    return OrganizationAuthMapper.toWorkspaces(result);
   }
 
   async listForCaller(headers: IncomingHttpHeaders): Promise<WorkspaceResponseDto[]> {
     const result = await invokeOrganizationApi(() =>
       auth.api.listUserTeams({ headers: betterAuthHeaders(headers) }),
     );
-    return OrganizationMapper.toWorkspaces(result);
+    return OrganizationAuthMapper.toWorkspaces(result);
   }
 
   async listMembers(
@@ -88,7 +88,7 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toWorkspaceMembers(result);
+    return OrganizationAuthMapper.toWorkspaceMembers(result);
   }
 
   async addMember(
@@ -102,7 +102,7 @@ export class WorkspaceAuthGateway implements WorkspaceAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toWorkspaceMember(result);
+    return OrganizationAuthMapper.toWorkspaceMember(result);
   }
 
   async removeMember(headers: IncomingHttpHeaders, teamId: string, userId: string): Promise<void> {

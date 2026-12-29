@@ -12,7 +12,6 @@ import {
 import { z } from 'zod';
 import type { HostComputerOutcome } from '../../../sessions/application/hosts/host-computer.port';
 import { UseHostComputerCommand } from '../../../sessions/commands/use-host-computer/use-host-computer.command';
-import { toHostComputerRequest } from '../../bot-computer-tool.mapper';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {
   type BotToolArea,
@@ -27,6 +26,7 @@ import {
   computerSummary,
   describeComputer,
 } from './bot-computer.policy';
+import { toHostComputerRequest } from './bot-computer-request.factory';
 import { hostAnswer } from './bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
 

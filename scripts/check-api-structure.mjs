@@ -192,26 +192,6 @@ const ROOT_FILES = [
 ];
 
 /**
- * The modules whose mappers are still at their root, by their path under `src/`.
- * A module leaves the list when its mappers move into the layers they serve, and
- * none joins it: a module that is not here has no mapper at its root.
- */
-const ROOT_MAPPERS = [
-  'admin',
-  'automations',
-  'bots',
-  'bots-chat',
-  'bots-chat/modules/places',
-  'hosts',
-  'mail',
-  'organizations',
-  'pull-requests',
-  'sessions',
-  'telegram',
-  'whatsapp',
-];
-
-/**
  * Directory names that used to mean "somewhere to put this", each with the
  * question the contract asks instead.
  */
@@ -747,9 +727,8 @@ function checkInner(dir, label, holder) {
 
 /**
  * Checks one module, by its path under `src/`. What another module inside it holds is that one's.
- * `rootMappers` says whether its mappers may still be at its root (`ROOT_MAPPERS`).
  */
-function checkModule(name, rootMappers) {
+function checkModule(name) {
   const moduleDir = join(srcDir, name);
   const label = `${relative(reportRoot, srcDir)}/${name}`;
   const inner = join(moduleDir, INNER);
@@ -770,16 +749,8 @@ function checkModule(name, rootMappers) {
       `${label}: ${moduleFiles.join(', ')} — one module per directory; split it or merge them`,
     );
   }
-  if (rootMappers && !rootFiles.some((file) => file.endsWith('.mapper.ts'))) {
-    fail(
-      label,
-      'stale-root-mappers',
-      `ROOT_MAPPERS: ${name} has no mapper at its root any more — delete its entry in scripts/check-api-structure.mjs`,
-    );
-  }
   for (const file of rootFiles) {
     if (file.endsWith('.mapper.ts')) {
-      if (rootMappers) continue;
       fail(
         `${label}/${file}`,
         'mapper-at-module-root',
@@ -947,7 +918,7 @@ function checkClock(dir, reads) {
  * only way to assert on a violation the repository does not currently have.
  *
  * @param {string} dir the `src` directory to check
- * @param {{ root?: string, ledger?: Array<{path: string, kind: string}>, rootMappers?: string[], clockReads?: Record<string, string> }} [options]
+ * @param {{ root?: string, ledger?: Array<{path: string, kind: string}>, clockReads?: Record<string, string> }} [options]
  */
 export function checkApiStructure(dir, options = {}) {
   const previous = [srcDir, reportRoot];
@@ -956,15 +927,7 @@ export function checkApiStructure(dir, options = {}) {
   errors = [];
 
   const modules = modulesIn(dir);
-  const rootMappers = options.rootMappers ?? ROOT_MAPPERS;
-  for (const name of modules) checkModule(name, rootMappers.includes(name));
-  for (const name of rootMappers.filter((listed) => !modules.includes(listed))) {
-    fail(
-      name,
-      'stale-root-mappers',
-      `ROOT_MAPPERS: there is no module ${name} — delete its entry in scripts/check-api-structure.mjs`,
-    );
-  }
+  for (const name of modules) checkModule(name);
   checkClock(dir, options.clockReads ?? CLOCK_READS);
 
   // Subtract the ledger, and hold the ledger to being current: an entry that no

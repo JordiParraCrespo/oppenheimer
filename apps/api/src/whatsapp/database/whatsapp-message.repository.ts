@@ -15,7 +15,7 @@ import type {
   WhatsappMessageDraft,
   WhatsappStoredMessage,
 } from '../domain/whatsapp-message.types';
-import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
+import { WhatsappMessageMapper } from './whatsapp-message.mapper';
 import { WhatsappMessageOrmEntity } from './whatsapp-message.orm-entity';
 import type {
   WhatsappAccountRef,

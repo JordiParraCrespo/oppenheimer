@@ -17,8 +17,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotSuggestionMapper } from '../../bot-suggestion.mapper';
 import { BotSuggestionResponseDto } from '../../dtos/bot-suggestion.response.dto';
+import { BotSuggestionResponseMapper } from '../../dtos/bot-suggestion-response.mapper';
 import { FindBotSuggestionQuery } from './find-bot-suggestion.query';
 
 @ApiTags('Bots')
@@ -30,7 +30,7 @@ import { FindBotSuggestionQuery } from './find-bot-suggestion.query';
 export class FindBotSuggestionHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotSuggestionMapper,
+    private readonly mapper: BotSuggestionResponseMapper,
   ) {}
 
   @Get(':id/suggestion')

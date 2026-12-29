@@ -29,9 +29,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotAttachmentMapper } from '../../bot-attachment.mapper';
 import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
 import { BotAttachmentResponseDto } from '../../dtos/bot-attachment.response.dto';
+import { BotAttachmentResponseMapper } from '../../dtos/bot-attachment-response.mapper';
 import { BotAttachmentInterceptor } from '../../interceptors/bot-attachment.interceptor';
 import { FindBotAttachmentQuery } from '../../queries/find-bot-attachment/find-bot-attachment.query';
 import { UploadBotAttachmentCommand } from './upload-bot-attachment.command';
@@ -46,7 +46,7 @@ export class UploadBotAttachmentHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotAttachmentMapper,
+    private readonly mapper: BotAttachmentResponseMapper,
   ) {}
 
   @Post(':id/attachments')

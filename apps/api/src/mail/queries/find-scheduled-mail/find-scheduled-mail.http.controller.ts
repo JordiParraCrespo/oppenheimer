@@ -12,8 +12,8 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { MailSendEntity } from '../../domain/mail-send.entity';
+import { MailSendResponseMapper } from '../../dtos/mail-send-response.mapper';
 import { ScheduledMailPageResponseDto } from '../../dtos/scheduled-mail.response.dto';
-import { MailSendMapper } from '../../mail-send.mapper';
 import { FindScheduledMailQuery } from './find-scheduled-mail.query';
 import { FindScheduledMailRequest } from './find-scheduled-mail.request.dto';
 
@@ -26,7 +26,7 @@ import { FindScheduledMailRequest } from './find-scheduled-mail.request.dto';
 export class FindScheduledMailHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: MailSendMapper,
+    private readonly mapper: MailSendResponseMapper,
   ) {}
 
   @Get('scheduled')
