@@ -215,6 +215,15 @@ describe('the other agents’ working lines', () => {
     expect(tailLinesOf(narrow?.tail, 'ls')).toBeNull();
   });
 
+  // What breaks this: the column's words read as part of the command, which
+  // then matches no call, or as lines the command printed.
+  it('leaves out the column OpenCode draws beside the conversation on a wide screen', () => {
+    expect(readActivity(working.opencodeWide, 'opencode')?.tail).toEqual({
+      command: 'for i in $(seq 1 20); do echo line $i; sleep 1; done',
+      lines: ['line 3', 'line 4', 'line 5'],
+    });
+  });
+
   it('ends on the mark of more where OpenCode cut the output, so old lines do not pass for the last', () => {
     expect(readActivity(working.opencodeCut, 'opencode')?.tail?.lines).toEqual([
       'line 9',

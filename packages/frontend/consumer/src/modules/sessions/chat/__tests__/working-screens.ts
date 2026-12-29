@@ -105,3 +105,33 @@ export const opencodeCut: readonly string[] = [
   '  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
   '   ⬝⬝⬝⬝⬝⬝⬝⬝  esc interrupt                 12.1K (6%)  ctrl+p commands',
 ];
+
+/** At 160 columns, with the column OpenCode draws beside the conversation; its blank rows shortened. */
+export const opencodeWide: readonly string[] = [
+  '',
+  '  ┃                                                                                                                     Wallet work',
+  '  ┃  slow',
+  '  ┃                                                                                                                     Context',
+  '                                                                                                                        0 tokens',
+  '     Running it.                                                                                                        0% used',
+  '                                                                                                                        $0.00 spent',
+  '  ┃',
+  '  ┃  ⠙ for i in $(seq 1 20); do echo line $i; sleep 1; done                                                             LSP',
+  '  ┃                                                                                                                     LSPs are disabled',
+  '  ┃  line 1',
+  '  ┃  line 2',
+  '  ┃  line 3',
+  '  ┃  line 4',
+  '  ┃  line 5',
+  '  ┃',
+  '',
+  '     ▣  Build · gpt-9',
+  '',
+  '',
+  '  ┃',
+  '  ┃',
+  '  ┃',
+  '  ┃  Build · gpt-9 fake                                                                                                 ~/w:master',
+  '  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
+  '   ⬝⬝⬝⬝⬝⬝⬝⬝  esc interrupt                                                               tab agents  ctrl+p commands    • OpenCode 1.19.6',
+];
