@@ -4,7 +4,7 @@ import { signedUpContext } from '../../support/auth';
 import { pairedHosts } from '../../support/fleet';
 import { appendTranscript, transcriptEntry as entry } from '../../support/session-chat';
 import { connectInstallation, createSession } from '../../support/sessions';
-import { linkLive, signInAs } from '../../support/web';
+import { linkLive, showTerminal, signInAs } from '../../support/web';
 
 /**
  * A session's decision answered from the Inbox, on a
@@ -43,6 +43,7 @@ async function runInSession(page: Page, sessionId: string, command: string) {
   // attach replays, so the marker on it is not waited for.
   await expect(page.locator('.xterm-rows')).toContainText('$', { timeout: 120_000 });
   await expect(linkLive(page)).toBeVisible();
+  await showTerminal(page);
   await page.locator('.xterm').first().click();
   await page.keyboard.type(command);
   await page.keyboard.press('Enter');

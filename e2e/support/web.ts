@@ -131,6 +131,12 @@ export function linkLive(page: Page): Locator {
   return page.locator('[data-slot="terminal"][data-host-link="live"]');
 }
 
+/** Shows a session's terminal: its pane opens on the chat once the host sends one. */
+export async function showTerminal(page: Page): Promise<void> {
+  const views = page.getByRole('group', { name: 'How to read this session' });
+  await views.getByRole('button', { name: 'Terminal' }).click({ timeout: 120_000 });
+}
+
 /** Where it runs' Code rows: the stub project, then its one repository. */
 export async function pickProjectAndRepository(page: Page, editor: Locator) {
   await editor.getByRole('button', { name: 'Project' }).click();
