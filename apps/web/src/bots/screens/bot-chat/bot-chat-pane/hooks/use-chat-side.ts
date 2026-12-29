@@ -29,7 +29,10 @@ export function useChatSide() {
     close: () => {
       setView(null);
       requestAnimationFrame(() =>
-        openers.current.findLast((opener) => opener.isConnected)?.focus(),
+        openers.current
+          .filter((opener) => opener.isConnected)
+          .at(-1)
+          ?.focus(),
       );
     },
     dismiss: () => setView(null),
