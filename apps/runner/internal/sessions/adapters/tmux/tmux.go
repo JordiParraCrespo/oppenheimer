@@ -381,9 +381,10 @@ func parsePanes(out string) []app.Pane {
 	return panes
 }
 
-// Windows lists a session's windows, marking window 0 as the agent's.
+// Windows lists a session's windows, marking window 0 as the agent's. The name
+// is matched whole: tmux would take a view of a session that is gone for it.
 func (s *Server) Windows(ctx context.Context, name string) ([]domain.Window, error) {
-	out, err := s.command(ctx, "list-windows", "-t", name, "-F", "#{window_index} #{window_name}")
+	out, err := s.command(ctx, "list-windows", "-t", "="+name, "-F", "#{window_index} #{window_name}")
 	if err != nil {
 		return nil, err
 	}

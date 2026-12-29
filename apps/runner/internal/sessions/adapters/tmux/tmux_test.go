@@ -123,6 +123,19 @@ func TestWindowsAreTheSessionsTabs(t *testing.T) {
 	}
 }
 
+// A session killed by hand while its shell is watched leaves the view behind,
+// and a terminal that asks whether its window still runs must hear no.
+func TestTheWindowsOfASessionThatIsGoneAreNotItsViews(t *testing.T) {
+	s := server(t)
+	ctx := context.Background()
+	if err := s.Create(ctx, "opp-gone~view~1", t.TempDir(), "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if windows, err := s.Windows(ctx, "opp-gone"); err == nil {
+		t.Fatalf("a session that is gone has windows: %+v", windows)
+	}
+}
+
 func TestTheEnvironmentIsInheritedByEveryWindow(t *testing.T) {
 	s := server(t)
 	ctx := context.Background()
