@@ -11,6 +11,7 @@ import (
 	"time"
 
 	gitadapter "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/git"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
 // Sessions started together on one repository share a fetch, and one started
@@ -175,5 +176,47 @@ func TestACheckoutThatFailsLeavesNoWorktree(t *testing.T) {
 	}
 	if out := git(t, path, "status", "--porcelain"); out != "" {
 		t.Fatalf("not whole:\n%s", out)
+	}
+}
+
+// A person's post-checkout hook that fails (a missing tool, a set-up script)
+// ended every session of theirs, though git had checked everything out and
+// keeps it for its own commands. Both ways to a worktree run it: a new one,
+// and a spare moved into place.
+func TestAFailingPostCheckoutHookDoesNotEndTheSession(t *testing.T) {
+	remote := origin(t)
+	layout := domain.Layout{Root: t.TempDir()}
+	c := gitadapter.New(gitadapter.Options{Layout: layout, Spares: true})
+	if err := c.Ensure(t.Context(), repo, remote, "main"); err != nil {
+		t.Fatal(err)
+	}
+	c.Wait()
+	hooks := t.TempDir()
+	hook := "#!/bin/sh\necho ran >> '" + hooks + "/ran'\necho 'husky: not found' >&2\nexit 127\n"
+	if err := os.WriteFile(filepath.Join(hooks, "post-checkout"), []byte(hook), 0o755); err != nil { //nolint:gosec // a hook runs
+		t.Fatal(err)
+	}
+	git(t, layout.Store(repo), "config", "core.hooksPath", hooks)
+
+	for i, name := range []string{"first", "second", "third"} {
+		path := checkout(layout, name)
+		if err := c.Add(t.Context(), repo, path, "oppenheimer/"+name, "main", "", true); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := strings.TrimSpace(git(t, path, "rev-parse", "--abbrev-ref", "HEAD")); got != "oppenheimer/"+name {
+			t.Fatalf("%s is on %s", name, got)
+		}
+		if out := git(t, path, "status", "--porcelain"); out != "" {
+			t.Fatalf("%s is not whole:\n%s", name, out)
+		}
+		if list := git(t, layout.Store(repo), "worktree", "list", "--porcelain"); strings.Contains(list, path+"\nlocked") {
+			t.Fatalf("%s was left locked:\n%s", name, list)
+		}
+		ran, err := os.ReadFile(filepath.Join(hooks, "ran"))
+		if err != nil || strings.Count(string(ran), "ran") <= i {
+			t.Fatalf("the hook did not run for %s: %q %v", name, ran, err)
+		}
+		// The next one starts from the spare this one leaves.
+		c.Wait()
 	}
 }
