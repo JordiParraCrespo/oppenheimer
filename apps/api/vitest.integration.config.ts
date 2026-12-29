@@ -22,13 +22,16 @@ function importsOf(file: string): string[] {
   });
 }
 
-/** Whether a spec needs a module graph of its own: it mocks a module, or leads to the auth config. */
+/**
+ * Whether a spec needs a module graph of its own: it leads to the auth config, or
+ * to a module mock, its own or one in a helper that it imports.
+ */
 function needsItsOwnGraph(spec: string): boolean {
-  if (MODULE_MOCK.test(readFileSync(spec, 'utf8'))) return true;
   const reached = new Set([spec]);
   // The set grows while it is read.
   for (const file of reached) for (const each of importsOf(file)) reached.add(each);
-  return reached.has(AUTH_CONFIG);
+  if (reached.has(AUTH_CONFIG)) return true;
+  return [...reached].some((file) => MODULE_MOCK.test(readFileSync(file, 'utf8')));
 }
 
 // Knip loads this file too, from the root of the repository.
