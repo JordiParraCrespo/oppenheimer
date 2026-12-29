@@ -45,7 +45,7 @@ func TestTheHelloWithEveryFeatureOnFitsTheControlPlanesCap(t *testing.T) {
 	want := []string{
 		link.CapabilitySessionImage, link.CapabilitySessionCreateImages, link.CapabilitySessionFiles,
 		link.CapabilityRepositoryPrepare, link.CapabilitySessionFolder, link.CapabilityFsList, link.CapabilityFsFind,
-		link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory,
+		link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory, link.CapabilityAttachmentInputReceived,
 		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudReply,
 		link.CapabilitySessionWatch, link.CapabilitySessionTeleport, link.CapabilitySessionCloudAntigravity,
 		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityBotTurn, link.CapabilityBotHome, link.CapabilityBotHomeWrite, link.CapabilityBotComputer, link.CapabilityBotJob, link.CapabilityBotTools, link.CapabilityBotGuests, link.CapabilityBotSubscription, link.CapabilityTerminalDrive,

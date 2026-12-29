@@ -144,6 +144,12 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     truncated: true,
     failed: true,
   },
+  'attachment.input.received': {
+    type: 'attachment.input.received',
+    attachmentId: 7,
+    bytes: 42,
+    resumed: true,
+  },
   'device.attach': { type: 'device.attach', commandId, sessionId, attachmentId: 9 },
   'device.info': {
     type: 'device.info',
