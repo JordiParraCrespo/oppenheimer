@@ -214,7 +214,8 @@ A `refine` has no issue code worth reading, so it names its message:
 `.refine(fn, { params: { i18nKey: 'validation.tooLong' } })`, one of the
 `VALIDATION_MESSAGE_KEYS` beside `createZodErrorMap`. One that names none reads as
 `validation.invalid`. The IP-or-CIDR check on API tokens still states its own
-English: do not copy it.
+English: do not copy it. A new message fails `pnpm check:practices`
+(`message-in-schema`).
 
 Full context in [`.agents/rules/forms.md`](../../.agents/rules/forms.md).
 

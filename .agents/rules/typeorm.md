@@ -6,6 +6,10 @@ paths:
 
 # TypeORM Rules
 
+How reads, writes and migrations are written is
+[`apps/api/CONTRIBUTING.md`](../../apps/api/CONTRIBUTING.md), sections 3, 4 and 5.
+No tool loads that file: open it.
+
 ## Union-typed columns need explicit `type`
 
 TypeScript's `emitDecoratorMetadata` reflects union types (e.g. `string | null`) as `Object`, which PostgreSQL doesn't support. Always add an explicit `type` to `@Column()` for union types.
@@ -49,7 +53,8 @@ out by the reader's offset (#61). A tombstone such as `deletedAt` is a plain
 `@Column` like any other date; TypeORM soft-delete is not used. A migration
 that adds a date column writes `timestamptz`. What holds the rule is
 `apps/api/src/__tests__/schema.integration.spec.ts`: it fails if any table the
-migrations build has a `timestamp without time zone` column.
+migrations build has a `timestamp without time zone` column. The practice
+`misdeclared-column` refuses a type typed by hand and `@DeleteDateColumn`.
 
 ## Entity conventions
 
@@ -74,10 +79,11 @@ How a table is designed (keys, types, indexes, constraints, migrations) is
 
 `Repository.save` is an upsert keyed on the primary key: it re-reads the row
 and writes whatever the instance holds, whatever the row holds now, so a copy
-loaded before another writer's change silently puts the old columns back. The
-default write of an existing aggregate is `writeVersioned` from
-`@oppenheimer/backend-ddd` (`TypeOrmRepositoryBase.saveVersioned` for a
-non-tenant repository): the entity declares
+loaded before another writer's change silently puts the old columns back. An
+aggregate with a version, the default for a new one, is written with
+`writeVersioned` from `@oppenheimer/backend-ddd`
+(`TypeOrmRepositoryBase.saveVersioned` for a non-tenant repository): the entity
+declares
 
 ```typescript
 @VersionColumn({ default: 1 })
@@ -90,9 +96,9 @@ one `UPDATE … SET <record>, "version" = "version" + 1 WHERE id = $1 AND
 row. The `SET` list is the mapper's record minus its id, its version and
 every `undefined` field. How a handler answers the conflict is
 `nestjs-architecture.md` ("Writing an existing aggregate: versioned by
-default"). An aggregate without a version writes one of the other two ways
-there (the edited columns only, or an edit under a row lock), never a `save` of
-the copy it read.
+default"). An aggregate without a version, as most are, writes one of the other
+two ways there (the edited columns only, or an edit under a row lock), never a
+`save` of the copy it read.
 
 ## A racing state transition is a conditional `UPDATE`, not a `save`
 

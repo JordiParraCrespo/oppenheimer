@@ -2,13 +2,15 @@
 
 Code shapes to copy, using a `things` module in the consumer product. Each one
 is lifted from the reference file named in its heading. When in doubt, open
-that file: the templates follow it, not the other way round.
+that file: the templates follow it, not the other way round. A block opens
+with the path it goes to, where `scripts/practices/samples.test.mjs` puts it to
+run the practices over it.
 
 ## Contents
 
 1. Entity and errors (`consumer/src/modules/hosts/`)
-2. Repository, service, module, tokens, `ConsumerApp`
-3. Query hooks and the key ladder (`consumer/src/react/hosts.queries.ts`, `installations.queries.ts`)
+2. Repository, module, tokens, `ConsumerApp`
+3. Query hooks and the key ladder (`consumer/src/react/hosts.keys.ts`, `hosts.queries.ts`, `projects.queries.ts`)
 4. Route file (`apps/web/src/routes/_authenticated/settings/hosts/index.tsx`)
 5. Screen and the list inside it (`projects/screens/projects/`)
 6. A row that owns its menu's dialog, and the confirm dialog (`hosts/screens/hosts-settings/host-row.tsx`, the kit's `ConfirmDialog`)
@@ -41,8 +43,8 @@ export class ThingEntity {
 ```
 
 ```ts
-// things.errors.ts: client fallbacks only; the server's problem document wins
-import type { ErrorDefinition } from '@oppenheimer/frontend-core';
+// packages/frontend/consumer/src/modules/things/things.errors.ts: client fallbacks only; the server's problem document wins
+import type { ErrorDefinition } from '@oppenheimer/frontend-core/kernel';
 
 export const ThingsErrors = {
   FETCH_LIST_FAILED: { code: 'THINGS_CLIENT_001', message: 'Failed to load things' },
@@ -50,12 +52,12 @@ export const ThingsErrors = {
 } as const satisfies Record<string, ErrorDefinition>;
 ```
 
-## 2. Repository, service, module, tokens
+## 2. Repository, module, tokens
 
 ```ts
-// things.repository.ts
+// packages/frontend/consumer/src/modules/things/things.repository.ts
 import { heyApiSdk, type ThingResponseDto } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import { injectable } from 'inversify';
 import { ThingEntity } from './thing.entity';
 import { ThingsErrors } from './things.errors';
@@ -83,39 +85,36 @@ export class ThingsRepository {
 ```
 
 ```ts
-// things.service.ts: the use cases; inject the repository by token
-@injectable()
-export class ThingsService {
-  constructor(@inject(TOKENS.ThingsRepository) private readonly repository: ThingsRepository) {}
-  findAll() { return this.repository.findAll(); }
-}
+// packages/frontend/consumer/src/modules/things/things.module.ts
+import { ContainerModule } from 'inversify';
+import { TOKENS } from '../../di/tokens';
+import { ThingsRepository } from './things.repository';
 
-// things.module.ts
 export const ThingsModule = new ContainerModule(({ bind }) => {
   bind(TOKENS.ThingsRepository).to(ThingsRepository).inSingletonScope();
-  bind(TOKENS.ThingsService).to(ThingsService).inSingletonScope();
 });
 ```
 
+A module imports the kernel as `@oppenheimer/frontend-core/kernel`, for a type
+too: the root loads React, and `pnpm arch` fails on it (`kernel-without-react`).
+
 Then:
 
-- `src/di/tokens.ts`: `ThingsRepository` and `ThingsService` symbols.
+- `src/di/tokens.ts`: the `ThingsRepository` symbol.
 - `src/di/consumer-app.ts`: push `ThingsModule` into `consumerModules`, and
-  add `get things(): ThingsService`.
+  add `get things(): ThingsRepository`.
 - `src/modules/things/index.ts`, plus `export * from './things'` in
   `src/modules/index.ts`.
+
+A `things.service.ts` comes with the first use case that does more than call
+the repository, and `get things()` answers it from then on
+(`packages/frontend/ARCHITECTURE.md`, step 4).
 
 ## 3. Query hooks and the key ladder
 
 ```ts
-// packages/frontend/consumer/src/react/things.queries.ts
+// packages/frontend/consumer/src/react/things.keys.ts
 'use client';
-
-import { shareEntities } from '@oppenheimer/frontend-core/react';
-import { skipToken, type UseQueryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateThingInput, ThingEntity } from '../modules/things/thing.entity';
-import { useConsumerApp } from './context';
-import { mutation } from './mutation';
 
 /**
  * One function per level, each derived from the one above, so any subtree can
@@ -136,6 +135,24 @@ export const thingsKeys = {
   detail: (id: string | undefined) => [...thingsKeys.details(), id] as const,
   events: (id: string | undefined) => [...thingsKeys.detail(id), 'events'] as const,
 };
+```
+
+```ts
+// packages/frontend/consumer/src/react/things.queries.ts
+'use client';
+
+import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import { skipToken, type UseQueryOptions, useQueryClient } from '@tanstack/react-query';
+import type { CreateThingInput, ThingEntity } from '../modules/things/thing.entity';
+import { useConsumerApp } from './context';
+import { mutation } from './mutation';
+import { thingsKeys } from './things.keys';
+
+/** What the list is, for every read of it: the key and the fetch, once. */
+function useThingListQuery() {
+  const app = useConsumerApp();
+  return { queryKey: thingsKeys.list(), queryFn: () => app.things.findAll() };
+}
 
 /**
  * Pass `select` to subscribe to less than the whole list (one thing's name,
@@ -145,14 +162,12 @@ export const thingsKeys = {
 export function useThings<TData = ThingEntity[]>(
   options?: Omit<UseQueryOptions<ThingEntity[], Error, TData>, 'queryKey' | 'queryFn'>,
 ) {
-  const app = useConsumerApp();
-  return useQuery<ThingEntity[], Error, TData>({
-    queryKey: thingsKeys.list(),
-    queryFn: () => app.things.findAll(),
-    // Entities are classes: without this every refetch is a new object per row.
-    structuralSharing: shareEntities,
-    ...options,
-  });
+  return useQuery<ThingEntity[], Error, TData>({ ...useThingListQuery(), ...options });
+}
+
+/** {@link useThings} for a unit under `QueryState`: it suspends, so `data` is always the list. */
+export function useSuspenseThings() {
+  return useSuspenseQuery<ThingEntity[], Error>(useThingListQuery());
 }
 
 /** For a read in an event handler: the list as cached, without subscribing. */
@@ -167,7 +182,6 @@ export function useThing(id: string | undefined) {
     queryKey: thingsKeys.detail(id),
     // skipToken, never `enabled`: the input stays in the key and the queryFn needs no `!`.
     queryFn: id ? () => app.things.findOne(id) : skipToken,
-    structuralSharing: shareEntities,
   });
 }
 
@@ -189,7 +203,14 @@ export const useCreateThing = mutation<ThingEntity, CreateThingInput>({
 });
 ```
 
-Export the keys and hooks by name from `src/react/index.ts`, then rebuild
+`useQuery` and its siblings come from `@oppenheimer/frontend-core/react`: they
+share entities, so a refetch that changed one thing hands every other row the
+object it had. `pnpm check:structure` fails TanStack's own there. A write that
+needs `onMutate` or `onError` of its own is a `useMutation` with
+`withCacheOnSuccess(options, update)`, as `useUpdateHostPreferences` is.
+
+Export the hooks the app imports by name from `src/react/index.ts`; the keys
+stay in their file (`pnpm check:unused`). Then rebuild
 (`pnpm turbo run build --filter @oppenheimer/frontend-consumer`) before the
 app typechecks against them. A paged read keys its page (or cursor) under
 the level it narrows, and a stream (`sessions.stream.ts`) is a hook of its
@@ -213,13 +234,14 @@ export const Route = createFileRoute('/_authenticated/settings/things')({
   translations.
 - A new file regenerates `routeTree.gen.ts`; a rename changes a URL. Both are
   `/tanstack-routing`, which has the check that proves the URL set.
-- A `validateSearch` returns `{ ...rest, key }`, carrying unknown keys
-  through so another component's search state survives.
+- A search param is a key of a Zod schema in the module's `lib/`
+  (`projects/lib/projects-search.ts`), passed to `validateSearch` as it is. A key
+  the schema does not name is dropped.
 
 ## 5. Screen and the list inside it
 
 ```tsx
-// things/screens/things-settings/things-settings.tsx: the read's three rungs, around the unit that reads
+// apps/web/src/things/screens/things-settings/things-settings.tsx: the read's three rungs, around the unit that reads
 import { CreateThingCard } from './create-thing/create-thing';
 import { ThingList } from './thing-list/thing-list';
 import { ThingListSkeleton } from './thing-list/thing-list-skeleton';
@@ -245,36 +267,34 @@ export function ThingsSettingsScreen() {
 ```
 
 ```tsx
-// things/screens/things-settings/thing-list/thing-list.tsx: reads under Suspense, so `data` is never undefined
+// apps/web/src/things/screens/things-settings/thing-list/thing-list.tsx: reads under Suspense, so `data` is never undefined
+import { ThingRow } from './thing-row';
+
 export function ThingList() {
   const { t } = useTranslation();
   const { data: things, error } = useSuspenseThings();
-  if (things.length === 0) {
-    return (
-      <EmptyState>
-        <EmptyState.Header>
-          <EmptyState.Title>{t('settings.things.empty')}</EmptyState.Title>
-          <EmptyState.Description>{t('settings.things.emptyHint')}</EmptyState.Description>
-        </EmptyState.Header>
-      </EmptyState>
-    );
-  }
+
   return (
-    <>
-      {/* A refetch that fails keeps the rows and says so above them. */}
+    <div className="flex flex-col gap-2.5">
+      {/* A refetch that fails keeps what is drawn and says so above it. */}
       <ErrorAlert error={error} fallback={t('settings.things.failed')} />
-      <div className="flex flex-col gap-2.5">
-        {things.map((thing) => (
-          <ThingRow key={thing.id} thing={thing} />
-        ))}
-      </div>
-    </>
+      {things.length === 0 ? (
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Title>{t('settings.things.empty')}</EmptyState.Title>
+            <EmptyState.Description>{t('settings.things.emptyHint')}</EmptyState.Description>
+          </EmptyState.Header>
+        </EmptyState>
+      ) : (
+        things.map((thing) => <ThingRow key={thing.id} thing={thing} />)
+      )}
+    </div>
   );
 }
 ```
 
 ```tsx
-// things/screens/things-settings/thing-list/thing-list-skeleton.tsx: the list's shape before its first answer
+// apps/web/src/things/screens/things-settings/thing-list/thing-list-skeleton.tsx: the list's shape before its first answer
 /**
  * The list as it will land: its container and gap, rows in the row's own
  * frame at the row's height, a bar per line of the row at that line's height.
@@ -297,7 +317,12 @@ export function ThingListSkeleton() {
               <Skeleton shape="sm" className="h-3 w-24" />
             </span>
           </div>
-          <Skeleton shape="pill" className="h-5.5 w-14" />
+          <div className="flex shrink-0 items-center gap-2">
+            <Skeleton shape="pill" className="h-5.5 w-14" />
+            <span className="flex size-(--control-h-sm) items-center justify-center">
+              <Skeleton shape="sm" className="size-3.5" />
+            </span>
+          </div>
         </div>
       ))}
     </div>
@@ -326,7 +351,7 @@ no description: a page opens on its title alone.
 ## 6. A row that owns its menu's dialog, and the confirm dialog
 
 ```tsx
-// things/screens/things-settings/thing-list/thing-row.tsx: takes its thing, reads nothing
+// apps/web/src/things/screens/things-settings/thing-list/thing-row.tsx: takes its thing, reads nothing
 import { ArchiveThingDialog } from '../../../dialogs/archive-thing';
 import { ThingActionsMenu } from './thing-actions-menu';
 
@@ -343,12 +368,14 @@ export function ThingRow({ thing }: { thing: ThingEntity }) {
           <span className="text-fg">{thing.name}</span>
           <span className="text-fg-muted">{formatMediumDate(thing.createdAt, locale)}</span>
         </div>
-        <Badge variant={thing.status === 'active' ? 'active' : 'ended'}>
-          {t(`settings.things.status.${thing.status}`)}
-        </Badge>
-        {thing.status === 'active' ? (
-          <ThingActionsMenu name={thing.name} onArchive={() => setArchiving(true)} />
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2">
+          <Badge variant={thing.status === 'active' ? 'active' : 'ended'}>
+            {t(`settings.things.status.${thing.status}`)}
+          </Badge>
+          {thing.status === 'active' ? (
+            <ThingActionsMenu name={thing.name} onArchive={() => setArchiving(true)} />
+          ) : null}
+        </div>
       </div>
       {archiving ? <ArchiveThingDialog thing={thing} onClose={() => setArchiving(false)} /> : null}
     </>
@@ -357,12 +384,18 @@ export function ThingRow({ thing }: { thing: ThingEntity }) {
 ```
 
 ```tsx
-// things/dialogs/archive-thing.tsx: owns its mutation; the failure stays in it
-export function ArchiveThingDialog({ thing, onClose }: { thing: ThingEntity; onClose: () => void }) {
+// apps/web/src/things/dialogs/archive-thing.tsx: owns its mutation; the failure stays in it
+export function ArchiveThingDialog({
+  thing,
+  onClose,
+}: {
+  thing: ThingEntity;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const archive = useArchiveThing({
     onSuccess: () => {
-      toast.success(t('toasts.thingArchived', { name: thing.name }));
+      notifySuccess('thingArchived', { name: thing.name });
       onClose();
     },
   });
@@ -372,8 +405,10 @@ export function ArchiveThingDialog({ thing, onClose }: { thing: ThingEntity; onC
       title={t('settings.things.archiveTitle', { name: thing.name })}
       description={t('settings.things.archiveDescription')}
       confirmLabel={t('settings.things.archive')}
+      pendingLabel={t('settings.things.archiving')}
       pending={archive.isPending}
       error={archive.error}
+      errorFallback={t('settings.things.archiveFailed')}
       onClose={onClose}
       onConfirm={() => archive.mutate(thing.id)}
     />
@@ -385,23 +420,23 @@ A row that calls a hook itself (`HostRow` renames in place) is listed under
 `reads` in `apps/web/units.cjs`, or becomes a unit.
 
 `ConfirmDialog` (kit, `layout/dialogs/confirm-dialog.tsx`) resolves `error`
-through `useErrorMessage()` itself. When the design draws the dialog
-differently (no hero, a count in the description), write it like
-`RemoveHostDialog`: the same props, the design's markup.
+through `useErrorMessage()` itself. A choice beside the sentence is a
+`ConfirmDialog.Option` in its `children`, as in `RemoveHostDialog`; a count
+goes in the description.
 
 ## 7. Form
 
 ```tsx
-// things/dialogs/edit-thing/edit-thing-form.tsx: props in, onSubmit out, never fetches
+// apps/web/src/things/dialogs/edit-thing/edit-thing-form.tsx: props in, onSubmit out, never fetches
 export function EditThingForm({
   thing,
   pending,
   error,
   onSubmit,
 }: {
-  thing?: ThingEntity;
+  thing: ThingEntity;
   pending: boolean;
-  error?: string;
+  error?: ResolvedErrorMessage;
   onSubmit: (values: UpdateThingDto) => void;
 }) {
   const { t } = useTranslation();
@@ -411,26 +446,24 @@ export function EditThingForm({
     formState: { errors },
   } = useForm<UpdateThingDto>({
     resolver: useZodResolver(updateThingSchema),
-    // `values`, not defaultValues plus an effect: the form follows the record.
-    values: { name: thing?.name ?? '' },
+    // `values`, not defaultValues plus an effect: the form follows the record,
+    // and a refetch leaves what the person has typed.
+    values: { name: thing.name },
+    resetOptions: KEEP_TYPED,
   });
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <FieldGroup>
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
+        <ErrorAlert message={error?.message} correlationId={error?.correlationId} />
         <Field data-invalid={Boolean(errors.name)}>
           <FieldLabel htmlFor="thing-name">{t('settings.things.name')}</FieldLabel>
           <Input {...register('name')} id="thing-name" aria-invalid={Boolean(errors.name)} />
           <FieldDescription>{t('settings.things.nameHint')}</FieldDescription>
           <FieldError errors={[errors.name]} />
         </Field>
-        <Button type="submit" disabled={pending}>
-          {t('common.save')}
+        <Button type="submit" pending={pending} pendingLabel={t('settings.things.saving')}>
+          {t('settings.things.save')}
         </Button>
       </FieldGroup>
     </form>
@@ -438,14 +471,15 @@ export function EditThingForm({
 }
 ```
 
-- It sits beside the dialog that owns the save (`edit-thing.tsx`); the module's `forms/` is for a
-  form several units use (`bots/forms/connect-slack-form.tsx`).
-- `useZodResolver` comes from `@oppenheimer/frontend-web`; the schema from
+- It sits beside the dialog that owns the save (`edit-thing.tsx`). The module's
+  `forms/` is for a form several units use (`bots/forms/connect-slack-form.tsx`).
+- `useZodResolver`, `KEEP_TYPED` and `ErrorAlert` come from
+  `@oppenheimer/frontend-web`; the schema from
   `@oppenheimer/shared/schemas/<area>`, a subpath rather than the root, so the
   import names what it depends on. A new `src/schemas/<area>.schema.ts` is
   that subpath with no `exports` or Vite config.
 - The unit that owns the mutation resolves the failure:
-  `error={mutation.error ? resolveError(mutation.error, t('common.error')).message : undefined}`,
+  `error={save.error ? resolveError(save.error, t('settings.things.saveFailed')) : undefined}`,
   with `resolveError = useErrorMessage()`.
 - A picker (`ChipSelect`, `FieldSelect`, `SegmentedControl`) is a
   `Controller`: `value` and `onValueChange` to the field's `value` and
@@ -454,7 +488,7 @@ export function EditThingForm({
 ## 8. Leaf subscription
 
 ```tsx
-// things/dialogs/edit-thing/thing-preview.tsx: re-renders on its own field, not the form's
+// apps/web/src/things/dialogs/edit-thing/thing-preview.tsx: re-renders on its own field, not the form's
 export function ThingPreview({ control }: { control: Control<UpdateThingDto> }) {
   const name = useWatch({ control, name: 'name' });
   return <span className="text-fg">{name}</span>;
@@ -468,11 +502,11 @@ The form renders `<ThingPreview control={control} />` and never calls
 ## 9. E2E spec
 
 ```ts
-// the web suite: tests/web/things.spec.ts
+// e2e/tests/web/things.spec.ts
 import { expect, test } from '@playwright/test';
 import { provisionedUser, reloadFromServer, signInAs } from '../../support/web';
 
-test('creates a thing, keeps it across a reload, and archives it after confirming', async ({ page }) => {
+test('creates a thing, keeps it across a reload and archives it', async ({ page }) => {
   const owner = await provisionedUser('things');
   await signInAs(page, owner.user);
   await page.goto('/settings/things');
@@ -488,7 +522,7 @@ test('creates a thing, keeps it across a reload, and archives it after confirmin
 
   await page.getByRole('button', { name: `Actions for ${name}` }).click();
   await page.getByRole('menuitem', { name: 'Archive' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Archive', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Archive', exact: true }).click();
   await expect(page.getByText('Archived')).toBeVisible();
 
   await owner.api.dispose();
@@ -508,7 +542,7 @@ For a component whose cost is the point. The name ends in
 Compiler **off**:
 
 ```tsx
-// things/__tests__/thing-list-render.spec.tsx
+// apps/web/src/things/__tests__/thing-list-render.spec.tsx
 it('a poll that changed one thing re-renders only that row', () => {
   world.set({ things: [first, renamedSecond] });
   expect(renders.get('first')).toBe(1);

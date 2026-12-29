@@ -61,7 +61,8 @@ For what Better Auth answers, the shaping helpers (`asRecord`, `asArray`, `unwra
 `unwrapArray`) are in `src/auth/infrastructure/better-auth.util.ts`. Only an
 `infrastructure/` and the two mappers that the import rule
 `better-auth-toolkit-is-for-adapters` names may import them. What is not Better Auth's
-is not narrowed with them.
+is not narrowed with them: where a helper for that goes is "Reuse" in
+`.agents/rules/readable-code.md`.
 
 **One mapper per aggregate, named for it** — `subscription.mapper.ts`, not a
 `*.mappers.ts` bag of loose functions. `pnpm check:api-structure` rejects the

@@ -31,6 +31,9 @@ apps/api/src/__tests__/                     # spans modules: meta specs, schema,
 packages/backend/<pkg>/src/**/__tests__/*.spec.ts
 ```
 
+- One handler's spec sits in its slice, whatever it is called. The module's own
+  `__tests__/` holds what its slices share, and a spec of one theme that runs
+  through several pieces (`sessions/__tests__/session-windows.spec.ts`).
 - A unit spec is `<name>.spec.ts`; an integration spec is
   `<name>.integration.spec.ts`. The suffix is what separates them:
   `apps/api/vitest.config.ts` excludes `*.integration.spec.ts`, so
@@ -75,7 +78,12 @@ expects and throws from every other method. A new port gets one, listing every
 method, built with `fakeOf` (`src/__tests__/port-fake.spec-support.ts`);
 `port-fakes.spec.ts` reads the port's source and fails when a method is missing.
 Do not list a port by hand or cast to it: `as unknown as Port` hides a drift
-from every check. CI type-checks the specs of `apps/api`
+from every check. All of this holds in every spec of the API, integration and e2e
+included. `{ id } as unknown as T` and `x as Partial<T> as T` hide as much of an
+entity or a client, in any package: build the real one.
+`null as unknown as string` tries a state the product is never in: load the row
+or call the entity's method that leads there, or widen the parameter's type where
+it may be missing. CI type-checks the specs of `apps/api`
 (`pnpm --filter @oppenheimer/api typecheck`), and the builds of `ddd` and `core`
 include theirs. The other backend packages' builds leave their specs out, and
 Vitest strips types, so a spec there can be wrong about a type and pass.
@@ -135,17 +143,23 @@ integration tier.
 ## Assertions
 
 - **Assert errors by catalog code**:
-  `rejects.toMatchObject({ code: 'SESSIONS_010' })`, never by class or
-  message. The code is the contract; the message is not.
+  `rejects.toMatchObject({ code: 'SESSIONS_010' })`, or
+  `toThrow(expect.objectContaining({ code }))` for what is not awaited. Never by
+  class or message, nor by nothing: `toThrow()` alone also passes on a mistake in the
+  test. Assert `extensions` as the problem document carries them.
+- **Follow a value the whole way.** A new field has a spec that sends it through
+  the command handler and reads it back, and a new read or delete has one with an
+  id from another workspace. An optional field a handler forgets to pass on still
+  compiles: delete the line, and a spec must fail.
 - **Assert the negative half.** A refusal also asserts that nothing was
   written, staged or dispatched (`expect(sessions.save).not.toHaveBeenCalled()`).
 - **A conditional write is tested from both sides**: the winner applies and
   stages its events, the loser answers that it lost and stages nothing.
 - Builders are local to the spec and derived from production types
   (`Partial<Parameters<typeof WorkSessionEntity.request>[0]>`), so a signature
-  change shows in the editor (CI compiles few specs, see above). No shared
+  change fails the typecheck where specs are compiled (see above). No shared
   mock bags.
 - Test names are sentences about behavior ("refuses a second repository with
   SESSIONS_010 and writes nothing"), not method names.
-- No test-only production seams: an export, flag or constructor parameter that
-  exists only so a test can reach in is a design problem to fix in the owner.
+- No test-only production seams: an export, flag, constructor parameter, getter or
+  method that only a test uses is a design problem to fix in the owner.

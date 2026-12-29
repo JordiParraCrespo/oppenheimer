@@ -149,7 +149,9 @@ an update written inline beside `...options` runs or not by spread order:
 ```typescript
 export const useRenameSession = mutation<SessionEntity, RenameSessionVariables>({
   run: (app, { id, name }) => app.sessions.rename(id, name),
-  update: (queryClient, session) => {
+  update: async (queryClient, session) => {
+    // A read already on its way answers after the write, with the old name.
+    await queryClient.cancelQueries({ queryKey: sessionsKeys.detail(session.id), exact: true });
     queryClient.setQueryData(sessionsKeys.detail(session.id), session);
     void queryClient.invalidateQueries({ queryKey: sessionsKeys.lists() });
   },

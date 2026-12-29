@@ -116,9 +116,9 @@ components that draw them are `frontend-ui.md`'s table:
   on it touches no other target; dense rows of icon buttons are where this
   breaks.
 - **An icon-only button has an `aria-label`** that says the action, and a
-  tooltip with the same words.
+  tooltip with the same words; a `title` counts as one.
 - **State is never colour alone.** A failed run has a word or an icon as
-  well as red.
+  well as red, on the screen and not only in a `title` or an `aria-label`.
 - **Motion respects `prefers-reduced-motion`.**
 
 ## Search and filters show what they are doing

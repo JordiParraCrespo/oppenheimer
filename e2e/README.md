@@ -10,10 +10,12 @@ stack. Two projects share one runner:
 
 ## Where it runs
 
-CI runs the **`api` project** on every pull request, in the `End-to-End Tests
-(API)` job: Postgres and Redis as service containers, migrations, the API
-started from its build, then `e2e:api`. No browser is involved, so that job
-needs none.
+`pnpm ci:local` runs the **`api` project** before a branch is pushed, when the
+branch changes the API, a package the API is built from, or this one
+(`scripts/ci/plan.mjs`). The `services` job starts Postgres, Redis and the
+stubs, runs the migrations and starts the API the commit builds, and the `e2e`
+job then runs `e2e:api`. The scheduled workflow does the same on `main` every
+four hours. No browser is involved, so neither needs one.
 
 The **`web` project passes but is not a CI row yet.** Run
 `pnpm --filter @oppenheimer/e2e e2e:web` locally when you touch the browser
@@ -76,9 +78,9 @@ node --experimental-strip-types e2e/support/namer-stub.ts &       # :4320
 node --experimental-strip-types e2e/support/cursor-stub.ts &      # :4321
 ```
 
-CI does exactly this in the `End-to-End Tests (API)` job, which is why the
-sessions create path runs there now instead of skipping: it needed a connected
-installation, and a deployment with no App has none.
+`stack.mjs up` does the same, and `pnpm ci:local` starts the stack with it,
+which is why the sessions create path runs there instead of skipping: it needs
+a connected installation, and a deployment with no App has none.
 
 The GitHub stub has one endpoint GitHub does not:
 `PUT /__stub/installations/{id}` claims an installation id. Each test claims its
@@ -204,7 +206,7 @@ already listening rather than starting its own.
 
 Overridable via environment: `API_URL` (default `http://localhost:3001`),
 `WEB_URL` (`http://localhost:3000`), `API_LOG` (`.stack/api.log`, where
-`stack.mjs` writes it; CI captures its API elsewhere and says so).
+`stack.mjs` writes it).
 
 Database settings are **not** a separate knob. `support/db.ts` imports
 `@oppenheimer/env/load` and reads the same `DB_HOST` / `DB_PORT` / `DB_USERNAME` /

@@ -24,16 +24,16 @@ apps/web/src/
 ├── routeTree.gen.ts    GENERATED — never edit by hand
 └── routes/
     ├── __root.tsx      PageViewTracker, no guard
-    ├── index.tsx       /  → redirects to /sessions or /login
+    ├── index.tsx       /  → the first list of the reader's rail, or /login
     ├── _auth.tsx       the split screen (AuthLayout + panel), no guard
     ├── _auth/
-    │   ├── _public.tsx     guard: signed-in → /sessions; no component
+    │   ├── _public.tsx     guard: signed-in → /; no component
     │   ├── _public/        login · register · forgot-password · reset-password
     │   ├── onboarding.tsx  guard: signed-out → /login; no component
     │   └── onboarding/     index (redirects to workspace) · the four steps
     ├── _authenticated.tsx  guard: signed-out → /login; AppShell + its 404/error
-    ├── _authenticated/     sessions/ · settings/ · profile · $ (console catch-all)
-    └── about · privacy · terms · oauth/consent   (public, no layout)
+    ├── _authenticated/     sessions/ · bots/ · plan/ · settings/ and others · $ (console catch-all)
+    └── a/ · s/ · about · privacy · terms · oauth/consent   (public, no layout)
 ```
 
 ## The rules that catch most mistakes
@@ -43,8 +43,8 @@ apps/web/src/
 component that mounts a screen from `src/<module>/screens/` or another of a
 module's units. `pnpm check:structure` caps it at 120 lines, and
 dependency-cruiser's `routes-mount-units` rule forbids importing a module's
-`forms/`, `components/` or `hooks/` — a route reaching into those is a screen
-that has not been written yet.
+`forms/`, `components/` or any `hooks/` — a route reaching into those is a
+screen that has not been written yet.
 
 **The layout route and the guard are different jobs.** A layout route exists to
 render chrome; a guard exists to decide who may be here. Put the guard on the
@@ -57,15 +57,17 @@ Stacking both onto the shared parent is how you get a redirect loop.
 **A route's search is its schema, and nothing else.** `validateSearch` is a
 Zod object from the module (`src/<module>/lib/*-search.ts`, or the `lib/` of a
 unit that exposes it in `units.cjs`; built from the kit's `searchText` /
-`searchFlag` / `searchPage`), passed to the router as it is — Zod is a Standard Schema, so no adapter. The router replaces
-the search with what the schema returns, so a key it does not name is dropped,
-on purpose: one rule, and no second writer of the URL for it to
-protect. A value of the wrong shape reads as absent (`.catch(undefined)`)
-rather than failing the route. A list's filters are search params of the
-routes that show the list (`runsSearchSchema` on both runs routes), read and
-written through the route that draws it — `getRouteApi(id).useSearch()` and
-its `useNavigate()` with `search: (previous) => …, replace: true` — never
-`useSearch({ strict: false })`, which reads keys the route did not name.
+`searchFlag` / `searchPage`), passed to the router as it is: Zod is a Standard
+Schema, so no adapter. The router replaces the search with what the schema
+returns, so a key it does not name is dropped, on purpose: one rule, and no
+second writer of the URL for it to protect. A value of the wrong shape reads as
+absent (`.catch(undefined)`) rather than failing the route. A list's filters are
+search params of the routes that show the list (`runsSearchSchema` on both runs
+routes), read and written through the route that draws it: `getRouteApi(id)`'s
+`useSearch()` and its `useNavigate()` with `search: (previous) => …, replace:
+true`, as `useRunsFilters` does. Not `useSearch({ strict: false })`, which reads
+keys the route did not name; the kit's `useSearchPage` has to, since it serves
+any route.
 
 `validateSearch` is critical-path code that `autoCodeSplitting` will not split
 out, so a schema imports nothing heavy: Zod is already on the first load, and
@@ -75,8 +77,8 @@ arbiter.
 
 **`to` is a pathname, never a URL with a query.** `to: '/settings?section=security'`
 puts the whole string in the pathname and 404s. Split it and pass `search`
-separately — `routes/_auth/_public/login.tsx` does this when sending a reader
-on after sign-in.
+separately, as `auth/screens/login/login.tsx` does when it sends a reader on
+after sign-in.
 
 **`routeTree.gen.ts` is generated.** Never hand-edit it, and never leave it
 stale: the app's `build` is `tsc -b && vite build`, so a tree that disagrees
@@ -92,7 +94,7 @@ with the route files fails typecheck before Vite ever runs. Regenerate with
 | `about.tsx` | `/about` | |
 | `sessions/index.tsx` | `/sessions` | matches the parent exactly |
 | `sessions/$sessionId.tsx` | `/sessions/$sessionId` | `$` is a param; `Link to="/sessions/$sessionId" params={{ sessionId }}` |
-| `_auth.tsx` + `_auth/login.tsx` | `/login` | `_` prefix: **pathless layout**, wraps without a URL segment |
+| `_auth.tsx` + `_auth/_public/login.tsx` | `/login` | `_` prefix: **pathless layout**, wraps without a URL segment |
 | `onboarding.tsx` + `onboarding/host.tsx` | `/onboarding/host` | a file beside a directory of the same name is that directory's layout |
 | `posts_.$id.edit.tsx` | `/posts/$id/edit` | `_` **suffix**: un-nests from the parent's layout |
 | `(marketing)/pricing.tsx` | `/pricing` | parens: grouping folder, no URL segment |
@@ -116,10 +118,10 @@ Guards read `context.auth.isAuthenticated` in `beforeLoad` and throw a
    scope, hands the router the new context *before* calling
    `router.invalidate()`, and skips invalidation while the router is unmounted
    — read the comment there before changing any of it.
-2. **Session restore gates the router, not the guards.** A returning reader's
-   token is in localStorage, so `AppRoutes` holds the router behind
-   `useSessionRestore()`'s `isPending`. Without that gate every signed-in cold
-   load bounces to `/login` and back.
+2. **Session restore gates the router, not the guards.** The credential is a
+   cookie the page cannot read, so who is signed in is known once the session
+   is read: `App` holds the router behind `useSessionRestore()`'s `isPending`.
+   Without that gate every signed-in cold load bounces to `/login` and back.
 3. **A guard is chrome, not authorization.** The API authorizes every request
    independently. A route guard only saves the reader from a screen that would
    refuse them.
@@ -137,21 +139,21 @@ When a layout needs to vary per page, the page declares route `staticData` and
 the layout reads it off the innermost match — the page overrides its layout
 without reaching up into it.
 
-Two layouts do this, each augmenting `StaticDataRouteOption` with a
+Three places do this, each augmenting `StaticDataRouteOption` with a
 `declare module` block beside the code that reads it, so a key and its only
-consumer stay together: `AuthLayout` reads `authWidth` and `legalNoteKey`,
-and `AppShell` reads `pane` (a page's measure, `full`, or a function of the
-route's search that returns one) through `resolveContentPane`
-in the kit's `shell/lib/pane.ts`. Adding a key means adding it next to its
-reader, not to a shared types file.
+consumer stay together. `AuthLayout` reads `authWidth` and `legalNoteKey`.
+`AppShell` reads `pane` (a page's measure, `full`, or a function of the
+route's search that returns one), `bar`, `sidebar` and `tabBar`, through the
+kit's `shell/lib/pane.ts`. `_authenticated.tsx` reads `shell`: `own` for a
+route that draws its own chrome, as Settings does. Adding a key means adding it
+next to its reader, not to a shared types file.
 
-Three things to get right, each of which this layout got wrong first:
+Three things to get right:
 
-- **Read one walk, not one per key.** A single `useMatches` whose `select`
-  returns the whole framing object beats a subscription per key. It is also
-  the only shape that typechecks cleanly: a helper generic over the staticData
-  key cannot be resolved by the router, so its selector's return type widens to
-  include the match array.
+- **No helper generic over the key.** The router cannot resolve one, so its
+  selector's return type widens to include the match array. `AuthLayout` reads
+  its two keys in one `useMatches`; `AppShell` has a small function for each of
+  its four, which answers a plain value.
 - **Test "declared", not "truthy".** `'key' in staticData` — or `!== undefined`
   where no falsy value is meaningful. Otherwise a legitimate `null` or `false`
   reads as "this page said nothing" and the layout inherits.
@@ -186,24 +188,31 @@ diff.
 ## Not-found and error boundaries
 
 Both exist; do not rebuild them. `__root.tsx` carries an `errorComponent` and
-a `notFoundComponent` for a URL outside any layout, and `_authenticated.tsx`
-carries its own pair so a 404 or a thrown render inside the console keeps the
-shell and sidebar around it. `_authenticated/$.tsx` is the catch-all that
-routes an unknown console URL into that same screen.
+a `notFoundComponent` for a URL outside any layout. Inside the console the
+shell stays around both: a 404 is `_authenticated.tsx`'s `notFoundComponent`,
+and a page whose render throws is caught by the router's
+`defaultErrorComponent` (`app.tsx`). `_authenticated.tsx`'s own
+`errorComponent` is for what the shell itself throws. `_authenticated/$.tsx` is
+the catch-all that routes an unknown console URL into the same 404.
 
 `notFoundMode` defaults to `fuzzy`, which is what renders the 404 at the
-closest match with a boundary rather than replacing the whole page. For "this
-id does not exist", throw `notFound()` from the route's `beforeLoad` or loader
-and let the layout's boundary catch it.
+closest match with a boundary rather than replacing the whole page.
 
-## What these apps still do not have
+"This id does not exist" is not the route's to say: with no `loader`, it is
+known when the page's read answers 404. The screen's `QueryState.Error` draws
+`RouteNotFound` for that answer and `RouteError` for any other failure
+(`sessions/screens/session.tsx`).
+
+## What the console still does not have
 
 Worth knowing before you assume a mechanism exists, and worth proposing rather
 than quietly adding, since each is app-wide:
 
 - **No `useBlocker`.** That is the tool for a form with unsaved changes, and
   it drives the browser's own `beforeunload` too.
-- **No scroll restoration** configured.
+- **No scroll restoration in the router.** The shell's `PageFrame` does it
+  (`useScrollReset` in the kit): a new page opens at the top, and Back opens
+  one where the reader left it.
 
 ## Verify before you push
 
@@ -229,6 +238,6 @@ and so do `Link`/`Navigate`/`redirect` call sites and `src/lib/nav.ts`.
 
 `references/recipes.md` walks through the moves that come up: adding a route,
 adding a guarded subtree under an existing layout, restructuring without
-changing URLs, adding a search param that survives other routes, sending a
-reader on after sign-in, and what to do when the generator and the build
-disagree.
+changing URLs, adding a search param, sending a reader on after sign-in, what
+to do when the generator and the build disagree, holding a reader on an unsaved
+form, and an id that does not exist.
