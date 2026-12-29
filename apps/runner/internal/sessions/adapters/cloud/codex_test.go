@@ -341,7 +341,7 @@ func TestCodexRenewsASignInChatGPTRefusedAndAsksAgain(t *testing.T) {
 	codex.Command = bin
 
 	got, err := codex.Status(context.Background(), "thr_1")
-	if err != nil || got != CodexReady {
+	if err != nil || got != domain.CodexReady {
 		t.Fatalf("Status = %q, %v", got, err)
 	}
 	if _, err := os.Stat(ran); err != nil {
@@ -428,11 +428,11 @@ func TestCodexStatusIsTheNewestTurns(t *testing.T) {
 		reply []byte
 		want  string
 	}{
-		"no turn yet": {turns(), CodexPending},
-		"running":     {turns(4), CodexPending},
-		"completed":   {turns(1, 3), CodexReady},
-		"failed":      {turns(3), CodexError},
-		"interrupted": {turns(2), CodexError},
+		"no turn yet": {turns(), domain.CodexPending},
+		"running":     {turns(4), domain.CodexPending},
+		"completed":   {turns(1, 3), domain.CodexReady},
+		"failed":      {turns(3), domain.CodexError},
+		"interrupted": {turns(2), domain.CodexError},
 	} {
 		t.Run(name, func(t *testing.T) {
 			service, codex := codexServer(t, func(string, []byte) ([]byte, int, string) { return tc.reply, 0, "" })
@@ -452,9 +452,9 @@ func TestCodexStatusIsTheNewestTurns(t *testing.T) {
 
 func TestCodexSettledIsFinishedOrFailed(t *testing.T) {
 	for status, want := range map[string]bool{
-		CodexPending: false, CodexReady: true, CodexApplied: true, CodexError: true, "": false,
+		domain.CodexPending: false, domain.CodexReady: true, domain.CodexApplied: true, domain.CodexError: true, "": false,
 	} {
-		if got := CodexSettled(status); got != want {
+		if got := domain.CodexSettled(status); got != want {
 			t.Errorf("CodexSettled(%q) = %v, want %v", status, got, want)
 		}
 	}

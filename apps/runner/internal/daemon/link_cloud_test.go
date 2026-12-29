@@ -1,47 +1,58 @@
 package daemon
 
 import (
-	"os"
-	"path/filepath"
+	"context"
+	"slices"
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
-
-	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
-
-	gitadapter "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/git"
-
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// Two accounts of one machine each start a session in Claude Code cloud: the
-// second start clears what a stopped runner left of its own, never the
-// checkout the first account's CLI is reading right now.
-func TestACloudStartClearsOnlyItsOwnAccountsLeftovers(t *testing.T) {
-	app := &Daemon{Deps: Deps{Homes: personsHomes{},
-		Paths:     layout.Paths{Home: t.TempDir()},
-		Worktrees: gitadapter.New(gitadapter.Options{Layout: sessionsdomain.Layout{Root: t.TempDir()}}),
-	}}
-	link := func(account string) *linkHandler {
-		return &linkHandler{daemon: app, logger: quietLogger(), identity: pairdomain.Identity{AccountID: account}}
-	}
-	a, b := link("acct_a"), link("acct_b")
-	a.cloudStarts.Store("running", true)
-	checkouts := map[string]bool{
-		filepath.Join(a.cloudScratchRoot(), "running"):  true,
-		filepath.Join(b.cloudScratchRoot(), "leftover"): false,
-	}
-	for dir := range checkouts {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
+// oneThread is Codex cloud starting a single thread.
+type oneThread struct{}
 
-	b.sweepCloudScratch(t.Context(), sessionsdomain.Repository{}, "new")
+func (oneThread) Start(context.Context, string, string, string, string) (sessionsdomain.CloudStarted, error) {
+	return sessionsdomain.CloudStarted{ID: "thr_a"}, nil
+}
 
-	for dir, want := range checkouts {
-		if _, err := os.Stat(dir); (err == nil) != want {
-			t.Errorf("%s kept = %v, want %v", dir, err == nil, want)
-		}
+func (oneThread) Status(context.Context, string) (string, error) {
+	return sessionsdomain.CodexPending, nil
+}
+
+// A cloud create says how it goes in the session's log, whichever way it goes.
+// Without it the console shows the session starting for ever.
+func TestACloudCreateIsToldToTheConsole(t *testing.T) {
+	for agent, want := range map[string][]string{
+		"codex":       {"session.step", "session.step", "session.step", "session.step", "session.started:thr_a", "agent.observed:working"},
+		"antigravity": {"session.step", "session.failed:"}, // it names no project
+	} {
+		t.Run(agent, func(t *testing.T) {
+			sent := &sentEvents{}
+			h := &linkHandler{
+				daemon: &Daemon{Deps: Deps{Homes: personsHomes{}, Paths: layout.Paths{Home: t.TempDir()}, CodexCloud: oneThread{}}},
+				logger: quietLogger(), life: context.Background(), client: sent,
+			}
+			h.reporter = link.NewReporter("run-test", sent, h.logger)
+			h.startCloud()
+			h.create(t.Context(), link.SessionCreate{
+				CommandID: "c-1", SessionID: "s-1", Agent: agent, Prompt: "Fix the wallet list",
+				Checkouts: []link.Checkout{{RepositoryFullName: "acme-labs/xrp-mobile", BaseBranch: "develop"}},
+				Cloud:     &link.SessionCreateCloud{},
+			})
+
+			got := []string{}
+			for _, event := range sent.take() {
+				if event.kind == link.SessionStepKind {
+					got = append(got, event.kind)
+				} else {
+					got = append(got, event.kind+":"+stateOf(event))
+				}
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("told %q, want %q", got, want)
+			}
+		})
 	}
 }
