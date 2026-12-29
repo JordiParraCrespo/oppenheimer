@@ -54,9 +54,10 @@ what is described here. When they disagree, fix the code or update both together
 no import shows, and a practice holds each: that a use case runs no statement
 (`statement-in-a-use-case`), and that a controller is handed the buses and what builds
 its answer, and nothing else of `application/` (`controller-skips-the-bus`). A mapper
-builds it. Only the answers of `sessions` need a port, which a mapper has not, so a
-`SessionResponseFactory` in `application/` builds those: the import rule lets that file
-through by name.
+builds it, and has no port. Where an answer needs one, a factory in `application/`
+builds it: `SessionResponseFactory`, which the import rule lets through by name. Four
+controllers of `profile` ask the avatar storage themselves. The rule names them too,
+until `GetProfileQuery` answers with the avatar's link.
 
 ## The module contract
 

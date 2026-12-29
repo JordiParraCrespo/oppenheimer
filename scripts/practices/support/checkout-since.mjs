@@ -1,4 +1,4 @@
-/** A checkout as it is and as it was at a commit, for the practices and for `stale-sentences.mjs`. */
+/** A checkout as it is and as it was at a commit, for the checks that compare the two. */
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
