@@ -1,6 +1,6 @@
 import { useStickToBottom as useStickToBottomCore } from '@oppenheimer/design-system-web';
+import { isSendingBotTurn } from '@oppenheimer/frontend-consumer';
 import { useRef } from 'react';
-import { isSendStored } from '../../lib/sent-message';
 
 /**
  * The id of the newest message you sent that `root` shows, as the transcript
@@ -15,11 +15,19 @@ function newestSent(root: HTMLElement): string | undefined {
 }
 
 /**
+ * Whether the newest message you sent went from `was` to `now` because the
+ * stored message took the place of the one drawn on send: the same send under
+ * the API's id, not another one.
+ */
+function isSendStored(was: string | undefined, now: string | undefined): boolean {
+  return was !== undefined && isSendingBotTurn(was) && now !== undefined && !isSendingBotTurn(now);
+}
+
+/**
  * The design system's `useStickToBottom`, pinned again when you send: you
  * want to see the answer to what you just asked, so a newest sent message
  * (the transcript's `data-newest-sent`) takes you down even
- * from where you had scrolled to read. `hold` is for the glide of a message
- * you sent (`useSentGlide`).
+ * from where you had scrolled to read.
  */
 export function useStickToBottom(): ReturnType<typeof useStickToBottomCore> {
   const sent = useRef<string | undefined>(undefined);

@@ -1,8 +1,8 @@
 import { act, cleanup, render } from '@testing-library/react';
-import { Component, type ReactNode, useRef, useState } from 'react';
+import { Component, type ReactNode, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useOlderOnScrollUp } from '../bot-transcript/hooks/use-older-on-scroll-up';
-import { ChatScroll } from '../hooks/use-sent-glide';
+import { ChatPaneContext } from '../hooks/use-chat-pane';
 
 /**
  * A bot's older pages as the reader scrolls up. What breaks this: the page
@@ -89,14 +89,12 @@ class BeforePaint extends Component<{ children: ReactNode }> {
 
 function Chat({ children }: { children: ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const room = useRef<HTMLDivElement>(null);
-  const [pane] = useState({ scroller, room, hold: () => {} });
   return (
-    <ChatScroll value={pane}>
+    <ChatPaneContext value={scroller}>
       <div ref={scroller} data-testid="pane">
         <BeforePaint>{children}</BeforePaint>
       </div>
-    </ChatScroll>
+    </ChatPaneContext>
   );
 }
 
