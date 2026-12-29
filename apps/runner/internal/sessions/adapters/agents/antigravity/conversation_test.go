@@ -655,20 +655,22 @@ func TestACancelledCallAgyAnswersDoesNotEndTheTurn(t *testing.T) {
 // written after it, and also where agy keeps no summary to ask.
 func TestAStoppedCommandEndsItsTurnWithNoPromptAfterIt(t *testing.T) {
 	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	stopped := now.Add(-time.Hour)
 	writeAgyTranscript(t, home, "conv-1", strings.Join([]string{agyPrompt, agyCommands,
 		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
 		`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
-	}, "\n")+"\n", now)
+	}, "\n")+"\n", stopped)
 	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
 	sink := &chattest.Recorder{}
 	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
-		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-2 * time.Hour)}, sink)
 	chattest.Eventually(t, "the turn's end", func() bool { return interruptedEntries(sink.Entries()) == 1 })
-	// It ended when agy last wrote, not when the command began: "Worked for 0s".
+	// It ended when agy last wrote: not when the command began, "Worked for
+	// 0s", nor when the session was opened again an hour later.
 	got := sink.Entries()
 	said, _ := got[len(got)-1]["timestamp"].(string)
-	if at, err := time.Parse(time.RFC3339, said); err != nil || at.Sub(now).Abs() > 2*time.Second {
-		t.Fatalf("the turn ended at %q, want about %v", said, now)
+	if at, err := time.Parse(time.RFC3339, said); err != nil || at.Sub(stopped).Abs() > 2*time.Second {
+		t.Fatalf("the turn ended at %q, want about %v", said, stopped)
 	}
 }
 
