@@ -17,7 +17,7 @@
     "clean": "rm -rf dist",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1095.0",

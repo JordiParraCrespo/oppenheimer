@@ -12,7 +12,7 @@
     "lint": "biome check src/",
     "lint:design": "oxlint -c ../../packages/frontend/design-system/web/oxlint.design.json src",
     "clean": "rimraf dist .turbo node_modules",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@oppenheimer/auth": "workspace:*",
