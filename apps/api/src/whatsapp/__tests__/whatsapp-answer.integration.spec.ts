@@ -12,13 +12,13 @@ import { AccessGrantRepository } from '../../authz/database/access-grant.reposit
 import { AccessGrantMapper } from '../../authz/database/authz.mapper';
 import { PrincipalRepository } from '../../authz/database/principal.repository';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import { BotMapper } from '../../bots/bot.mapper';
-import { BotDocumentMapper } from '../../bots/bot-document.mapper';
-import { BotSkillMapper } from '../../bots/bot-skill.mapper';
 import { BotResource } from '../../bots/bots.resource';
+import { BotMapper } from '../../bots/database/bot.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
+import { BotDocumentMapper } from '../../bots/database/bot-document.mapper';
 import { BotGroupOrmEntity } from '../../bots/database/bot-group.orm-entity';
+import { BotSkillMapper } from '../../bots/database/bot-skill.mapper';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import { FindBotsQueryHandler } from '../../bots/queries/find-bots/find-bots.query-handler';
 import { FindSoleBotsByNameQuery } from '../../bots/queries/find-sole-bots-by-name/find-sole-bots-by-name.query';

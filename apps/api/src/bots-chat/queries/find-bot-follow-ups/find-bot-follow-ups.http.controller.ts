@@ -19,9 +19,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotFollowUpMapper } from '../../bot-follow-up.mapper';
 import type { BotFollowUpPage } from '../../database/bot-follow-up.repository.port';
 import { BotFollowUpPageResponseDto } from '../../dtos/bot-follow-up.response.dto';
+import { BotFollowUpResponseMapper } from '../../dtos/bot-follow-up-response.mapper';
 import { FindBotFollowUpsQuery } from './find-bot-follow-ups.query';
 import { FindBotFollowUpsRequest } from './find-bot-follow-ups.request.dto';
 
@@ -34,7 +34,7 @@ import { FindBotFollowUpsRequest } from './find-bot-follow-ups.request.dto';
 export class FindBotFollowUpsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotFollowUpMapper,
+    private readonly mapper: BotFollowUpResponseMapper,
   ) {}
 
   @Get(':id/follow-ups')

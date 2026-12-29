@@ -6,9 +6,9 @@ import {
   MET_NORWAY_LISBON,
 } from '../../__tests__/world-weather-feeds.spec-support';
 import { pickWorldPlace, resolveWeatherPlace } from '../../domain/weather-place.policy';
-import { WorldWeatherMapper } from '../../world-weather.mapper';
 import { AemetWeatherGateway } from '../aemet-weather.gateway';
 import { WorldWeatherGateway } from '../world-weather.gateway';
+import { WorldWeatherMapper } from '../world-weather.mapper';
 
 /**
  * Two turns asking for the same uncached weather share one request to the

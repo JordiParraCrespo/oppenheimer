@@ -3,7 +3,7 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
-import { BotFollowUpMapper } from '../bot-follow-up.mapper';
+import { BotFollowUpMapper } from '../database/bot-follow-up.mapper';
 import { BotFollowUpOrmEntity } from '../database/bot-follow-up.orm-entity';
 import { BotFollowUpRepository } from '../database/bot-follow-up.repository';
 import { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';

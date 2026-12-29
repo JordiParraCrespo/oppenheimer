@@ -3,7 +3,6 @@ import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
 import { ChatgptCredentialResolver } from '../application/model-access/chatgpt-credential.resolver';
-import { ChatgptSignInMapper } from '../chatgpt-sign-in.mapper';
 import {
   botRepositoryFake,
   chatgptAuthFake,
@@ -35,7 +34,6 @@ export function chatgptCredentialResolverFake(answers: Partial<ChatgptCredential
         chatgptAuthFake(),
         providerKeySealerFake(),
         modelProviderCredentialRepositoryFake(),
-        new ChatgptSignInMapper(),
         memoryCacheFake(),
       ),
       {

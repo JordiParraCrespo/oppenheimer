@@ -132,24 +132,6 @@ import { TurnCancelWatchFactory } from './application/turns/turn-cancel-watch.fa
 import { TurnWriteFactory } from './application/turns/turn-write.factory';
 import { BotProductToolsFactory } from './application/web/bot-product-tools.factory';
 import { BotWebToolsFactory } from './application/web/bot-web-tools.factory';
-import { BotApprovalMapper } from './bot-approval.mapper';
-import { BotAttachmentMapper } from './bot-attachment.mapper';
-import { BotConversationMapper } from './bot-conversation.mapper';
-import { BotConversationSummaryMapper } from './bot-conversation-summary.mapper';
-import { BotFollowUpMapper } from './bot-follow-up.mapper';
-import { BotFormMapper } from './bot-form.mapper';
-import { BotGoalMapper } from './bot-goal.mapper';
-import { BotLoopMapper } from './bot-loop.mapper';
-import { BotMemoryDreamMapper } from './bot-memory-dream.mapper';
-import { BotMessageMapper } from './bot-message.mapper';
-import { BotNoticeMapper } from './bot-notice.mapper';
-import { BotPermissionRuleMapper } from './bot-permission-rule.mapper';
-import { BotQuestionMapper } from './bot-question.mapper';
-import { BotSubscriptionMapper } from './bot-subscription.mapper';
-import { BotSuggestionMapper } from './bot-suggestion.mapper';
-import { BotToolPermissionMapper } from './bot-tool-permission.mapper';
-import { BotTurnMapper } from './bot-turn.mapper';
-import { BotUsageMapper } from './bot-usage.mapper';
 import {
   BOT_APPROVAL_REPOSITORY,
   BOT_ATTACHMENT_FILES,
@@ -249,49 +231,80 @@ import { WakeOnTerminalMatchCommandHandler } from './commands/wake-on-terminal-m
 import { WakeOnWhatsappCommandHandler } from './commands/wake-on-whatsapp/wake-on-whatsapp.command-handler';
 import { WakeOnWhatsappContactCommandHandler } from './commands/wake-on-whatsapp-contact/wake-on-whatsapp-contact.command-handler';
 import { WakeSubscribedBotCommandHandler } from './commands/wake-subscribed-bot/wake-subscribed-bot.command-handler';
+import { BotApprovalMapper } from './database/bot-approval.mapper';
 import { BotApprovalOrmEntity } from './database/bot-approval.orm-entity';
 import { BotApprovalRepository } from './database/bot-approval.repository';
+import { BotAttachmentMapper } from './database/bot-attachment.mapper';
 import { BotAttachmentOrmEntity } from './database/bot-attachment.orm-entity';
 import { BotAttachmentRepository } from './database/bot-attachment.repository';
+import { BotConversationMapper } from './database/bot-conversation.mapper';
 import { BotConversationOrmEntity } from './database/bot-conversation.orm-entity';
 import { BotConversationRepository } from './database/bot-conversation.repository';
+import { BotConversationSummaryMapper } from './database/bot-conversation-summary.mapper';
 import { BotConversationSummaryOrmEntity } from './database/bot-conversation-summary.orm-entity';
 import { BotConversationSummaryRepository } from './database/bot-conversation-summary.repository';
 import { BotDecisionOrmEntity } from './database/bot-decision.orm-entity';
+import { BotFollowUpMapper } from './database/bot-follow-up.mapper';
 import { BotFollowUpOrmEntity } from './database/bot-follow-up.orm-entity';
 import { BotFollowUpRepository } from './database/bot-follow-up.repository';
+import { BotFormMapper } from './database/bot-form.mapper';
 import { BotFormOrmEntity } from './database/bot-form.orm-entity';
 import { BotFormRepository } from './database/bot-form.repository';
+import { BotGoalMapper } from './database/bot-goal.mapper';
 import { BotGoalOrmEntity } from './database/bot-goal.orm-entity';
 import { BotGoalRepository } from './database/bot-goal.repository';
 import { BotGoalEndOrmEntity } from './database/bot-goal-end.orm-entity';
 import { BotHostConversationOrmEntity } from './database/bot-host-conversation.orm-entity';
 import { BotHostConversationRepository } from './database/bot-host-conversation.repository';
 import { BotLedgerRepository } from './database/bot-ledger.repository';
+import { BotLoopMapper } from './database/bot-loop.mapper';
 import { BotLoopOrmEntity } from './database/bot-loop.orm-entity';
 import { BotLoopRepository } from './database/bot-loop.repository';
+import { BotMemoryDreamMapper } from './database/bot-memory-dream.mapper';
 import { BotMemoryDreamOrmEntity } from './database/bot-memory-dream.orm-entity';
 import { BotMemoryDreamRepository } from './database/bot-memory-dream.repository';
+import { BotMessageMapper } from './database/bot-message.mapper';
 import { BotMessageOrmEntity } from './database/bot-message.orm-entity';
 import { BotMessageRepository } from './database/bot-message.repository';
 import { BotModelCallOrmEntity } from './database/bot-model-call.orm-entity';
+import { BotNoticeMapper } from './database/bot-notice.mapper';
 import { BotNoticeOrmEntity } from './database/bot-notice.orm-entity';
 import { BotNoticeRepository } from './database/bot-notice.repository';
 import { BotPermissionCopyRepository } from './database/bot-permission-copy.repository';
+import { BotPermissionRuleMapper } from './database/bot-permission-rule.mapper';
 import { BotPermissionRuleOrmEntity } from './database/bot-permission-rule.orm-entity';
 import { BotPermissionRuleRepository } from './database/bot-permission-rule.repository';
+import { BotQuestionMapper } from './database/bot-question.mapper';
 import { BotQuestionOrmEntity } from './database/bot-question.orm-entity';
 import { BotQuestionRepository } from './database/bot-question.repository';
+import { BotSubscriptionMapper } from './database/bot-subscription.mapper';
 import { BotSubscriptionOrmEntity } from './database/bot-subscription.orm-entity';
 import { BotSubscriptionRepository } from './database/bot-subscription.repository';
+import { BotToolPermissionMapper } from './database/bot-tool-permission.mapper';
 import { BotToolPermissionOrmEntity } from './database/bot-tool-permission.orm-entity';
 import { BotToolPermissionRepository } from './database/bot-tool-permission.repository';
 import { BotToolUsageOrmEntity } from './database/bot-tool-usage.orm-entity';
+import { BotTurnMapper } from './database/bot-turn.mapper';
 import { BotTurnOrmEntity } from './database/bot-turn.orm-entity';
 import { BotTurnRepository } from './database/bot-turn.repository';
 import { BotTurnTimeOrmEntity } from './database/bot-turn-time.orm-entity';
 import { BotUsageOrmEntity } from './database/bot-usage.orm-entity';
 import { BotUsageRepository } from './database/bot-usage.repository';
+import { BotApprovalResponseMapper } from './dtos/bot-approval-response.mapper';
+import { BotAttachmentResponseMapper } from './dtos/bot-attachment-response.mapper';
+import { BotFollowUpResponseMapper } from './dtos/bot-follow-up-response.mapper';
+import { BotFormResponseMapper } from './dtos/bot-form-response.mapper';
+import { BotGoalResponseMapper } from './dtos/bot-goal-response.mapper';
+import { BotLoopResponseMapper } from './dtos/bot-loop-response.mapper';
+import { BotMemoryDreamResponseMapper } from './dtos/bot-memory-dream-response.mapper';
+import { BotMessageResponseMapper } from './dtos/bot-message-response.mapper';
+import { BotNoticeResponseMapper } from './dtos/bot-notice-response.mapper';
+import { BotPermissionRuleResponseMapper } from './dtos/bot-permission-rule-response.mapper';
+import { BotQuestionResponseMapper } from './dtos/bot-question-response.mapper';
+import { BotSuggestionResponseMapper } from './dtos/bot-suggestion-response.mapper';
+import { BotToolPermissionResponseMapper } from './dtos/bot-tool-permission-response.mapper';
+import { BotTurnResponseMapper } from './dtos/bot-turn-response.mapper';
+import { BotUsageResponseMapper } from './dtos/bot-usage-response.mapper';
 import { BotApprovalsProcessor } from './infrastructure/bot-approvals.processor';
 import { BotAttachmentRetentionProcessor } from './infrastructure/bot-attachment-retention.processor';
 import { BotBackgroundTurnsProcessor } from './infrastructure/bot-background-turns.processor';
@@ -546,23 +559,36 @@ const queryHandlers: Provider[] = [
     // The duplicate of a bot asks where its source asks.
     ...BotsModule.contributeCopy([BotPermissionCopyRepository]),
     BotTurnMapper,
+    BotTurnResponseMapper,
     BotMessageMapper,
+    BotMessageResponseMapper,
     BotApprovalMapper,
+    BotApprovalResponseMapper,
     BotQuestionMapper,
+    BotQuestionResponseMapper,
     BotFormMapper,
+    BotFormResponseMapper,
     BotNoticeMapper,
+    BotNoticeResponseMapper,
     BotToolPermissionMapper,
+    BotToolPermissionResponseMapper,
     BotPermissionRuleMapper,
+    BotPermissionRuleResponseMapper,
     BotConversationMapper,
     BotConversationSummaryMapper,
     BotMemoryDreamMapper,
+    BotMemoryDreamResponseMapper,
     BotAttachmentMapper,
+    BotAttachmentResponseMapper,
     BotSubscriptionMapper,
     BotGoalMapper,
+    BotGoalResponseMapper,
     BotFollowUpMapper,
+    BotFollowUpResponseMapper,
     BotLoopMapper,
-    BotSuggestionMapper,
-    BotUsageMapper,
+    BotLoopResponseMapper,
+    BotSuggestionResponseMapper,
+    BotUsageResponseMapper,
     BotTurnContextResolver,
     BotTurnKeyFailoverResolver,
     BotVoiceReplyResolver,

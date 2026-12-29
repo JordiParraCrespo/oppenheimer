@@ -10,9 +10,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotMapper } from '../../bot.mapper';
 import type { BotListPage } from '../../database/bot.repository.port';
 import { BotPageResponseDto } from '../../dtos/bot-page.response.dto';
+import { BotResponseMapper } from '../../dtos/bot-response.mapper';
 import { FindBotsQuery } from './find-bots.query';
 import { FindBotsRequest } from './find-bots.request.dto';
 
@@ -25,7 +25,7 @@ import { FindBotsRequest } from './find-bots.request.dto';
 export class FindBotsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotMapper,
+    private readonly mapper: BotResponseMapper,
   ) {}
 
   @Get()

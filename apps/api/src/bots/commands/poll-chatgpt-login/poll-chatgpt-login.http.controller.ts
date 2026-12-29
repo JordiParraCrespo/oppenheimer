@@ -18,8 +18,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { ChatgptSignInMapper } from '../../chatgpt-sign-in.mapper';
 import { ChatgptLoginStatusResponseDto } from '../../dtos/chatgpt-login.response.dto';
+import { ChatgptSignInResponseMapper } from '../../dtos/chatgpt-sign-in-response.mapper';
 import { PollChatgptLoginCommand } from './poll-chatgpt-login.command';
 import { PollChatgptLoginRequest } from './poll-chatgpt-login.request.dto';
 
@@ -32,7 +32,7 @@ import { PollChatgptLoginRequest } from './poll-chatgpt-login.request.dto';
 export class PollChatgptLoginHttpController {
   constructor(
     private readonly commandBus: CommandBus,
-    private readonly mapper: ChatgptSignInMapper,
+    private readonly mapper: ChatgptSignInResponseMapper,
   ) {}
 
   @Post('chatgpt/login/poll')

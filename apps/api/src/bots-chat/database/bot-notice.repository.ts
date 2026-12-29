@@ -10,8 +10,8 @@ import {
   type ListPageRequest,
   readListPage,
 } from '../../config/list-page';
-import { BotNoticeMapper } from '../bot-notice.mapper';
 import type { BotNoticeEntity } from '../domain/notices/bot-notice.entity';
+import { BotNoticeMapper } from './bot-notice.mapper';
 import { BotNoticeOrmEntity } from './bot-notice.orm-entity';
 import type { BotNoticeRepositoryPort, NamedBotNotice } from './bot-notice.repository.port';
 

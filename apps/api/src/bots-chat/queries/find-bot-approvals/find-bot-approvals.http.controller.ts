@@ -20,9 +20,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotApprovalMapper } from '../../bot-approval.mapper';
 import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import { BotApprovalPageResponseDto } from '../../dtos/bot-approval.response.dto';
+import { BotApprovalResponseMapper } from '../../dtos/bot-approval-response.mapper';
 import { FindBotApprovalsQuery } from './find-bot-approvals.query';
 import { FindBotApprovalsRequest } from './find-bot-approvals.request.dto';
 
@@ -35,7 +35,7 @@ import { FindBotApprovalsRequest } from './find-bot-approvals.request.dto';
 export class FindBotApprovalsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotApprovalMapper,
+    private readonly mapper: BotApprovalResponseMapper,
   ) {}
 
   @Get(':id/approvals')

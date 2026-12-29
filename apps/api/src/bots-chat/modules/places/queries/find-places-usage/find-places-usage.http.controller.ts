@@ -11,7 +11,7 @@ import { PoliciesGuard } from '../../../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../../../authz/interceptors/access-scope.interceptor';
 import { PlacesUsageResponseDto } from '../../dtos/places-usage.response.dto';
-import { PlacesUsageMapper } from '../../places-usage.mapper';
+import { PlacesUsageResponseMapper } from '../../dtos/places-usage-response.mapper';
 import { FindPlacesUsageQuery } from './find-places-usage.query';
 
 @ApiTags('Bots')
@@ -23,7 +23,7 @@ import { FindPlacesUsageQuery } from './find-places-usage.query';
 export class FindPlacesUsageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: PlacesUsageMapper,
+    private readonly mapper: PlacesUsageResponseMapper,
   ) {}
 
   @Get()

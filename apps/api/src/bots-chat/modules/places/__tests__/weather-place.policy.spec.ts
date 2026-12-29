@@ -1,5 +1,5 @@
 import { choosePlace, pickWorldPlace, resolveWeatherPlace } from '../domain/weather-place.policy';
-import { WorldWeatherMapper } from '../world-weather.mapper';
+import { WorldWeatherMapper } from '../infrastructure/world-weather.mapper';
 import { GEOCODING_ANSWERS } from './world-weather-feeds.spec-support';
 
 /**

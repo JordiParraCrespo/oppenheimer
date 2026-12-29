@@ -12,8 +12,8 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery } from '../../../config/list-page.dto';
-import { BotApprovalMapper } from '../../bot-approval.mapper';
 import type { NamedBotApproval } from '../../database/bot-approval.repository.port';
+import { BotApprovalResponseMapper } from '../../dtos/bot-approval-response.mapper';
 import { WorkspaceBotApprovalPageResponseDto } from '../../dtos/workspace-bot-approval.response.dto';
 import { FindWorkspaceBotApprovalsPageQuery } from './find-workspace-bot-approvals-page.query';
 import { FindWorkspaceBotApprovalsPageRequest } from './find-workspace-bot-approvals-page.request.dto';
@@ -27,7 +27,7 @@ import { FindWorkspaceBotApprovalsPageRequest } from './find-workspace-bot-appro
 export class FindWorkspaceBotApprovalsPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotApprovalMapper,
+    private readonly mapper: BotApprovalResponseMapper,
   ) {}
 
   @Get('page')

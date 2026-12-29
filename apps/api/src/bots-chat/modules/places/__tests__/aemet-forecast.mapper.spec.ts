@@ -1,4 +1,4 @@
-import { AemetForecastMapper } from '../aemet-forecast.mapper';
+import { AemetForecastMapper } from '../infrastructure/aemet-forecast.mapper';
 import { decodeXmlBytes } from '../infrastructure/aemet-xml.util';
 import { aemetFile } from './aemet-feeds.spec-support';
 

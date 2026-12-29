@@ -306,7 +306,7 @@ module.exports = {
     {
       name: 'orm-entity-stays-in-database',
       comment:
-        'TypeORM persistence models (*.orm-entity.ts) belong to the database layer. Outer layers use the domain entity instead, and a port hands out that entity, or a record that it declares itself. The mapper between the two is in database/. (Module wiring is exempt, and so is a mapper still at the root of its module.)',
+        'TypeORM persistence models (*.orm-entity.ts) belong to the database layer. Outer layers use the domain entity instead, and a port hands out that entity, or a record that it declares itself. The mapper between the two is in database/. (Module wiring is exempt.)',
       severity: 'error',
       from: {
         path: [
