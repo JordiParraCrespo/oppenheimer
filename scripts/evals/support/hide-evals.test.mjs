@@ -18,6 +18,17 @@ const ANSWERS = 'scripts/evals/one/run.mjs';
 /** `pnpm check:practices` runs it too, and the questions name the evals among other files. */
 const QUESTIONS_TEST = 'scripts/practices/questions.test.mjs';
 
+/** Those that the test above looks for by their names. */
+const ASKED_OF_EVERY_APP = [
+  'change-does-what-was-asked',
+  'decision-is-in-its-note',
+  'each-line-has-a-spec-that-needs-it',
+  'file-reads-once',
+  'helper-was-searched-for',
+  'line-that-went-is-not-missed',
+  'nothing-still-says-the-old-thing',
+];
+
 /** A practice against `debugger` in the files whose path matches. */
 const noDebuggerIn = (paths) => `export default {
   rule: 'README.md#Rules', fix: 'Take it out.', reads: (path) => ${paths}.test(path),
@@ -35,15 +46,14 @@ test('the practices hold in a checkout without the evals, and nothing of the eva
     'scripts/practices/in-evals.mjs': noDebuggerIn(/^scripts\/evals\//),
     'scripts/practices/in-evals.ledger.json': JSON.stringify({ [ANSWERS]: 1 }),
     'apps/one/src/a.ts': '',
-    'scripts/practices/questions/code.json': JSON.stringify([
-      {
-        // The one that every app has to be asked.
-        id: 'change-does-what-was-asked',
+    'scripts/practices/questions/code.json': JSON.stringify(
+      ASKED_OF_EVERY_APP.map((id) => ({
+        id,
         rule: 'README.md#Rules',
         paths: ['{src,scripts/evals/*}/*.mjs', 'apps/one/src/*.ts'],
         ask: 'Why?',
-      },
-    ]),
+      })),
+    ),
     [QUESTIONS_TEST]: readFileSync(join(ROOT, QUESTIONS_TEST), 'utf8'),
   });
   const assertPasses = (...command) => {

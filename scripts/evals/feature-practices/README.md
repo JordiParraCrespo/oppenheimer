@@ -78,8 +78,8 @@ node --test scripts/evals/feature-practices/*.test.mjs     # the eval's own test
 `claude -p` and need a signed-in Claude Code; the rest needs no model. The
 integration specs need Postgres and Redis (`pnpm docker:dev`), and the runner's
 steps Go and golangci-lint. They are reported as skipped without them, and a run
-with a skipped check does not exit 0. This is not a CI job: a run costs tokens
-and most of an hour.
+with a skipped check does not exit 0. This is not a CI job: one ticket costs
+tokens and most of an hour, and without `--task` it builds all 22.
 
 Where `claude` is not signed in, as in a cloud session, start the agents some
 other way and let the script do the rest:

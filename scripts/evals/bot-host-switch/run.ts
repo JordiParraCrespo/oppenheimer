@@ -41,7 +41,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import { actualTurn, type EvalTool, fromApi, type Turn, transport } from '../bot-turn';
+import { type EvalTool, fromApi, type Turn, transport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -186,7 +186,7 @@ async function answer(item: Case): Promise<Turn & { asked: string[] }> {
     hosts: [{ name: HOST.name, online: true, runningSessions: 0 }],
     lastContext: null,
   });
-  const turn = await actualTurn(via, {
+  const turn = await via.turn({
     system,
     message: withTurnContext(context, opening(item)),
     tools,

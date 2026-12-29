@@ -90,7 +90,8 @@ the product, and the guard does not ask for them.
 
 When the agent under test works in a checkout of this repository, the answers
 must not be there. `support/hide-evals.mjs` commits the checkout without the
-evals, and the practices still hold in it. `feature-practices` takes out only
+evals, and the practices still hold in it. The history still has them: an agent
+that runs `git show` finds the answers, so look for that in its transcript. `feature-practices` takes out only
 itself: its agent has to get `pnpm ci:local` green, which runs the graders of
 the others.
 
@@ -112,12 +113,10 @@ the API's own sources: `pnpm --filter @oppenheimer/evals typecheck`, and
 moves fails there instead of leaving a tool that answers every call with an error.
 
 A new bot eval is an `evalCommand` (`packages/evals-sdk/README.md`) with its
-turn through `actualTurn` (`bot-turn.ts`); `bot-react/run.ts` is the shortest to
+turn through `transport` (`bot-turn.ts`); `bot-react/run.ts` is the shortest to
 start from, `bot-web-research` sets two versions side by side, and
-`bot-memory-scope` proves its judge first. `actualTurn` throws when the model
-was never reached, so a machine with no login leaves the eval unsure (exit 2).
-The evals that call `via.turn` themselves can still take that error, which Claude
-Code writes as the answer, for a reply.
+`bot-memory-scope` proves its judge first. A machine with no login leaves the
+eval unsure (exit 2).
 
 A bot eval runs on the Messages API with `ANTHROPIC_API_KEY`, else through
 the Claude Agent SDK on the machine's Claude Code login. Some containers have

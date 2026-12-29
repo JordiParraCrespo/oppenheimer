@@ -108,24 +108,12 @@ export interface Transport {
 /** The ways a transport says the turn reached its cap: the model was working, and is graded on what it did. */
 const AT_CAP = /max_turns|maximum number of turns/i;
 
-/**
- * One turn that has to have happened. A model that could not be reached (no
- * login, a refused key, a provider's error) throws, so the run is unsure:
- * Claude Code writes such an error as the answer, and a check on that answer
- * alone can call it right.
- */
-export async function actualTurn(via: Transport, request: TurnRequest): Promise<Turn> {
-  const turn = await via.turn(request);
-  if (turn.stopped && !AT_CAP.test(turn.stopped)) throw new Error(`no turn: ${turn.stopped}`);
-  return turn;
-}
-
-/** What a judge model says of one thing: a grading turn with no tools. */
+/** What a judge model says of one thing: a grading turn with no tools. A verdict that is cut off throws. */
 export async function judgeSays(
   via: Transport,
   { system, message, maxTokens }: { system: string; message: string; maxTokens?: number },
 ): Promise<string> {
-  const turn = await actualTurn(via, {
+  const turn = await via.turn({
     grading: true,
     system,
     message,
@@ -134,6 +122,7 @@ export async function judgeSays(
     ...(maxTokens ? { maxTokens } : {}),
     temperature: 0,
   });
+  if (turn.stopped && !AT_CAP.test(turn.stopped)) throw new Error(`no verdict: ${turn.stopped}`);
   return turn.answer;
 }
 

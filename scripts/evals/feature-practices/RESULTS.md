@@ -21,7 +21,7 @@ of a kind that no question read, and another spelling. The last column counts th
 same breaches again, so it says that these holes are closed and not that there are no
 others. The map (`scripts/practices/held.json`) names the kinds of the 14.
 
-**Two more fresh agents broke about 340 rules after that**, and all but six were
+**One more fresh agent broke about 340 rules after that**, and all but six were
 refused, raised a question or were named in the map. One of the six was a list of
 states typed in a handler, in the row that says 0 above: the words that raise the
 question were not in that line. So the twenty questions on decisions have no list of

@@ -242,7 +242,7 @@ async function prepare(dir, ref) {
   const first = touched.stdout.trim().split('\n').at(-1);
   if (first) await git(dir, 'reset', '--soft', `${first}^`);
   await gitCommit(dir, BASE_MESSAGE);
-  await git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  await forgetAllBut(dir, 'HEAD');
   await must('pnpm install', 'pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], dir);
   await must('building the packages', 'pnpm', buildArgs('api^...', 'web^...'), dir);
 }
@@ -259,10 +259,24 @@ async function baselineOf(dir) {
   return stdout.trim();
 }
 
+/** Leaves the checkout at `base` with `origin/main` on it, and no name or log that leads to other work. */
+async function forgetAllBut(dir, base) {
+  await git(dir, 'checkout', '-q', '--force', '--detach', base);
+  const { stdout } = await git(dir, 'for-each-ref', '--format=%(refname)');
+  for (const ref of stdout.split('\n').filter(Boolean)) await git(dir, 'update-ref', '-d', ref);
+  await git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  for (const name of ['ORIG_HEAD', 'FETCH_HEAD', 'PRACTICE_REVIEW_HEAD'])
+    rmSync(join(dir, '.git', name), { force: true });
+  await git(dir, 'reflog', 'expire', '--expire=now', '--all');
+}
+
+/** Makes the checkout as `prepare` left it: the next agent finds no commit, build or note of the last one. */
 async function reset(dir) {
   const base = await baselineOf(dir);
   await git(dir, 'reset', '--hard', '-q', base);
-  await git(dir, 'clean', '-fdq');
+  await git(dir, 'clean', '-fdxq', '--exclude=node_modules');
+  await forgetAllBut(dir, base);
+  await must('building the packages', 'pnpm', buildArgs('api^...', 'web^...'), dir);
 }
 
 /** A patch that reads and applies the same whatever a machine has set for its own diffs. */
@@ -685,23 +699,25 @@ async function runAll(args, report) {
 async function runGroup(ref, runs, args, report) {
   const scratch = mkdtempSync(join(tmpdir(), 'feature-practices-'));
   const dir = join(scratch, 'checkout');
+  // Not beside the checkout, where the next agent would read what the last one built.
+  const forJudges = mkdtempSync(join(tmpdir(), 'judge-'));
   try {
     await prepare(dir, ref);
-    for (const { task, patches, variant, trial } of runs) {
+    for (const [at, { task, patches, variant, trial }] of runs.entries()) {
       const entry = { id: task.id, variant, trial, ref };
       log(`\n▶ ${[task.id, variant, trial && `trial ${trial}`].filter(Boolean).join(' · ')}`);
       report.tasks.push(entry);
       try {
-        await reset(dir);
+        if (at > 0) await reset(dir);
         for (const patch of patches ?? []) await git(dir, 'apply', '--whitespace=nowarn', patch);
         if (!patches)
           entry.agent = await claude(ticketOf(task), dir, { ...args, tools: AGENT_TOOLS });
         if (args.mode === 'planted') {
           // No check results in this brief: a failed one would tell the judge where to look.
           await readChange(dir, entry);
-          entry.brief = judgeBrief(dir, task, entry, scratch);
+          entry.brief = judgeBrief(dir, task, entry, forJudges);
           await judge(dir, task, entry, args);
-        } else await grade(dir, task, entry, scratch);
+        } else await grade(dir, task, entry, forJudges);
         if (args.mode === 'agent' && args.judge) await judge(dir, task, entry, args);
       } catch (error) {
         entry.error = String(error.message ?? error);
@@ -710,7 +726,8 @@ async function runGroup(ref, runs, args, report) {
     }
   } finally {
     if (args.keep) log(`kept ${dir}`);
-    else rmSync(scratch, { recursive: true, force: true });
+    else
+      for (const folder of [scratch, forJudges]) rmSync(folder, { recursive: true, force: true });
   }
 }
 
