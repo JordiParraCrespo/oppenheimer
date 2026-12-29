@@ -35,7 +35,7 @@ import {
   describeSubmit,
   USE_BROWSER_ACTIONS,
 } from './bot-browser.policy';
-import { hostSwitchFix } from './bot-host-switch-fix.policy';
+import { hostAnswer } from './bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
 
 /** A page state, as `browser.page` names it and a later act gives it back. */
@@ -168,9 +168,10 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const image = outcome.kind === 'page' ? outcome.page.image : undefined;
         const host = await this.hosts.name(context, hostId);
         const content = describeBrowser(outcome, host, image !== undefined, input.action);
-        return image
-          ? { content, modelImages: [{ mimeType: 'image/jpeg', data: image }] }
-          : { content, fix: hostSwitchFix(outcome, { id: hostId, name: host }) };
+        return {
+          ...hostAnswer(content, outcome, { id: hostId, name: host }),
+          ...(image ? { modelImages: [{ mimeType: 'image/jpeg', data: image }] } : {}),
+        };
       },
     });
   }
@@ -221,10 +222,10 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const hostId = this.hosts.idOf(input, context);
         const outcome = await this.act(call, context, hostId, false);
         const host = await this.hosts.name(context, hostId);
-        return {
-          content: describeSubmit(outcome, host, call),
-          fix: hostSwitchFix(outcome, { id: hostId, name: host }),
-        };
+        return hostAnswer(describeSubmit(outcome, host, call), outcome, {
+          id: hostId,
+          name: host,
+        });
       },
     });
   }

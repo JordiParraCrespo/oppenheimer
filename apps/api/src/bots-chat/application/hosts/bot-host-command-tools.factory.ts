@@ -16,7 +16,7 @@ import {
   hostCommandIdOf,
   hostCommandSummary,
 } from './bot-host-command.policy';
-import { hostSwitchFix } from './bot-host-switch-fix.policy';
+import { hostAnswer } from './bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
 
 /**
@@ -119,10 +119,12 @@ export class BotHostCommandToolsFactory implements BotToolArea {
           }),
         );
         const host = await this.hosts.name(context, hostId);
-        return {
-          content: describeHostCommand(outcome, host),
-          fix: hostSwitchFix(outcome, { id: hostId, name: host }, input.argv[0]),
-        };
+        return hostAnswer(
+          describeHostCommand(outcome, host),
+          outcome,
+          { id: hostId, name: host },
+          input.argv[0],
+        );
       },
     });
   }

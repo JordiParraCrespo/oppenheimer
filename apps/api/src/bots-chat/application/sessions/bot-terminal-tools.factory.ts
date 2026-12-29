@@ -22,7 +22,7 @@ import {
 import { BOT_SESSION_PERMISSION } from '../../domain/sessions/bot-session-launch.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../domain/tools/bot-tool-idempotency.policy';
-import { hostSwitchFix } from '../hosts/bot-host-switch-fix.policy';
+import { hostAnswer } from '../hosts/bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 import {
   type BotToolAnswer,
@@ -226,7 +226,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
     const content = describeTerminal(outcome, input.session_id);
     if (outcome.kind !== 'failed') return { content };
     const host = await this.hosts.ofSession(context, input.session_id);
-    return { content, fix: host && hostSwitchFix(outcome, host) };
+    return host ? hostAnswer(content, outcome, host) : { content };
   }
 
   private drive(

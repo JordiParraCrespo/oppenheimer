@@ -7,7 +7,11 @@ import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.enti
 import { callSettlesAt } from '../../domain/approvals/bot-approval.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
-import type { BotToolCallContext, BotToolResult } from '../tools/bot-tool.factory';
+import {
+  type BotToolCallContext,
+  type BotToolResult,
+  withFixAsked,
+} from '../tools/bot-tool.factory';
 import { BotToolboxFactory } from '../tools/bot-toolbox.factory';
 import { BotOwnerScopeResolver } from '../turns/bot-owner-scope.resolver';
 import { BotApprovalRequestFactory } from './bot-approval-request.factory';
@@ -93,7 +97,7 @@ export class BotApprovedCallResolver {
     };
     const held = () => this.permissions.heldScopes(owner);
     const permissions = await this.settings.forBot(bot.organizationId, bot.id);
-    const { fix, ...answer } = await this.toolbox.runApproved(
+    const answer = await this.toolbox.runApproved(
       { ...context, approvalId: approval.id, startWrite },
       granted,
       held,
@@ -104,12 +108,9 @@ export class BotApprovedCallResolver {
     if (claim.comeBackAt) return { comeBackAt: claim.comeBackAt };
     // Nothing was sent: the queue's next attempt claims it again.
     if (claim.failure) throw claim.failure.error;
-    if (!fix) return answer;
-    const asked = await this.toolbox.requestFix(
-      fix,
-      { ...context, permissions, approvals: this.cards },
-      held,
+    const { result } = await withFixAsked(answer, (fix) =>
+      this.toolbox.requestFix(fix, { ...context, permissions, approvals: this.cards }, held),
     );
-    return asked ? { ...answer, content: `${answer.content}\n\n${asked}` } : answer;
+    return result;
   }
 }

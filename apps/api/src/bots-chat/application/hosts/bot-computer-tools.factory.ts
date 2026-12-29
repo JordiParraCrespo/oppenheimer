@@ -27,7 +27,7 @@ import {
   computerSummary,
   describeComputer,
 } from './bot-computer.policy';
-import { hostSwitchFix } from './bot-host-switch-fix.policy';
+import { hostAnswer } from './bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
 
 const coordinate = (what: string) =>
@@ -146,9 +146,12 @@ export class BotComputerToolsFactory implements BotToolArea {
         const shown = outcome.kind === 'screen' && !approved;
         const host = await this.hosts.name(context, hostId);
         const content = describeComputer(outcome, host, shown);
-        return shown
-          ? { content, modelImages: [{ mimeType: 'image/jpeg', data: outcome.screen.image }] }
-          : { content, fix: hostSwitchFix(outcome, { id: hostId, name: host }) };
+        return {
+          ...hostAnswer(content, outcome, { id: hostId, name: host }),
+          ...(shown
+            ? { modelImages: [{ mimeType: 'image/jpeg', data: outcome.screen.image }] }
+            : {}),
+        };
       },
     });
   }

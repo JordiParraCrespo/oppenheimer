@@ -1,5 +1,5 @@
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import type { BotToolFix } from '../tools/bot-tool.factory';
+import type { BotToolAnswer, BotToolFix } from '../tools/bot-tool.factory';
 import type { HostSettingsCall } from './bot-host-settings.policy';
 
 /** What a host's outcome says when it refused, by any of its host tools. */
@@ -34,6 +34,16 @@ export function hostSwitchFix(
     input: { ...fix.change, host_id: host.id },
     why: `${host.name} refused: ${fix.meaning}.`,
   };
+}
+
+/** A host tool's answer: its words, and the switch to ask for when that is what refused it. */
+export function hostAnswer(
+  content: string,
+  outcome: HostOutcome,
+  host: { id: string; name: string },
+  program?: string,
+): BotToolAnswer {
+  return { content, fix: hostSwitchFix(outcome, host, program) };
 }
 
 function switchFor(

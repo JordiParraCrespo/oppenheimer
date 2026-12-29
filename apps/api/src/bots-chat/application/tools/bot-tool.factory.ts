@@ -894,19 +894,30 @@ function toEngineResult(
 }
 
 /**
+ * Asks the owner for the fix a refused call names, once, and puts what the
+ * card says after the refusal's own words. A call with no fix, or whose fix
+ * raised no card, keeps its words as they are.
+ */
+export async function withFixAsked(
+  { fix, ...result }: BotToolResult,
+  requestFix: BotFixRequester | undefined,
+): Promise<{ result: Omit<BotToolResult, 'fix'>; asked: boolean }> {
+  const asked = fix ? await requestFix?.(fix) : null;
+  return asked
+    ? { result: { ...result, content: `${result.content}\n\n${asked}` }, asked: true }
+    : { result, asked: false };
+}
+
+/**
  * A call that ran, as the engine takes it. One refused for want of a fix asks
  * the owner for it at once, so whether they are asked never rests on the
- * model making a second call; the card's words follow the refusal's.
+ * model making a second call.
  */
-async function settled(
-  { fix, ...result }: BotToolResult,
-  context: BotToolContext,
-): Promise<BotEngineToolResult> {
-  const asked = fix ? await context.requestFix?.(fix) : null;
-  if (!asked) return toEngineResult(result);
-  const engineResult = toEngineResult({ ...result, content: `${result.content}\n\n${asked}` });
-  CARDED.add(engineResult);
-  return engineResult;
+async function settled(ran: BotToolResult, context: BotToolContext): Promise<BotEngineToolResult> {
+  const { result, asked } = await withFixAsked(ran, context.requestFix);
+  const settledResult = toEngineResult(result);
+  if (asked) CARDED.add(settledResult);
+  return settledResult;
 }
 
 /** A failed call: its words, and the limit it met when a system was limiting our requests. */
