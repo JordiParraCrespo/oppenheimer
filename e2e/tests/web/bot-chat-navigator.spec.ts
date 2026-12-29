@@ -75,7 +75,7 @@ test('the marks in a bot’s chat preview its messages and jump to them', async 
   const firstInView = () =>
     strip.evaluate((nav) => {
       const top = nav.getBoundingClientRect().top;
-      const marks = [...nav.querySelectorAll('button')];
+      const marks = Array.from(nav.querySelectorAll('button'));
       const first = marks.find((button) => button.getBoundingClientRect().top >= top);
       return first?.getAttribute('aria-label') ?? '';
     });
