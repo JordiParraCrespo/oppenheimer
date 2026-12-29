@@ -210,7 +210,7 @@ function HostCardProblems({
 
 const SKELETON_NAMES = ['w-32', 'w-24', 'w-28'] as const;
 const SKELETON_METAS = ['w-56', 'w-44', 'w-48'] as const;
-const SKELETON_ACTIONS = ['w-26', 'w-18'] as const;
+const SKELETON_ACTIONS = ['w-27', 'w-18.5'] as const;
 
 /**
  * A card's place while the hosts have not answered: the card's frame and
@@ -239,9 +239,9 @@ function HostCardSkeleton({ index = 0, className, ...props }: React.ComponentPro
             <Skeleton shape="sm" className="h-2 w-20" />
           </span>
         </div>
-        <span className="flex h-(--control-h-sm) items-center gap-2 @xl:shrink-0">
+        <span className="flex min-w-0 flex-wrap items-center gap-2 @xl:shrink-0">
           {SKELETON_ACTIONS.map((label) => (
-            <span key={label} className="flex h-full items-center rounded-pill bg-control px-(--control-pad-sm)">
+            <span key={label} className="flex h-(--control-h-sm) items-center rounded-pill bg-control px-(--control-pad-sm)">
               <Skeleton shape="sm" className={cn('h-2.5', label)} />
             </span>
           ))}
