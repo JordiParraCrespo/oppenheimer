@@ -121,8 +121,12 @@ export function plan(
   const needsStack = needsIntegration || needsE2e;
 
   /** The step that builds: the test job's, or the stack's own when that job is skipped. */
-  const suitesBuild = needsStack ? BUILD_API : null;
-  const buildStep = any && !dirty ? (skip.has('test') ? suitesBuild : BUILD) : null;
+  const findBuildStep = () => {
+    if (!any || dirty) return null;
+    if (!skip.has('test')) return BUILD;
+    return needsStack ? BUILD_API : null;
+  };
+  const buildStep = findBuildStep();
   /** Waits for the build, when this run has one. */
   const afterBuild = () => (buildStep ? { after: [buildStep] } : {});
 
