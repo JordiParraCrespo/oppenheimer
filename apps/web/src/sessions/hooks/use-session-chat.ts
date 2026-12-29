@@ -164,21 +164,21 @@ export function useChatLoading(chat: SessionChat): boolean {
 }
 
 /** Whether the host sends this session's chat at all, for the toggle that offers it. */
-function useChatAvailable(chat: SessionChat): boolean {
+export function useChatAvailable(chat: SessionChat): boolean {
   const available = () => chat.snapshot().available;
   return useSyncExternalStore(chat.subscribe, available, available);
 }
 
 /**
  * What a terminal does with the pane's reading: whether it offers Terminal /
- * Chat (the host sends the transcript and `session_chat_view` is on) and
+ * Chat (the host sends the transcript, or is about to, and `session_chat_view` is on) and
  * whether the chat is the view on screen. One decision for every terminal
  * that hosts a chat, a member's and a guest's.
  */
 export function useChatReading(reading: PaneReading): { offered: boolean; shown: boolean } {
   const available = useChatAvailable(reading.chat);
   const flag = useFeatureFlag('session_chat_view');
-  const offered = available && flag;
+  const offered = (available || reading.coming === true) && flag;
   return { offered, shown: offered && reading.view === 'chat' };
 }
 

@@ -14,11 +14,10 @@ export interface HeldFile {
  * goes through `hold` and one rule, `sessionFileOffered`, shared with the
  * running session's terminal: an image, a PDF or text, or no type at all (a
  * pasted screenshot often has none; the API judges the bytes). A file is
- * refused for that, for size or for count, never silently dropped. `initial`
- * is what it opens with.
+ * refused for that, for size or for count, never silently dropped.
  */
-export function useHeldFiles(max: number, initial: readonly HeldFile[] = []) {
-  const [files, setFiles] = useState<HeldFile[]>(() => [...initial]);
+export function useHeldFiles(max: number) {
+  const [files, setFiles] = useState<HeldFile[]>([]);
   const [refusal, setRefusal] = useState<FileRefusal | null>(null);
 
   function hold(incoming: File[]) {
@@ -45,10 +44,5 @@ export function useHeldFiles(max: number, initial: readonly HeldFile[] = []) {
     setFiles((held) => (ids ? held.filter((file) => !ids.includes(file.id)) : []));
   }
 
-  /** Puts back files already held once, ahead of those held since. */
-  function putBack(returned: readonly HeldFile[]) {
-    setFiles((held) => [...returned, ...held]);
-  }
-
-  return { files, refusal, hold, release, putBack };
+  return { files, refusal, hold, release };
 }

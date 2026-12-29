@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { ChatCover } from '../components/chat-cover';
 import { TerminalColumn } from '../components/terminal-column';
 import { TerminalFailure } from '../components/terminal-failure';
+import { useChatReturning } from '../hooks/use-chat-returning';
 import { useFilePaste } from '../hooks/use-file-paste';
 import { useChatReading } from '../hooks/use-session-chat';
 import type { PaneReading } from '../lib/chat-view';
@@ -49,8 +50,8 @@ const AGENT_WINDOW = 0;
  * of its own, the view switch and Share when it does not.
  *
  * **Chat** (0.7, behind `session_chat_view`): the pane hands in a chat
- * (`reading`). This stream feeds it and lends it its input, and once the host
- * sends the agent's transcript the status bar offers Terminal / Chat; Chat
+ * (`reading`). This stream feeds it and lends it its input, and for an agent
+ * whose transcript the host sends the status bar offers Chat / Terminal; Chat
  * draws the pane's `cover` over the grid, which stays mounted under it at its
  * size, so tmux is never resized. What the cover is, is the pane's: this
  * component owns the terminal and only makes room, and takes the files pasted
@@ -86,7 +87,8 @@ export function SessionTerminal({
   const refresh = useSessionRefresh(sessionId);
   const upload = useFilePaste(sessionId, AGENT_WINDOW);
   const { chat, cover } = reading;
-  const { shown: chatShown } = useChatReading(reading);
+  const { offered: chatOffered, shown: chatShown } = useChatReading(reading);
+  const returning = useChatReturning(chatShown);
   const takeFiles = chatShown && reading.files ? reading.files.deliver : upload.send;
   const terminal = useTerminal(createStream, {
     chat: chat && {
@@ -148,12 +150,16 @@ export function SessionTerminal({
               </EmptyState>
             </div>
           ) : null}
-          {chatShown ? (
+          {chatOffered ? (
             // Typing in the chat moves focus off the grid, so a paste there
             // never reaches the grid's listener: the cover takes its files
             // for the chat's composer. On the way down, as the grid does, so
             // nothing in the chat can swallow it.
-            <ChatCover onPasteCapture={(event) => takeFilePaste(event, takeFiles)}>
+            <ChatCover
+              shown={chatShown}
+              returning={returning}
+              onPasteCapture={(event) => takeFilePaste(event, takeFiles)}
+            >
               {cover}
             </ChatCover>
           ) : null}

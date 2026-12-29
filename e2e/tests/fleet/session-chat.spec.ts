@@ -381,6 +381,43 @@ test('a session stopped on a permission opens on its card, never on the one for 
   expect(await sawWrongCard()).toBe(false);
 });
 
+test('the chat is where the reader left it after a visit to the terminal, and nothing in the bar moves', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatplace');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatplace');
+  const sessionId = await createSession(api, box.id, installationId);
+  appendTranscript(box.host, sessionId, longTurns('history', 12));
+  await signInAs(page, user);
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(page.getByText('history answer 11.')).toBeInViewport({ timeout: 120_000 });
+
+  const views = page.getByRole('group', { name: 'How to read this session' });
+  await expect(views.getByRole('button').first()).toHaveAccessibleName('Chat');
+  const read = page.getByText('history answer 7.');
+  await page.getByText('history answer 11.').hover();
+  await page.mouse.wheel(0, -900);
+  await expect(page.getByRole('button', { name: 'Jump to latest' })).toBeVisible();
+  // Until the wheel's smooth scroll has settled.
+  await page.waitForTimeout(1_500);
+  const before = [await read.boundingBox(), await views.boundingBox()];
+
+  await showTerminal(page);
+  await expect(read).toBeHidden();
+  expect(await views.boundingBox()).toEqual(before[1]);
+  // From the first frame it is back: nothing rises or scrolls into place.
+  await views.getByRole('button', { name: 'Chat' }).click();
+  expect([await read.boundingBox(), await views.boundingBox()]).toEqual(before);
+});
+
 test('a guest on a view-only link reads the chat, with no composer', async ({ browser }) => {
   const up = await fetch(WEB_URL).then(
     (response) => response.ok,

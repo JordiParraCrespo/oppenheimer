@@ -7,15 +7,13 @@ import {
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import type { FileHandOff } from './file-hand-off';
-import type { KnownWaits } from './known-waits';
-import type { UnsentMessage } from './unsent-message';
 
 /** How a session pane reads its session: the grid, or the chat (0.7). */
 export type SessionView = 'terminal' | 'chat';
 
 /**
- * The view a member's session pane opens on. The terminal shows until the host sends the chat, and stays for an agent that
- * has none (`useChatReading`). Coming back to a session draws the chat this
+ * The view a member's session pane opens on. The terminal stays for an agent
+ * that has no chat (`useChatReading`). Coming back to a session draws the chat this
  * tab kept of it (`session-chats.ts`), with no wait for the host.
  */
 export const DEFAULT_SESSION_VIEW: SessionView = 'chat';
@@ -33,6 +31,8 @@ export const DEFAULT_SHARED_VIEW: SessionView = 'terminal';
  */
 export interface PaneReading {
   chat: SessionChat;
+  /** The chat is expected and has not come (`useChatComing`): the chat view says it loads. */
+  coming?: boolean;
   view: SessionView;
   onViewChange: (view: SessionView) => void;
   cover: ReactNode;
@@ -44,12 +44,10 @@ export interface PaneReading {
   files?: FileHandOff;
 }
 
-/** What the pane lends its chat's composer: the session files go to, its hand-off, and what outlives a visit to the terminal: a message not sent, the waits dealt with. */
+/** What the pane lends its chat's composer: the session files go to, and its hand-off. */
 export interface ChatAttach {
   sessionId: string;
   files: FileHandOff;
-  unsent: UnsentMessage;
-  waits: KnownWaits;
 }
 
 /** A tool's kind as the chat names it: a plan or a task list is never in a group. */

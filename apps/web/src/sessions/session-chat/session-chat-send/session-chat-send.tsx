@@ -19,9 +19,7 @@ import { useTranslation } from 'react-i18next';
 import type { HeldFile } from '../../hooks/use-held-files';
 import { useChatState } from '../../hooks/use-session-chat';
 import type { FileHandOff } from '../../lib/file-hand-off';
-import type { KnownWaits } from '../../lib/known-waits';
 import { isPictureFile } from '../../lib/session-files';
-import type { UnsentMessage } from '../../lib/unsent-message';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';
 import { ChatPermissionCard } from './chat-permission-card';
 import { ChatTerminalWaitCard } from './chat-terminal-wait-card';
@@ -74,10 +72,9 @@ export function SessionChatSend({
   chat,
   agent,
   files,
-  unsent,
-  waits,
   upload,
   hostCommands = false,
+  coming = false,
   waitingSince = null,
   onOpenTerminal,
   onSent,
@@ -87,10 +84,6 @@ export function SessionChatSend({
   agent: SessionAgent | null;
   /** The pane's hand-off of the files it catches, when this reader can send files. */
   files?: FileHandOff;
-  /** Where a message not sent waits while the chat is not on screen. */
-  unsent?: UnsentMessage;
-  /** The waits this chat dealt with, kept while it is not on screen. */
-  waits?: KnownWaits;
   /** Puts one file in the agent's prompt; resolves once the host has pasted its path. */
   upload?: (file: File) => Promise<void>;
   /**
@@ -99,6 +92,8 @@ export function SessionChatSend({
    * replies take none.
    */
   hostCommands?: boolean;
+  /** The host has not sent the chat yet, nor opened the terminal a message is typed into. */
+  coming?: boolean;
   /** Since when the host says the agent waits on the person; null while it does not. */
   waitingSince?: Date | null;
   /** Shows the session's terminal, where Claude Code's own review of a drafted report opens. */
@@ -116,7 +111,7 @@ export function SessionChatSend({
   const answer = usePermissionAnswer(last, live);
   const permission = question || !agent ? null : answer.permission;
   const carded = question !== null || permission !== null;
-  const wait = useTerminalWait(state.loading ? null : waitingSince, carded, waits);
+  const wait = useTerminalWait(state.loading ? null : waitingSince, carded);
   const elsewhere =
     wait.told && agent && onOpenTerminal
       ? { agent, onOpenTerminal, onDismiss: wait.dismiss }
@@ -136,6 +131,8 @@ export function SessionChatSend({
   async function send(text: string, held: HeldFile[]): Promise<ChatSendResult> {
     setFailure(null);
     setRefusal(null);
+    // Input typed before the host opened the terminal is lost: it stays in the field.
+    if (coming) return { sent: false, landed: [] };
     // Kept, files and all: the agent would leave them in its prompt, unsent.
     if (held.length > 0 && text.trim() === '' && agent && filesNeedTextOf(agent)) {
       setRefusal(t('sessions.session.file.needsText', { agent: sessionAgentLabel(agent) }));
@@ -219,7 +216,6 @@ export function SessionChatSend({
           model={modelName(latestModel(state.turns))}
           voice={voice}
           files={upload ? files : undefined}
-          unsent={unsent}
           queued={state.queued}
           context={latestContext(state.turns, state.status)}
           limits={{
