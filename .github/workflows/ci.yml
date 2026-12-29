@@ -68,10 +68,16 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-          cache: pnpm
+      # No pnpm cache: these VMs take longer to download and unpack the store
+      # than pnpm takes to fetch the packages.
+      # setup-go reads `go.work`'s language version, not its toolchain: Go then
+      # downloaded the toolchain itself, and the restored cache, holding the
+      # same files, failed to unpack over them.
+      - id: go
+        run: echo "toolchain=$(sed -n 's/^toolchain go//p' go.work)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: go.work
+          go-version: ${{ steps.go.outputs.toolchain }}
           cache-dependency-path: |
             apps/runner/go.sum
             packages/go/*/go.sum
