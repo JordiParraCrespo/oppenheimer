@@ -126,9 +126,52 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/rules-first.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/rules-first.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/rules-first.mjs",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/rules-first.mjs",
+            "timeout": 5,
+            "statusMessage": "Checking the rules for this file were read..."
+          }
+        ]
+      },
       {
         "matcher": "Bash",
         "hooks": [
@@ -141,14 +184,14 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/screenshot-guard.mjs",
-            "timeout": 15,
+            "timeout": 60,
             "statusMessage": "Checking a visual change has screenshots..."
           },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/verify-guard.mjs",
-            "timeout": 15,
-            "statusMessage": "Checking the change was run on the stack and the bot evals..."
+            "timeout": 60,
+            "statusMessage": "Checking the change was run on the stack, evaluated and reviewed..."
           }
         ]
       },
@@ -158,14 +201,14 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/screenshot-guard.mjs",
-            "timeout": 15,
+            "timeout": 60,
             "statusMessage": "Checking a visual change has screenshots..."
           },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/verify-guard.mjs",
-            "timeout": 15,
-            "statusMessage": "Checking the change was run on the stack and the bot evals..."
+            "timeout": 60,
+            "statusMessage": "Checking the change was run on the stack, evaluated and reviewed..."
           }
         ]
       }
@@ -181,6 +224,35 @@
             "statusMessage": "Formatting with Biome..."
           }
         ]
+      },
+      {
+        "matcher": "Read|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Read(//**/*.md)",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/rules-first.mjs",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "if": "Bash(*.md*)",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/rules-first.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "InstructionsLoaded": [
+      {
+        "matcher": "path_glob_match|nested_traversal",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/rules-first.mjs",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "Stop": [
@@ -190,7 +262,13 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/arch-check.sh",
             "timeout": 180,
-            "statusMessage": "Checking architecture boundaries and layout of the packages you changed..."
+            "statusMessage": "Checking architecture boundaries, layout and practices of what you changed..."
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/rules-first.mjs",
+            "timeout": 15,
+            "statusMessage": "Checking the rules for what the shell wrote were read..."
           }
         ]
       },
