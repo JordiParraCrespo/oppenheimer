@@ -30,7 +30,9 @@
  * and it is one too high once they are merged. More hits fail every branch.
  * Beside a file that had them on main already it says so, where none of them is
  * on a line that the branch added. A file that moved keeps its count, and
- * `--shrink` writes it under the new path.
+ * `--shrink` writes it under the new path. A number that is higher than where the
+ * branch left main is not taken, unless the branch changes what the practice
+ * counts by.
  *
  * A practice that throws is named with the file it was on, and fails the run
  * once the others have said what they found.
@@ -260,12 +262,21 @@ const codeOf = ({ id }) => [
   '.agents/hooks/file-kinds.mjs',
 ];
 
+/** Whether the branch adds the practice, or changes it: it counts the old files otherwise than main did. */
+const countsAnew = (practice, tree) =>
+  tree.changed().some((path) => codeOf(practice).some((code) => path.startsWith(code)));
+
+/** A ledger with no number above the one that it had. */
+function withoutRaises(ledger, ledgerThen) {
+  const entries = Object.entries(ledger);
+  return Object.fromEntries(
+    entries.map(([path, count]) => [path, Math.min(count, ledgerThen[path] ?? 0)]),
+  );
+}
+
 /** Those of `paths` that were at least as far over their ledger, or below it, where the branch left main. */
-function soOnMain(practice, paths, { ledger, counts }, tree) {
-  const isCode = (path) => codeOf(practice).some((code) => path.startsWith(code));
-  // One that the branch changed counts the old files otherwise than main did.
-  if (paths.length === 0 || tree.changed().some(isCode)) return [];
-  const before = tree.treeBefore();
+function soOnMain(practice, paths, { ledger, counts }, { tree, before }) {
+  if (paths.length === 0 || countsAnew(practice, tree)) return [];
   const ledgerThen = ledgerIn(before, practice.id);
   const then = { ...before, paths: paths.map(tree.pathBefore) };
   // Where it throws on an old file, that is not this branch's to mend.
@@ -278,24 +289,73 @@ function soOnMain(practice, paths, { ledger, counts }, tree) {
   });
 }
 
+/**
+ * What one practice counts, held against its ledger: `over`, the files with more hits than is
+ * `allowed`, and `tooHigh`, the entries that hold more than is left. Of both, `onMain` are those
+ * that were so on main already, and `own` are the entries that this branch has to lower.
+ */
+function judge(practice, hits, { tree, before, isTold }) {
+  const counts = countByFile(hits);
+  const written = ledgerIn(tree, practice.id);
+  const ledger = carriedOver(written, tree.moves);
+  const ledgerThen = carriedOver(ledgerIn(before, practice.id), tree.moves);
+  const allowed = countsAnew(practice, tree) ? ledger : withoutRaises(ledger, ledgerThen);
+  const { over } = compare(counts, allowed);
+  const { under } = compare(counts, ledger);
+  const tooHigh = under.filter((path) => isTold(path) && !over.includes(path));
+  const onMain = [
+    ...soOnMain(practice, over, { ledger: allowed, counts }, { tree, before }),
+    ...soOnMain(practice, tooHigh, { ledger, counts }, { tree, before }),
+  ];
+  const own = tooHigh.filter((path) => !onMain.includes(path));
+  return { counts, written, ledger, ledgerThen, allowed, over, tooHigh, onMain, own };
+}
+
 /** Beside a file that is not this branch's to mend: its fix is a pull request of its own. */
 const ON_MAIN_TOO =
   '  (broken on main too, where this branch left it: merge main, or see the `main-red` issue)';
 
-function report(practice, hits, { over, under, onMain }, ledger, tree) {
+/** Beside a file with more hits than it may have: what its lines do not show. */
+function noteOn(path, hasNewLines, { ledger, ledgerThen, allowed, onMain }) {
+  const [has, had, taken] = [ledger, ledgerThen, allowed].map((counts) => counts[path] ?? 0);
+  if (has > taken) {
+    return `  (this branch raised its number from ${had} to ${has}, which does not count: ${SHRINK} takes it back)`;
+  }
+  if (hasNewLines) return '';
+  if (onMain.includes(path)) return ON_MAIN_TOO;
+  if (had <= has) return '';
+  return `  (none of these lines is new. Its number was ${had} where this branch left main, and is ${has}: where a merge took that out, put it back)`;
+}
+
+const linesOf = (text) => (text ?? '').split('\n').map((line) => line.trim());
+
+/** Behind a hit: the file that its line was in, where the branch took it out of one that has fewer now. */
+function whereFrom({ path, line }, tooHigh, tree) {
+  const text = linesOf(tree.read(path))[line - 1];
+  const from = tooHigh.find(
+    (other) =>
+      linesOf(tree.before(other)).includes(text) && !linesOf(tree.read(other)).includes(text),
+  );
+  return from ? ` (moved here from ${from}, and new here: mend it with the move)` : '';
+}
+
+function report(practice, hits, judged, tree) {
+  const { ledger, allowed, over, tooHigh, onMain, own } = judged;
   if (over.length > 0) console.error(`\n${adviceOf(practice)}`);
   for (const path of over) {
     const all = hits.filter((hit) => hit.path === path);
-    const isOnMain = onMain.includes(path);
-    const added = ledger[path] || isOnMain ? onAddedLines(all, tree) : all;
+    const onNewLines = onAddedLines(all, tree);
+    const added = allowed[path] || onMain.includes(path) ? onNewLines : all;
     // There is none where the branch moved the code, or took a hit out.
     const shown = added.length > 0 ? added : all;
     const older = all.length - shown.length;
-    const note = isOnMain && added.length === 0 ? ON_MAIN_TOO : '';
+    const note = noteOn(path, onNewLines.length > 0, judged);
     console.error(`    ${path}${older ? `  (and ${older} from before this branch)` : ''}${note}`);
-    for (const { line, what } of shown) console.error(`      line ${line}: ${what}`);
+    for (const hit of shown) {
+      console.error(`      line ${hit.line}: ${hit.what}${whereFrom(hit, tooHigh, tree)}`);
+    }
   }
-  for (const path of under) {
+  for (const path of own) {
     const left = hits.filter((hit) => hit.path === path).length;
     console.error(
       `\n✗ ${practice.id}: ${path} is down to ${left} from ${ledger[path]}. Lock it in: ${SHRINK}`,
@@ -352,6 +412,11 @@ async function main() {
   }
 
   const tree = checkoutTree(ROOT);
+  if (freeze && !countsAnew(practices[0], tree)) {
+    throw new Error(
+      `${freeze} is on main, and this branch does not change it: mend what it finds, a first ledger is for a new practice`,
+    );
+  }
   const paths = changedOnly ? tree.changed() : tree.list('');
   // One that moved is changed where it is now, and its entry was carried there.
   const touched = new Set([...tree.changed(), ...tree.removed()]);
@@ -364,11 +429,14 @@ async function main() {
   let known = 0;
   let tooHighBefore = 0;
   const leftBehind = new Set();
+  const before = tree.treeBefore();
+  // With part of the tree read, the entries of the other files say nothing.
+  const isTold = (path) => !changedOnly || touched.has(path);
   for (const practice of whole) {
     const hits = found.filter((hit) => hit.practice === practice.id);
-    const counts = countByFile(hits);
     known += hits.length;
     if (freeze) {
+      const counts = countByFile(hits);
       writeLedger(practice.id, counts);
       console.log(`${practice.id}: ${hits.length} hits in ${Object.keys(counts).length} files.`);
       continue;
@@ -376,25 +444,21 @@ async function main() {
     if (values.list) {
       for (const { path, line, what } of hits) console.log(`${path}:${line}  ${what}`);
     }
-    const written = ledgerIn(tree, practice.id);
-    const ledger = carriedOver(written, tree.moves);
-    const { over, under } = compare(counts, ledger);
-    // With part of the tree read, the entries of the other files say nothing.
-    const tooHigh = changedOnly ? under.filter((path) => touched.has(path)) : under;
-    const onMain = soOnMain(practice, [...over, ...tooHigh], { ledger, counts }, tree);
-    let own = [];
+    const judged = judge(practice, hits, { tree, before, isTold });
+    const { counts, written, allowed, over, tooHigh } = judged;
+    // What `--shrink` lowers is nobody's to lower any more.
+    const own = isShrinking ? [] : judged.own;
     if (isShrinking) {
       const lower = tooHigh.map((path) => [path, counts[path] ?? 0]);
-      const next = { ...ledger, ...Object.fromEntries(lower) };
+      const next = { ...allowed, ...Object.fromEntries(lower) };
       writeLedger(practice.id, Object.fromEntries(Object.entries(next).filter(([, n]) => n > 0)));
     } else {
-      own = tooHigh.filter((path) => !onMain.includes(path));
       tooHighBefore += tooHigh.length - own.length;
       for (const path of Object.keys(written)) if (tree.moves.has(path)) leftBehind.add(path);
     }
     if (over.length + own.length === 0) continue;
     failed = true;
-    report(practice, hits, { over, under: own, onMain }, ledger, tree);
+    report(practice, hits, { ...judged, own }, tree);
   }
   if (leftBehind.size > 0) reportMoves(leftBehind, tree.moves);
   crashes.forEach(reportCrash);
