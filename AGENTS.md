@@ -87,10 +87,24 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
   background: before the first edit, open every file whose row matches what you
   are about to touch, whole, and again when the work reaches a new area (its
   specs, the console). They load by themselves only in some tools and only for
-  some reads.
+  some reads. `node .agents/hooks/rules-first.mjs --for <path>…` names the main
+  ones for a file. A hook refuses a Write or Edit that needs one you have not
+  opened, once for each document and file, and names them: open them before you
+  repeat it. It sees what the shell writes only at the end of the turn, so run the
+  command yourself before you write that way.
+- **Hooks run only in a session that was started at the root of this checkout.**
+  A thread of a cloud project starts in the folder above it, and some tools have
+  no hooks. There nothing refuses an edit, a command or a push, and nothing
+  reminds you. Do by hand what the hooks do, in the root of the checkout:
+  `pnpm install --frozen-lockfile` first, `rules-first.mjs --for` before you
+  write, `scripts/stack/cloud-warmup.sh` to start the stack in a cloud session,
+  and the four steps of "Before you call it done" at the end. `pnpm ci:local`
+  fails there too, in its first job (`push-ready`), for a branch that a push
+  guard would refuse.
 - **A rule is held by the strongest thing that can hold it**: a check that
-  fails or, where a script cannot see it, its text alone
-  (`scripts/practices/README.md`).
+  fails, a question a fresh reviewer answers, or, where neither works, its text
+  alone (`scripts/practices/README.md`). Whoever writes a rule says what holds it
+  and how much of it, or `pnpm check:practices` fails.
 - **CI is local.** No git hooks and no CI on pull requests. The pipeline is
   `scripts/ci/plan.mjs`, run by `pnpm ci:local` (`scripts/ci/local.mjs`), its
   jobs side by side and stopping at the first failure; what it selects is
@@ -154,7 +168,7 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
 
 ## Before you call it done
 
-Three steps, on what the branch changes. They find what agents here most often
+Four steps, on what the branch changes. They find what agents here most often
 leave wrong while every other check is green.
 
 1. **Read your own diff once more**, against the list below.
@@ -164,6 +178,10 @@ leave wrong while every other check is green.
 3. **Break your own lines**: `node scripts/tests-prove.mjs` (`--integration` when
    you changed a repository) breaks each line you added, in memory, and lists the
    breaks no spec noticed. Add the case that fails.
+4. **Have it reviewed**: the `/practice-review` skill. Fresh agents answer the
+   questions on the architecture and the rules that no script can, you fix what
+   holds up, and one more reads your fixes. `pnpm ci:local` fails without its
+   record.
 
 What to look for in the diff:
 
@@ -248,7 +266,7 @@ pnpm check                # Biome lint + format
 pnpm arch                 # Architecture boundaries (dependency-cruiser), API and frontend
 pnpm check:structure      # Frontend layout contract
 pnpm check:flags          # Feature flags: none past expiry, none declared but unread
-pnpm check:practices      # The written rules a script can see (scripts/practices/)
+pnpm check:practices      # The written rules a script can see, and what holds each of the others
 pnpm check:duplication    # Copied code under its budget (scripts/duplication-budget.json)
 pnpm check:singletons     # One installed copy of each React singleton for apps/web (pnpm-lock.yaml)
 pnpm docker:dev           # Start Postgres + Redis

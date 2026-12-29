@@ -8,8 +8,9 @@ description: Add a coding-agent CLI (a new agent a session can run, like Claude 
 A coding agent is a CLI the runner starts in a session's tmux window 0. Almost
 everything about it is **data in one catalog entry**
 (`packages/shared/src/agents/`), which the console reads directly and the
-runner reads through generated Go tables. The code is the runner's screen
-manifest, an optional chat reader, and the places that list agents by name.
+runner reads through generated Go tables. The code is the agent's folder in the
+runner (its screen manifest, an optional chat reader), and the places that list
+agents by name.
 
 This file is the process. The why behind each rule, with the commit that
 learnt it, is `references/lessons.md`, filed by step: read a step's section
@@ -84,7 +85,7 @@ into `CODING_AGENTS`. The doc comments on `CodingAgentDefinition` and
   for an updater seen working on that install. A failed install
   removes what it put on `PATH`. No terminal release: no `install`, and the
   catalog spec's install test names the agent and why.
-- A field the catalog lacks is three edits: `catalog.ts`, its line in
+- A field the catalog lacks is three edits: `definition.ts`, its line in
   `scripts/emit-agent-catalog.cjs` (emitted only for agents that set it), and
   the Go that reads it (`internal/sessions/domain/input.go` or `launch_args.go`),
   with a runner test.
@@ -194,7 +195,8 @@ implements the interfaces of `transcript/chat` the agent supports.
   `chattest.Saved`, rewritten with `go test <package> -update`).
   Take tokens and personal paths out before saving. Say in the
   reader when the store's shape is undocumented.
-- The guide's Sessions page and the runner README name the agents with a chat.
+- The guide's Sessions page names the agents with a chat, and the runner README
+  those of them that `transcript.read` refuses (`SESS_018`).
 
 ## 6. The console and the docs
 
@@ -244,7 +246,7 @@ The fresh verifier gets this recipe in its brief.
 ## 8. Before the pull request
 
 - `pnpm --filter @oppenheimer/shared check:generated`; the runner's
-  `go test ./internal/sessions/... ./internal/host/... ./internal/arch/...`;
+  `go test ./internal/sessions/... ./internal/host/... ./internal/cli/... ./internal/arch/...`;
   the shared `src/agents` specs; `pnpm ci:local`.
 - Another agent landing meanwhile conflicts in every list above: merge `main`,
   keep both sides, rebuild the generated files, and read `agent-mark.tsx`

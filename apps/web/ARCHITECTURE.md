@@ -275,7 +275,8 @@ module makes a new name legal under `src/`. Anything else has to become a module
 ## Which check holds each rule
 
 A rule a script can decide fails `pnpm ci:local`. The second table is what is
-left for a reviewer; `/frontend-audit` covers part of it.
+left for a reviewer: a fresh one is asked it before the push
+(`/practice-review`), and `/frontend-audit` covers part of it.
 
 | Rule | Held by |
 | --- | --- |

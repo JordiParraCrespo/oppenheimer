@@ -216,8 +216,12 @@ function runAgent(dir, prompt, { model, timeout }) {
     dir,
     // A case changes `apps/web`, and nothing here is photographed: without
     // this the screenshot guard refuses an auditor that pushes or opens a
-    // pull request, and the answer ends on that instead of the JSON block.
-    { timeoutMs: timeout * 60_000, env: { OPPENHEIMER_SCREENSHOT_GUARD: 'off' } },
+    // pull request, and the answer ends on that instead of the JSON block. The
+    // verification guard would ask it for a review by other agents.
+    {
+      timeoutMs: timeout * 60_000,
+      env: { OPPENHEIMER_SCREENSHOT_GUARD: 'off', OPPENHEIMER_VERIFY_GUARD: 'off' },
+    },
   );
   const summary = { ok: result.ok, seconds: Math.round((Date.now() - started) / 1000) };
   try {

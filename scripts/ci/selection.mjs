@@ -37,24 +37,26 @@ export const GLOBAL_PATHS = [
 ];
 
 /**
- * Our own tools, with all that their tests read: the practices, the hooks of an
- * agent's session, and what breaks a line to see whether a spec notices. Those
- * tests take minutes, so they wait for a change here. One that reads anything else
- * of the repository runs every time, in `check:practices`.
+ * Our own tools, with all that their tests read: the practices, the review step,
+ * the hooks of an agent's session, and what breaks a line to see whether a spec
+ * notices. Those tests take minutes, so they wait for a change here. One that
+ * reads anything else of the repository runs every time, in `check:practices`.
  */
 const TOOL_PATHS = [
   /^\.agents\/hooks\//,
   /^\.claude\/(hooks\/|settings\.json$)/,
+  // A test of the hooks starts these two.
+  /^scripts\/(check-dependency-map|evals\/record)\.mjs$/,
   // A practice asks this one in which files no effect may be called.
   /^scripts\/react-effects\.mjs$/,
   // The practices ask this one, as the import rules do, what a module of the API is.
   /^packages\/tsconfig\/depcruise\/api-modules\.cjs$/,
-  /^scripts\/check-practices(\.test)?\.mjs$/,
-  /^scripts\/(practices|stale-sentences|tests-prove)[./]/,
+  /^scripts\/(check-practices|rules-held)(\.test)?\.mjs$/,
+  /^scripts\/(practice-review|practices|stale-sentences|tests-prove)[./]/,
 ];
 
 /** What ordinary work changes in those folders. The checks that run every time read it. */
-const RECORDS = /^scripts\/practices\/[a-z-]+\.ledger\.json$/;
+const RECORDS = /^scripts\/practices\/(held|[a-z-]+\.ledger)\.json$/;
 
 /** Whether the tests of the tools have to run when this file changes. */
 export const isTool = (file) =>

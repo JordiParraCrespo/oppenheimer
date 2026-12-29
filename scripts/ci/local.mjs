@@ -9,6 +9,8 @@
  * same program. A new CI step goes in `plan.mjs` and nowhere else. The jobs,
  * chosen by `affected.mjs`:
  *
+ *   push-ready   what a push waits for: the review, the stack, the evals and the screenshots
+ *                (`.agents/hooks/push-ready.mjs`). Not with `--dirty`, and not on GitHub
  *   lint         the checks that read the checkout: linters, types, structure, the written
  *                rules. The plan lists them, and says which run only for a change of what they
  *                read, as the tests of our own tools do. A full run has them all
@@ -27,9 +29,9 @@
  * build, a type check, the import rules or a test. `--all` always selects
  * everything, and reuses no result of a test.
  *
- * The jobs run side by side (`run.mjs`): the services start while the build runs,
- * `go` once it is done, the suites once the API is up, and `evals` after the unit
- * tests.
+ * Every job waits for `push-ready`, and then they run side by side (`run.mjs`):
+ * the services start while the build runs, `go` once it is done, the suites once
+ * the API is up, and `evals` after the unit tests.
  * `--max-parallel <n>` caps how many steps run at once (default: no cap); the
  * scheduled run takes 1 (#595). A stack that serves a console (`stack.mjs up
  * --web`, for the screenshots) stays up with this commit's API in it. One that
@@ -40,8 +42,9 @@
  * the run (fail-fast). With `--all` or `--no-fail-fast` it stops the rest of its
  * job, or of its lane where the job has some, and what waits for it; all else runs
  * to its end. The report (HEAD, base, one row per step) is printed and written to
- * `.ci-local/report.md`. Paste it into the pull request. Each step's output is in
- * `.ci-local/logs/`, and the exit code is non-zero when any step failed.
+ * `.ci-local/report.md`. Paste it into the pull request, but not one made with
+ * `--skip push-ready`. Each step's output is in `.ci-local/logs/`, and the exit
+ * code is non-zero when any step failed.
  *
  * `--dirty` is the quick check while working: the lint job only, on the tree
  * as it is, uncommitted files included. Its report goes to
@@ -65,6 +68,7 @@ pnpm ci:local                         what the branch touches, against origin/ma
 pnpm ci:local --all                   everything, as the scheduled run on main does
 pnpm ci:local --base origin/feat      against another base
 pnpm ci:local --skip e2e,integration  without these jobs
+pnpm ci:local --skip push-ready       the other jobs, while a review is still owed
 pnpm ci:local --dirty                 the lint job on uncommitted work, before a commit
 pnpm ci:local --no-fail-fast          finish every job even after a failure
 pnpm ci:local --all --max-parallel 1  one step at a time, as the scheduled run does

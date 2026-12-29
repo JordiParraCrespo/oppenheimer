@@ -1,13 +1,16 @@
 // Which steps a selection runs, and what each waits for. The regressions
 // these guard: two Turborepo builds of one package at once, the suites
 // reaching an API built before this commit, a slow or unrelated step coming
-// back on every run, and `--dirty` running more than the lint job.
+// back on every run, a run that starts for a branch which still owes a review,
+// and `--dirty` running more than the lint job.
 import assert from 'node:assert/strict';
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { plan as planOf, teardown } from './plan.mjs';
+import { plan as planOf, SKIPPABLE, teardown } from './plan.mjs';
+import { runSteps } from './run.mjs';
 import { auditEvalNeeded, classify, isTool, rootManifestChange } from './selection.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -29,6 +32,7 @@ const planFor = (file, { manifest, ...options } = {}) => {
 };
 const names = (steps) => steps.map((s) => s.id);
 const step = (steps, id) => steps.find((s) => s.id === id);
+const PUSH_READY = 'push-ready/What a push waits for';
 
 test('every step that reads dist/ waits for the one build', () => {
   const steps = plan(affected('@oppenheimer/api', '@oppenheimer/backend-core'));
@@ -54,7 +58,7 @@ test('the suites wait for the API this run started, and stop only the stale API 
     '--api',
   ]);
   for (const suite of ['integration/pnpm test:integration', 'e2e/e2e:api']) {
-    assert.deepEqual(step(steps, suite).after, ['services/stack up'], suite);
+    assert.deepEqual(step(steps, suite).after, [PUSH_READY, 'services/stack up'], suite);
   }
   // The services start beside the build.
   assert.equal(step(steps, 'services/stack services').after, undefined);
@@ -68,7 +72,7 @@ test('a full run builds everything, without narrowing filters', () => {
 test('a frontend-only change runs no stack, no backend public API and no go', () => {
   const steps = plan(affected('@oppenheimer/web', '@oppenheimer/frontend-web'));
   const jobs = new Set(steps.map((s) => s.job));
-  assert.deepEqual([...jobs].sort(), ['lint', 'test']);
+  assert.deepEqual([...jobs].sort(), ['lint', 'push-ready', 'test']);
   assert.equal(step(steps, 'test/Backend public API'), undefined);
   // The web app is built once, by the build.
   assert.equal(steps.filter((s) => s.name === 'build the web app').length, 0);
@@ -110,7 +114,10 @@ test('the frontend audit eval runs when the selection asks for it: a full run al
   // A branch that forces a full run without touching the eval leaves it out.
   assert.equal(step(plan({ ...everything('@oppenheimer/web'), auditEval: false }), id), undefined);
   // After the unit tests: run beside them it starved them past their timeouts.
-  assert.deepEqual(step(plan(everything('@oppenheimer/web')), id).after, ['test/turbo test']);
+  assert.deepEqual(step(plan(everything('@oppenheimer/web')), id).after, [
+    PUSH_READY,
+    'test/turbo test',
+  ]);
 });
 
 test('the rules are checked whatever changed: the practices and the dependency map', () => {
@@ -122,6 +129,44 @@ test('the rules are checked whatever changed: the practices and the dependency m
     const { command, args } = step(steps, `lint/${name}`) ?? {};
     assert.deepEqual([command, args], ['pnpm', [script]], name);
   }
+});
+
+const withoutPushReady = (steps) => {
+  assert.ok(steps.length > 0);
+  return steps.every(({ id, after = [] }) => ![id, ...after].includes(PUSH_READY));
+};
+
+// Regression: it was a step of the lint job. By the time it failed, the API that its record needs
+// was down, and without fail-fast every other job ran to its end.
+test('a branch that owes what a push waits for starts nothing else', async () => {
+  const steps = plan(everything('@oppenheimer/api', '@oppenheimer/web', '@oppenheimer/runner'));
+  const { command, args } = step(steps, PUSH_READY);
+  assert.deepEqual([command, ...args], ['node', '.agents/hooks/push-ready.mjs']);
+  assert.deepEqual(
+    [...new Set(steps.map(({ job }) => job))].sort(),
+    [...SKIPPABLE, 'services'].sort(),
+  );
+
+  const logDir = mkdtempSync(join(tmpdir(), 'ci-plan-test-'));
+  after(() => rmSync(logDir, { recursive: true, force: true }));
+  const pretended = steps.map((each) => ({
+    ...each,
+    command: 'test',
+    args: [each.id, '!=', PUSH_READY],
+  }));
+  const rows = await runSteps(pretended, { cwd: logDir, logDir, print: () => {} });
+  const began = rows.filter(({ status }) => status !== 'not run');
+  assert.deepEqual(names(began), [PUSH_READY]);
+  assert.equal(teardown(rows), null, 'and the stack stays up for the record');
+});
+
+test('what a push waits for is not asked of uncommitted work, on GitHub, or when it is skipped', () => {
+  const api = affected('@oppenheimer/api');
+  assert.ok(withoutPushReady(plan(api, { dirty: true })));
+  // The records that answer it are on the machine they were made on.
+  assert.ok(withoutPushReady(plan(api, { env: { GITHUB_ACTIONS: 'true' } })));
+  assert.ok(withoutPushReady(plan(api, { skip: new Set(['push-ready']) })));
+  assert.ok(SKIPPABLE.includes('push-ready'));
 });
 
 test('--dirty is the lint job alone, nothing that waits for a build or reads HEAD', () => {
@@ -189,12 +234,14 @@ test('a change to the agents SDK is packed, run in Chromium and held to its publ
 test('Go waits for every step that rewrites the generated Go files', () => {
   const steps = plan(affected('@oppenheimer/shared', '@oppenheimer/runner'));
   assert.deepEqual(step(steps, 'go/go vet').after, [
+    PUSH_READY,
     'test/turbo build',
     'test/Generated files unchanged',
   ]);
   for (const id of step(steps, 'go/go vet').after) assert.ok(step(steps, id), id);
   // A Go change alone regenerates nothing: it waits for the build only.
   assert.deepEqual(step(plan(affected('@oppenheimer/go-core')), 'go/go vet').after, [
+    PUSH_READY,
     'test/turbo build',
   ]);
 });
@@ -280,16 +327,20 @@ test('a change of the console runs those tests of our tools that read the reposi
   const quick = new Set([
     '.agents/hooks/arch-check.packages.test.mjs',
     '.agents/hooks/cloud-chat.copies.test.mjs',
+    '.agents/hooks/rules-first.tables.test.mjs',
     'scripts/ci/selection.test.mjs',
     'scripts/practices/ledgers.test.mjs',
+    'scripts/practices/questions.test.mjs',
     'scripts/practices/samples.test.mjs',
     'scripts/practices/unscoped-read.test.mjs',
+    'scripts/rules-held.test.mjs',
     ...globSync('scripts/evals/*/run.test.mjs', { cwd: ROOT }),
   ]);
   for (const file of [
     COMPONENT,
-    // Ordinary work changes a ledger, and the check that runs every time reads it.
+    // Ordinary work changes these two, and the checks that run every time read them.
     'scripts/practices/raw-time.ledger.json',
+    'scripts/practices/held.json',
   ])
     for (const options of [{}, { dirty: true }]) {
       const run = [...testsIn(planFor(file, options))];
@@ -357,6 +408,11 @@ test('every test that waits runs when a tool changes, or what a test of a tool i
     '.agents/hooks/session-start.sh',
     '.claude/settings.json',
     '.claude/hooks/oppenheimer-cloud-chat.mjs',
+    'scripts/practices/questions/api.json',
+    'scripts/practices/jobs/old-text.md',
+    // A test of the hooks starts these two.
+    'scripts/check-dependency-map.mjs',
+    'scripts/evals/record.mjs',
     ...withImports(waiting.filter(isTool)),
   ])
     for (const options of [{}, { dirty: true }]) {
@@ -415,7 +471,7 @@ test('a change to the console alone runs the tests it reaches, not the whole sui
   // The audit eval still waits for whichever unit tests there are.
   const audited = plan({ ...affected('@oppenheimer/web'), consoleFiles: [file], auditEval: true });
   const { after } = step(audited, 'evals/Frontend audit eval fixtures');
-  assert.deepEqual(after, ['test/Console tests the change reaches']);
+  assert.deepEqual(after, [PUSH_READY, 'test/Console tests the change reaches']);
 });
 
 test('--all reuses no saved test result; a branch does', () => {
