@@ -50,6 +50,7 @@ import {
   ApprovalFile,
   ApprovalPanel,
   ComposerApproval,
+  QuestionOwnAnswer,
   QuestionPanel,
 } from '@oppenheimer/design-system-web/chat-decisions';
 import {
@@ -862,6 +863,7 @@ const APPROVAL_CHOICES = [
 function ChatDecisionsBody() {
   const [kind, setKind] = React.useState<'command' | 'file' | 'computer'>('command');
   const [pick, setPick] = React.useState<number | null>(0);
+  const [own, setOwn] = React.useState('');
   const detail =
     kind === 'command' ? (
       <ApprovalCommand>pnpm test runner -- --run cancel.test.ts</ApprovalCommand>
@@ -896,13 +898,20 @@ function ChatDecisionsBody() {
         index={0}
         total={2}
         options={[
-          { label: 'main', description: 'The default branch' },
+          { label: 'main', description: 'The default branch', note: 'Recommended' },
           { label: 'release/0.9', description: 'Ships with Thursday’s cut' },
           { label: 'acme/cancel-path', description: 'Stack on the open PR' },
         ]}
         value={pick}
         onValueChange={setPick}
-        answer={<Textarea rows={2} placeholder="Or type your own answer…" aria-label="Your answer" />}
+        answer={
+          <QuestionOwnAnswer
+            value={own}
+            onChange={(event) => setOwn(event.target.value)}
+            placeholder="Or type your own answer…"
+            aria-label="Your answer"
+          />
+        }
         foot={
           <>
             <span className="flex-1">The agent keeps working while you answer</span>
@@ -938,7 +947,7 @@ function QuestionPanelSeveralDemo() {
       foot={
         <>
           <span className="flex-1">Pick as many as apply</span>
-          <Button size="sm">Submit answers</Button>
+          <Button size="sm">Send answers</Button>
         </>
       }
     />

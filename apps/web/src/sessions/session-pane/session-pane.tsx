@@ -12,7 +12,7 @@ import { useChatAvailable, useChatReading, useSessionChat } from '../hooks/use-s
 import { useClearUnreadOnOpen } from '../hooks/use-session-unread';
 import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../lib/chat-view';
 import { createFileHandOff } from '../lib/file-hand-off';
-import { createUnsentMessage } from '../lib/unsent-message';
+import { createUnsentFiles } from '../lib/unsent-files';
 import { SessionChat } from '../session-chat/session-chat';
 import { CloudSessionAway } from './cloud-session-away';
 import { usePreviewPane } from './hooks/use-preview-pane';
@@ -121,7 +121,7 @@ export function SessionPane({
   // Made once: the terminal delivers the files it catches over the chat, the
   // chat's composer takes them.
   const [files] = useState(createFileHandOff);
-  const [unsent] = useState(createUnsentMessage);
+  const [unsent] = useState(createUnsentFiles);
   const { data: session, error } = useSuspenseSession(sessionId);
   // Opening a session reads what its last turn left: its blue dot goes.
   useReadOnOpen(session, readOnOpen);

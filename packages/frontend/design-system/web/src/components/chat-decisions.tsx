@@ -1,9 +1,10 @@
 'use client';
 
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '../lib/utils';
+import { Badge } from './badge';
 import { IconButton } from './icon-button';
 
 /**
@@ -19,8 +20,12 @@ import { IconButton } from './icon-button';
  *   `tone="caution"` tints the card amber for a request worth a second
  *   look (a recursive delete, a force push); `picked` fills the row the
  *   person chose while the agent takes it, and `disabled` holds the rest.
- * - `QuestionPanel`: the agent asks; picking an option advances. Picked rows
- *   fill and take a check; the person may type their own answer instead.
+ * - `QuestionPanel`: the agent asks; picking an option advances. It stands on
+ *   the composer's radius. What the agent says before it asks (`context`) is
+ *   in quiet ink, so the question itself is what reads first. Each option is
+ *   its number on a tile, its label, and what it means on the line under it;
+ *   a picked one fills its tile with a check. `note` marks one ("Recommended").
+ *   The person's own answer (`QuestionOwnAnswer`) is the list's last row.
  *   Where the agent allows several, `value` is the set of picks and each row
  *   (and its number key) toggles. `header` is the agent's short tag for the
  *   question ("Scope"), over it; `autoFocus` puts focus on its first row as
@@ -63,7 +68,7 @@ function DecisionCard({
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
-    if (autoFocus) ref.current?.querySelector<HTMLElement>('[data-slot="choice-row"]')?.focus({ preventScroll: true });
+    if (autoFocus) ref.current?.querySelector<HTMLElement>('[data-slot="choice-row"], [data-slot="question-option"]')?.focus({ preventScroll: true });
   }, [autoFocus]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the number keys are a shortcut to the buttons inside, which carry the roles.
@@ -317,8 +322,102 @@ function ApprovalApp({ icon, name, description }: { icon: React.ReactNode; name:
 
 type QuestionLabels = { previous: string; next: string; of: (n: number, total: number) => string };
 
+type QuestionChoice = {
+  label: React.ReactNode;
+  description?: React.ReactNode;
+  /** What sets this one apart, as a quiet chip after its label ("Recommended"). */
+  note?: React.ReactNode;
+};
+
+/** The row every answer stands on, an option's or the person's own: a tile, then the words. */
+const ANSWER_ROW = 'group/answer flex w-full items-start gap-3 rounded-sm px-2 py-2 text-left text-fg';
+
+function AnswerTile({ filled, children }: { filled: boolean; children: React.ReactNode }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'figures flex size-5.5 shrink-0 items-center justify-center rounded-xs border font-mono text-[11px] transition-colors duration-instant [&_svg]:size-3',
+        filled ? 'border-fg bg-fg text-canvas' : 'border-border-subtle bg-card text-fg-muted group-hover/answer:border-border',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+function QuestionOption({
+  n,
+  option,
+  selected,
+  onClick,
+}: {
+  n: number;
+  option: QuestionChoice;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-slot="question-option"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cn(
+        ANSWER_ROW,
+        'outline-none transition-colors duration-instant hover:bg-hover-surface focus-visible:bg-hover-surface focus-visible:ring-1 focus-visible:ring-border-strong',
+        selected && 'bg-hover-surface',
+      )}
+    >
+      <AnswerTile filled={selected}>{selected ? <CheckIcon strokeWidth={2.5} /> : n}</AnswerTile>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-h-5.5 flex-wrap items-center gap-x-2 gap-y-1 text-[14px] leading-[1.4] font-medium">
+          <span className="min-w-0 break-words">{option.label}</span>
+          {option.note ? <Badge variant="neutral">{option.note}</Badge> : null}
+        </span>
+        {option.description ? (
+          <span className="text-[13px] leading-[1.45] text-pretty break-words text-fg-muted">{option.description}</span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * The person's own answer, as the last row of a `QuestionPanel`'s options: one
+ * line that grows with what is written. Its tile fills once there are words,
+ * as a picked option's does.
+ */
+function QuestionOwnAnswer({ className, value, ...props }: Omit<React.ComponentProps<'textarea'>, 'value'> & { value: string }) {
+  const filled = value.trim() !== '';
+  return (
+    <label
+      data-slot="question-own-answer"
+      className={cn(
+        ANSWER_ROW,
+        'cursor-text transition-colors duration-instant hover:bg-hover-surface has-focus-visible:bg-hover-surface has-focus-visible:ring-1 has-focus-visible:ring-border-strong has-disabled:cursor-not-allowed has-disabled:opacity-50',
+        filled && 'bg-hover-surface',
+      )}
+    >
+      <AnswerTile filled={filled}>
+        <PencilIcon />
+      </AnswerTile>
+      <textarea
+        rows={1}
+        value={value}
+        className={cn(
+          'field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent py-px text-[14px] leading-[1.4] outline-none placeholder:text-fg-muted',
+          className,
+        )}
+        {...props}
+      />
+    </label>
+  );
+}
+
 function QuestionPanel({
   header,
+  context,
   question,
   options,
   value,
@@ -333,10 +432,12 @@ function QuestionPanel({
   autoFocus,
   className,
 }: {
-  /** The agent's short tag for the question ("Scope"), a mono tag over it. */
+  /** The agent's short tag for the question ("Scope"), over it. */
   header?: React.ReactNode;
+  /** What the agent says before it asks, over the question. */
+  context?: React.ReactNode;
   question: React.ReactNode;
-  options: readonly Choice[];
+  options: readonly QuestionChoice[];
   /** The pick, or the picks when several are allowed. */
   value: number | readonly number[] | null;
   /** A row was pressed: the pick, or the pick to toggle. */
@@ -346,7 +447,7 @@ function QuestionPanel({
   total?: number;
   onPrevious?: () => void;
   onNext?: () => void;
-  /** The free answer, a `Textarea` ("Or type your own answer…"). */
+  /** The free answer, a `QuestionOwnAnswer` ("Or type your own answer…"). */
   answer?: React.ReactNode;
   /** The note and the buttons (Cancel, Next). */
   foot?: React.ReactNode;
@@ -356,53 +457,58 @@ function QuestionPanel({
   className?: string;
 }) {
   const label = { previous: 'Previous question', next: 'Next question', of: (n: number, t: number) => `${n} of ${t}`, ...labels };
+  const stepper =
+    index !== undefined && total !== undefined && total > 1 ? (
+      <span className="-mr-1.5 ml-auto flex items-center gap-0.5">
+        <IconButton size="sm" aria-label={label.previous} disabled={index === 0} onClick={onPrevious}>
+          <ChevronLeftIcon />
+        </IconButton>
+        <span className="tabular-nums">{label.of(index + 1, total)}</span>
+        <IconButton size="sm" aria-label={label.next} disabled={index === total - 1} onClick={onNext}>
+          <ChevronRightIcon />
+        </IconButton>
+      </span>
+    ) : null;
   return (
     <DecisionCard
       slot="question-panel"
       status={
-        header ? (
-          <span className="flex h-4.5 items-center self-start rounded-xs bg-hover-surface px-1.5 font-mono text-[11px] text-fg-muted">
-            {header}
-          </span>
+        header || stepper ? (
+          <div className="-mb-1 flex items-center gap-3 text-[12.5px] text-fg-muted">
+            {header ? <span className="min-w-0 truncate">{header}</span> : null}
+            {stepper}
+          </div>
         ) : undefined
       }
-      title={question}
-      aside={
-        index !== undefined && total !== undefined && total > 1 ? (
-          <span className="flex items-center gap-0.5 text-fg-muted">
-            <IconButton size="sm" aria-label={label.previous} disabled={index === 0} onClick={onPrevious}>
-              <ChevronLeftIcon />
-            </IconButton>
-            <span className="figures font-mono text-[11.5px]">{label.of(index + 1, total)}</span>
-            <IconButton size="sm" aria-label={label.next} disabled={index === total - 1} onClick={onNext}>
-              <ChevronRightIcon />
-            </IconButton>
-          </span>
-        ) : null
+      title={
+        <span className="flex flex-col gap-2.5 text-pretty break-words">
+          {context ? <span className="text-[14px] leading-normal font-normal text-fg-muted">{context}</span> : null}
+          <span>{question}</span>
+        </span>
       }
       count={options.length}
       onPick={onValueChange}
       autoFocus={autoFocus}
-      className={className}
+      className={cn('gap-3 rounded-xl px-4 py-3.5', className)}
     >
-      <div className="flex flex-col gap-0.5">
+      {/* Out to the rows' own padding, so the tiles stand under the question's first letter. */}
+      <div className="-mx-2 flex flex-col gap-0.5">
         {options.map((o, i) => (
-          <ChoiceRow
+          <QuestionOption
             // biome-ignore lint/suspicious/noArrayIndexKey: the options are numbered by place.
             key={i}
             n={i + 1}
-            label={o.label}
-            description={o.description}
+            option={o}
             selected={Array.isArray(value) ? value.includes(i) : value === i}
             onClick={() => onValueChange(i)}
           />
         ))}
+        {answer}
       </div>
-      {answer}
-      {foot ? <div className="flex items-center gap-2 text-[13px] text-fg-muted">{foot}</div> : null}
+      {foot ? <div className="flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">{foot}</div> : null}
     </DecisionCard>
   );
 }
 
-export { ApprovalApp, ApprovalCommand, ApprovalFile, ApprovalPanel, ChoiceRow, ComposerApproval, QuestionPanel };
-export type { Choice, QuestionLabels };
+export { ApprovalApp, ApprovalCommand, ApprovalFile, ApprovalPanel, ChoiceRow, ComposerApproval, QuestionOwnAnswer, QuestionPanel };
+export type { Choice, QuestionChoice, QuestionLabels };

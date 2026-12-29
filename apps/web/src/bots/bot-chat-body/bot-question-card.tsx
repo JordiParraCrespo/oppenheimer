@@ -3,7 +3,7 @@ import {
   useBotPendingQuestion,
   useDismissBotQuestion,
 } from '@oppenheimer/frontend-consumer/react';
-import { ChatQuestionPicker, ErrorAlert } from '@oppenheimer/frontend-web';
+import { ChatQuestionPicker, ErrorAlert, forgetQuestionDraft } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -11,22 +11,30 @@ import { useTranslation } from 'react-i18next';
  * the approval card, answered above the composer one at a time with the
  * same picker a session's questions use. Submit sends every answer at once
  * and Dismiss declines; either way the card goes and the bot carries on in
- * the chat. An answer that could not be sent starts the picker over beside
- * the error. It draws nothing while no card waits.
+ * the chat. What is picked and written is kept until one of the two lands, so
+ * leaving the chat loses none of it, and an answer that could not be sent
+ * opens the picker again as it was, beside the error. It draws nothing while
+ * no card waits.
  */
 export function BotQuestionCard({ botId }: { botId: string }) {
   const { t } = useTranslation();
   const { data: card, refetch } = useBotPendingQuestion(botId);
   // A card someone else settled (a second tab, a new message) is read again.
-  const answer = useAnswerBotQuestion({ onError: () => void refetch() });
-  const dismiss = useDismissBotQuestion({ onError: () => void refetch() });
+  const settled = {
+    onError: () => void refetch(),
+    onSuccess: (_card: unknown, { id, questionId }: { id: string; questionId: string }) =>
+      forgetQuestionDraft({ chatId: id, cardId: questionId }),
+  };
+  const answer = useAnswerBotQuestion(settled);
+  const dismiss = useDismissBotQuestion(settled);
 
   if (!card) return null;
   const failed = answer.error ?? dismiss.error;
   return (
     <div className="flex flex-col gap-2">
       <ChatQuestionPicker
-        key={failed ? 'retry' : 'first'}
+        key={`${card.id}:${failed ? 'retry' : 'first'}`}
+        card={{ chatId: botId, cardId: card.id }}
         questions={card.questions}
         onAnswer={(answers) => {
           answer.mutate({

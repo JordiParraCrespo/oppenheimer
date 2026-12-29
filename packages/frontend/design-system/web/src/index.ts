@@ -124,7 +124,7 @@ export {
   ComposerStackRow,
   ComposerTaskList,
 } from './components/chat-composer-stack';
-export type { Choice, QuestionLabels } from './components/chat-decisions';
+export type { Choice, QuestionChoice, QuestionLabels } from './components/chat-decisions';
 export {
   ApprovalApp,
   ApprovalCommand,
@@ -132,6 +132,7 @@ export {
   ApprovalPanel,
   ChoiceRow,
   ComposerApproval,
+  QuestionOwnAnswer,
   QuestionPanel,
 } from './components/chat-decisions';
 export type { ChatCodeBlockLabels, ChatJsonBlockLabels } from './components/chat-elements';

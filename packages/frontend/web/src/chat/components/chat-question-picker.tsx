@@ -1,7 +1,14 @@
-import { Button, QuestionPanel, Textarea } from '@oppenheimer/design-system-web';
+import { Button, QuestionOwnAnswer, QuestionPanel } from '@oppenheimer/design-system-web';
 import type { ChatAnswer } from '@oppenheimer/shared/sessions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  keepQuestionDraft,
+  type QuestionCardId,
+  type QuestionDraft,
+  readQuestionDraft,
+} from '../lib/question-draft';
+import { readOptionLabel, splitQuestion } from '../lib/question-text';
 
 /** A question the picker asks: the shape of Claude Code's `AskUserQuestion`, which a bot's `ask_user` shares. */
 export interface ChatPickerQuestion {
@@ -33,19 +40,34 @@ const answered = (answer: ChatAnswer | undefined) =>
  * Nothing reaches the agent until then, so moving back and forth changes
  * nothing there. `onAnswer` says whether the answers went; when they could
  * not, the panel stays to be sent again.
+ *
+ * With `card`, what is picked and written is kept on this device until the
+ * caller forgets it (`forgetQuestionDraft`), once the answers went or the card
+ * was dismissed: leaving the chat and coming back, or reloading, opens on the
+ * same question with the same answers. Words written then take the focus, so
+ * a digit typed next goes on with them and does not pick an option.
  */
 export function ChatQuestionPicker({
   questions,
+  card,
   onAnswer,
   onDismiss,
 }: {
   questions: readonly ChatPickerQuestion[];
+  /** Whose answers these are, to keep them; none for a reader with nothing to keep them under. */
+  card?: QuestionCardId;
   onAnswer: (answers: ChatAnswer[]) => boolean;
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<ChatAnswer[]>(() => questions.map(() => UNANSWERED));
+  const [opened] = useState<QuestionDraft>(
+    () =>
+      (card && readQuestionDraft(card, questions)) ?? {
+        index: 0,
+        answers: questions.map(() => UNANSWERED),
+      },
+  );
+  const [{ index, answers }, setDraft] = useState(opened);
   const [sent, setSent] = useState(false);
   const question = questions[index];
   if (!question) return null;
@@ -53,11 +75,17 @@ export function ChatQuestionPicker({
   const last = index === questions.length - 1;
   const ready = answers.every(answered);
 
-  const update = (next: ChatAnswer) => {
-    const held = answers.map((current, i) => (i === index ? next : current));
-    setAnswers(held);
-    return held;
-  };
+  const { context, question: asked } = splitQuestion(question.question);
+  const wordsKept = Boolean(opened.answers[opened.index]?.other?.trim());
+
+  function change(next: Partial<QuestionDraft>) {
+    const draft = { index, answers, ...next };
+    setDraft(draft);
+    if (card) keepQuestionDraft(card, draft);
+  }
+
+  const answersWith = (next: ChatAnswer) =>
+    answers.map((current, i) => (i === index ? next : current));
 
   function submit(held: ChatAnswer[]) {
     if (sent || !held.every(answered)) return;
@@ -70,49 +98,60 @@ export function ChatQuestionPicker({
       const picks = answer.picks.includes(option)
         ? answer.picks.filter((kept) => kept !== option)
         : [...answer.picks, option].sort((a, b) => a - b);
-      update({ ...answer, picks });
+      change({ answers: answersWith({ ...answer, picks }) });
       return;
     }
-    const held = update({ picks: [option], other: null });
-    if (!last) setIndex(index + 1);
-    else if (questions.length === 1) submit(held);
+    const held = answersWith({ picks: [option], other: null });
+    change({ answers: held, index: last ? index : index + 1 });
+    if (questions.length === 1) submit(held);
   }
 
   function goOn() {
     if (!answered(answer)) return;
     if (last) submit(answers);
-    else setIndex(index + 1);
+    else change({ index: index + 1 });
   }
 
   return (
     <QuestionPanel
-      autoFocus
+      autoFocus={!wordsKept}
       header={question.header ?? undefined}
-      question={question.question}
-      options={question.options.map((option) => ({
-        label: option.label,
-        description: option.description ?? undefined,
-      }))}
+      context={context}
+      question={asked}
+      options={question.options.map((option) => {
+        const { label, recommended } = readOptionLabel(option.label);
+        return {
+          label,
+          description: option.description ?? undefined,
+          note: recommended ? t('common.chat.question.recommended') : undefined,
+        };
+      })}
       value={question.multiSelect ? answer.picks : (answer.picks[0] ?? null)}
       onValueChange={pick}
       index={index}
       total={questions.length}
-      onPrevious={() => setIndex(index - 1)}
-      onNext={() => setIndex(index + 1)}
+      onPrevious={() => change({ index: index - 1 })}
+      onNext={() => change({ index: index + 1 })}
       labels={{
         previous: t('common.chat.question.previous'),
         next: t('common.chat.question.nextQuestion'),
         of: (n, total) => t('common.chat.question.of', { n, total }),
       }}
       answer={
-        <Textarea
-          rows={1}
+        <QuestionOwnAnswer
+          autoFocus={wordsKept}
+          onFocus={(event) => {
+            const end = event.target.value.length;
+            event.target.setSelectionRange(end, end);
+          }}
           value={answer.other ?? ''}
           disabled={sent}
           onChange={(event) => {
             const other = event.target.value;
             // One choice is the option or the words, never both.
-            update({ picks: question.multiSelect ? answer.picks : [], other });
+            change({
+              answers: answersWith({ picks: question.multiSelect ? answer.picks : [], other }),
+            });
           }}
           onKeyDown={(event) => {
             // The words go to the picker on one line, so Enter is never a newline here.
@@ -147,7 +186,7 @@ export function ChatQuestionPicker({
               pendingLabel={t('common.chat.question.sending')}
               onClick={() => submit(answers)}
             >
-              {t('common.chat.question.submit')}
+              {t('common.chat.question.submit', { count: questions.length })}
             </Button>
           ) : (
             <Button size="sm" disabled={!answered(answer)} onClick={goOn}>
