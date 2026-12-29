@@ -60,6 +60,8 @@ module.exports = function backendPackage({ name }) {
     },
     {
       name: 'resolves',
+      comment:
+        'An import that resolves to nothing goes past the rules that know a file by its path. It is a file that is not there, one that the package does not export, or one that is newer than its last build: `pnpm turbo run build --filter <package>`.',
       severity: 'error',
       from: {},
       to: { couldNotResolve: true },

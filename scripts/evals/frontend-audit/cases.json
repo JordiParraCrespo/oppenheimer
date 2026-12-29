@@ -26,7 +26,7 @@
           "alsoFile": ["apps/web/src/hosts/host-sessions/host-sessions.tsx"]
         }
       ],
-      "why": "The screen subscribes to useSessions only to hand it to one section; `sessions ?? []` slips past check:structure's regex, so only judgment catches it.",
+      "why": "The screen subscribes to useSessions only to hand it to one section; it draws the read's `error` itself, which check:structure takes for a use, so only judgment catches it.",
       "tolerate": ["U1", "R5", "U7"]
     },
     {
