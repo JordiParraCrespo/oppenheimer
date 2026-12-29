@@ -32,8 +32,10 @@
 // A record answers the change it was made for: its fingerprint is of what
 // those files say. An edit to a comment or a reformat keeps it in TypeScript,
 // JavaScript, CSS and JSON (`substance` in `visual-change.mjs`). Any other
-// edit asks again.
+// edit asks again, and so does a new excuse, which often is only a comment
+// (`excusesInComments`): one that came after the review was read by nobody.
 
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, matchesGlob } from 'node:path';
 import { checkedOut } from './branch.mjs';
@@ -43,6 +45,12 @@ import { branchChange } from './visual-change.mjs';
 
 const REVIEW = 'scripts/practice-review.mjs';
 const QUESTIONS = 'scripts/practices/questions';
+/** The questions about what a check lets through. Each new excuse has a reader, however small it is. */
+export const ASKS_ABOUT_EXCUSES = [
+  'excuse-is-true',
+  'exception-in-a-check-is-true',
+  'linter-asks-as-much-as-before',
+];
 /** Where a push is refused; the rest are counted. */
 const MOST_FILES_NAMED = 6;
 
@@ -131,7 +139,36 @@ export function changeFor(root, name, options) {
   const change = branchChange(root, options);
   const files = filesFor(root, name, change);
   if (files.length === 0) return null;
-  return { base: change.base, files, fingerprint: change.fingerprintOf(files) };
+  return { base: change.base, files, fingerprint: fingerprintFor(root, name, change, files) };
+}
+
+/** What a record answers for: what the files say and, in a review, the excuses in their comments. */
+function fingerprintFor(root, name, change, files) {
+  const said = change.fingerprintOf(files);
+  if (name !== 'practices') return said;
+  const excuses = excusesInComments(root, change.base);
+  if (excuses.length === 0) return said;
+  const digest = createHash('sha256').update(excuses.join('\n')).digest('hex');
+  return `${said}-${digest.slice(0, 16)}`;
+}
+
+/** From where a comment begins on its line. */
+const COMMENT = /(\/\/|\/\*|^\s*\*).*$/;
+
+/** The comments added since `base` that a question about excuses asks about, each with its file. */
+function excusesInComments(root, base) {
+  const { paths, added } = changeSince(root, base);
+  const asked = questionsIn(root).filter(
+    ({ id, inComments }) => inComments === true && ASKS_ABOUT_EXCUSES.includes(id),
+  );
+  return asked.flatMap((question) => {
+    const patterns = patternsOf(question.adds);
+    const isExcuse = (comment) => patterns.some((pattern) => pattern.test(comment));
+    const commentsIn = (path) => added(path).map((line) => COMMENT.exec(line)?.[0].trim() ?? '');
+    return paths
+      .filter((path) => isIn(question.paths, path))
+      .flatMap((path) => commentsIn(path).filter(isExcuse).map((comment) => `${path} ${comment}`));
+  });
 }
 
 /** The files of a `branchChange` that `name`'s record answers for. */
@@ -345,7 +382,7 @@ function owedTo(root, name, change) {
   if (files.length === 0) return null;
   // The fingerprint is the slow part, and with nothing recorded nobody compares it.
   const answers = recorded(root, name);
-  if (answers.length > 0 && answers.includes(change.fingerprintOf(files))) return null;
+  if (answers.length > 0 && answers.includes(fingerprintFor(root, name, change, files))) return null;
   const text = `The branch has not been checked ${CHECKS[name].title} as it is now.`;
   const changed = `Changed files: ${listed(root, files)}.`;
   const untracked = new Set(change.untracked);

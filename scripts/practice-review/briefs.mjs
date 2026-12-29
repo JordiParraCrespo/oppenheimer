@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { documentsFor } from '../../.agents/hooks/rules-first.mjs';
-import { questionsIn, raisedBy } from '../../.agents/hooks/verification.mjs';
+import { ASKS_ABOUT_EXCUSES, questionsIn, raisedBy } from '../../.agents/hooks/verification.mjs';
 import { counted, inShell } from '../practices/support/text.mjs';
 import { ROOT } from './change.mjs';
 
@@ -16,12 +16,6 @@ const MOST_FILES_NAMED = 4;
 
 /** Whoever is asked this starts from the sentences `stale-sentences.mjs` lists. */
 const ASKS_WHAT_IS_STALE = 'nothing-still-says-the-old-thing';
-/** A fix often brings an excuse, and each new one has a reader. */
-export const ASKS_ABOUT_EXCUSES = [
-  'excuse-is-true',
-  'exception-in-a-check-is-true',
-  'linter-asks-as-much-as-before',
-];
 /** As many as a reviewer goes through with care beside other questions. */
 const MOST_SENTENCES = 40;
 /** And one who looks for nothing else. */

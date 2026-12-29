@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -22,7 +22,7 @@ import {
 
 describe('the review that is kept', () => {
   const here = checkout({ ...ASKED, [HOSTS]: code(3) });
-  const { root, git, write, review, written, reviewed } = here;
+  const { root, git, write, review, written, brief, reviewed } = here;
   const again = (...args) => review('--again', ...args);
   const recorded = (...args) => review('--record', 'fixed', ...args);
 
@@ -49,16 +49,55 @@ describe('the review that is kept', () => {
       written()
         .filter((name) => name.startsWith('found'))
         .map((name) => readFileSync(join(root, '.practices', name), 'utf8'));
+    rmSync(join(root, '.practices'), { recursive: true });
     reviewed('listed');
     const { said } = review('--task', 'x');
-    assert.match(said, /\n.*found\.md was moved to \.practices\/found-before\.md\.\n/);
+    const [, aside] = /found\.md was of another review\. It is in (\S+) now\./.exec(said);
+    assert.equal(readFileSync(join(root, aside), 'utf8'), '- one: fixed\n');
     assert.deepEqual(lists(), ['- one: fixed\n']);
     write(FOUND, ' \n');
-    assert.doesNotMatch(review('--task', 'x').said, /found-before/);
+    assert.doesNotMatch(review('--task', 'x').said, /of another review/);
     assert.deepEqual(lists(), ['- one: fixed\n']);
     write(FOUND, '- two: left\n');
     review('--task', 'x');
+    assert.deepEqual(lists(), ['- one: fixed\n', '- two: left\n']);
+    // For a week, or there would be one more for every review.
+    const longAgo = (Date.now() - 8 * 24 * 60 * 60 * 1000) / 1000;
+    utimesSync(join(root, aside), longAgo, longAgo);
+    review('--task', 'x');
     assert.deepEqual(lists(), ['- two: left\n']);
+  });
+
+  // Regression: the reader of one branch's fixes was given the list of the branch that was reviewed after it.
+  it('goes on with the list of its own branch, and with none of another', () => {
+    const reviewedAs = (branch) => {
+      reviewed(branch, code(80, branch));
+      write(FOUND, `- in ${branch}: fixed\n`);
+    };
+    const fixed = (branch) => {
+      git('checkout', '-q', '-f', branch);
+      write(CLAIMS, code(120, branch));
+      return again();
+    };
+    const found = () => /## Found\n\n[^>]*(> .*)/.exec(brief('the-fixes'))[1];
+    reviewedAs('one');
+    reviewedAs('two');
+    git('branch', '-q', '-m', 'one', 'first');
+    assert.equal(fixed('two').status, 0);
+    assert.equal(found(), '> - in two: fixed');
+
+    git('checkout', '-q', '-f', 'first');
+    write(CLAIMS, code(120, 'one'));
+    assert.equal(again('--started-on', 'one').status, 0);
+    assert.equal(found(), '> - in one: fixed');
+    assert.equal(fixed('two').status, 0);
+    assert.equal(found(), '> - in two: fixed');
+
+    // One that has no list yet is asked for it, whatever the one before had.
+    reviewed('three', code(80, 'three'));
+    rmSync(join(root, FOUND));
+    assert.equal(fixed('two').status, 0);
+    assert.match(fixed('three').said, /the reader needs your list/);
   });
 
   it('is gone when a new one finds nothing to ask', () => {

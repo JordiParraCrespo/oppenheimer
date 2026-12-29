@@ -39,7 +39,7 @@ import {
   readChange,
   shortIdOf,
 } from './practice-review/change.mjs';
-import { clearBriefs, listOfFound, writeBrief } from './practice-review/folder.mjs';
+import { bringListOf, clearBriefs, listOfFound, writeBrief } from './practice-review/folder.mjs';
 import { reviewersFor } from './practice-review/reviewers.mjs';
 import {
   clearReview,
@@ -79,24 +79,25 @@ async function writeBriefs({ task, base }) {
   if (raised.length + left.length === 0) {
     // What came after a base is a part, and the last review still answers for the rest.
     if (base === undefined) {
-      clearLastBriefs();
+      sayWhereItIs(clearBriefs(note.startedAt));
       clearReview(ROOT);
     }
     console.log('Nothing in it has to be read, and no question is about it: it needs no review.');
     return;
   }
   // Only once nothing can fail any more: until then the last review is the one there is.
-  clearLastBriefs();
+  sayWhereItIs(clearBriefs(note.startedAt));
   keepReview(ROOT, copy);
   if (reviewers.length > 0) writeBriefOfEach(reviewers, change);
   if (left.length > 0) console.log(leftText(left));
   console.log(nextText(reviewers.length > 0));
 }
 
-function clearLastBriefs() {
-  if (clearBriefs()) {
-    console.log('The list in .practices/found.md was moved to .practices/found-before.md.');
-  }
+function sayWhereItIs(aside) {
+  if (!aside) return;
+  console.log(
+    `The list in .practices/found.md was of another review. It is in .practices/${aside} now.`,
+  );
 }
 
 /** All that a reviewer is given: they have not seen the conversation, and need not. */
@@ -151,6 +152,7 @@ function writeSecondLook(startedOn) {
   const review = reviewOfThis(startedOn);
   refuseNewWork(review, unreadIn(review));
   const { readFirst, note } = review;
+  sayWhereItIs(bringListOf(note.startedAt));
   const found = listOfFound();
   if (!found) {
     throw new Error(

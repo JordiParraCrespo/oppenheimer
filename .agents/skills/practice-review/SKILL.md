@@ -48,7 +48,7 @@ The first line that it prints says how large the change is, and since what. When
 that is more than you did, the base is wrong: start again with the right one
 before an agent reads anything. When it says that the change needs no review, you
 are done. Each run starts a new review. It removes the last one's briefs, and
-moves your list of what it found (step 4) to `.practices/found-before.md`.
+moves your list of what it found (step 4) aside, and says where to.
 
 It may also name files that no question is about. No reviewer answers for
 those, so read each again yourself, line by line, beside the task and the rules
@@ -132,7 +132,8 @@ Without a record `pnpm ci:local` fails and the push is refused, and a record is
 refused while something waits for a reader: it says what, and how to go on. A
 record is of the files as they are now, so an edit asks again. Only in
 TypeScript, JavaScript, CSS and JSON does an edit to a comment or a reformat keep
-it. After a small fix or a merge of `main`, do not review again: record again,
+it, and a comment that is a new excuse never does. After a small fix or a merge of
+`main`, do not review again: record again,
 saying what changed since. When it then names files that did not fit with the work
 of others, read those once more, since nobody else has seen how they were put
 together. `--skip "<why>"` is for a change with nothing to review, as a revert is,
