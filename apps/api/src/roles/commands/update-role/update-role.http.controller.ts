@@ -21,8 +21,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { RoleEntity } from '../../domain/role.entity';
 import { RoleResponseDto } from '../../dtos/role.response.dto';
+import { RoleResponseMapper } from '../../dtos/roles-response.mapper';
 import { FindRoleByIdQuery } from '../../queries/find-role-by-id/find-role-by-id.query';
-import { RoleMapper } from '../../roles.mapper';
 import { UpdateRoleCommand } from './update-role.command';
 import { UpdateRoleRequest } from './update-role.request.dto';
 
@@ -35,7 +35,7 @@ export class UpdateRoleHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: RoleMapper,
+    private readonly mapper: RoleResponseMapper,
   ) {}
 
   @Patch(':id')

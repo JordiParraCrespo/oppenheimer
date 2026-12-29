@@ -12,7 +12,7 @@ import { type HourlyWork, planShares } from './plan-share.policy';
 
 /**
  * The figures as this module computes them: the wire's own, but with each cost
- * the exact decimal string it was summed to. `AnalyticsMapper` makes it the
+ * the exact decimal string it was summed to. `AnalyticsResponseMapper` makes it the
  * number of cents the wire carries.
  */
 export interface AnalyticsTotals extends Omit<WireTotals, 'costUsd'> {

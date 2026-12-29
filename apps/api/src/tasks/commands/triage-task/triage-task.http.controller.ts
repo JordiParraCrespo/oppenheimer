@@ -21,8 +21,8 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import { PlanCaller, type PlanCallerOf } from '../../decorators/plan-caller.decorator';
 import type { TaskEntity } from '../../domain/task.entity';
 import { TaskResponseDto } from '../../dtos/task.response.dto';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTaskQuery } from '../../queries/find-task/find-task.query';
-import { TaskMapper } from '../../task.mapper';
 import { TriageTaskCommand } from './triage-task.command';
 
 @ApiTags('Tasks')
@@ -35,7 +35,7 @@ export class TriageTaskHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Post(':id/triage')

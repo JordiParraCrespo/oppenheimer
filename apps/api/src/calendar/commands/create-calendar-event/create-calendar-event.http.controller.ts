@@ -10,9 +10,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { CalendarEventMapper } from '../../calendar-event.mapper';
 import type { CalendarEventEntity } from '../../domain/calendar-event.entity';
 import { CalendarEventResponseDto } from '../../dtos/calendar-event.response.dto';
+import { CalendarEventResponseMapper } from '../../dtos/calendar-event-response.mapper';
 import { FindCalendarEventQuery } from '../../queries/find-calendar-event/find-calendar-event.query';
 import { CreateCalendarEventCommand } from './create-calendar-event.command';
 import { CreateCalendarEventRequest } from './create-calendar-event.request.dto';
@@ -27,7 +27,7 @@ export class CreateCalendarEventHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: CalendarEventMapper,
+    private readonly mapper: CalendarEventResponseMapper,
   ) {}
 
   @Post('events')

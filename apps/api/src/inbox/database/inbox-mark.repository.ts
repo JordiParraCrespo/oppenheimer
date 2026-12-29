@@ -10,7 +10,7 @@ import {
   readListPage,
 } from '../../config/list-page';
 import type { InboxMarkEntity } from '../domain/inbox-mark.entity';
-import { InboxMarkMapper } from '../inbox-mark.mapper';
+import { InboxMarkMapper } from './inbox-mark.mapper';
 import { InboxMarkOrmEntity } from './inbox-mark.orm-entity';
 import type { InboxMarkRepositoryPort } from './inbox-mark.repository.port';
 

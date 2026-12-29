@@ -7,10 +7,10 @@ import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, In, IsNull, type Repository } from 'typeorm';
 import { RoleNameTakenError } from '../application/role-errors.factory';
 import type { RoleEntity } from '../domain/role.entity';
-import { RoleMapper } from '../roles.mapper';
 import { bumpForRole } from './authz-version.repository';
 import { RoleOrmEntity } from './role.orm-entity';
 import type { FindRolesParams, RoleRepositoryPort } from './role.repository.port';
+import { RoleMapper } from './roles.mapper';
 
 /** The names the migration gives the two indexes: a global role's name, and one in an organization. */
 const NAME_CONSTRAINTS: readonly string[] = ['UQ_role_global_name', 'UQ_role_org_name'];

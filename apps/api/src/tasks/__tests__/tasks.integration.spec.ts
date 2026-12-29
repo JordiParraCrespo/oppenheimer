@@ -20,10 +20,13 @@ import { UpdateMilestoneCommand } from '../commands/update-milestone/update-mile
 import { UpdateMilestoneCommandHandler } from '../commands/update-milestone/update-milestone.command-handler';
 import { UpdateTaskCommand } from '../commands/update-task/update-task.command';
 import { UpdateTaskCommandHandler } from '../commands/update-task/update-task.command-handler';
+import { MilestoneMapper } from '../database/milestone.mapper';
 import { MilestoneOrmEntity } from '../database/milestone.orm-entity';
 import { MilestoneRepository } from '../database/milestone.repository';
+import { PlanEventMapper } from '../database/plan-event.mapper';
 import { PlanEventOrmEntity } from '../database/plan-event.orm-entity';
 import { PlanEventRepository } from '../database/plan-event.repository';
+import { TaskMapper } from '../database/task.mapper';
 import { TaskOrmEntity } from '../database/task.orm-entity';
 import { TaskRepository } from '../database/task.repository';
 import type { TaskListFilter } from '../database/task.repository.port';
@@ -34,9 +37,6 @@ import { MilestoneEntity } from '../domain/milestone.entity';
 import { type PlanActor, userActor } from '../domain/plan-change.types';
 import { TaskEntity } from '../domain/task.entity';
 import { todoDays, workReport } from '../domain/work-analytics.policy';
-import { MilestoneMapper } from '../milestone.mapper';
-import { PlanEventMapper } from '../plan-event.mapper';
-import { TaskMapper } from '../task.mapper';
 
 /**
  * Plan's board against a real Postgres:

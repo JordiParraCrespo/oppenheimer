@@ -9,7 +9,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
 import { FlagSegmentPageResponseDto } from '../../dtos/flag-segment.response.dto';
-import { FlagSegmentMapper } from '../../flag-segment.mapper';
+import { FlagSegmentResponseMapper } from '../../dtos/flag-segment-response.mapper';
 import type { FlagSegmentView } from '../find-flag-segments/find-flag-segments.query';
 import { FindFlagSegmentsPageQuery } from './find-flag-segments-page.query';
 
@@ -21,7 +21,7 @@ import { FindFlagSegmentsPageQuery } from './find-flag-segments-page.query';
 export class FindFlagSegmentsPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: FlagSegmentMapper,
+    private readonly mapper: FlagSegmentResponseMapper,
   ) {}
 
   @Get('segments/page')

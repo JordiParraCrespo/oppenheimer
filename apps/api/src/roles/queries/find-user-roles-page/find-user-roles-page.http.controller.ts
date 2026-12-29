@@ -21,7 +21,7 @@ import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
 import type { RoleEntity } from '../../domain/role.entity';
 import { UserRolePageResponseDto } from '../../dtos/role.response.dto';
-import { RoleMapper } from '../../roles.mapper';
+import { RoleResponseMapper } from '../../dtos/roles-response.mapper';
 import { FindUserRolesPageQuery } from './find-user-roles-page.query';
 
 @ApiTags('Roles')
@@ -32,7 +32,7 @@ import { FindUserRolesPageQuery } from './find-user-roles-page.query';
 export class FindUserRolesPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: RoleMapper,
+    private readonly mapper: RoleResponseMapper,
   ) {}
 
   @Get(':userId/roles/page')

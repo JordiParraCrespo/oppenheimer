@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
-import { ArtifactMapper } from '../artifact.mapper';
 import type { ArtifactEntity, ArtifactSummary } from '../domain/artifact.entity';
+import { ArtifactMapper } from './artifact.mapper';
 import { ArtifactOrmEntity } from './artifact.orm-entity';
 import type { ArtifactRepositoryPort } from './artifact.repository.port';
 

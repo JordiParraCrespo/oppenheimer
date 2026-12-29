@@ -722,10 +722,10 @@ one is `sumExact([budget, -spent])`.
 
 | You hold | Use | Copy |
 | --- | --- | --- |
-| a cost that is a `number` on the wire | `sumExact`, `divideExact`, `roundHalfUp` from `@oppenheimer/shared/decimal` | [`analytics.mapper.ts`](./src/analytics/analytics.mapper.ts) |
+| a cost that is a `number` on the wire | `sumExact`, `divideExact`, `roundHalfUp` from `@oppenheimer/shared/decimal` | [`analytics-response.mapper.ts`](./src/analytics/dtos/analytics-response.mapper.ts) |
 | token counts to price | `CostTally` or `costOf` from `@oppenheimer/shared/pricing` | [`bot-tab.policy.ts`](./src/analytics/domain/bot-tab.policy.ts) |
 | an amount in a currency | `Money` from `@oppenheimer/math`: bound to its currency, refuses to mix two | [`formatter.ts`](../../packages/backend/i18n/src/formatter.ts) |
-| a decimal string | `SafeMath`: `divide` and `round` make you name the scale and the rounding | [`tool-analytics.mapper.ts`](./src/analytics/tool-analytics.mapper.ts) |
+| a decimal string | `SafeMath`: `divide` and `round` make you name the scale and the rounding | [`tool-analytics-response.mapper.ts`](./src/analytics/dtos/tool-analytics-response.mapper.ts) |
 
 `domain/` may import `@oppenheimer/shared` but not `math`, which is why the
 bridge lives in `shared`. An exact sum is several times slower than a float:

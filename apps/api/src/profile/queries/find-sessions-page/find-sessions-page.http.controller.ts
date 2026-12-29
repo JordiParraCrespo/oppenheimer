@@ -10,8 +10,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
 import type { OwnedSession } from '../../database/session.repository.port';
+import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
 import { UserSessionPageResponseDto } from '../../dtos/user-session.response.dto';
-import { ProfileMapper } from '../../profile.mapper';
 import { FindSessionsPageQuery } from './find-sessions-page.query';
 
 @ApiTags('Profile')
@@ -22,7 +22,7 @@ import { FindSessionsPageQuery } from './find-sessions-page.query';
 export class FindProfileSessionsPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ProfileMapper,
+    private readonly mapper: ProfileResponseMapper,
   ) {}
 
   @Get('sessions/page')

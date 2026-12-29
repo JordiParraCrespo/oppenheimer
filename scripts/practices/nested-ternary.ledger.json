@@ -1,7 +1,7 @@
 {
   ".agents/hooks/visual-change.mjs": 2,
   ".agents/skills/scaffold-feature/scripts/verify-feature.mjs": 1,
-  "apps/api/src/analytics/analytics.mapper.ts": 2,
+  "apps/api/src/analytics/dtos/analytics-response.mapper.ts": 2,
   "apps/api/src/auth/application/credential-scope.resolver.ts": 1,
   "apps/api/src/auth/infrastructure/better-auth.util.ts": 1,
   "apps/api/src/auth/infrastructure/device-cookies.util.ts": 1,

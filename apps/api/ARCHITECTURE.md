@@ -175,6 +175,7 @@ users/
 │   ├── events/user-deleted.domain-event.ts
 │   └── user.errors.ts
 ├── database/                         # infrastructure (the adapters)
+│   ├── user.mapper.ts                    # toPersistence / toDomain
 │   ├── user.orm-entity.ts                # TypeORM persistence model
 │   ├── user.repository.port.ts           # the PORT (interface)
 │   └── user.repository.ts                # TypeORM adapter implements the port
@@ -182,8 +183,9 @@ users/
 │   ├── user-access.policy.ts             # row-level authorization
 │   └── event-handlers/
 │       └── user-deleted.domain-event-handler.ts
-├── dtos/user.response.dto.ts         # response contract (@ApiProperty)
-├── user.mapper.ts                    # not split yet: see "Mapper" below for where a new one goes
+├── dtos/
+│   ├── user.response.dto.ts              # response contract (@ApiProperty)
+│   └── user-response.mapper.ts           # toResponse
 ├── user.di-tokens.ts                 # Symbol tokens (e.g. USER_REPOSITORY)
 └── user.module.ts                    # wires CqrsModule + handlers + repo binding
 ```

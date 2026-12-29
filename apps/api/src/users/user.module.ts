@@ -12,8 +12,10 @@ import { DeleteUserCommandHandler } from './commands/delete-user/delete-user.com
 import { DeleteUserHttpController } from './commands/delete-user/delete-user.http.controller';
 import { UpdateUserCommandHandler } from './commands/update-user/update-user.command-handler';
 import { UpdateUserHttpController } from './commands/update-user/update-user.http.controller';
+import { UserMapper } from './database/user.mapper';
 import { UserOrmEntity } from './database/user.orm-entity';
 import { UserRepository } from './database/user.repository';
+import { UserResponseMapper } from './dtos/user-response.mapper';
 import { AccountSessionsGateway } from './infrastructure/account-sessions.gateway';
 import { UserCredentialOwnerAdapter } from './infrastructure/credential-owner.adapter';
 import { FindUserByIdHttpController } from './queries/find-user-by-id/find-user-by-id.http.controller';
@@ -24,7 +26,6 @@ import { GetMeHttpController } from './queries/get-me/get-me.http.controller';
 import { GetMyPermissionsHttpController } from './queries/get-my-permissions/get-my-permissions.http.controller';
 import { GetMyPermissionsQueryHandler } from './queries/get-my-permissions/get-my-permissions.query-handler';
 import { ACCOUNT_CHANGE, ACCOUNT_SESSIONS, USER_LOOKUP, USER_REPOSITORY } from './user.di-tokens';
-import { UserMapper } from './user.mapper';
 
 // Controller registration order matters: `me` must be matched before `:id`.
 const httpControllers = [
@@ -50,7 +51,7 @@ const eventHandlers: Provider[] = [
   UserDeactivatedDomainEventHandler,
 ];
 
-const mappers: Provider[] = [UserMapper];
+const mappers: Provider[] = [UserMapper, UserResponseMapper];
 
 const repositories: Provider[] = [
   { provide: USER_REPOSITORY, useClass: UserRepository },

@@ -1,8 +1,8 @@
 import { In, IsNull } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
-import { RoleMapper } from '../../roles.mapper';
 import { RoleOrmEntity } from '../role.orm-entity';
+import { RoleMapper } from '../roles.mapper';
 import { UserRoleOrmEntity } from '../user-role.orm-entity';
 import { UserRoleRepository } from '../user-role.repository';
 

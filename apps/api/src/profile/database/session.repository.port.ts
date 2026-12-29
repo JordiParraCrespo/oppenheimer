@@ -1,6 +1,15 @@
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
-import type { SessionRecord } from '../profile.mapper';
+
+/** The session columns this module reads. Better Auth owns the table. */
+export interface SessionRecord {
+  id: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  expiresAt: Date;
+}
 
 /** A session row plus the bearer token that revoking it needs. */
 export interface OwnedSession extends SessionRecord {

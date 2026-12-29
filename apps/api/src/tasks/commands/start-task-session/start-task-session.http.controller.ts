@@ -25,8 +25,8 @@ import type { SessionCommandResult } from '../../../sessions/domain/session-comm
 import { PlanCaller, type PlanCallerOf } from '../../decorators/plan-caller.decorator';
 import type { TaskEntity } from '../../domain/task.entity';
 import { StartTaskSessionResponseDto } from '../../dtos/task.response.dto';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTaskQuery } from '../../queries/find-task/find-task.query';
-import { TaskMapper } from '../../task.mapper';
 import { StartTaskSessionCommand } from './start-task-session.command';
 import { StartTaskSessionRequest } from './start-task-session.request.dto';
 
@@ -40,7 +40,7 @@ export class StartTaskSessionHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Post(':id/sessions')

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { wireLines } from '../../__tests__/wire-lines.spec-support';
 import { sessionMeasures, type WorkEvent, workReport } from '../domain/work-analytics.policy';
-import { WorkAnalyticsMapper } from '../work-analytics.mapper';
+import { WorkAnalyticsResponseMapper } from '../dtos/work-analytics-response.mapper';
 
 /**
  * The Work tab's whole response, from its sessions' token counts to the JSON
@@ -48,7 +48,7 @@ const respond = (input: {
 }) => {
   const milestones = [{ id: 'milestone-1', name: 'Launch', projectId: 'web' }];
   return wireLines(
-    new WorkAnalyticsMapper().toResponse({
+    new WorkAnalyticsResponseMapper().toResponse({
       from: '2026-12-04',
       to: '2026-12-05',
       timeZone: 'UTC',

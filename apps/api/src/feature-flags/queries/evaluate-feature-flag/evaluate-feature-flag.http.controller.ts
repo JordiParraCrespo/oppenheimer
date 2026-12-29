@@ -8,7 +8,7 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { FlagEvaluationResponseDto } from '../../dtos/feature-flag.response.dto';
-import { FeatureFlagMapper } from '../../feature-flag.mapper';
+import { FeatureFlagResponseMapper } from '../../dtos/feature-flag-response.mapper';
 import { EvaluateFeatureFlagQuery } from './evaluate-feature-flag.query';
 import { EvaluateFeatureFlagRequest } from './evaluate-feature-flag.request.dto';
 
@@ -20,7 +20,7 @@ import { EvaluateFeatureFlagRequest } from './evaluate-feature-flag.request.dto'
 export class EvaluateFeatureFlagHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: FeatureFlagMapper,
+    private readonly mapper: FeatureFlagResponseMapper,
   ) {}
 
   @Get('admin/:key/evaluate')

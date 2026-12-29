@@ -19,7 +19,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { MilestoneWithProgress } from '../../database/milestone.repository.port';
 import { MilestoneResponseDto } from '../../dtos/milestone.response.dto';
-import { MilestoneMapper } from '../../milestone.mapper';
+import { MilestoneResponseMapper } from '../../dtos/milestone-response.mapper';
 import { FindMilestoneQuery } from './find-milestone.query';
 
 @ApiTags('Tasks')
@@ -31,7 +31,7 @@ import { FindMilestoneQuery } from './find-milestone.query';
 export class FindMilestoneHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: MilestoneMapper,
+    private readonly mapper: MilestoneResponseMapper,
   ) {}
 
   /** A picker shows the milestone it holds by id, whichever page of the list it is on. */

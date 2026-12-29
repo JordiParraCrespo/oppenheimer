@@ -5,7 +5,7 @@ import { AuthErrors } from '../../auth/domain/auth.errors';
 import type { CredentialOwner } from '../../auth/domain/scope-context.types';
 import type { UserRepositoryPort } from '../database/user.repository.port';
 import { USER_REPOSITORY } from '../user.di-tokens';
-import { UserMapper } from '../user.mapper';
+import { CredentialOwnerMapper } from './credential-owner.mapper';
 
 /**
  * The auth kernel's `CREDENTIAL_OWNER` port, answered from this module's aggregate: the
@@ -19,7 +19,6 @@ export class UserCredentialOwnerAdapter implements CredentialOwnerPort {
   constructor(
     @Inject(USER_REPOSITORY)
     private readonly users: UserRepositoryPort,
-    private readonly mapper: UserMapper,
   ) {}
 
   async findActiveOwner(userId: string): Promise<CredentialOwner | null> {
@@ -29,7 +28,7 @@ export class UserCredentialOwnerAdapter implements CredentialOwnerPort {
     const owner = found.unwrap();
     if (!owner.mayAct(new Date())) return null;
 
-    return this.mapper.toCredentialOwner(owner);
+    return CredentialOwnerMapper.toCredentialOwner(owner);
   }
 
   async requireActiveOwner(userId: string): Promise<CredentialOwner> {

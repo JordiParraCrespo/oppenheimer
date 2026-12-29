@@ -267,7 +267,7 @@ Formatting and rounding appear across reports. Cache-hit shares and capacity per
 
 **Acceptance.** Golden dataset with unequal denominators, nulls, zero and fractional values matches agreed totals and rounding. Count source calls as dashboard sections grow.
 
-[analytics.mapper.ts](../../../../apps/api/src/analytics/analytics.mapper.ts) · [tool-analytics.mapper.ts](../../../../apps/api/src/analytics/tool-analytics.mapper.ts) · [analytics-report.policy.ts](../../../../apps/api/src/analytics/domain/analytics-report.policy.ts)
+[analytics-response.mapper.ts](../../../../apps/api/src/analytics/dtos/analytics-response.mapper.ts) · [tool-analytics-response.mapper.ts](../../../../apps/api/src/analytics/dtos/tool-analytics-response.mapper.ts) · [analytics-report.policy.ts](../../../../apps/api/src/analytics/domain/analytics-report.policy.ts)
 
 ### 3. API Tokens · Standardize
 
@@ -337,7 +337,7 @@ Scope resolution already obtains independent team and role facts in parallel, th
 
 **Acceptance.** Compare old and new results for empty, repeated and overlapping team and role facts. Verify a bounded number of reads independent of grant count. Keep the existing scope suite green.
 
-[scope.resolver.ts](../../../../apps/api/src/authz/application/scope.resolver.ts) · [authz.module.ts](../../../../apps/api/src/authz/authz.module.ts) · [authz.mapper.ts](../../../../apps/api/src/authz/authz.mapper.ts)
+[scope.resolver.ts](../../../../apps/api/src/authz/application/scope.resolver.ts) · [authz.module.ts](../../../../apps/api/src/authz/authz.module.ts) · [authz.mapper.ts](../../../../apps/api/src/authz/database/authz.mapper.ts)
 
 ### 10. Calendar · Measure
 
@@ -477,7 +477,7 @@ General settings replacement deliberately leaves one separately controlled prefe
 
 **Acceptance.** A general update preserves separately managed preferences. Saving the same switch value emits no duplicate event. Validate timestamp equality and traversal while some sessions expire.
 
-[user-settings.entity.ts](../../../../apps/api/src/profile/domain/user-settings.entity.ts) · [profile.mapper.ts](../../../../apps/api/src/profile/profile.mapper.ts) · [find-sessions.http.controller.ts](../../../../apps/api/src/profile/queries/find-sessions/find-sessions.http.controller.ts)
+[user-settings.entity.ts](../../../../apps/api/src/profile/domain/user-settings.entity.ts) · [profile.mapper.ts](../../../../apps/api/src/profile/database/profile.mapper.ts) · [find-sessions.http.controller.ts](../../../../apps/api/src/profile/queries/find-sessions/find-sessions.http.controller.ts)
 
 ### 24. Projects · Keep
 
@@ -507,7 +507,7 @@ Central queue registration is valuable. The email processor repeats recipient an
 
 **Acceptance.** Send a valid fixture for each registered job. Unknown and malformed jobs neither send mail nor appear as successful delivery. Verify producer and consumer versions across a rolling deploy.
 
-[queue.module.ts](../../../../apps/api/src/queue/queue.module.ts) · [email.processor.ts](../../../../apps/api/src/queue/infrastructure/email.processor.ts) · [email-job.mapper.ts](../../../../apps/api/src/queue/email-job.mapper.ts)
+[queue.module.ts](../../../../apps/api/src/queue/queue.module.ts) · [email.processor.ts](../../../../apps/api/src/queue/infrastructure/email.processor.ts) · [email-job.mapper.ts](../../../../apps/api/src/queue/infrastructure/email-job.mapper.ts)
 
 ### 27. Redis · Keep
 

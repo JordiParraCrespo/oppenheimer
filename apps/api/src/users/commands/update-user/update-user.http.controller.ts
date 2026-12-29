@@ -21,8 +21,8 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { assertCanAccessUser } from '../../application/user-access.policy';
 import type { UserEntity } from '../../domain/user.entity';
 import { UserResponseDto } from '../../dtos/user.response.dto';
+import { UserResponseMapper } from '../../dtos/user-response.mapper';
 import { FindUserByIdQuery } from '../../queries/find-user-by-id/find-user-by-id.query';
-import { UserMapper } from '../../user.mapper';
 import { UpdateUserCommand } from './update-user.command';
 import { UpdateUserRequest } from './update-user.request.dto';
 
@@ -35,7 +35,7 @@ export class UpdateUserHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: UserMapper,
+    private readonly mapper: UserResponseMapper,
   ) {}
 
   @Patch(':id')
