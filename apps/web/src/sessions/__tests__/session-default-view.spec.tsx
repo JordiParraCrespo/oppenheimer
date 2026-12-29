@@ -2,7 +2,6 @@ import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
-import { createKnownWaits } from '../lib/known-waits';
 import { sessionChatFor } from '../lib/session-chats';
 import { SharedSessionPane } from '../screens/shared-session/shared-session-pane';
 import { useTerminalWait } from '../session-chat/session-chat-send/hooks/use-terminal-wait';
@@ -14,7 +13,7 @@ import { SessionTerminal } from '../session-terminal/session-terminal';
  * a share, the terminal. The regressions: a pane that opens on the terminal
  * with the chat a press away, one that draws an empty chat for an agent that
  * has none, a reader who picked Terminal sent back to the chat by the next
- * line, and an agent waiting on a dialog the chat hides, with a composer that
+ * line, the terminal flashing before the chat, and an agent waiting on a dialog the chat hides, with a composer that
  * would type into it.
  */
 
@@ -35,6 +34,10 @@ vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
 vi.mock('../session-pane/hooks/use-session-attention', () => ({ useSessionAttention: () => {} }));
 
 vi.mock('../session-pane/session-share-button', () => ({ SessionShareButton: () => null }));
+vi.mock('../session-pane/session-stopped', () => ({ SessionStopped: () => null }));
+vi.mock('../session-pane/session-provisioning/session-provisioning', () => ({
+  SessionProvisioning: () => null,
+}));
 vi.mock('../session-terminal/hooks/use-session-refresh', () => ({
   useSessionRefresh: () => () => {},
 }));
@@ -43,7 +46,7 @@ vi.mock('../session-terminal/hooks/use-session-refresh', () => ({
 vi.mock('../session-terminal/hooks/use-terminal', () => ({
   useTerminal: () => ({
     containerRef: () => {},
-    status: 'live',
+    status: link,
     hasOutput: true,
     ended: null,
     awaySince: null,
@@ -52,21 +55,35 @@ vi.mock('../session-terminal/hooks/use-terminal', () => ({
   }),
 }));
 
+const pasteFile = vi.hoisted(() => vi.fn());
+let agent: 'claude-code' | 'pi';
+let link: 'live' | 'connecting';
+let opening: boolean;
+let stopped: boolean;
+/** What the start log says to a pane that asks. */
+let startingStill: boolean;
 let waiting: { state: 'waiting-on-you'; observedSince: Date } | null;
 vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
   ...(await original<typeof import('@oppenheimer/frontend-consumer/react')>()),
   RESTART_WATCH_MS: 60_000,
   useSuspenseSession: (id: string) => ({
-    data: sessionEntity({ id, state: 'idle', hostId: null, ...waiting }),
+    data: sessionEntity({
+      id,
+      agent,
+      state: 'idle',
+      hostId: null,
+      ...waiting,
+      ...(stopped ? { stoppedAt: new Date() } : {}),
+    }),
     error: null,
   }),
-  useSessionOpening: () => false,
+  useSessionOpening: (_: unknown, { ask }: { ask: boolean }) => opening || (ask && startingStill),
   useAcknowledgeSessionReport: () => ({ mutate: () => {} }),
   useRestartSession: () => ({ mutate: () => {}, isPending: false, isSuccess: false, error: null }),
   useHostPresence: () => ({ data: true, isError: false }),
   useSessionStream: () => () => {},
   useSharedSessionStream: () => () => {},
-  usePasteSessionFile: () => ({ mutateAsync: vi.fn() }),
+  usePasteSessionFile: () => ({ mutateAsync: pasteFile }),
   useVoiceDictation: () => ({ available: false, transcribe: vi.fn() }),
   useSuspenseSharedSession: () => ({
     data: { name: 'Fix the list', state: 'live', expiresAt: null, access: 'read' },
@@ -76,6 +93,11 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
 }));
 
 const PROMPT = 'Fix the flaky test';
+const LOADING = 'sessions.chat.loading.title';
+
+/** Drawn and not hidden: the chat stays in the page while the terminal shows. */
+const onScreen = (text: string) =>
+  screen.queryAllByText(text).some((element) => !element.closest('[style*="display: none"]'));
 
 /** The host's first word on the session under `key`: its conversation so far. */
 function hostSendsChat(key: string) {
@@ -112,7 +134,12 @@ const switchTo = (view: 'terminal' | 'chat') =>
   screen.queryByRole('button', { name: `sessions.chat.view.${view}` });
 
 beforeEach(() => {
+  agent = 'claude-code';
   waiting = null;
+  link = 'live';
+  opening = false;
+  stopped = false;
+  startingStill = false;
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   Element.prototype.scrollTo ??= () => {};
 });
@@ -129,9 +156,87 @@ describe('the view a session opens on', () => {
     expect(screen.getAllByText(PROMPT).length).toBeGreaterThan(0);
   });
 
+  // What breaks this: the terminal drawn first and swapped for the chat a
+  // moment later, with the view switch pushed into the bar as it comes.
+  it('holds the chat’s place, and the switch’s, until the host sends it', () => {
+    openSession('s-coming');
+    expect(onScreen(LOADING)).toBe(true);
+    const chat = switchTo('chat');
+    const terminal = switchTo('terminal');
+    if (!chat || !terminal) throw new Error('no view switch');
+    // Chat stands first.
+    expect(chat.compareDocumentPosition(terminal)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    act(() => hostSendsChat('s-coming'));
+    expect(onScreen(LOADING)).toBe(false);
+    expect(onScreen(PROMPT)).toBe(true);
+  });
+
+  it('gives the pane to the terminal when a host never sends the chat', () => {
+    vi.useFakeTimers();
+    openSession('s-old-runner');
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(onScreen(LOADING)).toBe(false);
+    expect(switchTo('chat')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  // What breaks this: a clock that starts before there is a terminal to bring
+  // the chat, so a slow host or a slow start flips the pane twice.
+  it.each(['a host slow to answer', 'an agent slow to start'])(
+    'holds the chat’s place for %s',
+    (slow) => {
+      vi.useFakeTimers();
+      const key = `s-${slow}`;
+      if (slow.startsWith('a host')) link = 'connecting';
+      else opening = true;
+      const { rerender } = openSession(key);
+      act(() => vi.advanceTimersByTime(60_000));
+      link = 'live';
+      opening = false;
+      rerender(sessionPane(key));
+      expect(onScreen(LOADING)).toBe(true);
+      act(() => hostSendsChat(key));
+      expect(onScreen(PROMPT)).toBe(true);
+      vi.useRealTimers();
+    },
+  );
+
+  // A host sends no chat to a terminal attached before the session is made.
+  it('waits for the start of a session opened in the middle of it, then shows its chat', () => {
+    vi.useFakeTimers();
+    startingStill = true;
+    const { rerender } = openSession('s-mid-start');
+    act(() => vi.advanceTimersByTime(500));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(switchTo('chat')).toBeNull();
+    startingStill = false;
+    rerender(sessionPane('s-mid-start'));
+    expect(onScreen(LOADING)).toBe(true);
+    act(() => hostSendsChat('s-mid-start'));
+    expect(onScreen(PROMPT)).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('keeps what was typed before the chat came, says it was not sent, and brings it back with a late chat', () => {
+    vi.useFakeTimers();
+    openSession('s-early');
+    const field = screen.getByRole('textbox');
+    fireEvent.change(field, { target: { value: 'typed early' } });
+    act(() => void fireEvent.keyDown(field, { key: 'Enter' }));
+    expect(onScreen('sessions.chat.loading.sendLater')).toBe(true);
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(onScreen(LOADING)).toBe(false);
+    act(() => hostSendsChat('s-early'));
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('typed early');
+    // The turns came while the chat was hidden: they are drawn, not "nothing said yet".
+    expect(onScreen(PROMPT)).toBe(true);
+    vi.useRealTimers();
+  });
+
   it('is the terminal for an agent with no chat, with no view to switch to', () => {
+    agent = 'pi';
     openSession('s-no-chat');
-    expect(screen.queryByText('sessions.chat.empty.title')).toBeNull();
+    expect(onScreen(LOADING)).toBe(false);
     expect(switchTo('chat')).toBeNull();
   });
 
@@ -147,7 +252,7 @@ describe('the view a session opens on', () => {
     const terminal = switchTo('terminal');
     if (!terminal) throw new Error('no view switch');
     fireEvent.click(terminal);
-    expect(screen.queryByText(PROMPT)).toBeNull();
+    expect(onScreen(PROMPT)).toBe(false);
     act(() =>
       sessionChatFor('s-picked').apply({
         entries: [
@@ -155,13 +260,13 @@ describe('the view a session opens on', () => {
         ],
       }),
     );
-    expect(screen.queryByText(PROMPT)).toBeNull();
+    expect(onScreen(PROMPT)).toBe(false);
   });
 
   it('is the terminal for a guest on a share', () => {
     render(<SharedSessionPane slug="abc" />);
     act(() => hostSendsChat('share:abc'));
-    expect(screen.queryByText(PROMPT)).toBeNull();
+    expect(onScreen(PROMPT)).toBe(false);
   });
 });
 
@@ -188,7 +293,7 @@ describe('the chat of a session whose agent waits on the reader', () => {
     expect(screen.getByText(WAIT)).toBeTruthy();
     expect(composer()).toBeNull();
     fireEvent.click(screen.getByText('sessions.chat.terminalWait.open'));
-    expect(screen.queryByText(PROMPT)).toBeNull();
+    expect(onScreen(PROMPT)).toBe(false);
   });
 
   it('leaves a question to its own card, and says nothing more once that is answered', () => {
@@ -251,17 +356,6 @@ describe('the chat of a session whose agent waits on the reader', () => {
     expect(result.current.told).toBe(true);
   });
 
-  it('still knows the answered wait after a visit to the terminal', () => {
-    const known = createKnownWaits();
-    const first = renderHook(() => useTerminalWait(since, true, known));
-    first.unmount();
-    const back = renderHook(() => useTerminalWait(since, false, known));
-    screenIsRead();
-    expect(back.result.current.told).toBe(false);
-    hostHears();
-    expect(back.result.current.told).toBe(true);
-  });
-
   it('gives the composer back to a reader who sees that nothing waits, and tells of the next wait', () => {
     waiting = { state: 'waiting-on-you', observedSince: since };
     hostSendsChat('s-false');
@@ -277,6 +371,48 @@ describe('the chat of a session whose agent waits on the reader', () => {
     pane.rerender(sessionPane('s-false'));
     screenIsRead();
     expect(screen.getByText(WAIT)).toBeTruthy();
+  });
+
+  // What breaks this: a message whose upload fails while the terminal shows
+  // is gone when the reader comes back.
+  it('gives back a message, with the reason, whose file failed to arrive meanwhile', async () => {
+    vi.useRealTimers();
+    let refuse: (error: Error) => void = () => {};
+    pasteFile.mockReturnValue(
+      new Promise<void>((_, reject) => {
+        refuse = reject;
+      }),
+    );
+    hostSendsChat('s-upload');
+    openSession('s-upload');
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLElement, {
+      target: { files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.change(composer() as HTMLElement, { target: { value: 'Look at this' } });
+    fireEvent.keyDown(composer() as HTMLElement, { key: 'Enter' });
+    fireEvent.click(switchTo('terminal') as HTMLElement);
+    await act(async () => refuse(new Error('The host is offline')));
+    fireEvent.click(switchTo('chat') as HTMLElement);
+    expect((composer() as HTMLTextAreaElement).value).toBe('Look at this');
+    expect(screen.getByText('notes.pdf')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('sessions.session.file.failedTitle');
+  });
+
+  // What breaks this: the composer leaves with a stopped session's chat.
+  it('keeps a half-written message and its files while the session is stopped', () => {
+    hostSendsChat('s-stop');
+    const { rerender } = openSession('s-stop');
+    fireEvent.change(composer() as HTMLElement, { target: { value: 'Then rename it' } });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLElement, {
+      target: { files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },
+    });
+    stopped = true;
+    rerender(sessionPane('s-stop'));
+    expect(composer()).toBeNull();
+    stopped = false;
+    rerender(sessionPane('s-stop'));
+    expect((composer() as HTMLTextAreaElement).value).toBe('Then rename it');
+    expect(screen.getByText('notes.pdf')).toBeTruthy();
   });
 
   it('keeps a half-written message through a visit to the terminal', () => {

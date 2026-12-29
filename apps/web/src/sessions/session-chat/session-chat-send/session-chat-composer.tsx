@@ -98,7 +98,7 @@ export function SessionChatComposer({
   model: string | null;
   /** Where the pane hands the files it catches; present, a message can carry files. */
   files?: FileHandOff;
-  /** Where a message not sent waits while the chat is not on screen. */
+  /** Where a message not sent waits while this composer is off the page. */
   unsent?: UnsentMessage;
   /** Messages written while the agent worked, waiting for its turn to end. */
   queued: readonly ChatQueued[];
