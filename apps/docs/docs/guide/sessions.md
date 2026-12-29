@@ -53,7 +53,7 @@ Sessions that need input, failed, or have not started after a minute also appear
 
 ## Terminal and Chat
 
-The session pane has a bar with the name, the state, **Terminal / Chat**, the preview toggle and **Share**.
+The session pane has a bar with the name, the state, **Chat / Terminal**, the preview toggle and **Share**.
 
 - **Terminal** is the agent's real terminal. A shared session, or one whose agent has no chat, opens here. Type into it as you would locally. A plain drag selects and copies text. Paste or drop files onto it and their paths land in the agent's prompt.
 - **Chat** (the default) shows the same conversation, read from the agent's transcript on the host: messages, tool calls grouped ("read 3 files, ran 2 commands"), images it read, and files it shared. Write to the agent and attach files from its composer. When the agent waits on something only the terminal shows (a plan to approve, a sign-in), the chat says so, with **Open Terminal**. When Claude Code suggests your next message, the empty composer shows it; press **Tab** to take it, then edit or send it. Chat works for Claude Code, Codex, OpenCode, Grok, ZCode, Hermes (from `~/.hermes/state.db`), Qwen Code (from `~/.qwen/projects/`) and Antigravity (from `~/.gemini/antigravity-cli/brain/`); Pi and Oh My Pi are terminal only for now, and a blank terminal has none.

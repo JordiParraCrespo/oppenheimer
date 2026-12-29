@@ -36,7 +36,7 @@ export function SessionBar({
    * and state are then this session's tab and its tooltip.
    */
   open?: ReactNode;
-  /** Terminal / Chat, once the chat is offered. */
+  /** Chat / Terminal, once the chat is offered. */
   tabs?: ReactNode;
   /** The preview pane's toggle, while the session is live. */
   preview?: ReactNode;

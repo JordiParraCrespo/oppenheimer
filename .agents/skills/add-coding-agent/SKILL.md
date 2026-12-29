@@ -195,6 +195,8 @@ implements the interfaces of `transcript/chat` the agent supports.
   `chattest.Saved`, rewritten with `go test <package> -update`).
   Take tokens and personal paths out before saving. Say in the
   reader when the store's shape is undocumented.
+- `CHAT_AGENT_IDS` in `packages/shared/src/agents/chat-agents.ts` names the agent,
+  so its session opens on the chat with no terminal drawn first.
 - The guide's Sessions page names the agents with a chat, and the runner README
   those of them that `transcript.read` refuses (`SESS_018`).
 

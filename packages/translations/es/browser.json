@@ -166,6 +166,10 @@
         "more": "Más emoji",
         "yourReaction": "Tu reacción: {{emoji}}",
         "reactFailed": "No se pudo guardar la reacción"
+      },
+      "navigator": {
+        "label": "Mensajes de este chat",
+        "working": "Trabajando en ello"
       }
     },
     "search": {
@@ -1615,7 +1619,8 @@
       },
       "loading": {
         "title": "Cargando la conversación",
-        "lead": "El historial del agente está llegando desde el host."
+        "lead": "El historial del agente está llegando desde el host.",
+        "sendLater": "Aún no se ha enviado: la conversación se está cargando. Tu mensaje se conserva; envíalo cuando haya cargado."
       },
       "empty": {
         "title": "Todavía no se ha dicho nada",
@@ -1822,10 +1827,6 @@
         "previous": "Coincidencia anterior",
         "next": "Coincidencia siguiente",
         "close": "Cerrar búsqueda"
-      },
-      "navigator": {
-        "label": "Mensajes de este chat",
-        "working": "Trabajando en ello"
       },
       "feedback": {
         "label": "Comentario redactado",
@@ -2659,43 +2660,7 @@
         "name": "Nombre",
         "description": "Descripción",
         "descriptionPlaceholder": "Qué hace, en una línea",
-        "color": "Color",
-        "colors": {
-          "mint": "Menta",
-          "tangerine": "Mandarina",
-          "snow": "Nieve",
-          "sky": "Cielo",
-          "lilac": "Lila",
-          "lemon": "Limón",
-          "coral": "Coral",
-          "moss": "Musgo"
-        },
-        "face": "Cara",
-        "faceHat": "Sombrero",
-        "faceEyes": "Ojos",
-        "faceMouth": "Boca",
-        "faceReset": "Usar su propia cara",
-        "faces": {
-          "hat": {
-            "fedora": "Fedora",
-            "porkpie": "Porkpie",
-            "bowler": "Bombín",
-            "tophat": "Chistera",
-            "cap": "Gorra",
-            "beanie": "Gorro"
-          },
-          "eyes": {
-            "dots": "Puntos",
-            "happy": "Contentos",
-            "wink": "Guiño",
-            "big": "Grandes"
-          },
-          "mouth": {
-            "smile": "Sonrisa",
-            "grin": "Risa",
-            "o": "Sorpresa"
-          }
-        },
+        "character": "Personaje",
         "group": "Grupo de la barra lateral",
         "groupHint": "Dónde aparece en la barra lateral de Empleados",
         "newGroup": "Nuevo grupo en la barra lateral",

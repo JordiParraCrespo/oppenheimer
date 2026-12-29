@@ -42,6 +42,7 @@ oppenheimer/
 │   │   └── design-system/ # Tokens + components, web/ and mobile/ (@oppenheimer/design-system-*)
 │   ├── go/               # Shared Go modules (@oppenheimer/go-*)
 │   ├── http-client/      # The transport cli and mcp call the API through (@oppenheimer/http-client)
+│   ├── mascots/          # The bots' plush characters: clips, stills, Blender scripts (@oppenheimer/mascots)
 │   ├── math/             # Exact decimals and money (@oppenheimer/math)
 │   ├── shared/           # Zod schemas, types, permissions
 │   ├── translations/     # Shared i18n JSON files
@@ -60,6 +61,7 @@ packages/shared           → every app but docs, auth, http-client, backend/cor
 packages/backend/ddd      → api, backend/core, backend/error-reporting
 packages/backend/authz    → api
 packages/agents-sdk       → backend/agents
+packages/mascots          → frontend/design-system/web
 packages/math             → api, shared, backend/i18n
 packages/http-client      → cli, mcp
 packages/evals-sdk        → scripts/evals
