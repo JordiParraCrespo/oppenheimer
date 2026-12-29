@@ -1,9 +1,10 @@
 ---
+"@oppenheimer/landing": minor
 "@oppenheimer/web": minor
 "@oppenheimer/translations": minor
 ---
 
-The console's address opens on a landing page for someone who is not signed
-in: what Oppenheimer does, a screenshot of each part of the console, and the ways in. It is in English only. `/about`
-shows the same page to anyone, signed in or not. A signed-in reader still
-goes from `/` to the console.
+A landing page that says what Oppenheimer does, with a screenshot of each part
+of the console and the ways in. It is a static site of its own, `apps/landing`,
+in English only. The console's `/about` leads to it when `VITE_LANDING_URL` says
+where it is served.

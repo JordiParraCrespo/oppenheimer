@@ -30,8 +30,8 @@ So:
   (generated; `NOT_IN_BROWSER` in `scripts/assemble.mjs` lists what it leaves
   out — a screen that starts reading one of those takes it off the list)
 - the landing page's copy → `@oppenheimer/translations/en/landing.json`: English
-  only, so it is not a namespace, no catalog holds it, and only that page
-  imports it
+  only, so it is not a namespace, no catalog holds it, and only
+  `apps/landing` imports it
 - every catalog at once → `@oppenheimer/translations`
 
 Adding a locale means a directory, an entry in `locales.ts`, and a line in

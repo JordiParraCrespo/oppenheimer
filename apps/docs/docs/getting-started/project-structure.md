@@ -11,6 +11,7 @@ oppenheimer/
 │   ├── cli/              # `opp`, the command line over the API
 │   ├── docs/             # Docusaurus documentation
 │   ├── extension/        # Chrome extension for Claude Code cloud sessions
+│   ├── landing/          # The landing page: a static Astro site
 │   ├── mcp/              # MCP server over the API
 │   ├── mobile/           # Expo app
 │   ├── runner/           # Go host agent
@@ -68,8 +69,8 @@ packages/backend/cache    → api
 packages/backend/llm      → api, backend/agents
 packages/backend/agents   → api
 packages/backend/storage  → api
-packages/translations     → api (email copy), web, mobile, extension, frontend/{web,mobile}
-packages/frontend/design-system/web    → web, web-showcase, extension, frontend/web
+packages/translations     → api (email copy), web, landing, mobile, extension, frontend/{web,mobile}
+packages/frontend/design-system/web    → web, web-showcase, landing, extension, frontend/web
 packages/frontend/api-client  → frontend/core, frontend/consumer
 packages/frontend/core        → every frontend package and app
 packages/frontend/consumer    → web, mobile

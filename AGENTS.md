@@ -9,7 +9,8 @@ control plane. The codebase is a Turborepo + pnpm monorepo started from the
 Flama full-stack starter. The MVP is `apps/api` (control plane), `apps/web`
 (the console), `apps/runner` (the host agent), `apps/docs` and `e2e`;
 `pnpm dev:mvp` starts the API and the console. Beyond the MVP are
-`apps/web-showcase`, the gallery of the web design system, `apps/extension`, a Chrome extension
+`apps/web-showcase`, the gallery of the web design system, `apps/landing`, the
+public landing page (Astro, static), `apps/extension`, a Chrome extension
 that tracks your Claude Code cloud sessions and tells you which need you,
 `apps/mobile`, the Expo app for 0.5 (a shell so far: sign-in and the tabs), and
 `apps/cli` and `apps/mcp`: `opp` and the MCP server, through which people,
@@ -50,6 +51,7 @@ lifecycle from the host. `apps/runner/README.md` says what works today.
 apps/        api (NestJS control plane) · web (Vite + TanStack Router console)
              runner (Go host agent) · docs (Docusaurus) · extension (Chrome)
              web-showcase (Next.js gallery of the design system) · mobile (Expo)
+             landing (Astro landing page, scaffolded with astro-ignite)
              cli (`opp`, commander) · mcp (MCP server, stdio + Streamable HTTP)
 packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on nothing)
              shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
@@ -70,8 +72,8 @@ Who uses whom:
 ```
 tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/* · math → api, shared, backend/i18n
 agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
-translations → web, frontend/web, api (email copy via backend/i18n)
-design-system/web → web, web-showcase, frontend/web
+translations → web, landing, frontend/web, api (email copy via backend/i18n)
+design-system/web → web, web-showcase, landing, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web
 frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → go/httpx · go/* → runner
 http-client → cli, mcp · evals-sdk → scripts/evals

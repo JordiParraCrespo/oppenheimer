@@ -23,6 +23,10 @@ FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app ./
 COPY . .
+# Where /about sends people: the landing page's address (apps/landing). Empty,
+# it opens the console.
+ARG VITE_LANDING_URL=""
+ENV VITE_LANDING_URL=$VITE_LANDING_URL
 # Error reporting (Sentry), baked into the bundle at build time like every
 # VITE_ value: public by nature. All empty, the console reports nothing and
 # never downloads the SDK. The release is the commit the deploy builds, the

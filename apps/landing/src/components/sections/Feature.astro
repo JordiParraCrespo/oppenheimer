@@ -1,0 +1,29 @@
+---
+import type { ComponentProps } from 'astro/types';
+import Heading from './Heading.astro';
+import Section from './Section.astro';
+import Shot from './Shot.astro';
+
+/** A feature that needs the whole console to be seen: its words, then the screenshot at full width. */
+interface Props {
+  id?: string;
+  title: string;
+  body: string;
+  shot: ComponentProps<typeof Shot>['shot'];
+}
+
+const { id, title, body, shot } = Astro.props;
+---
+
+<Section id={id}>
+  <Heading title={title} body={body} />
+  <!-- On a phone the whole screen would be too small to read: it scrolls sideways instead. -->
+  <div class="-mx-5 mt-10 overflow-x-auto px-5 sm:mx-0 sm:px-0 lg:mt-12">
+    <Shot
+      shot={shot}
+      widths={[1088, 1440, 2176]}
+      sizes="(min-width: 1152px) 1088px, (min-width: 784px) 100vw, 720px"
+      class="max-w-none min-w-180 sm:min-w-0"
+    />
+  </div>
+</Section>
