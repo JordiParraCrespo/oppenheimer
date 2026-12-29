@@ -1,6 +1,7 @@
 {
   "apps/web/src/analytics/screens/analytics-limits/ai-limit-window.tsx": 1,
   "apps/web/src/analytics/screens/analytics/analytics-activity/analytics-activity-year.tsx": 1,
+  "apps/web/src/analytics/screens/analytics/analytics-efficiency.tsx": 2,
   "apps/web/src/analytics/screens/analytics/analytics-models.tsx": 1,
   "apps/web/src/artifacts/screens/artifact/artifact-share-panel/artifact-share-panel.tsx": 1,
   "apps/web/src/artifacts/screens/shared-artifact/shared-artifact.tsx": 1,
