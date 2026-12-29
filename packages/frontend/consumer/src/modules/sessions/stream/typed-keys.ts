@@ -6,6 +6,9 @@ type Bytes = Uint8Array<ArrayBuffer>;
 /** The longest pause kept between two keys sent again; the chat's own Enter waits less. */
 const KEY_GAP_MS = 150;
 
+/** Keys closer together than this are one piece of typing. */
+const PAUSE_MS = 1_000;
+
 /** The largest frame sent; the relay closes a socket over 64 KB. */
 const FRAME_BYTES = 32 * 1024;
 
@@ -36,7 +39,8 @@ export interface InputReceived {
  * All of the rest or none of it: the end of a command without its middle is
  * another command, and one kept too long answers a screen nobody saw. So once
  * any of it is too old, too long, left out or unaccounted for, everything typed until
- * the terminal is back goes with it. A host that does not count, or no longer
+ * the terminal is back goes with it, and so does what goes on from it without a
+ * pause, by when its reader has seen that nothing came. A host that does not count, or no longer
  * knows this terminal, accounts for nothing that was sent.
  */
 export class TypedKeys {
@@ -58,6 +62,12 @@ export class TypedKeys {
   /** When the last key `take` handed out was typed. */
   private typedAt: number | null = null;
 
+  /** When typing was last let go: as its last key came or, if later, as that was known. */
+  private lostAt = Number.NEGATIVE_INFINITY;
+  /** When a key last went out, and whether that was shortly before the attachment was lost. */
+  private sentAt = Number.NEGATIVE_INFINITY;
+  private sentLately = false;
+
   constructor(private readonly now: () => number = Date.now) {}
 
   get stream(): string {
@@ -69,11 +79,20 @@ export class TypedKeys {
     return this.uncounted;
   }
 
-  /** `data` as the frames it is typed in; a paste too long to type is one empty, refused frame. */
+  /**
+   * `data` as the frames it is typed in: a paste too long to type is one empty,
+   * refused frame, and what goes on from typing that was let go is none.
+   */
   typed(data: string, bytes: Bytes): Typed[] {
     const at = this.now();
-    if (bytes.byteLength > PASTE_BYTES) return [{ bytes: new Uint8Array(), at, refused: true }];
     const report = withoutTerminalReports(data) === '';
+    if (!report && at - this.lostAt < PAUSE_MS) {
+      // Ctrl+C ends the line whose end was let go, so new typing starts there.
+      const cleared = data === '\x03';
+      this.lostAt = cleared ? Number.NEGATIVE_INFINITY : at;
+      if (!cleared) return [];
+    }
+    if (bytes.byteLength > PASTE_BYTES) return [{ bytes: new Uint8Array(), at, refused: true }];
     const frames: Typed[] = [];
     for (let from = 0; from < bytes.byteLength; from += FRAME_BYTES) {
       frames.push({ bytes: bytes.slice(from, from + FRAME_BYTES), at, report });
@@ -88,6 +107,7 @@ export class TypedKeys {
       this.logBytes += one.bytes.byteLength;
       this.sent += one.bytes.byteLength;
       this.uncounted = true;
+      if (!one.report) this.sentAt = this.now();
     }
     const { heldTypingBytes, heldTypingMs } = CONSUMER_CONFIG.stream;
     let old = 0;
@@ -99,16 +119,33 @@ export class TypedKeys {
     if (old > 0) this.log.splice(0, old);
   }
 
+  /**
+   * The attachment is gone. A pause it cut short told its reader nothing, so
+   * what is typed until the next one still goes on from what was let go.
+   */
+  away(): void {
+    if (this.now() - this.lostAt < PAUSE_MS) this.broken = true;
+    if (this.now() - this.sentAt <= CONSUMER_CONFIG.stream.heldTypingMs) this.sentLately = true;
+  }
+
   /** These were typed with nowhere to send them yet. */
   hold(typed: Typed[]): void {
     for (const one of typed) {
-      if (one.report || this.broken) continue;
+      if (one.report) continue;
+      if (this.broken) {
+        this.lostAt = one.at;
+        continue;
+      }
       this.waiting.push(one);
       this.waitingBytes += one.bytes.byteLength;
       // Left out while the rest is being typed again: nothing goes after it.
-      if (this.resuming && one.refused) this.broken = true;
+      if (this.resuming && one.refused) {
+        this.broken = true;
+        this.lostAt = one.at;
+      }
     }
     if (!this.resuming && !(this.fits() && this.sendable(this.waiting))) {
+      this.lostAt = this.waiting.at(-1)?.at ?? this.lostAt;
       this.letGo();
       this.broken = true;
     }
@@ -121,9 +158,13 @@ export class TypedKeys {
    */
   resume(received: InputReceived | null): void {
     const lost = this.lost(received);
-    const typed = lost && !this.broken && this.fits() ? [...lost, ...this.waiting] : [];
+    const typed = lost && !this.broken && this.fits() ? [...lost, ...this.waiting] : null;
+    const unsent = this.broken || this.waiting.length > 0 || Boolean(lost?.length);
     this.letGo();
-    if (this.sendable(typed)) {
+    if (!typed || !this.sendable(typed)) {
+      // Only from here can its reader see that nothing came.
+      if (unsent || this.sentLately) this.lostAt = this.now();
+    } else {
       this.waiting = typed;
       this.waitingBytes = size(typed);
       this.resuming = true;
@@ -132,6 +173,7 @@ export class TypedKeys {
     this.logBytes = 0;
     this.sent = received?.bytes ?? 0;
     this.uncounted = false;
+    this.sentLately = false;
     // What goes out from here is not in the count a host may still keep.
     if (!received) this.name = crypto.randomUUID();
   }

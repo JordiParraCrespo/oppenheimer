@@ -1,5 +1,5 @@
 import { useSubscription } from '@oppenheimer/frontend-core/react';
-import type { RefObject } from 'react';
+import { type RefObject, useRef } from 'react';
 import { identityKey } from '../../lib/identity-key';
 import { type ChatFindHit, findRangesIn } from '../lib/chat-find';
 
@@ -74,11 +74,14 @@ export function useChatFindHighlights(
   // Before paint: the turn a hit opened or drew is in the DOM by now, and the
   // scroll lands before the frame is painted.
   const painted = needle ? identityKey(scroller, needle, hit) : null;
+  // The hit already scrolled to: a chat hidden and shown again paints it where the reader left it.
+  const landed = useRef<string | null>(null);
   const open = () => {
     const box = scroller.current;
     if (!box) return;
     const current = paint(box, needle, hit);
-    if (current) {
+    if (current && landed.current !== painted) {
+      landed.current = painted;
       // A match in a reply's closed fold opens it, so the words are drawn.
       for (let at = current.startContainer.parentElement; at && at !== box; at = at.parentElement) {
         if (at instanceof HTMLDetailsElement) at.open = true;

@@ -19,7 +19,6 @@ import { useTranslation } from 'react-i18next';
 import type { HeldFile } from '../../hooks/use-held-files';
 import { useChatState } from '../../hooks/use-session-chat';
 import type { FileHandOff } from '../../lib/file-hand-off';
-import type { KnownWaits } from '../../lib/known-waits';
 import { isPictureFile } from '../../lib/session-files';
 import type { UnsentMessage } from '../../lib/unsent-message';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';
@@ -75,9 +74,9 @@ export function SessionChatSend({
   agent,
   files,
   unsent,
-  waits,
   upload,
   hostCommands = false,
+  coming = false,
   waitingSince = null,
   onOpenTerminal,
   onSent,
@@ -87,10 +86,8 @@ export function SessionChatSend({
   agent: SessionAgent | null;
   /** The pane's hand-off of the files it catches, when this reader can send files. */
   files?: FileHandOff;
-  /** Where a message not sent waits while the chat is not on screen. */
+  /** The message the pane keeps while its session has no chat on the page. */
   unsent?: UnsentMessage;
-  /** The waits this chat dealt with, kept while it is not on screen. */
-  waits?: KnownWaits;
   /** Puts one file in the agent's prompt; resolves once the host has pasted its path. */
   upload?: (file: File) => Promise<void>;
   /**
@@ -99,6 +96,8 @@ export function SessionChatSend({
    * replies take none.
    */
   hostCommands?: boolean;
+  /** The host has not sent the chat yet, nor opened the terminal a message is typed into. */
+  coming?: boolean;
   /** Since when the host says the agent waits on the person; null while it does not. */
   waitingSince?: Date | null;
   /** Shows the session's terminal, where Claude Code's own review of a drafted report opens. */
@@ -110,6 +109,9 @@ export function SessionChatSend({
   const voice = useVoiceDictation(() => chatVocabulary(chat.snapshot().turns));
   const [failure, setFailure] = useState<Error | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Sent before the chat came: said until it does.
+  const [early, setEarly] = useState(false);
+  const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
   const last = state.turns.at(-1);
   const live = agent ? pendingPermission(last, state.permission) : null;
   const answer = usePermissionAnswer(last, live);
@@ -117,7 +119,7 @@ export function SessionChatSend({
   // The dialog on screen first: it would take the keys that answer the question.
   const question = permission ? null : pendingQuestion(last);
   const carded = question !== null || permission !== null;
-  const wait = useTerminalWait(state.loading ? null : waitingSince, carded, waits);
+  const wait = useTerminalWait(state.loading ? null : waitingSince, carded);
   const elsewhere =
     wait.told && agent && onOpenTerminal
       ? { agent, onOpenTerminal, onDismiss: wait.dismiss }
@@ -137,6 +139,11 @@ export function SessionChatSend({
   async function send(text: string, held: HeldFile[]): Promise<ChatSendResult> {
     setFailure(null);
     setRefusal(null);
+    // Input typed before the host opened the terminal is lost: it stays in the field.
+    if (coming) {
+      setEarly(true);
+      return { sent: false, landed: [] };
+    }
     // Kept, files and all: the agent would leave them in its prompt, unsent.
     if (held.length > 0 && text.trim() === '' && agent && filesNeedTextOf(agent)) {
       setRefusal(t('sessions.session.file.needsText', { agent: sessionAgentLabel(agent) }));
@@ -178,7 +185,13 @@ export function SessionChatSend({
           onDismiss={() => setFailure(null)}
         />
       ) : null}
-      <ErrorAlert message={refusal} onDismiss={() => setRefusal(null)} />
+      <ErrorAlert
+        message={refusal ?? tooEarly}
+        onDismiss={() => {
+          setRefusal(null);
+          setEarly(false);
+        }}
+      />
       {question?.questions ? (
         <ChatQuestionPicker
           key={question.id}

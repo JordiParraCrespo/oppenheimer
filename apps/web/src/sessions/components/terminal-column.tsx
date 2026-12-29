@@ -5,7 +5,7 @@ import { TERMINAL_MEASURE } from '../lib/terminal-measure';
 /**
  * A session's measure (`TERMINAL_MEASURE`, 760px) with its 20px gutter, so
  * mono output keeps a readable line on a wide display. The terminal's grid
- * and the chat's turns and composer all stand in it, so Terminal / Chat
+ * and the chat's turns and composer all stand in it, so Chat / Terminal
  * moves neither edge of the text. The terminal scrolls at the column's
  * width; the chat scrolls the whole pane, so a wheel anywhere over it counts.
  */

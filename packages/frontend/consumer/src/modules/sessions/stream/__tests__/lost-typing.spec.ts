@@ -116,10 +116,124 @@ describe('typing over a lost connection', () => {
     // The runner restarted: it may or may not have typed the first part.
     const second = await attach({ bytes: 0 });
     expect(second.typed()).toBe('');
+    now += 1_000;
     stream.send('pwd\r');
     second.drop(1006);
     const third = await attach({ bytes: 2, resumed: true });
     expect(third.typed()).toBe('d\r');
+  });
+
+  // `echo one two` with the client dying at `one`: ` two` and Enter ran alone.
+  it('sends nothing that goes on from typing it let go, until a pause', async () => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    stream.send('echo one');
+    first.drop(ATTACH_CLOSE_CODES.REATTACH);
+    const socket = await attach({ bytes: 0 });
+    for (const key of ' two\r') {
+      now += 400;
+      stream.send(key);
+      stream.send('\x1b[I');
+    }
+    expect(socket.typed().replaceAll('\x1b[I', '')).toBe('');
+    now += 1_000;
+    stream.send('ls\r');
+    expect(socket.typed().replaceAll('\x1b[I', '')).toBe('ls\r');
+  });
+
+  // `rm -rf .`, the drop, `/build`, a wait for the terminal, Enter.
+  it.each([
+    ['nobody can account for', (stream: AttachSessionStream) => stream.send('/build')],
+    [
+      'let go after a long outage',
+      (stream: AttachSessionStream) => {
+        stream.send('/build');
+        now += heldTypingMs;
+      },
+    ],
+    [
+      'typed for too long',
+      (stream: AttachSessionStream) => {
+        for (const key of '/build') {
+          stream.send(key);
+          now += 8_000;
+        }
+      },
+    ],
+    [
+      'too long to keep',
+      (stream: AttachSessionStream) => stream.send('a'.repeat(heldTypingBytes + 1)),
+    ],
+  ])('drops an Enter just after the terminal is back from typing %s', async (_, type) => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    stream.send('rm -rf .');
+    first.drop(ATTACH_CLOSE_CODES.REATTACH);
+    now += 200;
+    type(stream);
+    now += 1_200;
+    const socket = await attach({ bytes: 0 });
+    now += 50;
+    stream.send('\r');
+    expect(socket.typed()).toBe('');
+    stream.send('\x03');
+    stream.send('ls');
+    expect(socket.typed()).toBe('\x03ls');
+  });
+
+  it.each([
+    ['before', '/build'],
+    ['after', '/build'],
+    ['before', ''],
+    ['after', ''],
+  ])(
+    'drops an Enter %s the terminal is back from a second loss inside the pause, "%s" typed in it',
+    async (when, inPause) => {
+      const stream = terminal();
+      const first = await attach({ bytes: 0 });
+      stream.send('rm -rf .');
+      first.drop(ATTACH_CLOSE_CODES.REATTACH);
+      (await attach({ bytes: 0 })).drop(1006);
+      now += 200;
+      stream.send(inPause);
+      now += 2_000;
+      if (when === 'before') stream.send('\r');
+      const socket = await attach({ bytes: 0, resumed: true });
+      if (when === 'after') stream.send('\r');
+      expect(socket.typed()).toBe('');
+      now += 1_000;
+      stream.send('ls');
+      expect(socket.typed()).toBe('ls');
+    },
+  );
+
+  it.each([
+    ['knows it never came', { bytes: 0, resumed: true }],
+    ['cannot say', { bytes: 0 }],
+  ])('drops an Enter just after a long loss when the host %s', async (_, received) => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    stream.send('/build');
+    now += 5_000;
+    first.drop(1006);
+    now += heldTypingMs + 1;
+    const socket = await attach(received);
+    stream.send('\r');
+    expect(socket.typed()).toBe('');
+    now += 1_000;
+    stream.send('ls');
+    expect(socket.typed()).toBe('ls');
+  });
+
+  it('types at once after a loss long after the last key', async () => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    stream.send('ls\r');
+    now += heldTypingMs + 1;
+    first.drop(ATTACH_CLOSE_CODES.REATTACH);
+    const socket = await attach({ bytes: 0 });
+    stream.send('pwd');
+    expect(socket.typed()).toBe('pwd');
   });
 
   it('sends none of it when its start was too long ago to be kept', async () => {
@@ -251,6 +365,7 @@ describe('typing over a lost connection', () => {
     stream.send('\r');
     while (timers.length > 0) elapse();
     expect(socket.typed()).toBe('\x15rm -rf .');
+    now += 1_000;
     stream.send('ls');
     expect(socket.typed()).toBe('\x15rm -rf .ls');
   });
@@ -267,6 +382,7 @@ describe('typing over a lost connection', () => {
       stream.send('\r');
       if (when === 'sent into the drop') socket.drop(1006);
       expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('');
+      now += 1_000;
       stream.send('ls');
       expect(sockets.at(-1)?.typed()).toBe('ls');
     },

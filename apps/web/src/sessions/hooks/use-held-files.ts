@@ -45,10 +45,5 @@ export function useHeldFiles(max: number, initial: readonly HeldFile[] = []) {
     setFiles((held) => (ids ? held.filter((file) => !ids.includes(file.id)) : []));
   }
 
-  /** Puts back files already held once, ahead of those held since. */
-  function putBack(returned: readonly HeldFile[]) {
-    setFiles((held) => [...returned, ...held]);
-  }
-
-  return { files, refusal, hold, release, putBack };
+  return { files, refusal, hold, release };
 }

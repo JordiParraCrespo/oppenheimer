@@ -1,11 +1,5 @@
-import { afterAll, beforeAll } from 'vitest';
+import { guardSharedWorld } from '@oppenheimer/tsconfig/vitest-shared-world.mjs';
 import { forgetTestServices } from './src/__tests__/integration-services';
-import {
-  leakError,
-  restoreWorld,
-  type SharedWorld,
-  snapshotWorld,
-} from './src/__tests__/shared-world';
 
 /**
  * The guard of `vitest.shared-guard.ts` for the integration specs that share a
@@ -13,14 +7,4 @@ import {
  * so those are put back without a complaint; anything else that a file leaves
  * behind fails it.
  */
-let world: SharedWorld;
-
-beforeAll(() => {
-  world = snapshotWorld();
-});
-
-afterAll(() => {
-  forgetTestServices(world.env);
-  const leaks = restoreWorld(world);
-  if (leaks.length > 0) throw leakError(leaks);
-});
+guardSharedWorld((world) => forgetTestServices(world.env));

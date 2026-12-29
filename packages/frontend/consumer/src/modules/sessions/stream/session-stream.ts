@@ -101,8 +101,8 @@ export interface SessionStream {
   /**
    * Skip the rest of the wait before the next reconnect and dial now: the
    * reader pressed Retry, the browser came back online, or the tab became
-   * visible again. Does nothing while a dial is already in flight, once the
-   * stream is live, or once it has ended.
+   * visible again. A dial already in flight goes on, and if it fails the next
+   * one comes soon. Does nothing once the stream is live or has ended.
    */
   reconnectNow(): void;
   dispose(): void;
@@ -181,6 +181,9 @@ function endOfMintFailure(error: unknown): StreamEnd | null {
   }
 }
 
+/** How long an attachment holds before the host's closing it is no longer a pattern. */
+const SETTLED_MS = 10_000;
+
 type DataListener = (chunk: Uint8Array | string, consumed: () => void) => void;
 
 /**
@@ -221,8 +224,11 @@ export class AttachSessionStream implements SessionStream {
   /** What was typed and may not have reached the host. */
   private readonly keys = new TypedKeys();
   private attempt = 0;
+  /** When the host took this attachment, and how many it closed soon after in a row. */
+  private liveAt = 0;
+  private closedEarly = 0;
   private cancelRetry: (() => void) | null = null;
-  /** Between a failed dial and the next one, the one time `reconnectNow` may act. */
+  /** Between a failed dial and the next one, when `reconnectNow` dials. */
   private waiting = false;
   private viewport: { cols: number; rows: number } | null = null;
   /** The reason a `closed` control frame named, read back when the close follows. */
@@ -349,12 +355,14 @@ export class AttachSessionStream implements SessionStream {
   }
 
   reconnectNow(): void {
-    if (this.disposed || !this.waiting) return;
+    if (this.disposed) return;
+    // A fresh start: the reader or the network said now, so the next failure
+    // waits the ladder's first step rather than its thirty seconds. So does
+    // that of a dial in flight, which left before they said it.
+    this.attempt = 0;
+    if (!this.waiting) return;
     this.cancelRetry?.();
     this.waiting = false;
-    // A fresh start: the reader or the network said now, so the next failure
-    // waits the ladder's first step rather than its thirty seconds.
-    this.attempt = 0;
     void this.connect();
   }
 
@@ -423,6 +431,7 @@ export class AttachSessionStream implements SessionStream {
   private async connect(): Promise<void> {
     if (this.disposed) return;
     const thisEpoch = ++this.epoch;
+    this.keys.away();
     this.attached = false;
     this.typing = false;
     this.closedReason = null;
@@ -470,6 +479,7 @@ export class AttachSessionStream implements SessionStream {
     ws.onclose = (event: CloseEvent) => {
       if (thisEpoch !== this.epoch) return;
       this.socket = null;
+      this.keys.away();
       this.attached = false;
       this.typing = false;
       this.paths.reset();
@@ -478,6 +488,11 @@ export class AttachSessionStream implements SessionStream {
       if (final) {
         this.end(final);
         return;
+      }
+      if (event.code === ATTACH_CLOSE_CODES.REATTACH) {
+        // One that is closed again each time it opens waits longer each time.
+        this.closedEarly = Date.now() - this.liveAt < SETTLED_MS ? this.closedEarly + 1 : 0;
+        this.attempt = this.closedEarly;
       }
       // Host offline, link lost, a relay restart, a dropped radio: the ladder.
       this.retry(event.code === ATTACH_CLOSE_CODES.HOST_OFFLINE ? 'offline' : 'connecting');
@@ -495,6 +510,7 @@ export class AttachSessionStream implements SessionStream {
         this.attached = true;
         this.answersHistory = message.history === true;
         this.attempt = 0;
+        this.liveAt = Date.now();
         this.setStatus('live');
         // A host that counts says what it has first (`input.received`).
         this.counted = message.input === true;

@@ -3,7 +3,7 @@ import { useChatReading } from '../hooks/use-session-chat';
 import type { PaneReading } from '../lib/chat-view';
 
 /**
- * What a session's status line carries in the side pane: the Terminal / Chat
+ * What a session's status line carries in the side pane: the Chat / Terminal
  * switch once the session has a chat, and nothing else. Share is the session's own page's, one click
  * away through its tab's link; at the pane's width it crowded the switch.
  */

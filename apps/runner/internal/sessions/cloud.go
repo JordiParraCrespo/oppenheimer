@@ -1,43 +1,34 @@
 package sessions
 
 import (
-	"context"
-
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloudsessions"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// CloudStarted is a session an agent's vendor started in its own cloud.
-type CloudStarted = cloud.Started
+type (
+	// CloudSessions starts one account's sessions in their agent's own cloud,
+	// and follows the ones the host can.
+	CloudSessions = cloudsessions.Handler
+	// CloudOptions is what it starts them with.
+	CloudOptions = cloudsessions.Options
+	// CloudLedger is the cloud sessions this host started, on disk.
+	CloudLedger = cloudsessions.Ledger
 
-// Where a Codex cloud thread stands.
-const (
-	CodexPending = cloud.CodexPending
-	CodexReady   = cloud.CodexReady
-	CodexApplied = cloud.CodexApplied
-	CodexError   = cloud.CodexError
+	// ClaudeCloud starts a task in Claude Code's cloud from a checkout.
+	ClaudeCloud = cloudsessions.ClaudeCloud
+	// CodexCloud starts threads in Codex cloud and reads where they stand.
+	CodexCloud = cloudsessions.CodexCloud
+	// AntigravityCloud opens a Remote Agents conversation.
+	AntigravityCloud = cloudsessions.AntigravityCloud
 )
 
-// CodexSettled reports whether a thread at status is done changing.
-func CodexSettled(status string) bool { return cloud.CodexSettled(status) }
+// NewCloudSessions is an account's cloud sessions.
+func NewCloudSessions(opts CloudOptions) *CloudSessions { return cloudsessions.New(opts) }
 
-// ClaudeCloud starts a task in Claude Code's cloud from a checkout.
-type ClaudeCloud interface {
-	Start(ctx context.Context, dir, prompt string, flags []string) (CloudStarted, error)
-}
-
-// CodexCloud starts threads in Codex cloud and reads where they stand.
-type CodexCloud interface {
-	Start(ctx context.Context, repository, branch, prompt, environment string) (CloudStarted, error)
-	Status(ctx context.Context, threadID string) (string, error)
-}
-
-// AntigravityCloud opens a Remote Agents conversation with the CLI's own
-// arguments.
-type AntigravityCloud interface {
-	Start(ctx context.Context, args []string) (CloudStarted, error)
-}
+// NewCloudLedger is the ledger kept in stateDir.
+func NewCloudLedger(stateDir string) CloudLedger { return cloudsessions.NewLedger(stateDir) }
 
 // ClaudeCloud is `claude --cloud` as account runs it: in env, which names its
 // own home when it has one, with that home's trusted folders.

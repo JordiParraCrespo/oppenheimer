@@ -1996,11 +1996,15 @@ export type SessionDetachMessage = z.infer<typeof sessionDetachSchema>;
 /**
  * The runner's side of the same fact: the PTY behind an attachment ended
  * (the window closed, tmux exited, the session was killed), so the id is free.
+ *
+ * `reattach` says that only this attachment ended and its terminal is still
+ * there: its keys queued up, or a bug ended it. A browser then attaches again.
  */
 export const attachmentClosedSchema = z.object({
   type: z.literal('attachment.closed'),
   attachmentId: attachmentIdSchema,
   reason: z.string().max(200).optional(),
+  reattach: z.boolean().optional(),
 });
 
 export type AttachmentClosedMessage = z.infer<typeof attachmentClosedSchema>;
