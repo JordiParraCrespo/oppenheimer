@@ -17,7 +17,9 @@ import { readWorkspace, sourceBehind, specifiersIn } from './workspace.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const lane = globalThis.testsProve;
 const workspace = readWorkspace(lane.root);
-const own = await loadConfigFromFile({ command: 'serve', mode: 'test' }, lane.config);
+const own = lane.config
+  ? await loadConfigFromFile({ command: 'serve', mode: 'test' }, lane.config)
+  : { config: {}, dependencies: [] };
 
 const isServed = (source) => lane.fromSource.some((dir) => source.startsWith(`${dir}/`));
 
@@ -58,8 +60,9 @@ const plugin = {
   load(id) {
     return lane.texts.get(id.split('?')[0]) ?? null;
   },
+  // Vitest 3, which the phone app is on, keeps no modules and so asks for no key.
   configureVitest({ defineCacheKeyGenerator }) {
-    defineCacheKeyGenerator(cacheKeyOf);
+    defineCacheKeyGenerator?.(cacheKeyOf);
   },
 };
 

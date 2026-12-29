@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, TestRunner } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
 
 /**
  * Records which lines each spec file ran. The lane serves the changed files with
@@ -14,11 +14,10 @@ const inTests = new Set();
 const outsideTests = new Set();
 let isInTest = false;
 
-TestRunner.getCurrentSuite().file.meta.testsProve = { inTests, outsideTests };
-
 globalThis.testsProveHit = (id) => (isInTest ? inTests : outsideTests).add(id);
 
-beforeEach(() => {
+beforeEach(({ task }) => {
+  task.file.meta.testsProve = { inTests, outsideTests };
   isInTest = true;
 });
 

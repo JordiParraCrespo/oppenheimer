@@ -46,18 +46,22 @@ export function suitesOf(workspace, files, { integration }) {
       const needsServers = isIntegration(spec);
       if (needsServers && !integration) continue;
       const { dir } = packageOf(workspace, spec);
-      const config = join(dir, needsServers ? 'vitest.integration.config.ts' : 'vitest.config.ts');
-      if (!existsSync(config)) continue;
-      if (!suites.has(config)) {
-        suites.set(config, {
-          path: relative(workspace.root, config),
+      const settings = join(
+        dir,
+        needsServers ? 'vitest.integration.config.ts' : 'vitest.config.ts',
+      );
+      if (!suites.has(settings)) {
+        // A package may run its specs with no settings, as the kit of the phone app does.
+        const config = existsSync(settings) ? settings : undefined;
+        suites.set(settings, {
+          path: relative(workspace.root, config ?? dir),
           packageDir: dir,
           config,
           isIntegration: needsServers,
           specsOf: new Map(),
         });
       }
-      const { specsOf } = suites.get(config);
+      const { specsOf } = suites.get(settings);
       const nearer = specsOf.get(file) ?? [];
       const most = file.startsWith(`${dir}/`) ? NEAREST_SPECS.own : NEAREST_SPECS.other;
       if (nearer.length < most) specsOf.set(file, [...nearer, spec]);
