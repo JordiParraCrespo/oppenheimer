@@ -1,5 +1,5 @@
 import type { TaskStatus } from '@oppenheimer/shared/schemas/task';
-import { compareRank, type MilestoneEntity, type TaskEntity } from './task.entity';
+import type { MilestoneEntity, TaskEntity } from './task.entity';
 
 /**
  * What the board is narrowed to: a set of projects (their ids; absent is All
@@ -51,19 +51,11 @@ export interface TaskColumnPage {
 
 /** Whether `task` is a card of the `status` column of a board narrowed by `filter`. */
 export function isInColumn(task: TaskEntity, status: TaskStatus, filter: BoardFilter): boolean {
-  return task.status === status && passes(task, filter);
-}
-
-function passes(task: TaskEntity, filter: BoardFilter): boolean {
   return (
+    task.status === status &&
     (!filter.projectIds || filter.projectIds.includes(task.projectId)) &&
     (!filter.milestoneId || task.milestoneId === filter.milestoneId)
   );
-}
-
-/** One column's cards, in board order. */
-export function columnOf(tasks: readonly TaskEntity[], status: TaskStatus, filter: BoardFilter) {
-  return tasks.filter((task) => task.status === status && passes(task, filter)).sort(compareRank);
 }
 
 /** The board header's counts: open, in progress, done and overdue, under the board's filter. */

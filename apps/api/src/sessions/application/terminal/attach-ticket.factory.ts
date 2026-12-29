@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CacheService, issueSingleUseTicket } from '@oppenheimer/backend-cache';
 import { SessionAttachTicketUnavailableError } from '../session-errors.factory';
 import { type AttachTicket, attachTicketKey } from '../session-lookup.port';
+import type { AttachTicketIssuerPort, IssuedAttachTicket } from './attach-ticket-issuer.port';
 
 /**
  * A ticket is a **Redis key, not a table**: a row whose whole life is shorter than a
@@ -16,13 +17,6 @@ export const ATTACH_TICKET_TTL_SECONDS = 60;
 /** The path the console opens the socket on, on this API's own origin. */
 const ATTACH_URL = '/api/v1/relay/attach';
 
-export interface IssuedAttachTicket {
-  ticket: string;
-  url: string;
-  expiresAt: Date;
-  window: number;
-}
-
 /**
  * Mints a single-use ticket for a claim its caller has already judged: a
  * member's terminal or a share's.
@@ -34,7 +28,7 @@ export interface IssuedAttachTicket {
  * never collide, and the consumer's read-and-delete makes it single use.
  */
 @Injectable()
-export class AttachTicketFactory {
+export class AttachTicketFactory implements AttachTicketIssuerPort {
   constructor(private readonly cache: CacheService) {}
 
   async issue(claim: AttachTicket): Promise<IssuedAttachTicket> {

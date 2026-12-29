@@ -31,17 +31,4 @@ export class Guard {
 
     return false;
   }
-
-  /** False for an empty value, rather than a throw: empty is out of any range. */
-  static lengthIsBetween(
-    value: number | string | Array<unknown>,
-    min: number,
-    max: number,
-  ): boolean {
-    if (Guard.isEmpty(value)) {
-      return false;
-    }
-    const valueLength = typeof value === 'number' ? Number(value).toString().length : value.length;
-    return valueLength >= min && valueLength <= max;
-  }
 }

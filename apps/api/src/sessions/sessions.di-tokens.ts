@@ -11,8 +11,6 @@ export const WORK_SESSION_REPOSITORY = Symbol('WORK_SESSION_REPOSITORY');
 export const SESSION_DISPATCH = Symbol('SESSION_DISPATCH');
 /** The folder picker's listing of a host's directories, asked over the runner link. */
 export const HOST_FOLDERS = Symbol('HOST_FOLDERS');
-/** The Browser tab's listing of a session's ports, asked over the runner link. */
-export const SESSION_PORTS = Symbol('SESSION_PORTS');
 /** The Terminal tab's listing, opening and closing of a session's shells, asked over the runner link. */
 export const SESSION_WINDOWS = Symbol('SESSION_WINDOWS');
 /** What a session's checkouts changed, read off its host over the runner link for the Review. */
@@ -65,3 +63,7 @@ export const SESSION_METER_REPOSITORY = Symbol('SESSION_METER_REPOSITORY');
 
 /** A person's time on sessions, from their console (`SessionAttentionRepositoryPort`). */
 export const SESSION_ATTENTION_REPOSITORY = Symbol('SESSION_ATTENTION_REPOSITORY');
+/** The session a request acts on, in the caller's scope: what this module's submodules ask. */
+export const SESSION_LOADER = Symbol('SESSION_LOADER');
+/** Mints an attach ticket, for the submodules that hand one out. */
+export const ATTACH_TICKET_ISSUER = Symbol('ATTACH_TICKET_ISSUER');
