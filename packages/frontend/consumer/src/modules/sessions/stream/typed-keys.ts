@@ -17,6 +17,8 @@ export interface Typed {
   at: number;
   /** The terminal's own words (the mouse, the focus): counted, never sent again. */
   report?: boolean;
+  /** Stands, empty, where a paste too long to type was left out. */
+  refused?: boolean;
 }
 
 /** The host's `input.received`: how much of this terminal's typing it has. */
@@ -33,7 +35,7 @@ export interface InputReceived {
  *
  * All of the rest or none of it: the end of a command without its middle is
  * another command, and one kept too long answers a screen nobody saw. So once
- * any of it is too old, too long or unaccounted for, everything typed until
+ * any of it is too old, too long, left out or unaccounted for, everything typed until
  * the terminal is back goes with it. A host that does not count, or no longer
  * knows this terminal, accounts for nothing that was sent.
  */
@@ -51,6 +53,8 @@ export class TypedKeys {
   private waitingBytes = 0;
   /** Some of the typing was let go, and the rest goes with it. */
   private broken = false;
+  /** `resume` found all of it good to send, so its age no longer counts: half of it is typed. */
+  private resuming = false;
   /** When the last key `take` handed out was typed. */
   private typedAt: number | null = null;
 
@@ -65,10 +69,10 @@ export class TypedKeys {
     return this.uncounted;
   }
 
-  /** `data` as the frames it is typed in; none for a paste too long to type. */
+  /** `data` as the frames it is typed in; a paste too long to type is one empty, refused frame. */
   typed(data: string, bytes: Bytes): Typed[] {
-    if (bytes.byteLength > PASTE_BYTES) return [];
     const at = this.now();
+    if (bytes.byteLength > PASTE_BYTES) return [{ bytes: new Uint8Array(), at, refused: true }];
     const report = withoutTerminalReports(data) === '';
     const frames: Typed[] = [];
     for (let from = 0; from < bytes.byteLength; from += FRAME_BYTES) {
@@ -102,7 +106,8 @@ export class TypedKeys {
       this.waiting.push(one);
       this.waitingBytes += one.bytes.byteLength;
     }
-    if (this.waitingBytes > CONSUMER_CONFIG.stream.heldTypingBytes || this.paused(this.waiting)) {
+    const tooLong = this.waitingBytes > CONSUMER_CONFIG.stream.heldTypingBytes;
+    if (tooLong || (!this.resuming && !this.sendable(this.waiting))) {
       this.letGo();
       this.broken = true;
     }
@@ -117,9 +122,10 @@ export class TypedKeys {
     const lost = this.lost(received);
     const typed = lost && !this.broken ? [...lost, ...this.waiting] : [];
     this.letGo();
-    if (!this.paused(typed)) {
+    if (this.sendable(typed)) {
       this.waiting = typed;
       this.waitingBytes = size(typed);
+      this.resuming = true;
     }
     this.log = [];
     this.logBytes = 0;
@@ -175,6 +181,7 @@ export class TypedKeys {
     this.waiting = [];
     this.waitingBytes = 0;
     this.broken = false;
+    this.resuming = false;
     this.typedAt = null;
   }
 
@@ -184,9 +191,11 @@ export class TypedKeys {
     let start = this.sent - this.logBytes;
     if (received.bytes < start || received.bytes > this.sent) return null;
     const lost: Typed[] = [];
-    for (const { bytes, at, report } of this.log) {
+    for (const typed of this.log) {
+      const { bytes, at, report, refused } = typed;
       const end = start + bytes.byteLength;
-      if (end > received.bytes && !report) {
+      if (refused && end >= received.bytes) lost.push(typed);
+      else if (end > received.bytes && !report) {
         lost.push({ bytes: bytes.slice(Math.max(0, received.bytes - start)), at });
       }
       start = end;
@@ -194,12 +203,11 @@ export class TypedKeys {
     return lost;
   }
 
-  /** Whether the typing stopped, before now or in between, for longer than it is kept. */
-  private paused(typed: Typed[]): boolean {
-    const ends = [...typed.slice(1).map(({ at }) => at), this.now()];
-    return typed.some(
-      ({ at }, index) => (ends[index] as number) - at > CONSUMER_CONFIG.stream.heldTypingMs,
-    );
+  /** Whether none of it was left out and its first key, the oldest, is recent enough. */
+  private sendable(typed: Typed[]): boolean {
+    const [first] = typed;
+    if (first && this.now() - first.at > CONSUMER_CONFIG.stream.heldTypingMs) return false;
+    return !typed.some(({ refused }) => refused);
   }
 }
 

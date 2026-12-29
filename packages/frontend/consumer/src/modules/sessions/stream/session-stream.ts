@@ -281,7 +281,8 @@ export class AttachSessionStream implements SessionStream {
 
   private type(frame: Typed[], socket: WebSocket): void {
     if (frame.length === 0) return;
-    this.paths.send(joined(frame), (onRelay) => socket.send(onRelay));
+    const bytes = joined(frame);
+    if (bytes.byteLength > 0) this.paths.send(bytes, (onRelay) => socket.send(onRelay));
     this.keys.record(frame);
   }
 
