@@ -531,7 +531,7 @@
     },
     "empty": {
       "title": "Nothing said yet",
-      "description": "The agent's words and work appear here as it goes."
+      "description": "The agent's words and work appear here as it goes. If it asks you to sign in or set something up, that is in Terminal."
     },
     "composer": {
       "placeholder": "Message {{agent}}",

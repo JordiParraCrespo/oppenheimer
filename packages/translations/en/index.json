@@ -1596,7 +1596,7 @@
       },
       "empty": {
         "title": "Nothing said yet",
-        "description": "The agent's words and work appear here as it goes."
+        "description": "The agent's words and work appear here as it goes. If it asks you to sign in or set something up, that is in Terminal."
       },
       "composer": {
         "placeholder": "Message {{agent}}",
@@ -3569,9 +3569,9 @@
     },
     "runClosed": {
       "title": "This run's turn has ended",
-      "description": "Its work is on {{branch}}. Opening it in the terminal picks the session up where the run left off.",
-      "descriptionNoBranch": "Opening it in the terminal picks the session up where the run left off.",
-      "open": "Open in terminal",
+      "description": "Its work is on {{branch}}. Opening it picks the session up where the run left off.",
+      "descriptionNoBranch": "Opening it picks the session up where the run left off.",
+      "open": "Open session",
       "opening": "Opening",
       "backToAutomation": "Back to the automation"
     },

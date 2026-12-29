@@ -102,7 +102,7 @@ export function SessionPane({
    *
    * A run opened from the automations list is the same terminal and a
    * different thing to say about it: a run's turn ended and its session did
-   * not, and the way back in is **Open in terminal**, not Restart, with no
+   * not, and the way back in is **Open session**, not Restart, with no
    * New session under it. The route composes the two — the terminal is this
    * module's, the run's vocabulary is the automations module's, and
    * neither imports the other.

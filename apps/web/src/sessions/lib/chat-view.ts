@@ -12,13 +12,12 @@ import type { FileHandOff } from './file-hand-off';
 export type SessionView = 'terminal' | 'chat';
 
 /**
- * The view every session pane opens on, a member's and a guest's: the
- * terminal, which draws at once from the grid this tab kept of the session
- * (`terminal-snapshots.ts`), where the chat waits for the host to resend the
- * whole transcript each time the pane mounts, moving between sessions too.
- * Chat is a press away once that transcript has come (`useChatReading`).
+ * The view every session pane opens on, a member's and a guest's. The
+ * terminal shows until the host sends the chat, and stays for an agent that
+ * has none (`useChatReading`). Coming back to a session draws the chat this
+ * tab kept of it (`session-chats.ts`), with no wait for the host.
  */
-export const DEFAULT_SESSION_VIEW: SessionView = 'terminal';
+export const DEFAULT_SESSION_VIEW: SessionView = 'chat';
 
 /**
  * What a session pane hands its terminal about the chat: the chat its stream

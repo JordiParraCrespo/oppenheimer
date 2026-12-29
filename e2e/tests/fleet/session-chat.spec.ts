@@ -72,7 +72,11 @@ test('the console reads a Claude Code session as a chat, live, and types into it
   await page.goto(`/sessions/${sessionId}`);
   const toggle = page.getByRole('group', { name: 'How to read this session' });
   await expect(toggle).toBeVisible({ timeout: 120_000 });
-  await toggle.getByRole('button', { name: 'Chat' }).click();
+  // A session opens on its chat, with nothing to press.
+  await expect(toggle.getByRole('button', { name: 'Chat' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
   await expect(
     page.locator('[data-slot="chat-user-message"]').getByText('Fix the empty wallet'),
@@ -275,7 +279,11 @@ test('a guest on a view-only link reads the chat, with no composer', async ({ br
   await expect(page.getByText('View only', { exact: true })).toBeVisible();
   const toggle = page.getByRole('group', { name: 'How to read this session' });
   await expect(toggle).toBeVisible({ timeout: 120_000 });
-  await toggle.getByRole('button', { name: 'Chat' }).click();
+  // A shared session opens on its chat, with nothing to press.
+  await expect(toggle.getByRole('button', { name: 'Chat' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(
     page.locator('[data-slot="chat-user-message"]').getByText('Fix the empty wallet'),
   ).toBeVisible();

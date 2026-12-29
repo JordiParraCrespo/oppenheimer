@@ -538,7 +538,7 @@
     },
     "empty": {
       "title": "Todavía no se ha dicho nada",
-      "description": "Lo que el agente dice y hace aparece aquí mientras trabaja."
+      "description": "Lo que el agente dice y hace aparece aquí mientras trabaja. Si te pide iniciar sesión o configurar algo, lo verás en Terminal."
     },
     "composer": {
       "placeholder": "Escribe a {{agent}}",
