@@ -55,6 +55,8 @@ export const LINT_ONLY_PATHS = [
 export const OWNED_PATHS = [
   // `First-load budgets`, a step of the web app's.
   [/^scripts\/check-bundle-size\.mjs$/, '@oppenheimer/web'],
+  // A runner test holds the runner's codes to this page.
+  [/^apps\/docs\/docs\/errors\.md$/, '@oppenheimer/runner'],
   // Read by the API's own tests and by the stack its suites run against.
   [/^\.env\.example$/, '@oppenheimer/api'],
   // `API document and client are current`. The client's, not the API's: the
@@ -215,4 +217,24 @@ export function apiSuitesNeeded(changed, apiDirs) {
       file === '.env.example' ||
       (apiDirs.some((dir) => file.startsWith(`${dir}/`)) && !isCopyTheApiSkips(file)),
   );
+}
+
+/**
+ * Everything the Go job reads: the modules, the settings that build and lint
+ * them, and the one page outside them a runner test reads. A change to
+ * `packages/shared` reaches Go only through the files it generates into
+ * `apps/runner`, which are committed and checked, so they are in the diff.
+ */
+const GO_INPUTS = [
+  /^apps\/runner\//,
+  /^packages\/go\//,
+  /^e2e\/netsim\//,
+  /^go\.work/,
+  /^\.golangci\.yml$/,
+  /^apps\/docs\/docs\/errors\.md$/,
+];
+
+/** Whether the Go job has anything to say about the changed files. */
+export function goNeeded(changed) {
+  return changed.some((file) => GO_INPUTS.some((re) => re.test(file)));
 }

@@ -8,6 +8,7 @@ import {
   auditEvalNeeded,
   classify,
   consoleFilesToFollow,
+  goNeeded,
   readsFromDisk,
   rootManifestChange,
   selectedPackages,
@@ -222,4 +223,29 @@ test('a source that reads others from disk is told apart from one that imports t
 
 test("the backend's unused-code config runs the check it configures", () => {
   assert.deepEqual(classify(['knip.backend.json']).lintOnly, ['knip.backend.json']);
+});
+
+// Every change to the shared schemas selects the runner, and ran Go's lint,
+// tests and four builds on Go code that was the same as on main.
+test('the Go job is needed for a change to what it reads, and not for one that only selects the runner', () => {
+  for (const file of [
+    'apps/runner/internal/link/link.go',
+    // What a change to the link protocol writes, and commits.
+    'apps/runner/internal/link/protocol.gen.go',
+    'packages/go/core/crash/crash.go',
+    'e2e/netsim/main.go',
+    'go.work',
+    '.golangci.yml',
+    'apps/docs/docs/errors.md',
+  ]) {
+    assert.equal(goNeeded(['README.md', file]), true, file);
+  }
+  assert.equal(
+    goNeeded(['packages/shared/src/agents/catalog.ts', 'e2e/tests/api/bots.spec.ts']),
+    false,
+  );
+});
+
+test('the page a runner test reads selects the runner, which the docs package alone would not', () => {
+  assert.deepEqual(classify(['apps/docs/docs/errors.md']).owners, ['@oppenheimer/runner']);
 });
