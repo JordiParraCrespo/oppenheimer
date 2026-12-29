@@ -7,6 +7,7 @@ import {
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import type { FileHandOff } from './file-hand-off';
+import type { UnsentMessage } from './unsent-message';
 
 /** How a session pane reads its session: the grid, or the chat (0.7). */
 export type SessionView = 'terminal' | 'chat';
@@ -42,10 +43,11 @@ export interface PaneReading {
   files?: FileHandOff;
 }
 
-/** What the chat's composer needs to carry files: the session they go to, and the pane's hand-off. */
+/** What the pane lends its chat's composer: the session files go to, its hand-off, and where a message not sent waits. */
 export interface ChatAttach {
   sessionId: string;
   files: FileHandOff;
+  unsent: UnsentMessage;
 }
 
 /** A tool's kind as the chat names it: a plan or a task list is never in a group. */

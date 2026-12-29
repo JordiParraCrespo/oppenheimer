@@ -1,9 +1,10 @@
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { sessionChatFor } from '../lib/session-chats';
 import { SharedSessionPane } from '../screens/shared-session/shared-session-pane';
+import { useTerminalWait } from '../session-chat/session-chat-send/hooks/use-terminal-wait';
 import { SessionPane } from '../session-pane/session-pane';
 import { SessionTerminal } from '../session-terminal/session-terminal';
 
@@ -86,8 +87,8 @@ function hostSendsChat(key: string) {
   });
 }
 
-function openSession(sessionId: string) {
-  return render(
+function sessionPane(sessionId: string) {
+  return (
     <SessionPane
       sessionId={sessionId}
       terminal={(session, reading, status) => (
@@ -99,9 +100,11 @@ function openSession(sessionId: string) {
           statusItems={status}
         />
       )}
-    />,
+    />
   );
 }
+
+const openSession = (sessionId: string) => render(sessionPane(sessionId));
 
 const switchTo = (view: 'terminal' | 'chat') =>
   screen.queryByText(`sessions.chat.view.${view}`) ??
@@ -209,6 +212,40 @@ describe('the chat of a session whose agent waits on the reader', () => {
     line('user', [{ type: 'tool_result', tool_use_id: 'q1', content: 'Wallet' }]);
     expect(screen.queryByText(WAIT)).toBeNull();
     expect(composer()).toBeTruthy();
+  });
+
+  it('tells of the next dialog of one wait, once the host had time to hear of the answered one', () => {
+    vi.useFakeTimers();
+    const waitingSince = new Date('2026-12-29T09:00:00Z');
+    const { result, rerender } = renderHook(({ carded }) => useTerminalWait(waitingSince, carded), {
+      initialProps: { carded: true },
+    });
+    rerender({ carded: false });
+    expect(result.current.told).toBe(false);
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(result.current.told).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('gives the composer back to a reader who sees that nothing waits, and tells of the next wait', () => {
+    waiting = { state: 'waiting-on-you', observedSince: new Date('2026-12-29T09:00:00Z') };
+    hostSendsChat('s-false');
+    const pane = openSession('s-false');
+    fireEvent.click(screen.getByText('sessions.chat.terminalWait.dismiss'));
+    expect(composer()).toBeTruthy();
+    waiting = { state: 'waiting-on-you', observedSince: new Date('2026-12-29T09:05:00Z') };
+    pane.rerender(sessionPane('s-false'));
+    expect(screen.getByText(WAIT)).toBeTruthy();
+  });
+
+  it('keeps a half-written message through a visit to the terminal', () => {
+    hostSendsChat('s-draft');
+    openSession('s-draft');
+    fireEvent.change(composer() as HTMLElement, { target: { value: 'Then rename it' } });
+    fireEvent.click(switchTo('terminal') as HTMLElement);
+    expect(composer()).toBeNull();
+    fireEvent.click(switchTo('chat') as HTMLElement);
+    expect((composer() as HTMLTextAreaElement).value).toBe('Then rename it');
   });
 
   it('keeps the composer while the agent waits on nothing', () => {

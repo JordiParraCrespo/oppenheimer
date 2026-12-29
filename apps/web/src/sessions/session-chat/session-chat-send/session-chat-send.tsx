@@ -20,6 +20,7 @@ import type { HeldFile } from '../../hooks/use-held-files';
 import { useChatState } from '../../hooks/use-session-chat';
 import type { FileHandOff } from '../../lib/file-hand-off';
 import { isPictureFile } from '../../lib/session-files';
+import type { UnsentMessage } from '../../lib/unsent-message';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';
 import { ChatPermissionCard } from './chat-permission-card';
 import { ChatTerminalWaitCard } from './chat-terminal-wait-card';
@@ -65,12 +66,14 @@ const FILES_SETTLE_MS = 1500;
  *
  * While it waits on anything else (`waitingSince`, with no card of the two
  * above), `ChatTerminalWaitCard` takes the composer's place and leads to the
- * terminal (`useTerminalWait`).
+ * terminal (`useTerminalWait`), or back to the composer: the host reads some
+ * waits off the agent's screen and can take its words for one.
  */
 export function SessionChatSend({
   chat,
   agent,
   files,
+  unsent,
   upload,
   hostCommands = false,
   waitingSince = null,
@@ -82,6 +85,8 @@ export function SessionChatSend({
   agent: SessionAgent | null;
   /** The pane's hand-off of the files it catches, when this reader can send files. */
   files?: FileHandOff;
+  /** Where a message not sent waits while the chat is not on screen. */
+  unsent?: UnsentMessage;
   /** Puts one file in the agent's prompt; resolves once the host has pasted its path. */
   upload?: (file: File) => Promise<void>;
   /**
@@ -107,8 +112,11 @@ export function SessionChatSend({
   const answer = usePermissionAnswer(last, live);
   const permission = question || !agent ? null : answer.permission;
   const carded = question !== null || permission !== null;
-  const waits = useTerminalWait(waitingSince, carded) && !state.loading;
-  const elsewhere = waits && agent && onOpenTerminal ? { agent, onOpenTerminal } : null;
+  const wait = useTerminalWait(waitingSince, carded);
+  const elsewhere =
+    wait.told && !state.loading && agent && onOpenTerminal
+      ? { agent, onOpenTerminal, onDismiss: wait.dismiss }
+      : null;
   const blocked = carded || elsewhere !== null;
 
   function deliver(text: string, files: readonly File[]): ChatSendResult {
@@ -207,6 +215,7 @@ export function SessionChatSend({
           model={modelName(latestModel(state.turns))}
           voice={voice}
           files={upload ? files : undefined}
+          unsent={unsent}
           queued={state.queued}
           context={latestContext(state.turns, state.status)}
           limits={{

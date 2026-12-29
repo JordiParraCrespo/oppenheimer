@@ -18,6 +18,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { useChatState } from '../hooks/use-session-chat';
 import { createFileHandOff } from '../lib/file-hand-off';
+import { createUnsentMessage } from '../lib/unsent-message';
 import { SessionChat } from '../session-chat/session-chat';
 
 /**
@@ -433,7 +434,7 @@ describe('files on a message', () => {
         chat={chat}
         agent="claude-code"
         readOnly={false}
-        attach={{ sessionId: 's1', files }}
+        attach={{ sessionId: 's1', files, unsent: createUnsentMessage() }}
       />,
     );
     return { files, typed };
@@ -1424,7 +1425,7 @@ describe('the / menu', () => {
         chat={chat}
         agent="claude-code"
         readOnly={false}
-        attach={{ sessionId: 's1', files: createFileHandOff() }}
+        attach={{ sessionId: 's1', files: createFileHandOff(), unsent: createUnsentMessage() }}
       />,
     );
     const field = screen.getByPlaceholderText(
@@ -1558,7 +1559,7 @@ describe("the agent's suggestion", () => {
         chat={chat}
         agent="claude-code"
         readOnly={false}
-        attach={{ sessionId: 's1', files }}
+        attach={{ sessionId: 's1', files, unsent: createUnsentMessage() }}
       />,
     );
     act(() => chat.setSuggestion('save it to a file'));
@@ -1640,7 +1641,7 @@ describe('feedback the agent drafted', () => {
         chat={chat}
         agent="claude-code"
         readOnly={false}
-        attach={{ sessionId: 's1', files: createFileHandOff() }}
+        attach={{ sessionId: 's1', files: createFileHandOff(), unsent: createUnsentMessage() }}
         onOpenTerminal={openTerminal}
       />,
     );
