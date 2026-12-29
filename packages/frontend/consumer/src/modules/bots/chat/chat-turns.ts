@@ -24,6 +24,14 @@ export interface ChatTurnBlock {
   answer: BotMessageEntity[];
   /** Whether an event the chat does not show opened it: a routine's run, which has no line. */
   openedUnseen?: boolean;
+  /** The sessions whose wakes opened it, while the chat hides those wakes' lines. */
+  about?: readonly SessionMention[];
+}
+
+/** A session a turn is about, with its name when the wake said it. */
+export interface SessionMention {
+  sessionId: string;
+  name: string;
 }
 
 /**
@@ -154,7 +162,23 @@ function isToolEvent(message: BotMessageEntity): boolean {
 function withoutToolEvents(block: ChatTurnBlock): ChatTurnBlock {
   if (!block.asked.some(isToolEvent)) return block;
   const asked = block.asked.filter((message) => !isToolEvent(message));
-  return { ...block, asked, openedUnseen: block.openedUnseen || asked.length === 0 };
+  const about = sessionsThatWoke(block.asked);
+  return {
+    ...block,
+    asked,
+    openedUnseen: block.openedUnseen || asked.length === 0,
+    ...(about.length > 0 ? { about } : {}),
+  };
+}
+
+/** Each followed session among the events, once, by the name it last had. */
+function sessionsThatWoke(messages: readonly BotMessageEntity[]): SessionMention[] {
+  const sessions = new Map<string, SessionMention>();
+  for (const { event } of messages) {
+    if (event?.kind !== 'session') continue;
+    sessions.set(event.sessionId, { sessionId: event.sessionId, name: event.sessionName });
+  }
+  return [...sessions.values()];
 }
 
 /**

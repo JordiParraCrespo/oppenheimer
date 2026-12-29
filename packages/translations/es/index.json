@@ -2614,7 +2614,53 @@
           "loop": "Ejecución {{run}} del bucle",
           "goal": "Objetivo: continuación {{step}}"
         },
-        "loadFailed": "No se pudo cargar lo que sigue el bot ni cuándo se ejecutan sus rutinas."
+        "loadFailed": "No se pudo cargar la actividad del bot.",
+        "sessions": "Sesiones",
+        "sessionsMore_one": "Mostrar {{count}} más",
+        "sessionsMore_other": "Mostrar {{count}} más",
+        "edit": "Editar {{name}}",
+        "tabs": {
+          "label": "Qué mostrar del bot",
+          "activity": "Actividad",
+          "permissions": "Permisos",
+          "memory": "Memoria",
+          "skills": "Habilidades"
+        },
+        "state": {
+          "working": "Trabajando",
+          "connected": "Conectado",
+          "offline": "Su equipo está desconectado"
+        },
+        "allRoutines": "Ver todas las rutinas",
+        "latest": "Lo último",
+        "allActivity": "Ver toda la actividad",
+        "changePermissions": "Cambiar permisos",
+        "noFacts": "Nada todavía. Dile en el chat algo que deba recordar.",
+        "addedByYou": "Añadido por ti",
+        "learned": "Aprendido por el bot",
+        "openMemory": "Abrir la memoria",
+        "noSkills": "Ninguna todavía. Pídele que guarde cómo hizo algo como una habilidad.",
+        "openSkills": "Abrir las habilidades",
+        "sessionCount_one": "{{count}} sesión",
+        "sessionCount_other": "{{count}} sesiones",
+        "sessionCount_many": "{{count}} sesiones",
+        "routineCount_one": "{{count}} rutina",
+        "routineCount_other": "{{count}} rutinas",
+        "routineCount_many": "{{count}} rutinas",
+        "facts_one": "{{count}} cosa que recuerda",
+        "facts_other": "{{count}} cosas que recuerda",
+        "facts_many": "{{count}} cosas que recuerda",
+        "skills_one": "{{count}} habilidad",
+        "skills_other": "{{count}} habilidades",
+        "skills_many": "{{count}} habilidades"
+      },
+      "sessionLine_one": "{{count}} sesión",
+      "sessionLine_other": "{{count}} sesiones",
+      "sessionBeside": {
+        "label": "Sesión",
+        "back": "Volver a la actividad",
+        "close": "Cerrar la sesión lateral",
+        "openFull": "Abrir en su propia página"
       }
     },
     "settings": {

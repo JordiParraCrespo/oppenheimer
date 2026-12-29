@@ -1,8 +1,9 @@
-import { type ChatTurnBlock, turnPhase } from '@oppenheimer/frontend-consumer';
+import { type ChatTurnBlock, replyText, turnPhase } from '@oppenheimer/frontend-consumer';
 import { type BotAttachment, type BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
 import { turnTrail } from '../lib/turn-trail';
+import { SessionLine } from '../session-line/session-line';
 import { BotAnswerMessage } from './bot-answer-message';
 import { BotAskedMessage } from './bot-asked-message';
 import { BotReply } from './bot-reply';
@@ -26,7 +27,8 @@ import { BotTurnTrail } from './bot-turn-trail';
  * Hidden tool calls (the default) make the chat read like a messenger: no
  * trace, a live line that only says the bot is thinking (no call named, no
  * clock, no subagents) and goes once its words stream in, and a trail of
- * actions with no time, model or tokens. What each view draws is decided
+ * actions with no time, model or tokens. Words a followed session's wake
+ * brought stand under a line naming that session (`SessionLine`). What each view draws is decided
  * once, in `turnTrail` and `liveLineFor`.
  */
 export function BotTurn({
@@ -81,6 +83,9 @@ export function BotTurn({
   const tokens = turn ? turn.inputTokens + turn.outputTokens : 0;
   const silent = phase === 'completed' && block.answer.length === 0 && tokens === 0;
   const toolCallsShown = useToolCallsShownInChat();
+  // Once there are words to stand over: a wake with nothing to say leaves no line.
+  const spoke = Boolean(live) || replyText(block) !== '';
+  const about = spoke ? (block.about ?? []) : [];
   const trail = turnTrail(block, phase, toolCallsShown, Boolean(onRetry));
 
   return (
@@ -99,11 +104,13 @@ export function BotTurn({
         data-phase={phase ?? undefined}
         className="group/turn flex flex-col gap-3"
       >
+        <SessionLine sessions={about} />
         {block.answer.map((message) => (
           <BotAnswerMessage
             key={message.id}
             message={message}
             live={active}
+            named={about.map((session) => session.sessionId)}
             images={images}
             onReact={onReact}
             describeCommand={describeCommand}

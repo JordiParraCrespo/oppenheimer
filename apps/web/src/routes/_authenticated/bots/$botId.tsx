@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { BotChatScreen } from '@/bots/screens/bot-chat/bot-chat';
+import { SideSession } from '@/sessions/side-session/side-session';
 
 /**
  * `/bots/$botId`: a bot's chat. It is the pane (`full`): a header that stays,
@@ -14,5 +15,13 @@ export const Route = createFileRoute('/_authenticated/bots/$botId')({
 function BotChatRoute() {
   const { botId } = Route.useParams();
   // Keyed, so moving between two bots starts the chat afresh (its draft included).
-  return <BotChatScreen key={botId} botId={botId} />;
+  return (
+    <BotChatScreen
+      key={botId}
+      botId={botId}
+      session={(sessionId, controlsIn) => (
+        <SideSession sessionId={sessionId} controlsIn={controlsIn} />
+      )}
+    />
+  );
 }

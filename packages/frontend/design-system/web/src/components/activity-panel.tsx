@@ -1,25 +1,25 @@
-import { ChevronRightIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
+import { Button } from './button';
+import { Disclosure, DisclosurePanel, DisclosureTrigger } from './disclosure';
 
 /**
- * ActivityPanel — what a bot is doing and what happened under the hood, in a
- * full-height column at the right of its chat, so the chat itself holds only
- * the conversation. After Claude Code on the web's environment panel: a
- * 320px column, a hairline on its left edge, of sections, each a label over
- * a row or two of one shape (icon, words, a value on the right), a hairline
- * between sections. A section with nothing to say is left out by its caller,
- * never drawn empty. A busy section stays a row or two; the full list opens
- * in its place (`ActivityFeed`). It takes the ground of the pane it stands
- * in, which its caller paints.
+ * ActivityPanel — who a bot is and what it is doing, in a full-height column
+ * at the right of its chat, so the chat itself holds only the conversation:
+ * its face, name and state (`ActivityPanelHead`), then sections that fold,
+ * each a heading over rows of one shape (an icon on a tile, a name, up to two
+ * quieter lines under it). A section with nothing to say is left out by its
+ * caller, never drawn empty; a long one ends in a way to all of it
+ * (`ActivityPanelMore`). It takes the ground of the pane it stands in, which
+ * its caller paints.
  */
 function ActivityPanel({ className, ...props }: React.ComponentProps<'aside'>) {
   return (
     <aside
       data-slot="activity-panel"
       className={cn(
-        'flex h-full w-80 min-w-0 flex-col overflow-y-auto border-l border-border-subtle px-3 py-4 text-fg',
+        'flex h-full w-88 min-w-0 flex-col gap-5 overflow-y-auto border-l border-border-subtle px-4 pt-3 pb-6 text-fg',
         className,
       )}
       {...props}
@@ -27,47 +27,76 @@ function ActivityPanel({ className, ...props }: React.ComponentProps<'aside'>) {
   );
 }
 
-/** One section: its label, and the rows under it. The hairline above it is drawn for every section but the first. */
-function ActivityPanelSection({
-  label,
+/**
+ * The panel's top: the bot's face with its edit control on the corner, its
+ * name, and one line of state. `action` stands at the top right (a close).
+ */
+function ActivityPanelHead({
+  avatar,
+  edit,
+  name,
+  status,
   action,
   className,
-  children,
   ...props
-}: Omit<React.ComponentProps<'section'>, 'title'> & {
-  label: React.ReactNode;
-  /** A small control on the label's line, at the right (a gear, a close). */
+}: Omit<React.ComponentProps<'header'>, 'children'> & {
+  avatar: React.ReactNode;
+  edit?: React.ReactNode;
+  name: React.ReactNode;
+  status?: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
-    <section
-      data-slot="activity-panel-section"
-      className={cn(
-        'flex flex-col gap-0.5 [&+&]:mt-3 [&+&]:border-t [&+&]:border-border-subtle [&+&]:pt-3',
-        className,
-      )}
+    <header
+      data-slot="activity-panel-head"
+      className={cn('flex flex-col items-center', className)}
       {...props}
     >
-      <div className="flex min-h-7 items-center gap-2 px-2 pb-0.5">
-        <h3 className="m-0 flex-1 truncate text-[13px] font-medium text-fg-muted">{label}</h3>
-        {action}
+      <div className="flex h-8 w-full items-center justify-end">{action}</div>
+      <div className="relative">
+        {avatar}
+        {edit ? (
+          <span className="absolute -right-2.5 -bottom-2 flex rounded-pill bg-chat-ground p-1">{edit}</span>
+        ) : null}
       </div>
-      {children}
-    </section>
+      <h2 className="m-0 mt-4 max-w-full truncate text-[20px] leading-tight font-medium tracking-[-0.012em]">
+        {name}
+      </h2>
+      {/* Its line is kept while the state is read, so what is under it never moves. */}
+      <div className="mt-1 flex min-h-5 max-w-full items-center text-[13.5px] text-fg-muted">{status}</div>
+    </header>
   );
 }
 
-const ROW =
-  'flex min-h-9 w-full min-w-0 items-center gap-3 rounded-md px-2 py-1.5 text-left text-[14px] text-fg [&>svg]:size-4.5 [&>svg]:shrink-0 [&>svg]:text-fg-muted';
+/** One section: its heading, which folds it, and the rows under it. */
+function ActivityPanelSection({
+  label,
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof Disclosure>, 'title'> & { label: React.ReactNode }) {
+  return (
+    <Disclosure defaultOpen data-slot="activity-panel-section" className={className} {...props}>
+      <DisclosureTrigger className="min-h-8 px-1">
+        <span className="text-[15px]">{label}</span>
+      </DisclosureTrigger>
+      <DisclosurePanel className="mt-1 gap-0.5">{children}</DisclosurePanel>
+    </Disclosure>
+  );
+}
+
+const ROW = 'flex w-full min-w-0 items-start gap-3 rounded-md px-1 py-2 text-left';
 
 /**
- * A row: its icon, its words (truncated), and `detail` on the right in
- * figures. With `onClick` it is a button that opens what it sums up, and
- * says so with a chevron.
+ * A row: its icon on a tile, its name, and under it `note` (what it is doing,
+ * when it runs) and `detail` (its time, how often), each a line. With
+ * `onClick` the whole row is a button that opens the thing.
  */
 function ActivityPanelRow({
   icon,
   detail,
+  note,
+  tone = 'default',
   onClick,
   className,
   children,
@@ -75,18 +104,28 @@ function ActivityPanelRow({
 }: Omit<React.ComponentProps<'div'>, 'onClick'> & {
   icon?: React.ReactNode;
   detail?: React.ReactNode;
+  note?: React.ReactNode;
+  /** `danger` for a failure: the icon goes red. */
+  tone?: 'default' | 'danger';
   onClick?: () => void;
 }) {
   const body = (
     <>
-      {icon}
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {detail ? (
-        <span className="figures flex shrink-0 items-center gap-1.5 text-[12.5px] text-fg-muted">
-          {detail}
+      {icon ? (
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-sm bg-hover-surface [&>svg]:size-4.5',
+            tone === 'danger' ? 'text-danger' : 'text-fg-muted',
+          )}
+        >
+          {icon}
         </span>
       ) : null}
-      {onClick ? <ChevronRightIcon className="size-3.5! text-fg-subtle" aria-hidden /> : null}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 self-center">
+        <span className="line-clamp-2 text-[14px] leading-snug text-fg">{children}</span>
+        {note ? <span className="truncate text-[13px] text-fg-muted">{note}</span> : null}
+        {detail ? <span className="truncate text-[12.5px] text-fg-subtle">{detail}</span> : null}
+      </span>
     </>
   );
   if (onClick) {
@@ -112,12 +151,19 @@ function ActivityPanelRow({
   );
 }
 
+/** The way to all of a section, centred under its rows: a `Button`, or a link through `render`. */
+function ActivityPanelMore({ className, ...props }: React.ComponentProps<typeof Button>) {
+  return (
+    <Button variant="ghost" size="sm" className={cn('mt-1 self-center', className)} {...props} />
+  );
+}
+
 /** A few lines of prose under a label, muted: a recap, a note. */
 function ActivityPanelText({ className, ...props }: React.ComponentProps<'p'>) {
   return (
     <p
       data-slot="activity-panel-text"
-      className={cn('m-0 px-2 pt-0.5 pb-1.5 text-[13px] leading-relaxed text-fg-muted', className)}
+      className={cn('m-0 px-1 pt-0.5 pb-1.5 text-[13px] leading-relaxed text-fg-muted', className)}
       {...props}
     />
   );
@@ -188,4 +234,4 @@ function ActivityFeedRow({
   );
 }
 
-export { ActivityFeed, ActivityFeedRow, ActivityPanel, ActivityPanelRow, ActivityPanelSection, ActivityPanelText };
+export { ActivityFeed, ActivityFeedRow, ActivityPanel, ActivityPanelHead, ActivityPanelMore, ActivityPanelRow, ActivityPanelSection, ActivityPanelText };

@@ -525,7 +525,49 @@
         "loop": "Loop run {{run}}",
         "goal": "Goal: continuation {{step}}"
       },
-      "loadFailed": "Could not load what the bot watches and when its routines run."
+      "loadFailed": "Could not load the bot's activity.",
+      "sessions": "Sessions",
+      "sessionsMore_one": "Show {{count}} more",
+      "sessionsMore_other": "Show {{count}} more",
+      "edit": "Edit {{name}}",
+      "tabs": {
+        "label": "What to show about the bot",
+        "activity": "Activity",
+        "permissions": "Permissions",
+        "memory": "Memory",
+        "skills": "Skills"
+      },
+      "state": {
+        "working": "Working",
+        "connected": "Connected",
+        "offline": "Its host is offline"
+      },
+      "sessionCount_one": "{{count}} session",
+      "sessionCount_other": "{{count}} sessions",
+      "routineCount_one": "{{count}} routine",
+      "routineCount_other": "{{count}} routines",
+      "allRoutines": "See all routines",
+      "latest": "Latest",
+      "allActivity": "See all activity",
+      "changePermissions": "Change permissions",
+      "facts_one": "{{count}} thing it remembers",
+      "facts_other": "{{count}} things it remembers",
+      "noFacts": "Nothing yet. Tell it something to remember in the chat.",
+      "addedByYou": "Added by you",
+      "learned": "Learned by the bot",
+      "openMemory": "Open memory",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skills",
+      "noSkills": "None yet. Ask it to save how it did something as a skill.",
+      "openSkills": "Open skills"
+    },
+    "sessionLine_one": "{{count}} session",
+    "sessionLine_other": "{{count}} sessions",
+    "sessionBeside": {
+      "label": "Session",
+      "back": "Back to activity",
+      "close": "Close session",
+      "openFull": "Open on its own page"
     }
   },
   "settings": {

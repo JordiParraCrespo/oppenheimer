@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { BotOpenTab } from '@/bots/bot-open-tab/bot-open-tab';
 import { BotChatScreen } from '@/bots/screens/bot-chat/bot-chat';
 import { SessionTabs } from '@/sessions/session-tabs/session-tabs';
+import { SideSession } from '@/sessions/side-session/side-session';
 
 /**
  * A bot's chat inside Sessions, beside the section's own sidebar, under the
@@ -21,6 +22,9 @@ function SectionBotRoute() {
     <BotChatScreen
       key={botId}
       botId={botId}
+      session={(sessionId, controlsIn) => (
+        <SideSession sessionId={sessionId} controlsIn={controlsIn} />
+      )}
       tabs={
         <SessionTabs
           shown={{ kind: 'bot', id: botId }}

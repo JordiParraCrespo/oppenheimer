@@ -111,10 +111,20 @@ module.exports = {
   'bots/dialogs/add-bot-whatsapp-chats': {
     reads: ['bot-whatsapp-chat-candidates'],
   },
+  'bots/screens/bot-chat/bot-chat-pane': {
+    reads: ['bot-session-beside'],
+  },
   // The chat's pane shows the feed in the panel's place, over the same wakes.
   'bots/screens/bot-chat/bot-chat-pane/bot-activity-panel': {
     exposes: ['bot-activity-feed'],
-    reads: ['bot-activity-feed'],
+    reads: [
+      'bot-activity-feed',
+      'bot-panel-activity',
+      'bot-panel-head',
+      'bot-panel-memory',
+      'bot-panel-permissions',
+      'bot-panel-skills',
+    ],
   },
   'bots/screens/bot-gateways': {
     reads: ['bot-urgent-notices'],
@@ -154,6 +164,9 @@ module.exports = {
   },
   'bots/screens/person-memory': {
     reads: ['kept-fact-row', 'person-about', 'person-facts'],
+  },
+  'bots/session-line': {
+    reads: ['session-line-link'],
   },
   'bots/section-bots': {
     reads: ['section-bots-list', 'section-bots-menu'],

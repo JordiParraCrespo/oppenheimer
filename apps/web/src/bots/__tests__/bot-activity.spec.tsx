@@ -1,7 +1,9 @@
 import type { BotToolStep } from '@oppenheimer/frontend-consumer';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BotActivity } from '../bot-transcript/bot-activity/bot-activity';
+import { SessionBesideContext } from '../hooks/use-session-beside';
 import { ToolCallsShownContext } from '../hooks/use-tool-calls-shown';
 
 /**
@@ -16,6 +18,15 @@ vi.mock('react-i18next', async (importOriginal) => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'en' } }),
 }));
 
+const { useSession } = vi.hoisted(() => ({ useSession: vi.fn() }));
+vi.mock('@oppenheimer/frontend-consumer/react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@oppenheimer/frontend-consumer/react')>()),
+  useSession,
+}));
+
+beforeEach(() => {
+  useSession.mockReturnValue({ data: undefined });
+});
 afterEach(cleanup);
 
 const SESSION = '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c';
@@ -51,6 +62,37 @@ describe('BotActivity with tool calls hidden', () => {
     const [link, ...more] = screen.getAllByRole('link', { name: /bots\.chat\.openSession/ });
     expect(more).toHaveLength(0);
     expect(link?.getAttribute('href')).toBe(`/sessions/${SESSION}`);
+  });
+
+  // What breaks this: a press that leaves the chat for the session's page when
+  // the session can stand beside it, or a Cmd-press that no longer opens a tab.
+  it('names the session and opens it beside the chat, a modified press left to the browser', () => {
+    useSession.mockReturnValue({ data: sessionEntity({ id: SESSION, name: 'Add the invoice' }) });
+    const open = vi.fn();
+    render(
+      <SessionBesideContext value={open}>
+        <ToolCallsShownContext value={false}>
+          <BotActivity steps={[step('a', { sessionId: SESSION })]} />
+        </ToolCallsShownContext>
+      </SessionBesideContext>,
+    );
+    const link = screen.getByRole('link', { name: /Add the invoice/ });
+    expect(link.textContent).toContain('sessions.session.state.working');
+    expect(fireEvent.click(link, { metaKey: true })).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+    expect(fireEvent.click(link)).toBe(false);
+    expect(open).toHaveBeenCalledWith(SESSION);
+  });
+
+  it('folds several sessions into one count that opens to each', () => {
+    render(
+      <ToolCallsShownContext value={false}>
+        <BotActivity steps={[step('a', { sessionId: 's-1' }), step('b', { sessionId: 's-2' })]} />
+      </ToolCallsShownContext>,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /bots\.chat\.sessionLine/ }));
+    expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 
   it('draws nothing for calls that made nothing to keep', () => {
