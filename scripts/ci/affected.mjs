@@ -42,6 +42,7 @@ import {
   consoleFilesToFollow,
   readsFromDisk,
   rootManifestChange,
+  selectedPackages,
 } from './selection.mjs';
 
 /** App directory under apps/ → the workspace package the image is built from. */
@@ -153,7 +154,7 @@ if (base) {
     reason = `${changed.length} changed file(s) since ${base}`;
     // Turborepo counts uncommitted files as changed whatever TURBO_SCM_HEAD says.
     packages = turboPackages(['--affected'], { TURBO_SCM_BASE: base, TURBO_SCM_HEAD: 'HEAD' });
-    packages = [...new Set([...packages, ...sorted.owners])];
+    packages = selectedPackages(packages, sorted.owners);
     consoleFiles = consoleFilesToFollow({
       changed,
       packages,

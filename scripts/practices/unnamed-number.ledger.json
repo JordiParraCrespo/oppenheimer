@@ -77,6 +77,7 @@
   "apps/web/src/tasks/screens/work-analytics/hooks/use-work-analytics-query.ts": 1,
   "packages/agents-sdk/src/models/model.errors.ts": 1,
   "packages/backend/llm/src/http.ts": 2,
+  "packages/evals-sdk/src/judge.ts": 1,
   "packages/frontend/consumer/src/modules/organizations/slugify.ts": 1,
   "packages/frontend/web/src/desktop/lib/desktop-channel.ts": 1,
   "packages/frontend/web/src/markdown/hooks/use-pan-zoom.ts": 1,

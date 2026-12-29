@@ -45,7 +45,7 @@ answered, or answers what was theirs to say.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-session-unblock                   # every case, 3 runs each
 pnpm eval:bot-session-unblock --case run-tests  # one case
 pnpm eval:bot-session-unblock --runs 5

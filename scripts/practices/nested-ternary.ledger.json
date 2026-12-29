@@ -106,6 +106,7 @@
   "scripts/evals/bot-no-connector/run.ts": 2,
   "scripts/evals/bot-session-unblock/run.ts": 2,
   "scripts/evals/bot-urgent-notice/run.ts": 1,
+  "scripts/evals/bot-web-research/run.ts": 1,
   "scripts/evals/feature-flags/run.mjs": 1,
   "scripts/evals/interface-design/run.mjs": 1,
   "scripts/evals/query-keys/run.mjs": 1,

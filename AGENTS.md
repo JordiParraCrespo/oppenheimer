@@ -55,6 +55,7 @@ packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on 
              shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
+             evals-sdk (runs an eval: cases, checks, judges, one version against another)
              translations (i18n JSON) · math (exact numbers and money; depends on nothing)
              backend/  agents authz cache core ddd email error-reporting i18n llm storage
              frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
@@ -73,7 +74,7 @@ translations → web, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web
 frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → go/httpx · go/* → runner
-http-client → cli, mcp
+http-client → cli, mcp · evals-sdk → scripts/evals
 ```
 
 Each app and package has a `README.md` (purpose, exports, usage) and an

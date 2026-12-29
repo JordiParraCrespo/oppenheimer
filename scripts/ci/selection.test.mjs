@@ -15,6 +15,7 @@ import {
   OWNED_PATHS,
   readsFromDisk,
   rootManifestChange,
+  selectedPackages,
 } from './selection.mjs';
 
 test('the pipeline, the lockfile and the workflow still force a full run', () => {
@@ -93,6 +94,30 @@ test('the practices, the review step, the hooks and their tests force no full ru
 test("an eval's cases select nothing", () => {
   const file = 'scripts/evals/frontend-audit/cases/u7-slab/case.json';
   assert.deepEqual(classify([file]), { global: [], lintOnly: [file], owners: [] });
+});
+
+test("an eval's own code selects the evals, whose typecheck reads it", () => {
+  for (const file of ['scripts/evals/bot-react/run.ts', 'scripts/evals/package.json']) {
+    assert.deepEqual(
+      classify([file]),
+      { global: [], lintOnly: [file], owners: ['@oppenheimer/evals'] },
+      file,
+    );
+  }
+  // TypeScript a graded agent is given is a case, not the eval's code.
+  const given = 'scripts/evals/frontend-audit/cases/u7-slab/src/panel.ts';
+  assert.deepEqual(classify([given]), { global: [], lintOnly: [given], owners: [] });
+});
+
+test("Turborepo counting an eval's case as the evals package's selects nothing", () => {
+  const evals = '@oppenheimer/evals';
+  assert.deepEqual(selectedPackages([evals], []), []);
+  assert.deepEqual(selectedPackages([evals, '@oppenheimer/web'], []), ['@oppenheimer/web']);
+  // Their own code, the API's and the SDK's are what they compile.
+  assert.deepEqual(selectedPackages([evals], [evals]), [evals]);
+  for (const name of ['@oppenheimer/api', '@oppenheimer/evals-sdk']) {
+    assert.deepEqual(selectedPackages([name, evals], []), [name, evals]);
+  }
 });
 
 test('the checks that run only with the console select it, not everything', () => {

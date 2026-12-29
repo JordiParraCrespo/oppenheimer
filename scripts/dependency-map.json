@@ -58,6 +58,8 @@
     "backend-llm": [],
     "backend-storage": [],
     "env": [],
+    "evals": ["api", "backend-agents", "backend-authz", "backend-core", "evals-sdk", "shared"],
+    "evals-sdk": [],
     "api-client": [],
     "frontend-consumer": ["api-client", "frontend-core", "shared"],
     "frontend-core": ["api-client", "shared"],

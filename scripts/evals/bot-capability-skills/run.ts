@@ -82,12 +82,18 @@ const none = undefined as never;
 const AREAS = {
   mail: () => [
     new BotMailToolsFactory(none, none, none, none),
-    new BotRoutineToolsFactory(none, none),
-    new BotSkillToolsFactory(none, none),
-    new BotSelfToolsFactory(none, none, none),
+    new BotRoutineToolsFactory(none, none, none),
+    new BotSkillToolsFactory(none, none, none),
+    new BotSelfToolsFactory(none, none),
   ],
-  computer: () => [new BotComputerToolsFactory(none), new BotSkillToolsFactory(none, none)],
-  browser: () => [new BotBrowserToolsFactory(none), new BotSkillToolsFactory(none, none)],
+  computer: () => [
+    new BotComputerToolsFactory(none, none),
+    new BotSkillToolsFactory(none, none, none),
+  ],
+  browser: () => [
+    new BotBrowserToolsFactory(none, none),
+    new BotSkillToolsFactory(none, none, none),
+  ],
   all: () => everyArea,
 };
 
