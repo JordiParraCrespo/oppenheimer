@@ -35,8 +35,8 @@ Contents: [Structure](#1-module-structure) ·
 ## 1. Module structure
 
 Every directory under `src/` except `config`, `database` and `__tests__` is
-one flat module with the same closed set of directories. The table of
-directories and file names is in
+one module with the same closed set of directories. The table of directories and
+file names, and how a module too large to read holds smaller ones, is in
 [`ARCHITECTURE.md`, "The module contract"](./ARCHITECTURE.md#the-module-contract).
 
 ```mermaid
@@ -116,7 +116,9 @@ Decisions worth knowing before you argue with them:
 which. The key is the importer: `"tasks": ["projects", "sessions"]` lets
 `src/tasks` import from those two. An import with no entry fails, and so does
 an entry nothing uses, so a new coupling is always a visible line in the diff. Modules never
-form a cycle, listed or not, and a type-only import counts.
+form a cycle, listed or not, and a type-only import counts. All of this holds between
+a module and one in its `modules/` too, which goes by its path:
+`"<module>/modules/<part>": ["<module>"]`.
 
 What another module may import is its public surface: `domain/`, `dtos/`, its
 ports, DI tokens, `*.command.ts` and `*.query.ts`, guards, decorators,
@@ -164,11 +166,11 @@ from a feature it declares as a token that the feature binds, as `roles` binds
 `ABILITY`.
 
 > **Enforced by** `pnpm check:api-structure` (the graph, and cycles) and `arch`
-> (`no-cross-module-internals`, `only-wiring-imports-a-module`,
-> `auth-is-a-kernel`, `no-circular`).
-> **Status:** shipped: 125 edges and no cycle between modules. Imports
-> of the kernel (`auth`, `authz`) are not in the graph, so its cycles with some
-> features are not caught, and some modules still take another's whole repository port.
+> (`no-cross-module-internals`, `no-module-imports-the-root`,
+> `only-wiring-imports-a-module`, `auth-is-a-kernel`, `no-circular`).
+> **Status:** shipped: no cycle between modules. Imports of the kernel (`auth`,
+> `authz`) are not in the graph, so its cycles with some features are not caught,
+> and some modules still take another's whole repository port.
 
 ## 3. Query boundaries
 
@@ -318,7 +320,8 @@ runs up, down and up again on a scratch database.
 > [`migration-timestamps.spec.ts`](./src/__tests__/migration-timestamps.spec.ts)
 > (names, folders, shared or future timestamps) and
 > [`schema.integration.spec.ts`](./src/__tests__/schema.integration.spec.ts)
-> (column types, foreign-key indexes, every `down()` and up again). Whether a
+> (the design rules in [`schema-rules.ts`](./src/__tests__/schema-rules.ts), entities
+> that say what the migrations built, every `down()` and up again). Whether a
 > change is safe for the previous release is a reviewer's question.
 > **Status:** shipped.
 > Rules: [`database-design.md`](../../.agents/rules/database-design.md),
@@ -964,11 +967,13 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 
 | Rule | Held by | Exceptions live in |
 | --- | --- | --- |
-| directories, file names, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`check-api-structure.mjs`](../../scripts/check-api-structure.mjs) |
+| directories, the names of files and of controllers, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`check-api-structure.mjs`](../../scripts/check-api-structure.mjs) |
 | response DTOs built in mappers, bounded lists | `pnpm check:api-structure` | the same |
 | which module may import which | `pnpm check:api-structure` | [`module-graph.json`](./module-graph.json) |
 | no cycle between modules, kernel aside | `pnpm check:api-structure` | none |
-| layers, ports, purity, kernel, no tests in production | `pnpm --filter @oppenheimer/api arch` | entries commented "Ledger" in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs) |
+| layers, ports, purity, input and output behind adapters (but for what a `*.util.ts` or a `*.config.ts` of `infrastructure/` does), kernel, no tests in production, the error reporter loads no Nest | `pnpm --filter @oppenheimer/api arch` | `pathNot` entries that name a file in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs), each with its reason |
+| each of those rules is an error and refuses what it should, and a new one needs a case | `module-boundary-rules.spec.ts` | two rules with a test of their own, named in the spec |
+| `main.ts` loads the error reporter first | `module-boundary-rules.spec.ts` | none |
 | what a backend package's types expose | `pnpm check:public-api` | `ALLOWED` in [`check-backend-public-api.mjs`](../../scripts/check-backend-public-api.mjs) |
 | no agent SDK behind the bot turn SDK | `pnpm --filter @oppenheimer/backend-agents arch` | none |
 | the agents SDK imports nothing but itself, in code and in types | its `build` (no Node types), `arch`, `smoke` and `pnpm check:public-api` | none |
@@ -984,7 +989,8 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | a module's own errors raised as named classes | `named-errors.spec.ts` | lists in the spec |
 | one owner per cache namespace | `cache-key-owners.spec.ts` | the list in the spec |
 | every method of a port on its fake | `port-fakes.spec.ts` | none |
-| migrations: names, `down()`, `timestamptz`, indexes | `migration-timestamps.spec.ts`, `schema.integration.spec.ts` | a list in the spec |
+| migrations: names, timestamps, folders, `down()` | `migration-timestamps.spec.ts`, `schema.integration.spec.ts` | a list in the spec |
+| the schema they build: types, keys, indexes, names, entities that say the same | `schema.integration.spec.ts` | [`schema-rules.ts`](./src/__tests__/schema-rules.ts) and a list in the spec |
 | prompts current, used and out of strings | `prompt-files.spec.ts`, `pnpm check:prompt-strings` | `LEDGER` in [`check-prompt-strings.mjs`](../../scripts/check-prompt-strings.mjs) |
 
 An entry in a ledger names a known breach and its reason. Adding one deserves

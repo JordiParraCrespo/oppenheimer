@@ -16,11 +16,12 @@
  * as `pnpm --filter @oppenheimer/api arch`, so the two checks never disagree
  * on what imports what. Run with `pnpm check:api-structure`.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cruise } from 'dependency-cruiser';
 import extractTSConfig from 'dependency-cruiser/config-utl/extract-ts-config';
+import { moduleOf, modulesIn } from '../packages/tsconfig/depcruise/api-modules.cjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 
@@ -31,13 +32,8 @@ const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
  */
 const KERNELS = new Set(['auth', 'authz']);
 
-/** Directories under `src` that are not feature modules. */
-const NON_MODULES = new Set(['config', 'database', '__tests__']);
-
 /** Tests are held to the structure contract, not to the dependency direction. */
 const TESTS = '\\.spec\\.ts$|/__tests__/';
-
-const moduleOf = (path) => /^src\/([^/]+)\//.exec(path)?.[1];
 
 /** The modules each module's production code imports from, kernels left out. */
 async function moduleImports(apiDir, modules) {
@@ -118,9 +114,7 @@ function moduleCycles(graph) {
 export async function checkModuleGraph(apiDir) {
   const errors = [];
   const fail = (kind, message) => errors.push({ kind, message });
-  const modules = readdirSync(join(apiDir, 'src'), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !NON_MODULES.has(entry.name))
-    .map((entry) => entry.name);
+  const modules = modulesIn(join(apiDir, 'src'));
   const listed = JSON.parse(readFileSync(join(apiDir, 'module-graph.json'), 'utf8')).modules ?? {};
   for (const [from, targets] of Object.entries(listed)) {
     if (Array.isArray(targets)) continue;

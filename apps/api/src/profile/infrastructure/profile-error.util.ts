@@ -1,7 +1,10 @@
 import { namedCatalogErrors } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
-import { type BetterAuthFailure, betterAuthInvoker } from '../auth/infrastructure/better-auth.util';
-import { ProfileErrors } from './domain/profile.errors';
+import {
+  type BetterAuthFailure,
+  betterAuthInvoker,
+} from '../../auth/infrastructure/better-auth.util';
+import { ProfileErrors } from '../domain/profile.errors';
 
 /**
  * Better Auth's error codes → this module's catalog.

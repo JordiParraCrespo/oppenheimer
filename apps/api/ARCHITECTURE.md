@@ -32,21 +32,37 @@ what is described here. When they disagree, fix the code or update both together
 
 - **Domain** depends on nothing but `@oppenheimer/backend-ddd/domain`,
   `@oppenheimer/backend-authz`, `@oppenheimer/shared`, another module's
-  `domain/` and node core. No NestJS, no TypeORM, no `oxide.ts`, no `express`.
+  `domain/` and the part of node core that does no input or output, which the
+  import rule `domain-does-no-io` lists (`node:crypto`, `node:util` and a few
+  more). No NestJS, no TypeORM, no `oxide.ts`, no `express`.
   (`backend-authz` is in that list because the resource declaration a module's
   domain owns is written against it. The ddd package's root also loads its
   TypeORM half, so a domain imports the `/domain` entrypoint, and a cursor
-  policy `/paging`; a type-only import of the root is allowed. `domain-stays-pure` and
-  `domain-loads-ddd-domain` in `.dependency-cruiser.cjs` are the enforced
-  statement of this.)
+  policy `/paging`; a type-only import of the root is allowed.)
 - **Application** (handlers) depends on the domain and on **repository ports**,
-  never on the concrete repository.
+  never on the concrete repository, and runs no statement of its own: it hands the
+  `manager` of a transaction on to its ports. A command, a query or a handler names no
+  controller, request DTO, guard, decorator or interceptor, and nothing of Express.
+  Neither does what handlers share in `application/`, which names no response DTO either.
 - **Infrastructure** (`database/`) implements the ports and maps domain ↔ ORM.
+  Like `application/`, it imports no handler, and names no controller or
+  request DTO, not even with `import type`.
 - **Interface adapters** (controllers) only translate HTTP ↔ command/query bus.
+  They call no handler and inject no port.
+
+`.dependency-cruiser.cjs` is the enforced statement of this, but for two things that
+no import shows, which a reviewer looks for: that a use case runs no statement, and
+that a controller is handed the buses and what builds its answer, and nothing else of
+`application/`. A mapper builds it, and has no port. Where an answer needs one, a
+factory in `application/` builds it: `SessionResponseFactory`, which
+`application-knows-no-interface` lets through by name. Four controllers of `profile`
+ask the avatar storage themselves. `controllers-inject-no-port` names those four,
+until `GetProfileQuery` answers with the avatar's link.
 
 ## The module contract
 
-Every directory under `src/` is a module, and every module is cut the same way.
+Every directory under `src/` is a module, and so is every one in the `modules/`
+of a module (below). Every module is cut the same way.
 There is **one shape**, and nothing in it is optional in the sense of "you may
 put this elsewhere" — only in the sense that **a directory appears when it has
 something to hold**. There are no placeholder directories: a module with
@@ -86,6 +102,14 @@ capability, in kebab-case and one level deep (`bots-chat/domain/approvals/`,
 it. The folder holds what the layer holds, the same name means the same
 capability in both layers, and `domain/events/`, `application/event-handlers/`
 and the specs stay where they are.
+
+A module too large to read may hold smaller ones, in its `modules/`:
+`<module>/modules/<part>/`. A part is a module like any other: the whole shape, a
+`*.module.ts`, tables and migrations of its own, and no `modules/`. The one around
+it is another module to it, and it to that one. Each imports only what the other
+publishes, and one of the two imports nothing of the other, since modules form no
+cycle. A part owns something, as every module does: rows, a vendor, a word of the
+product. What only sorts files is a capability folder.
 
 Six rules follow from the table and are worth stating on their own, because
 they are the ones that decay first:
@@ -486,6 +510,8 @@ the domain. Manual checklist:
 4. `*.mapper.ts`, `*.di-tokens.ts`, `dtos/*.response.dto.ts`.
 5. `*.module.ts` — import `CqrsModule` + `TypeOrmModule.forFeature([OrmEntity])`,
    register handlers, bind `{ provide: X_REPOSITORY, useClass: XRepository }`.
+   Then name the module in the `imports` of `src/app.module.ts`, one inside
+   another module too: Nest loads none that no other names.
 6. Reuse Zod schemas from `@oppenheimer/shared` for request DTOs.
 7. After endpoint changes: `pnpm generate:api-client`. Add a changeset.
 8. `pnpm check:api-structure` and `pnpm --filter @oppenheimer/api arch` must pass.
@@ -552,27 +578,30 @@ graph can still be unnavigable.
 
 - **`scripts/check-api-structure.mjs`** is the module contract above, executable
   — the closed directory set, the file names each admits, use-case slice
-  completeness, the dissolved buckets, the route rule, the line caps and the
-  mapper rule. Its `LEDGER` lists the known breaches, each with a reason, and
+  completeness, the name of a controller, the dissolved buckets, the route rule,
+  the line caps and the mapper rule. Its `LEDGER` lists the known breaches, each with a reason, and
   fails on an entry with none or one that no longer matches. Beside it,
   **`scripts/check-api-module-graph.mjs`** holds the module graph on
   dependency-cruiser's own edges: `apps/api/module-graph.json` lists which
-  module may import from which (`auth` and `authz` are the kernel and need no entry). A
+  module may import from which (`auth` and `authz` are the kernel and need no entry;
+  one inside another goes by its path, `<module>/modules/<part>`). A
   module that starts importing from one it is not listed against fails, so a
   new coupling between features is a reviewed edit to that file; a listed
   edge nothing uses any more fails until it is deleted, so the graph only
   shrinks on its own. A cycle between modules fails too, listed or not. Run
   `pnpm check:api-structure`.
 - **`.dependency-cruiser.cjs`** encodes the boundaries (domain purity, no
-  outward domain imports, handlers use ports not adapters, controllers go
-  through the bus, TypeORM and Better Auth stay behind adapters, no cross-slice
-  and no cross-module internals). Run `pnpm --filter @oppenheimer/api arch`.
-- **Ledger entries.** Where a dependency rule carries a `pathNot` naming
-  specific files under a "Ledger" comment, those are known violations awaiting
-  a refactor, not exemptions, and the comment says what each is waiting for.
-  The accepted exceptions are few and say so: the sign-up handler in the auth
-  kernel, `app.module.ts` and `database/seed.ts` as composition roots. Adding a
-  name to one of those lists deserves the same scrutiny as deleting the rule.
+  import of an outer layer, handlers and guards use ports not adapters,
+  controllers go through the bus, TypeORM, Better Auth and all other input and
+  output stay behind adapters, no cross-slice and no cross-module internals).
+  It does not refuse a handler that calls a `*.util.ts` or a `*.config.ts` of
+  `infrastructure/` which reads a file or calls out itself, with no port between them.
+  Run `pnpm --filter @oppenheimer/api arch`. `module-boundary-rules.spec.ts`
+  shows each rule what it has to refuse, and fails for a rule with no case.
+- **Ledger entries.** Where a dependency rule carries a `pathNot` naming a
+  specific file, the comment says why the file is accepted, or which change it
+  waits for. Adding a name to one of those lists deserves the same scrutiny as
+  deleting the rule.
 - **`pnpm ci:local`** runs both in its lint job, before a push. Pull requests
   get no GitHub CI: the report they carry is the proof, and the scheduled run
   on `main` repeats it.

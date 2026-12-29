@@ -32,3 +32,4 @@ the same way.
 
 The dependency-cruiser factories in `depcruise/` are described in [`.agents/rules/frontend-architecture.md`](../../.agents/rules/frontend-architecture.md),
 except `backend-package.cjs`, which is [`.agents/rules/backend-packages.md`](../../.agents/rules/backend-packages.md) ("Imports").
+`api-modules.cjs` is no factory: it says what a module of the API is ([`apps/api/ARCHITECTURE.md`](../../apps/api/ARCHITECTURE.md), "The module contract").
