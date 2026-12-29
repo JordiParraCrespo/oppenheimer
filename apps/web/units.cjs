@@ -258,9 +258,6 @@ module.exports = {
   'projects/screens/projects': {
     reads: ['projects-list'],
   },
-  'public/screens/landing': {
-    reads: ['landing-hero', 'landing-privacy', 'landing-closing'],
-  },
   'pull-requests/screens/pull-request-analytics': {
     reads: ['analytics-overview', 'analytics-project-not-read'],
   },

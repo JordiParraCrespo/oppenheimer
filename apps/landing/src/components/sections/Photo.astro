@@ -1,0 +1,35 @@
+---
+import { Image } from 'astro:assets';
+import einstein from '@oppenheimer/design-system-web/assets/imagery/oppenheimer-einstein.webp';
+import portrait from '@oppenheimer/design-system-web/assets/imagery/oppenheimer-portrait.webp';
+import shared from '@oppenheimer/translations/en/browser.json';
+
+const PHOTOS = {
+  portrait: { src: portrait, position: '50% 22%' },
+  einstein: { src: einstein, position: '50% 30%' },
+};
+
+/** An archive photograph in the sign-in screens' frame, with its caption under it. */
+interface Props {
+  photo: keyof typeof PHOTOS;
+  /** Above the fold: loaded with the page. */
+  eager?: boolean;
+}
+
+const { photo, eager = false } = Astro.props;
+const { src, position } = PHOTOS[photo];
+---
+
+<figure class="w-full max-w-117 min-[900px]:justify-self-end">
+  <Image
+    src={src}
+    alt={shared.auth.art.slides[photo].alt}
+    widths={[468, 936]}
+    sizes="(min-width: 500px) 468px, 100vw"
+    loading={eager ? 'eager' : 'lazy'}
+    fetchpriority={eager ? 'high' : 'auto'}
+    style={{ objectPosition: position }}
+    class="aspect-4/5 w-full rounded-xl object-cover"
+  />
+  <figcaption class="mt-3 text-xs text-fg-subtle">{shared.auth.art.slides[photo].caption}</figcaption>
+</figure>

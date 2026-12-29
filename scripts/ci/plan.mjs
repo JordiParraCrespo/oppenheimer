@@ -198,6 +198,8 @@ export function plan(
   add('lint', 'Duplication budget', 'pnpm', ['check:duplication'], { lane: 'lint repo' });
   // The runner release path's refusals: no keys, unsigned, tampered.
   add('lint', 'Runner release publishing', 'pnpm', ['check:runner-release'], { lane: 'lint repo' });
+  // A server's setting never breaks the release already running on it.
+  add('lint', 'Dev deployment', 'pnpm', ['check:deploy'], { lane: 'lint repo' });
   add('lint', 'Frontend structure', 'pnpm', ['check:structure'], { lane: 'lint web' });
   // The design-system catalog names only public components, and every
   // component has a row or an `// uncatalogued:` reason (`scripts/ui-catalog.mjs`).

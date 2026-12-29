@@ -1,22 +1,14 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { LandingScreen } from '@/public/screens/landing/landing';
 import { railLanding } from '@/sessions/lib/rail-landing';
 
 /**
- * The front door. Signed in, it is the landing every "go to the console"
- * points at: the first list of the reader's rail (`railLanding`), with
- * `replace`, so Back never returns to an address that only redirects. Signed
- * out, it says what the product is.
+ * The console's front door, and the landing every "go to the console" points
+ * at: the first list of the reader's rail (`railLanding`), or the sign-in form
+ * when nobody is signed in. `replace`, so Back never returns to an address
+ * that only redirects.
  */
 export const Route = createFileRoute('/')({
   beforeLoad: ({ context }) => {
-    if (context.auth.isAuthenticated) {
-      throw redirect({ to: railLanding(), replace: true });
-    }
+    throw redirect({ to: context.auth.isAuthenticated ? railLanding() : '/login', replace: true });
   },
-  component: HomePage,
 });
-
-function HomePage() {
-  return <LandingScreen />;
-}

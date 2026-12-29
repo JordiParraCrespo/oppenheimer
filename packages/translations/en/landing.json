@@ -1,12 +1,12 @@
 {
   "navigation": {
     "label": "On this page",
+    "skip": "Skip to content",
     "agents": "Agents",
     "plan": "Plan",
     "bots": "Bots",
     "automations": "Automations",
-    "yourCode": "Your code",
-    "questions": "Questions"
+    "yourCode": "Your code"
   },
   "hero": {
     "title": "Run coding agents on your own machines",

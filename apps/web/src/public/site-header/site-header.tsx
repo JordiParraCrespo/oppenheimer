@@ -1,10 +1,9 @@
 import { BrandMark, Button, Wordmark } from '@oppenheimer/design-system-web';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-/** The public site's header. `children` is the page's own navigation, between the name and the ways in. */
-export function SiteHeader({ children }: { children?: ReactNode }) {
+/** The public pages' header: the name, and the ways in. */
+export function SiteHeader() {
   const { t } = useTranslation();
 
   return (
@@ -18,7 +17,6 @@ export function SiteHeader({ children }: { children?: ReactNode }) {
           <BrandMark size={24} aria-hidden="true" />
           <Wordmark />
         </Link>
-        {children}
         <div className="ml-auto flex items-center gap-2">
           <Button variant="ghost" render={<Link to="/login" />}>
             {t('public.navigation.signIn')}
