@@ -76,7 +76,6 @@ export function BotPanelActivity({
   const unnamed = (followUpsRead.data?.total ?? 0) - watched.length;
   // The API picks and orders them: the soonest first, then the paused ones.
   const scheduled = routinesRead.data?.items ?? [];
-  const routines = routinesRead.data?.total ?? 0;
   const today = dateFormatter(locale, { hour: 'numeric', minute: '2-digit' });
   const other = dateFormatter(locale, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   const when = (date: Date) => shortWhen(date, now, today, other);
@@ -101,7 +100,7 @@ export function BotPanelActivity({
         <BotPanelSessions sessions={sessions} when={when} onOpen={onOpenSession} />
       ) : null}
       {scheduled.length > 0 ? (
-        <ActivityPanelSection label={t('bots.chat.panel.routineCount', { count: routines })}>
+        <ActivityPanelSection label={t('bots.chat.panel.routines')}>
           {scheduled.map((routine) => (
             <ActivityPanelRow
               key={routine.id}

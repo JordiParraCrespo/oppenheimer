@@ -89,7 +89,11 @@ export function BotChat({
               beside && 'max-xl:invisible',
             )}
           >
-            <BotChatBody bot={bot} toolCallsShown={toolCalls.shown} dropsOn="pane">
+            <BotChatBody
+              bot={bot}
+              toolCallsShown={toolCalls.shown}
+              dropsOn={beside ? 'box' : 'pane'}
+            >
               <ErrorAlert error={error} fallback={t('bots.chat.loadFailed')} className="mb-4" />
               <ErrorAlert
                 error={copy.error}

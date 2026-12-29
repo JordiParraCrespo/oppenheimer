@@ -8,7 +8,7 @@ import {
 } from '@oppenheimer/frontend-consumer/react';
 import { ChatMailMessage, ChatMailSendNote, ErrorAlert } from '@oppenheimer/frontend-web';
 import type { BotApprovalDecision } from '@oppenheimer/shared/schemas/bot';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApprovalNoteForm } from './approval-note-form';
 import { ApprovalRequestDetails } from './approval-request-details';
@@ -26,11 +26,21 @@ import { useApprovalShortcuts } from './hooks/use-approval-shortcuts';
  * in the chat. It draws nothing while there is no card, or while the card is
  * being read: the chat is whole without it.
  */
-export function BotApprovalCard({ botId, name }: { botId: string; name: string }) {
+export function BotApprovalCard({
+  botId,
+  name,
+  keysFrom = 'page',
+}: {
+  botId: string;
+  name: string;
+  /** Where its keys are taken: anywhere on the bot's own page, on the `card` alone beside a session. */
+  keysFrom?: 'page' | 'card';
+}) {
   const { t } = useTranslation();
   const { data: approval, refetch } = useBotPendingApproval(botId);
   // A card someone else settled (a second tab, a new message) is read again.
   const decide = useDecideBotApproval({ onError: () => void refetch() });
+  const card = useRef<HTMLDivElement>(null);
   const [denying, setDenying] = useState(false);
   const voice = useVoiceDictation();
   const looks = approval ? approvalDecisionLooks(approval.details.decisions) : [];
@@ -44,13 +54,18 @@ export function BotApprovalCard({ botId, name }: { botId: string; name: string }
   };
   const pick = (decision: BotApprovalDecision) =>
     decision === 'deny' ? setDenying(true) : answer(decision);
-  useApprovalShortcuts(looks, Boolean(approval) && !denying && !decide.isPending, pick);
+  useApprovalShortcuts(
+    looks,
+    Boolean(approval) && !denying && !decide.isPending,
+    keysFrom === 'card' ? card : null,
+    pick,
+  );
 
   if (!approval) return null;
   const inFlight = decide.isPending ? (decide.variables?.decision ?? null) : null;
 
   return (
-    <Card padded role="group" aria-label={t('bots.chat.approval.needsInput')}>
+    <Card ref={card} padded role="group" aria-label={t('bots.chat.approval.needsInput')}>
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2.5">
           <Shield aria-hidden className="size-4 shrink-0 text-fg-muted" />

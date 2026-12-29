@@ -558,16 +558,14 @@
       "sessionCount_one": "{{count}} sesión",
       "sessionCount_other": "{{count}} sesiones",
       "sessionCount_many": "{{count}} sesiones",
-      "routineCount_one": "{{count}} rutina",
-      "routineCount_other": "{{count}} rutinas",
-      "routineCount_many": "{{count}} rutinas",
       "facts_one": "{{count}} cosa que recuerda",
       "facts_other": "{{count}} cosas que recuerda",
       "facts_many": "{{count}} cosas que recuerda",
       "skills_one": "{{count}} habilidad",
       "skills_other": "{{count}} habilidades",
       "skills_many": "{{count}} habilidades",
-      "sessionsMore_many": "Mostrar {{count}} más"
+      "sessionsMore_many": "Mostrar {{count}} más",
+      "routines": "Rutinas"
     },
     "sessionLine_one": "{{count}} sesión",
     "sessionLine_other": "{{count}} sesiones",

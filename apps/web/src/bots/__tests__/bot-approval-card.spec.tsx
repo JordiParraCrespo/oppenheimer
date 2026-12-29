@@ -193,4 +193,17 @@ describe('BotApprovalCard', () => {
     expect(screen.queryByRole('button', { name: 'bots.chat.approval.always' })).toBeNull();
     expect(buttons()).toEqual(['y', 'n', 'c']);
   });
+
+  // What breaks this: a letter typed on the session beside the chat deciding
+  // the card, which a narrow window hides under that session.
+  it('beside a session, takes its keys only from the card', () => {
+    state.approval = { id: 'a-1', tool: 'sessions_start', summary: 'Start it', details: details() };
+    render(<BotApprovalCard botId="bot-1" name="Scout" keysFrom="card" />);
+    fireEvent.keyDown(document.body, { key: 'y' });
+    expect(state.mutate).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'bots.chat.approval.approve' }), {
+      key: 'y',
+    });
+    expect(state.mutate).toHaveBeenCalledTimes(1);
+  });
 });

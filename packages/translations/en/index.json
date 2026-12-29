@@ -2530,8 +2530,6 @@
         },
         "sessionCount_one": "{{count}} session",
         "sessionCount_other": "{{count}} sessions",
-        "routineCount_one": "{{count}} routine",
-        "routineCount_other": "{{count}} routines",
         "allRoutines": "See all routines",
         "latest": "Latest",
         "allActivity": "See all activity",
@@ -2545,7 +2543,8 @@
         "skills_one": "{{count}} skill",
         "skills_other": "{{count}} skills",
         "noSkills": "None yet. Ask it to save how it did something as a skill.",
-        "openSkills": "Open skills"
+        "openSkills": "Open skills",
+        "routines": "Routines"
       },
       "sessionLine_one": "{{count}} session",
       "sessionLine_other": "{{count}} sessions",

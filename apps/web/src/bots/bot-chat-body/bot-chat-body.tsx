@@ -46,8 +46,9 @@ export function BotChatBody({
   /** Whether the transcript shows each turn's tool calls, the head's choice. */
   toolCallsShown: boolean;
   /**
-   * Where a dropped image is taken: anywhere on the `pane` on the bot's own
-   * page, on its `box` alone beside a session, where the rest is the session's.
+   * What of the screen is the bot's, for a dropped image, Escape and an
+   * approval's keys: the whole `pane` on its own page, its `box` and cards
+   * alone beside a session, where the rest is the session's.
    */
   dropsOn: 'pane' | 'box';
   children?: ReactNode;
@@ -90,7 +91,11 @@ export function BotChatBody({
       <div className="@container">
         <div className="px-3 pb-3 @2xl:px-8 @2xl:pb-4">
           <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
-            <BotApprovalCard botId={bot.id} name={bot.name} />
+            <BotApprovalCard
+              botId={bot.id}
+              name={bot.name}
+              keysFrom={dropsOn === 'box' ? 'card' : 'page'}
+            />
             <BotQuestionCard botId={bot.id} />
             <BotFormCard botId={bot.id} name={bot.name} />
             <ErrorAlert
