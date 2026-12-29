@@ -24,11 +24,13 @@ function write(path, text) {
 
 const botTurn = readFileSync(join(ROOT, 'scripts/evals/bot-turn.ts'), 'utf8');
 write('scripts/evals/bot-turn.ts', botTurn);
-// Of the API and the hooks it only hands on what they answer.
-for (const [, names, path] of botTurn.matchAll(/^import \{([^}]+)\} from '(\.\.\/[^']+)'/gm)) {
-  const file = path.endsWith('.mjs') ? path : `${path}.ts`;
+// Of the API, the hooks and the evals' SDK it only hands on what they answer.
+for (const [, names, from] of botTurn.matchAll(
+  /^(?:im|ex)port \{([^}]+)\} from '((?:\.\.|@oppenheimer)\/[^']+)'/gm,
+)) {
+  const path = from.startsWith('@') ? join('node_modules', from) : join('scripts/evals', from);
   write(
-    join('scripts/evals', file),
+    path.endsWith('.mjs') ? path : `${path}.ts`,
     names.replace(/(\w+),?/g, 'export function $1() { return new Set(); }\n'),
   );
 }
