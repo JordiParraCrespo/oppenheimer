@@ -1,15 +1,17 @@
 /** The checkout as the practices see it: what is on the disk, and what this branch made of what main had. */
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { branchBase, LARGEST_ANSWER } from '../../../.agents/hooks/branch.mjs';
 import { movesSince, PLAIN_DIFF } from '../../../.agents/hooks/change-since.mjs';
 import { checkoutSince } from './checkout-since.mjs';
+import { isSource } from './paths.mjs';
 
 /**
  * Committed or not, a file counts as it is on the disk:
  *
- *  - `list(prefix)`: every file under a directory;
+ *  - `list(prefix)`: every file under a directory, but for a source that is a
+ *    link, which is read where it leads;
  *  - `read(path)`: its text, or null for one that is not there;
  *  - `changed()`: the files this branch changed or added, and `removed()`, the
  *    ones it deleted or moved away;
@@ -32,8 +34,10 @@ export function checkoutTree(root) {
   const since = checkoutSince(root, base);
   // Git still lists a file that is deleted and not staged.
   const isThere = (path) => existsSync(join(root, path));
-  const all = since.list('').filter(isThere);
-  const changed = since.changed().filter(isThere);
+  const isLink = (path) => lstatSync(join(root, path)).isSymbolicLink();
+  const isRead = (path) => isThere(path) && !(isSource(path) && isLink(path));
+  const all = since.list('').filter(isRead);
+  const changed = since.changed().filter(isRead);
   const removed = since.changed().filter((path) => !isThere(path));
   const moves = removed.length > 0 ? movesSince(root, base) : new Map();
   const cameFrom = new Map([...moves].map(([from, to]) => [to, from]));

@@ -188,7 +188,8 @@ const IN_CONFLICT = /^<{7} /m;
 /**
  * Whether the ledger or the budget at `path` lets more through than it did. A
  * tool only lowers one, and writes the first ledger of a practice that is new,
- * so more was somebody's decision, and no check compares it with what it said.
+ * so more was somebody's decision. In a ledger `check-practices.mjs` does not take
+ * it, unless the branch changes the practice. In a budget nothing else sees it.
  */
 function letsMoreThrough(root, { base, moves }, path) {
   const left = pathsLeft(moves);

@@ -21,7 +21,7 @@ One file, `<id>.mjs`. The comment at the top of `scripts/check-practices.mjs` li
 
 1. Write it, then read what it finds in the whole tree: `node scripts/check-practices.mjs --only <id> --list`. If one hit in ten is code you would leave as it is, narrow it, or write a question instead.
 2. Write `<id>.test.mjs` with `support/harness.mjs`: the code it must find, and the code beside it that it must leave alone.
-3. `node scripts/check-practices.mjs --freeze <id>` writes `<id>.ledger.json`, a count for each file that broke the rule before. One hit more in such a file fails. Whoever fixes an old one runs `--shrink`, also where the fix is in another file, such as a spec or a fake. So does whoever moves such a file: its count goes with it.
+3. `node scripts/check-practices.mjs --freeze <id>` writes `<id>.ledger.json`, a count for each file that broke the rule before. One hit more in such a file fails. Whoever fixes an old one runs `--shrink`, also where the fix is in another file, such as a spec or a fake. So does whoever moves such a file: its count goes with it. A line that goes into another file by itself is new there, and is mended with the move. A number that a branch raised, or an entry that it added, does not count, unless the branch changes the practice.
 4. `node --test scripts/practices/samples.test.mjs` runs every practice over the code in the documents that its `SHOWN` lists, the skeletons first. Mend what yours refuses there too: agents copy it. Another document with code to copy gets a row there.
 5. `node --test scripts/evals/frontend-audit/practices.test.mjs` runs them over the cases of the frontend audit's eval. Mend the case, or add `M-practices` to its `mechanical` in `cases.json` where the breach is what it plants.
 

@@ -287,6 +287,8 @@ test('a checkout is read as it is on the disk, whatever git was told of it', () 
   write('src/[id].ts', `${sayingOf('$id')}and one more\n`);
   execFileSync('git', ['init', '-q', join(root, 'another')]);
   write('another/a.ts', 'of another repository');
+  // Regression: a practice that asked for each source of a folder got no text for this one, and threw.
+  symlinkSync('stays.ts', join(root, 'src/link.ts'));
 
   const tree = checkoutTree(root);
   const changed = ['src/[id].ts', 'src/copy.ts', 'src/i.ts', 'src/tabs/index.ts'];
@@ -590,7 +592,8 @@ test('a breach that main has too is told from one of the branch, and fails all t
     `    src/fewer.mjs${NOTE}`,
     `    src/moved.mjs${NOTE}`,
     '    src/own.mjs',
-    '    src/taken-out.mjs',
+    // Regression: a conflict in a ledger, resolved with one side only, was told as a breach of the branch.
+    '    src/taken-out.mjs  (none of these lines is new. Its number was 1 where this branch left main, and is 0: where a merge took that out, put it back)',
   ]);
 
   // What main counted is not known by a practice that counts otherwise now.
@@ -630,17 +633,60 @@ test('files laid over the checkout are refused what a branch that wrote them wou
   );
 });
 
-test('--shrink only ever lowers a number, and --freeze writes only the first ledger', () => {
-  const { root, git, write, run, ledger } = withCommand({
+// Regression: a branch wrote the higher number itself, or a first ledger for a practice of main, and
+// its new breach passed every check.
+test('a number that is raised by hand does not count, but on a branch that changes the practice', () => {
+  const PRACTICE = 'scripts/practices/no-debugger.mjs';
+  const { root, git, move, write, run, ledger } = withCommand({
+    'src/a.mjs': `${sayingOf('// a')}debugger;\n`,
+    [LEDGER]: '{ "src/a.mjs": 1 }',
+  });
+  move('src/a.mjs', 'src/moved.mjs');
+  write('src/moved.mjs', `${sayingOf('// a')}debugger;\ndebugger;\n`);
+  write('src/new.mjs', 'debugger;\n');
+  git('add', 'src');
+  write(LEDGER, '{ "src/moved.mjs": 2, "src/new.mjs": 1 }');
+  const raised = run([]);
+  assert.equal(raised.status, 1);
+  const TAKEN_BACK =
+    'which does not count: node scripts/check-practices.mjs --shrink takes it back)';
+  assert.deepEqual(raised.said.match(/^ {4}src\/.*/gm), [
+    `    src/moved.mjs  (and 1 from before this branch)  (this branch raised its number from 1 to 2, ${TAKEN_BACK}`,
+    `    src/new.mjs  (this branch raised its number from 0 to 1, ${TAKEN_BACK}`,
+  ]);
+  assert.equal(run(['--shrink']).status, 1);
+  assert.deepEqual(ledger(), { 'src/moved.mjs': 1 });
+
+  write(PRACTICE, `${readFileSync(join(root, PRACTICE), 'utf8')}// It finds more now.\n`);
+  write(LEDGER, '{ "src/moved.mjs": 2, "src/new.mjs": 1 }');
+  assert.equal(run([]).status, 0);
+});
+
+test('a line that moved into another file is new there, and is told where it came from', () => {
+  const { write, run } = withCommand({
+    'src/a.mjs': 'if (one) debugger;\nif (two) debugger;\n',
+    [LEDGER]: '{ "src/a.mjs": 2 }',
+  });
+  write('src/a.mjs', 'if (one) debugger;\n');
+  write('src/part.mjs', '  if (two) debugger;\nif (three) debugger;\n');
+  const { status, said } = run(['--changed']);
+  assert.equal(status, 1);
+  assert.deepEqual(said.match(/^ {6}line .*/gm), [
+    '      line 1: a debugger statement (moved here from src/a.mjs, and new here: mend it with the move)',
+    '      line 2: a debugger statement',
+  ]);
+  assert.match(said, /src\/a\.mjs is down to 1 from 2\. .* --shrink/);
+});
+
+test('--shrink only ever lowers a number, and --freeze writes the first ledger of a practice that is new', () => {
+  const PRACTICE = 'scripts/practices/no-debugger.mjs';
+  const { root, write, run, ledger } = withCommand({
     'src/a.mjs': 'debugger;\ndebugger;\n',
     [LEDGER]: '{ "src/a.mjs": 2 }',
   });
   write('src/a.mjs', 'debugger;\ndebugger;\ndebugger;\n');
   assert.equal(run(['--shrink']).status, 1);
   assert.deepEqual(ledger(), { 'src/a.mjs': 2 });
-  write(LEDGER, '{ "src/a.mjs": 4 }');
-  assert.match(run([]).said, /src\/a\.mjs is down to 3 from 4\./, 'nor does it rise by hand');
-  git('checkout', '-q', '--', LEDGER);
   assert.equal(run(['--freeze', 'no-debugger']).status, 2);
   assert.deepEqual(ledger(), { 'src/a.mjs': 2 });
 
@@ -651,6 +697,11 @@ test('--shrink only ever lowers a number, and --freeze writes only the first led
   });
   assert.deepEqual(ledger(), { 'src/a.mjs': 1 });
   rmSync(join(root, LEDGER));
+  assert.match(
+    run(['--freeze', 'no-debugger']).said,
+    /^check-practices: no-debugger is on main, and this branch does not change it: mend what it finds/,
+  );
+  write(PRACTICE, `${readFileSync(join(root, PRACTICE), 'utf8')}// It finds more now.\n`);
   const frozen = run(['--freeze', 'no-debugger']);
   assert.equal(frozen.status, 0);
   assert.match(frozen.said, /; 1 known hits are left/);
