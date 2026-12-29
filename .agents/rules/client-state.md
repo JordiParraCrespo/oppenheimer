@@ -21,6 +21,12 @@ makes the request fail, arrive late or arrive from elsewhere.
   `apps/web` that is `QueryState`; the phone app draws the same three states
   (pending, error with retry, data) through its kit's `RecordState`, and a
   screen with a `status === 'error'` it never draws is the bug.
+- **A refresh that fails keeps the data on screen and says so beside it.**
+  `QueryState` catches a first failure only; a later one is drawn by the
+  component that reads, above what is on screen (`frontend-ui.md`, the
+  `QueryState` row).
+- **A value this build does not know is said to be unknown**, never drawn as
+  none, off or fine: the API can be newer than an open tab or an installed app.
 - **A write that fails keeps what the person typed.** A composer clears its
   draft optimistically only if `onError` puts it back, unless the person has
   typed something new since. The error shows beside the composer with
@@ -45,7 +51,8 @@ makes the request fail, arrive late or arrive from elsewhere.
   thing (a drag, then another drag) can answer out of order; keep a sequence
   or compare with the snapshot the save started from, and drop the stale
   answer. An edit dialog compares the person's edits with the
-  snapshot it opened on, not with what has loaded since.
+  snapshot it opened on, not with what has loaded since, and sends only what the
+  person changed: a field they did not touch may be newer than the form.
 - **A refetch never changes what the person is acting on.** The target of a
   pending approve, merge or delete is held by id from the moment it was
   shown, not re-read from the list position.
@@ -55,15 +62,44 @@ makes the request fail, arrive late or arrive from elsewhere.
 ## Data other people change arrives without a reload
 
 - **A list another device or the agent can change subscribes to the
-  workspace event feed**, and says which event refreshes it. A screen that
-  reads once and never subscribes is stale for as long as it is open. In the phone app the feed is mounted once at the workspace gate.
-- **State kept per device in `localStorage` listens to the `storage` event**,
-  so every open tab agrees.
+  workspace event feed**: a row in `workspace-events.ts` says which event
+  refreshes it. A screen that reads once and never subscribes is stale for as long
+  as it is open. In the phone app the feed is mounted once at the workspace gate.
+- **A read that the feed covers has no poll**: it refetches on its event, and once
+  each time the stream comes back. Two kinds also poll while the stream is down: a
+  thing someone waits to see finish, and a dot that says something needs them
+  (`usePollWhile`, with a `LIVE_POLL` kind that has `streamCanCover`).
+- **A write refreshes every read that shows what it changed**: the list, the
+  count, the detail, in other modules too.
+- **State kept on a device listens to the `storage` event**, so every open tab
+  agrees.
 - **An indicator built from the stream says when the stream is down.** An
   attention dot that reads a cache the stream feeds goes stale silently when
   the stream drops; refetch on reconnect, or mark it unknown.
 - **Every viewer of a shared object hears its change.** When one viewer
   switches a session's device, the others are told too.
+
+## Nothing of one account reaches the next
+
+A device holds several accounts, and a tab or the phone app acts as one of them
+(`modules/active-account` in `packages/frontend/core`). A switch cancels the
+queries under way, clears the cache (`clear`, not `invalidateQueries`, which
+draws the old account's rows until the answer comes) and unmounts every screen,
+with its stream and its sockets, while the session is read again
+(`useActiveAccountSync`). What outlives a screen is yours to keep apart:
+
+- **An answer that lands after the switch is dropped.** The query client does it
+  for a query and for a mutation's own callbacks. A promise of your own reads
+  `tabAccountId()` when it starts, and compares before it sends or writes again.
+- **Text that is saved nowhere asks first.** Its editor calls `useUnsavedInput`,
+  and a way out of the page goes through `useLeaveGuard`, as a switch, Add
+  another account and Sign in again do.
+- **What a device keeps is kept by account**, through `accountStorage` or the
+  container's `IStorageService`, never `localStorage` itself. `deviceStorage`
+  holds what is the device's own: the theme, the language, the account it was
+  last on.
+- **A timer, a socket and a store at the top of a module** are stopped, or kept
+  under the account they began with.
 
 ## Selection and visibility agree
 
@@ -79,7 +115,9 @@ makes the request fail, arrive late or arrive from elsewhere.
   desktop width (`pnpm screens --widths 1440,900,500,390`): long text truncates or wraps instead of overlapping the
   next column, and nothing sits behind the mobile bottom rail.
 - **A component that removes the outline draws its own `focus-visible`
-  ring**, and so does every button built on it.
+  ring**, and so does every button built on it. `outline-none` also silences
+  `focus-visible:outline-2`: leave it out, or draw the ring with
+  `focus-visible:ring-2`.
 - **The focus outline is for moving with the keys.** After a click it stays
   hidden until Tab or an arrow (`trackPointerFocus`), so a menu opened with
   the mouse never leaves one on its button. A field's halo (`FieldSelect`, the

@@ -1,5 +1,6 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import type { BotEngineTool } from '@oppenheimer/backend-agents';
+import { loggedError } from '@oppenheimer/backend-core';
 import {
   BOT_ATTENDED_ORIGINS,
   type BotPermission,
@@ -8,6 +9,7 @@ import {
   expandScopes,
   type Scope,
 } from '@oppenheimer/shared';
+import { waitingForApproval } from '../../domain/approvals/bot-approval.policy';
 import { ownerLacksPermission } from '../../domain/approvals/bot-owner-permission.policy';
 import {
   type BotPermissions,
@@ -67,10 +69,13 @@ import { BotGuideToolsFactory } from './bot-guide-tools.factory';
 import { BotSelfToolsFactory } from './bot-self-tools.factory';
 import {
   type ApprovedCallContext,
+  type BotFixRequester,
   type BotToolArea,
   type BotToolContext,
   type BotToolDefinition,
+  type BotToolFix,
   type BotToolResult,
+  inChannel,
   ownersOwnTurn,
   raisedCard,
 } from './bot-tool.factory';
@@ -84,6 +89,7 @@ import type { BotToolCatalog } from './bot-tool-catalog.port';
  */
 @Injectable()
 export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap {
+  private readonly logger = new Logger(BotToolboxFactory.name);
   private readonly readAreas: () => readonly BotToolArea[];
 
   constructor(
@@ -221,7 +227,10 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
   ): BotEngineTool[] {
     const standing = standingOf(context);
     const offered = this.offered(granted, standing);
-    const tools = this.bind(offered, context, held);
+    const names = new Set(offered.map((definition) => definition.name));
+    const requestFix: BotFixRequester = (fix) =>
+      this.requestFix(fix, { ...context, credentialScopes: granted }, held, names);
+    const tools = this.bind(offered, { ...context, requestFix }, held);
     if (!offered.some((definition) => definition.name === 'save_skill')) return tools;
     const nudge = new BotSkillNudge({
       openedWithSkill: opensWithSkill(context.ranCommand),
@@ -248,7 +257,53 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
         definition.readOnly &&
         toolDecision(standing.permissions, definition.traits, standing.preset) === 'allow',
     );
-    return this.bind(reading, { ...context, subagents: undefined }, held);
+    return this.bind(reading, { ...context, subagents: undefined, requestFix: undefined }, held);
+  }
+
+  /**
+   * Asks the owner, on a card, for the fix a refused call named, and answers
+   * what the model reads of it. Null, with no card, leaves the refusal's own
+   * words to stand:
+   *
+   * - the turn could make the fix itself with no card (`offered`, under Full
+   *   access): the bot does it on the person's word, as the refusal says;
+   * - the owner turned the fix's tool Off, or their roles do not cover it;
+   * - the turn was sent with a token: a change kept to the owner's own turns
+   *   would not run for it (`runApproved`);
+   * - the card could not be raised.
+   */
+  async requestFix(
+    fix: BotToolFix,
+    context: BotToolContext,
+    held: HeldScopes,
+    offered: ReadonlySet<string> = new Set(),
+  ): Promise<string | null> {
+    const definition = this.definitions(null).find((candidate) => candidate.name === fix.tool);
+    if (!definition || context.credentialScopes !== null) return null;
+    const decision = toolDecision(context.permissions, definition.traits, context.permission);
+    if (decision === 'off') return null;
+    if (decision === 'allow' && offered.has(definition.name)) return null;
+    try {
+      if (await refusalFor(definition, held)) return null;
+      const card = await definition.ask(fix.input, context, fix.why);
+      return card.status === 'requested'
+        ? promptText(
+            // The report of a yes runs in the console's chat, which never saw a channel's request.
+            inChannel(context)
+              ? 'core/tools-approval.asked-for-fix-in-channel'
+              : 'core/tools-approval.asked-for-fix',
+            { summary: card.summary },
+          )
+        : waitingForApproval(card.summary);
+    } catch (error) {
+      this.logger.warn({
+        message: 'No card could be raised for a fix',
+        botId: context.botId,
+        tool: fix.tool,
+        error: loggedError(error),
+      });
+      return null;
+    }
   }
 
   private bind(
@@ -276,7 +331,8 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
    * both cover; null for none narrower than the owner) covers the tool's
    * scope, and the owner's roles still do (`held`, read when it runs, so a
    * role removed while the card waited stops it); otherwise nothing runs. A
-   * tool gone since is a failed run.
+   * tool gone since is a failed run, and so is one kept to the owner's own
+   * turns (`ownerOnlyOn`) when a token sent or approved the call.
    */
   async runApproved(
     context: ApprovedCallContext,
@@ -318,6 +374,13 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
         content: promptText('core/tools-toolbox.approved-not-covered-by-credential', {
           scope: definition.scope,
         }),
+        isError: true,
+      };
+    }
+    // Kept to the owner's own turns, so a token's yes does not reach it either.
+    if (granted !== null && definition.ownerOnlyOn !== null) {
+      return {
+        content: promptText('core/tools-toolbox.approved-not-by-owner', { tool: definition.name }),
         isError: true,
       };
     }

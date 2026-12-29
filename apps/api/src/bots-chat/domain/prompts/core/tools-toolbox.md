@@ -27,3 +27,8 @@ Not run: this {{tool}} call names no place it runs in, so nothing was started. C
 <!-- fragment: approved-not-covered-by-credential -->
 
 Not run: your credential does not cover {{scope}}.
+
+<!-- fragment: approved-not-by-owner -->
+<!-- A tool kept to the owner's own turns, approved with an API token or for a turn one sent. -->
+
+Not run: {{tool}} runs only when the person asks for it and approves it signed in to Oppenheimer, not with an API token.

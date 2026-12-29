@@ -1,0 +1,15 @@
+{
+  "apps/web/src/public/screens/landing/landing-shot.tsx": 2,
+  "packages/frontend/design-system/web/src/components/chat-decisions.tsx": 1,
+  "packages/frontend/design-system/web/src/components/image-carousel.tsx": 1,
+  "packages/frontend/design-system/web/src/components/milestone-timeline.tsx": 1,
+  "packages/frontend/design-system/web/src/components/popover.tsx": 3,
+  "packages/frontend/design-system/web/src/components/settings-shell.tsx": 1,
+  "packages/frontend/design-system/web/src/components/sidebar.tsx": 1,
+  "packages/frontend/design-system/web/src/components/sonner.tsx": 1,
+  "packages/frontend/design-system/web/src/internal/sheet.tsx": 2,
+  "packages/frontend/web/src/chat/components/emoji-picker.tsx": 1,
+  "packages/frontend/web/src/pairing/components/pairing-agent.tsx": 1,
+  "packages/frontend/web/src/pairing/components/pairing-chrome.tsx": 1,
+  "packages/frontend/web/src/visual/components/visual-shares.tsx": 1
+}

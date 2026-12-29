@@ -160,8 +160,9 @@ function turnMessage(start: HostTurnStart, commandId: string, message: string): 
 }
 
 /**
- * The end of `text` that fits `max` UTF-16 units (what the protocol's schema
- * counts), cut between code points so no surrogate pair is split.
+ * The end of `text` that fits `max` UTF-16 units, cut between code points so no
+ * surrogate pair is split. The protocol's schema counts code points, which are
+ * never more.
  */
 function tailWithin(text: string, max: number): string {
   if (text.length <= max) return text;

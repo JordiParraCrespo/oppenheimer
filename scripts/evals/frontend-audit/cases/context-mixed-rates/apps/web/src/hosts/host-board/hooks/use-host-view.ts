@@ -1,10 +1,9 @@
+import type { TableDensity } from '@oppenheimer/shared/schemas/profile';
 import { createContext, useContext } from 'react';
-
-export type HostDensity = 'comfortable' | 'compact';
 
 /** How the host board is being looked at: its density, and the card under the pointer. */
 export interface HostView {
-  density: HostDensity;
+  density: TableDensity;
   hoveredId: string | null;
   setHoveredId: (id: string | null) => void;
 }

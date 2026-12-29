@@ -18,7 +18,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ProjectListPage } from '../../database/project.repository.port';
 import { ProjectPageResponseDto } from '../../dtos/project.response.dto';
-import { ProjectMapper } from '../../project.mapper';
+import { ProjectResponseMapper } from '../../dtos/project-response.mapper';
 import { FindProjectsQuery } from './find-projects.query';
 import { FindProjectsRequest } from './find-projects.request.dto';
 
@@ -31,7 +31,7 @@ import { FindProjectsRequest } from './find-projects.request.dto';
 export class FindProjectsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ProjectMapper,
+    private readonly mapper: ProjectResponseMapper,
   ) {}
 
   @Get()

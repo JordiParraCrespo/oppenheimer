@@ -53,7 +53,7 @@ const AGENT_WINDOW = 0;
  * sends the agent's transcript the status bar offers Terminal / Chat; Chat
  * draws the pane's `cover` over the grid, which stays mounted under it at its
  * size, so tmux is never resized. What the cover is, is the pane's: this
- * section owns the terminal and only makes room, and takes the files pasted
+ * component owns the terminal and only makes room, and takes the files pasted
  * on it as it takes the grid's. While it shows, the terminal
  * paints no ground of its own, so its status bar sits on the cover's.
  *

@@ -31,7 +31,7 @@ import { useReadBotOnOpen } from './hooks/use-read-bot-on-open';
  * `children` lead the transcript: the head's failure to read the bot again.
  *
  * The chips are made here, not in the composer, so the draft the composer
- * owns never re-renders them; and this section owns their save. The save
+ * owns never re-renders them; and this component owns their save. The save
  * writes the pick into the bot it reads, so a picked value shows at once, a
  * refused one snaps back and says why above the box. A bot left on a provider
  * with no key, while another has one, is moved onto it the same way.

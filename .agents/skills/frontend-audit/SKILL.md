@@ -36,6 +36,7 @@ re-diagnose a check's failure by hand: quote its output.
 | --- | --- |
 | `M-structure` | `pnpm check:structure` |
 | `M-arch` | `pnpm arch` (needs the workspace built; turbo builds it) |
+| `M-practices` | `node scripts/check-practices.mjs` (`pnpm check:practices` without the tests that read the documents) |
 | `M-biome` | `pnpm exec biome lint --error-on-warnings apps/web packages/frontend` |
 | `M-design` | `pnpm lint:design` (rules at `warn` are counts to watch, not failures; report a count that went up) |
 | `M-compiler` | `pnpm check:compiler` (lists what the React Compiler leaves uncompiled; report a file that is new to the list, and judge each one under `R10`) |
@@ -56,10 +57,12 @@ a screen holds for one child, a form or a component that calls a hook which
 reads, TanStack's own `useQuery` in a package's React
 layer, a `refetchInterval` anywhere but the product package's
 `live-poll.ts`, React Query imported by a module, a
-path into the API client, and `providers/` importing more than a module's
-`dialogs/`, and a unit's private file imported or reading data without
-`units.cjs` saying so. **Do not report those again**. Report them only when the script
-missed a case, and say which script missed it.
+path into the API client, `providers/` importing more than a module's
+`dialogs/`, a unit's private file imported or reading data without
+`units.cjs` saying so, and what each file in `scripts/practices/` names. **Do
+not report those again**. Report them only when the script missed a case, and
+say which script missed it. A hit that a practice's ledger counts was not
+missed: it is known, and no new finding.
 
 For each component in scope, answer these questions before you look for rules
 to cite:
@@ -110,12 +113,13 @@ without the compiler, but it is not nothing. It cannot:
   oxc also bails out on a default parameter that is an arrow function or an
   expression (`filter = (a, b) => …` in a props destructure) and on a `throw`
   inside `try`. `pnpm check:compiler` lists every case.
-- **Keep an identity the data source throws away.** TanStack Query's
-  structural sharing keeps an unchanged row's identity only for plain objects
-  and arrays. The consumer's entities are classes (`SessionEntity`,
-  `HostEntity`), so every refetch or poll hands every reader a new object, and
-  every memo keyed on one misses. A getter that builds an object
-  (`session.cwdCheckout`) does the same on every read (`R12`).
+- **Keep an identity the data source throws away.** The kernel's `useQuery` and
+  its twins keep an unchanged row's identity across a refetch or a poll, the
+  consumer's entity classes included (`shareEntities`). What goes round them
+  does not: `structuralSharing: false`, a `Map` or a `Set` built in a `select`,
+  a row written into the cache without `shareEntities`. A getter that builds an
+  object (`bot.face`) hands out a new one on every read. Every memo keyed on
+  such a value misses (`R12`).
 - **Make an impure render correct.** `Date.now()`, `new Date()` or
   `Math.random()` read during render gets cached on the inputs the compiler
   can see, so a relative time stops moving until something unrelated changes.
@@ -151,9 +155,10 @@ come up empty, so run it on every file in scope that returns JSX:
    compound wired together by props the caller threads, is `U6`: name the
    slots the caller should compose instead. Not `U6`: a boolean that reports
    the state of the same thing (`pending`, `disabled`, `open`), and a function
-   child or render prop that hands down data the caller does not have
-   (`QueryState.Error`'s failure and retry, `DiffView`'s `renderAnnotation`).
-   A section that draws a read's loading and failure without `QueryState`,
+   child or render prop that hands down what the caller does not have
+   (`QueryState.Error`'s failure and retry, the row that `SettingsSidebar`
+   hands to `renderCount`).
+   A component that draws a read's loading and failure without `QueryState`,
    or reads through `useQuery` where a `useSuspense…` hook would draw it, is
    `U1`.
 5. **A placeholder has the shape of what replaces it (`U7`).** For every
@@ -180,8 +185,8 @@ Report a finding only when you can state all four of: the clock, where its
 state lives, what re-renders on each tick (with a count where you can get one),
 and the fix. "This could re-render" is not a finding. If a code comment
 already argues for the shape (the rules name several deliberate exceptions,
-such as a `rowActions` dialog's open state living in the table), weigh the
-argument. Report it only if the argument is wrong, and say why.
+such as the open state of a dialog that a row's menu opens, which lives in the
+row), weigh the argument. Report it only if the argument is wrong, and say why.
 
 Prefer a missed finding to a wrong one. Each finding carries `confidence`
 (`high` or `medium`); drop anything lower.
@@ -193,18 +198,19 @@ reported:
 
 - `confidence` is `high` and `severity` is not `info`.
 - The rule is one whose fix is local: `M-biome`, `M-structure` (a file in
-  the wrong place in its module or a route over the cap), `R2`, `R3`, `R4`, `R5`, `R8`,
-  `R9`, `R10`, `R12`, `R13`, `U1`, `U2`, `U3`, or `R11` when the fix is a
-  new `*-render.spec.tsx` modelled on an existing one. Everything else
+  the wrong place in its module or a route over the cap), `M-practices` (a hit
+  whose `fix` stays in the file), `R2`, `R3`, `R4`, `R5`, `R8`, `R9`, `R10`,
+  `R12`, `R13`, `U1`, `U2`, `U3`, or `R11` when the fix is a new
+  `*-render.spec.tsx` modelled on an existing one. Everything else
   (`P*`, `R1`, `R6`, `R7`, `R14`, `U4`, `U5`, `U6`, `U7`, `M-arch`, `M-design`,
   `M-compiler`, `M-render`, `M-bundle`) moves code between packages, reshapes
   a component's props, splits a component, changes a budget or needs a new
   e2e spec or a placeholder redrawn and photographed: a person decides those.
-- The fix stays inside `apps/web`, `packages/frontend/*` and
-  `packages/translations`, changes no URL, no public export of a package, no
-  API call, and no render budget's number. A `U3` fix adds the key to every
-  locale; a locale you cannot translate with confidence keeps the finding
-  open instead.
+- The fix stays inside `apps/web`, `packages/frontend/*`,
+  `packages/translations` and the practices' ledgers, changes no URL, no
+  public export of a package, no API call, and no render budget's number. A
+  `U3` fix adds the key to every locale; a locale you cannot translate with
+  confidence keeps the finding open instead.
 - The finding is not in a file an open pull request already changes (a
   person is working there), and no earlier fix pull request for the same
   fingerprint was closed without merging (a person said no; say so in the
@@ -219,17 +225,21 @@ How:
    `pnpm --filter @oppenheimer/web exec tsc -b` (and `typecheck` in each
    frontend package you touched). A fix that makes any check fail that passed before,
    or that you cannot get green, is reverted and its finding stays open with
-   the reason. Never loosen a check, a budget or a rule to get green.
+   the reason. Never loosen a check, a budget or a rule to get green. A fix
+   that took out a hit which a practice's ledger counts fails `M-practices`
+   until `node scripts/check-practices.mjs --shrink` has lowered the ledger:
+   commit it with the fix.
 3. Re-run Step 2 on the files you changed. A fix that brings in a new finding
    is reverted.
-4. When at least one fix survives, commit on a branch
-   `frontend-audit/fix-<YYYY-MM-DD>` from the audited `HEAD`, one conventional
-   commit per rule (`fix(web): <rule> — <what>`, scope the package touched),
-   push it, and open one pull request, ready for review, titled
-   "Frontend audit fixes <YYYY-MM-DD>". Its body lists each fix by
-   fingerprint with the finding's summary, the checks you ran and their
-   results, and the findings you left for a person and why. If an earlier
-   `frontend-audit/fix-*` pull request is still open, push to its branch
+4. When at least one fix survives, go by "The order" in `/steward`, which ends
+   in a push on a green `pnpm ci:local`. Commit on a branch
+   `frontend-audit/fix-<YYYY-MM-DD>` from
+   the audited `HEAD`, one conventional commit per rule
+   (`fix(web): <rule> — <what>`, scope the package touched), and open one pull
+   request, ready for review, titled "Frontend audit fixes <YYYY-MM-DD>". Its
+   body lists each fix by fingerprint with the finding's summary, the checks you
+   ran and their results, and the findings you left for a person and why. If an
+   earlier `frontend-audit/fix-*` pull request is still open, push to its branch
    instead (merging the default branch into it first) and update its body,
    so there is only ever one.
 5. With nothing left to fix, push nothing and open nothing.
@@ -260,11 +270,11 @@ tracking issue and the evals key on them.
 | `R9` | A shared effect hook (`useOncePer`, `useSubscription`…) that derives state, resets on a prop change, chains updates, fetches or stores what a setter could | "No effects" |
 | `R10` | Code the React Compiler bails out of or never compiles, on a clock that matters | this skill, "What the React Compiler does not fix" |
 | `R11` | A component with a fast clock (typing, a stream, a timer, a list of more than a few rows) and no `*-render.spec.tsx`, or a budget that misses one of its clocks | "A component whose cost is the point gets a render budget" |
-| `R12` | Query data that loses its identity on every refetch or poll (class instances without a `structuralSharing` function, a getter or `select` that builds a new object), under a component that renders a list or sits on a poll | this skill, "What the React Compiler does not fix" |
+| `R12` | Query data that loses its identity on every refetch or poll (`structuralSharing: false`, a `Map` or `Set` built in a `select`, a getter that builds a new object), under a component that renders a list or sits on a poll | this skill, "What the React Compiler does not fix" |
 | `R13` | A render that reads the clock or randomness, which the compiler then caches | same |
 | `R14` | A `LIVE_POLL` entry whose hidden-tab behaviour disagrees with what it watches: a poll that never settles kept running on a hidden tab, or one that watches something finish paused there (the script sees where an interval is set, not what it watches) | frontend-architecture.md "Polling is one policy" |
 | `U1` | Hand-built markup where the design system ships the component | frontend-ui.md "Reach for the design system" |
-| `U2` | A colour outside the token vocabulary that the linter did not catch (an inline `style`, a `dark:` override, a shadcn alias) | "One colour vocabulary" |
+| `U2` | A colour outside the token vocabulary that the linter did not catch (an inline `style`, a shadcn alias that `forbidden-class` does not name) | "One colour vocabulary" |
 | `U3` | A user-visible string not going through `t()` | "Translate everything the user can read" |
 | `U4` | A form not built as React Hook Form over a shared Zod schema, or a form that fetches | forms.md, frontend-architecture.md "A module holds units" |
 | `U5` | A screen wired to the API with no spec in `e2e/tests/web/` | "Every product surface gets an end-to-end spec" |

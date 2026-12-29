@@ -484,8 +484,9 @@ export class WorkSessionRepository
       eventSince = `AND e."occurredAt" >= $${values.length}`;
       nameSince = `AND COALESCE(s."lastEventAt", s."createdAt") >= $${values.length}`;
     }
-    // Literals, not parameters: the planner proves the partial index's
-    // predicate from them. They are the policy's own constants.
+    // The kinds are literals: they prove the partial index's predicate in any
+    // plan, a bound value only in one made for that value. They are the
+    // policy's own constants.
     const kinds = SESSION_SEARCH_KINDS.map((kind) => `'${kind.replace(/'/g, "''")}'`).join(', ');
     const words = `websearch_to_tsquery('simple', $${at + 1})`;
     const eventWords = `work_session_event_search_vector(e."kind", e."payload")`;

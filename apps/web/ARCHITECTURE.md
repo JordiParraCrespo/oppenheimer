@@ -283,7 +283,8 @@ left for a reviewer; `/frontend-audit` covers part of it.
 | a folder unit has an entry with its name | `check:structure` |
 | `use-*` only in a `hooks/`, any other `.ts` only in a `lib/` | `check:structure` |
 | a module draws a dialog's frame only in its `dialogs/` | `check:structure` |
-| no ternary inside another; no call to an effect | `check:structure` |
+| no call to an effect | `check:structure` |
+| no ternary inside another | `check:practices` |
 | one component per file; a route under 120 lines | `check:structure` |
 | no query held only for one child that could read it itself | `check:structure`, a tripwire on the usual shape |
 | no `refetchInterval` outside `live-poll.ts` | `check:structure` |
@@ -292,7 +293,7 @@ left for a reviewer; `/frontend-audit` covers part of it.
 | no import from another module, or of a folder unit's private file | `arch` |
 | no package imports one above it | `arch`; the design system is not read, and depends on no workspace package |
 | `components/`, `forms/`, the loose files of `tables/` and undeclared private files import neither the query hooks nor the router | `arch`; one that calls a hook of ours that reads, `check:structure`, which does not look in a unit's private files |
-| no unused file, dependency or exported value | `check:unused`; types and class members are not seen |
+| no unused file, dependency or exported value | `check:unused`; types are not seen, and a class member that only specs read is `check:practices`' to find |
 | no `useMemo`, `useCallback` or `memo` outside `hooks/` | Biome |
 | no component the React Compiler skips | `check:compiler`: alone it lists, in `ci:local` it fails |
 
@@ -344,11 +345,15 @@ calls an effect, the route cap, that the app has code in `src/` alone and there
 only in the folders and files the script names, what may sit in `src/lib/`, and
 where a query is subscribed. `scripts/check-frontend-structure.mjs` is the list.
 
+`pnpm check:practices`: the rules of `.agents/rules/` that a script can see (a bare
+control, a ternary inside another, a late answer that wins). `scripts/practices/` is
+the list.
+
 `pnpm check:unused` (knip) — no unused file, dependency or export here or in
 the frontend packages.
 
-Biome (`overrides` in `biome.json`) — no
-`useMemo`/`useCallback`/`memo` outside `hooks/`, no nested components.
+Biome (`overrides` in `biome.json`) — no `useMemo`, `useCallback` or `memo`
+outside `hooks/`, through the React namespace either, and no nested components.
 
 ## What is deliberately per-app
 

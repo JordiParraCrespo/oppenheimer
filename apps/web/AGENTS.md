@@ -103,6 +103,7 @@ pnpm --filter @oppenheimer/web lint
 pnpm --filter @oppenheimer/web test
 pnpm --filter @oppenheimer/web arch
 pnpm check:structure
+pnpm check:practices              # the written rules a script can see
 pnpm check:bundle                 # after pnpm --filter @oppenheimer/web build
 pnpm --filter @oppenheimer/e2e e2e:web  # a screen wired to the API gets a spec in e2e/tests/web/
 ```

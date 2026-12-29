@@ -15,8 +15,9 @@ to get wrong.
 **Any operation that shapes, normalizes, or builds a data structure belongs in a
 mapper — not inline in a service, handler, or controller.** This includes:
 
-- Domain ↔ ORM ↔ response-DTO conversion (`Mapper<Domain, Orm, Response>`:
-  `toPersistence` / `toDomain` / `toResponse`).
+- Domain ↔ ORM conversion (`toPersistence` / `toDomain`, in `database/`) and
+  domain → response DTO (`toResponse`, in `dtos/`). Where each mapper goes is
+  `ARCHITECTURE.md`, "Mapper".
 - Building a props object for a domain method (e.g. a `toSyncProps(data)` that
   assembles the fields for `entity.sync(props)`).
 - Normalizing an external API result into a DTO (coercion, date parsing,
@@ -61,12 +62,13 @@ For what Better Auth answers, the shaping helpers (`asRecord`, `asArray`, `unwra
 `unwrapArray`) are in `src/auth/infrastructure/better-auth.util.ts`. Only an
 `infrastructure/` and the two mappers that the import rule
 `better-auth-toolkit-is-for-adapters` names may import them. What is not Better Auth's
-is not narrowed with them.
+is not narrowed with them: where a helper for that goes is "Reuse" in
+`.agents/rules/readable-code.md`.
 
 **One mapper per aggregate, named for it** — `subscription.mapper.ts`, not a
 `*.mappers.ts` bag of loose functions. `pnpm check:api-structure` rejects the
-plural name. Array and envelope mappers belong on the aggregate's mapper beside
-the scalar ones, as methods. Where Better Auth owns the record and there is no
+plural name. Array and envelope mappers belong on the aggregate's response mapper
+beside the scalar ones, as methods. Where Better Auth owns the record and there is no
 aggregate, the same holds: `admin-user.mapper.ts` and `organization.mapper.ts`
 are one class each, a static method per shape the plugin returns.
 

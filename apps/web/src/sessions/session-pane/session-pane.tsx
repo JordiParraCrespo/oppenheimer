@@ -93,7 +93,7 @@ export function SessionPane({
   /**
    * What the side pane draws for another session and for a bot's chat, from
    * the screen: the first is this pane, which cannot import itself, the second
-   * the bots feature's. Absent, there is no side pane (a session opened in
+   * the bots module's. Absent, there is no side pane (a session opened in
    * another's side pane has none of its own).
    */
   side?: { session: (sessionId: string) => ReactNode; bot?: (botId: string) => ReactNode };
@@ -104,7 +104,7 @@ export function SessionPane({
    * different thing to say about it: a run's turn ended and its session did
    * not, and the way back in is **Open in terminal**, not Restart, with no
    * New session under it. The route composes the two — the terminal is this
-   * feature's, the run's vocabulary is the automations feature's, and
+   * module's, the run's vocabulary is the automations module's, and
    * neither imports the other.
    */
   closed?: (session: StoppedSession) => ReactNode;

@@ -35,6 +35,7 @@ import {
   describeSubmit,
   USE_BROWSER_ACTIONS,
 } from './bot-browser.policy';
+import { hostAnswer } from './bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
 
 /** A page state, as `browser.page` names it and a later act gives it back. */
@@ -167,9 +168,10 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const image = outcome.kind === 'page' ? outcome.page.image : undefined;
         const host = await this.hosts.name(context, hostId);
         const content = describeBrowser(outcome, host, image !== undefined, input.action);
-        return image
-          ? { content, modelImages: [{ mimeType: 'image/jpeg', data: image }] }
-          : content;
+        return {
+          ...hostAnswer(content, outcome, { id: hostId, name: host }),
+          ...(image ? { modelImages: [{ mimeType: 'image/jpeg', data: image }] } : {}),
+        };
       },
     });
   }
@@ -219,7 +221,11 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const call: BrowserCall = { action: 'submit', ...input };
         const hostId = this.hosts.idOf(input, context);
         const outcome = await this.act(call, context, hostId, false);
-        return describeSubmit(outcome, await this.hosts.name(context, hostId), call);
+        const host = await this.hosts.name(context, hostId);
+        return hostAnswer(describeSubmit(outcome, host, call), outcome, {
+          id: hostId,
+          name: host,
+        });
       },
     });
   }

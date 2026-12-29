@@ -1,0 +1,10 @@
+{
+  "apps/mobile/features/bots/sections/employees-list.tsx": 1,
+  "apps/web/src/automations/lib/automation-view.ts": 1,
+  "apps/web/src/bots/hooks/use-bot-row-item.tsx": 1,
+  "apps/web/src/bots/screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-activity-panel.tsx": 1,
+  "apps/web/src/sessions/lib/session-run-state.ts": 1,
+  "apps/web/src/telegram/screens/telegram-settings/telegram-account-row.tsx": 1,
+  "apps/web/src/whatsapp/whatsapp-account-row/whatsapp-account-row.tsx": 1,
+  "packages/frontend/consumer/src/modules/sessions/session-needs.ts": 1
+}

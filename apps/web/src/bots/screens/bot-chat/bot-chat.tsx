@@ -6,7 +6,7 @@ import { BotChat } from './bot-chat-pane/bot-chat-pane';
 import { BotChatSkeleton } from './bot-chat-skeleton';
 
 /**
- * `/bots/$botId`: one bot's chat, the whole pane. The section reads the bot;
+ * `/bots/$botId`: one bot's chat, the whole pane. `BotChat` reads the bot;
  * this draws the chat's shape until it can and the failure (a bot that is
  * gone, a request that did not land) if the first read fails. The route
  * draws its own bar (`bar: 'own'`), so each state here keeps one, the

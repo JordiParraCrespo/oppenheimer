@@ -1,0 +1,13 @@
+{
+  "packages/frontend/consumer/src/react/bot-goal.queries.ts": 1,
+  "packages/frontend/consumer/src/react/bot-loop.queries.ts": 1,
+  "packages/frontend/consumer/src/react/bot-permissions.queries.ts": 2,
+  "packages/frontend/consumer/src/react/bots.queries.ts": 8,
+  "packages/frontend/consumer/src/react/cloud-agents.queries.ts": 1,
+  "packages/frontend/consumer/src/react/hosts.queries.ts": 1,
+  "packages/frontend/consumer/src/react/mail.queries.ts": 1,
+  "packages/frontend/consumer/src/react/sessions.queries.ts": 8,
+  "packages/frontend/consumer/src/react/slack.queries.ts": 1,
+  "packages/frontend/consumer/src/react/telegram.queries.ts": 2,
+  "packages/frontend/consumer/src/react/whatsapp.queries.ts": 5
+}

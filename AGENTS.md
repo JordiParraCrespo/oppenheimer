@@ -83,6 +83,14 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
 
 ## Hard rules
 
+- **Read the rules before you write.** The table in "Where to read more" is not
+  background: before the first edit, open every file whose row matches what you
+  are about to touch, whole, and again when the work reaches a new area (its
+  specs, the console). They load by themselves only in some tools and only for
+  some reads.
+- **A rule is held by the strongest thing that can hold it**: a check that
+  fails or, where a script cannot see it, its text alone
+  (`scripts/practices/README.md`).
 - **CI is local.** No git hooks and no CI on pull requests. The pipeline is
   `scripts/ci/plan.mjs`, run by `pnpm ci:local` (`scripts/ci/local.mjs`), its
   jobs side by side and stopping at the first failure; what it selects is
@@ -136,24 +144,57 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
   (`@shadcn/lint` through oxlint, design-system rules only).
 - Shared types and Zod schemas go in `packages/shared`, never duplicated in
   an app. A new API endpoint needs Swagger decorators and `@RequireScopes`,
-  then `pnpm generate:api-client`. A new error code needs a row in
-  `apps/docs/docs/errors.md`. New copy goes in `packages/translations`.
+  then `pnpm generate:api-client`. A new error code of the API or the runner needs
+  a row in `apps/docs/docs/errors.md`; a client's own (`INBOX_CLIENT_001`), which
+  no answer carries, does not. New copy goes in `packages/translations`.
 - A test names the behavior it protects and the regression that breaks it,
   lives at the owner boundary, and needs no test-only production seam.
 - A library that holds module state installs once for `apps/web`: the list
   is `singletons` in `apps/web/package.json`, held by `pnpm check:singletons`.
 
+## Before you call it done
+
+Two steps, on what the branch changes. They find what agents here most often
+leave wrong while every other check is green.
+
+1. **Read your own diff once more**, against the list below.
+2. **Run the practices**: `node scripts/check-practices.mjs --changed`. Each one
+   says what to write instead. A ledger counts the breaches from before and only
+   shrinks: never raise one.
+
+What to look for in the diff:
+
+- **Each piece is with its owner.** A module asks another through a port, a
+  command or an event, never by writing its tables. A decision is in `domain/`:
+  a repository, listener or mapper that compares a status, a date or an amount
+  asks it there. What two clients show is worked out once, by the API.
+- **Each new rule has a spec, and so does the way to it**: a field the handler
+  passes on, the scope of a query, an expiry test, a limit in a schema, the
+  mapper's list of what was left out. A rule in `domain/` has a spec of its own,
+  not only an integration test around it.
+- **Nothing still describes the old behaviour.** `git grep` the old wording and the
+  neighbours of what you added: endpoint summaries, MCP and bot tool descriptions,
+  the guide, `product/`, the copy in each language, the comment above the code you
+  moved.
+- **What you took out is not missed.** For each line that refused, narrowed,
+  locked, ordered, limited or cleaned up something: name the line that does it
+  now, or the words of the task that let it go.
+- **The happy path is not the only one tried**: the second of two requests at
+  once, a hundred items in a loop of queries, one item that fails in a batch, a
+  value that is missing.
+
 ## Where to read more
 
-Rules in `.agents/rules/` load on their own for the paths in their
-frontmatter; this is the index.
+This is the index of `.agents/rules/` and the longer documents. Some tools load
+a rule by the paths in its frontmatter; open it yourself all the same.
 
 | When you are… | Read |
 | --- | --- |
-| writing anything in `apps/api` | `apps/api/ARCHITECTURE.md` (Domain-Driven Hexagon), `nestjs-architecture.md` (slices, CQRS, errors as RFC 7807, events), `nestjs-di.md`, `api-config.md` (config, controllers, Swagger, rate limits); a new module is `/scaffold-module` |
+| writing any TypeScript or a script | `readable-code.md` (branches, named values, closed sets, comments, reuse) |
+| writing anything in `apps/api` | `apps/api/CONTRIBUTING.md` (each kind of piece, with the file to copy), `apps/api/ARCHITECTURE.md` (Domain-Driven Hexagon), `nestjs-architecture.md` (slices, CQRS, errors as RFC 7807, events), `nestjs-di.md`, `api-config.md` (config, controllers, Swagger, rate limits); a new module is `/scaffold-module` |
 | touching a table, an entity or a migration | `database-design.md`, `typeorm.md`; a new table is `/design-database` |
 | writing or pruning a backend test | `testing-backend.md`; the value bar is `/test-audit` |
-| writing a console test, or a console change that needs one | `testing-frontend.md` |
+| writing a test of the console or of a frontend package, or a change there that needs one | `testing-frontend.md` |
 | building a `packages/backend/*` package | `backend-packages.md` (exports, pluggable vs library) |
 | guarding a route | `rbac-roles.md` (roles), `scopes-and-credentials.md` (API tokens, OAuth clients, a scope grants no more than its name) |
 | handling text, input, limits, ids, schedules, or removing anything | `edge-cases.md` (where most review-found bugs came from) |
@@ -161,8 +202,9 @@ frontmatter; this is the index.
 | adding or reading a feature flag | `feature-flags.md` |
 | calling a system we do not run | `integrations.md` (rate-limit budgets); a new vendor is `/integrate-provider` and `provider-integrations.md` |
 | writing Go (`apps/runner`, `packages/go`) | `go.md`, `apps/runner/ARCHITECTURE.md`, `packages/go/README.md` |
+| writing anything in `apps/cli`, `apps/mcp`, `apps/extension` or `packages/agents-sdk` | the `AGENTS.md` there |
 | adding a coding agent a session can run, or changing how one launches, is typed into or reads in the chat | `/add-coding-agent` |
-| placing frontend code | `frontend-architecture.md`, `packages/frontend/ARCHITECTURE.md`, `apps/web/ARCHITECTURE.md`; a new screen is `/scaffold-feature`, a review is `/frontend-audit` |
+| placing frontend code | `frontend-architecture.md`, `packages/frontend/ARCHITECTURE.md` and the one of the app or kit (`apps/web`, `apps/mobile`, `packages/frontend/{web,mobile}`); a new screen is `/scaffold-feature`, a review is `/frontend-audit` |
 | writing markup or styles | `frontend-ui.md` and the design system's `AGENTS.md` |
 | deciding what a screen shows, says and how it answers (hierarchy, states, feedback, keyboard, copy that reads as generated) | the `/interface-design` skill; the standard is `interface-design.md` |
 | building a form | `forms.md` |
@@ -201,6 +243,7 @@ pnpm check                # Biome lint + format
 pnpm arch                 # Architecture boundaries (dependency-cruiser), API and frontend
 pnpm check:structure      # Frontend layout contract
 pnpm check:flags          # Feature flags: none past expiry, none declared but unread
+pnpm check:practices      # The written rules a script can see (scripts/practices/)
 pnpm check:duplication    # Copied code under its budget (scripts/duplication-budget.json)
 pnpm check:singletons     # One installed copy of each React singleton for apps/web (pnpm-lock.yaml)
 pnpm docker:dev           # Start Postgres + Redis

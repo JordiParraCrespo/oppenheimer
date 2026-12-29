@@ -32,7 +32,6 @@ import { fileURLToPath } from 'node:url';
 import { STRUCTURE_DEBT } from './frontend-structure-debt.mjs';
 import { listReadProblems } from './list-reads.mjs';
 import { moduleComponents, moduleLayoutProblems, modulesOfApp } from './module-layout.mjs';
-import { nestedTernaryLines } from './nested-ternaries.mjs';
 import { queryStateSlotProblems } from './query-state-slots.mjs';
 import { effectLines, effectsBanned } from './react-effects.mjs';
 import { readsThroughHook } from './reading-hooks.mjs';
@@ -987,20 +986,6 @@ for (const file of skeletonFiles) {
   }
   if (slabs.length === allowed) continue;
   for (const { line, message } of slabs) fail(`${name}:${line}: ${message}`);
-}
-
-// The design systems are frontend packages too, one folder deeper than the others.
-const designSystemFiles = ['web', 'mobile'].flatMap((kit) =>
-  sources(join(root, 'packages/frontend/design-system', kit, 'src')),
-);
-for (const file of [...frontendFiles, ...designSystemFiles]) {
-  const name = relative(root, file);
-  const lines = nestedTernaryLines(readFileSync(file, 'utf8'), name);
-  if (lines.length > 0) {
-    fail(
-      `${name}: a ternary inside another (line ${lines.join(', ')}) — return each case early from a named function, or read it off a record keyed by the state`,
-    );
-  }
 }
 
 // Nothing in the console calls one of React's effects, nor do the packages it

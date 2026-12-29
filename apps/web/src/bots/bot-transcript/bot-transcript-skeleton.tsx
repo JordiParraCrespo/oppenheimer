@@ -9,7 +9,7 @@ const SECOND_REPLY = ['w-4/5', 'w-2/3'];
  * to come on the transcript's own column, your message a bubble on the right
  * at its 15px line, the bot's reply as prose lines of varied widths on the
  * left, fading as it goes down. Hidden from assistive technology: the screen
- * or section that draws it says it is loading.
+ * or pane that draws it says it is loading.
  */
 export function BotTranscriptSkeleton() {
   return (

@@ -42,6 +42,7 @@ export class DeleteUserHttpController {
     @CurrentUser('id') actorId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
+    // allow(undocumented-failure): the route sends no confirmation; `DELETE /profile` does
     await this.commandBus.execute<DeleteUserCommand, void>(
       new DeleteUserCommand({ userId: id, actorId }),
     );

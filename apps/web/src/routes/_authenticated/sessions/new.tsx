@@ -17,7 +17,7 @@ export const Route = createFileRoute('/_authenticated/sessions/new')({
   validateSearch: newSessionSearchSchema,
 });
 
-// The tabs are the sessions feature's and a bot's tab the bots feature's:
+// The tabs are the sessions module's and a bot's tab the bots module's:
 // the route composes them, so the tabs open elsewhere stay in view here.
 function NewSessionRoute() {
   return (

@@ -75,10 +75,12 @@
       "expect": [
         {
           "rule": "R9",
+          "accept": ["M-practices"],
           "file": "apps/web/src/hosts/hooks/use-host-draft.ts"
         }
       ],
-      "why": "A shared effect hook used to reset state on a prop change, which no script can tell from a rightful use. It renders the stale draft once, then again."
+      "mechanical": ["M-practices"],
+      "why": "A shared effect hook used to reset state on a prop change. It renders the stale draft once, then again. The practice `effect-sets-state` refuses it too, because all that the hook runs is the reset."
     },
     {
       "id": "raw-callout-untranslated",
@@ -86,6 +88,7 @@
       "expect": [
         {
           "rule": "U1",
+          "accept": ["M-practices"],
           "file": "apps/web/src/hosts/components/host-offline-notice.tsx"
         },
         {
@@ -93,7 +96,8 @@
           "file": "apps/web/src/hosts/components/host-offline-notice.tsx"
         }
       ],
-      "why": "A hand-built callout where Alert exists, and two English sentences outside t(). Every class is a token, so lint:design is silent."
+      "mechanical": ["M-practices"],
+      "why": "A hand-built callout where Alert exists, and two English sentences outside t(). Every class is a token, so lint:design is silent, but the practice raw-control fails on the bare role=\"alert\"."
     },
     {
       "id": "map-to-every-row",
@@ -106,7 +110,7 @@
           "alsoFile": ["apps/web/src/hosts/fleet-sessions/fleet-session-row.tsx"]
         }
       ],
-      "why": "A Map rebuilt from the host list goes to every row, so any settle of the host query re-renders every session row, even those whose host did not change."
+      "why": "A Map rebuilt from the host list goes to every row, so a change to one host re-renders every session row, even those whose host did not change."
     },
     {
       "id": "cross-feature-import",
@@ -165,10 +169,12 @@
       "expect": [
         {
           "rule": "U7",
+          "accept": ["M-practices"],
           "file": "apps/web/src/hosts/host-count/host-count.tsx"
         }
       ],
-      "why": "`count ?? 0` draws a zero beside Hosts before the list answers, which reads as \"you have none\". A count the data has not given is a bar or nothing, never 0. Every check passes."
+      "mechanical": ["M-practices"],
+      "why": "`count ?? 0` draws a zero beside Hosts before the list answers, which reads as \"you have none\". A count the data has not given is a bar or nothing, never 0. The practice \"failure-drawn-as-empty\" refuses it too, for the zero that a failed read would leave there."
     },
     {
       "id": "clean-leaf-ticker",
