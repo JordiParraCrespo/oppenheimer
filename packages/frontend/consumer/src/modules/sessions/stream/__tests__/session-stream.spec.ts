@@ -321,7 +321,24 @@ describe('AttachSessionStream', () => {
     expect(h.timers[0].ms).toBeLessThanOrEqual(600);
   });
 
-  it('ignores reconnectNow while a dial is in flight, once live, and after an end', async () => {
+  // The host came back while a dial was on its way to be refused, and the
+  // pane stayed blank for the ladder's next ten seconds or more.
+  it('dials again soon when reconnectNow came while a dial that fails was in flight', async () => {
+    const h = harness();
+    await h.flush();
+    for (let rung = 0; rung < 4; rung += 1) {
+      h.sockets.at(-1)?.open();
+      h.sockets.at(-1)?.drop(ATTACH_CLOSE_CODES.HOST_OFFLINE);
+      h.timers[0].fn();
+      h.timers.splice(0, 1);
+      await h.flush();
+    }
+    h.stream.reconnectNow();
+    h.sockets.at(-1)?.drop(ATTACH_CLOSE_CODES.HOST_OFFLINE);
+    expect(h.timers[0].ms).toBeLessThanOrEqual(600);
+  });
+
+  it('dials nothing more on reconnectNow in flight, once live, and after an end', async () => {
     const h = harness();
     await h.flush();
     h.stream.reconnectNow();

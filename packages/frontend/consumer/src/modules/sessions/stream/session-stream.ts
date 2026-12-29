@@ -101,8 +101,8 @@ export interface SessionStream {
   /**
    * Skip the rest of the wait before the next reconnect and dial now: the
    * reader pressed Retry, the browser came back online, or the tab became
-   * visible again. Does nothing while a dial is already in flight, once the
-   * stream is live, or once it has ended.
+   * visible again. A dial already in flight goes on, and if it fails the next
+   * one comes soon. Does nothing once the stream is live or has ended.
    */
   reconnectNow(): void;
   dispose(): void;
@@ -228,7 +228,7 @@ export class AttachSessionStream implements SessionStream {
   private liveAt = 0;
   private closedEarly = 0;
   private cancelRetry: (() => void) | null = null;
-  /** Between a failed dial and the next one, the one time `reconnectNow` may act. */
+  /** Between a failed dial and the next one, when `reconnectNow` dials. */
   private waiting = false;
   private viewport: { cols: number; rows: number } | null = null;
   /** The reason a `closed` control frame named, read back when the close follows. */
@@ -355,12 +355,14 @@ export class AttachSessionStream implements SessionStream {
   }
 
   reconnectNow(): void {
-    if (this.disposed || !this.waiting) return;
+    if (this.disposed) return;
+    // A fresh start: the reader or the network said now, so the next failure
+    // waits the ladder's first step rather than its thirty seconds. So does
+    // that of a dial in flight, which left before they said it.
+    this.attempt = 0;
+    if (!this.waiting) return;
     this.cancelRetry?.();
     this.waiting = false;
-    // A fresh start: the reader or the network said now, so the next failure
-    // waits the ladder's first step rather than its thirty seconds.
-    this.attempt = 0;
     void this.connect();
   }
 
