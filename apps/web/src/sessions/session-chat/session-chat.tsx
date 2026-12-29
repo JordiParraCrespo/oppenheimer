@@ -45,6 +45,7 @@ export function SessionChat({
   agent,
   readOnly,
   attach,
+  coming = false,
   waitingSince,
   onOpenTerminal,
 }: {
@@ -53,6 +54,8 @@ export function SessionChat({
   agent: SessionAgent | null;
   readOnly: boolean;
   attach?: ChatAttach;
+  /** The host has not sent the chat yet: it says so in the conversation's place. */
+  coming?: boolean;
   /** Since when the host says the agent waits on the person; null while it does not. */
   waitingSince?: Date | null;
   /** Shows the session's terminal, where Claude Code's review of a drafted report opens. */
@@ -61,7 +64,7 @@ export function SessionChat({
   // The ids alone: each turn subscribes to its own record, so a line the
   // agent writes redraws the turn it lands in and not the list.
   const ids = useChatTurnIds(chat);
-  const loading = useChatLoading(chat);
+  const loading = useChatLoading(chat) || coming;
   const older = useChatOlder(chat);
   // Only whether there is any: a first message has no turn to stand under.
   const sending = useChatSending(chat).length > 0;
@@ -127,6 +130,7 @@ export function SessionChat({
               chat={chat}
               agent={agent}
               attach={attach}
+              coming={coming}
               waitingSince={waitingSince}
               onOpenTerminal={onOpenTerminal}
               onSent={toLatest}

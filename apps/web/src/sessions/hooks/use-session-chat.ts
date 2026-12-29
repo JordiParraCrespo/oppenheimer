@@ -21,6 +21,20 @@ export function useSessionChat(key: string): SessionChat {
   return chat;
 }
 
+/**
+ * One reading of the chat, drawn again when it changes. It is read once more as
+ * the subscription starts: behind the terminal the chat view listens to nothing
+ * (`ChatCover`), and React does not look again at a store that moved meanwhile.
+ */
+function useChatRead<T>(chat: SessionChat, read: () => T): T {
+  const subscribe = (changed: () => void) => {
+    const stop = chat.subscribe(changed);
+    changed();
+    return stop;
+  };
+  return useSyncExternalStore(subscribe, read, read);
+}
+
 /** Each chat's reading, kept so every batch is shared against the last one drawn. */
 const sharedReads = new WeakMap<SessionChat, () => ChatState>();
 
@@ -67,7 +81,7 @@ function sharedRead(chat: SessionChat): () => ChatState {
 /** The chat as it stands, for the view that draws it; external store: `SessionChat`. */
 export function useChatState(chat: SessionChat): ChatState {
   const read = sharedRead(chat);
-  return useSyncExternalStore(chat.subscribe, read, read);
+  return useChatRead(chat, read);
 }
 
 /** The turns of one shared snapshot by id, built once per snapshot for every turn that looks itself up. */
@@ -90,7 +104,7 @@ function turnOf(turns: readonly ChatTurn[], id: string): ChatTurn | undefined {
 export function useChatTurn(chat: SessionChat, id: string): ChatTurn | undefined {
   const read = sharedRead(chat);
   const select = () => turnOf(read().turns, id);
-  return useSyncExternalStore(chat.subscribe, select, select);
+  return useChatRead(chat, select);
 }
 
 /**
@@ -126,7 +140,7 @@ const turnIds = turnList((turns) => turns.map((turn) => turn.id));
 /** The chat's turn ids, in order, for the list that lays the turns out. */
 export function useChatTurnIds(chat: SessionChat): readonly string[] {
   const select = turnIds(chat);
-  return useSyncExternalStore(chat.subscribe, select, select);
+  return useChatRead(chat, select);
 }
 
 /** One of the person's messages: the turn it opened, and what it says. */
@@ -142,48 +156,48 @@ const promptLines = turnList<ChatPromptLine>((turns) =>
 /** What the person sent, in order. The work before the first message has none. */
 export function useChatPrompts(chat: SessionChat): readonly ChatPromptLine[] {
   const select = promptLines(chat);
-  return useSyncExternalStore(chat.subscribe, select, select);
+  return useChatRead(chat, select);
 }
 
 /** Whether the host holds turns before the first one the chat holds, and whether a page of them is coming. */
 export function useChatOlder(chat: SessionChat): ChatState['older'] {
   const older = () => chat.snapshot().older;
-  return useSyncExternalStore(chat.subscribe, older, older);
+  return useChatRead(chat, older);
 }
 
 /** What went to the agent and is not in its transcript yet, drawn at the chat's end. */
 export function useChatSending(chat: SessionChat): ChatState['sending'] {
   const sending = () => chat.snapshot().sending;
-  return useSyncExternalStore(chat.subscribe, sending, sending);
+  return useChatRead(chat, sending);
 }
 
 /** Whether a first load's history is still arriving, for the chat to wait for it. */
 export function useChatLoading(chat: SessionChat): boolean {
   const loading = () => chat.snapshot().loading;
-  return useSyncExternalStore(chat.subscribe, loading, loading);
+  return useChatRead(chat, loading);
 }
 
 /** Whether the host sends this session's chat at all, for the toggle that offers it. */
-function useChatAvailable(chat: SessionChat): boolean {
+export function useChatAvailable(chat: SessionChat): boolean {
   const available = () => chat.snapshot().available;
-  return useSyncExternalStore(chat.subscribe, available, available);
+  return useChatRead(chat, available);
 }
 
 /**
  * What a terminal does with the pane's reading: whether it offers Terminal /
- * Chat (the host sends the transcript and `session_chat_view` is on) and
+ * Chat (the host sends the transcript, or is about to, and `session_chat_view` is on) and
  * whether the chat is the view on screen. One decision for every terminal
  * that hosts a chat, a member's and a guest's.
  */
 export function useChatReading(reading: PaneReading): { offered: boolean; shown: boolean } {
   const available = useChatAvailable(reading.chat);
   const flag = useFeatureFlag('session_chat_view');
-  const offered = available && flag;
+  const offered = (available || reading.coming === true) && flag;
   return { offered, shown: offered && reading.view === 'chat' };
 }
 
 /** What the agent's spinner says this moment, for the line at the chat's foot; external store: `SessionChat`. */
 export function useChatActivity(chat: SessionChat): ChatState['activity'] {
   const activity = () => chat.snapshot().activity;
-  return useSyncExternalStore(chat.subscribe, activity, activity);
+  return useChatRead(chat, activity);
 }
