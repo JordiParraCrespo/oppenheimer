@@ -124,6 +124,8 @@ type process struct {
 type holding struct {
 	session string
 	from    int64
+	// heard is when that session's OpenCode was last heard in it.
+	heard int64
 }
 
 // watchIdle is how long a process is listened to after the poll loop
@@ -152,6 +154,9 @@ func (o *owners) served(ctx context.Context, session domain.Session) string {
 	}
 	watch.asked = time.Now()
 	o.mu.Unlock()
+	if server.Conversation != "" {
+		o.holdFree(server.Conversation, session.ID)
+	}
 	return o.current(ctx, server)
 }
 
@@ -258,16 +263,22 @@ func (o *owners) claim(server, conversation string) {
 
 // hold counts conversation in session from at on, when its OpenCode was heard
 // working in it: whole when no session had it, and no longer in the one that
-// did.
+// did. Two sessions' hearings can be told out of order, and the later one has it.
 func (o *owners) hold(conversation, session string, at int64) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	switch before, held := o.held[conversation]; {
+	now, held := o.held[conversation]
+	switch {
 	case !held:
-		o.held[conversation] = holding{session: session}
-	case before.session != session && at > before.from:
-		o.held[conversation] = holding{session: session, from: at}
+		now = holding{session: session, heard: at}
+	case at <= now.heard:
+		return
+	case now.session == session:
+		now.heard = at
+	default:
+		now = holding{session: session, from: at, heard: at}
 	}
+	o.held[conversation] = now
 }
 
 // holdFree counts conversation in session when no session has it.
@@ -371,7 +382,8 @@ func (o *owners) workedIn(ctx context.Context, api api, session domain.Session) 
 	if err != nil {
 		return own
 	}
-	if id := newestFree(roots, func(id string) bool { return !o.free(id) }); id != "" {
+	taken := func(id string) bool { return !o.free(id) || o.others(server.Password, id) }
+	if id := newestFree(roots, taken); id != "" {
 		o.holdFree(id, session.ID)
 	}
 	return o.holds(session.ID)

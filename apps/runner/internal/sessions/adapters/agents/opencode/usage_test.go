@@ -280,6 +280,14 @@ func TestAConversationAnotherSessionLeftIsNotGuessed(t *testing.T) {
 	quiet := using(t, oc)
 	quiet.ID, quiet.Launch.Server.Conversation = "s2", ""
 	wantTokens(t, reader.Usage(quiet))
+
+	// The runner restarted: what the busy session kept is still its own.
+	oc.mu.Lock()
+	oc.sessions = oc.sessions[1:]
+	oc.mu.Unlock()
+	restarted := transcript.New(transcript.Options{})
+	restarted.ServedConversation(t.Context(), busy)
+	wantTokens(t, restarted.Usage(quiet))
 }
 
 // A first turn that ends before the runner listens is found in the session's
