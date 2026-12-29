@@ -428,7 +428,6 @@
     "chats": {
       "title": "Chats",
       "linkMeta": "Choose which bot answers each group and person on this number, or none.",
-      "manage": "Manage chats",
       "manageLabel": "Manage the chats on {{label}}",
       "pageTitle": "WhatsApp number",
       "goneTitle": "This number is no longer linked.",

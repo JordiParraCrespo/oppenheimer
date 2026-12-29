@@ -1514,7 +1514,6 @@
       "inviteSubmit": "Invite",
       "inviting": "Inviting…",
       "inviteNarrows": "Inviting someone limits the link to the people you invite.",
-      "live": "Shared",
       "generalAccess": "General access",
       "audiencesShort": {
         "people": "Invited only",
@@ -2753,7 +2752,6 @@
           "count_other": "Built in · {{count}}",
           "hint": "Oppenheimer gives these to every bot. You can read them, but not change or delete them.",
           "meta": "Built into Oppenheimer",
-          "view": "View {{name}}",
           "readOnly": "Built into Oppenheimer, read-only"
         },
         "dialog": {
@@ -3122,7 +3120,6 @@
         "jobFailedWith": "Failed, exit {{code}}",
         "jobStarted": "Started {{age}} ago",
         "jobStartedNow": "Started just now",
-        "openLog": "Open log",
         "homeFolder": "Home",
         "truncated": "Showing the first 2,000 files and folders.",
         "fileOf": "Reading the file on the bot’s host…",
@@ -5719,7 +5716,6 @@
       "chats": {
         "title": "Chats",
         "linkMeta": "Choose which bot answers each group and person on this number, or none.",
-        "manage": "Manage chats",
         "manageLabel": "Manage the chats on {{label}}",
         "pageTitle": "WhatsApp number",
         "goneTitle": "This number is no longer linked.",
@@ -6005,38 +6001,16 @@
       "legalNavigation": "Legal information",
       "operator": "Operated by the workspace owner."
     },
-    "home": {
-      "cta": "Sign in to the workspace",
-      "description": "Invite teammates, shape roles and permissions, and connect the tools you rely on — all from one secure workspace.",
-      "eyebrow": "Team workspace",
-      "featuresTitle": "What the workspace gives your team",
-      "google": {
-        "body": "When you sign in with Google, we use your basic profile information to authenticate you and create or match your account.",
-        "eyebrow": "Clear Google data use",
-        "scope": "Google Sign-In requests only your name, email address and profile picture. It does not read Gmail, Google Drive or any other Google data. Optional Google integrations require a separate, explicit authorization.",
-        "title": "Google Sign-In is only for your account."
-      },
-      "privacyCta": "How we protect data",
-      "title": "One workspace for your team, with the right access for everyone.",
-      "features": {
-        "team": {
-          "title": "Team management",
-          "body": "Invite members, see who is active, and keep the roster in one place."
-        },
-        "access": {
-          "title": "Roles and permissions",
-          "body": "Give each role exactly what it needs, and change it without a deploy."
-        },
-        "api": {
-          "title": "API access",
-          "body": "Mint scoped API keys so your own tools and automations can work alongside the team."
-        }
-      }
-    },
     "navigation": {
+      "createAccount": "Create account",
+      "guide": "User guide",
       "home": "Home",
+      "learn": "Learn",
       "privacy": "Privacy policy",
+      "product": "Product",
+      "roadmap": "Roadmap",
       "signIn": "Sign in",
+      "source": "Source on GitHub",
       "terms": "Terms of service"
     },
     "privacy": {

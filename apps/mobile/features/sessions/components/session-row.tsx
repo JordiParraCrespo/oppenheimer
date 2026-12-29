@@ -1,14 +1,8 @@
 import { Text } from '@oppenheimer/design-system-mobile/text';
 import { cn } from '@oppenheimer/design-system-mobile/utils';
+import type { SessionDotTone } from '@oppenheimer/frontend-consumer';
 import { View } from 'react-native';
-import type { SessionDotTone } from '../lib/session-filters';
-
-const DOT: Record<SessionDotTone, string> = {
-  waiting: 'bg-status-paused',
-  running: 'bg-status-active',
-  failed: 'bg-destructive',
-  idle: 'bg-ink-400',
-};
+import { SESSION_DOT } from '../lib/session-dot';
 
 /**
  * One session, as the export's row draws it: the agent's initial in a disc
@@ -44,7 +38,7 @@ export function SessionRow({
         <View
           className={cn(
             'absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card',
-            DOT[dot],
+            SESSION_DOT[dot],
           )}
         />
       </View>

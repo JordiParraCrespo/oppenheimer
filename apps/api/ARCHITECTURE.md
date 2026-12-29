@@ -52,8 +52,12 @@ what is described here. When they disagree, fix the code or update both together
 
 `.dependency-cruiser.cjs` is the enforced statement of this, but for two things that
 no import shows, which a reviewer looks for: that a use case runs no statement, and
-that a controller is handed the buses and what builds its answer, a mapper or a
-`*ResponseFactory`, and nothing else of `application/`.
+that a controller is handed the buses and what builds its answer, and nothing else of
+`application/`. A mapper builds it, and has no port. Where an answer needs one, a
+factory in `application/` builds it: `SessionResponseFactory`, which
+`application-knows-no-interface` lets through by name. Four controllers of `profile`
+ask the avatar storage themselves. `controllers-inject-no-port` names those four,
+until `GetProfileQuery` answers with the avatar's link.
 
 ## The module contract
 

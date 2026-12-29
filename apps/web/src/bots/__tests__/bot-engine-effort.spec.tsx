@@ -8,7 +8,8 @@ import { BotEngineChips } from '../bot-chat-body/bot-engine-chips';
  * to Max is a burst of updates that the API's rate limit refuses.
  */
 
-vi.mock('react-i18next', () => ({
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
