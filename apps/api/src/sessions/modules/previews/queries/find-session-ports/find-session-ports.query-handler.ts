@@ -1,17 +1,17 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import type { SessionHostReadState } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../../../hosts/hosts.di-tokens';
 import type { SessionLoaderPort } from '../../../../application/session-loader.port';
 import { SESSION_LOADER } from '../../../../sessions.di-tokens';
 import { SessionFoldersTimedOutError } from '../../application/previews-errors.factory';
 import type { SessionPort, SessionPortsPort } from '../../application/session-ports.port';
-import type { SessionPortsState } from '../../domain/session-ports.types';
 import { SESSION_PORTS } from '../../previews.di-tokens';
 import { FindSessionPortsQuery } from './find-session-ports.query';
 
 export interface SessionPortsRead {
-  state: SessionPortsState;
+  state: SessionHostReadState;
   ports: SessionPort[];
 }
 

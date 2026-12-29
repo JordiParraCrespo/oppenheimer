@@ -5,6 +5,7 @@ import type {
   CloudAgentStatus,
   SessionAgentId,
   SessionEffortDto,
+  SessionHostReadState,
   SessionPermissionDto,
   SessionPlace,
 } from '@oppenheimer/shared';
@@ -14,6 +15,7 @@ import {
   SESSION_AGENT_IDS,
   SESSION_EFFORTS,
   SESSION_GROUPS,
+  SESSION_HOST_READ_STATES,
   SESSION_PERMISSIONS,
   SESSION_PLACES,
   SESSION_STATES,
@@ -600,11 +602,11 @@ export class SessionTerminalWindowDto {
 
 export class SessionWindowsResponseDto {
   @ApiProperty({
-    enum: ['listed', 'host_offline', 'not_supported'],
+    enum: SESSION_HOST_READ_STATES,
     description:
       '`listed`: `windows` is what the session holds now. `host_offline`: the host has no link. `not_supported`: its runner cannot list them.',
   })
-  state!: 'listed' | 'host_offline' | 'not_supported';
+  state!: SessionHostReadState;
 
   @ApiProperty({
     type: [SessionTerminalWindowDto],

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { SESSION_PORTS_STATES, type SessionPortsState } from '../domain/session-ports.types';
+import { SESSION_HOST_READ_STATES, type SessionHostReadState } from '@oppenheimer/shared';
 
 export class SessionPreviewResponseDto {
   @ApiProperty({
@@ -24,11 +24,11 @@ export class SessionPortDto {
 
 export class SessionPortsResponseDto {
   @ApiProperty({
-    enum: SESSION_PORTS_STATES,
+    enum: SESSION_HOST_READ_STATES,
     description:
       '`listed`: `ports` is what the session listens on now. `host_offline`: the host has no link. `not_supported`: its runner cannot list ports.',
   })
-  state!: SessionPortsState;
+  state!: SessionHostReadState;
 
   @ApiProperty({
     type: [SessionPortDto],
