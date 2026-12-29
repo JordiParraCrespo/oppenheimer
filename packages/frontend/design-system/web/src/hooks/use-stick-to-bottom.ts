@@ -83,10 +83,8 @@ function follow(pinned: { current: boolean }, box: HTMLElement, on: boolean): vo
  *
  * `repin` lets a chat pin again on something it can see in the content (a
  * message the reader just sent): it is read once, called when the hook starts
- * watching and on every resize, and a `true` pins. Between `hold(true)` and
- * `hold(false)` something else owns the scroll (an animation of the chat's
- * own) and this hook does not follow. `leave` stops following, as the
- * reader scrolling up would, for a move up the chat makes itself (a find
+ * watching and on every resize, and a `true` pins. `leave` stops following, as
+ * the reader scrolling up would, for a move up the chat makes itself (a find
  * landing on an earlier match). `jump` is such a move, to a place the chat
  * names: it lands there and stops following, or, that near the end, goes to
  * the latest and follows it. The first layout opens at the bottom.
@@ -99,7 +97,6 @@ function follow(pinned: { current: boolean }, box: HTMLElement, on: boolean): vo
 export function useStickToBottom({ repin }: { repin?: (content: HTMLElement) => boolean } = {}): {
   scroller: RefObject<HTMLDivElement | null>;
   content: RefObject<HTMLDivElement | null>;
-  hold: (owning: boolean) => void;
   leave: () => void;
   jump: (top: number) => void;
   atLatest: boolean;
@@ -108,7 +105,6 @@ export function useStickToBottom({ repin }: { repin?: (content: HTMLElement) => 
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  const held = useRef(false);
   const repinRef = useRef(repin);
   const [atLatest, setAtLatest] = useState(true);
 
@@ -127,14 +123,14 @@ export function useStickToBottom({ repin }: { repin?: (content: HTMLElement) => 
     const onScroll = () => {
       const up = box.scrollTop < lastTop;
       if (up && reader.reading()) follow(pinned, box, near());
-      else if (up && pinned.current && !held.current) box.scrollTop = box.scrollHeight;
+      else if (up && pinned.current) box.scrollTop = box.scrollHeight;
       else if (!up && near()) follow(pinned, box, true);
       lastTop = box.scrollTop;
       setAtLatest(pinned.current || near());
     };
     const observer = new ResizeObserver(() => {
       if (shouldRepin?.(inner)) follow(pinned, box, true);
-      if (pinned.current && !held.current) box.scrollTop = box.scrollHeight;
+      if (pinned.current) box.scrollTop = box.scrollHeight;
       setAtLatest(pinned.current || near());
     });
     shouldRepin?.(inner);
@@ -149,10 +145,6 @@ export function useStickToBottom({ repin }: { repin?: (content: HTMLElement) => 
       observer.disconnect();
     };
   }, []);
-
-  const hold = (owning: boolean) => {
-    held.current = owning;
-  };
 
   const leave = () => {
     const box = scroller.current;
@@ -179,5 +171,5 @@ export function useStickToBottom({ repin }: { repin?: (content: HTMLElement) => 
     box.scrollTop = top;
   };
 
-  return { scroller, content, hold, leave, jump, atLatest, toLatest };
+  return { scroller, content, leave, jump, atLatest, toLatest };
 }
