@@ -1,13 +1,14 @@
 // The runner, on real child processes. The regressions these guard: jobs
 // back to running one after another, a failed step letting the rest of its
-// job run, fail-fast leaving steps running (or not stopping at all), and a
-// wait on a failed step running anyway.
+// job run, fail-fast leaving steps running (or not stopping at all), a wait
+// on a failed step running anyway, and a plain green row for a step that
+// passed and still has something to say.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runSteps } from './run.mjs';
+import { REMARK, rowOf, runSteps } from './run.mjs';
 
 const node = (job, name, code, extra = {}) => ({
   id: `${job}/${name}`,
@@ -143,6 +144,21 @@ test("a step's output goes to its own log, and a command that cannot start fails
   } finally {
     rmSync(logDir, { recursive: true, force: true });
   }
+});
+
+test('what a step that passed still has to say is in its row of the report', async () => {
+  const says = `console.log('all is ${REMARK}well'); console.error('${REMARK}one guard is off')`;
+  const rows = await run([
+    node('a', 'warns', says),
+    node('a', 'fails', 'process.exit(1)'),
+    node('a', 'never runs', ''),
+  ]);
+  const table = Object.values(rows).map((row) => rowOf({ ...row, seconds: 1 }));
+  assert.deepEqual(table, [
+    `| a | warns | ✅ ${REMARK}one guard is off | 1s |`,
+    '| a | fails | ❌ | 1s |',
+    '| a | never runs | ➖ not run | 1s |',
+  ]);
 });
 
 test('an abort stops the run like a failure would', async () => {

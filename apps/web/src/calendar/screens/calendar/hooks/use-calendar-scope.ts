@@ -19,6 +19,7 @@ export function useCalendarScope(): CalendarScope & { slugs: string[] } {
   });
   return {
     slugs,
+    // allow(failure-drawn-as-empty): CalendarFilters says when this read fails, with Retry.
     projectIds: slugs.length ? (projectIds ?? []) : undefined,
     statuses: shownStatuses(status),
     origin,

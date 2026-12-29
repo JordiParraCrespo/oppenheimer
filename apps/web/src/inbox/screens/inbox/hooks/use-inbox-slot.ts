@@ -6,8 +6,8 @@ export type InboxSlot = (id: string) => ReactNode;
 /**
  * What the Inbox's cards open in place, from the route: a bot's chat for a
  * bot's notice, a session streamed as its own page draws it for a session
- * left unattended. Each is another feature's, so the inbox's route composes
- * them in (features are islands) and the card several levels down reads its
+ * left unattended. Each is another module's, so the inbox's route composes
+ * them in (modules are islands) and the card several levels down reads its
  * own from here. A slot not provided means there is nothing to open, and the
  * card offers only its link.
  */

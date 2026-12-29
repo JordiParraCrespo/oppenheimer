@@ -1,0 +1,11 @@
+{
+  "apps/api/src/artifacts/__tests__/artifact-removal.command-handlers.spec.ts": 1,
+  "apps/api/src/automations/__tests__/delete-automation.command-handler.spec.ts": 1,
+  "apps/api/src/automations/__tests__/dispatch-automation-run.command-handler.spec.ts": 1,
+  "apps/api/src/automations/__tests__/enforce-run-limits.command-handler.spec.ts": 1,
+  "apps/api/src/automations/__tests__/fire-due-schedules.command-handler.spec.ts": 1,
+  "apps/api/src/automations/__tests__/fire-event-triggers.command-handler.spec.ts": 1,
+  "apps/api/src/inbound-events/__tests__/process-inbound-delivery.spec.ts": 1,
+  "apps/api/src/tasks/__tests__/plan-deletes.command-handlers.spec.ts": 1,
+  "apps/api/src/workspace-events/__tests__/stream-workspace-events.query-handler.spec.ts": 1
+}

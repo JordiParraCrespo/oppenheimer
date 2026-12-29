@@ -11,10 +11,11 @@ import { useTranslation } from 'react-i18next';
  * The project chip of New session: the body of work the session belongs to,
  * over the composer because picking it prefills the rest.
  *
- * Props in, choice out — the list is read by the section above, which
- * searches the API with what is typed (`search`). What this file owns is the chip's copy and its foot row, **New project…**, which
- * opens the dialog the section holds: the chip only says "open it", and where
- * the project it makes lands — the draft — is the section's.
+ * Props in, choice out: the caller reads the list, searching the API with what
+ * is typed (`search`). What this file owns is the chip's copy and its foot row,
+ * **New project…**, which opens the dialog that the caller holds: the chip only
+ * says "open it", and where the project it makes lands, the draft, is the
+ * caller's.
  */
 export function ProjectSelect({
   projects,

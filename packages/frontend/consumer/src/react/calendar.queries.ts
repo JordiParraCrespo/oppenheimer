@@ -65,7 +65,7 @@ export function useGoogleCalendarConnections<TData = GoogleCalendarConnectionEnt
   });
 }
 
-/** {@link useGoogleCalendarConnections} for a section under a Suspense `QueryState`. */
+/** {@link useGoogleCalendarConnections} for a component under a Suspense `QueryState`. */
 export function useSuspenseGoogleCalendarConnections() {
   return useSuspenseQuery<GoogleCalendarConnectionEntity[], Error>(useGoogleConnectionsQuery());
 }

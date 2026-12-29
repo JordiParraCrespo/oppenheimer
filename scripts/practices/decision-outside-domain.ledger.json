@@ -1,0 +1,14 @@
+{
+  "apps/api/src/bots-chat/application/github/bot-pull-request-tools.factory.ts": 1,
+  "apps/api/src/bots-chat/application/github/bot-pull-request-watch.resolver.ts": 1,
+  "apps/api/src/bots-chat/application/mail/bot-mail-organize-tools.factory.ts": 1,
+  "apps/api/src/bots-chat/application/questions/bot-form-decision.resolver.ts": 1,
+  "apps/api/src/bots-chat/application/questions/bot-question-decision.resolver.ts": 1,
+  "apps/api/src/bots-chat/commands/decide-bot-approval/decide-bot-approval.command-handler.ts": 1,
+  "apps/api/src/bots-chat/commands/upload-bot-attachment/upload-bot-attachment.command-handler.ts": 1,
+  "apps/api/src/hosts/application/credentials/host-assertion.resolver.ts": 2,
+  "apps/api/src/inbox/commands/answer-inbox-report/answer-inbox-report.command-handler.ts": 1,
+  "apps/api/src/inbox/commands/post-inbox-report/post-inbox-report.command-handler.ts": 2,
+  "apps/api/src/sessions/application/launch/session-spawn.resolver.ts": 3,
+  "apps/api/src/voice/commands/synthesize-speech/synthesize-speech.command-handler.ts": 2
+}

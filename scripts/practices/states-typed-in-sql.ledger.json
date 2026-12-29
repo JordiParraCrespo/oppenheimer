@@ -1,0 +1,13 @@
+{
+  "apps/api/src/automations/database/automation-run.repository.ts": 7,
+  "apps/api/src/bots-chat/database/bot-conversation.repository.ts": 3,
+  "apps/api/src/bots-chat/database/bot-ledger.repository.ts": 3,
+  "apps/api/src/bots-chat/database/bot-turn.repository.ts": 4,
+  "apps/api/src/sessions/database/session-analytics.repository.ts": 1,
+  "apps/api/src/sessions/database/session-cloud-chat.repository.ts": 1,
+  "apps/api/src/sessions/database/work-session.repository.ts": 6,
+  "apps/api/src/tasks/database/plan-event.repository.ts": 1,
+  "apps/api/src/tasks/database/task-list.repository.ts": 4,
+  "apps/api/src/tasks/database/task.repository.ts": 2,
+  "apps/api/src/tasks/database/work-analytics.repository.ts": 1
+}

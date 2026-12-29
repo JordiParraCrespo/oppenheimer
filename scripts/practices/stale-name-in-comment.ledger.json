@@ -1,0 +1,14 @@
+{
+  "apps/api/src/bots-chat/__tests__/bot-chain.policy.spec.ts": 1,
+  "apps/api/src/bots-chat/__tests__/bot-whatsapp-wake.integration.spec.ts": 1,
+  "apps/api/src/bots-chat/commands/send-bot-message/send-bot-message.command-handler.ts": 1,
+  "apps/api/src/bots-chat/commands/send-bot-message/send-bot-message.command.ts": 1,
+  "apps/api/src/bots-chat/commands/send-bot-peer-message/send-bot-peer-message.command-handler.ts": 1,
+  "apps/api/src/bots-chat/database/bot-turn.repository.port.ts": 1,
+  "apps/api/src/bots-chat/database/bot-turn.repository.ts": 1,
+  "apps/api/src/bots-chat/domain/turns/bot-chain.policy.ts": 1,
+  "apps/api/src/bots-chat/domain/turns/bot-turn.entity.ts": 2,
+  "apps/runner/internal/pairing/adapters/token/seal.go": 1,
+  "apps/runner/internal/pairing/adapters/token/seal_test.go": 1,
+  "packages/frontend/core/src/modules/core/entity-props.ts": 1
+}

@@ -26,8 +26,8 @@ import { SideTerminal } from './side-terminal';
  * previews are what this device chose to keep beside this session.
  *
  * Another session and a bot's chat are drawn by the screen around this pane
- * (`session`, `bot`): the first is this feature's own pane, which cannot be
- * imported back into itself, the second the bots feature's.
+ * (`session`, `bot`): the first is this module's own pane, which cannot be
+ * imported back into itself, the second the bots module's.
  */
 export function SessionSidePane({
   sessionId,

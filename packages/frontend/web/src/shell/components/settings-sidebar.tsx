@@ -11,13 +11,13 @@ import type { NavTo, SettingsNavGroupConfig } from '../lib/nav';
 
 /**
  * The Settings pages' sidebar: Back to console, then the groups the app
- * declares (Account, Workspace), each row a link with an icon.
+ * declares (Account, Workspace, App), each row a link with an icon.
  *
  * Kit because it knows nothing of what a row counts: a count is the
- * `renderCount` slot, answered by a section that reads the product hook, so a
- * refetch re-renders the number and not this sidebar. A row is active on its
- * destination only (the router's answer); a page beneath it (Add a host under
- * Hosts) leaves it unlit, as the frame draws it.
+ * `renderCount` slot, answered by a component of the app that reads the product
+ * hook, so a refetch re-renders the number and not this sidebar. A row is
+ * active on its destination only (the router's answer); a page beneath it (Add
+ * a host under Hosts) leaves it unlit, as the frame draws it.
  */
 export function SettingsSidebar({
   groups,

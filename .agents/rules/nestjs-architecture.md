@@ -11,6 +11,11 @@ point inward: the domain depends on nothing, the application orchestrates the
 domain, and infrastructure/interface adapters depend on the inside. The shared
 building blocks live in `@oppenheimer/backend-ddd`.
 
+[`apps/api/CONTRIBUTING.md`](../../apps/api/CONTRIBUTING.md) holds as much as this
+file, and no tool loads it by itself. Open the sections your change touches: 2
+(another module), 3 (reads), 4 (writes), 6 (events and jobs), 7 (responses), 8
+(errors), 9 (logs), 10 (time and money), 11 (cache), 12 (calls outside), 14 (tests).
+
 ## Module layout: one shape, enforced
 
 Every module under `apps/api/src/`, one in the `modules/` of another included, is
@@ -23,12 +28,13 @@ set of file names each admits.
 as `pnpm check:api-structure`.** Read it there rather than from a copy here —
 a second copy is a second thing to update when the contract moves.
 
-Two commands decide whether a module conforms, and they answer different
+Three commands decide whether a module conforms, and they answer different
 questions:
 
 ```bash
 pnpm check:api-structure        # where a file may live, what it may be called
 pnpm --filter @oppenheimer/api arch   # what it is then allowed to import
+pnpm check:practices            # how the code in it is written, as far as a script can see
 ```
 
 ### There is no `services/`
@@ -43,6 +49,10 @@ these it is:
 | calls out of the process                    | `infrastructure/<name>.port.ts` + an adapter   |
 | is what a route does                        | `commands/<use-case>/` or `queries/<use-case>/`|
 | needs ports but no route reaches it         | `application/<name>.{factory,policy,resolver}.ts` |
+
+A policy in `domain/` decides from what it is handed. One in `application/` is the
+one way several handlers take a step, and may be handed a port: copy
+`sessions/application/launch/require-active-project.policy.ts`.
 
 The same applies to `entities/`, `utils/`, `helpers/`, `common/`, `types/`,
 `interfaces/`, `constants/` and `models/`. `pnpm check:api-structure` names
@@ -81,6 +91,14 @@ This is the part that is local to writing code, rather than to laying it out:
   inbound adapters, resources and ORM entities. Everything else is its own, and
   no module imports a file at the root of `src/`.
 
+### Reads
+
+**Reads that do not depend on each other start together** (`Promise.all`), and
+**no query is awaited once per row**: read what every row needs in one
+statement, by its ids. The same holds for writes in one transaction: one
+`INSERT`, one `UPDATE … FROM unnest(…)`, or `stageJobs`, and no statement in a
+loop. A loop over bounded batches is fine.
+
 ## CQRS command/query handlers
 
 Use `@nestjs/cqrs`. Each use case is one handler — this is how
@@ -108,6 +126,24 @@ single-responsibility is enforced (no god-services).
 - State changes go through domain methods (e.g. `user.updateProfile(...)`),
   which raise domain events via `addEvent(...)`.
 - No TypeORM, no NestJS and nothing that does input or output in `domain/`.
+- **A handler refuses by asking**: the entity about a status, a `*.policy.ts`
+  about a limit on one value. It compares neither itself.
+- **A query asks too.** Which states count as open, live or ended is a rule: name
+  the group beside the states (`ENDED_TURN_STATUSES`) and hand it to the query, as
+  `bot-turn.repository.ts` does with `turn.status IN (:...ended)`. Typed into SQL
+  (`status <> 'done'`) it is a second answer, and a state added later is missed
+  there. One state by its name, in a claim (`status = 'queued'`), is no group.
+- **A lock does not move the rule.** A check that has to hold under one (is the
+  project archived) is asked the same way, by the repository or listener, of the
+  row it holds, as `ProjectRepository.archiveIfUnused` does. The one exception is
+  how many rows there may be: the write counts them, under a lock.
+- **Instants go through `Time` and `Duration`** (`@oppenheimer/shared/time`):
+  `Time.fromDate(now).subtract(Duration.days(retentionDays))`, never `Date.now() - …`.
+  In a rule the instant is a required argument, without a default; only a stamp
+  (`this.setUpdatedAt(new Date())`) reads the clock in `domain/`. A `Duration`
+  day is 24 hours; a calendar day or month needs the reader's time zone.
+- **Money and exact numbers never go through float arithmetic or `toFixed`.**
+  Which helper fits is the table in `apps/api/CONTRIBUTING.md`, section 10.
 
 ## Repository ports & adapters
 
@@ -132,8 +168,10 @@ single-responsibility is enforced (no god-services).
 ### Writing an existing aggregate: versioned by default
 
 An aggregate whose row more than one writer can change (a person and a
-machine, two people, a request and a job) is written with **optimistic
-concurrency**, and that is the default for a new one:
+machine, two people, a request and a job) is never written from a copy read
+earlier. For a new one the default is a version. Most tables have none, and are
+written in one of the two ways further down; an edit is no reason to add one. With
+a version:
 
 - the aggregate extends `VersionedAggregateRoot` (`@oppenheimer/backend-ddd`),
   which carries the version the row held when it was loaded; the mapper
@@ -157,12 +195,12 @@ concurrency**, and that is the default for a new one:
   `expectedVersion`) gets the conflict without a retry, since the person
   decided on that version.
 
-`Repository.save` is not a write for an existing aggregate: it re-reads the
-row and writes every column the loaded copy holds, so a copy loaded before
-someone else's change puts the old values back. That is how a host renamed
-from a copy loaded before it was unpaired came back trusted. `hosts` is the
-module on `writeVersioned`; `automations`, `tasks`, and the bots' follow-ups and
-conversation summaries version their rows with their own SQL.
+**TypeORM's `save` is called only on a row the same method has locked; a new row
+is `insert`.** `save` writes every column the loaded copy holds, so a copy loaded
+before someone else's change puts the old values back: a host renamed from a copy
+loaded before it was unpaired came back trusted. `hosts` is the module on
+`writeVersioned`; `automations`, `tasks`, `mail` and `bots-chat` version their
+rows with their own SQL.
 
 A table with no version column keeps both of two edits in one of two ways:
 
@@ -230,6 +268,9 @@ Versioned and conditional writes cover one row. The races around them:
   two disagreeing.
 - **Clearing a pending value is conditional on it still being yours.** A
   failed send that clears "the pending code" can clear a newer request's code: clear `WHERE code = $theOneThisCallCreated`.
+- **A claim says what gives it back**: the work done, the work failed, or a
+  lease that runs out. It stays when the error may hide a success, or the next
+  attempt sends twice.
 - **Claim before you classify.** A batch that decides who owns a
   conversation and then wakes on it claims the owner first, or a later
   message in the same batch loses its wake.
@@ -258,11 +299,12 @@ turning a vendor's answer into our own shape, as `OrganizationMapper` does with
 Better Auth's — is a mapper method. Handlers orchestrate; they don't
 hand-assemble object literals field by field. A mapper may add methods beyond the three interface ones for these cross-boundary shapes.
 
-**A mapper builds nothing the domain decides.** The events an aggregate raises,
-the entries a request owes its log, a default the domain picks: those are an
-entity method, a `domain/*.policy.ts` or a `domain/*.factory.ts`. A mapper
-imports no `*.domain-event.ts` and stays under 300 lines; `pnpm
-check:api-structure` holds both, and no mapper is excused from either.
+**A mapper decides nothing.** It picks no default but the wire's own empty value
+(`null`, `''`, `0`, `[]`), compares nothing to name a state, and is handed `now`.
+The events an aggregate raises, the entries a request owes its log, what a missing
+value means: those are an entity method, a `domain/*.policy.ts` or a
+`domain/*.factory.ts`. It imports no `*.domain-event.ts` and stays under 300 lines;
+`pnpm check:api-structure` holds both, and no mapper is excused from either.
 
 ## Pluggable service pattern (backend packages)
 
@@ -350,6 +392,10 @@ paths that never reach an HTTP response (the outbox relay, queue processors,
 the standalone `packages/backend/*` services, which have no `@oppenheimer` deps by
 design).
 
+A plain `new Error(...)` is therefore the exception, and carries its reason:
+`// allow(plain-error): <why>` on the line above names the state the code makes
+impossible, or the path that has no response. Its message is not the reason.
+
 ### Wrapping a third-party service
 
 When a module delegates to something with its own error vocabulary — as the
@@ -364,7 +410,7 @@ export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError, rai
 ```
 
 Group upstream codes by **what a client would do about them**, not one-to-one:
-Better Auth has ~60 organization codes distinguished by the wording of an
+Better Auth has dozens of organization codes, told apart by the wording of an
 English sentence. A mapper must be **total** — match the codes worth branching
 on, then fall back on the HTTP status — so a code added by a future release
 still produces a documented problem instead of an unhandled 500.
@@ -379,7 +425,8 @@ Document each failure on the controller so it reaches the OpenAPI document:
 
 A route that writes and then reads the row back documents the not-found of that
 read too: the row can be removed in between. `detail` is our own sentence, never
-the vendor's text, which belongs in `cause` and the log.
+the vendor's text, which belongs in `cause` and the log. A list with a cursor
+documents the 400 `GENERIC.ARGUMENT_INVALID` of a malformed one.
 
 The 401/403 every guarded route can produce are covered once at the **class**
 level by `@ApiAuthProblemResponses()` from `@oppenheimer/backend-core` — apply that to
@@ -425,6 +472,10 @@ what makes the pattern safe under horizontal scaling — and delivers them:
 - `channel: 'queue'` rows (staged with `OutboxService.stageJob`) → added to the
   BullMQ queue named by `topic`.
 
+**`@OnEvent` names the event the method takes**, one decorator for each event of a
+union. Only the practice `listener-of-another-event` compares the two: with
+another name it compiles, and a spec that calls the method passes.
+
 **Every listener says what becomes of its failure.** Nest's default logs a
 listener's rejection and swallows it, so the relay sees a delivered row and
 retries nothing. `@OnEvent(X.name, { suppressErrors: false })` has the outbox
@@ -434,16 +485,14 @@ deliver it again, and is the usual answer
 `NOT_RETRIED` of `src/__tests__/event-listener-retry.spec.ts`, which fails a
 listener that says neither.
 
-**One failed row does not hold back the rest, and a late delivery reads the
-current state.** A listener over several rows tries them all and then throws the
-first failure. An event can arrive minutes late, so it checks that what it
-reports still holds before it acts, or it undoes what a person did since.
-`slack-access-lost.domain-event-handler.ts` does both.
+**One failed row does not hold back the rest, and a listener that acts reads the
+current state first**, because its event can arrive minutes late. Both rules, what
+they leave out and the files to copy are in `apps/api/CONTRIBUTING.md`, section 6.
 
 Delivery is at least once, so **listeners must be idempotent**: an event row
 is one delivery to every `@OnEvent` listener of that event, so when one
 listener throws (with that option), the retry runs all of them again; a
-process that stalls past the 30 s lease (a slow listener alone does not: the relay renews the lease
+process that stalls past its lease (a slow listener alone does not: the relay renews the lease
 while it delivers) lets another replica claim and run the row a second time;
 and a process that dies after publishing a batch but before marking it
 processed redelivers that batch.
@@ -451,7 +500,7 @@ processed redelivers that batch.
 Delivery failures retry with exponential backoff and park as `failed` after
 `maxAttempts` — kept for inspection, never dropped. Leases expire
 (`lockedUntil`), so rows owned by a dead process are reclaimed rather than
-stuck. Delivered rows are purged after 7 days (`OutboxRetentionProcessor`);
+stuck. Delivered rows are purged by age (`OutboxRetentionProcessor`);
 `failed` rows are kept. Every row records a human-readable **reason** (pass `reason` when raising
 the event) so the table is self-explaining at 2am.
 
@@ -466,6 +515,24 @@ DeleteUserCommand → UserEntity.delete() raises UserDeletedDomainEvent (with re
   → commit → relay delivers (wake now; poll as safety net)
   → @OnEvent handler → (Email Queue → Processor)
 ```
+
+**A queue's processor reads the job and dispatches a command.** Two need none: a
+purge by age, through `purgeInBatches`, and the mail queue's, which only sends the
+email the job holds (`queue/infrastructure/email.processor.ts`).
+
+**Recurring work is a job scheduler, and nothing else**: `upsertJobScheduler` in
+a processor's `onApplicationBootstrap`, once for all replicas. No `@Cron`, and no
+`setInterval` but for one replica's own keepalive or refresh. A timer one replica
+keeps for itself says so on the line above: `// allow(recurring-work): <why>`. Copy
+`outbox/infrastructure/outbox-retention.processor.ts`.
+
+**An open screen hears of a change through `workspace-events/`.** Its handlers
+take the events that the owner staged with the write, and send a type and an id,
+never the row: the console reads that again through the route that authorises
+it. No repository and no other module publishes there. A host that comes or goes
+is not on it, because whether it is online is worked out from `lastSeenAt`,
+which the console polls; an open chat with a bot has a stream of its own
+(`BOT_STREAM`).
 
 ## Cross-cutting concerns
 

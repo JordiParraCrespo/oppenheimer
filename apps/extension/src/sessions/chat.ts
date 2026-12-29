@@ -316,9 +316,9 @@ export function nextBatch(events: readonly ChatEvent[], from: number): ChatEvent
 }
 
 /**
- * The title as the API takes it: at most `MAX_TITLE` UTF-16 units, the
- * measure its schema counts, cut between characters so no emoji is split;
- * none when it is blank.
+ * The title as the API takes it: at most `MAX_TITLE` UTF-16 units, which are
+ * never fewer than the code points its schema counts, cut between characters
+ * so no emoji is split; none when it is blank.
  */
 export function cutTitle(title: string): string | undefined {
   let cut = '';

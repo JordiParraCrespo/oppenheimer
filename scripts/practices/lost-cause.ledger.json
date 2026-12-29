@@ -1,0 +1,14 @@
+{
+  "apps/api/src/admin/commands/remove-user/remove-user.command-handler.ts": 2,
+  "apps/api/src/auth/infrastructure/better-auth.config.ts": 1,
+  "apps/api/src/bots-chat/application/follow-ups/bot-automation-write-tools.factory.ts": 1,
+  "apps/api/src/bots-chat/application/sessions/bot-session-start.resolver.ts": 2,
+  "apps/api/src/bots-chat/domain/approvals/bot-auto-review.policy.ts": 1,
+  "apps/api/src/hosts/application/host-write-retry.policy.ts": 1,
+  "apps/api/src/outbox/infrastructure/backlog-metrics.adapter.ts": 1,
+  "apps/api/src/sessions/application/cloud/cloud-follow-up.resolver.ts": 1,
+  "apps/api/src/sessions/commands/watch-session-terminal/watch-session-terminal.command-handler.ts": 1,
+  "apps/api/src/tasks/application/edit-over-rivals.policy.ts": 1,
+  "packages/backend/core/src/upstream/upstream-fetch.ts": 1,
+  "packages/backend/core/src/upstream/upstream-limiter.ts": 1
+}

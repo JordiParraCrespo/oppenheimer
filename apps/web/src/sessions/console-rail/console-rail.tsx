@@ -26,7 +26,7 @@ import { RAIL_GROUP, useRailOrder } from './hooks/use-rail-order';
 /**
  * The console's rail, switching the sidebar between its lists. The current
  * one is `useConsoleList`'s answer, the same the shell picks the sidebar by.
- * A section rather than kit because the counts are product reads: the
+ * The app's rather than the kit's because the counts are product reads: the
  * sessions the sidebar already subscribes to, Plan's open tasks, the board's
  * own read, and the Inbox's, what needs you, with the dot while anything
  * does.

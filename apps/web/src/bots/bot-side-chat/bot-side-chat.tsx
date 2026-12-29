@@ -7,7 +7,7 @@ import { BotSideChatBody } from './bot-side-chat-body';
 /**
  * A bot's chat in a session's side pane: pick a bot beside the work and talk
  * to it without leaving the session. The route composes it into the
- * sessions feature's pane; this draws the transcript's shape until the bot
+ * sessions module's pane; this draws the transcript's shape until the bot
  * answers, and the failure if the first read does not land.
  */
 export function BotSideChat({ botId }: { botId: string }) {
