@@ -54,7 +54,7 @@ import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
  * queued at once with the marker its run replaces with the note's words; and
  * nothing for a bot the number's owner did not make. The schema is the
  * migrations'. Hearing the note when the turn runs is
- * `bot-whatsapp-voice-note.resolver.spec.ts`.
+ * `bot-opening-media.resolver.spec.ts`.
  */
 describe('waking a bot on WhatsApp (integration)', () => {
   let dataSource: DataSource;
