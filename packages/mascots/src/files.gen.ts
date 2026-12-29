@@ -5,12 +5,17 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
   meitner: {
     face: new URL('../assets/meitner/face.webp', import.meta.url).href,
     still: new URL('../assets/meitner/still.webp', import.meta.url).href,
-    clips: {},
+    clips: {
+      idle: new URL('../assets/meitner/idle.mp4', import.meta.url).href,
+    },
   },
   oppie: {
     face: new URL('../assets/oppie/face.webp', import.meta.url).href,
     still: new URL('../assets/oppie/still.webp', import.meta.url).href,
-    clips: {},
+    clips: {
+      idle: new URL('../assets/oppie/idle.mp4', import.meta.url).href,
+      working: new URL('../assets/oppie/working.mp4', import.meta.url).href,
+    },
   },
   albert: {
     face: new URL('../assets/albert/face.webp', import.meta.url).href,
@@ -26,7 +31,9 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
   bohr: {
     face: new URL('../assets/bohr/face.webp', import.meta.url).href,
     still: new URL('../assets/bohr/still.webp', import.meta.url).href,
-    clips: {},
+    clips: {
+      idle: new URL('../assets/bohr/idle.mp4', import.meta.url).href,
+    },
   },
   curie: {
     face: new URL('../assets/curie/face.webp', import.meta.url).href,
@@ -42,16 +49,23 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
   noether: {
     face: new URL('../assets/noether/face.webp', import.meta.url).href,
     still: new URL('../assets/noether/still.webp', import.meta.url).href,
-    clips: {},
+    clips: {
+      idle: new URL('../assets/noether/idle.mp4', import.meta.url).href,
+    },
   },
   feynman: {
     face: new URL('../assets/feynman/face.webp', import.meta.url).href,
     still: new URL('../assets/feynman/still.webp', import.meta.url).href,
-    clips: {},
+    clips: {
+      idle: new URL('../assets/feynman/idle.mp4', import.meta.url).href,
+      working: new URL('../assets/feynman/working.mp4', import.meta.url).href,
+    },
   },
   wu: {
     face: new URL('../assets/wu/face.webp', import.meta.url).href,
     still: new URL('../assets/wu/still.webp', import.meta.url).href,
-    clips: {},
+    clips: {
+      idle: new URL('../assets/wu/idle.mp4', import.meta.url).href,
+    },
   },
 };

@@ -60,8 +60,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `large` | 720px | a landing page, a post; left in `.frames/`, never committed here | about an hour |
 
 It renders on the processor, one process a core (`--jobs`). Each frame is kept
-in `.frames/`, so a render that stopped goes on where it was; delete the
-clip's folder there after changing a script, or the old frames are used.
+in `.frames/`, so a render that stopped goes on where it was; delete
+`.frames/` after changing a script, or the old frames are used.
 
 | File | Holds |
 | --- | --- |

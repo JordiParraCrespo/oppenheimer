@@ -37,31 +37,41 @@ describe('Mascot', () => {
   // the face blinks to the still each time a bot starts working.
   it('keeps the clip that plays until the next one can', () => {
     const { rerender } = render(<Mascot name="curie" mood="idle" />);
-    fireEvent.loadedData(clipOf('idle'));
+    fireEvent.playing(clipOf('idle'));
     rerender(<Mascot name="curie" mood="working" />);
     expect(clipOf('idle').className).not.toContain('opacity-0');
     expect(clipOf('working').className).toContain('opacity-0');
 
-    fireEvent.loadedData(clipOf('working'));
+    fireEvent.playing(clipOf('working'));
     expect(clips()).toEqual([clipOf('working')]);
     expect(clipOf('working').className).not.toContain('opacity-0');
   });
 
   it('wakes once before it works, when it was asleep', () => {
     const { rerender } = render(<Mascot name="curie" mood="asleep" />);
-    fireEvent.loadedData(clipOf('asleep'));
+    fireEvent.playing(clipOf('asleep'));
     rerender(<Mascot name="curie" mood="working" />);
     expect(moodShown()).toBe('waking');
-    fireEvent.loadedData(clipOf('waking'));
+    fireEvent.playing(clipOf('waking'));
     expect(clipOf('waking').loop).toBe(false);
     fireEvent.ended(clipOf('waking'));
+    expect(moodShown()).toBe('working');
+  });
+
+  // Breaks when a clip counts as shown once it has loaded: a browser that plays
+  // nothing by itself would hold the character frozen half awake.
+  it('shows the still while the browser plays no clip', () => {
+    const { rerender } = render(<Mascot name="curie" mood="asleep" />);
+    fireEvent.loadedData(clipOf('asleep'));
+    expect(clipOf('asleep').className).toContain('opacity-0');
+    rerender(<Mascot name="curie" mood="working" />);
     expect(moodShown()).toBe('working');
   });
 
   // Breaks when a clip that will not load holds the character in it for good.
   it('goes on to its mood when waking cannot play', () => {
     const { rerender } = render(<Mascot name="curie" mood="asleep" />);
-    fireEvent.loadedData(clipOf('asleep'));
+    fireEvent.playing(clipOf('asleep'));
     rerender(<Mascot name="curie" mood="idle" />);
     fireEvent.error(clipOf('waking'));
     expect(moodShown()).toBe('idle');

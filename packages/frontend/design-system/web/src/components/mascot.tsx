@@ -52,9 +52,9 @@ function MascotFace({ name, className }: { name: MascotName; className?: string 
 /**
  * Mascot — a character of `@oppenheimer/mascots`, whole, doing what `mood`
  * says: a short silent clip that loops. Its still stands there until the first
- * clip can play, and in place of the clips under reduced motion, or when one
- * does not load. A change of mood keeps the clip on screen until the next one
- * can play, so nothing blinks; from `asleep` it wakes first. It says nothing to
+ * clip plays, and in place of the clips under reduced motion, or when one does
+ * not load or the browser will not play it. A change of mood keeps the clip on screen until the next one
+ * plays, so nothing blinks; from `asleep` it wakes first. It says nothing to
  * a screen reader: the words beside it do. It fills its box.
  */
 function Mascot({
@@ -91,7 +91,7 @@ function Mascot({
             muted
             playsInline
             loop={layer !== 'waking'}
-            onLoadedData={() => {
+            onPlaying={() => {
               if (layer !== next) return;
               setPlaying(layer);
               if (layer === 'asleep') setWoken(false);
