@@ -34,15 +34,8 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
-// Started is the cloud session `claude --cloud` made.
-type Started struct {
-	// ID is the cloud session's id, `session_…`.
-	ID string
-	// URL is its page on claude.ai/code.
-	URL string
-	// Title is the name Claude Code gave it, when it printed one.
-	Title string
-}
+// Started is the cloud session a start made.
+type Started = domain.CloudStarted
 
 // Starter runs `claude --cloud`. The zero value runs `claude` from PATH with
 // a two-minute limit.

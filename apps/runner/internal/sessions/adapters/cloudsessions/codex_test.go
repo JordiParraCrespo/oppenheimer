@@ -1,73 +1,50 @@
-package daemon
+package cloudsessions
 
 import (
 	"context"
-	"encoding/json"
-	"io"
 	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
-
-	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// sentEvents is a link that takes every batch and keeps what it said; the
-// control plane's ack is the test's to send (ackAll).
-type sentEvents struct {
-	mu      sync.Mutex
-	events  []sentEvent
-	batches []link.EventsAppend
+// told is what the control plane was told of each session. An event it was
+// to take is taken when the test says so (ackAll).
+type told struct {
+	events  []event
+	settled []func()
 }
 
-type sentEvent struct {
+type event struct {
 	session, kind string
 	payload       map[string]any
 }
 
-func (s *sentEvents) Send(message any) error {
-	batch, ok := message.(link.EventsAppend)
-	if !ok {
-		return nil
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.batches = append(s.batches, batch)
-	for _, event := range batch.Events {
-		var payload map[string]any
-		_ = json.Unmarshal([]byte(event.Payload), &payload)
-		s.events = append(s.events, sentEvent{session: batch.SessionID, kind: event.Kind, payload: payload})
-	}
-	return nil
+func (s *told) Append(sessionID, kind string, payload any) {
+	s.AppendSettled(sessionID, kind, payload, nil)
 }
 
-// SendFrame takes a terminal frame and keeps nothing of it: no cloud session
-// has a terminal.
-func (s *sentEvents) SendFrame(context.Context, uint32, []byte) error { return nil }
-
-// ackAll is the control plane taking every batch sent so far.
-func (s *sentEvents) ackAll(r *link.Reporter) {
-	s.mu.Lock()
-	batches := s.batches
-	s.batches = nil
-	s.mu.Unlock()
-	for _, batch := range batches {
-		keys := make([]string, 0, len(batch.Events))
-		for _, event := range batch.Events {
-			keys = append(keys, event.IdempotencyKey)
-		}
-		r.Ack(link.EventsAck{Type: "events.ack", BatchID: batch.BatchID, Accepted: keys})
+func (s *told) AppendSettled(sessionID, kind string, payload any, settled func()) {
+	fields, _ := payload.(map[string]any)
+	s.events = append(s.events, event{session: sessionID, kind: kind, payload: fields})
+	if settled != nil {
+		s.settled = append(s.settled, settled)
 	}
 }
 
-// take answers what was sent since the last take.
-func (s *sentEvents) take() []sentEvent {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *told) ackAll() {
+	settled := s.settled
+	s.settled = nil
+	for _, done := range settled {
+		done()
+	}
+}
+
+// take answers what was told since the last take.
+func (s *told) take() []event {
 	out := s.events
 	s.events = nil
 	return out
@@ -87,7 +64,7 @@ type fakeCodexCloud struct {
 // fakeThread is one thread the fake started, and where it stands.
 type fakeThread struct{ ID, Status string }
 
-func (f *fakeCodexCloud) Start(_ context.Context, repository, branch, prompt, environment string) (cloud.Started, error) {
+func (f *fakeCodexCloud) Start(_ context.Context, repository, branch, prompt, environment string) (domain.CloudStarted, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	id := "thr_" + string(rune('a'+len(f.starts)))
@@ -95,8 +72,8 @@ func (f *fakeCodexCloud) Start(_ context.Context, repository, branch, prompt, en
 		repository += "[" + environment + "]"
 	}
 	f.starts = append(f.starts, repository+"@"+branch+": "+prompt)
-	f.threads = append(f.threads, fakeThread{ID: id, Status: cloud.CodexPending})
-	return cloud.Started{ID: id, URL: "codex://threads/" + id}, nil
+	f.threads = append(f.threads, fakeThread{ID: id, Status: domain.CodexPending})
+	return domain.CloudStarted{ID: id, URL: "codex://threads/" + id}, nil
 }
 
 func (f *fakeCodexCloud) Status(_ context.Context, threadID string) (string, error) {
@@ -111,7 +88,7 @@ func (f *fakeCodexCloud) Status(_ context.Context, threadID string) (string, err
 			return thread.Status, nil
 		}
 	}
-	return cloud.CodexPending, nil
+	return domain.CodexPending, nil
 }
 
 func (f *fakeCodexCloud) set(id, status string) {
@@ -124,16 +101,23 @@ func (f *fakeCodexCloud) set(id, status string) {
 	}
 }
 
-func newCodexCloudHarness(t *testing.T) (*linkHandler, *fakeCodexCloud, *sentEvents) {
+// newHandler is account's cloud sessions with its state in dir, told to sent.
+func newHandler(dir, account string, sent *told) *Handler {
+	return New(Options{
+		Account: account, StateDir: dir, Reporter: sent,
+		Steps: func(string) func(domain.StageEvent) { return func(domain.StageEvent) {} },
+		Failed: func(_, sessionID string, err error) {
+			sent.Append(sessionID, "session.failed", map[string]any{"detail": err.Error()})
+		},
+		Logger: slog.New(slog.DiscardHandler),
+	})
+}
+
+func newCodexCloudHarness(t *testing.T) (*Handler, *fakeCodexCloud, *told) {
 	t.Helper()
-	codex := &fakeCodexCloud{}
-	sent := &sentEvents{}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	h := &linkHandler{
-		daemon: &Daemon{Deps: Deps{Homes: personsHomes{}, Paths: layout.Paths{Home: t.TempDir()}, CodexCloud: codex}},
-		logger: logger, life: context.Background(),
-	}
-	h.reporter = link.NewReporter("run-test", sent, logger)
+	codex, sent := &fakeCodexCloud{}, &told{}
+	h := newHandler(t.TempDir(), "", sent)
+	h.opts.Codex = func() CodexCloud { return codex }
 	return h, codex, sent
 }
 
@@ -148,24 +132,20 @@ func codexCreate(sessionID string) link.SessionCreate {
 	}
 }
 
-func kinds(events []sentEvent) []string {
+func kinds(events []event) []string {
 	out := []string{}
-	for _, event := range events {
-		if event.kind != link.SessionStepKind {
-			out = append(out, event.kind+":"+stateOf(event))
-		}
+	for _, e := range events {
+		out = append(out, e.kind+":"+stateOf(e))
 	}
 	return out
 }
 
-func stateOf(event sentEvent) string {
-	if state, ok := event.payload["state"].(string); ok {
+func stateOf(e event) string {
+	if state, ok := e.payload["state"].(string); ok {
 		return state
 	}
-	if id, ok := event.payload["agentSessionId"].(string); ok {
-		return id
-	}
-	return ""
+	id, _ := e.payload["agentSessionId"].(string)
+	return id
 }
 
 // The host starts the task on the checkout's base branch, in the
@@ -173,7 +153,7 @@ func stateOf(event sentEvent) string {
 // session's and the session as working, the moment Codex has it.
 func TestACodexCloudCreateStartsTheTaskAndReportsItWorking(t *testing.T) {
 	h, codex, sent := newCodexCloudHarness(t)
-	h.createCloud(context.Background(), codexCreate("s-1"))
+	h.Create(context.Background(), codexCreate("s-1"))
 
 	if len(codex.starts) != 1 || codex.starts[0] != "acme-labs/xrp-mobile@develop: Fix the wallet list" {
 		t.Fatalf("starts = %q", codex.starts)
@@ -185,8 +165,8 @@ func TestACodexCloudCreateStartsTheTaskAndReportsItWorking(t *testing.T) {
 	}
 
 	// Sent again (a hello after a lost report), it reports the task it made.
-	h.cloudStarts.Delete("s-1")
-	h.createCloud(context.Background(), codexCreate("s-1"))
+	h.starts.Delete("s-1")
+	h.Create(context.Background(), codexCreate("s-1"))
 	if len(codex.starts) != 1 {
 		t.Fatalf("a create sent again started another task: %q", codex.starts)
 	}
@@ -199,21 +179,21 @@ func TestACodexCloudCreateStartsTheTaskAndReportsItWorking(t *testing.T) {
 // failed when it failed, and nothing at all once every task has settled.
 func TestTheCodexCloudPollReportsEachTaskOnceWhenItMoves(t *testing.T) {
 	h, codex, sent := newCodexCloudHarness(t)
-	h.createCloud(context.Background(), codexCreate("s-1"))
-	h.createCloud(context.Background(), codexCreate("s-2"))
+	h.Create(context.Background(), codexCreate("s-1"))
+	h.Create(context.Background(), codexCreate("s-2"))
 	sent.take()
-	sent.ackAll(h.reporter)
+	sent.ackAll()
 
-	if err := h.pollCodexCloud(context.Background()); err != nil {
+	if err := h.pollCodex(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := sent.take(); len(got) != 0 {
 		t.Fatalf("an unmoved task was reported: %+v", got)
 	}
 
-	codex.set("thr_a", cloud.CodexReady)
-	codex.set("thr_b", cloud.CodexError)
-	if err := h.pollCodexCloud(context.Background()); err != nil {
+	codex.set("thr_a", domain.CodexReady)
+	codex.set("thr_b", domain.CodexError)
+	if err := h.pollCodex(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	reported := map[string]string{}
@@ -223,10 +203,10 @@ func TestTheCodexCloudPollReportsEachTaskOnceWhenItMoves(t *testing.T) {
 	if reported["s-1"] != "agent.observed:done" || reported["s-2"] != "session.failed:" {
 		t.Fatalf("reported = %v", reported)
 	}
-	sent.ackAll(h.reporter)
+	sent.ackAll()
 
 	asks := len(codex.asks)
-	if err := h.pollCodexCloud(context.Background()); err != nil {
+	if err := h.pollCodex(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(codex.asks) != asks {
@@ -238,14 +218,14 @@ func TestTheCodexCloudPollReportsEachTaskOnceWhenItMoves(t *testing.T) {
 // others are still read and reported, and the round says it missed one.
 func TestTheCodexCloudPollSkipsAThreadItCannotRead(t *testing.T) {
 	h, codex, sent := newCodexCloudHarness(t)
-	h.createCloud(context.Background(), codexCreate("s-1"))
-	h.createCloud(context.Background(), codexCreate("s-2"))
+	h.Create(context.Background(), codexCreate("s-1"))
+	h.Create(context.Background(), codexCreate("s-2"))
 	sent.take()
-	sent.ackAll(h.reporter)
+	sent.ackAll()
 
-	codex.refuse = map[string]error{"thr_a": sessionsdomain.ErrCodexCloudStart.WithDetail("thread not found")}
-	codex.set("thr_b", cloud.CodexReady)
-	if err := h.pollCodexCloud(context.Background()); err == nil {
+	codex.refuse = map[string]error{"thr_a": domain.ErrCodexCloudStart.WithDetail("thread not found")}
+	codex.set("thr_b", domain.CodexReady)
+	if err := h.pollCodex(context.Background()); err == nil {
 		t.Fatal("a round that missed a thread reported no error")
 	}
 	if got := kinds(sent.take()); len(got) != 1 || got[0] != "agent.observed:done" {
@@ -257,13 +237,13 @@ func TestTheCodexCloudPollSkipsAThreadItCannotRead(t *testing.T) {
 // ask would meet it too.
 func TestTheCodexCloudPollStopsWhenChatGPTSaysWait(t *testing.T) {
 	h, codex, sent := newCodexCloudHarness(t)
-	h.createCloud(context.Background(), codexCreate("s-1"))
-	h.createCloud(context.Background(), codexCreate("s-2"))
+	h.Create(context.Background(), codexCreate("s-1"))
+	h.Create(context.Background(), codexCreate("s-2"))
 	sent.take()
 
-	wait := sessionsdomain.ErrCodexRateLimited.WithDetail("try again in 1m0s")
+	wait := domain.ErrCodexRateLimited.WithDetail("try again in 1m0s")
 	codex.refuse = map[string]error{"thr_a": wait, "thr_b": wait}
-	if err := h.pollCodexCloud(context.Background()); err == nil {
+	if err := h.pollCodex(context.Background()); err == nil {
 		t.Fatal("a refused round reported no error")
 	}
 	if len(codex.asks) != 1 {
@@ -276,11 +256,11 @@ func TestTheCodexCloudPollStopsWhenChatGPTSaysWait(t *testing.T) {
 // would only be refused.
 func TestTheCodexCloudPollLeavesALegacyTaskAlone(t *testing.T) {
 	h, codex, _ := newCodexCloudHarness(t)
-	ledger := newCloudLedger(h.daemon.Paths.State())
-	if err := ledger.record("s-old", "", codexCloudAgent, cloud.Started{ID: "task_e_68a1"}, time.Now()); err != nil {
+	ledger := NewLedger(h.opts.StateDir)
+	if err := ledger.Record("s-old", "", codexCloudAgent, domain.CloudStarted{ID: "task_e_68a1"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.pollCodexCloud(context.Background()); err != nil {
+	if err := h.pollCodex(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(codex.asks) != 0 {
@@ -291,7 +271,7 @@ func TestTheCodexCloudPollLeavesALegacyTaskAlone(t *testing.T) {
 // With no Codex thread to watch, Codex is not asked.
 func TestTheCodexCloudPollAsksNothingWithNothingToWatch(t *testing.T) {
 	h, codex, _ := newCodexCloudHarness(t)
-	if err := h.pollCodexCloud(context.Background()); err != nil {
+	if err := h.pollCodex(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(codex.asks) != 0 {
@@ -305,13 +285,13 @@ func TestTheCodexCloudPollAsksNothingWithNothingToWatch(t *testing.T) {
 // the task for settled, and one that keeps running sends it only once.
 func TestACodexStatusIsRememberedOnlyOnceTheControlPlaneTookIt(t *testing.T) {
 	h, codex, sent := newCodexCloudHarness(t)
-	h.createCloud(context.Background(), codexCreate("s-1"))
-	sent.ackAll(h.reporter)
+	h.Create(context.Background(), codexCreate("s-1"))
+	sent.ackAll()
 	sent.take()
 
-	codex.set("thr_a", cloud.CodexReady)
+	codex.set("thr_a", domain.CodexReady)
 	for range 2 {
-		if err := h.pollCodexCloud(context.Background()); err != nil {
+		if err := h.pollCodex(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -320,11 +300,10 @@ func TestACodexStatusIsRememberedOnlyOnceTheControlPlaneTookIt(t *testing.T) {
 	}
 
 	// The runner restarts with that event unacked: a new handler, the same ledger.
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	again := &sentEvents{}
-	restarted := &linkHandler{daemon: h.daemon, logger: logger, life: context.Background()}
-	restarted.reporter = link.NewReporter("run-test-2", again, logger)
-	if err := restarted.pollCodexCloud(context.Background()); err != nil {
+	again := &told{}
+	restarted := newHandler(h.opts.StateDir, "", again)
+	restarted.opts.Codex = h.opts.Codex
+	if err := restarted.pollCodex(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := kinds(again.take()); len(got) != 1 || got[0] != "agent.observed:done" {
@@ -332,9 +311,9 @@ func TestACodexStatusIsRememberedOnlyOnceTheControlPlaneTookIt(t *testing.T) {
 	}
 
 	// Taken this time: the task is settled, and Codex is not asked again.
-	again.ackAll(restarted.reporter)
+	again.ackAll()
 	asks := len(codex.asks)
-	if err := restarted.pollCodexCloud(context.Background()); err != nil {
+	if err := restarted.pollCodex(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(codex.asks) != asks {
@@ -347,7 +326,7 @@ func TestACodexCloudCreateStartsInThePickedEnvironment(t *testing.T) {
 	h, codex, _ := newCodexCloudHarness(t)
 	create := codexCreate("s-1")
 	create.CodexEnvironment = "asenvcfg_web"
-	h.createCloud(context.Background(), create)
+	h.Create(context.Background(), create)
 
 	if len(codex.starts) != 1 || codex.starts[0] != "acme-labs/xrp-mobile[asenvcfg_web]@develop: Fix the wallet list" {
 		t.Fatalf("starts = %q", codex.starts)

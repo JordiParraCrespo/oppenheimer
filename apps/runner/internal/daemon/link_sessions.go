@@ -21,7 +21,7 @@ import (
 
 func (h *linkHandler) create(ctx context.Context, m link.SessionCreate) {
 	if m.Cloud != nil {
-		h.createCloud(ctx, m)
+		h.cloud.Create(ctx, m)
 		return
 	}
 	in, err := createInput(m, h.account())
