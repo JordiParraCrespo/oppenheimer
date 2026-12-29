@@ -13,7 +13,7 @@ import {
   expectComposerClickable,
   longTurns,
 } from '../../support/session-chat';
-import { connectInstallation, createSession } from '../../support/sessions';
+import { connectInstallation, createSession, waitForLifecycle } from '../../support/sessions';
 import { linkLive, showTerminal, signInAs } from '../../support/web';
 
 /**
@@ -379,6 +379,130 @@ test('a session stopped on a permission opens on its card, never on the one for 
   await page.getByRole('button', { name: 'Chat', exact: true }).click();
   await page.waitForTimeout(5_000);
   expect(await sawWrongCard()).toBe(false);
+});
+
+test('the chat is where the reader left it after a visit to the terminal, and nothing in the bar moves', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatplace');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatplace');
+  const sessionId = await createSession(api, box.id, installationId);
+  appendTranscript(box.host, sessionId, longTurns('history', 12));
+  await signInAs(page, user);
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(page.getByText('history answer 11.')).toBeInViewport({ timeout: 120_000 });
+
+  const views = page.getByRole('group', { name: 'How to read this session' });
+  await expect(views.getByRole('button').first()).toHaveAccessibleName('Chat');
+  const read = page.getByText('history answer 7.');
+  await page.getByText('history answer 11.').hover();
+  await page.mouse.wheel(0, -900);
+  await expect(page.getByRole('button', { name: 'Jump to latest' })).toBeVisible();
+  // Until the wheel's smooth scroll has settled.
+  await page.waitForTimeout(1_500);
+  const before = [await read.boundingBox(), await views.boundingBox()];
+
+  await showTerminal(page);
+  await expect(read).toBeHidden();
+  expect(await views.boundingBox()).toEqual(before[1]);
+  // From the first frame it is back: nothing rises or scrolls into place.
+  await views.getByRole('button', { name: 'Chat' }).click();
+  expect([await read.boundingBox(), await views.boundingBox()]).toEqual(before);
+});
+
+test('a host slow to answer never shows the terminal first, and what was typed meanwhile is kept', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatslow');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatslow');
+  const sessionId = await createSession(api, box.id, installationId);
+  appendTranscript(box.host, sessionId, longTurns('slow', 3));
+  await signInAs(page, user);
+  // Longer than a pane waits for an attached host to send its chat.
+  await page.routeWebSocket(/\/relay\/attach/, async (socket) => {
+    await new Promise((answered) => setTimeout(answered, 9_000));
+    socket.connectToServer();
+  });
+  await page.goto(`/sessions/${sessionId}`);
+  const field = page.getByPlaceholder('Message Claude Code');
+  await field.fill('typed while it loads');
+  await field.press('Enter');
+  await expect(page.getByText('Not sent yet')).toBeVisible();
+  await page.evaluate(() => {
+    const state = window as unknown as { chatLeft: boolean };
+    state.chatLeft = false;
+    const look = () => {
+      const cover = document.querySelector('textarea[placeholder="Message Claude Code"]');
+      if (!cover?.checkVisibility()) state.chatLeft = true;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await expect(page.getByText('slow answer 2.')).toBeInViewport({ timeout: 60_000 });
+  await expect(page.getByText('Not sent yet')).toBeHidden();
+  await expect(field).toHaveValue('typed while it loads');
+  expect(await page.evaluate(() => (window as unknown as { chatLeft: boolean }).chatLeft)).toBe(
+    false,
+  );
+});
+
+test('a session opened in the middle of its start gets to its chat with no terminal before it', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatstart');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatstart');
+  await signInAs(page, user);
+  // A repository step far longer than a pane waits for its chat.
+  box.host.exec(
+    `real="$(command -v git)"; printf '#!/bin/sh\\nsleep 2\\nexec %s "$@"\\n' "$real" > "$HOME/bin/git"; chmod +x "$HOME/bin/git"`,
+  );
+  const sessionId = await createSession(api, box.id, installationId);
+  // The row opens before the clone: a page loaded now did not watch the start.
+  await waitForLifecycle(api, sessionId, 'open');
+  await page.addInitScript(() => {
+    const seen = window as unknown as { terminalSeen: boolean };
+    seen.terminalSeen = false;
+    const look = () => {
+      const grid = document.querySelector('.xterm');
+      const box = grid?.getBoundingClientRect();
+      const top = box && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      if (top && grid?.contains(top)) seen.terminalSeen = true;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(page.getByText('Starting your session')).toBeVisible();
+  await expect(page.getByText('Nothing said yet')).toBeVisible({ timeout: 90_000 });
+  appendTranscript(box.host, sessionId, longTurns('started', 2));
+  await expect(page.getByText('started answer 1.')).toBeInViewport({ timeout: 30_000 });
+  expect(
+    await page.evaluate(() => (window as unknown as { terminalSeen: boolean }).terminalSeen),
+  ).toBe(false);
 });
 
 test('a guest on a view-only link reads the chat, with no composer', async ({ browser }) => {

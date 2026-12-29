@@ -38,9 +38,11 @@ names the concern and what to reach for first.
   that frames its own field, `DictationField` around a plain `Textarea`, the
   text in through `dictateInto` / `dictateIntoField`; the `voice` comes from
   `useVoiceDictation()` in the product package.
-- **chat** — what both chat composers carry: `ChatUsage` (the context meter
+- **chat** — what both agent chats draw: `ChatUsage` (the context meter
   and its popover: the context, a subscription's 5-hour and weekly windows)
-  and `ChatQueuedRow` (a message waiting for its turn on the composer).
+  and `ChatQueuedRow` (a message waiting for its turn on the composer);
+  `ChatMessagesNavigator` with `ChatMessagePreview` (the person's messages as
+  marks in the margin, to preview and jump to).
 - **desktop** — `DesktopView`, a host's screen.
 - **stats** — `StatChange`, `ListPager` and the functions behind a chart.
 - **visual** — `Visual` and `VisualPage`, what an agent drew.

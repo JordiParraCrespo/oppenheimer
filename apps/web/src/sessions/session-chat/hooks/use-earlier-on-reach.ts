@@ -43,6 +43,8 @@ export function useEarlierOnReach(
   };
   useOnUnmount(() => {
     if (timer.current !== null) clearTimeout(timer.current);
+    // A chat hidden and shown again keeps this ref, and may be scrolled up again.
+    timer.current = null;
   });
   useSubscription(element, () => {
     if (!element || typeof IntersectionObserver === 'undefined') return;

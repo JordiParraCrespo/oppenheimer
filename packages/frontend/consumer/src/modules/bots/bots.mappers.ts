@@ -50,7 +50,6 @@ export function toBot(dto: BotResponseDto): BotEntity {
     lastActivityAt: new Date(dto.lastActivityAt),
     lastMessagePreview: dto.lastMessagePreview,
     sections: dto.sections,
-    avatarFace: dto.avatarFace,
     unread: dto.unread,
     urgentNoticesTo: dto.urgentNoticesTo ?? null,
     runtime: dto.runtime,

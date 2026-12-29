@@ -9,26 +9,19 @@ import {
   Textarea,
 } from '@oppenheimer/design-system-web';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
-import { BOT_SECTIONS } from '@oppenheimer/shared/schemas/bot';
+import { BOT_AVATAR_COLORS, BOT_SECTIONS } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
 import { BotChatHistorySkeleton } from './bot-chat-history/bot-chat-history-skeleton';
 
 function noop() {}
-
-/** How many choices each part of the face picker offers: hat, eyes, mouth. */
-const FACE_PARTS = [
-  { key: 'faceHat', count: 6 },
-  { key: 'faceEyes', count: 4 },
-  { key: 'faceMouth', count: 3 },
-] as const;
 
 const PILL_WIDTHS = ['w-22', 'w-28', 'w-16', 'w-24'];
 
 /**
  * Settings → Profile before the bot answers, laid out as `BotProfile` draws
  * it: the card with Name and Description as their real fields, off, the
- * colour's preview and eight swatches, the face's three rows of choices and
- * the sidebar group with its label and hint written; then Shows in with its
+ * character's preview and the eight to pick from, and the sidebar group with
+ * its label and hint written; then Shows in with its
  * label and hint, its pills as bars; Created with its date a bar; and Chat
  * history under its heading, in its own placeholder.
  */
@@ -75,41 +68,29 @@ export function BotProfileSkeleton() {
         </div>
         <div
           aria-hidden
-          className="flex items-center gap-10 border-t border-border-subtle px-5 py-5"
+          className="flex flex-wrap items-start gap-x-10 gap-y-5 border-t border-border-subtle px-5 py-5"
         >
           <div className="flex shrink-0 flex-col items-center gap-2">
-            {/* A block stands in here: the 72px preview of the bot's face, round like it. */}
-            <Skeleton shape="pill" className="size-18" />
+            {/* A block stands in here: the 96px preview of the bot's character, round like it. */}
+            <Skeleton shape="pill" className="size-24" />
             <span className="flex h-5 items-center">
               <Skeleton shape="sm" className="h-3 w-16" />
             </span>
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <span className="text-[12px] text-fg-muted">{t('bots.settings.profile.color')}</span>
-            <div className="flex flex-wrap gap-3">
-              {Array.from({ length: 8 }, (_, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a swatch's place is its identity.
-                <Skeleton key={index} shape="pill" className="size-8" />
+          <div className="flex min-w-60 flex-1 flex-col gap-2">
+            <span className="text-[12px] text-fg-muted">
+              {t('bots.settings.profile.character')}
+            </span>
+            <div className="grid grid-cols-4 gap-1">
+              {BOT_AVATAR_COLORS.map((color) => (
+                <span key={color} className="flex flex-col items-center gap-1.25 pt-2 pb-1.5">
+                  <Skeleton shape="pill" className="size-10" />
+                  <span className="flex h-[1lh] items-center text-[11.5px]">
+                    <Skeleton shape="sm" className="h-2.5 w-10" />
+                  </span>
+                </span>
               ))}
             </div>
-          </div>
-        </div>
-        <div aria-hidden className="flex flex-col gap-3 border-t border-border-subtle px-5 py-5">
-          <span className="text-[14px] font-medium">{t('bots.settings.profile.face')}</span>
-          <div className="flex flex-col gap-4">
-            {FACE_PARTS.map(({ key, count }) => (
-              <div key={key} className="flex flex-col gap-2">
-                <span className="text-[12px] text-fg-muted">
-                  {t(`bots.settings.profile.${key}`)}
-                </span>
-                <div className="flex flex-wrap gap-3">
-                  {Array.from({ length: count }, (_, index) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: a choice's place is its identity.
-                    <Skeleton key={index} shape="sm" className="size-9" />
-                  ))}
-                </div>
-              </div>
-            ))}
           </div>
         </div>
         <SettingsRow

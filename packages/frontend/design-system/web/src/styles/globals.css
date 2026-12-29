@@ -390,12 +390,11 @@
     --file-icon-solidity: var(--file-icon-gray);
     --file-icon-vim: var(--file-icon-green);
 
-    /* A bot's avatar: its drawn face (or its initials) on one of the
-       export's eight colours (`AV_COLORS`), an identity like a file's mark,
-       never a state. The same in both themes so a bot keeps its face; the
-       ink is dark on every one of them, which all sit at or above 0.70
-       lightness. The face's darker ground is the same colour mixed toward
-       black, in `internal/bot-face.tsx`. */
+    /* A bot's avatar: one of the export's eight colours (`AV_COLORS`),
+       under its character while the picture loads, an identity like a file's
+       mark, never a state. The same in both themes so a bot keeps its face;
+       the ink is dark on every one of them, which all sit at or above 0.70
+       lightness. */
     --avatar-mint: oklch(0.74 0.13 175);
     --avatar-tangerine: oklch(0.72 0.18 50);
     --avatar-snow: oklch(0.96 0 0);
@@ -533,10 +532,6 @@
     /* How long a loading placeholder waits before it shows: a read that lands
        sooner never flashes one. Not motion, so reduced motion keeps it. */
     --delay-placeholder: 300ms;
-    /* A bot face's idle beats; `BotFace` starts each face part-way through them. */
-    --bot-blink-beat: 5.2s;
-    --bot-hat-beat: 7s;
-    --bot-glance-beat: 9s;
     /* A dragged item picked up: tilted and a touch larger, as a card off a table. */
     --drag-lift: rotate(1.6deg) scale(1.025);
     --transition-control:
@@ -945,11 +940,6 @@
   --animate-agent-glyph: op-agent-glyph 1.2s linear infinite;
   --animate-verb-shimmer: op-verb-shimmer 2.4s linear infinite;
   --animate-caret: op-caret 1s steps(2) infinite;
-  /* A bot's drawn face, idling: it blinks now and then, and its hat sways
-     on a longer beat. Behind `motion-safe:` like the chat's. */
-  --animate-bot-blink: op-bot-blink var(--bot-blink-beat) ease-in-out infinite;
-  --animate-bot-hat: op-bot-hat var(--bot-hat-beat) ease-in-out infinite;
-  --animate-bot-glance: op-bot-glance var(--bot-glance-beat) ease-in-out infinite;
   --ease-out: var(--ease-out);
   --ease-in: var(--ease-in);
   /* `duration-*` reads Tailwind's `--transition-duration-*` namespace. */
@@ -1311,54 +1301,6 @@
   }
   50% {
     opacity: 0;
-  }
-}
-
-/* A blink is the last 4% of the beat: the eyes close to a line and open. */
-@keyframes op-bot-blink {
-  0%,
-  94%,
-  100% {
-    transform: scaleY(1);
-  }
-  97% {
-    transform: scaleY(0.1);
-  }
-}
-
-/* The hat lifts a hair and tips one way, then settles and tips the other. */
-@keyframes op-bot-hat {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  25% {
-    transform: translateY(-1px) rotate(-4deg);
-  }
-  50% {
-    transform: translateY(0) rotate(0deg);
-  }
-  75% {
-    transform: translateY(-0.5px) rotate(3deg);
-  }
-}
-
-/* The eyes look one way, back, the other way, back, holding each look. */
-@keyframes op-bot-glance {
-  0%,
-  22%,
-  48%,
-  72%,
-  100% {
-    transform: translate(0, 0);
-  }
-  27%,
-  43% {
-    transform: translate(-2.5px, 0.5px);
-  }
-  77%,
-  93% {
-    transform: translate(2.5px, -0.5px);
   }
 }
 

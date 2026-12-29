@@ -1,8 +1,8 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { MODULE_MOCK } from '@oppenheimer/tsconfig/vitest-module-mock.mjs';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
-import { MODULE_MOCK } from './vitest.module-mock';
 
 const include = ['src/**/*.integration.spec.ts'];
 

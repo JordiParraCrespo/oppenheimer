@@ -59,12 +59,13 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
     const homeHostId = input.homeHostId ?? null;
     if (homeHostId) await this.hosts.assertUsable(scope, homeHostId);
     const taken = await this.bots.namesIn(scope);
+    const name = nameForNewBot(input.name, taken);
     const bot = BotEntity.createNew({
       organizationId: scope.organizationId,
       createdByUserId: scope.userId,
-      name: nameForNewBot(input.name, taken),
+      name,
       description: input.description ?? '',
-      avatarColor: input.avatarColor ?? avatarColorFor(taken.length),
+      avatarColor: input.avatarColor ?? avatarColorFor(name, taken.length),
       groupId,
       homeHostId,
       provider: await this.providers.providerFor(scope, input.provider, command.model),

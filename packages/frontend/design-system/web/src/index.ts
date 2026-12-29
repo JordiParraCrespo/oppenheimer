@@ -38,12 +38,10 @@ export {
 export type {
   AvatarColor,
   AvatarOption,
-  BotFaceParts,
   BotFaceSpec,
 } from './components/avatar-picker';
-export { AvatarColorPicker, AvatarPicker, BotAvatar } from './components/avatar-picker';
+export { AvatarPicker, BotAvatar, BotCharacterPicker } from './components/avatar-picker';
 export { Badge, badgeVariants } from './components/badge';
-export { BotFacePicker } from './components/bot-face-picker';
 export { BotFaceItem, BotFaces } from './components/bot-faces';
 export { BotItem, BotItemSkeleton, BotList, SortableBotItem } from './components/bot-item';
 export type { BrandGlyphName } from './components/brand-glyph';
@@ -419,6 +417,8 @@ export type { KpiFamily } from './components/kpi-tile';
 export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
+export type { MascotMood, MascotName } from './components/mascot';
+export { Mascot, MascotFace } from './components/mascot';
 export type {
   MilestoneTimelineControls,
   TimelineMilestone,
