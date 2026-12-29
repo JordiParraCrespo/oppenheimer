@@ -8,6 +8,9 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
     clips: {
       idle: new URL('../assets/meitner/idle.mp4', import.meta.url).href,
       working: new URL('../assets/meitner/working.mp4', import.meta.url).href,
+      needs: new URL('../assets/meitner/needs.mp4', import.meta.url).href,
+      asleep: new URL('../assets/meitner/asleep.mp4', import.meta.url).href,
+      waking: new URL('../assets/meitner/waking.mp4', import.meta.url).href,
     },
   },
   oppie: {
@@ -16,6 +19,9 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
     clips: {
       idle: new URL('../assets/oppie/idle.mp4', import.meta.url).href,
       working: new URL('../assets/oppie/working.mp4', import.meta.url).href,
+      needs: new URL('../assets/oppie/needs.mp4', import.meta.url).href,
+      asleep: new URL('../assets/oppie/asleep.mp4', import.meta.url).href,
+      waking: new URL('../assets/oppie/waking.mp4', import.meta.url).href,
     },
   },
   albert: {
@@ -35,6 +41,9 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
     clips: {
       idle: new URL('../assets/bohr/idle.mp4', import.meta.url).href,
       working: new URL('../assets/bohr/working.mp4', import.meta.url).href,
+      needs: new URL('../assets/bohr/needs.mp4', import.meta.url).href,
+      asleep: new URL('../assets/bohr/asleep.mp4', import.meta.url).href,
+      waking: new URL('../assets/bohr/waking.mp4', import.meta.url).href,
     },
   },
   curie: {
@@ -54,6 +63,9 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
     clips: {
       idle: new URL('../assets/noether/idle.mp4', import.meta.url).href,
       working: new URL('../assets/noether/working.mp4', import.meta.url).href,
+      needs: new URL('../assets/noether/needs.mp4', import.meta.url).href,
+      asleep: new URL('../assets/noether/asleep.mp4', import.meta.url).href,
+      waking: new URL('../assets/noether/waking.mp4', import.meta.url).href,
     },
   },
   feynman: {
@@ -62,6 +74,9 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
     clips: {
       idle: new URL('../assets/feynman/idle.mp4', import.meta.url).href,
       working: new URL('../assets/feynman/working.mp4', import.meta.url).href,
+      needs: new URL('../assets/feynman/needs.mp4', import.meta.url).href,
+      asleep: new URL('../assets/feynman/asleep.mp4', import.meta.url).href,
+      waking: new URL('../assets/feynman/waking.mp4', import.meta.url).href,
     },
   },
   wu: {
@@ -70,6 +85,9 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
     clips: {
       idle: new URL('../assets/wu/idle.mp4', import.meta.url).href,
       working: new URL('../assets/wu/working.mp4', import.meta.url).href,
+      needs: new URL('../assets/wu/needs.mp4', import.meta.url).href,
+      asleep: new URL('../assets/wu/asleep.mp4', import.meta.url).href,
+      waking: new URL('../assets/wu/waking.mp4', import.meta.url).href,
     },
   },
 };
