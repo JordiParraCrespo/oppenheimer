@@ -45,7 +45,8 @@ design-system module no Use column names, unless the module opens with
 | Field validation                      | `Field` + `FieldError`        | either of the above                                   |
 | "Nothing here" / "still loading"      | `EmptyState`, in one of its three tiers (its doc comment): **illustrated** (`EmptyState.Art`) for a screen's or pane's main region empty the first time or through, **icon** (`EmptyState.Media variant="icon"`) for any other state of a pane or a Settings section, **inline** (`compact`, or the container's own empty row) in a sidebar, row, picker or panel; a placeholder in the shape of what loads (below) | a centred paragraph, a hand-drawn icon disc, an SVG of the feature's own, a drawing in Settings or a sidebar, a grey slab of a guessed height |
 | Picking one value out of a list the workspace grows | `ChipSelect` (searchable) | a `<select>` over the first page of an endpoint |
-| Lifecycle state | `Badge` with `active` / `paused` / `ended` / `draft` | `secondary`, `outline`, `destructive` |
+| A state that is the exception (failed, blocked, offline, paused, waiting on the person) | `Badge` with `paused` / `ended` / `draft` | `secondary`, `outline`, `destructive`; a badge on every row |
+| The state a thing is normally in (active, connected, done) | muted text on the row's meta line, or nothing; in a table with a status column, or for live state, `StatusDot density="compact"` | `Badge variant="active"` on every healthy row |
 | Quiet metadata chip                   | `Badge variant="neutral"`     | `secondary`                                           |
 | A dialog taller than the viewport | `DialogBody` around its middle | `overflow-y-auto` on `DialogContent` |
 
@@ -315,6 +316,10 @@ is the reference.
   `app.tsx`): every `QueryState.Pending` counts itself in, and so does a
   named placeholder's `<LoadingStatus />` (for one drawn outside a Pending),
   so several on screen are heard once and none needs to opt out.
+- **What loads on its own keeps its own room.** An image, a preview or a frame
+  is not covered by the read's placeholder: give it `width` and `height`, an
+  `aspect-*` or a fixed box (`interface-design.md`, "Nothing moves under the
+  pointer").
 - **A design-system record owns its placeholder.** When the row or card a list
   draws is a design-system component, its placeholder sits beside it in the
   same file on the same frame (`HostCardSkeleton` shares `HostCard`'s
