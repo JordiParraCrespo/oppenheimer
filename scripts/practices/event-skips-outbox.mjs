@@ -21,6 +21,7 @@ const USE_CASE = /\/(commands|queries|application)\/(?!event-handlers\/)/;
 /** What sends by itself, by the type a class is given it with, and where it may not be. */
 const SENDERS = [
   [/\bEventEmitter2\b/, () => true, 'an emitter outside the outbox'],
+  [/^EventBus\b/, () => true, "the event bus of Nest's CQRS, which is outside the outbox"],
   [/^Queue\b/, (path) => USE_CASE.test(path), 'a job added to a queue past the outbox'],
   [/^EmailService$/, (path) => !path.startsWith(MAIL_QUEUE), 'an email sent past the mail queue'],
 ];

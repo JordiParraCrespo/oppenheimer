@@ -71,6 +71,7 @@ test('in the console a colour goes by the brand’s name, not by another or by a
   refuses('bg-[#fef3c7]', 'bg-[var(--status-warning)]');
   refuses('shadow-[0_0_0_1px_#E5E5E5]', 'shadow-[0_0_0_1px_var(--border)]');
   refuses('hover:[color:#fff]', '[&_#feed]:p-2');
+  refuses('bg-[#1234]', 'See [#1234] on the board');
 });
 
 test('in the console nothing is told apart for the dark', () => {

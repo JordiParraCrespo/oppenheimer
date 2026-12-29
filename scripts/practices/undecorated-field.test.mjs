@@ -15,4 +15,6 @@ test('a field of a DTO with no decorator is a hit, and one of any other class is
   assert.deepEqual(field('@ApiProperty()'), []);
   assert.deepEqual(field('@ApiHideProperty()'), []);
   assert.deepEqual(field('', 'admin/domain/user.entity.ts'), []);
+  const ofTheClass = "class UserResponseDto {\n  static readonly kind = 'user';\n}";
+  assert.deepEqual(linesIn(practice, 'apps/api/src/admin/dtos/a.dto.ts', ofTheClass), []);
 });

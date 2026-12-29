@@ -61,7 +61,7 @@ function triesOneHandler(source, paths) {
 
 export default {
   rule: '.agents/rules/testing-backend.md#Where a spec lives',
-  fix: 'Move it into the `__tests__/` of the slice, one spec for each handler. A spec that follows a theme through several handlers stays, and is named after the theme.',
+  fix: 'Move it into the `__tests__/` of the slice, one spec for each handler. A spec that follows a theme through several handlers stays, and is named after the theme alone: `task-moves.spec.ts`.',
   reads: (path) => SPEC_OF_A_MODULE.test(path),
   file({ path, source, hit }) {
     const paths = importedPaths(source);

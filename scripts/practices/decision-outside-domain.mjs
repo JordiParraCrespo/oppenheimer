@@ -58,7 +58,7 @@ function decidedBy({ expression }, names) {
 
 export default {
   rule: '.agents/rules/nestjs-architecture.md#Domain layer',
-  fix: 'Name the rule in `domain/` and ask it here: a getter on the entity for its state (`session.isResolved`), a function in a `*.policy.ts` for one value and its bound. A limit on how many rows there may be does not go there: the insert counts them in its own transaction, under a lock, because two requests that ask beforehand both get in.',
+  fix: 'Name the rule in `domain/` and ask it here: a getter on the entity for its state (`session.isResolved`), a function in a `*.policy.ts` for one value and its bound, or for what a host or a vendor just answered. A limit on how many rows there may be does not go there: the insert counts them in its own transaction, under a lock, because two requests that ask beforehand both get in.',
   reads: (path) => isApi(path) && isProduction(path) && isRead(path),
   file(file) {
     const names = namesIn(file.source);

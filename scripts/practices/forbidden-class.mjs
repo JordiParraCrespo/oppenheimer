@@ -36,7 +36,8 @@ const FORBIDDEN = [
     why: "is shadcn's name for a colour that has one of ours",
   },
   {
-    is: /\[(?:[^\]&]*[:_])?#[\da-f]{3,8}(?![\w-])/i,
+    // `[#1234]` alone names an issue in a sentence.
+    is: /(?:-\[|\[[^\]&]*[:_])#[\da-f]{3,8}(?![\w-])/i,
     where: isConsole,
     why: 'is a colour by its number',
   },

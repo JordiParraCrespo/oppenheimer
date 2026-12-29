@@ -43,6 +43,15 @@ test('a link and a trigger are controls whatever they look like', () => {
     assert.deepEqual(linesIn(practice, CONTROL, text), [1], tag);
   }
   assert.equal(hits('"outline-none" tabIndex={-1}'), 0);
+  const box = (props) =>
+    linesIn(
+      practice,
+      CONTROL,
+      `export const Row = () => <div className="outline-none" ${props} />;`,
+    );
+  assert.deepEqual(box('tabIndex={0}'), [1], 'a tab stop is one, whatever its tag');
+  assert.deepEqual(box('tabIndex={-1}'), []);
+  assert.deepEqual(box(''), []);
 });
 
 test('an outline asked for on focus never shows beside outline-none', () => {
