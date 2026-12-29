@@ -10,8 +10,8 @@ import {
   COMPUTER_WAIT_MAX_SECONDS,
 } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
-import type { HostComputerOutcome } from '../../../sessions/application/hosts/host-computer.port';
-import { UseHostComputerCommand } from '../../../sessions/commands/use-host-computer/use-host-computer.command';
+import type { HostComputerOutcome } from '../../../sessions/modules/host-access/application/host-computer.port';
+import { UseHostComputerCommand } from '../../../sessions/modules/host-access/commands/use-host-computer/use-host-computer.command';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {
   type BotToolArea,

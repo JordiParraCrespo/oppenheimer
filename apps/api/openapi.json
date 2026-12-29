@@ -15316,455 +15316,6 @@
         ]
       }
     },
-    "/api/v1/hosts/{id}/folders": {
-      "get": {
-        "description": "The sub-directories of one folder on the host, listed by its runner now: names only, hidden ones left out, with the branch of each that is a git repository. Nothing is cached. `recent` is the caller’s own earlier folder sessions on this host.",
-        "operationId": "findHostFolders",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "path",
-            "required": false,
-            "in": "query",
-            "description": "An absolute path on the host. Omit for the home directory.",
-            "schema": {
-              "minLength": 1,
-              "maxLength": 4096,
-              "pattern": "^\\/[^\\0]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HostFoldersResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "SESSIONS_030 — Not readable\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "HOSTS_001 / SESSIONS_028 — Host or folder not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "SESSIONS_026 — Runner cannot list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "SESSIONS_029 — Not a folder",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "SESSIONS_027 — The host is offline",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "SESSIONS_031 — No answer in time",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List a folder on a host",
-        "tags": [
-          "Hosts"
-        ]
-      }
-    },
-    "/api/v1/hosts/{id}/preferences": {
-      "get": {
-        "description": "Idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel, as the host’s runner has them in effect now. `pinned` names the ones its environment sets on the host. Asked of the runner live; nothing is cached.",
-        "operationId": "findHostPreferences",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HostPreferencesResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "HOSTS_001 — Host not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "SESSIONS_062 — Runner too old",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "SESSIONS_064 — The host refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "SESSIONS_061 — The host is offline",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "SESSIONS_063 — No answer in time",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Read a host’s settings",
-        "tags": [
-          "Hosts"
-        ]
-      },
-      "put": {
-        "description": "Each field given replaces the host’s choice; `default` clears it. A setting the runner’s environment pins on the host is left as it is. The runner saves the change and restarts to apply it (`restarting`); sessions keep running.",
-        "operationId": "updateHostPreferences",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateHostPreferencesRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HostPreferencesResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "HOSTS_001 — Host not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "SESSIONS_062 — Runner too old",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "SESSIONS_064 — The host refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "SESSIONS_061 — The host is offline",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "SESSIONS_063 — No answer in time",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Change a host’s settings",
-        "tags": [
-          "Hosts"
-        ]
-      }
-    },
-    "/api/v1/hosts/{id}/folders/search": {
-      "get": {
-        "description": "The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more.",
-        "operationId": "searchHostFolders",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "required": true,
-            "in": "query",
-            "description": "Part of a folder’s name.",
-            "schema": {
-              "minLength": 2,
-              "maxLength": 255,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HostFolderSearchResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "SESSIONS_030 — Not readable\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "HOSTS_001 / SESSIONS_028 — Host or home not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "SESSIONS_026 — Runner cannot search",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "SESSIONS_027 — The host is offline",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "SESSIONS_031 — No answer in time",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Search the folders on a host",
-        "tags": [
-          "Hosts"
-        ]
-      }
-    },
     "/api/v1/sessions/{id}/windows": {
       "get": {
         "description": "The session's tmux windows, asked of its host's runner now: window 0 is the agent, 1 and up the plain shells its Terminal tab opened in its worktree. An attach ticket's `window` names one. Nothing is cached.",
@@ -20229,6 +19780,455 @@
         "summary": "The repositories a vendor can reach for the caller, a page at a time",
         "tags": [
           "Cloud agents"
+        ]
+      }
+    },
+    "/api/v1/hosts/{id}/preferences": {
+      "put": {
+        "description": "Each field given replaces the host’s choice; `default` clears it. A setting the runner’s environment pins on the host is left as it is. The runner saves the change and restarts to apply it (`restarting`); sessions keep running.",
+        "operationId": "updateHostPreferences",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHostPreferencesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostPreferencesResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSTS_001 — Host not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSIONS_062 — Runner too old",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SESSIONS_064 — The host refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SESSIONS_061 — The host is offline",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SESSIONS_063 — No answer in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a host’s settings",
+        "tags": [
+          "Hosts"
+        ]
+      },
+      "get": {
+        "description": "Idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel, as the host’s runner has them in effect now. `pinned` names the ones its environment sets on the host. Asked of the runner live; nothing is cached.",
+        "operationId": "findHostPreferences",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostPreferencesResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSTS_001 — Host not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSIONS_062 — Runner too old",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SESSIONS_064 — The host refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SESSIONS_061 — The host is offline",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SESSIONS_063 — No answer in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a host’s settings",
+        "tags": [
+          "Hosts"
+        ]
+      }
+    },
+    "/api/v1/hosts/{id}/folders": {
+      "get": {
+        "description": "The sub-directories of one folder on the host, listed by its runner now: names only, hidden ones left out, with the branch of each that is a git repository. Nothing is cached. `recent` is the caller’s own earlier folder sessions on this host.",
+        "operationId": "findHostFolders",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "required": false,
+            "in": "query",
+            "description": "An absolute path on the host. Omit for the home directory.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^\\/[^\\0]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostFoldersResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SESSIONS_030 — Not readable\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSTS_001 / SESSIONS_028 — Host or folder not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSIONS_026 — Runner cannot list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SESSIONS_029 — Not a folder",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SESSIONS_027 — The host is offline",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SESSIONS_031 — No answer in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a folder on a host",
+        "tags": [
+          "Hosts"
+        ]
+      }
+    },
+    "/api/v1/hosts/{id}/folders/search": {
+      "get": {
+        "description": "The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more.",
+        "operationId": "searchHostFolders",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Part of a folder’s name.",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostFolderSearchResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SESSIONS_030 — Not readable\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSTS_001 / SESSIONS_028 — Host or home not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSIONS_026 — Runner cannot search",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SESSIONS_027 — The host is offline",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SESSIONS_031 — No answer in time",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search the folders on a host",
+        "tags": [
+          "Hosts"
         ]
       }
     },
@@ -42069,269 +42069,6 @@
           "projectId"
         ]
       },
-      "HostFolderEntryResponseDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "The directory’s name.",
-            "example": "xrp-mobile"
-          },
-          "path": {
-            "type": "string",
-            "description": "Its absolute path on the host: the listed folder joined with the name.",
-            "example": "/home/jordi/code/xrp-mobile"
-          },
-          "branch": {
-            "type": "string",
-            "description": "The branch its checkout is on, when it is a git repository.",
-            "nullable": true,
-            "example": "main"
-          }
-        },
-        "required": [
-          "name",
-          "path"
-        ]
-      },
-      "HostRecentFolderResponseDto": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "description": "Its absolute path on the host.",
-            "example": "/home/jordi/notes"
-          },
-          "lastUsedAt": {
-            "format": "date-time",
-            "type": "string",
-            "description": "When the caller last started a session in it."
-          }
-        },
-        "required": [
-          "path",
-          "lastUsedAt"
-        ]
-      },
-      "HostFoldersResponseDto": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "description": "The directory listed, absolute and cleaned.",
-            "example": "/home/jordi/code"
-          },
-          "parent": {
-            "type": "string",
-            "description": "Its parent; null at the root.",
-            "nullable": true,
-            "example": "/home/jordi"
-          },
-          "home": {
-            "type": "string",
-            "description": "The home directory of the user the runner runs as, so a client can show `~`.",
-            "example": "/home/jordi"
-          },
-          "branch": {
-            "type": "string",
-            "description": "The listed directory’s own branch, when it is a git repository.",
-            "nullable": true
-          },
-          "entries": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HostFolderEntryResponseDto"
-            }
-          },
-          "truncated": {
-            "type": "boolean",
-            "description": "More directories were there than `entries` carries."
-          },
-          "recent": {
-            "description": "The folders of the caller’s own folder sessions on this host, newest first, at most eight.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HostRecentFolderResponseDto"
-            }
-          }
-        },
-        "required": [
-          "path",
-          "home",
-          "entries",
-          "truncated",
-          "recent"
-        ]
-      },
-      "HostPreferencesResponseDto": {
-        "type": "object",
-        "properties": {
-          "idleStop": {
-            "type": "string",
-            "description": "`default`, `off`, or minutes or hours (`90m`, `4h`)."
-          },
-          "agentUpdates": {
-            "type": "string",
-            "enum": [
-              "default",
-              "on",
-              "off"
-            ]
-          },
-          "whatsapp": {
-            "type": "string",
-            "enum": [
-              "default",
-              "on",
-              "off"
-            ]
-          },
-          "telegram": {
-            "type": "string",
-            "enum": [
-              "default",
-              "on",
-              "off"
-            ]
-          },
-          "deviceScreenWidth": {
-            "type": "string",
-            "description": "`default`, `full`, or pixels from 160 to 4096."
-          },
-          "releaseChannel": {
-            "type": "string",
-            "enum": [
-              "stable",
-              "beta"
-            ]
-          },
-          "pinned": {
-            "type": "array",
-            "description": "Set by the runner’s environment on the host; this API cannot change them.",
-            "items": {
-              "type": "string",
-              "enum": [
-                "idleStop",
-                "agentUpdates",
-                "whatsapp",
-                "telegram",
-                "deviceScreenWidth"
-              ]
-            }
-          },
-          "restarting": {
-            "type": "boolean",
-            "description": "Whether the runner is restarting to apply the change this answers."
-          }
-        },
-        "required": [
-          "idleStop",
-          "agentUpdates",
-          "whatsapp",
-          "telegram",
-          "deviceScreenWidth",
-          "releaseChannel",
-          "pinned",
-          "restarting"
-        ]
-      },
-      "UpdateHostPreferencesRequest": {
-        "type": "object",
-        "properties": {
-          "idleStop": {
-            "type": "string",
-            "maxLength": 8,
-            "pattern": "^(default|off|[1-9][0-9]{0,3}[mh])$"
-          },
-          "agentUpdates": {
-            "type": "string",
-            "enum": [
-              "default",
-              "on",
-              "off"
-            ]
-          },
-          "whatsapp": {
-            "type": "string",
-            "enum": [
-              "default",
-              "on",
-              "off"
-            ]
-          },
-          "telegram": {
-            "type": "string",
-            "enum": [
-              "default",
-              "on",
-              "off"
-            ]
-          },
-          "deviceScreenWidth": {
-            "type": "string",
-            "maxLength": 8,
-            "pattern": "^(default|full|[1-9][0-9]{2,3})$"
-          },
-          "releaseChannel": {
-            "type": "string",
-            "enum": [
-              "stable",
-              "beta"
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "HostFoundFolderResponseDto": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "description": "Its absolute path on the host.",
-            "example": "/home/jordi/code/acme/billing"
-          },
-          "branch": {
-            "type": "string",
-            "description": "The branch its checkout is on, when it is a git repository.",
-            "nullable": true,
-            "example": "main"
-          }
-        },
-        "required": [
-          "path"
-        ]
-      },
-      "HostFolderSearchResponseDto": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "description": "The directory searched under.",
-            "example": "/home/jordi"
-          },
-          "home": {
-            "type": "string",
-            "description": "The home directory of the user the runner runs as, so a client can show `~`.",
-            "example": "/home/jordi"
-          },
-          "entries": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HostFoundFolderResponseDto"
-            }
-          },
-          "truncated": {
-            "type": "boolean",
-            "description": "The search stopped at its bounds or found more than `entries` carries: a longer name narrows it."
-          }
-        },
-        "required": [
-          "path",
-          "home",
-          "entries",
-          "truncated"
-        ]
-      },
       "SessionWindowAgentMissingDto": {
         "type": "object",
         "properties": {
@@ -44292,6 +44029,269 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "UpdateHostPreferencesRequest": {
+        "type": "object",
+        "properties": {
+          "idleStop": {
+            "type": "string",
+            "maxLength": 8,
+            "pattern": "^(default|off|[1-9][0-9]{0,3}[mh])$"
+          },
+          "agentUpdates": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "whatsapp": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "telegram": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "deviceScreenWidth": {
+            "type": "string",
+            "maxLength": 8,
+            "pattern": "^(default|full|[1-9][0-9]{2,3})$"
+          },
+          "releaseChannel": {
+            "type": "string",
+            "enum": [
+              "stable",
+              "beta"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "HostPreferencesResponseDto": {
+        "type": "object",
+        "properties": {
+          "idleStop": {
+            "type": "string",
+            "description": "`default`, `off`, or minutes or hours (`90m`, `4h`)."
+          },
+          "agentUpdates": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "whatsapp": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "telegram": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ]
+          },
+          "deviceScreenWidth": {
+            "type": "string",
+            "description": "`default`, `full`, or pixels from 160 to 4096."
+          },
+          "releaseChannel": {
+            "type": "string",
+            "enum": [
+              "stable",
+              "beta"
+            ]
+          },
+          "pinned": {
+            "type": "array",
+            "description": "Set by the runner’s environment on the host; this API cannot change them.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "idleStop",
+                "agentUpdates",
+                "whatsapp",
+                "telegram",
+                "deviceScreenWidth"
+              ]
+            }
+          },
+          "restarting": {
+            "type": "boolean",
+            "description": "Whether the runner is restarting to apply the change this answers."
+          }
+        },
+        "required": [
+          "idleStop",
+          "agentUpdates",
+          "whatsapp",
+          "telegram",
+          "deviceScreenWidth",
+          "releaseChannel",
+          "pinned",
+          "restarting"
+        ]
+      },
+      "HostFolderEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The directory’s name.",
+            "example": "xrp-mobile"
+          },
+          "path": {
+            "type": "string",
+            "description": "Its absolute path on the host: the listed folder joined with the name.",
+            "example": "/home/jordi/code/xrp-mobile"
+          },
+          "branch": {
+            "type": "string",
+            "description": "The branch its checkout is on, when it is a git repository.",
+            "nullable": true,
+            "example": "main"
+          }
+        },
+        "required": [
+          "name",
+          "path"
+        ]
+      },
+      "HostRecentFolderResponseDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Its absolute path on the host.",
+            "example": "/home/jordi/notes"
+          },
+          "lastUsedAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "When the caller last started a session in it."
+          }
+        },
+        "required": [
+          "path",
+          "lastUsedAt"
+        ]
+      },
+      "HostFoldersResponseDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The directory listed, absolute and cleaned.",
+            "example": "/home/jordi/code"
+          },
+          "parent": {
+            "type": "string",
+            "description": "Its parent; null at the root.",
+            "nullable": true,
+            "example": "/home/jordi"
+          },
+          "home": {
+            "type": "string",
+            "description": "The home directory of the user the runner runs as, so a client can show `~`.",
+            "example": "/home/jordi"
+          },
+          "branch": {
+            "type": "string",
+            "description": "The listed directory’s own branch, when it is a git repository.",
+            "nullable": true
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HostFolderEntryResponseDto"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More directories were there than `entries` carries."
+          },
+          "recent": {
+            "description": "The folders of the caller’s own folder sessions on this host, newest first, at most eight.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HostRecentFolderResponseDto"
+            }
+          }
+        },
+        "required": [
+          "path",
+          "home",
+          "entries",
+          "truncated",
+          "recent"
+        ]
+      },
+      "HostFoundFolderResponseDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Its absolute path on the host.",
+            "example": "/home/jordi/code/acme/billing"
+          },
+          "branch": {
+            "type": "string",
+            "description": "The branch its checkout is on, when it is a git repository.",
+            "nullable": true,
+            "example": "main"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "HostFolderSearchResponseDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The directory searched under.",
+            "example": "/home/jordi"
+          },
+          "home": {
+            "type": "string",
+            "description": "The home directory of the user the runner runs as, so a client can show `~`.",
+            "example": "/home/jordi"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HostFoundFolderResponseDto"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "The search stopped at its bounds or found more than `entries` carries: a longer name narrows it."
+          }
+        },
+        "required": [
+          "path",
+          "home",
+          "entries",
+          "truncated"
         ]
       },
       "SessionPortDto": {
