@@ -28,10 +28,6 @@ export abstract class ValueObject<T> {
 
   protected abstract validate(props: ValueObjectProps<T>): void;
 
-  static isValueObject(obj: unknown): obj is ValueObject<unknown> {
-    return obj instanceof ValueObject;
-  }
-
   public equals(vo?: ValueObject<T>): boolean {
     if (vo === null || vo === undefined) {
       return false;

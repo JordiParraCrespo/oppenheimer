@@ -394,7 +394,6 @@ export {
   InboxQuestionOption,
   InboxQuestionOptions,
   InboxQuestionSteps,
-  InboxQuestions,
   InboxSelectionHead,
   InboxSnoozedRow,
   type InboxSwipe,
