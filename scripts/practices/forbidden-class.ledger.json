@@ -1,4 +1,5 @@
 {
+  "apps/web/src/public/screens/landing/landing-shot.tsx": 2,
   "packages/frontend/design-system/web/src/components/chat-decisions.tsx": 1,
   "packages/frontend/design-system/web/src/components/image-carousel.tsx": 1,
   "packages/frontend/design-system/web/src/components/milestone-timeline.tsx": 1,

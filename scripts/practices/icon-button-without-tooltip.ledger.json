@@ -16,7 +16,6 @@
   "apps/web/src/bots/screens/bot-settings/bot-settings-top-bar-skeleton.tsx": 1,
   "apps/web/src/bots/screens/bot-settings/bot-settings-top-bar.tsx": 1,
   "apps/web/src/bots/screens/bot-skills/bot-skills-list/bot-archived-skill-row.tsx": 1,
-  "apps/web/src/bots/screens/bot-skills/bot-skills-list/bot-built-in-skill-row.tsx": 1,
   "apps/web/src/bots/screens/bot-skills/bot-skills-list/bot-skill-row.tsx": 2,
   "apps/web/src/bots/section-bots/section-bot-row/section-bot-row-menu.tsx": 1,
   "apps/web/src/calendar/screens/calendar/calendar-header.tsx": 2,

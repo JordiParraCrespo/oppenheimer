@@ -7,5 +7,6 @@
   "apps/web/src/calendar/screens/calendar/hooks/use-view-counts.ts": 4,
   "apps/web/src/sessions/screens/new-session/new-session-form/new-session-agent.tsx": 1,
   "apps/web/src/sessions/session-pane/session-side-pane/side-session-picker.tsx": 1,
+  "apps/web/src/tasks/dialogs/start-session/start-session-draft.tsx": 1,
   "apps/web/src/tasks/plan-sidebar/hooks/use-today-event-count.ts": 1
 }

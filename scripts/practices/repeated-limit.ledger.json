@@ -91,5 +91,6 @@
   "packages/translations/en/auth.json": 1,
   "packages/translations/en/bots.json": 4,
   "packages/translations/en/errors.json": 9,
+  "packages/translations/en/landing.json": 1,
   "packages/translations/en/sessions.json": 2
 }
