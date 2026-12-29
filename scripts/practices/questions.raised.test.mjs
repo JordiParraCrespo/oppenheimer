@@ -731,6 +731,7 @@ const ASKED_OF_ALL_ITS_CODE = [
   'change-does-what-was-asked',
   'dates-and-money-follow-the-reader',
   'decision-is-in-its-note',
+  'dialog-makes-way-for-the-next',
   'each-line-has-a-spec-that-needs-it',
   'each-piece-is-in-its-layer',
   'edit-sends-only-what-was-changed',
@@ -767,6 +768,7 @@ const ASKED_OF_WHAT_IT_DRAWS = [
   'nothing-matched-has-a-way-out',
   'placeholder-is-the-shape-that-lands',
   'refusal-says-why-and-what-next',
+  'row-opens-from-anywhere',
   'shell-draws-the-frame',
   'surface-is-the-one-the-design-names',
 ];

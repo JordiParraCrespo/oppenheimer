@@ -771,6 +771,16 @@
     }
   },
   ".agents/rules/interface-design.md": {
+    "One modal at a time": {
+      "in part": "a part that opens a dialog of its own, added to a dialog in a line that names none, `<HostLabelField />`"
+    },
+    "A row that opens something is the target": {
+      "in part": "a row drawn by hand under another name, with neither a wash nor a chevron, whose way in is a word or an icon that the question does not name"
+    },
+    "Nothing moves under the pointer": {
+      "review": ["placeholder-is-the-shape-that-lands"],
+      "in part": "a note or a count added in a line with no tag on it, `{total ?? null}`"
+    },
     "Hierarchy comes from position, size and weight, in that order": {
       "check": ["package.json#check:control-heights"],
       "review": ["looks-like-its-nearest-neighbour", "state-is-told-in-words"],

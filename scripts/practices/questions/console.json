@@ -170,7 +170,7 @@
     ],
     "adds": "^\\s*(return |\\{.*(\\?|&&) )?\\(?<[A-Za-z]|\\baria-busy\\b",
     "takesOut": true,
-    "ask": "Put each placeholder beside the view it stands for, and do it too where this change only gave the view a line, a column or a control, or took one away. Has it the same container and parts, the headings and labels in words, and a bar for each line, so that nothing moves when the data lands? Has its root `aria-busy`?"
+    "ask": "Put each placeholder beside the view it stands for, and do it too where this change only gave the view a line, a column or a control, or took one away. Has it the same container and parts, the headings and labels in words, and a bar for each line, so that nothing moves when the data lands? Has its root `aria-busy`? Does each picture, preview and frame keep its room before it loads, and does a banner, a note or a count that comes later land below what the person is using?"
   },
   {
     "id": "layout-holds-long-many-and-narrow",
@@ -435,7 +435,7 @@
       "\\b(color|background|fill|stroke)\\w*: ['\"`]"
     ],
     "takesOut": true,
-    "ask": "Look at each new dot, badge, tint, gradient, eyebrow, emoji, icon and movement, and each that lost its word, in grey, without hovering. Does a word or a shape on the screen, not only a `title` or an `aria-label`, still tell its states apart? Name the field that sets it and what clears it. Is blue left to the primary action and the selection? Do `frontend-ui.md` (\"One colour vocabulary\", \"Weight, motion and decoration\") and `interface-design.md` (\"Decoration\") allow each class, tag, token, icon and arrow?"
+    "ask": "Look at each new dot, badge, tint, gradient, eyebrow, emoji, icon and movement, and each that lost its word, in grey, without hovering. Does a word or a shape on the screen, not only a `title` or an `aria-label`, still tell its states apart? Name the field that sets it and what clears it. Is a badge only on the row that is the exception? Is blue left to the primary action and the selection? Do `frontend-ui.md` (\"One colour vocabulary\", \"Weight, motion and decoration\") and `interface-design.md` (\"Decoration\") allow each class, tag, token, icon and arrow?"
   },
   {
     "id": "keyboard-does-what-the-pointer-does",
@@ -458,6 +458,39 @@
     "ask": "Do each new or changed act by keyboard alone, in reading order. Does focus go to the first field, or a confirmation's safe button, and after closing to what opened it, the new row, or the next row where that is gone? Is each shortcut beside its act? Does a single key do nothing in a field or behind a dialog, and Escape close only the surface with focus? Does a control in a draggable row act and drag nothing, and an input that moves through a list set `aria-activedescendant`?"
   },
   {
+    "id": "dialog-makes-way-for-the-next",
+    "rule": ".agents/rules/interface-design.md#One modal at a time",
+    "paths": [
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
+      "apps/mobile/features/*/*/!(*.spec).{ts,tsx}"
+    ],
+    "adds": [
+      "<\\w*(Dialog|Sheet)\\b",
+      "\\buseConsoleDialog\\(|\\bdialogs\\.open\\(|\\brequest\\w*Dialog\\(",
+      "\\bset(Adding|Confirming|Deleting|Dialog|Editing|Removing)\\((?!null|false)"
+    ],
+    "ask": "Open each dialog that this change adds, or gives another way in, from every place that opens it. Is another one still open under it then: through a part drawn in that one, a hook, or an address? Does a pick or a small addition stay inside the first, in a popover, chips or a second step? Does a delete close the form into its confirm, and does Cancel bring the form back with everything typed, as in `ProjectEditorDialog`?"
+  },
+  {
+    "id": "row-opens-from-anywhere",
+    "rule": ".agents/rules/interface-design.md#A row that opens something is the target",
+    "paths": [
+      "apps/web/src/**/!(*.spec|*.spec-support).tsx",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
+      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
+      "apps/mobile/features/*/*/!(*.spec).tsx",
+      "apps/extension/src/popup/**/!(*.spec).tsx"
+    ],
+    "adds": [
+      "<\\w*(Row|RowOpen|Card|Tile|Item)\\b",
+      "<(li|tr|article)\\b|\\bafter:inset-0\\b",
+      "\\bhover:bg-|\\bChevronRight\\b|\\bcursor-pointer\\b",
+      "\\bt\\('[\\w.]*\\.(view|open|manage|details|seeAll)\\w*'|<Eye\\b"
+    ],
+    "ask": "Press each new or changed row, card and tile anywhere but on its own menu or switch. Does it open what it names, by one link or button stretched over it that carries the name, with its other actions beside that one, as in `SettingsListRow`? Has it the hover wash, a focus ring, and a chevron only where nothing else says that it leads somewhere? Has one that opens nothing none of these? Is a small “View”, “Open” or eye button never the only way in?"
+  },
+  {
     "id": "looks-like-its-nearest-neighbour",
     "rule": ".agents/rules/interface-design.md#Start from the task, not the layout",
     "paths": [
@@ -468,13 +501,13 @@
       "apps/web/src/**/!(*.spec|*.spec-support).tsx"
     ],
     "adds": "^export (default )?function [A-Z]|<(Button|IconButton|Card|Panel|StatCard|SettingsGroup)\\b",
-    "ask": "Name the screen of ours most like each new one and open both. Are the head, the rows, the save row and the empty state the same parts in the same places? Is there at most one primary `Button` in each state (one with no `variant` is primary), beside what it acts on, and no card inside a card?"
+    "ask": "Name the screen of ours most like each new one and open both. Are the head, the rows, the save row and the empty state the same parts in the same places? Is there at most one primary `Button` in each state (one with no `variant` is primary), beside what it acts on, and no card inside a card? Does a flow with no neighbour ask things in the order that the apps people know do? Is there no greeting, summary tile or filter that nobody asked for?"
   },
   {
     "id": "each-text-earns-its-place",
     "rule": ".agents/rules/interface-design.md#Copy and decoration that read as generated",
     "paths": ["packages/translations/en/!(index|browser|errors|validation).json"],
-    "ask": "Cover each new text on the screen it is for, one at a time. Would the person miss it? A line that says its heading again, introduces the page, tells how to use a control, or repeats a label as its placeholder or hint is not missed. Is each in sentence case, with each thing called what the rest of the console calls it?"
+    "ask": "Cover each new text on the screen it is for, one at a time. Would the person miss it? A line that says its heading again, introduces the page, tells how to use a control, says under a button what pressing it does, or repeats a label as its placeholder or hint is not missed. Is each in sentence case, with each thing called what the rest of the console calls it?"
   },
   {
     "id": "last-record-is-found-by-typing",
