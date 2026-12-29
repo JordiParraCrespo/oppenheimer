@@ -68,7 +68,8 @@ func (o Conversations) Follow(ctx context.Context, session domain.Session, entry
 				return o.owners.others(server.Password, id)
 			})
 		},
-		EntryMax: entryMax, BatchMax: batchMax, Emit: emit,
+		Questions: string(domain.AgentOpenCode),
+		EntryMax:  entryMax, BatchMax: batchMax, Emit: emit,
 	})
 	return nil
 }

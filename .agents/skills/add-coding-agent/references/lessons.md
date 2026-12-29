@@ -227,6 +227,18 @@ to `SKILL.md`.
   reading of the screen (`readCommandTail`) is captured on both, and reads
   nothing where the screen shows nothing. A loopback stand-in for the
   model API that scripts one `tool_use` is enough to watch every state.
+- **A question's words go in as a paste.** Codex 0.180.0 holds typed keys
+  back to see if more come, and an Enter 120 ms later sent the question with
+  no answer, on a runner and never in a slower probe by hand. Codex, OpenCode
+  and Antigravity all take the words as one bracketed paste (`pasted`).
+- **A picker's cursor can be a colour.** OpenCode's permission options are one
+  row whose cursor only the background shows, so the console reads the cells'
+  colour (`permission-row.ts`): Enter on a row a person had moved in the
+  terminal would take the wrong option. Its "always" and a subagent's refusal
+  open a second dialog, each answered as it is drawn.
+- **Watch every dialog at 44 columns.** Codex's question wraps to two rows and
+  Antigravity's labels go on at the screen's edge, not under their start; both
+  made a dialog unreadable on a phone only.
 
 ## 7. Proving it live
 
