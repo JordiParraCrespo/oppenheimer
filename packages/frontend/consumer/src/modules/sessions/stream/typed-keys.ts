@@ -105,6 +105,8 @@ export class TypedKeys {
       if (one.report || this.broken) continue;
       this.waiting.push(one);
       this.waitingBytes += one.bytes.byteLength;
+      // Left out while the rest is being typed again: nothing goes after it.
+      if (this.resuming && one.refused) this.broken = true;
     }
     if (!this.resuming && !(this.fits() && this.sendable(this.waiting))) {
       this.letGo();

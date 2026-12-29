@@ -235,6 +235,26 @@ describe('typing over a lost connection', () => {
     expect(socket.typed()).toBe(`rm -rf ./build\r${paste}`);
   });
 
+  it('sends nothing after a paste it refused while typing the rest again', async () => {
+    const stream = terminal();
+    (await attach({ bytes: 0 })).drop(1006);
+    stream.send('\x15');
+    now += 60;
+    stream.send('rm -rf .');
+    elapse();
+    await settle();
+    const socket = sockets.at(-1) as ScriptedSocket;
+    socket.open();
+    socket.text({ type: 'attached', window: 0, input: true });
+    socket.text({ type: 'input.received', bytes: 0, resumed: true });
+    stream.send('a'.repeat(1024 * 1024 + 1));
+    stream.send('\r');
+    while (timers.length > 0) elapse();
+    expect(socket.typed()).toBe('\x15rm -rf .');
+    stream.send('ls');
+    expect(socket.typed()).toBe('\x15rm -rf .ls');
+  });
+
   // `rm -rf .`, a paste too long to type, Enter: the paste alone was left out.
   it.each(['sent into the drop', 'typed while it was down'])(
     'sends nothing around a paste it refused, %s',
