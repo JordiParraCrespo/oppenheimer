@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Whether the scheduled CI run on main has something to test: writes
- * `due=false` to GITHUB_OUTPUT when this commit's whole pipeline, images
- * included, was green less than a day ago, and `due=true` otherwise.
+ * `due=false` to GITHUB_OUTPUT when the last run that tested this commit was
+ * green, images included, and less than a day old, and `due=true` otherwise.
  *
  * Once a day an unchanged commit is tested again all the same: the
  * vulnerability scan reads a list that moves on its own, and a test that fails
@@ -36,23 +36,25 @@ async function get(path) {
   return res.json();
 }
 
-/** The run that already tested this commit, if one did. */
+/** The last run that tested this commit, if it was green. */
 async function greenRun() {
   const query = new URLSearchParams({
     // A dispatch from another branch on this very commit pushes no image.
     branch: 'main',
     head_sha: GITHUB_SHA,
-    status: 'success',
+    status: 'completed',
     created: `>=${new Date(Date.now() - FRESH_MS).toISOString().slice(0, 19)}Z`,
     per_page: '100',
   });
   const { workflow_runs: runs } = await get(`workflows/ci.yml/runs?${query}`);
   for (const run of runs) {
+    // Newest first: a red run after a green one makes the commit due again.
+    if (run.conclusion !== 'success') return null;
     // A run that found nothing to test is a success too, and proves nothing:
     // counted, each would excuse the next and the commit would never be retested.
     const { jobs } = await get(`runs/${run.id}/jobs?per_page=100`);
     const pipeline = jobs.filter((job) => job.name.startsWith(PIPELINE));
-    if (pipeline.length > 0 && pipeline.every((job) => job.conclusion === 'success')) return run;
+    if (pipeline.some((job) => job.conclusion === 'success')) return run;
   }
   return null;
 }
