@@ -6,8 +6,11 @@
  * switches it off.
  */
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { check, excusedIn, LEDGER, sentencesIn } from './check-prompt-strings.mjs';
+import { check, excusedIn, filesToRead, LEDGER, sentencesIn } from './check-prompt-strings.mjs';
 
 const starts = (text) => sentencesIn(text).map((sentence) => sentence.text.slice(0, 24));
 
@@ -200,6 +203,28 @@ test('an entry without a start excuses the whole file', () => {
 test('an entry that matches nothing is reported, so the ledger cannot outlive its reason', () => {
   const ledger = [{ file: policy.file, starts: 'A sentence that was moved', why: 'gone' }];
   assert.deepEqual(check([policy], ledger).stale, ledger);
+});
+
+// A module that moved inside another took its words with it, and they went unread here.
+test('a module inside another that has prompts is read as well, and what is in both once', () => {
+  const src = mkdtempSync(join(tmpdir(), 'prompt-strings-'));
+  const outer = ['hosts/domain/prompts/text.md', 'hosts/domain/host.policy.ts'];
+  const inBoth = ['hosts/modules/places/domain/prompts/text.md', 'hosts/modules/places/place.ts'];
+  const withNone = ['hosts/modules/names/name.ts'];
+  const inOneWithout = ['bots/modules/tone/domain/prompts/text.md', 'bots/modules/tone/tone.ts'];
+  const files = [...outer, ...inBoth, ...withNone, ...inOneWithout, 'bots/domain/bot.policy.ts'];
+  for (const file of files) {
+    mkdirSync(dirname(join(src, file)), { recursive: true });
+    writeFileSync(join(src, file), '');
+  }
+  const read = filesToRead(src);
+  rmSync(src, { recursive: true });
+  assert.deepEqual(read.sort(), [
+    'bots/modules/tone/tone.ts',
+    'hosts/domain/host.policy.ts',
+    'hosts/modules/names/name.ts',
+    'hosts/modules/places/place.ts',
+  ]);
 });
 
 test('every entry of the ledger says why', () => {

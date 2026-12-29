@@ -1,5 +1,5 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { globSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 /**
  * Where migrations live. A migration that changes one module's tables lives in
@@ -13,17 +13,32 @@ import { basename, join } from 'node:path';
  * integration suites, the timestamp meta-test and `migration:new`.
  */
 
-/** The folder of the migrations that change more than one module's tables. */
-export const SHARED_MIGRATIONS = join('database', 'migrations');
+/**
+ * Where a module is, under the source (or compiled) root: in it, or in the `modules/` of another.
+ * `entity-paths.ts` finds the tables by the same.
+ */
+export const MODULE_FOLDERS = ['*', '*/modules/*'];
+
+/** In a module, and under the root itself for those that change more than one module's tables. */
+const MIGRATIONS = join('database', 'migrations');
+
+/** Every folder that holds migrations, under the source (or compiled) root. */
+const MIGRATION_FOLDERS = [...MODULE_FOLDERS.map((module) => join(module, MIGRATIONS)), MIGRATIONS];
 
 /** The globs TypeORM loads migrations from, under the source (or compiled) root. */
 export function migrationGlobs(root: string): string[] {
-  return [`${root}/*/database/migrations/*{.ts,.js}`, `${root}/database/migrations/*{.ts,.js}`];
+  return MIGRATION_FOLDERS.map((folder) => `${root}/${folder}/*{.ts,.js}`);
 }
 
-/** The folder a module's migrations live in, under root. */
-export function moduleMigrationsDir(root: string, module: string): string {
-  return join(root, module, 'database', 'migrations');
+/**
+ * The folder for a new migration of `owner`: a module by its path under root (`sessions`,
+ * `sessions/modules/sharing`), or `shared`. Undefined where no module there has a `database/`.
+ */
+export function newMigrationDir(root: string, owner: string): string | undefined {
+  if (owner === 'shared') return join(root, MIGRATIONS);
+  const databases = MODULE_FOLDERS.map((module) => join(module, 'database'));
+  const modules = globSync(databases, { cwd: root }).map((folder) => dirname(folder));
+  return modules.includes(owner) ? join(root, owner, MIGRATIONS) : undefined;
 }
 
 /**
@@ -31,17 +46,9 @@ export function moduleMigrationsDir(root: string, module: string): string {
  * timestamp leads it, so this is the order TypeORM applies them in.
  */
 export function migrationFiles(root: string): string[] {
-  const modules = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => moduleMigrationsDir(root, entry.name));
-  const dirs = [join(root, SHARED_MIGRATIONS), ...modules].filter((dir) => existsSync(dir));
-  return dirs
-    .flatMap((dir) =>
-      readdirSync(dir, { withFileTypes: true })
-        .filter(
-          (entry) => entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts'),
-        )
-        .map((entry) => join(dir, entry.name)),
-    )
+  const files = MIGRATION_FOLDERS.map((folder) => join(folder, '*.ts'));
+  return globSync(files, { cwd: root })
+    .filter((file) => !file.endsWith('.d.ts'))
+    .map((file) => join(root, file))
     .sort((a, b) => basename(a).localeCompare(basename(b)));
 }

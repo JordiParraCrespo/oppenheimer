@@ -13,8 +13,8 @@
 //   ran and saw>"` (which needs the API answering), or `… skip "<why>"`.
 // - `evals`: anything agentic, i.e. what a model is shown or can call: the
 //   bots (prompts, tools, policies), the agent engines and the LLM package,
-//   and the other features that ask a model (session titles, the voice
-//   polish, pull request briefs). Everywhere, answered by `.evals/passed.json`:
+//   and the other features that ask a model (session titles and the voice
+//   polish). Everywhere, answered by `.evals/passed.json`:
 //   an eval (`pnpm eval:*`, `scripts/evals/`) that exits green records itself
 //   there (`recordEvalOnSuccess`), or `node scripts/evals/record.mjs --skip "<why>"`.
 //
@@ -60,18 +60,17 @@ export const CHECKS = {
     title: 'by an eval',
     paths: [
       /^apps\/api\/src\/bots-chat\//,
-      /^apps\/api\/src\/bots\/domain\//,
+      /^apps\/api\/src\/bots\/(.+\/)?domain\//,
       /^packages\/backend\/agents\/src\//,
       /^packages\/backend\/engine\/src\//,
       /^packages\/agents-sdk\/src\//,
       /^packages\/backend\/llm\/src\//,
       // The guide a bot reads to answer how the product works.
       /^packages\/shared\/src\/guide\//,
-      /^apps\/api\/src\/[^/]+\/domain\/prompts\//,
-      /^apps\/api\/src\/sessions\/domain\/naming\/session-name\.policy\.ts$/,
-      /^apps\/api\/src\/sessions\/application\/naming\/session-naming\.resolver\.ts$/,
-      /^apps\/api\/src\/voice\/(application\/polish\/voice-polish|infrastructure\/polish-llm)/,
-      /^apps\/api\/src\/pull-requests\/application\/pull-request-brief\.resolver\.ts$/,
+      /^apps\/api\/src\/.+\/domain\/prompts\//,
+      // Wherever in the module they are: a part of it can move into a module of its own.
+      /^apps\/api\/src\/sessions\/(.+\/)?session-(name\.policy|naming\.resolver)\.ts$/,
+      /^apps\/api\/src\/voice\/(.+\/)?(application\/(.+\/)?voice-polish|infrastructure\/polish-llm)/,
     ],
     record: '.evals/passed.json',
     applies: () => true,

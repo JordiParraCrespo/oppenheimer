@@ -2,8 +2,9 @@
 /**
  * What a model is told is prose in `domain/prompts/`, not a string in the code
  * (`apps/api/AGENTS.md`, "What a model is told is prose"). This holds it: in
- * an API module that has prompt files, a sentence written as a string literal
- * fails, unless the ledger below says why it is not for a model.
+ * an API module that has prompt files, and in those inside it, a sentence
+ * written as a string literal fails, unless the ledger below says why it is
+ * not for a model.
  *
  * A sentence is a literal (a string, a template, or a list of them joined by
  * a literal) whose own words number at least four and its characters at
@@ -27,6 +28,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { modulesIn } from '../packages/tsconfig/depcruise/api-modules.cjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const API_SRC = join(root, 'apps/api/src');
@@ -503,23 +505,21 @@ export function check(files, ledger = LEDGER) {
   return { outstanding, stale: ledger.filter((entry) => !used.has(entry)) };
 }
 
-/** The API modules that keep their words for a model in prompt files. */
-function modulesWithPrompts() {
-  return readdirSync(API_SRC, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter((name) => existsSync(join(API_SRC, name, 'domain/prompts')))
-    .sort();
+/** The modules of `src` that keep their words for a model in prompt files. */
+const modulesWithPrompts = (src) =>
+  modulesIn(src).filter((name) => existsSync(join(src, name, 'domain/prompts')));
+
+/** The files of those modules under `src`. One in a module inside another is among both's, and comes once. */
+export function filesToRead(src) {
+  const paths = modulesWithPrompts(src).flatMap((name) => filesOf(join(src, name)));
+  return [...new Set(paths)].map((path) => relative(src, path));
 }
 
 function main() {
-  const modules = modulesWithPrompts();
-  const files = modules.flatMap((name) =>
-    filesOf(join(API_SRC, name)).map((path) => ({
-      file: relative(API_SRC, path),
-      text: readFileSync(path, 'utf8'),
-    })),
-  );
+  const files = filesToRead(API_SRC).map((file) => ({
+    file,
+    text: readFileSync(join(API_SRC, file), 'utf8'),
+  }));
   if (process.argv.includes('--excused')) {
     for (const { file, text } of files) {
       for (const { line, place, text: words } of excusedIn(text, file)) {
@@ -533,7 +533,7 @@ function main() {
   const { outstanding, stale } = check(files);
   if (!outstanding.length && !stale.length) {
     console.log(
-      `Prompt strings: ${files.length} files of ${modules.join(', ')} hold no sentence outside the ledger's ${LEDGER.length} entries.`,
+      `Prompt strings: ${files.length} files of ${modulesWithPrompts(API_SRC).join(', ')} hold no sentence outside the ledger's ${LEDGER.length} entries.`,
     );
     return;
   }
