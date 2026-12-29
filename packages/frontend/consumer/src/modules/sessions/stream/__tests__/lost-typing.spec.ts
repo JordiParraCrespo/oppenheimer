@@ -145,6 +145,13 @@ describe('typing over a lost connection', () => {
   it.each([
     ['nobody can account for', (stream: AttachSessionStream) => stream.send('/build')],
     [
+      'let go after a long outage',
+      (stream: AttachSessionStream) => {
+        stream.send('/build');
+        now += heldTypingMs;
+      },
+    ],
+    [
       'typed for too long',
       (stream: AttachSessionStream) => {
         for (const key of '/build') {

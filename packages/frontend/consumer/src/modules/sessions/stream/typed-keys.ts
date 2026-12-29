@@ -146,12 +146,14 @@ export class TypedKeys {
   resume(received: InputReceived | null): void {
     const lost = this.lost(received);
     const typed = lost && !this.broken && this.fits() ? [...lost, ...this.waiting] : null;
+    const unsent = this.broken || this.waiting.length > 0;
     const last = [...this.log, ...this.waiting].filter(({ report }) => !report).at(-1);
     this.letGo();
     if (!typed || !this.sendable(typed)) {
       this.lostAt = Math.max(this.lostAt, last?.at ?? this.lostAt);
       // Only from here can its reader see that nothing came.
-      if (this.now() - this.lostAt <= CONSUMER_CONFIG.stream.heldTypingMs) this.lostAt = this.now();
+      const recent = this.now() - this.lostAt <= CONSUMER_CONFIG.stream.heldTypingMs;
+      if (unsent || recent) this.lostAt = this.now();
     } else {
       this.waiting = typed;
       this.waitingBytes = size(typed);
