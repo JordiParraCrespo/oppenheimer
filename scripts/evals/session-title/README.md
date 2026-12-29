@@ -39,17 +39,17 @@ Portuguese, which no case uses, so the prompt is not fitted to these cases.
 
 ```bash
 pnpm eval:session-title                          # every case, 3 runs
-pnpm eval:session-title --against f9b018c8       # and the prompt at that commit, on the same jobs
+pnpm eval:session-title --against f9b018c8       # and the prompt at that commit, on the same cases
 pnpm eval:session-title --case login-google-safari --runs 5
 pnpm eval:session-title --concurrency 2           # fewer cases at once, for a low rate limit
 ```
 
 `--against <git ref>` loads the policy and prompts as they were at that
-commit (into the ignored `.against/`) and scores both on the same cases,
-runs, grader and transport. It then compares them case by case: a case is
-better when it passed on more of its runs, and a sign test says how likely
-the split is by chance. Every report records the commit and a digest of each
-prompt it scored.
+commit (into the ignored `.against/`) and scores both on the same cases, as
+many times, with the same grader and transport. The eval then passes only when
+the prompt in the tree is right more often than that one and no case that
+passed there fails here. Every report records a digest of each prompt it
+scored.
 
 `SESSION_TITLE_EVAL_MODEL` is the namer (default `claude-haiku-5-5`) and
 `SESSION_TITLE_EVAL_GRADER` the grader (default `claude-sonnet-5-5`). With

@@ -71,11 +71,6 @@ const defaultSchedule = (fn: () => void, ms: number) => {
   return () => clearTimeout(timer);
 };
 
-/** Whether this browser can open a direct path at all. */
-export function directPathSupported(): boolean {
-  return typeof RTCPeerConnection !== 'undefined';
-}
-
 export class DirectPath {
   private readonly pc: RTCPeerConnection;
   private readonly channel: RTCDataChannel;

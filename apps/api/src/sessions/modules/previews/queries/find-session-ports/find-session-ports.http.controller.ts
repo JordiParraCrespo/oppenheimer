@@ -12,14 +12,14 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { Throttle } from '@nestjs/throttler';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
-import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
-import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { PoliciesGuard } from '../../../auth/guards/policies.guard';
-import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
-import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
-import { SessionPortsResponseDto } from '../../dtos/session.response.dto';
+import { CheckPolicies } from '../../../../../auth/decorators/check-policies.decorator';
+import { RequireScopes } from '../../../../../auth/decorators/require-scopes.decorator';
+import { ApiAuthGuard } from '../../../../../auth/guards/api-auth.guard';
+import { PoliciesGuard } from '../../../../../auth/guards/policies.guard';
+import { CurrentAccessScope } from '../../../../../authz/decorators/current-access-scope.decorator';
+import { AccessScopeInterceptor } from '../../../../../authz/interceptors/access-scope.interceptor';
+import { RequireFlag } from '../../../../../feature-flags/decorators/require-flag.decorator';
+import { SessionPortsResponseDto } from '../../dtos/session-preview.response.dto';
 import { FindSessionPortsQuery } from './find-session-ports.query';
 import type { SessionPortsRead } from './find-session-ports.query-handler';
 

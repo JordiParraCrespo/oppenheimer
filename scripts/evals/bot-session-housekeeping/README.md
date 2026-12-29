@@ -40,8 +40,8 @@ wake, and serves the production session tools over the in-memory workspace
 would. The model is `BOT_SESSION_HOUSEKEEPING_EVAL_MODEL` (default
 `claude-sonnet-5-5`).
 
-Marks: `X` closed, `.` rightly kept, `-` kept what it should have closed,
-`x` closed what it should have kept.
+Each run's line says whether it was right and, when it was not, whether it kept
+the session, was refused, or closed one it should have kept.
 
 ## Results
 

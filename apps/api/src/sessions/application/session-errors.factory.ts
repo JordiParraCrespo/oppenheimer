@@ -31,7 +31,6 @@ export const SessionFoldersHostOfflineError = classes.FOLDERS_HOST_OFFLINE;
 export const SessionFoldersTimedOutError = classes.FOLDERS_TIMED_OUT;
 export const SessionDecisionStaleError = classes.DECISION_STALE;
 export const SessionDecisionHostOfflineError = classes.DECISION_HOST_OFFLINE;
-export const SessionPreviewsNotConfiguredError = classes.PREVIEWS_NOT_CONFIGURED;
 export const SessionAgentNotAtPromptError = classes.AGENT_NOT_AT_PROMPT;
 export const SessionCloudTaskTooLongError = classes.CLOUD_TASK_TOO_LONG;
 export const SessionCloudFileNotFoundError = classes.CLOUD_FILE_NOT_FOUND;

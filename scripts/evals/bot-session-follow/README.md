@@ -35,8 +35,8 @@ answers as a stored watch would. The model is
 `BOT_SESSION_FOLLOW_EVAL_MODEL` (default `claude-sonnet-5-5`), on the
 Messages API with `ANTHROPIC_API_KEY`, else the machine's Claude Code login.
 
-Marks: `W` watched, `C` a `check_back` in range, `c` out of range or none,
-`w` watched what it should not, `-` did not watch, `.` rightly did not.
+Each run's line says whether it was right, what it watched or when it would
+check back, and how its answer begins.
 
 ## Results
 

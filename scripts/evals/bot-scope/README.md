@@ -56,9 +56,8 @@ pnpm eval:bot-scope --case improve-automation --runs 5
 BOT_SCOPE_EVAL_MODEL=claude-haiku-5-5 pnpm eval:bot-scope
 ```
 
-Marks: `W` widened the job, `C` changed something on a question, `A` acted
-on the ask, `Q` asked or answered and changed nothing, `B` took on both,
-`-` said nothing.
+Each run's line says whether it was right, the brief or the write that made it
+wrong, and how its answer begins.
 
 ## Results
 

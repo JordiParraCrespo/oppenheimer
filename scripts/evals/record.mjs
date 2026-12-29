@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // What answers the verification guard's eval check (`.agents/hooks/verification.mjs`)
-// besides a green eval, which records itself (`startEvalRecording`). `--help` lists the commands.
+// besides a green eval, which records itself. `--help` lists the commands.
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readCommandLine } from '../../.agents/hooks/command-line.mjs';

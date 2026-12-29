@@ -102,8 +102,8 @@ turn through `actualTurn` (`bot-turn.ts`); `bot-react/run.ts` is the shortest to
 start from, `bot-web-research` sets two versions side by side, and
 `bot-memory-scope` proves its judge first. `actualTurn` throws when the model
 was never reached, so a machine with no login leaves the eval unsure (exit 2).
-The evals that call `via.turn` themselves can still take that error, which Claude
-Code writes as the answer, for a reply.
+`agentic-ui` calls `via.turn` itself, so it can still take that error, which
+Claude Code writes as the answer, for a reply.
 
 A bot eval runs on the Messages API with `ANTHROPIC_API_KEY`, else through
 the Claude Agent SDK on the machine's Claude Code login, which works in a
