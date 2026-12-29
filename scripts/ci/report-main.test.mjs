@@ -81,6 +81,8 @@ test('a job of its own speaks for a run whose main-red step did not run', () => 
   assert.match(workflow, /^ {6}reported: \$\{\{ steps\.main-red\.outcome \}\}$/m);
   assert.match(workflow, /^ {8}id: main-red$/m);
   const [, job] = workflow.split(/^ {2}report-unheard:$/m);
-  assert.match(job, /^ {4}needs: ci$/m);
+  assert.match(job, /^ {4}needs: \[due, ci\]$/m);
+  // Not for a run with nothing to test, whose pipeline never started.
+  assert.match(job, /^ {4}if: .*needs\.due\.outputs\.due != 'false'/m);
   assert.match(job, /^ {4}if: .*!cancelled\(\).*needs\.ci\.outputs\.reported != 'success'/m);
 });

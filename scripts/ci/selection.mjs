@@ -246,3 +246,25 @@ export function apiSuitesNeeded(changed, apiDirs) {
       (apiDirs.some((dir) => file.startsWith(`${dir}/`)) && !isCopyTheApiSkips(file)),
   );
 }
+
+/**
+ * Everything the Go job reads: the modules, the settings that build and lint
+ * them, and what the runner's tests read outside them, the errors page and the
+ * link protocol's schema and samples. A change to `packages/shared` reaches Go
+ * only through that schema and the files generated into `apps/runner`; all are
+ * committed and checked, so they are in the diff.
+ */
+const GO_INPUTS = [
+  /^apps\/runner\//,
+  /^packages\/go\//,
+  /^e2e\/netsim\//,
+  /^go\.work/,
+  /^\.golangci\.yml$/,
+  /^apps\/docs\/docs\/errors\.md$/,
+  /^packages\/shared\/protocol-schema\//,
+];
+
+/** Whether the Go job has anything to say about the changed files. */
+export function goNeeded(changed) {
+  return changed.some((file) => GO_INPUTS.some((re) => re.test(file)));
+}
