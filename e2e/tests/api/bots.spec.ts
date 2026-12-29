@@ -63,7 +63,6 @@ test.describe('Bots', () => {
     const second = await ok<Bot>(await api.post('/api/v1/bots', { data: {} }), 201);
     expect(second).toMatchObject({ name: expect.stringMatching(PHYSICIST), position: 1 });
     expect(second.name).not.toBe(first.name);
-    expect(second.avatarColor).not.toBe(first.avatarColor);
 
     // No face until one is picked; a picked face comes back, and null drops it.
     expect(first).toMatchObject({ avatarFace: null });

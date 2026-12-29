@@ -41,7 +41,7 @@ export interface BotProps {
   name: string;
   description: string;
   avatarColor: BotAvatarColor;
-  /** The face its owner picked; null (or absent) wears the one its id picks. */
+  /** The drawn face picked before bots were characters; kept for the clients that send it. */
   avatarFace?: BotFace | null;
   /** The sidebar group it sits in; null is ungrouped. */
   groupId: string | null;

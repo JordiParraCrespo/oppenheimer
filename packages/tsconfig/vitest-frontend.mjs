@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 /**
  * The two vitest projects of the packages with component specs (`apps/web`,
  * `packages/frontend/web`), in one place.
@@ -35,6 +37,7 @@ const RENDER_BUDGET = 'src/**/*-render.spec.tsx';
 const ALL_SPECS = ['src/**/*.spec.ts', 'src/**/*.spec.tsx'];
 /** Per worker: `apps/web` peaks at 5.1GB with it, 8.7GB without, and runs no slower. */
 const VM_MEMORY_LIMIT = '1GB';
+const NODE_LOCATION = fileURLToPath(new URL('./vitest-node-location.mjs', import.meta.url));
 
 /**
  * @param {object} options
@@ -56,6 +59,7 @@ export function frontendVitestProjects({ react, alias }) {
           name: 'unit',
           pool: 'vmThreads',
           environment: 'jsdom',
+          setupFiles: [NODE_LOCATION],
           include: ALL_SPECS,
           exclude: [RENDER_BUDGET],
         },

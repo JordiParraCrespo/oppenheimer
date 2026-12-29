@@ -11,7 +11,6 @@ import type {
   BotAuthor,
   BotAvatarColor,
   BotDocumentName,
-  BotFace,
   BotMemoryScope,
   BotMemoryTier,
   BotPermission,
@@ -43,10 +42,7 @@ export type BotEntityProps = Pick<
   | 'lastActivityAt'
 > &
   Partial<
-    Pick<
-      BotEntity,
-      'lastMessagePreview' | 'sections' | 'avatarFace' | 'unread' | 'urgentNoticesTo' | 'runtime'
-    >
+    Pick<BotEntity, 'lastMessagePreview' | 'sections' | 'unread' | 'urgentNoticesTo' | 'runtime'>
   >;
 
 /**
@@ -81,8 +77,6 @@ export class BotEntity {
   readonly lastMessagePreview: string | null = null;
   /** The console sections whose sidebar lists it beside Employees, in catalog order. */
   readonly sections: BotSection[] = [];
-  /** The face its owner picked; `null` wears the one its id picks. */
-  readonly avatarFace: BotFace | null = null;
   /** Whether its chat has a message newer than the person last read it, on any device. */
   readonly unread: boolean = false;
   /** Where its urgent notices also go, in its owner's own chat there; `null` for the Inbox alone. */
@@ -94,9 +88,9 @@ export class BotEntity {
     assignProps(this, props);
   }
 
-  /** What its avatar draws: its colour, its id (which picks a face) and the face it was given. */
-  get face(): { color: BotAvatarColor; seed: string; parts: BotFace | null } {
-    return { color: this.avatarColor, seed: this.id, parts: this.avatarFace };
+  /** What its avatar draws: its colour, which is its character. */
+  get face(): { color: BotAvatarColor } {
+    return { color: this.avatarColor };
   }
 
   /**
@@ -283,8 +277,6 @@ export interface UpdateBotInput {
   name?: string;
   description?: string;
   avatarColor?: BotAvatarColor;
-  /** `null` goes back to the face its id picks. */
-  avatarFace?: BotFace | null;
   groupId?: string | null;
   position?: number;
   homeHostId?: string | null;
