@@ -1,11 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { BotSteer, BotSteering } from '@oppenheimer/backend-agents';
 import { loggedError } from '@oppenheimer/backend-core';
-import { BotMessageMapper } from '../../bot-message.mapper';
 import { BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { takesSteer } from '../../domain/turns/bot-steer.policy';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { engineSteerOf } from './bot-engine-input.factory';
 
 /**
  * A running turn's steering (Codex's `turn/steer`): what the engine asks at
@@ -18,10 +18,7 @@ import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 export class BotSteeringFactory {
   private readonly logger = new Logger(BotSteeringFactory.name);
 
-  constructor(
-    @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
-    private readonly mapper: BotMessageMapper,
-  ) {}
+  constructor(@Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort) {}
 
   steering(turn: BotTurnEntity): BotSteering {
     return { take: () => this.take(turn) };
@@ -30,7 +27,7 @@ export class BotSteeringFactory {
   private async take(turn: BotTurnEntity): Promise<BotSteer[]> {
     try {
       const taken = await this.turns.takeSteers(turn, (waiting) => takesSteer(turn, waiting));
-      return taken.map((steer) => this.mapper.toEngineSteer(steer));
+      return taken.map((steer) => engineSteerOf(steer));
     } catch (error) {
       this.logger.warn({
         message: 'Could not take the steers of a bot turn',

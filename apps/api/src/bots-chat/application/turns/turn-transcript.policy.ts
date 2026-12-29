@@ -7,7 +7,6 @@ import {
   type BotTurnFailure,
 } from '@oppenheimer/shared';
 import { BotErrors } from '../../../bots/domain/bots.errors';
-import { MAIL_DRAFT_DATA_KEY } from '../../bot-mail-tool.mapper';
 import {
   ALLOWED_BY_DATA_KEY,
   BOT_ALLOWED_BY_MAX,
@@ -39,6 +38,7 @@ import {
   type BotTurnPlanLimits,
 } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamNudge } from '../../infrastructure/bot-stream.port';
+import { MAIL_DRAFT_DATA_KEY } from '../mail/bot-mail-text.policy';
 import type { TurnInterruption } from './turn-cancel-watch.factory';
 
 /** What one engine event asks the runner to do. */

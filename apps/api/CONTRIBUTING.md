@@ -516,9 +516,6 @@ lines, importing no domain event:
   (`toResponse`, `toPageResponse`);
 - what a vendor answers, in `infrastructure/`.
 
-The modules in `ROOT_MAPPERS` (`scripts/check-api-structure.mjs`) still have theirs
-at the root, both halves in one class: do not copy that.
-
 What goes in the mapper and what does not:
 
 | It | Goes in | Example |

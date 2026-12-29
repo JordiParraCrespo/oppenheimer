@@ -11,7 +11,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { PersonAbout } from '../../domain/bot.types';
 import { PersonAboutResponseDto } from '../../dtos/person-memory.response.dto';
-import { PersonMemoryMapper } from '../../person-memory.mapper';
+import { PersonMemoryResponseMapper } from '../../dtos/person-memory-response.mapper';
 import { FindPersonAboutQuery } from './find-person-about.query';
 
 @ApiTags('Bots')
@@ -23,7 +23,7 @@ import { FindPersonAboutQuery } from './find-person-about.query';
 export class FindPersonAboutHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: PersonMemoryMapper,
+    private readonly mapper: PersonMemoryResponseMapper,
   ) {}
 
   @Get('person/about')

@@ -17,7 +17,6 @@ import {
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botOwnerScopeResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotOwnerScopeResolver } from '../../../application/turns/bot-owner-scope.resolver';
-import { BotTurnMapper } from '../../../bot-turn.mapper';
 import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { WakeOnJobEndCommand } from '../wake-on-job-end.command';
 import { WakeOnJobEndCommandHandler } from '../wake-on-job-end.command-handler';
@@ -86,7 +85,6 @@ function setup(options: {
     turns,
     stream,
     botOwnerScopeResolverFake(owners),
-    new BotTurnMapper(),
   );
   const run = () =>
     handler.execute(new WakeOnJobEndCommand({ hostId: 'host-1', ended: options.ended ?? ENDED }));

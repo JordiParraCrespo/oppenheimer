@@ -3,11 +3,11 @@ import { Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Job } from 'bullmq';
-import { BotFollowUpMapper } from '../bot-follow-up.mapper';
-import { BotTurnMapper } from '../bot-turn.mapper';
 import { WakeOnCheckBackCommand } from '../commands/wake-on-check-back/wake-on-check-back.command';
 import { WakeOnFollowUpCommand } from '../commands/wake-on-follow-up/wake-on-follow-up.command';
+import { BotFollowUpMapper } from '../database/bot-follow-up.mapper';
 import { FOLLOW_UP_JOB } from '../domain/follow-ups/bot-follow-up.policy';
+import { checkBackOf } from './bot-check-back-payload.util';
 
 /** The job of a look staged before follow-ups were rows; its payload is the look (`CheckBack`). */
 const WAKE_ON_CHECK_BACK_JOB = 'wake-on-check-back';
@@ -26,7 +26,6 @@ export class BotCheckBacksProcessor extends WorkerHost {
 
   constructor(
     private readonly commandBus: CommandBus,
-    private readonly mapper: BotTurnMapper,
     private readonly followUps: BotFollowUpMapper,
   ) {
     super();
@@ -38,7 +37,7 @@ export class BotCheckBacksProcessor extends WorkerHost {
       await this.commandBus.execute(new WakeOnFollowUpCommand({ job: followUp }));
       return;
     }
-    const look = job.name === WAKE_ON_CHECK_BACK_JOB ? this.mapper.toCheckBack(job.data) : null;
+    const look = job.name === WAKE_ON_CHECK_BACK_JOB ? checkBackOf(job.data) : null;
     if (!look) {
       this.logger.warn({
         message: 'Unknown bot-check-backs job',

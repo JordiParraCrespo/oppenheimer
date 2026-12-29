@@ -4,10 +4,10 @@ import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import { Duration, untilAborted } from '@oppenheimer/backend-core';
-import { BotProductOfferMapper } from '../bot-product-offer.mapper';
 import { promptText } from '../domain/tools/bot-prompt-text.policy';
 import { isPublicAddress, refuseUrl } from '../domain/web/web-address.policy';
 import { readPage } from '../domain/web/web-page-text.policy';
+import { structuredDataOf } from './product-structured-data.util';
 import type { WebImageResult, WebPagePort, WebPageResult } from './web-page.port';
 
 /** Redirects followed before giving up. */
@@ -165,9 +165,7 @@ export class GuardedWebPageAdapter implements WebPagePort {
         status: response.status,
         contentType,
         ...readPage(body, contentType),
-        structuredData: /html/i.test(contentType)
-          ? BotProductOfferMapper.structuredDataOf(body)
-          : [],
+        structuredData: /html/i.test(contentType) ? structuredDataOf(body) : [],
         truncated: response.truncated,
       },
     };

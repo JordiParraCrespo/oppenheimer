@@ -1,6 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { placesUsageRepositoryFake } from '../../../__tests__/places-ports.spec-support';
-import { PlacesUsageMapper } from '../../../places-usage.mapper';
+import { PlacesUsageResponseMapper } from '../../../dtos/places-usage-response.mapper';
 import { FindPlacesUsageQuery } from '../find-places-usage.query';
 import { FindPlacesUsageQueryHandler } from '../find-places-usage.query-handler';
 
@@ -31,7 +31,7 @@ describe('FindPlacesUsageQueryHandler', () => {
   it("answers the caller's workspace for the billing month, whole", async () => {
     const scope = emptyScope('user-1', 'org-1');
     const read = await handler.execute(new FindPlacesUsageQuery(scope));
-    expect(new PlacesUsageMapper().toResponse(read)).toEqual({
+    expect(new PlacesUsageResponseMapper().toResponse(read)).toEqual({
       month: '2026-11',
       resetsAt: '2026-12-01T08:00:00.000Z',
       skus: [

@@ -1,4 +1,4 @@
-import { WorldWeatherMapper } from '../world-weather.mapper';
+import { WorldWeatherMapper } from '../infrastructure/world-weather.mapper';
 import { MET_NORWAY_LISBON } from './world-weather-feeds.spec-support';
 
 /**

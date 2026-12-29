@@ -5,9 +5,9 @@ import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import type { BotAuthor } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, IsNull, Repository } from 'typeorm';
-import { BotSkillMapper } from '../bot-skill.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotSkillEntity } from '../domain/skills/bot-skill.entity';
+import { BotSkillMapper } from './bot-skill.mapper';
 import { BotSkillOrmEntity } from './bot-skill.orm-entity';
 import type { BotSkillRepositoryPort } from './bot-skill.repository.port';
 

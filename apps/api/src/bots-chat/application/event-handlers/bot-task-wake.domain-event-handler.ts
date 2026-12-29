@@ -2,10 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { OnEvent } from '@nestjs/event-emitter';
 import { TaskActivityLoggedDomainEvent } from '../../../tasks/domain/events/task-activity-logged.domain-event';
-import { toTaskActivityFields } from '../../bot-plan-tool.mapper';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import { WakeOnTaskActivityCommand } from '../../commands/wake-on-task-activity/wake-on-task-activity.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
+import { toTaskActivityFields } from '../projects/bot-plan-text.policy';
 
 /**
  * Where a change Plan logged on a task reaches the bots that follow its project

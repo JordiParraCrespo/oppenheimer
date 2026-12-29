@@ -9,9 +9,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotGroupMapper } from '../../bot-group.mapper';
 import type { BotGroupEntity } from '../../domain/sidebar/bot-group.entity';
 import { BotGroupResponseDto } from '../../dtos/bot-group.response.dto';
+import { BotGroupResponseMapper } from '../../dtos/bot-group-response.mapper';
 import { FindBotGroupQuery } from '../../queries/find-bot-group/find-bot-group.query';
 import { CreateBotGroupCommand } from './create-bot-group.command';
 import { CreateBotGroupRequest } from './create-bot-group.request.dto';
@@ -26,7 +26,7 @@ export class CreateBotGroupHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotGroupMapper,
+    private readonly mapper: BotGroupResponseMapper,
   ) {}
 
   @Post()

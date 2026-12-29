@@ -792,9 +792,9 @@ Derived from the current structure checker. The descriptions summarize the exist
 | hosts | [host.mapper.ts](../../../../apps/api/src/hosts/database/host.mapper.ts) | Separate inventory, presence and network mapping from cursor encoding and capability decisions. |
 | automations | [automation.mapper.ts](../../../../apps/api/src/automations/database/automation.mapper.ts) | Let domain policies own trigger subjects and workspace limits. |
 | bots-chat | [bot-github-tool.mapper.ts](https://github.com/JordiParraCrespo/oppenheimer/blob/04cacce0732ab90f091681d6e2d97af0de90b712/apps/api/src/bots-chat/bot-github-tool.mapper.ts) | Give GitHub tool rendering and output budgets a dedicated renderer. |
-| bots-chat | [bot-message.mapper.ts](../../../../apps/api/src/bots-chat/bot-message.mapper.ts) | Decode persisted message variants with typed readers at the persistence boundary. |
+| bots-chat | [bot-message.mapper.ts](../../../../apps/api/src/bots-chat/database/bot-message.mapper.ts) | Decode persisted message variants with typed readers at the persistence boundary. |
 | automations | [automation-run.mapper.ts](../../../../apps/api/src/automations/database/automation-run.mapper.ts) | Move launch planning and cause selection to their business owners. |
-| bots-chat | [bot-session-tool.mapper.ts](../../../../apps/api/src/bots-chat/bot-session-tool.mapper.ts) | Separate session planning policy from text rendering. |
+| bots-chat | [bot-session-text.policy.ts](../../../../apps/api/src/bots-chat/application/sessions/bot-session-text.policy.ts) | Separate session planning policy from text rendering. |
 
 ### Mapper reads domain events (1)
 

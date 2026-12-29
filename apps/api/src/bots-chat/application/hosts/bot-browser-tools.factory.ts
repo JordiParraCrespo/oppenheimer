@@ -17,7 +17,6 @@ import {
 import { z } from 'zod';
 import type { HostBrowserOutcome } from '../../../sessions/application/hosts/host-browser.port';
 import { UseHostBrowserCommand } from '../../../sessions/commands/use-host-browser/use-host-browser.command';
-import { toHostBrowserRequest } from '../../bot-browser-tool.mapper';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {
   type BotToolArea,
@@ -35,6 +34,7 @@ import {
   describeSubmit,
   USE_BROWSER_ACTIONS,
 } from './bot-browser.policy';
+import { toHostBrowserRequest } from './bot-browser-request.factory';
 import { hostAnswer } from './bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
 

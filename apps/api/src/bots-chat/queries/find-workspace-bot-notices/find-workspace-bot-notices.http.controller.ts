@@ -9,7 +9,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotNoticeMapper } from '../../bot-notice.mapper';
+import { BotNoticeResponseMapper } from '../../dtos/bot-notice-response.mapper';
 import { WorkspaceBotNoticeResponseDto } from '../../dtos/workspace-bot-notice.response.dto';
 import {
   FindWorkspaceBotNoticesQuery,
@@ -25,7 +25,7 @@ import {
 export class FindWorkspaceBotNoticesHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotNoticeMapper,
+    private readonly mapper: BotNoticeResponseMapper,
   ) {}
 
   @Get()

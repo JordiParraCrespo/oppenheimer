@@ -14,7 +14,6 @@ import type {
   Visual,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
-import { MAIL_DRAFT_DATA_KEY } from '../../bot-mail-tool.mapper';
 import {
   ALLOWED_BY_DATA_KEY,
   askedForApproval,
@@ -64,6 +63,7 @@ import type { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import type { BotAutoReviewer } from '../approvals/bot-auto-reviewer.factory';
 import type { BotRuleReviewer } from '../approvals/bot-rule-reviewer.factory';
+import { MAIL_DRAFT_DATA_KEY } from '../mail/bot-mail-text.policy';
 
 /**
  * What a tool's call acts with: the owner's scope, the bot, the turn, the
