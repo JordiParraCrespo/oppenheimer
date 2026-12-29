@@ -18,6 +18,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { useChatState } from '../hooks/use-session-chat';
 import { createFileHandOff } from '../lib/file-hand-off';
+import { createUnsentMessage } from '../lib/unsent-message';
 import { SessionChat } from '../session-chat/session-chat';
 
 /**
@@ -436,6 +437,7 @@ describe('files on a message', () => {
         attach={{
           sessionId: 's1',
           files,
+          unsent: createUnsentMessage(),
         }}
       />,
     );
@@ -1430,6 +1432,7 @@ describe('the / menu', () => {
         attach={{
           sessionId: 's1',
           files: createFileHandOff(),
+          unsent: createUnsentMessage(),
         }}
       />,
     );
@@ -1567,6 +1570,7 @@ describe("the agent's suggestion", () => {
         attach={{
           sessionId: 's1',
           files,
+          unsent: createUnsentMessage(),
         }}
       />,
     );
@@ -1652,6 +1656,7 @@ describe('feedback the agent drafted', () => {
         attach={{
           sessionId: 's1',
           files: createFileHandOff(),
+          unsent: createUnsentMessage(),
         }}
         onOpenTerminal={openTerminal}
       />,

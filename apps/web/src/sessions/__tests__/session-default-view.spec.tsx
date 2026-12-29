@@ -34,6 +34,7 @@ vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
 vi.mock('../session-pane/hooks/use-session-attention', () => ({ useSessionAttention: () => {} }));
 
 vi.mock('../session-pane/session-share-button', () => ({ SessionShareButton: () => null }));
+vi.mock('../session-pane/session-stopped', () => ({ SessionStopped: () => null }));
 vi.mock('../session-pane/session-provisioning/session-provisioning', () => ({
   SessionProvisioning: () => null,
 }));
@@ -58,6 +59,7 @@ const pasteFile = vi.hoisted(() => vi.fn());
 let agent: 'claude-code' | 'pi';
 let link: 'live' | 'connecting';
 let opening: boolean;
+let stopped: boolean;
 /** What the start log says to a pane that asks. */
 let startingStill: boolean;
 let waiting: { state: 'waiting-on-you'; observedSince: Date } | null;
@@ -65,7 +67,14 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
   ...(await original<typeof import('@oppenheimer/frontend-consumer/react')>()),
   RESTART_WATCH_MS: 60_000,
   useSuspenseSession: (id: string) => ({
-    data: sessionEntity({ id, agent, state: 'idle', hostId: null, ...waiting }),
+    data: sessionEntity({
+      id,
+      agent,
+      state: 'idle',
+      hostId: null,
+      ...waiting,
+      ...(stopped ? { stoppedAt: new Date() } : {}),
+    }),
     error: null,
   }),
   useSessionOpening: (_: unknown, { ask }: { ask: boolean }) => opening || (ask && startingStill),
@@ -129,6 +138,7 @@ beforeEach(() => {
   waiting = null;
   link = 'live';
   opening = false;
+  stopped = false;
   startingStill = false;
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   Element.prototype.scrollTo ??= () => {};
@@ -386,6 +396,23 @@ describe('the chat of a session whose agent waits on the reader', () => {
     expect((composer() as HTMLTextAreaElement).value).toBe('Look at this');
     expect(screen.getByText('notes.pdf')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('sessions.session.file.failedTitle');
+  });
+
+  // What breaks this: the composer leaves with a stopped session's chat.
+  it('keeps a half-written message and its files while the session is stopped', () => {
+    hostSendsChat('s-stop');
+    const { rerender } = openSession('s-stop');
+    fireEvent.change(composer() as HTMLElement, { target: { value: 'Then rename it' } });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLElement, {
+      target: { files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },
+    });
+    stopped = true;
+    rerender(sessionPane('s-stop'));
+    expect(composer()).toBeNull();
+    stopped = false;
+    rerender(sessionPane('s-stop'));
+    expect((composer() as HTMLTextAreaElement).value).toBe('Then rename it');
+    expect(screen.getByText('notes.pdf')).toBeTruthy();
   });
 
   it('keeps a half-written message through a visit to the terminal', () => {

@@ -407,7 +407,9 @@ export function useSessionStartProgress(
  * It holds only a start this cache watched: it sent the create, or its start
  * pane read the log. A session opened from a bookmark, or long after it
  * started, goes straight to its terminal without reading the log at all, unless
- * the caller has a reason to doubt that it is up (`ask`).
+ * the caller has a reason to doubt that it is up (`ask`). That read is one of its
+ * own, so it never counts as a start this cache watched, and it holds the
+ * session, and polls, only while the log names a step still on its way.
  */
 export function useSessionOpening(
   session: SessionEntity | undefined,
@@ -420,11 +422,33 @@ export function useSessionOpening(
   const { data } = useSessionStartProgress(
     session?.id,
     { starting: live, failed: false },
-    { enabled: (query) => ask || query.state.data !== undefined },
+    { enabled: (query) => query.state.data !== undefined },
   );
-  if (!live || data === undefined || data.settled) return false;
-  // A log asked about that reports no step says nothing of a start still running.
-  return !ask || data.steps.some((step) => step.state !== 'pending');
+  const asking = live && ask && data === undefined;
+  const asked = useStartAsked(session?.id, asking);
+  if (data !== undefined) return live && !data.settled;
+  return asking && asked;
+}
+
+/** Whether the log says a start is still on its way, read only while `asking`. */
+function useStartAsked(id: string | undefined, asking: boolean): boolean {
+  const app = useConsumerApp();
+  const { data } = useQuery({
+    queryKey: sessionsKeys.startAsked(id),
+    queryFn: id && asking ? () => app.sessions.startProgress(id, { failed: false }) : skipToken,
+    ...usePollWhile<SessionStartProgress>(
+      'sessionOpening',
+      sessionsKeys.startAsked(id),
+      startUnderWay,
+    ),
+  });
+  return startUnderWay(data);
+}
+
+/** The log names a step and not yet the end. One that names none was cut, and says nothing. */
+function startUnderWay(progress: SessionStartProgress | undefined): boolean {
+  if (!progress || progress.settled) return false;
+  return progress.steps.some((step) => step.state !== 'pending');
 }
 
 /**

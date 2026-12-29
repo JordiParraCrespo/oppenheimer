@@ -1,3 +1,4 @@
+import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { hasChatOf } from '@oppenheimer/shared/agents';
 import { useState } from 'react';
 
@@ -22,12 +23,13 @@ export function useChatComing(
   agent: string,
   { live, available }: { live: boolean; available: boolean },
 ): ChatComing {
+  const flag = useFeatureFlag('session_chat_view');
   const [none, setNone] = useState(false);
   const [late, setLate] = useState(false);
   if (none && !live) setNone(false);
   if (late && !live) setLate(false);
   return {
-    coming: live && !available && !none && hasChatOf(agent),
+    coming: flag && live && !available && !none && hasChatOf(agent),
     late,
     onLate: () => setLate(true),
     onNoChat: () => setNone(true),

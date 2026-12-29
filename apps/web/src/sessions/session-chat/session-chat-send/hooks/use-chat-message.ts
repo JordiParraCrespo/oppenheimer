@@ -1,9 +1,11 @@
+import { useOnUnmount } from '@oppenheimer/frontend-core/react';
 import { useComposerDraft } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { type HeldFile, useHeldFiles } from '../../../hooks/use-held-files';
 import { useTakeFiles } from '../../../hooks/use-take-files';
 import type { FileHandOff } from '../../../lib/file-hand-off';
 import { CHAT_MESSAGE_MAX_FILES } from '../../../lib/session-files';
+import type { UnsentMessage } from '../../../lib/unsent-message';
 
 /** How a send went: all of it, or the files that reached the host before one did not. */
 export type ChatSendResult = { sent: true } | { sent: false; landed: readonly string[] };
@@ -18,14 +20,21 @@ export type ChatSendResult = { sent: true } | { sent: false; landed: readonly st
  */
 export function useChatMessage({
   handOff,
+  unsent,
   onSend,
 }: {
   handOff: FileHandOff | undefined;
+  /** Where the message waits while its session is stopped; it opens with what is there. */
+  unsent: UnsentMessage | undefined;
   onSend: (text: string, files: HeldFile[]) => Promise<ChatSendResult>;
 }) {
-  const [draft, setDraft] = useComposerDraft();
+  const [draft, setDraft] = useComposerDraft(unsent?.read().text);
   const [sending, setSending] = useState(false);
-  const { files, refusal, hold, release } = useHeldFiles(CHAT_MESSAGE_MAX_FILES);
+  const { files, refusal, hold, release } = useHeldFiles(
+    CHAT_MESSAGE_MAX_FILES,
+    unsent?.read().files,
+  );
+  useOnUnmount(() => unsent?.keep({ text: draft, files }));
   useTakeFiles(handOff, hold);
 
   async function submit(text: string) {
@@ -35,11 +44,16 @@ export function useChatMessage({
     const result = await onSend(text, carried);
     setSending(false);
     if (result.sent) {
+      unsent?.sent(
+        text,
+        carried.map((file) => file.id),
+      );
       // What was written while the files uploaded was not sent: it stays.
       setDraft((current) => (current === text ? '' : current));
       // By id, so a file dropped while these uploaded stays for the next message.
       release(carried.map((file) => file.id));
     } else if (result.landed.length > 0) {
+      unsent?.sent('', result.landed);
       release(result.landed);
     }
   }

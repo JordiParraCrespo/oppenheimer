@@ -34,6 +34,7 @@ export function SessionChatAttachingSend({
       chat={chat}
       agent={agent}
       files={attach.files}
+      unsent={attach.unsent}
       upload={(file) => paste.mutateAsync(file)}
       hostCommands
       coming={coming}

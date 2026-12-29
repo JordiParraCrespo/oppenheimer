@@ -20,6 +20,7 @@ import type { HeldFile } from '../../hooks/use-held-files';
 import { useChatState } from '../../hooks/use-session-chat';
 import type { FileHandOff } from '../../lib/file-hand-off';
 import { isPictureFile } from '../../lib/session-files';
+import type { UnsentMessage } from '../../lib/unsent-message';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';
 import { ChatPermissionCard } from './chat-permission-card';
 import { ChatTerminalWaitCard } from './chat-terminal-wait-card';
@@ -72,6 +73,7 @@ export function SessionChatSend({
   chat,
   agent,
   files,
+  unsent,
   upload,
   hostCommands = false,
   coming = false,
@@ -84,6 +86,8 @@ export function SessionChatSend({
   agent: SessionAgent | null;
   /** The pane's hand-off of the files it catches, when this reader can send files. */
   files?: FileHandOff;
+  /** The message the pane keeps while its session has no chat on the page. */
+  unsent?: UnsentMessage;
   /** Puts one file in the agent's prompt; resolves once the host has pasted its path. */
   upload?: (file: File) => Promise<void>;
   /**
@@ -228,6 +232,7 @@ export function SessionChatSend({
           model={modelName(latestModel(state.turns))}
           voice={voice}
           files={upload ? files : undefined}
+          unsent={unsent}
           queued={state.queued}
           context={latestContext(state.turns, state.status)}
           limits={{
