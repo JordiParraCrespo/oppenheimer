@@ -2,7 +2,6 @@ package opencode
 
 import (
 	"context"
-	"maps"
 	"net/http"
 	"strconv"
 	"sync"
@@ -80,7 +79,7 @@ func (o Conversations) ServedConversation(ctx context.Context, session domain.Se
 	if session.Launch.Server == nil {
 		return ""
 	}
-	return o.owners.served(ctx, *session.Launch.Server)
+	return o.owners.served(ctx, session)
 }
 
 func newAPI(server domain.AgentServer) api {
@@ -99,31 +98,32 @@ func newAPI(server domain.AgentServer) api {
 type owners struct {
 	mu      sync.Mutex
 	watches map[string]*process
+	// held is what each conversation counts in. It outlives the processes: a
+	// session launched again still has what it worked in before, and one
+	// another session took over is not taken for its own again.
+	held map[string]holding
 	// idle is watchIdle, shorter in tests.
 	idle time.Duration
 }
 
 // process is one OpenCode process listened to.
 type process struct {
+	// session is the one it was launched for.
+	session string
 	// conversation is the one it was last heard working in.
 	conversation string
 	// heard is what its event stream has named since the last resolve, and
 	// when first (in OpenCode's milliseconds).
 	heard map[string]int64
-	// worked is every conversation it worked in, by when its part of it
-	// begins: 0 for all of it, or when it took it over from another process.
-	worked map[string]int64
-	// lost is what another process took over from it since.
-	lost  map[string]bool
 	asked time.Time
 }
 
-func newProcess(conversation string) *process {
-	p := &process{conversation: conversation, heard: map[string]int64{}, worked: map[string]int64{}, lost: map[string]bool{}}
-	if conversation != "" {
-		p.worked[conversation] = 0
-	}
-	return p
+// holding is the session a conversation's work counts in, and from when: 0
+// for all of it, or when that session's OpenCode was first heard in it after
+// another's.
+type holding struct {
+	session string
+	from    int64
 }
 
 // watchIdle is how long a process is listened to after the poll loop
@@ -131,7 +131,7 @@ func newProcess(conversation string) *process {
 const watchIdle = time.Minute
 
 func newOwners() *owners {
-	return &owners{watches: map[string]*process{}, idle: watchIdle}
+	return &owners{watches: map[string]*process{}, held: map[string]holding{}, idle: watchIdle}
 }
 
 // served is the conversation server's process was last heard working in,
@@ -139,11 +139,12 @@ func newOwners() *owners {
 // process not heard from yet is taken to be in the one the session kept
 // (server.Conversation). It is the poll loop's ask, and the only one that
 // starts a listener.
-func (o *owners) served(ctx context.Context, server domain.AgentServer) string {
+func (o *owners) served(ctx context.Context, session domain.Session) string {
+	server := *session.Launch.Server
 	o.mu.Lock()
 	watch, ok := o.watches[server.Password]
 	if !ok {
-		watch = newProcess(server.Conversation)
+		watch = &process{session: session.ID, conversation: server.Conversation, heard: map[string]int64{}}
 		o.watches[server.Password] = watch
 		crash.Go("listening to OpenCode", func() {
 			crash.Keep(ctx, "listening to OpenCode", func(ctx context.Context) { o.listen(ctx, server, watch) })
@@ -186,7 +187,7 @@ func (o *owners) current(ctx context.Context, server domain.AgentServer) string 
 	}
 	for _, s := range sessions {
 		if at, ok := heard[s.ID]; ok {
-			o.took(server.Password, s.ID, at)
+			o.hold(s.ID, watch.session, at)
 		}
 	}
 	if named := parts.Newest(sessions, func(s parts.Session) bool { return heard[s.ID] != 0 }); named != "" {
@@ -255,27 +256,44 @@ func (o *owners) claim(server, conversation string) {
 	}
 }
 
-// took says server worked in conversation from at on: a process that worked
-// in it before has no part in what follows.
-func (o *owners) took(server, conversation string, at int64) {
+// hold counts conversation in session from at on, when its OpenCode was heard
+// working in it: whole when no session had it, and no longer in the one that
+// did.
+func (o *owners) hold(conversation, session string, at int64) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	watch, ok := o.watches[server]
-	if !ok {
-		return
+	switch before, held := o.held[conversation]; {
+	case !held:
+		o.held[conversation] = holding{session: session}
+	case before.session != session && at > before.from:
+		o.held[conversation] = holding{session: session, from: at}
 	}
-	from := int64(0)
-	for other, before := range o.watches {
-		if _, worked := before.worked[conversation]; worked && other != server {
-			delete(before.worked, conversation)
-			before.lost[conversation] = true
-			from = at
+}
+
+// holdFree counts conversation in session when no session has it.
+func (o *owners) holdFree(conversation, session string) {
+	o.hold(conversation, session, 0)
+}
+
+// holds is what counts in session, by when its part of each begins.
+func (o *owners) holds(session string) map[string]int64 {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	own := map[string]int64{}
+	for id, held := range o.held {
+		if held.session == session {
+			own[id] = held.from
 		}
 	}
-	if _, worked := watch.worked[conversation]; !worked {
-		watch.worked[conversation] = from
-	}
-	delete(watch.lost, conversation)
+	return own
+}
+
+// free reports whether no session has conversation.
+func (o *owners) free(conversation string) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	_, held := o.held[conversation]
+	return !held
 }
 
 // mine is the conversation server was last heard working in, or "".
@@ -332,47 +350,29 @@ func newestFree(roots []parts.Session, taken func(string) bool) string {
 	return parts.Newest(roots, func(s parts.Session) bool { return !taken(s.ID) })
 }
 
-// workedIn is the conversations known to be the session's own, for a meter,
-// by when its part of each begins: every one its OpenCode was heard in,
-// however soon `/new` left it, less those another OpenCode took over. The
-// newest one free is taken only where the folder is a worktree of the
-// session's own and none is known, for a first turn that was over before
-// anyone listened. In a folder of the person's the newest may be another
-// OpenCode's: a chat can show it and move on, but what is counted stays
-// counted.
+// workedIn is the conversations that count in session, for a meter, by when
+// its part of each begins: every one its OpenCode was heard in, however soon
+// `/new` left it, until another session's is. With none known, the newest
+// one no session has counts where the folder is a worktree of the session's
+// own, for a first turn that was over before anyone listened. In a folder of
+// the person's the newest may be another OpenCode's: a chat can show it and
+// move on, but what is counted stays counted.
 func (o *owners) workedIn(ctx context.Context, api api, session domain.Session) map[string]int64 {
 	server := *session.Launch.Server
 	o.current(ctx, server)
-	own, known := o.part(server)
-	if known || session.Folder != "" {
+	if server.Conversation != "" {
+		o.holdFree(server.Conversation, session.ID)
+	}
+	own := o.holds(session.ID)
+	if len(own) > 0 || server.Conversation != "" || session.Folder != "" {
 		return own
 	}
 	roots, err := parts.Roots(ctx, api, server.Since, parts.Directory(server.Directory))
 	if err != nil {
 		return own
 	}
-	if id := newestFree(roots, func(id string) bool { return o.others(server.Password, id) }); id != "" {
-		own[id] = 0
+	if id := newestFree(roots, func(id string) bool { return !o.free(id) }); id != "" {
+		o.holdFree(id, session.ID)
 	}
-	return own
-}
-
-// part is what server's process worked in and still has, the conversation
-// the session kept included, and whether it is known to have worked in any,
-// one it lost included.
-func (o *owners) part(server domain.AgentServer) (own map[string]int64, known bool) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	own = map[string]int64{}
-	if server.Conversation != "" {
-		own[server.Conversation] = 0
-	}
-	if watch, ok := o.watches[server.Password]; ok {
-		maps.Copy(own, watch.worked)
-		known = len(watch.lost) > 0
-		for id := range watch.lost {
-			delete(own, id)
-		}
-	}
-	return own, known || len(own) > 0
+	return o.holds(session.ID)
 }

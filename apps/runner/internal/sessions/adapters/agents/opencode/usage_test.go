@@ -237,6 +237,49 @@ func TestAConversationTakenOverCountsOnceInEachSession(t *testing.T) {
 	if len(got.Tokens) != 1 || got.Tokens[0].Messages != 1 || got.Tokens[0].Hour == hour {
 		t.Fatalf("second session's tokens = %+v, want only the reply made in it", got.Tokens)
 	}
+
+	// Launched again on the conversation it kept, the first still has only its part.
+	one.Launch.Server.Password, first.password = "relaunched", "relaunched"
+	reader.ServedConversation(t.Context(), one)
+	wantTokens(t, reader.Usage(one), tokensOf("ses_main", 1))
+}
+
+// What a session worked in before it was launched again is still read to its
+// start. Regression: a long conversation left with `/new` and cut short by a
+// restart kept the count it had.
+func TestAConversationLeftBeforeARestartIsStillReadWhole(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_main", at)
+	oc.conversation("ses_next", at+1)
+	for i := range 220 {
+		oc.say("ses_main", replied(fmt.Sprintf("msg_%03d", i), at+int64(i), true))
+	}
+	reader, session := transcript.New(transcript.Options{}), using(t, oc)
+	oc.refuses = 3
+	wantTokens(t, reader.Usage(session), tokensOf("ses_main", 100))
+
+	session.Launch.Server.Password, oc.password = "relaunched", "relaunched"
+	session.Launch.Server.Conversation = "ses_next"
+	wantTokens(t, reader.Usage(session), tokensOf("ses_main", 220))
+}
+
+// A conversation another session's OpenCode left is still that session's.
+// Regression: a session not heard yet taking it for its own first turn.
+func TestAConversationAnotherSessionLeftIsNotGuessed(t *testing.T) {
+	oc := newServer(t)
+	for i, id := range []string{"ses_left", "ses_main"} {
+		oc.conversation(id, at+int64(i))
+		oc.say(id, replied("msg_"+id, at+1000, true))
+	}
+	reader, busy := transcript.New(transcript.Options{}), using(t, oc)
+	reader.ServedConversation(t.Context(), busy)
+	oc.listened(t, 1)
+	oc.speaksOf("ses_left")
+	chattest.Eventually(t, "both of the busy session's", func() bool { return len(reader.Usage(busy).Tokens) == 2 })
+
+	quiet := using(t, oc)
+	quiet.ID, quiet.Launch.Server.Conversation = "s2", ""
+	wantTokens(t, reader.Usage(quiet))
 }
 
 // A first turn that ends before the runner listens is found in the session's
