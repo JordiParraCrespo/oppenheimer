@@ -149,7 +149,12 @@ export {
 } from './session-groups';
 export { type AgentReportWord, agentNoteFor, attentionFor } from './session-needs';
 export { isSessionNotFound } from './session-not-found';
-export { type SessionStateWord, stateWordFor } from './session-state-word';
+export {
+  type SessionDotTone,
+  type SessionStateWord,
+  sessionDotOf,
+  stateWordFor,
+} from './session-state-word';
 export type {
   SessionStartProgress,
   SessionStartStep,

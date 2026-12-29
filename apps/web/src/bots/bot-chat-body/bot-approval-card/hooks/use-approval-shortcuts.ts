@@ -1,18 +1,8 @@
 import { useGlobalEvent } from '@oppenheimer/design-system-web';
 import type { ApprovalDecisionLook } from '@oppenheimer/frontend-consumer';
+import { inField } from '@oppenheimer/frontend-web';
 import type { BotApprovalDecision } from '@oppenheimer/shared/schemas/bot';
 import { decisionForKey } from '../lib/approval-decisions';
-
-/** Whether a key press lands where someone writes: then it is a letter, not a decision. */
-function inField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  );
-}
 
 /**
  * The card's keys (`y`, `p`, `a`, `n`, `c`, as each button shows): a bare
