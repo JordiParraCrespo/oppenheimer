@@ -753,7 +753,8 @@ export class RenameBookmarkHttpController {
   @RequireScopes('bookmarks:write')
   @ApiOperation({
     summary: 'Rename a bookmark',
-    description: 'Only the title changes: the address stays. Answers with the bookmark as it is now.',
+    description:
+      'Only the title changes: the address stays. Answers with the bookmark as it is now.',
   })
   @ApiResponse({ status: 200, type: BookmarkResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bookmark not found', code: 'BOOKMARK_001' })
@@ -907,9 +908,9 @@ describe('RenameBookmarkCommandHandler', () => {
   it('reports a bookmark outside the scope as missing', async () => {
     const bookmarks = bookmarkRepositoryFake({ findOneById: async () => None });
 
-    await expect(new RenameBookmarkCommandHandler(bookmarks).execute(rename)).rejects.toMatchObject({
-      code: 'BOOKMARK_001',
-    });
+    const renaming = new RenameBookmarkCommandHandler(bookmarks).execute(rename);
+
+    await expect(renaming).rejects.toMatchObject({ code: 'BOOKMARK_001' });
   });
 
   it('says the bookmark changed when it loses on the retry too, and keeps why for the log', async () => {
@@ -919,10 +920,9 @@ describe('RenameBookmarkCommandHandler', () => {
       save: () => Promise.reject(conflict),
     });
 
-    await expect(new RenameBookmarkCommandHandler(bookmarks).execute(rename)).rejects.toMatchObject({
-      code: 'BOOKMARK_002',
-      cause: conflict,
-    });
+    const renaming = new RenameBookmarkCommandHandler(bookmarks).execute(rename);
+
+    await expect(renaming).rejects.toMatchObject({ code: 'BOOKMARK_002', cause: conflict });
     expect(bookmarks.save).toHaveBeenCalledTimes(2);
   });
 });

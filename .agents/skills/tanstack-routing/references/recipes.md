@@ -35,8 +35,7 @@ sibling pathless child carrying theirs:
 ```tsx
 // routes/_auth/_public.tsx — no component; it defaults to <Outlet />
 export const Route = createFileRoute('/_auth/_public')({
-  beforeLoad: ({ context, location }) =>
-    redirectSignedIn({ context, location, landing: '/' }),
+  beforeLoad: ({ context, location }) => redirectSignedIn({ context, location, landing: '/' }),
 });
 ```
 
