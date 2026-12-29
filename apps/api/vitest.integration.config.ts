@@ -2,17 +2,15 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
+import { MODULE_MOCK } from './vitest.module-mock';
 
 const include = ['src/**/*.integration.spec.ts'];
-
-/** A module mock changes what every later file in the same graph imports. */
-const MODULE_MOCK = /\bvi\s*\.\s*(?:mock|doMock|unmock|doUnmock)\s*\(/;
 
 /**
  * The auth config reads `DB_*` and `REDIS_*` once, when it is imported, so a second
  * file in the same graph would sign in against the first one's database.
  */
-const AUTH_CONFIG = join('src', 'auth', 'infrastructure', 'better-auth.config.ts');
+const AUTH_CONFIG = join(__dirname, 'src', 'auth', 'infrastructure', 'better-auth.config.ts');
 
 const IMPORT = /(?:\bfrom|\bimport\(|^import)\s*'(\.[^']+)'/gm;
 
@@ -33,7 +31,10 @@ function needsItsOwnGraph(spec: string): boolean {
   return reached.has(AUTH_CONFIG);
 }
 
-const isolated = globSync(include).filter(needsItsOwnGraph);
+// Knip loads this file too, from the root of the repository.
+const isolated = globSync(include, { cwd: __dirname }).filter((spec) =>
+  needsItsOwnGraph(join(__dirname, spec)),
+);
 // A moved auth config would leave every file sharing, and signing in to another's database.
 if (!existsSync(AUTH_CONFIG)) throw new Error(`${AUTH_CONFIG} has moved: name its new path here.`);
 
