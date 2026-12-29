@@ -76,6 +76,8 @@ type Handler struct {
 	// interacted is the last time a keystroke was reported for each session,
 	// throttling Interacted across every attachment on it, relay and direct.
 	interacted map[string]time.Time
+	// typed is how much of each browser's typing reached its pane.
+	typed typedStreams
 }
 
 var _ link.Route = (*Handler)(nil)
@@ -93,7 +95,7 @@ func New(opts Options, port link.Port) *Handler {
 // proof, when the host can answer: the relay invites only a runner naming
 // both, since the console refuses an unproved channel.
 func (h *Handler) Capabilities() []string {
-	named := []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory}
+	named := []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory, link.CapabilityAttachmentInputReceived}
 	if h.opts.Answerer == nil {
 		return named
 	}
@@ -118,9 +120,10 @@ func (h *Handler) Takes() []link.Take {
 			// whole of what building the terminal first was meant to avoid.
 			streams := h.port.Streams()
 			epoch := streams.Epoch()
+			arrival := h.typed.arrive()
 			h.port.Go(m, func() {
 				if streams.Live(epoch) {
-					h.attach(h.port.Life(), m, epoch)
+					h.attach(h.port.Life(), m, epoch, arrival)
 				}
 			})
 		}),
@@ -198,6 +201,11 @@ type attachment struct {
 	// the attachment's history reader (`attachment.history`); one at a
 	// time, a second dropped while one is read.
 	history chan int
+	// typed counts what this attachment types, for a browser that asked
+	// (`inputStream`); nil for one that did not.
+	typed *typing
+	// closing ends the PTY once.
+	closing sync.Once
 }
 
 var _ link.FrameSink = (*attachment)(nil)
@@ -221,11 +229,24 @@ func (att *attachment) Frame(bytes []byte) {
 
 // stop ends an attachment's PTY, its reads and its direct path. The caller
 // has already taken it out of the table (or is replacing the table).
+//
+// It never waits: a counted attachment whose last keys may still be on their
+// way into the pane has its PTY closed a moment later.
 func (att *attachment) stop() {
 	att.flow.Close()
 	att.cancel()
-	_ = att.pty.Close()
 	att.path.Close()
+	if att.typed == nil {
+		_ = att.pty.Close()
+		return
+	}
+	att.closing.Do(func() {
+		crash.Go("closing a terminal", func() {
+			defer close(att.typed.ended)
+			att.typed.settle()
+			_ = att.pty.Close()
+		})
+	})
 }
 
 // Attachment ids are printed in logs as hex, for a person matching them to

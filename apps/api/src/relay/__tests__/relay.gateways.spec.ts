@@ -94,6 +94,7 @@ const remoteControl: HostRemoteControlPort = {
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const SESSION = 'c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4';
 const ORG = 'b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+const INPUT_STREAM = '0b3f8d52-6c1e-4f7a-9a55-2d8e4c7b1f60';
 const USER = 'a7a3b1cf-0d1e-4f2a-9b3c-4d5e6f7a8b9c';
 const FINGERPRINT = 'f'.repeat(64);
 
@@ -2019,7 +2020,11 @@ describe('browser attach socket', () => {
       vi.mocked(h.lookup.shareAdmits).mockResolvedValue(admits);
     }
 
-    async function attachedThrough(ticket: string, capabilities?: string[]) {
+    async function attachedThrough(
+      ticket: string,
+      capabilities?: string[],
+      viewport: { inputStream?: string } = {},
+    ) {
       const runner = await runnerUp(h, capabilities ? { capabilities } : undefined);
       sockets.push(runner);
       const browser = ws(h.origin, '/api/v1/relay/attach', {}, [ticket]);
@@ -2027,7 +2032,7 @@ describe('browser attach socket', () => {
       await opened(browser);
       const attach = nextMessage(runner);
       const attached = nextMessage(browser);
-      browser.send(JSON.stringify({ type: 'resize', cols: 80, rows: 24 }));
+      browser.send(JSON.stringify({ type: 'resize', cols: 80, rows: 24, ...viewport }));
       const message = (await attach).text;
       const said = (await attached).text;
       expect(said).toMatchObject({ type: 'attached', window: 0 });
@@ -2106,6 +2111,43 @@ describe('browser attach socket', () => {
         text: '\u001b[32mok\u001b[0m\n',
         truncated: true,
       });
+    });
+
+    it('relays how much of a browser’s typing reached the terminal', async () => {
+      // What breaks this: keys on their way when a connection dropped are lost,
+      // since only the host knows how many arrived.
+      shareIs(true);
+      const { runner, browser, attach, attached } = await attachedThrough(
+        shareTicket(false),
+        ['attachment.input.received'],
+        { inputStream: INPUT_STREAM },
+      );
+      expect(attach).toMatchObject({ inputStream: INPUT_STREAM });
+      expect(attached).toEqual({ type: 'attached', window: 0, input: true });
+      const received = nextMessage(browser);
+      runner.send(
+        JSON.stringify({
+          type: 'attachment.input.received',
+          attachmentId: 1,
+          bytes: 12,
+          resumed: true,
+        }),
+      );
+      expect((await received).text).toEqual({ type: 'input.received', bytes: 12, resumed: true });
+    });
+
+    it.each([
+      ['a runner that does not count typing', false, []],
+      ['a watcher, who types nothing', true, ['attachment.input.received']],
+    ])('promises no count of the typing for %s', async (_who, readOnly, capabilities) => {
+      // What breaks this: a browser that holds every key for a count that
+      // never comes.
+      shareIs(true);
+      const { attach, attached } = await attachedThrough(shareTicket(readOnly), capabilities, {
+        inputStream: INPUT_STREAM,
+      });
+      expect(attach).not.toHaveProperty('inputStream');
+      expect(attached).not.toHaveProperty('input');
     });
 
     it('holds a watcher to one scrollback ask in flight', async () => {

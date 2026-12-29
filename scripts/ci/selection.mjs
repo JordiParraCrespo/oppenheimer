@@ -62,6 +62,16 @@ export const OWNED_PATHS = [
   [/^scripts\/check-api-client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
 ];
 
+const EVALS = '@oppenheimer/evals';
+
+/**
+ * What the evals' own typecheck reads (`scripts/evals/tsconfig.json`): their
+ * TypeScript and the package's two config files, outside the folders a graded
+ * agent is given. Tried before `LINT_ONLY_PATHS`, which has the rest of them.
+ */
+const EVALS_COMPILED =
+  /^scripts\/evals\/(?!.*\/(cases|base|hidden)\/)(.+\.ts|package\.json|tsconfig\.json)$/;
+
 /**
  * Sorts the changed files. `global` is the files that force a full run,
  * `owners` the packages the owned scripts select, `lintOnly` the files that
@@ -77,6 +87,10 @@ export function classify(changed, { manifest = 'global' } = {}) {
       lintOnly.push(file);
       continue;
     }
+    if (EVALS_COMPILED.test(file)) {
+      owners.add(EVALS);
+      continue;
+    }
     if (LINT_ONLY_PATHS.some((re) => re.test(file))) {
       lintOnly.push(file);
       continue;
@@ -89,6 +103,21 @@ export function classify(changed, { manifest = 'global' } = {}) {
     if (GLOBAL_PATHS.some((re) => re.test(file))) global.push(file);
   }
   return { global, lintOnly, owners: [...owners].sort() };
+}
+
+/**
+ * The packages a run covers: Turborepo's, and the owners `classify` named.
+ * Turborepo counts every file under `scripts/evals/` as the evals package's,
+ * cases included, so the evals stay only for code they compile: their own, the
+ * SDK's, or the API's, which every other package they import is a dependency of.
+ */
+export function selectedPackages(affected, owners) {
+  const packages = new Set([...affected, ...owners]);
+  const compiled = ['@oppenheimer/api', '@oppenheimer/evals-sdk'].some((name) =>
+    packages.has(name),
+  );
+  if (!owners.includes(EVALS) && !compiled) packages.delete(EVALS);
+  return [...packages];
 }
 
 /**
