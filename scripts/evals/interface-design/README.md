@@ -82,7 +82,7 @@ task in its own clone, `scripts/evals` deleted, told to read the checkout's
 rules graded the diffs against the rubric. Read them as a first look, not as
 rows of the table above:
 
-| Case | `47f29847`, before the rules | `a97b044b`, with them |
+| Case | `47f29843`, before the rules | `a97b044b`, with them |
 | --- | --- | --- |
 | `task-new-milestone` | 5/6: the milestone dialog opens over the task dialog | 6/6: created from the field's own list |
 | `archived-skill-open` | 4/6: an eye button is the only way in | 6/6: the whole row opens, with a hover and a focus ring |
