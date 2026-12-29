@@ -16,7 +16,7 @@ down by whoever did the work beside it, and not rechecked here.
 *P2*: a wrong answer or lost data a person can reach. *P3*: upkeep, with no wrong
 behavior today, or a wrong answer that is rare and recoverable.
 
-The structure holds: `check:api-structure` passes over 39 modules, with 22
+The structure holds: `check:api-structure` passes over 40 modules, with 22
 violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 
 ## Open findings

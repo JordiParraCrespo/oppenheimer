@@ -94,6 +94,7 @@ import { REDIS_CLIENT } from './redis/redis.di-tokens';
 import { RedisModule } from './redis/redis.module';
 import { RelayModule } from './relay/relay.module';
 import { RolesModule } from './roles/roles.module';
+import { PreviewsModule } from './sessions/modules/previews/previews.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { SlackModule } from './slack/slack.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -299,6 +300,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     FeatureFlagsModule,
     ProjectsModule,
     SessionsModule,
+    PreviewsModule,
     AutomationsModule,
     // The console's change feed, published from the outbox after each commit.
     WorkspaceEventsModule,
