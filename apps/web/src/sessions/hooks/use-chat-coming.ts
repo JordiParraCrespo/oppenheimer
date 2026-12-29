@@ -1,25 +1,28 @@
-import { useTimeout } from '@oppenheimer/frontend-core/react';
 import { hasChatOf } from '@oppenheimer/shared/agents';
 import { useState } from 'react';
 
-/**
- * How long a host may take to send a session's chat before its pane takes it
- * for one that never will (a runner from before that agent's chat). One that
- * does sends its first word as the terminal attaches.
- */
-const CHAT_COMES_MS = 5_000;
+/** A chat the host is about to send, and how its pane stops expecting it. */
+interface ChatComing {
+  coming: boolean;
+  /** The terminal attached and no chat came with it (`useNoChat`). */
+  onNoChat: () => void;
+}
 
 /**
  * Whether a live session's chat is still to come, so its pane can hold the
  * chat's place, and the view switch's, rather than draw the terminal and swap
- * it a moment later.
+ * it a moment later. However long the host takes to be reached or to start
+ * the agent, it is coming; only an attached terminal can tell that it is not.
+ * A session that stops and starts again is asked afresh.
  */
 export function useChatComing(
   agent: string,
   { live, available }: { live: boolean; available: boolean },
-): boolean {
-  const [gaveUp, setGaveUp] = useState(false);
-  const coming = live && !available && !gaveUp && hasChatOf(agent);
-  useTimeout(coming || null, CHAT_COMES_MS, () => setGaveUp(true));
-  return coming;
+): ChatComing {
+  const [none, setNone] = useState(false);
+  if (none && !live) setNone(false);
+  return {
+    coming: live && !available && !none && hasChatOf(agent),
+    onNoChat: () => setNone(true),
+  };
 }

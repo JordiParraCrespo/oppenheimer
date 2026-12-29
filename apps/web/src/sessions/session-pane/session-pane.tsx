@@ -127,7 +127,7 @@ export function SessionPane({
   useClearUnreadOnOpen(sessionId, readOnOpen);
   // The reader's time on it, open and attended, for Analytics.
   useSessionAttention(sessionId, readOnOpen);
-  const coming = useChatComing(session.agent, {
+  const { coming, onNoChat } = useChatComing(session.agent, {
     live: session.isLive,
     available: useChatAvailable(chat),
   });
@@ -135,6 +135,7 @@ export function SessionPane({
   const reading: PaneReading = {
     chat,
     coming,
+    onNoChat,
     view,
     onViewChange: setView,
     cover: (
@@ -158,6 +159,7 @@ export function SessionPane({
   // A start watched here stays on its pane until the agent is running, not
   // just until the host made the terminal it will run in.
   const opening = useSessionOpening(session);
+  const switchOffered = session.isLive && !opening && chatOffered;
 
   // The view switch and Share have one home, decided here once: the session's
   // bar when the route lets this pane draw one, else the terminal's status
@@ -168,11 +170,7 @@ export function SessionPane({
           <SessionBar
             session={session}
             open={bar.open}
-            tabs={
-              session.isLive && chatOffered ? (
-                <ChatViewIcons view={view} onViewChange={setView} />
-              ) : null
-            }
+            tabs={switchOffered ? <ChatViewIcons view={view} onViewChange={setView} /> : null}
             preview={
               session.isLive && sideOffered ? (
                 <PreviewToggle open={preview.open} onToggle={() => preview.toggle(!preview.open)} />

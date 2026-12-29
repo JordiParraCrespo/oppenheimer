@@ -154,7 +154,12 @@ export function useStickToBottom({ repin }: { repin?: (content: HTMLElement) => 
 
   const toLatest = () => {
     const box = scroller.current;
-    if (!box) return;
+    if (!box) {
+      // Hidden (`Activity`): it follows the end from when it shows again.
+      pinned.current = true;
+      setAtLatest(true);
+      return;
+    }
     follow(pinned, box, true);
     setAtLatest(true);
     const instant = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

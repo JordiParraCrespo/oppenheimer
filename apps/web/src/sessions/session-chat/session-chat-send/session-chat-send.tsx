@@ -105,6 +105,9 @@ export function SessionChatSend({
   const voice = useVoiceDictation(() => chatVocabulary(chat.snapshot().turns));
   const [failure, setFailure] = useState<Error | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Sent before the chat came: said until it does.
+  const [early, setEarly] = useState(false);
+  const tooEarly = early && coming ? t('sessions.chat.loading.sendLater') : null;
   const last = state.turns.at(-1);
   const question = pendingQuestion(last);
   const live = question || !agent ? null : pendingPermission(last, state.permission);
@@ -132,7 +135,10 @@ export function SessionChatSend({
     setFailure(null);
     setRefusal(null);
     // Input typed before the host opened the terminal is lost: it stays in the field.
-    if (coming) return { sent: false, landed: [] };
+    if (coming) {
+      setEarly(true);
+      return { sent: false, landed: [] };
+    }
     // Kept, files and all: the agent would leave them in its prompt, unsent.
     if (held.length > 0 && text.trim() === '' && agent && filesNeedTextOf(agent)) {
       setRefusal(t('sessions.session.file.needsText', { agent: sessionAgentLabel(agent) }));
@@ -174,7 +180,13 @@ export function SessionChatSend({
           onDismiss={() => setFailure(null)}
         />
       ) : null}
-      <ErrorAlert message={refusal} onDismiss={() => setRefusal(null)} />
+      <ErrorAlert
+        message={refusal ?? tooEarly}
+        onDismiss={() => {
+          setRefusal(null);
+          setEarly(false);
+        }}
+      />
       {question?.questions ? (
         <ChatQuestionPicker
           key={question.id}

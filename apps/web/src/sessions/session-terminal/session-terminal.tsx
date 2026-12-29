@@ -10,7 +10,7 @@ import { useSessionStream } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { bracketedOf, clearOf } from '@oppenheimer/shared/agents';
 import { permissionPromptOf } from '@oppenheimer/shared/sessions';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChatCover } from '../components/chat-cover';
 import { TerminalColumn } from '../components/terminal-column';
@@ -22,6 +22,7 @@ import type { PaneReading } from '../lib/chat-view';
 import { hostLinkLabels } from '../lib/host-link-labels';
 import { hostLinkPhaseOf } from '../lib/host-link-phase';
 import { TerminalHostLink } from '../terminal-host-link/terminal-host-link';
+import { useNoChat } from './hooks/use-no-chat';
 import { useSessionRefresh } from './hooks/use-session-refresh';
 import { useTerminal } from './hooks/use-terminal';
 import { takeFilePaste } from './lib/terminal-files';
@@ -89,6 +90,10 @@ export function SessionTerminal({
   const { chat, cover } = reading;
   const { offered: chatOffered, shown: chatShown } = useChatReading(reading);
   const returning = useChatReturning(chatShown);
+  // Once offered, the chat stays behind the terminal even when it turns out not
+  // to come, so what was typed in it is there if a slow host sends it after all.
+  const [chatHeld, setChatHeld] = useState(chatOffered);
+  if (chatOffered && !chatHeld) setChatHeld(true);
   const takeFiles = chatShown && reading.files ? reading.files.deliver : upload.send;
   const terminal = useTerminal(createStream, {
     chat: chat && {
@@ -104,6 +109,7 @@ export function SessionTerminal({
     snapshotKey: `${sessionId}:${AGENT_WINDOW}`,
   });
   const { containerRef, status, hasOutput, ended, retryNow, awaySince } = terminal;
+  useNoChat(reading, status === 'live');
   const phase = hostLinkPhaseOf({
     status,
     away: awaySince !== null,
@@ -150,7 +156,7 @@ export function SessionTerminal({
               </EmptyState>
             </div>
           ) : null}
-          {chatOffered ? (
+          {chatHeld ? (
             // Typing in the chat moves focus off the grid, so a paste there
             // never reaches the grid's listener: the cover takes its files
             // for the chat's composer. On the way down, as the grid does, so

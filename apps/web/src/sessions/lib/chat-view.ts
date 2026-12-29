@@ -33,6 +33,8 @@ export interface PaneReading {
   chat: SessionChat;
   /** The chat is expected and has not come (`useChatComing`): the chat view says it loads. */
   coming?: boolean;
+  /** Called by the terminal once it is attached and the expected chat did not come. */
+  onNoChat?: () => void;
   view: SessionView;
   onViewChange: (view: SessionView) => void;
   cover: ReactNode;

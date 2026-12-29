@@ -34,6 +34,9 @@ vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
 vi.mock('../session-pane/hooks/use-session-attention', () => ({ useSessionAttention: () => {} }));
 
 vi.mock('../session-pane/session-share-button', () => ({ SessionShareButton: () => null }));
+vi.mock('../session-pane/session-provisioning/session-provisioning', () => ({
+  SessionProvisioning: () => null,
+}));
 vi.mock('../session-terminal/hooks/use-session-refresh', () => ({
   useSessionRefresh: () => () => {},
 }));
@@ -42,7 +45,7 @@ vi.mock('../session-terminal/hooks/use-session-refresh', () => ({
 vi.mock('../session-terminal/hooks/use-terminal', () => ({
   useTerminal: () => ({
     containerRef: () => {},
-    status: 'live',
+    status: link,
     hasOutput: true,
     ended: null,
     awaySince: null,
@@ -53,6 +56,8 @@ vi.mock('../session-terminal/hooks/use-terminal', () => ({
 
 const pasteFile = vi.hoisted(() => vi.fn());
 let agent: 'claude-code' | 'pi';
+let link: 'live' | 'connecting';
+let opening: boolean;
 let waiting: { state: 'waiting-on-you'; observedSince: Date } | null;
 vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
   ...(await original<typeof import('@oppenheimer/frontend-consumer/react')>()),
@@ -61,7 +66,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
     data: sessionEntity({ id, agent, state: 'idle', hostId: null, ...waiting }),
     error: null,
   }),
-  useSessionOpening: () => false,
+  useSessionOpening: () => opening,
   useAcknowledgeSessionReport: () => ({ mutate: () => {} }),
   useRestartSession: () => ({ mutate: () => {}, isPending: false, isSuccess: false, error: null }),
   useHostPresence: () => ({ data: true, isError: false }),
@@ -120,6 +125,8 @@ const switchTo = (view: 'terminal' | 'chat') =>
 beforeEach(() => {
   agent = 'claude-code';
   waiting = null;
+  link = 'live';
+  opening = false;
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   Element.prototype.scrollTo ??= () => {};
 });
@@ -157,6 +164,41 @@ describe('the view a session opens on', () => {
     act(() => vi.advanceTimersByTime(5_000));
     expect(onScreen(LOADING)).toBe(false);
     expect(switchTo('chat')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  // What breaks this: a clock that starts before there is a terminal to bring
+  // the chat, so a slow host or a slow start flips the pane twice.
+  it.each(['a host slow to answer', 'an agent slow to start'])(
+    'holds the chat’s place for %s',
+    (slow) => {
+      vi.useFakeTimers();
+      const key = `s-${slow}`;
+      if (slow.startsWith('a host')) link = 'connecting';
+      else opening = true;
+      const { rerender } = openSession(key);
+      act(() => vi.advanceTimersByTime(60_000));
+      link = 'live';
+      opening = false;
+      rerender(sessionPane(key));
+      expect(onScreen(LOADING)).toBe(true);
+      act(() => hostSendsChat(key));
+      expect(onScreen(PROMPT)).toBe(true);
+      vi.useRealTimers();
+    },
+  );
+
+  it('keeps what was typed before the chat came, says it was not sent, and brings it back with a late chat', () => {
+    vi.useFakeTimers();
+    openSession('s-early');
+    const field = screen.getByRole('textbox');
+    fireEvent.change(field, { target: { value: 'typed early' } });
+    act(() => void fireEvent.keyDown(field, { key: 'Enter' }));
+    expect(onScreen('sessions.chat.loading.sendLater')).toBe(true);
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(onScreen(LOADING)).toBe(false);
+    act(() => hostSendsChat('s-early'));
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('typed early');
     vi.useRealTimers();
   });
 

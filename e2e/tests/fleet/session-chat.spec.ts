@@ -418,6 +418,50 @@ test('the chat is where the reader left it after a visit to the terminal, and no
   expect([await read.boundingBox(), await views.boundingBox()]).toEqual(before);
 });
 
+test('a host slow to answer never shows the terminal first, and what was typed meanwhile is kept', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatslow');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatslow');
+  const sessionId = await createSession(api, box.id, installationId);
+  appendTranscript(box.host, sessionId, longTurns('slow', 3));
+  await signInAs(page, user);
+  // Longer than a pane waits for an attached host to send its chat.
+  await page.routeWebSocket(/\/relay\/attach/, async (socket) => {
+    await new Promise((answered) => setTimeout(answered, 9_000));
+    socket.connectToServer();
+  });
+  await page.goto(`/sessions/${sessionId}`);
+  const field = page.getByPlaceholder('Message Claude Code');
+  await field.fill('typed while it loads');
+  await field.press('Enter');
+  await expect(page.getByText('Not sent yet')).toBeVisible();
+  await page.evaluate(() => {
+    const state = window as unknown as { chatLeft: boolean };
+    state.chatLeft = false;
+    const look = () => {
+      const cover = document.querySelector('textarea[placeholder="Message Claude Code"]');
+      if (!cover?.checkVisibility()) state.chatLeft = true;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await expect(page.getByText('slow answer 2.')).toBeInViewport({ timeout: 60_000 });
+  await expect(page.getByText('Not sent yet')).toBeHidden();
+  await expect(field).toHaveValue('typed while it loads');
+  expect(await page.evaluate(() => (window as unknown as { chatLeft: boolean }).chatLeft)).toBe(
+    false,
+  );
+});
+
 test('a guest on a view-only link reads the chat, with no composer', async ({ browser }) => {
   const up = await fetch(WEB_URL).then(
     (response) => response.ok,
