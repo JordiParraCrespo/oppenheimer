@@ -120,8 +120,8 @@ type startFunc func(h *Handler, ctx context.Context, m link.SessionCreate, ledge
 // starters is the agents a host starts in their vendor's cloud, each
 // with its own start. A new one is a start and its line here.
 var starters = map[string]startFunc{
-	claudeCloudAgent: (*Handler).createClaudeCloud,
-	codexCloudAgent:  (*Handler).createCodexCloud,
+	claudeCloudAgent:      (*Handler).createClaudeCloud,
+	codexCloudAgent:       (*Handler).createCodexCloud,
 	antigravityCloudAgent: (*Handler).createAntigravityCloud,
 }
 
