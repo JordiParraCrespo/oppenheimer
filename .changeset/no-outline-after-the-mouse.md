@@ -4,4 +4,4 @@
 "@oppenheimer/web": patch
 ---
 
-Picking a project, a host or anything else with the mouse no longer leaves a blue outline on its button. New session's project picker never draws one.
+A menu opened with the mouse no longer leaves the blue focus outline on its button, as New session's project and host did after typing in their search. New session's project picker never draws one.
