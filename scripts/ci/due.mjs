@@ -39,6 +39,8 @@ async function get(path) {
 /** The run that already tested this commit, if one did. */
 async function greenRun() {
   const query = new URLSearchParams({
+    // A dispatch from another branch on this very commit pushes no image.
+    branch: 'main',
     head_sha: GITHUB_SHA,
     status: 'success',
     created: `>=${new Date(Date.now() - FRESH_MS).toISOString().slice(0, 19)}Z`,
