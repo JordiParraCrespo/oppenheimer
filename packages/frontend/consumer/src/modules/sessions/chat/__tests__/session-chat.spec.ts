@@ -1477,6 +1477,22 @@ describe('a message on its way', () => {
     vi.useRealTimers();
   });
 
+  // Codex and OpenCode write no prompt for `/compact`: it stood below the next
+  // messages as on its way for half a minute.
+  it('lets go of a slash command once the conversation moves on without a prompt for it', () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    chat.connect(() => {});
+    chat.apply({ reset: true, entries: [JSON.stringify(user('u1', 'Fix it')), settled] });
+    chat.post('/compact');
+    expect(chat.snapshot().sending).toHaveLength(1);
+    chat.apply({
+      entries: [JSON.stringify({ ...user('u2', 'compacted'), isCompactSummary: true })],
+    });
+    expect(chat.snapshot().sending).toEqual([]);
+    vi.useRealTimers();
+  });
+
   // A message sent into the turn under way showed nothing until the agent
   // took it: the agent takes it at its next call, where it opens no prompt.
   it('shows a message sent into the turn under way until the turn goes on', () => {

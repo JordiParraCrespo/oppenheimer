@@ -190,6 +190,25 @@ func TestACodexTurnThatFailsEndsOnItsError(t *testing.T) {
 	}
 }
 
+// The summary a compaction writes for the model is no reply (0.180.0).
+// Regression: "Context compacted" under a page of notes to another model.
+func TestACodexCompactionKeepsItsSummaryToItself(t *testing.T) {
+	sessions, worktree := t.TempDir(), t.TempDir()
+	now := time.Now()
+	writeRollout(t, sessions, "compacted", now,
+		rolloutLine("session_meta", map[string]any{"id": "0196", "cwd": filepath.Clean(worktree), "source": "cli"}),
+		`{"timestamp":"2026-12-29T00:27:53.917Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Handoff summary"}]},"metadata":{"client_authored":false,"compaction_output":true}}`,
+		rolloutLine("compacted", map[string]any{"message": "Another language model: Handoff summary"}),
+	)
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{CodexSessions: sessions}),
+		domain.Session{Agent: domain.AgentCodex, Worktree: worktree, Created: now.Add(-time.Hour)}, sink)
+	chattest.Eventually(t, "the history", sink.HistoryEnded)
+	if got := sink.Entries(); len(got) != 1 || got[0]["isCompactSummary"] != true {
+		t.Fatalf("entries = %v, want the compaction alone", got)
+	}
+}
+
 // Codex 0.167 stopped writing `user_message` to the rollout: what the person
 // typed is the `UserMessage` an `item_completed` finishes, the same words as
 // the `response_item` beside it but without the context Codex injects there.

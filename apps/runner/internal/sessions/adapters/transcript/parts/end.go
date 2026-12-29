@@ -20,8 +20,7 @@ import (
 func (f *follower) readEnd(ctx context.Context, message Message) {
 	idler, ok := f.api.(Idler)
 	last := message.Info
-	key := "end:" + last.ID
-	if !ok || !message.open() || f.sent[key] != 0 {
+	if !ok || !message.open() || f.sent["end:"+last.ID] != 0 {
 		return
 	}
 	if idle, err := idler.Idle(ctx, f.session); err != nil || !idle {
@@ -47,6 +46,15 @@ func (f *follower) readEnd(ctx context.Context, message Message) {
 	if newest.Info.ID != last.ID || newest.Info.Time != last.Time || !newest.open() {
 		return
 	}
+	f.interrupted(last)
+}
+
+// interrupted ends the turn on a message, once.
+func (f *follower) interrupted(last Info) {
+	key := "end:" + last.ID
+	if f.sent[key] != 0 {
+		return
+	}
 	f.sent[key] = sentAll
 	at := last.Time.Completed
 	if at == 0 {
@@ -70,13 +78,19 @@ type idleSeen struct {
 
 // open is whether a turn goes on after this message, by what it says: one of
 // the person's, or a reply not finished, or finished for its calls' answers.
-// One finished with nothing in it, and no word of why, is what OpenCode
-// (1.19.6) leaves of a turn stopped while it waits to try a request again.
 func (m Message) open() bool {
 	i := m.Info
 	if i.Role == "user" {
 		return true
 	}
 	return i.Role == "assistant" && i.Error == nil &&
-		(i.Time.Completed == 0 || i.Finish == ToolCalls || i.Finish == "" && len(m.Parts) == 0)
+		(i.Time.Completed == 0 || i.Finish == ToolCalls || m.cut())
+}
+
+// cut is whether this is a reply finished with nothing in it and no word of
+// why: what OpenCode (1.19.6) leaves of a turn stopped while it waits to try a
+// request again.
+func (m Message) cut() bool {
+	i := m.Info
+	return i.Role == "assistant" && i.Error == nil && i.Time.Completed != 0 && i.Finish == "" && len(m.Parts) == 0
 }

@@ -15,6 +15,10 @@ import (
 // else is never put in a path.
 var idPattern = regexp.MustCompile(`^[0-9A-Za-z_-]{1,128}$`)
 
+// Compaction is the mode of a reply that sums the conversation up for the
+// model: the chat says it was compacted, and leaves the summary out.
+const Compaction = "compaction"
+
 // Aborted is the name of the error on a reply the person stopped.
 const Aborted = "MessageAbortedError"
 
@@ -111,6 +115,8 @@ type (
 			Completed int64 `json:"completed"`
 		} `json:"time"`
 		ModelID string `json:"modelID"`
+		// Mode is what the reply is for: Compaction for a summary.
+		Mode string `json:"mode"`
 		// Finish is why the model stopped: ToolCalls when it means to go on
 		// with what its calls answer.
 		Finish string `json:"finish"`

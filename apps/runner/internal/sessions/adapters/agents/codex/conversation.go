@@ -248,6 +248,11 @@ type rolloutLine struct {
 	Timestamp string          `json:"timestamp"`
 	Type      string          `json:"type"`
 	Payload   json.RawMessage `json:"payload"`
+	Metadata  struct {
+		// Compaction marks the summary a compaction wrote for the model, which
+		// Codex shows nobody.
+		Compaction bool `json:"compaction_output"`
+	} `json:"metadata"`
 }
 
 type textPart struct {
@@ -329,6 +334,9 @@ func (c *chatReader) Line(raw []byte, _ int) [][]byte {
 	c.lines++
 	var line rolloutLine
 	if json.Unmarshal(raw, &line) != nil {
+		return nil
+	}
+	if line.Metadata.Compaction {
 		return nil
 	}
 	if line.Type == "turn_context" {

@@ -62,6 +62,9 @@ type reading struct {
 	// the request agy is trying again, "" for none.
 	last    int
 	retried string
+	// compacts is whether the last prompt was `/compact`, whose turn ends on
+	// the checkpoint; one agy writes by itself is in the middle of a turn.
+	compacts bool
 	// stopped is whether the turn stands on a call the person stopped. It ends
 	// there if agy goes idle or takes another prompt, but agy may also answer
 	// it and go on, so the end waits for which.
@@ -110,6 +113,7 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 			out = c.failure(last, step.StepIndex)
 		}
 		c.leaveOpen(id, step)
+		c.compacts = strings.HasPrefix(userText(step.Content), "/compact")
 		return append(out, c.userInput(id, step, max)...)
 	case step.Source == "MODEL" && step.Type == "PLANNER_RESPONSE":
 		c.pending = nil
@@ -135,6 +139,9 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 		c.open, c.stopped = "", false
 		return c.systemStep(id, step, max)
 	case step.Source == "SYSTEM":
+		if step.Type == "CHECKPOINT" && c.compacts {
+			c.open, c.compacts = "", false
+		}
 		return c.systemStep(id, step, max)
 	}
 	return nil

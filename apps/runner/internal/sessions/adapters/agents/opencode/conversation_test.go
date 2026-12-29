@@ -491,6 +491,29 @@ func TestAnOpenCodeTurnStoppedBetweenTriesEnds(t *testing.T) {
 	}
 }
 
+// The summary OpenCode writes for the model is no reply, and a turn stopped
+// between tries still ends once another follows it.
+func TestAnOpenCodeConversationCompactedAndStoppedEarlierOn(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_1", 10)
+	oc.say("ses_1", userMessage("msg_1", "Look at this"))
+	oc.say("ses_1", assistantMessage("msg_2", true))
+	compact := userMessage("msg_3", "")
+	compact["parts"] = []any{map[string]any{"id": "prt-compact", "type": "compaction"}}
+	oc.say("ses_1", compact)
+	summary := assistantMessage("msg_4", true, map[string]any{"id": "prt-summary", "type": "text", "text": "Goal: look"})
+	info := summary["info"].(map[string]any)
+	info["mode"], info["finish"] = "compaction", "stop"
+	oc.say("ses_1", summary)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+	oc.checked(t)
+	got := sink.Entries()
+	if len(got) != 3 || chattest.Block(got[1])["text"] != "[Request interrupted by user]" || got[2]["isCompactSummary"] != true {
+		t.Fatalf("entries = %v, want the message, its stop and the compaction", got)
+	}
+}
+
 // A message sent while a turn waits on a permission is left with no reply when
 // the permission is refused (1.19.6). Regression: the chat drew it as at work
 // for ever. One just sent, whose turn has not begun, is not ended.
