@@ -27,13 +27,13 @@ const CHECKER = [
   'scripts/check-frontend-structure.mjs',
   'scripts/list-reads.mjs',
   'scripts/module-layout.mjs',
-  'scripts/nested-ternaries.mjs',
   'scripts/query-state-slots.mjs',
   'scripts/react-effects.mjs',
   'scripts/reading-hooks.mjs',
   'scripts/skeleton-shape.mjs',
   'scripts/skeleton-slab-debt.mjs',
   'packages/tsconfig/depcruise/frontend-modules.cjs',
+  '.agents/hooks/file-kinds.mjs',
 ];
 
 /**
@@ -48,7 +48,7 @@ function check(files, extra = {}) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     copyFileSync(new URL(`../${path}`, import.meta.url), join(root, path));
   }
-  // The effects and the nested ternaries are found with TypeScript.
+  // The effects are found with TypeScript.
   mkdirSync(join(root, 'node_modules'));
   symlinkSync(
     fileURLToPath(new URL('../node_modules/typescript', import.meta.url)),
@@ -1260,30 +1260,6 @@ test('a debt-listed file with fewer slabs than its count asks for the count to c
     check({ [DEBTOR]: slabbed('<ThingListSkeleton />') }, DEBT).report,
     /old-list\.tsx: holds 0 slabs, SLAB_DEBT says 1 — lower its count/,
   );
-});
-
-const TERNARIES = 'src/things/lib/thing-words.ts';
-const NESTED =
-  "export const wordsOf = (n: number) => (n === 0 ? 'none' : n === 1 ? 'one' : 'many');\n";
-
-test('a ternary inside another is reported with its line, through parentheses too, in a kit as in an app', () => {
-  const wrapped = `export const a = (n: number) =>
-  n === 0 ? 'none' : (n === 1 ? 'one' : 'many');
-`;
-  const kit = 'packages/frontend/web/src/words.ts';
-  const { report } = check({ [TERNARIES]: wrapped }, { [kit]: NESTED });
-  assert.match(report, /thing-words\.ts: a ternary inside another \(line 2\)/);
-  assert.match(report, /frontend\/web\/src\/words\.ts: a ternary inside another \(line 1\)/);
-});
-
-test("a ternary in a branch's own markup or in a call's argument stands alone", () => {
-  const { report } = check({
-    'src/things/thing-line/thing-line.tsx': `export function ThingLine({ on, big }: { on: boolean; big: boolean }) {
-  return on ? <b>{big ? 'A' : 'a'}</b> : <i>{String(big ? 1 : 2)}</i>;
-}
-`,
-  });
-  assert.doesNotMatch(report, /ternary/);
 });
 
 test('a dialog drawn outside dialogs/ is reported; one opened by name from there passes', () => {

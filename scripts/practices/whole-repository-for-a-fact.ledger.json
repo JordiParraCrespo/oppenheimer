@@ -1,0 +1,17 @@
+{
+  "apps/api/src/analytics/queries/find-bot-analytics/find-bot-analytics.query-handler.ts": 2,
+  "apps/api/src/bots-chat/application/memory/bot-dream-trigger.policy.ts": 1,
+  "apps/api/src/bots-chat/application/memory/bot-dream.resolver.ts": 1,
+  "apps/api/src/bots-chat/application/skills/bot-skill-review-trigger.policy.ts": 1,
+  "apps/api/src/bots-chat/application/turns/bot-model-access.resolver.ts": 1,
+  "apps/api/src/bots-chat/application/turns/bot-turn-context.resolver.ts": 2,
+  "apps/api/src/bots-chat/commands/run-approved-call/run-approved-call.command-handler.ts": 1,
+  "apps/api/src/bots-chat/commands/send-bot-message/send-bot-message.command-handler.ts": 1,
+  "apps/api/src/bots-chat/commands/send-bot-peer-message/send-bot-peer-message.command-handler.ts": 1,
+  "apps/api/src/bots-chat/commands/wake-on-job-end/wake-on-job-end.command-handler.ts": 1,
+  "apps/api/src/bots-chat/queries/find-workspace-bot-approvals/find-workspace-bot-approvals.query-handler.ts": 1,
+  "apps/api/src/hosts/application/settings/host-remote-control.resolver.ts": 1,
+  "apps/api/src/organizations/application/membership-access.policy.ts": 1,
+  "apps/api/src/organizations/commands/provision-personal-workspace/provision-personal-workspace.command-handler.ts": 1,
+  "apps/api/src/workspace-events/application/event-handlers/automation-run-changes.domain-event-handler.ts": 1
+}

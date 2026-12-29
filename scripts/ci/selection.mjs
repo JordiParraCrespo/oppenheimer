@@ -5,9 +5,9 @@
  *
  *   global     something every job relies on (the workflow, the lockfile,
  *              the Docker context, the CI scripts themselves): a full run
- *   lint-only  what the lint job runs or reads (a repo check, an eval's
- *              fixtures): changing one forces no full run, and selects no
- *              package that does not own it too
+ *   lint-only  what the lint job runs or reads (a repo check, a hook of an
+ *              agent's session, an eval's fixtures): changing one forces no
+ *              full run, and selects no package that does not own it too
  *   owned      what a package's steps run or read outside that package:
  *              changing it selects each such package, as an edit inside it would
  *
@@ -37,20 +37,43 @@ export const GLOBAL_PATHS = [
 ];
 
 /**
+ * Our own tools, with all that their tests read: the practices, and the hooks of
+ * an agent's session. Those tests take minutes, so they wait for a change here. One
+ * that reads anything else of the repository runs every time, in `check:practices`.
+ */
+const TOOL_PATHS = [
+  /^\.agents\/hooks\//,
+  /^\.claude\/(hooks\/|settings\.json$)/,
+  // A practice asks this one in which files no effect may be called.
+  /^scripts\/react-effects\.mjs$/,
+  // The practices ask this one, as the import rules do, what a module of the API is.
+  /^packages\/tsconfig\/depcruise\/api-modules\.cjs$/,
+  /^scripts\/check-practices(\.test)?\.mjs$/,
+  /^scripts\/practices\//,
+];
+
+/** What ordinary work changes in those folders. The checks that run every time read it. */
+const RECORDS = /^scripts\/practices\/[a-z-]+\.ledger\.json$/;
+
+/** Whether the tests of the tools have to run when this file changes. */
+export const isTool = (file) =>
+  !RECORDS.test(file) && TOOL_PATHS.some((pattern) => pattern.test(file));
+
+/**
  * Run or read by the lint job, which runs every time: the repo checks and their
- * tests, and the evals' cases. A change here forces no full run.
+ * tests, the tools above, and the evals' cases. A change here forces no full run.
  * It selects the package that the file is in, if any, with all that depend on it
  * (the evals only for what they compile: `selectedPackages`), and those that
  * `OWNED_PATHS` has a row for.
  */
 export const LINT_ONLY_PATHS = [
+  ...TOOL_PATHS,
   /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
   /^scripts\/check-(dependency-map|frontend-structure|react-compiler)(\.test)?\.mjs$/,
   /^scripts\/check-(api-module-graph|changesets|comments|duplication)(\.test)?\.mjs$/,
   /^scripts\/(dependency-map\.json|environment-coverage\.test\.mjs)$/,
   /^scripts\/(frontend-structure-debt|skeleton-slab-debt)\.mjs$/,
   /^scripts\/(module-boundaries|module-layout|scaffold-feature)(\.test)?\.mjs$/,
-  /^scripts\/(nested-ternaries|react-effects)\.mjs$/,
   /^scripts\/(list-reads|query-state-slots|reading-hooks|skeleton-shape|ui-catalog)(\.test)?\.mjs$/,
   /^scripts\/(control-heights|control-height-debt)(\.test)?\.mjs$/,
   /^scripts\/duplication-budget\.json$/,
@@ -151,10 +174,11 @@ export function selectedPackages(affected, owners) {
 /**
  * Root scripts whose edit needs the lint job alone: the repo checks and the
  * design-system lint, which it then runs, and the evals, which a person runs. The
- * checks left out run only in the test job, or with the web app. An edit of the
- * script alone would start none of them, so it forces a full run.
+ * checks left out, and `test:practices`, run only in the test job, with the web
+ * app, or for a change of one of our tools. An edit of the script alone would start
+ * none of them, so it forces a full run.
  */
-const LINT_ONLY_SCRIPT = /^(eval:|lint:design$|check:(?!(bundle|public-api|singletons)$))/;
+const LINT_ONLY_SCRIPT = /^(eval:|lint:design$|check:(?!(bundle|hooks|public-api|singletons)$))/;
 
 /**
  * What an edit to the root package.json means: `lint-only` when all that
@@ -178,8 +202,7 @@ const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
   /^scripts\/(check-frontend-structure|check-react-compiler)\.mjs$/,
   /^scripts\/(frontend-structure-debt|list-reads|query-state-slots|reading-hooks)\.mjs$/,
-  /^scripts\/(module-layout|nested-ternaries|react-effects)\.mjs$/,
-  /^scripts\/(skeleton-shape|skeleton-slab-debt)\.mjs$/,
+  /^scripts\/(module-layout|react-effects|skeleton-shape|skeleton-slab-debt)\.mjs$/,
   /^apps\/web\/\.dependency-cruiser\.cjs$/,
   /^packages\/tsconfig\/depcruise\//,
   /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,
