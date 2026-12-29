@@ -1537,7 +1537,6 @@
       "inviteSubmit": "Invitar",
       "inviting": "Invitando…",
       "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
-      "live": "Compartida",
       "generalAccess": "Acceso general",
       "audiencesShort": {
         "people": "Solo invitados",
@@ -2842,7 +2841,6 @@
           "count_many": "Integradas · {{count}}",
           "hint": "Oppenheimer se las da a todos los bots. Puedes leerlas, pero no cambiarlas ni borrarlas.",
           "meta": "Integrada en Oppenheimer",
-          "view": "Ver {{name}}",
           "readOnly": "Integrada en Oppenheimer, solo lectura"
         },
         "dialog": {
@@ -3217,7 +3215,6 @@
         "jobFailedWith": "Falló, código {{code}}",
         "jobStarted": "Empezó hace {{age}}",
         "jobStartedNow": "Empezó hace un momento",
-        "openLog": "Abrir registro",
         "homeFolder": "Casa",
         "truncated": "Se muestran los primeros 2.000 archivos y carpetas.",
         "fileOf": "Leyendo el archivo en el host del bot…",
@@ -5876,7 +5873,6 @@
       "chats": {
         "title": "Chats",
         "linkMeta": "Elige qué bot responde a cada grupo y persona en este número, o ninguno.",
-        "manage": "Gestionar chats",
         "manageLabel": "Gestionar los chats de {{label}}",
         "pageTitle": "Número de WhatsApp",
         "goneTitle": "Este número ya no está vinculado.",
@@ -6166,38 +6162,16 @@
       "legalNavigation": "Información legal",
       "operator": "Operado por el propietario del espacio de trabajo."
     },
-    "home": {
-      "cta": "Entrar al espacio de trabajo",
-      "description": "Invita a compañeros, define roles y permisos y conecta las herramientas que usáis, todo desde un espacio de trabajo seguro.",
-      "eyebrow": "Espacio de trabajo para equipos",
-      "featuresTitle": "Lo que el espacio de trabajo aporta a tu equipo",
-      "google": {
-        "body": "Cuando inicias sesión con Google, usamos tu información básica de perfil para autenticarte y crear o vincular tu cuenta.",
-        "eyebrow": "Uso claro de los datos de Google",
-        "scope": "El inicio de sesión con Google solo solicita tu nombre, dirección de correo y foto de perfil. No lee Gmail, Google Drive ni ningún otro dato de Google. Las integraciones opcionales con Google requieren una autorización separada y explícita.",
-        "title": "El acceso con Google solo sirve para tu cuenta."
-      },
-      "privacyCta": "Cómo protegemos los datos",
-      "title": "Un espacio de trabajo para tu equipo, con el acceso adecuado para cada persona.",
-      "features": {
-        "team": {
-          "title": "Gestión del equipo",
-          "body": "Invita a miembros, ve quién está activo y mantén la plantilla en un solo sitio."
-        },
-        "access": {
-          "title": "Roles y permisos",
-          "body": "Da a cada rol exactamente lo que necesita y cámbialo sin desplegar nada."
-        },
-        "api": {
-          "title": "Acceso por API",
-          "body": "Crea claves de API con permisos acotados para que tus herramientas y automatizaciones trabajen junto al equipo."
-        }
-      }
-    },
     "navigation": {
+      "createAccount": "Crear cuenta",
+      "guide": "Guía de uso",
       "home": "Inicio",
+      "learn": "Aprender",
       "privacy": "Política de privacidad",
+      "product": "Producto",
+      "roadmap": "Hoja de ruta",
       "signIn": "Iniciar sesión",
+      "source": "Código en GitHub",
       "terms": "Términos del servicio"
     },
     "privacy": {

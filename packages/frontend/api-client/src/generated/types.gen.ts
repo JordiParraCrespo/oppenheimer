@@ -6439,33 +6439,6 @@ export type BotUsageResponseDto = {
     background: Array<BotUsageBackgroundResponseDto>;
 };
 
-export type PlacesSkuUsageResponseDto = {
-    /**
-     * What Google bills the call as: a search (Text Search Pro), a place without hours (Place Details Pro), a place with hours (Place Details Enterprise).
-     */
-    sku: 'text_search_pro' | 'place_details_pro' | 'place_details_enterprise';
-    /**
-     * Calls made this month.
-     */
-    used: number;
-    /**
-     * Calls free a month: the most Oppenheimer makes.
-     */
-    free: number;
-};
-
-export type PlacesUsageResponseDto = {
-    /**
-     * The billing month, on Pacific time.
-     */
-    month: string;
-    /**
-     * When the next month's free calls start.
-     */
-    resetsAt: string;
-    skus: Array<PlacesSkuUsageResponseDto>;
-};
-
 export type BotMemoryDreamResponseDto = {
     id: string;
     /**
@@ -8000,6 +7973,33 @@ export type SetRepositoryWatchRequest = {
 
 export type MergePullRequestRequest = {
     method?: 'squash' | 'merge' | 'rebase';
+};
+
+export type PlacesSkuUsageResponseDto = {
+    /**
+     * What Google bills the call as: a search (Text Search Pro), a place without hours (Place Details Pro), a place with hours (Place Details Enterprise).
+     */
+    sku: 'text_search_pro' | 'place_details_pro' | 'place_details_enterprise';
+    /**
+     * Calls made this month.
+     */
+    used: number;
+    /**
+     * Calls free a month: the most Oppenheimer makes.
+     */
+    free: number;
+};
+
+export type PlacesUsageResponseDto = {
+    /**
+     * The billing month, on Pacific time.
+     */
+    month: string;
+    /**
+     * When the next month's free calls start.
+     */
+    resetsAt: string;
+    skus: Array<PlacesSkuUsageResponseDto>;
 };
 
 export type VoiceTranscriptionResponseDto = {
@@ -20502,36 +20502,6 @@ export type FindBotUsageResponses = {
 
 export type FindBotUsageResponse = FindBotUsageResponses[keyof FindBotUsageResponses];
 
-export type FindPlacesUsageData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/places-usage';
-};
-
-export type FindPlacesUsageErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindPlacesUsageError = FindPlacesUsageErrors[keyof FindPlacesUsageErrors];
-
-export type FindPlacesUsageResponses = {
-    200: PlacesUsageResponseDto;
-};
-
-export type FindPlacesUsageResponse = FindPlacesUsageResponses[keyof FindPlacesUsageResponses];
-
 export type FindBotMemoryDreamData = {
     body?: never;
     path: {
@@ -23471,6 +23441,36 @@ export type MergePullRequestResponses = {
 };
 
 export type MergePullRequestResponse = MergePullRequestResponses[keyof MergePullRequestResponses];
+
+export type FindPlacesUsageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/places-usage';
+};
+
+export type FindPlacesUsageErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindPlacesUsageError = FindPlacesUsageErrors[keyof FindPlacesUsageErrors];
+
+export type FindPlacesUsageResponses = {
+    200: PlacesUsageResponseDto;
+};
+
+export type FindPlacesUsageResponse = FindPlacesUsageResponses[keyof FindPlacesUsageResponses];
 
 export type TranscribeVoiceData = {
     body: {

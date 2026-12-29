@@ -745,7 +745,6 @@
         "count_other": "Built in · {{count}}",
         "hint": "Oppenheimer gives these to every bot. You can read them, but not change or delete them.",
         "meta": "Built into Oppenheimer",
-        "view": "View {{name}}",
         "readOnly": "Built into Oppenheimer, read-only"
       },
       "dialog": {
@@ -1114,7 +1113,6 @@
       "jobFailedWith": "Failed, exit {{code}}",
       "jobStarted": "Started {{age}} ago",
       "jobStartedNow": "Started just now",
-      "openLog": "Open log",
       "homeFolder": "Home",
       "truncated": "Showing the first 2,000 files and folders.",
       "fileOf": "Reading the file on the bot’s host…",

@@ -1,5 +1,6 @@
 import { useGlobalEvent } from '@oppenheimer/design-system-web';
 import type { RefObject } from 'react';
+import { inField } from '../../platform';
 
 /** A popup the Escape belongs to: a dialog, a menu or a list open over the field. */
 const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
@@ -11,17 +12,6 @@ const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="list
  */
 const HOST =
   '[data-slot="dictation-frame"], [data-slot="composer"], [data-slot="composer-pill"], [data-slot="chat-composer"]';
-
-/** Whether a key press lands in a field someone writes in: a search box, a name being edited. */
-function inField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  );
-}
 
 /**
  * Escape drops the recording under way, as the recorder's cancel does. It
