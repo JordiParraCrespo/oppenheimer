@@ -54,6 +54,8 @@ func toolUse(name string, args map[string]any) (string, map[string]any) {
 		return "WebFetch", map[string]any{"url": args["Url"]}
 	case "update_steps":
 		return "TodoWrite", map[string]any{"todos": todosOf(args["steps"])}
+	case questionTool:
+		return questionUse(args)
 	case "invoke_subagent":
 		return "Task", map[string]any{
 			"subagent_type": args["TypeName"],

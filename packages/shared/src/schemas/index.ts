@@ -35,6 +35,7 @@ export * from './session-agent-report.schema.js';
 export * from './session-changes.schema.js';
 export * from './session-cloud-chat.schema.js';
 export * from './session-decision.schema.js';
+export * from './session-host-read.schema.js';
 export * from './session-notice.schema.js';
 export * from './session-share.schema.js';
 export * from './session-shared-file.schema.js';

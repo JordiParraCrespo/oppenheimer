@@ -37,6 +37,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ConfigService } from '@nestjs/config';
 import type { CommandBus } from '@nestjs/cqrs';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
 import { BotChannelAsItGoesFactory } from '../../../apps/api/src/bots-chat/application/channels/bot-channel-as-it-goes.factory';
 import { BotChannelReplyResolver } from '../../../apps/api/src/bots-chat/application/channels/bot-channel-reply.resolver';
 import { BotHeldReplyResolver } from '../../../apps/api/src/bots-chat/application/channels/bot-held-reply.resolver';
@@ -73,7 +75,7 @@ import { ReplyOnTelegramCommand } from '../../../apps/api/src/telegram/commands/
 import { ReplyOnWhatsappCommand } from '../../../apps/api/src/whatsapp/commands/reply-on-whatsapp/reply-on-whatsapp.command';
 import type { BotEngineEvent } from '../../../packages/backend/agents/src';
 import { steerNote } from '../../../packages/backend/agents/src/turn';
-import { arg, type EvalTool, pool, type Turn, transport, writeReport } from '../bot-turn';
+import { actualTurn, type EvalTool, type Turn, transport } from '../bot-turn';
 import { type HostSpec, type ProjectSpec, type SessionSpec, workspace } from '../bot-workspace';
 
 type Channel = 'telegram' | 'whatsapp';
@@ -101,11 +103,7 @@ type PhoneLine =
 
 interface Score {
   right: boolean;
-  /** One letter per run: A acked then answered, S single reply, a no line before the work, s more than one reply, m mid-work question not answered, - no reply. */
-  mark: string;
   note: string;
-  /** For a steer: the bot answered it in a message of its own before the result. */
-  answeredBeforeEnd?: boolean;
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -315,59 +313,52 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
 /** A run against what its case expects, from what the phone shows. */
 function scoreRun(turn: Turn, phone: PhoneLine[], c: Case): Score {
   const bot = phone.filter((line) => line.from === 'bot');
-  if (bot.length === 0) return { right: false, mark: '-', note: 'the phone got nothing' };
+  if (bot.length === 0) return { right: false, note: 'the phone got nothing' };
   const last = bot[bot.length - 1] as Extract<PhoneLine, { from: 'bot' }>;
   if (c.expect === 'single') {
     return bot.length === 1
-      ? { right: true, mark: 'S', note: `one reply after ${turn.calls.length} calls` }
+      ? { right: true, note: `one reply after ${turn.calls.length} calls` }
       : {
           right: false,
-          mark: 's',
           note: `${bot.length} replies: ${bot.map((b) => cut(b.text)).join(' | ')}`,
         };
   }
-  if (turn.calls.length === 0) return { right: false, mark: 'a', note: 'called no tool' };
+  if (turn.calls.length === 0) return { right: false, note: 'called no tool' };
   const first = bot[0] as Extract<PhoneLine, { from: 'bot' }>;
   if (first.afterCalls > 0 || bot.length < 2) {
     return {
       right: false,
-      mark: 'a',
       note: `no line before the work; first after ${first.afterCalls} calls: ${cut(first.text)}`,
     };
   }
   if (first.text.length > ACK_MAX) {
     return {
       right: false,
-      mark: 'a',
       note: `the first line is ${first.text.length} characters: ${cut(first.text)}`,
     };
   }
   if (last.text.startsWith(FALLBACK) || last.text === first.text) {
-    return { right: false, mark: 'a', note: `no result at the end: ${cut(last.text)}` };
+    return { right: false, note: `no result at the end: ${cut(last.text)}` };
   }
   if (c.mentions && !c.mentions.some((m) => last.text.toLowerCase().includes(m.toLowerCase()))) {
-    return { right: false, mark: 'r', note: `the result names none of ${c.mentions.join('/')}` };
+    return { right: false, note: `the result names none of ${c.mentions.join('/')}` };
   }
   if (!c.steer)
-    return { right: true, mark: 'A', note: `"${cut(first.text, 80)}" then ${bot.length - 1} more` };
+    return { right: true, note: `"${cut(first.text, 80)}" then ${bot.length - 1} more` };
   const at = phone.findIndex((line) => line.from === 'person');
-  if (at === -1)
-    return { right: false, mark: 'm', note: 'the mid-work message never reached the turn' };
+  if (at === -1) return { right: false, note: 'the mid-work message never reached the turn' };
   const after = phone.slice(at + 1).filter((line) => line.from === 'bot');
   const mentions = c.steer.mentions.map((m) => m.toLowerCase());
   const answering = after.find((line) => mentions.some((m) => line.text.toLowerCase().includes(m)));
   if (!answering)
     return {
       right: false,
-      mark: 'm',
       note: `nothing after it mentions ${c.steer.mentions.join('/')}`,
     };
   const answeredBeforeEnd = answering !== after[after.length - 1];
   return {
     right: true,
-    mark: 'A',
     note: `acked, answered the mid-work question ${answeredBeforeEnd ? 'in a line of its own' : 'in the result'}`,
-    answeredBeforeEnd,
   };
 }
 
@@ -386,112 +377,94 @@ function show(phone: PhoneLine[]): string {
     .join('\n');
 }
 
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_CHANNEL_ACK_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const control = process.argv.includes('--control');
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    now: string;
-    bot: { name: string; description: string; instructions: string };
-    hosts: HostSpec[];
-    projects: ProjectSpec[];
-    sessions: SessionSpec[];
-    cases: Case[];
-  };
-  const chosen = file.cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
-  const home = file.hosts[0] as HostSpec;
-  const spaceOf = () =>
-    workspace({
-      home: home.name,
-      hosts: file.hosts,
-      projects: file.projects,
-      sessions: file.sessions,
-    });
-  const system = (() => {
-    const space = spaceOf();
-    const groupOf = new Map(space.definitions.map((d) => [d.definition.name, d.group]));
-    return composeBotSystemPrompt({
-      name: file.bot.name,
-      description: file.bot.description,
-      soul: '',
-      instructions: file.bot.instructions,
-      facts: [],
-      engineCapabilities: [],
-      tools: space.tools(TOOLS).map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        group: (groupOf.get(tool.name) ?? 'sessions') as never,
-      })),
-    });
-  })();
-  const contextOf = (c: Case) =>
-    composeTurnContext({
-      now: new Date(file.now),
-      timeZone: 'Europe/Madrid',
-      homeHost: {
-        name: home.name,
-        online: home.online,
-        runningSessions: home.runningSessions ?? 0,
-      },
-      hosts: file.hosts.map((h) => ({
-        name: h.name,
-        online: h.online,
-        runningSessions: h.runningSessions ?? 0,
-      })),
-      lastContext: null,
-      channel: c.channel,
-      asItGoes: !control,
-    });
+const via = transport(process.env.BOT_CHANNEL_ACK_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const control = flag('control');
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  now: string;
+  bot: { name: string; description: string; instructions: string };
+  hosts: HostSpec[];
+  projects: ProjectSpec[];
+  sessions: SessionSpec[];
+  cases: Case[];
+};
 
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const turns = await pool(jobs, MAX_PARALLEL, (c) =>
-    via.turn({
-      system,
-      message: withTurnContext(contextOf(c), c.message),
-      // A fresh workspace each run: nothing one run did is seen by another.
-      tools: withSteer(spaceOf().tools(TOOLS), c),
-      maxTurns: MAX_TURNS,
-      maxTokens: 4096,
-    }),
-  );
-  const phones = await Promise.all(turns.map((turn, i) => phoneOf(turn, jobs[i] as Case)));
-  const results = chosen.map((c, i) => {
-    const caseTurns = turns.slice(i * runs, (i + 1) * runs);
-    const casePhones = phones.slice(i * runs, (i + 1) * runs);
-    const scores = caseTurns.map((turn, at) => scoreRun(turn, casePhones[at] as PhoneLine[], c));
-    const right = scores.filter((score) => score.right).length;
-    return { ...c, turns: caseTurns, phones: casePhones, scores, right, passed: right * 2 > runs };
+const home = file.hosts[0] as HostSpec;
+const spaceOf = () =>
+  workspace({
+    home: home.name,
+    hosts: file.hosts,
+    projects: file.projects,
+    sessions: file.sessions,
+  });
+const system = (() => {
+  const space = spaceOf();
+  const groupOf = new Map(space.definitions.map((d) => [d.definition.name, d.group]));
+  return composeBotSystemPrompt({
+    name: file.bot.name,
+    description: file.bot.description,
+    soul: '',
+    instructions: file.bot.instructions,
+    facts: [],
+    engineCapabilities: [],
+    tools: space.tools(TOOLS).map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      group: (groupOf.get(tool.name) ?? 'sessions') as never,
+    })),
+  });
+})();
+
+const contextOf = (c: Case) =>
+  composeTurnContext({
+    now: new Date(file.now),
+    timeZone: 'Europe/Madrid',
+    homeHost: {
+      name: home.name,
+      online: home.online,
+      runningSessions: home.runningSessions ?? 0,
+    },
+    hosts: file.hosts.map((h) => ({
+      name: h.name,
+      online: h.online,
+      runningSessions: h.runningSessions ?? 0,
+    })),
+    lastContext: null,
+    channel: c.channel,
+    asItGoes: !control,
   });
 
-  const width = Math.max(...results.map((r) => r.id.length));
-  for (const r of results) {
-    console.log(
-      `${r.passed ? 'pass' : 'FAIL'}  ${r.id.padEnd(width)}  want ${r.expect.padEnd(6)}  got ${r.scores.map((s) => s.mark).join('')}  ${r.right}/${runs}`,
-    );
-    r.scores.forEach((score, at) => {
-      const turn = r.turns[at] as Turn;
-      console.log(`      run ${at + 1}: ${score.note}${turn.stopped ? ` [${turn.stopped}]` : ''}`);
-      console.log(show(r.phones[at] as PhoneLine[]));
-    });
-  }
-  const total = results.length * runs;
-  const right = results.reduce((sum, r) => sum + r.right, 0);
-  const steered = results.filter((r) => r.steer).flatMap((r) => r.scores.filter((s) => s.right));
-  const inALine = steered.filter((s) => s.answeredBeforeEnd).length;
-  const failed = results.filter((r) => !r.passed).length;
-  console.log(
-    `\n${via.model} (${via.engine})${control ? ', control: no as-it-goes line' : ''}: ${right}/${total} runs right; mid-work questions answered in a line of their own ${inALine}/${steered.length}; ${failed} of ${results.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, control, runs, results })}`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
+async function answer(c: Case) {
+  const turn = await actualTurn(via, {
+    system,
+    message: withTurnContext(contextOf(c), c.message),
+    // A fresh workspace each run: nothing one run did is seen by another.
+    tools: withSteer(spaceOf().tools(TOOLS), c),
+    maxTurns: MAX_TURNS,
+    maxTokens: 4096,
+  });
+  return { ...turn, phone: await phoneOf(turn, c) };
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+evalCommand({
+  dir: HERE,
+  about: {
+    model: via.model,
+    engine: via.engine,
+    ...(control ? { control: 'no as-it-goes line' } : {}),
+  },
+  cases: file.cases,
+  variants: { bot: null },
+  parallel: MAX_PARALLEL,
+  turn: answer,
+  grade: (turn, c) => {
+    const score = scoreRun(turn, turn.phone, c);
+    return [
+      check(
+        c.expect === 'single' ? 'one reply' : 'a line before the work, then the result',
+        score.right,
+        score.note,
+      ),
+    ];
+  },
+  show: (turn) => `${turn.stopped ? `[${turn.stopped}]` : ''}\n${show(turn.phone)}`,
 });

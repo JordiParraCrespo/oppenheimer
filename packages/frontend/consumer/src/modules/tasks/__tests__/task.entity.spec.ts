@@ -7,6 +7,7 @@ const task = (
     status: TaskEntity['status'];
     rank: string;
     dueDate: string | null;
+    priority: TaskEntity['priority'];
     sessions: TaskEntity['sessions'];
   }>,
 ) =>
@@ -17,6 +18,7 @@ const task = (
     rank: overrides.rank ?? 'V',
     title: 'Title',
     dueDate: overrides.dueDate ?? null,
+    priority: overrides.priority ?? null,
     sessions: overrides.sessions ?? [],
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -37,6 +39,15 @@ describe('TaskEntity', () => {
   it('orders a column byte by byte, as the API does', () => {
     const ranks = ['a', 'Z', 'V0', 'V'].map((rank) => task({ rank }));
     expect(ranks.sort(compareRank).map((t) => t.rank)).toEqual(['V', 'V0', 'Z', 'a']);
+  });
+
+  it('keeps the person’s order whatever the priorities, so an urgent task never jumps the queue', () => {
+    const rows = [
+      task({ rank: 'c' }),
+      task({ rank: 'b', priority: 'urgent' }),
+      task({ rank: 'a', priority: 'low' }),
+    ];
+    expect(rows.sort(compareRank).map((t) => t.rank)).toEqual(['a', 'b', 'c']);
   });
 
   it('leads with the session it started, else the latest linked', () => {

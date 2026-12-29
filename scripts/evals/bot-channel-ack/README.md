@@ -56,19 +56,8 @@ phone for every run.
 | `thanks-whatsapp` | WhatsApp | one reply, no line before it |
 | `what-can-you-do-telegram` | Telegram | one reply |
 
-Marks:
-
-- `A`: acknowledged, then the result, with the mid-work question answered
-  when there is one.
-- `S`: a single reply.
-- `a`: no short line before the work, or no result after it.
-- `s`: more than one reply when one was due.
-- `m`: the mid-work question went unanswered.
-- `-`: the phone got nothing.
-
-For the steer cases, the summary also counts how often the mid-work
-question was answered in a line of its own before the result, not folded
-into it.
+Each run's line says whether it was right and, when it was not, what the
+phone was missing, with the phone below it.
 
 ## Running it
 

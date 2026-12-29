@@ -1,14 +1,14 @@
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
-import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { hostAccessFake } from '../../../../../../hosts/__tests__/hosts-ports.spec-support';
+import { workSessionRepositoryFake } from '../../../../../__tests__/session-repository.spec-support';
+import { SessionLoaderResolver } from '../../../../../application/session-loader.resolver';
+import { WorkSessionEntity } from '../../../../../domain/work-session.entity';
 import {
   type SessionPortsFake,
   sessionPortsFake,
-} from '../../../__tests__/sessions-ports.spec-support';
-import type { SessionPortsOutcome } from '../../../application/previews/session-ports.port';
-import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import { WorkSessionEntity } from '../../../domain/work-session.entity';
+} from '../../../__tests__/previews-ports.spec-support';
+import type { SessionPortsOutcome } from '../../../application/session-ports.port';
 import { FindSessionPortsQuery } from '../find-session-ports.query';
 import { FindSessionPortsQueryHandler } from '../find-session-ports.query-handler';
 

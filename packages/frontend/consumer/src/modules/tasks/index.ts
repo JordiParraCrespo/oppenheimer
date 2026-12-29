@@ -2,7 +2,6 @@ export {
   afterTaskIdFor,
   type BoardCounts,
   type BoardFilter,
-  columnOf,
   filingOf,
   soleProjectOf,
   type TaskColumnPage,
