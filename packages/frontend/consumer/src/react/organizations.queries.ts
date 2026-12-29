@@ -25,7 +25,7 @@ export const organizationsKeys = {
  * Deliberately not cached for long: an address is free until somebody takes
  * it, and a stale `true` sends the reader into a create that then fails.
  */
-export function useCheckSlug(
+function useCheckSlug(
   slug: string | undefined,
   options?: Omit<UseQueryOptions<boolean, Error>, 'queryKey' | 'queryFn'>,
 ) {
@@ -39,6 +39,33 @@ export function useCheckSlug(
     retry: false,
     ...options,
   });
+}
+
+/** How a workspace address stands: not asked, being checked, free, or somebody's. */
+export type AddressStatus = 'idle' | 'checking' | 'ok' | 'taken';
+
+/**
+ * The availability verdict for a workspace address: `checking` while the
+ * reader types or the check is in flight, then `ok` or `taken` from
+ * `POST /organizations/check-slug`. `debounced` is `address` once it has held
+ * still (`CONSUMER_CONFIG.organizations.addressCheckDebounceMs`), by the
+ * client's own `useDebouncedValue`. Between a keystroke and the request it stays
+ * `checking`, never the previous verdict, or Continue gets pressed on a name
+ * that is gone. A failed check returns the error, neither `taken` nor an
+ * endless `checking`; the caller shows it and keeps Continue disabled.
+ */
+export function useAddressCheck(
+  address: string,
+  debounced: string,
+): { status: AddressStatus; error: Error | null } {
+  const settled = debounced === address;
+  // Nothing to ask until the reader stops typing, and nothing to ask about an empty address.
+  const { data, isFetching, error } = useCheckSlug(settled && debounced ? debounced : undefined);
+
+  if (!address) return { status: 'idle', error: null };
+  if (error && settled) return { status: 'idle', error };
+  if (!settled || isFetching || data === undefined) return { status: 'checking', error: null };
+  return { status: data ? 'ok' : 'taken', error: null };
 }
 
 /** The workspaces the signed-in user belongs to: their personal one, today. */

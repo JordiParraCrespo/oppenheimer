@@ -29,6 +29,21 @@ export const resetPasswordSchema = z.object({
   password: z.string().min(PASSWORD_MIN_LENGTH),
 });
 
+/**
+ * What a reset form asks for: the token rides in the link, so only the two
+ * password fields are typed. A `refine` states its own message, so the
+ * mismatch's is passed in translated; the schemas here carry none.
+ */
+export function newPasswordSchema(mismatch: string) {
+  return resetPasswordSchema
+    .pick({ password: true })
+    .extend({ confirmPassword: z.string().min(PASSWORD_LEGACY_MIN_LENGTH) })
+    .refine((values) => values.password === values.confirmPassword, {
+      path: ['confirmPassword'],
+      message: mismatch,
+    });
+}
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
   newPassword: z.string().min(PASSWORD_MIN_LENGTH),
@@ -39,3 +54,4 @@ export type RegisterDto = z.infer<typeof registerSchema>;
 export type ForgotPasswordDto = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
+export type NewPasswordValues = z.infer<ReturnType<typeof newPasswordSchema>>;
