@@ -10,7 +10,8 @@ const NEAREST_SPECS = { own: 12, other: 6 };
 const INTEGRATION = /\.integration\.spec\.tsx?$/;
 const NEEDS_MORE = /\.e2e\.spec\.tsx?$/;
 const APPLICATION = /\/app\.module\.ts$/;
-const REPOSITORY = /\/database\//;
+/** The mapper beside it turns one shape into another, with no database. */
+const REPOSITORY = /\/database\/(?!.*\.mapper\.ts$)/;
 const DOMAIN = /\/domain\//;
 
 export const isIntegration = (spec) => INTEGRATION.test(spec);
