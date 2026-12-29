@@ -11,9 +11,9 @@ import { WhatsappStatus } from './whatsapp-status';
 
 /**
  * One linked number: its name over the number, its host and its name on
- * WhatsApp; how its device stands; Pair again (when the device is gone, or a
- * pairing has no code to show) and Unlink. While it pairs, the code to scan
- * is drawn under it. The row owns whether the unlink dialog is open; the
+ * WhatsApp; a tag for its device only while it is not connected; Pair again
+ * (when the device is gone, or a pairing has no code to show) and Unlink.
+ * While it pairs, the code to scan is drawn under it. The row owns whether the unlink dialog is open; the
  * dialog owns its write.
  */
 export function WhatsappAccountRow({
@@ -29,7 +29,9 @@ export function WhatsappAccountRow({
   const modules = useQrModules(account.isPairing ? account.qr : null);
   const canPair =
     account.hostOnline && (account.needsPairing || (account.isPairing && !account.qr));
+  const connected = account.hostOnline && account.status === 'connected';
   const meta = [
+    connected ? t('settings.whatsapp.status.connected') : null,
     account.number ?? t('settings.whatsapp.notPairedYet'),
     account.displayName,
     t('settings.whatsapp.onHost', { host: hostName ?? t('settings.whatsapp.unknownHost') }),
@@ -44,7 +46,11 @@ export function WhatsappAccountRow({
         align="center"
         data-testid="whatsapp-account"
         meta={meta}
-        kind={<WhatsappStatus status={account.status} hostOnline={account.hostOnline} />}
+        kind={
+          connected ? undefined : (
+            <WhatsappStatus status={account.status} hostOnline={account.hostOnline} />
+          )
+        }
         actions={
           <>
             <Button

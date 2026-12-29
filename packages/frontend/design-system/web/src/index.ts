@@ -529,6 +529,7 @@ export {
   SettingsGroup,
   SettingsHeading,
   SettingsListRow,
+  SettingsListRowOpen,
   SettingsListRowSkeleton,
   SettingsRow,
   SettingsSaveRow,
