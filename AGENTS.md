@@ -58,6 +58,7 @@ packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on 
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
              evals-sdk (runs an eval: cases, checks, judges, one version against another)
+             mascots (the bots' plush characters: clips, stills and the Blender scripts; no React)
              translations (i18n JSON) · math (exact numbers and money; depends on nothing)
              backend/  agents authz cache core ddd email error-reporting i18n llm storage
              frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
@@ -72,7 +73,7 @@ Who uses whom:
 ```
 tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/* · math → api, shared, backend/i18n
 agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
-translations → web, landing, frontend/web, api (email copy via backend/i18n)
+mascots → design-system/web · translations → web, landing, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, landing, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web
 frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → go/httpx · go/* → runner

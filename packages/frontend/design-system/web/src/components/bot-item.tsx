@@ -56,7 +56,7 @@ function BotItem({
   name: string;
   initials: string;
   image?: string;
-  /** The bot's colour and id: with no photo, its drawn face; without, its initials. */
+  /** The bot's colour: with no photo, its character's face; without, its initials. */
   face?: BotFaceSpec;
   /** The last message, shown in the row's tooltip. */
   preview?: React.ReactNode;

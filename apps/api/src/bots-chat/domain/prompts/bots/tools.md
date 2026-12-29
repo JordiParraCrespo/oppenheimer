@@ -90,7 +90,7 @@ The bots to change, from list_bots. Required.
 
 <!-- fragment: update-bot-avatar-color -->
 
-The colour its face is drawn in. Unchanged when omitted.
+Its avatar colour, which is the character it is: Meitner (mint), Oppie (tangerine), Albert (snow), Bohr (sky), Curie (lilac), Noether (lemon), Feynman (coral) or Wu (moss). Unchanged when omitted.
 
 <!-- fragment: update-bot-provider -->
 

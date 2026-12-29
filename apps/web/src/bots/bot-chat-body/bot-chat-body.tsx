@@ -77,10 +77,7 @@ export function BotChatBody({
             </QueryState.Pending>
             <QueryState.Error fallback={t('bots.chat.loadFailed')} />
             <QueryState.Data>
-              <BotTranscript
-                botId={bot.id}
-                hello={<BotHello name={bot.name} initials={bot.initials} face={bot.face} />}
-              />
+              <BotTranscript botId={bot.id} hello={<BotHello bot={bot} />} />
             </QueryState.Data>
           </QueryState>
           <BotUsageCard botId={bot.id} />

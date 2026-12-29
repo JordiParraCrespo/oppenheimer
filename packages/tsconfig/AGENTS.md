@@ -13,6 +13,9 @@ tsconfig.nestjs.json    # backend (apps/api, backend/*)
 tsconfig.nextjs.json    # Next.js apps (showcases)
 vite-chunks.mjs         # Rollup manualChunks for the Vite SPA
 vitest-frontend.mjs     # shared Vitest project config for the frontend apps/kits
+vitest-shared-world.mjs # what specs sharing a module graph must leave as they found it
+vitest-module-mock.mjs  # the calls that keep a spec out of a shared module graph
+vitest-logic-guard.mjs  # the setup file of the frontend's specs that share one
 ```
 
 Consumers reference the tsconfigs via

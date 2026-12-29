@@ -15,6 +15,9 @@ type ChatNavigatorItem = {
 const REACH = ['w-7', 'w-5', 'w-4', 'w-3'];
 const REST = 'w-2';
 
+/** How many marks stay in view past the current one, so pressing the last one in view always shows more. */
+const AHEAD = 4;
+
 /** Where a key takes the focus from the mark at `at`; none for a key the strip leaves alone. */
 function keyTarget(key: string, at: number, count: number): number | null {
   if (key === 'ArrowUp') return Math.max(0, at - 1);
@@ -32,7 +35,8 @@ function keyTarget(key: string, at: number, count: number): number | null {
  * draws for that message (`ChatNavigatorPreview`); pressing it is `onJump`.
  *
  * It is one tab stop: the arrows, Home and End move along it. A strip taller
- * than its box scrolls, and keeps the current mark in view. The card only
+ * than its box shows the stretch around the current mark, and follows it: a
+ * wheel over the marks is the chat's, never the strip's own. The card only
  * shows, so it takes no pointer and nothing in it can be pressed.
  */
 function ChatNavigator({
@@ -61,10 +65,10 @@ function ChatNavigator({
   // The strip's one tab stop.
   const stop = [pointedAt, currentAt, items.length - 1].find((at) => at >= 0);
 
-  // Brings the current mark into the strip's view as it changes, and as the
-  // strip's box does: a shorter window, or a strip hidden and shown again,
-  // which comes back at its top. The observer calls once as it starts. It
-  // scrolls the strip alone: `scrollIntoView` would move the chat too.
+  // Keeps the current mark in the strip's view, with some past it, as it
+  // changes and as the strip's box does: a shorter window, or a strip hidden
+  // and shown again, which comes back at its top. The observer calls once as it
+  // starts. It scrolls the strip alone: `scrollIntoView` would move the chat too.
   React.useEffect(() => {
     const box = strip.current;
     if (!box || currentAt < 0 || typeof ResizeObserver === 'undefined') return;
@@ -72,7 +76,8 @@ function ChatNavigator({
       const mark = box.querySelector<HTMLElement>('[aria-current]');
       if (!mark) return;
       const over = mark.getBoundingClientRect().top - box.getBoundingClientRect().top;
-      if (over < 0 || over > box.clientHeight - mark.offsetHeight) {
+      const ahead = AHEAD * mark.offsetHeight;
+      if (over < ahead || over > box.clientHeight - mark.offsetHeight - ahead) {
         box.scrollTop += over - box.clientHeight / 2;
       }
     });
@@ -95,7 +100,7 @@ function ChatNavigator({
         data-slot="chat-navigator"
         aria-label={label}
         onPointerLeave={() => setPointed(null)}
-        className={cn('no-scrollbar flex w-9 flex-col overflow-y-auto', className)}
+        className={cn('flex w-9 flex-col overflow-hidden', className)}
       >
         {items.map((item, at) => {
           const reach = pointedAt < 0 ? undefined : REACH[Math.abs(at - pointedAt)];

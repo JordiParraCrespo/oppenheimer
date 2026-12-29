@@ -292,15 +292,15 @@ sentence still holds:
   `SidebarEmptyCard`, and the chat a centred `ChatEmptyState`. A bot's message to another is a `BotExchange`, and the
   instructions it proposes for itself a `ProposedFile`. Its photo is
   picked with `AvatarPicker`. The photos are the product's own: the
-  export's portraits are of real people and never ship. Until there is a
-  set we may use, a bot's face is drawn: a hatted face in one of the
-  export's eight colours (`--avatar-*`, the same in both themes), cut out
-  like a sticker on a darker shade of it, the hat, eyes and mouth picked
-  from the bot's id (`internal/bot-face.tsx`). `BotAvatar` and `BotItem`
-  take `face` (the colour, the id and any `parts` its owner picked);
-  without it, the initials. Profile picks the colour with
-  `AvatarColorPicker` and the face with `BotFacePicker` (a row each for
-  hat, eyes and mouth).
+  export's portraits are of real people and never ship. A bot is one of the
+  eight plush scientists of `@oppenheimer/mascots`, one for each of the
+  export's colours (`--avatar-*`, the same in both themes). `BotAvatar` and
+  `BotItem` take `face` (the colour); without it, the initials. Up to 44px
+  that is the character's face, still; from 56px the whole character moves
+  as `mood` says (`Mascot`), its still in place of the clip under reduced
+  motion. That idle motion is the product's character, picked by its
+  owner; nothing else moves to look alive. Profile picks one with
+  `BotCharacterPicker`.
   A bot's routine is a `RoutineCard`, read and edited in place
   (`RoutineItem` is the workspace's, in the sidebar); records in a settings
   card are `SettingsListRow`s over a `SettingsAddRow`; `SettingsTopBar`
