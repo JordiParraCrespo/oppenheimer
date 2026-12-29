@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { SESSION_HOST_READ_STATES, type SessionHostReadState } from '@oppenheimer/shared';
 import {
   SESSION_CHANGE_STATUSES,
   SESSION_CHANGES_SCOPES,
@@ -89,11 +90,11 @@ export class SessionCheckoutChangesDto {
 
 export class SessionChangesResponseDto {
   @ApiProperty({
-    enum: ['listed', 'host_offline', 'not_supported'],
+    enum: SESSION_HOST_READ_STATES,
     description:
       '`listed`: `checkouts` is what the host read now. `host_offline`: the host has no link. `not_supported`: its runner cannot read changes, or the session is not on it.',
   })
-  state!: 'listed' | 'host_offline' | 'not_supported';
+  state!: SessionHostReadState;
 
   @ApiProperty({ enum: SESSION_CHANGES_SCOPES })
   scope!: SessionChangesScope;

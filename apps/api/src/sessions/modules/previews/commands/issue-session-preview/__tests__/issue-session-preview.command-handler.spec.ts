@@ -2,20 +2,20 @@ import { ConfigService } from '@nestjs/config';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
+import { memoryCacheFake } from '../../../../../../__tests__/cache-fake.spec-support';
 import {
   type HostAccessFake,
   hostAccessFake,
-} from '../../../../hosts/__tests__/hosts-ports.spec-support';
-import { HostErrors } from '../../../../hosts/domain/hosts.errors';
+} from '../../../../../../hosts/__tests__/hosts-ports.spec-support';
+import { HostErrors } from '../../../../../../hosts/domain/hosts.errors';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
-} from '../../../__tests__/session-repository.spec-support';
-import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import { AttachTicketFactory } from '../../../application/terminal/attach-ticket.factory';
-import { previewAddressOf } from '../../../domain/previews/session-preview.policy';
-import { WorkSessionEntity } from '../../../domain/work-session.entity';
+} from '../../../../../__tests__/session-repository.spec-support';
+import { SessionLoaderResolver } from '../../../../../application/session-loader.resolver';
+import { AttachTicketFactory } from '../../../../../application/terminal/attach-ticket.factory';
+import { WorkSessionEntity } from '../../../../../domain/work-session.entity';
+import { previewAddressOf } from '../../../domain/session-preview.policy';
 import { IssueSessionPreviewCommand } from '../issue-session-preview.command';
 import { IssueSessionPreviewCommandHandler } from '../issue-session-preview.command-handler';
 

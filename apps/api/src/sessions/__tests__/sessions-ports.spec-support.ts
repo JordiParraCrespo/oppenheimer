@@ -5,8 +5,9 @@ import type { SessionChangesPort } from '../application/checkouts/session-change
 import type { CloudFilesPort } from '../application/cloud/cloud-files.port';
 import type { SessionDispatchPort } from '../application/launch/session-dispatch.port';
 import type { SessionSpawnPort } from '../application/launch/session-spawn.port';
-import type { SessionPortsPort } from '../application/previews/session-ports.port';
+import type { SessionLoaderPort } from '../application/session-loader.port';
 import type { SessionLookupPort } from '../application/session-lookup.port';
+import type { AttachTicketIssuerPort } from '../application/terminal/attach-ticket-issuer.port';
 import type { SessionWindowsPort } from '../application/terminal/session-windows.port';
 import type { SessionSharedFilesPort } from '../application/transcript/session-shared-files.port';
 import type { SessionTranscriptPort } from '../application/transcript/session-transcript.port';
@@ -165,15 +166,6 @@ export function sessionTranscriptFake(
   });
 }
 
-export type SessionPortsFake = PortFake<SessionPortsPort>;
-
-export function sessionPortsFake(answers: Partial<SessionPortsPort> = {}): SessionPortsFake {
-  const fake = fakeOf<SessionPortsPort>('SessionPortsPort');
-  return fake.track({
-    list: vi.fn(answers.list ?? fake.unexpected('list')),
-  });
-}
-
 export type SessionSharedFilesFake = PortFake<SessionSharedFilesPort>;
 
 export function sessionSharedFilesFake(
@@ -212,4 +204,24 @@ export function sessionMeterRepositoryFake(
   return fake.track({
     recordForHost: vi.fn(answers.recordForHost ?? fake.unexpected('recordForHost')),
   });
+}
+
+export type SessionLoaderFake = PortFake<SessionLoaderPort>;
+
+export function sessionLoaderFake(answers: Partial<SessionLoaderPort> = {}): SessionLoaderFake {
+  const fake = fakeOf<SessionLoaderPort>('SessionLoaderPort');
+  return fake.track({
+    find: vi.fn(answers.find ?? fake.unexpected('find')),
+    requireLive: vi.fn(answers.requireLive ?? fake.unexpected('requireLive')),
+    requireLiveOnHost: vi.fn(answers.requireLiveOnHost ?? fake.unexpected('requireLiveOnHost')),
+  });
+}
+
+export type AttachTicketIssuerFake = PortFake<AttachTicketIssuerPort>;
+
+export function attachTicketIssuerFake(
+  answers: Partial<AttachTicketIssuerPort> = {},
+): AttachTicketIssuerFake {
+  const fake = fakeOf<AttachTicketIssuerPort>('AttachTicketIssuerPort');
+  return fake.track({ issue: vi.fn(answers.issue ?? fake.unexpected('issue')) });
 }

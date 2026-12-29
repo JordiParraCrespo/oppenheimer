@@ -6,7 +6,7 @@ import { ApiProblemResponse } from '@oppenheimer/backend-core';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { OptionalApiAuthGuard } from '../../../auth/guards/optional-api-auth.guard';
-import type { IssuedAttachTicket } from '../../application/terminal/attach-ticket.factory';
+import type { IssuedAttachTicket } from '../../application/terminal/attach-ticket-issuer.port';
 import { CurrentShareViewer } from '../../decorators/current-share-viewer.decorator';
 import type { SessionShareViewer } from '../../domain/sharing/session-share.entity';
 import { AttachTicketResponseDto } from '../../dtos/session.response.dto';

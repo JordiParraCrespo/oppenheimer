@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { codingAgentSchema, promptSchema } from './primitives.js';
 import { sessionLaunchSchema } from './session.schema.js';
+import { SESSION_HOST_READ_STATES } from './session-host-read.schema.js';
 
 /**
  * A session's terminal windows as the console reads them
@@ -32,7 +33,7 @@ export const sessionTerminalWindowSchema = z.object({
 export type SessionTerminalWindow = z.infer<typeof sessionTerminalWindowSchema>;
 
 /** Whether the host answered: `host_offline` and `not_supported` come with no windows. */
-export const sessionWindowsStateSchema = z.enum(['listed', 'host_offline', 'not_supported']);
+export const sessionWindowsStateSchema = z.enum(SESSION_HOST_READ_STATES);
 
 export type SessionWindowsState = z.infer<typeof sessionWindowsStateSchema>;
 
