@@ -1,20 +1,25 @@
 // What the scheduled run tells the `main-red` issue, against a stand-in
 // GitHub. The regression these guard: a run that lost its runner failed with
-// nobody told, because only a job that reached its last step could report.
+// nobody told, because only a job that reached its last step could report; and
+// a part of the split run that says nothing reads as one that found nothing.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { SKIPPABLE } from './plan.mjs';
 
 const SCRIPT = resolve(import.meta.dirname, 'report-main.mjs');
 const WORKFLOW = resolve(import.meta.dirname, '../../.github/workflows/ci.yml');
 
-/** Runs the report with these issues open, and returns every write it made. */
-async function report(outcome, open = []) {
+/**
+ * Runs the report with these issues open and these parts' reports downloaded,
+ * and returns every write it made.
+ */
+async function report(outcome, { open = [], parts = {} } = {}) {
   const writes = [];
   const server = createServer(async (req, res) => {
     let body = '';
@@ -27,8 +32,12 @@ async function report(outcome, open = []) {
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  // An empty directory: no `.ci-local/report.md`, as on a fresh VM.
   const cwd = mkdtempSync(join(tmpdir(), 'report-main-'));
+  for (const [part, text] of Object.entries(parts)) {
+    const dir = join(cwd, '.ci-local/parts', `ci-report-${part}`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'report.md'), text);
+  }
   try {
     const child = spawn(process.execPath, [SCRIPT], {
       cwd,
@@ -41,6 +50,7 @@ async function report(outcome, open = []) {
         GITHUB_SHA: 'f7fb4dabbf2c0000',
         RUN_URL: 'https://example.test/run',
         OUTCOME: outcome,
+        PARTS: 'checks,unit,suites',
       },
     });
     const [code] = await once(child, 'exit');
@@ -53,7 +63,7 @@ async function report(outcome, open = []) {
 }
 
 test('a run that could not report opens the issue, and claims no failing step', async () => {
-  const [issue, ...rest] = await report('unheard');
+  const [issue, ...rest] = await report('failure');
   assert.equal(rest.length, 0);
   assert.equal(issue.path, '/repos/o/r/issues');
   assert.deepEqual(issue.labels, ['main-red']);
@@ -63,7 +73,7 @@ test('a run that could not report opens the issue, and claims no failing step', 
 });
 
 test('a run that could not report comments on an issue already open, and never closes it', async () => {
-  const writes = await report('unheard', [{ number: 3 }]);
+  const writes = await report('failure', { open: [{ number: 3 }] });
   assert.deepEqual(
     writes.map((w) => `${w.method} ${w.path}`),
     ['POST /repos/o/r/issues/3/comments'],
@@ -71,16 +81,45 @@ test('a run that could not report comments on an issue already open, and never c
 });
 
 test('a green run closes the open issue', async () => {
-  const writes = await report('success', [{ number: 3 }]);
+  const writes = await report('success', { open: [{ number: 3 }] });
   assert.equal(writes.at(-1).path, '/repos/o/r/issues/3');
   assert.equal(writes.at(-1).state, 'closed');
 });
 
-test('a job of its own speaks for a run whose main-red step did not run', () => {
-  const workflow = readFileSync(WORKFLOW, 'utf8');
-  assert.match(workflow, /^ {6}reported: \$\{\{ steps\.main-red\.outcome \}\}$/m);
-  assert.match(workflow, /^ {8}id: main-red$/m);
-  const [, job] = workflow.split(/^ {2}report-unheard:$/m);
+const GREEN =
+  '| Job | Step | Result | Time |\n| --- | --- | --- | --- |\n| lint | Biome | ✅ passed | 9s |\n';
+const RED =
+  '| Job | Step | Result | Time |\n| --- | --- | --- | --- |\n| test | turbo test | ❌ failed | 9s |\n';
+
+test('the issue names the failed step of whichever part had it, and the part that said nothing', async () => {
+  const [issue] = await report('failure', { parts: { checks: GREEN, unit: RED } });
+  assert.match(issue.body, /\| test \| turbo test \| ❌ failed/);
+  assert.doesNotMatch(issue.body, /Biome/);
+  assert.match(issue.body, /lost runner looks like: `suites`\./);
+});
+
+test('a failure every part reported claims no lost runner', async () => {
+  const [issue] = await report('failure', { parts: { checks: GREEN, unit: RED, suites: GREEN } });
+  assert.match(issue.body, /Reproduce with/);
+  assert.doesNotMatch(issue.body, /lost runner/);
+});
+
+const workflow = readFileSync(WORKFLOW, 'utf8');
+const parts = [...workflow.matchAll(/^ {10}- part: (\S+)\n {12}skip: (\S+)$/gm)].map(
+  ([, part, skip]) => ({ part, skip: skip.split(',') }),
+);
+
+test('every job of the pipeline runs in exactly one part of the scheduled run', () => {
+  assert.equal(parts.length, 3);
+  for (const job of SKIPPABLE) {
+    const running = parts.filter(({ skip }) => !skip.includes(job)).map(({ part }) => part);
+    assert.equal(running.length, 1, `${job} runs in ${running.join(', ') || 'no part'}`);
+  }
+});
+
+test('a job of its own speaks for every part, whatever became of them', () => {
+  const [, job] = workflow.split(/^ {2}report:$/m);
   assert.match(job, /^ {4}needs: ci$/m);
-  assert.match(job, /^ {4}if: .*!cancelled\(\).*needs\.ci\.outputs\.reported != 'success'/m);
+  assert.match(job, /^ {4}if: \$\{\{ !cancelled\(\) && github\.ref == 'refs\/heads\/main' \}\}$/m);
+  assert.match(job, new RegExp(`^ {10}PARTS: ${parts.map(({ part }) => part).join(',')}$`, 'm'));
 });

@@ -111,6 +111,15 @@ test('--skip leaves a job out, and skipping both suites starts no stack', () => 
   assert.equal(teardown(steps), null);
 });
 
+test('the suites without the test job build the API they run against', () => {
+  const steps = plan(everything('@oppenheimer/api'), {
+    skip: new Set(['lint', 'evals', 'go', 'test']),
+  });
+  assert.deepEqual([...new Set(steps.map((s) => s.job))], ['services', 'integration', 'e2e']);
+  assert.deepEqual(step(steps, 'services/stack up').after, ['services/build the API']);
+  assert.ok(step(steps, 'services/build the API').args.includes('--filter=@oppenheimer/api'));
+});
+
 test('the stack is asked to come down after the run, keeping a console it serves', () => {
   const steps = plan(affected('@oppenheimer/api'));
   assert.deepEqual(teardown(steps), [

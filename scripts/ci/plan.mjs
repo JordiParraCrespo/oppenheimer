@@ -415,8 +415,18 @@ export function plan(
       'api-port-free',
     ]);
     add('services', 'stack services', 'node', ['scripts/stack/stack.mjs', 'up', '--no-api']);
+    // With the test job skipped, nothing else builds the API the stack runs.
+    if (skip.has('test')) {
+      add('services', 'build the API', 'pnpm', [
+        'turbo',
+        'run',
+        'build',
+        '--filter=@oppenheimer/api',
+        '--filter=@oppenheimer/e2e',
+      ]);
+    }
     add('services', 'stack up', 'node', ['scripts/stack/stack.mjs', 'up', '--no-build'], {
-      after: [BUILD],
+      after: [skip.has('test') ? 'services/build the API' : BUILD],
     });
     if (needsIntegration) {
       // Ryuk is one more image to pull from Docker Hub; every suite stops its
