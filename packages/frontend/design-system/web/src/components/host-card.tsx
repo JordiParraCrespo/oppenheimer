@@ -13,13 +13,13 @@ type HostCardStatus = 'running' | 'idle' | 'offline';
 // A container, so the card stacks by its own width, wherever it is drawn.
 const FRAME = '@container grid grid-cols-[7px_minmax(0,1fr)] gap-x-3.5 rounded-lg border border-border-subtle bg-card pr-4 pl-5';
 
-// The card's own row: side by side, or one under the other on a phone, where
-// the actions alone are as wide as the card.
-const ROW = 'flex flex-col gap-2.5 py-4.5 @xl:flex-row @xl:items-center @xl:gap-3.5';
+// The card's own row: side by side or, on a phone, the name over the rest, and
+// the actions under the state where they do not fit beside it.
+const ROW = 'flex flex-wrap items-center gap-x-3.5 gap-y-2.5 py-4.5 @xl:flex-nowrap';
 const DOT = 'mt-6 size-[7px] rounded-pill @xl:mt-0 @xl:self-center';
-const IDENTITY = 'flex min-w-0 flex-col gap-0.75 @xl:flex-1';
+const IDENTITY = 'flex min-w-0 basis-full flex-col gap-0.75 @xl:flex-1';
 const STATE =
-  'flex flex-wrap items-baseline gap-x-2.5 gap-y-0.75 @xl:min-w-30 @xl:shrink-0 @xl:flex-col @xl:items-end @xl:text-right';
+  'flex grow flex-wrap items-baseline gap-x-2.5 gap-y-0.75 @xl:min-w-30 @xl:shrink-0 @xl:grow-0 @xl:flex-col @xl:items-end @xl:text-right';
 
 /** What an offline host is holding up, and how to bring it back. */
 type HostCardOffline = {
