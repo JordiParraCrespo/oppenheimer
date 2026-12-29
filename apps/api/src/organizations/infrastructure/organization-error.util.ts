@@ -4,6 +4,7 @@ import {
   type BetterAuthFailure,
   betterAuthInvoker,
 } from '../../auth/infrastructure/better-auth.util';
+import { ORGANIZATION_HOLDS_SESSIONS } from '../../auth/infrastructure/organization-delete-hook.util';
 import { OrganizationErrors } from '../domain/organization.errors';
 
 /**
@@ -23,6 +24,8 @@ const BY_UPSTREAM_CODE: Readonly<Record<string, ErrorDefinition>> = {
   USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: OrganizationErrors.NOT_A_MEMBER,
   YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION: OrganizationErrors.NOT_A_MEMBER,
   INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION: OrganizationErrors.NOT_A_MEMBER,
+
+  [ORGANIZATION_HOLDS_SESSIONS]: OrganizationErrors.HOLDS_SESSIONS,
 
   MEMBER_NOT_FOUND: OrganizationErrors.MEMBER_NOT_FOUND,
   USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: OrganizationErrors.ALREADY_A_MEMBER,

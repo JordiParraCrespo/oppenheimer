@@ -3413,7 +3413,7 @@
             }
           },
           "409": {
-            "description": "ORG_002 / ORG_014 — The slug is taken, or an organization limit has been reached",
+            "description": "ORG_017 — It still holds sessions; nothing was deleted",
             "content": {
               "application/problem+json": {
                 "schema": {
