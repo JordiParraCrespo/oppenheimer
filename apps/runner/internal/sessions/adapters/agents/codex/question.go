@@ -50,15 +50,19 @@ func (c *chatReader) ask(id, at, callID, arguments string) [][]byte {
 func (c *chatReader) answered(callID, output string) (string, bool) {
 	questions, ok := c.asked[callID]
 	delete(c.asked, callID)
-	if ok && strings.Contains(output, abortedByUser) {
-		return output, true
-	}
 	var given struct {
 		Answers map[string]struct {
 			Answers []string `json:"answers"`
 		} `json:"answers"`
 	}
-	if !ok || json.Unmarshal([]byte(output), &given) != nil {
+	if !ok {
+		return "", false
+	}
+	// The answers first: one of them can say the words of a dismissal.
+	if json.Unmarshal([]byte(output), &given) != nil {
+		if strings.Contains(output, abortedByUser) {
+			return output, true
+		}
 		return "", false
 	}
 	answers := map[string]string{}
