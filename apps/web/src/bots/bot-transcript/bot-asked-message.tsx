@@ -38,6 +38,7 @@ export function BotAskedMessage({
     <ChatUserMessage
       tone="wash"
       data-message-id={message.id}
+      data-sent-message={message.id}
       time={dateFormatter(locale, { timeStyle: 'short' }).format(message.createdAt)}
       actions={
         <>

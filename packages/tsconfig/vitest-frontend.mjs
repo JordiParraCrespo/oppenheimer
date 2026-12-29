@@ -52,6 +52,7 @@ const NEEDS_DOM =
 const LOGIC_GUARD = fileURLToPath(new URL('./vitest-logic-guard.mjs', import.meta.url));
 /** Per worker: `apps/web` peaks at 5.1GB with it, 8.7GB without, and runs no slower. */
 const VM_MEMORY_LIMIT = '1GB';
+const NODE_LOCATION = fileURLToPath(new URL('./vitest-node-location.mjs', import.meta.url));
 
 /** The specs of the `logic` project, by path from `root`. */
 function logicSpecs(root) {
@@ -81,6 +82,7 @@ export function frontendVitestProjects({ root, react, alias }) {
           name: 'unit',
           pool: 'vmThreads',
           environment: 'jsdom',
+          setupFiles: [NODE_LOCATION],
           include: ALL_SPECS,
           exclude: [RENDER_BUDGET, ...logic],
         },

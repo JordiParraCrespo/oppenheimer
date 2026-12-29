@@ -18,6 +18,7 @@ import (
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
@@ -107,14 +108,9 @@ type linkHandler struct {
 	// router holds what takes each message (messages).
 	router  link.Router
 	ownOnce sync.Once
-	// cloudStarts holds the sessions whose cloud start (`claude --cloud`, a
-	// Codex cloud thread) is running or done (link_cloud.go), so a create sent
-	// again does not start a second.
-	cloudStarts sync.Map
-	// codexReporting holds, by session, the Codex status whose event waits on
-	// the control plane's ack (link_cloud_codex.go), so a poll in between does
-	// not send it twice.
-	codexReporting sync.Map
+	// cloud is the sessions this account starts in their agent's own cloud
+	// (link_cloud.go).
+	cloud *sessions.CloudSessions
 
 	// streams are the open attachments (terminals, port tunnels, device
 	// screens) and the link they belong to.
@@ -190,6 +186,7 @@ func (d *Daemon) linkLoop(ctx context.Context, logger *slog.Logger, identity pai
 	handler.reporter.OnlyFor(handler.carries)
 	handler.credentials = newCredentialBroker(client, pairing.Unseal, view.Get)
 	handler.spawns = newSpawnBroker(client)
+	handler.startCloud()
 	d.links.add(identity.Account(), handler)
 	defer d.links.remove(identity.Account(), handler)
 	d.Sessions.SetPublisher(d.links)
@@ -211,7 +208,7 @@ func (d *Daemon) linkLoop(ctx context.Context, logger *slog.Logger, identity pai
 		telegram,
 		lifecycle.Part{Name: "commands", Stop: handler.stopCommands},
 		lifecycle.Part{Name: "codex cloud", Run: func(ctx context.Context) error {
-			handler.watchCodexCloud(ctx)
+			handler.cloud.WatchCodex(ctx)
 			return nil
 		}},
 		lifecycle.Part{Name: "event resends", Run: func(ctx context.Context) error {

@@ -11,6 +11,7 @@
     "vitest-logic-guard.mjs",
     "vitest-module-mock.d.mts",
     "vitest-module-mock.mjs",
+    "vitest-node-location.mjs",
     "vitest-shared-world.d.mts",
     "vitest-shared-world.mjs"
   ],

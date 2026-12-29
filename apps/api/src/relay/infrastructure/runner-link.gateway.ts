@@ -536,7 +536,9 @@ export class RunnerLinkGateway {
         link.attachment(message.attachmentId)?.credit?.(message.bytes);
         return;
       case 'attachment.closed':
-        link.attachment(message.attachmentId)?.closed('runner_closed', message.reason);
+        link
+          .attachment(message.attachmentId)
+          ?.closed(message.reattach ? 'reattach' : 'runner_closed', message.reason);
         link.closeAttachment(message.attachmentId);
         return;
       case 'credentials.token':

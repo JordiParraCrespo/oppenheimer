@@ -4,8 +4,7 @@ import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type BotProfileValues } from '@/bots/screens/bot-profile/bot-profile-settings/bot-profile-card/bot-profile-form';
-import { BotAvatarColor } from './bot-avatar-color';
-import { BotAvatarFace } from './bot-avatar-face';
+import { BotCharacter } from './bot-character';
 import { BotGroupSelect } from './bot-group-select';
 import { BotProfileForm } from './bot-profile-form';
 
@@ -14,15 +13,14 @@ function profileValues(bot: BotEntity): BotProfileValues {
     name: bot.name,
     description: bot.description,
     avatarColor: bot.avatarColor,
-    avatarFace: bot.avatarFace,
     groupId: bot.groupId,
   };
 }
 
 /**
- * The Profile card: name, description, colour, face and sidebar group, one
+ * The Profile card: name, description, character and sidebar group, one
  * draft saved together by the card's Save, like every bot settings page. The
- * colour, the face and the group are rows that bind their own field of the form, and
+ * character and the group are rows that bind their own field of the form, and
  * wait while a save is in flight like the text fields do: a pick made then
  * would be overwritten when the saved bot resets the form.
  */
@@ -49,8 +47,7 @@ export function BotProfileCard({ bot }: { bot: BotEntity }) {
     >
       {(control) => (
         <>
-          <BotAvatarColor bot={bot} control={control} pending={save.isPending} />
-          <BotAvatarFace botId={bot.id} control={control} pending={save.isPending} />
+          <BotCharacter bot={bot} control={control} pending={save.isPending} />
           <BotGroupSelect botId={bot.id} control={control} pending={save.isPending} />
         </>
       )}

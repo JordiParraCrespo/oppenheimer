@@ -131,6 +131,19 @@ describe('CreateBotCommandHandler', () => {
     expect(bot.createdByUserId).toBe(userId);
   });
 
+  it('starts a bot named after a character as that character', async () => {
+    const { handler, written } = setup(['Scout']);
+    await handler.execute(new CreateBotCommand({ scope: scope(), input: { name: 'Feynman' } }));
+    expect(written().bot.avatarColor).toBe('coral');
+  });
+
+  it('keeps the colour it is given over its namesake', async () => {
+    const { handler, written } = setup();
+    const input = { name: 'Feynman', avatarColor: 'moss' as const };
+    await handler.execute(new CreateBotCommand({ scope: scope(), input }));
+    expect(written().bot.avatarColor).toBe('moss');
+  });
+
   it('numbers a name it is given when the workspace already has it', async () => {
     const { handler, written } = setup(['Scout']);
     await handler.execute(new CreateBotCommand({ scope: scope(), input: { name: 'Scout' } }));

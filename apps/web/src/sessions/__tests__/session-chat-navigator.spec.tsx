@@ -53,7 +53,7 @@ function open(entries: string[]) {
   return chat;
 }
 
-const strip = () => screen.getByRole('navigation', { name: 'sessions.chat.navigator.label' });
+const strip = () => screen.getByRole('navigation', { name: 'common.chat.navigator.label' });
 const marks = () => within(strip()).getAllByRole('button');
 const card = () => document.querySelector<HTMLElement>('[data-slot="chat-navigator-card"]');
 
@@ -84,7 +84,7 @@ describe('SessionChatNavigator', () => {
   it('says a message the agent has not answered is being worked on, and names it by its first line', () => {
     open([...talk(1), prompt(1, 'Look at this\nand that')]);
     fireEvent.pointerEnter(marks()[1]);
-    expect(card()?.textContent).toBe('Look at thissessions.chat.navigator.working');
+    expect(card()?.textContent).toBe('Look at thiscommon.chat.navigator.working');
   });
 
   it('cuts a long answer without splitting an emoji', () => {

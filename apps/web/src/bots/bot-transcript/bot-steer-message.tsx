@@ -26,6 +26,7 @@ export function BotSteerMessage({
       <ChatUserMessage
         tone="wash"
         data-message-id={message.id}
+        data-sent-message={message.id}
         className="w-full"
         time={time}
         actions={<CopyTextButton text={message.content} label={t('bots.chat.copyMessage')} />}

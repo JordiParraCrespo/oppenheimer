@@ -12,7 +12,6 @@ import {
 import type { ChatAttach } from '../lib/chat-view';
 import { useChatFind } from './hooks/use-chat-find';
 import { useDrawnTurns } from './hooks/use-drawn-turns';
-import { useJumpToTurn } from './hooks/use-jump-to-turn';
 import { SessionChatAttachingSend } from './session-chat-attaching-send';
 import { SessionChatConversation } from './session-chat-conversation';
 import { SessionChatFind } from './session-chat-find';
@@ -69,8 +68,6 @@ export function SessionChat({
   const { scroller, content, leave, jump, atLatest, toLatest } = useStickToBottom();
   const turns = useDrawnTurns({ chat, ids, atLatest, scroller });
 
-  const jumpTo = useJumpToTurn({ scroller, draw: turns.drawFrom, jump });
-
   const root = useRef<HTMLDivElement>(null);
   const { find, found, input, onFind, close } = useChatFind({
     root,
@@ -104,7 +101,8 @@ export function SessionChat({
             chat={chat}
             scroller={scroller}
             atLatest={atLatest}
-            onJump={jumpTo}
+            draw={turns.drawFrom}
+            jump={jump}
           />
           <TerminalColumn ref={content} className="flex min-h-full flex-col">
             <SessionChatConversation

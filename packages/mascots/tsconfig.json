@@ -1,0 +1,9 @@
+{
+  "extends": "@oppenheimer/tsconfig/tsconfig.library.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "rootDir": "./src"
+  },
+  "include": ["src"]
+}
