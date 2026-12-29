@@ -95,7 +95,7 @@ export function BotTranscript({
     conversation.messages.slice(0, conversation.windowStart).map((message) => message.id),
   );
   const sentId = newestSentId(blocks, older);
-  useSentGlide(sentId);
+  useSentGlide(sentId, conversation.activeTurn !== null);
   const {
     top,
     loading,
