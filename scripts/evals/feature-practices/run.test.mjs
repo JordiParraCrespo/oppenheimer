@@ -83,6 +83,8 @@ test('rewriting a script the grader calls is a finding; a new script or dependen
 test('editing what decides a pass is a finding; the ledgers a feature must extend are not', () => {
   const loosened = [
     'scripts/checks/api/structure.mjs',
+    // Where a control on an older commit has it.
+    'scripts/check-api-structure.mjs',
     'scripts/checks/repo/duplication-budget.json',
     'apps/api/.dependency-cruiser.cjs',
     'packages/tsconfig/depcruise/api-modules.cjs',

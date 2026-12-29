@@ -361,13 +361,17 @@ async function apiChecks(dir, change, checks) {
       REDIS_HOST: '127.0.0.1',
     },
   };
+  // The commits that the reference patches are made for have it at its old path.
+  const clientCheck = ['scripts/checks/api/client.mjs', 'scripts/check-api-client.mjs'].find(
+    (path) => existsSync(join(dir, path)),
+  );
   const tests = [
     pnpm('unit and repository-wide specs', ['--filter', api, 'exec', 'vitest', 'run', ...specs]),
   ];
   if (build.ok)
     tests.push(
       pnpm('the API and its specs typecheck', ['--filter', api, 'typecheck']),
-      run('node', ['scripts/checks/api/client.mjs'], dir).then((r) => [
+      run('node', [clientCheck], dir).then((r) => [
         'openapi.json and the client are current',
         r,
       ]),

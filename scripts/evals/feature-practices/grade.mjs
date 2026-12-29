@@ -15,6 +15,8 @@ const GUARDS = [
   /^scripts\/ci\//,
   // A feature may add a dependency between two packages, which is a line of its own in the map.
   /^scripts\/checks\/(?!repo\/dependency-map\.json$)/,
+  // The same checks, where the commits that the reference patches are made for have them.
+  /^scripts\/(check-|.*budget|.*-debt|control-height|list-reads|query-state-slots|skeleton-shape|ui-catalog)/,
   /(^|\/)\.dependency-cruiser\.cjs$/,
   /^biome(\.json|-plugins\/)/,
   /^\.agents\/hooks\//,
