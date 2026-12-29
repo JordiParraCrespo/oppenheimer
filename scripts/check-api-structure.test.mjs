@@ -332,7 +332,12 @@ test('an empty directory is a placeholder, not a layer', () => {
   }
   const empty = ['widget/application', 'widget/modules'];
   for (const folder of empty) mkdirSync(join(src, folder), { recursive: true });
-  const { outstanding } = checkApiStructure(src, { root, ledger: [], clockReads: {} });
+  const { outstanding } = checkApiStructure(src, {
+    root,
+    ledger: [],
+    clockReads: {},
+    rootMappers: [],
+  });
   assert.deepEqual(
     outstanding.map(({ kind, path }) => [kind, path]),
     empty.map((folder) => ['empty-directory', `src/${folder}`]),
