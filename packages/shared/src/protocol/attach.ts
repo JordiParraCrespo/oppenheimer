@@ -35,6 +35,12 @@ export const attachResizeSchema = z.object({
    * to a console that predates it.
    */
   chatTail: z.boolean().optional(),
+  /**
+   * This browser's name for everything this terminal types, the same on every
+   * reconnect. Read off the resize that starts the attach, and relayed as
+   * `session.attach`'s `inputStream`.
+   */
+  inputStream: z.uuid().optional(),
 });
 
 /** Bytes the terminal consumed, relayed to the runner as `attachment.credit`. */
@@ -169,6 +175,12 @@ export const attachAttachedSchema = z.object({
    * console does not make one and says nothing failed.
    */
   history: z.literal(true).optional(),
+  /**
+   * Present when the host will say how much of this browser's `inputStream`
+   * it has typed (`input.received`): keystrokes wait for that, so what a lost
+   * connection swallowed goes first. Absent, they are sent at once.
+   */
+  input: z.literal(true).optional(),
 });
 
 /** The runner's answer to `direct.offer`. */
@@ -242,6 +254,16 @@ export const attachHistorySchema = z.object({
 });
 
 /**
+ * The runner's `attachment.input.received`, relayed as it came: how many
+ * bytes of this browser's `inputStream` were typed into the terminal.
+ */
+export const attachInputReceivedSchema = z.object({
+  type: z.literal('input.received'),
+  bytes: z.number().int().nonnegative(),
+  resumed: z.boolean().optional(),
+});
+
+/**
  * On a device attachment, which device the session has: the runner's
  * `device.info`, again after each `device.select`. JPEG frames of its screen
  * follow as binary frames, each one whole image, and the browser credits each
@@ -292,6 +314,7 @@ export const attachServerMessageSchema = z.discriminatedUnion('type', [
   attachDirectPathSchema,
   attachChatSchema,
   attachHistorySchema,
+  attachInputReceivedSchema,
   attachDeviceSchema,
   attachDesktopSchema,
   attachPointerSchema,

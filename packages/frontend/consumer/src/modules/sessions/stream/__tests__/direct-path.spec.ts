@@ -81,7 +81,7 @@ function harness(direct = true) {
     for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
   };
   /** A socket attached with a direct path on offer. */
-  const attach = async (offered = true) => {
+  const attach = async (offered = true, received?: { bytes: number; resumed?: boolean }) => {
     await settle();
     const socket = sockets.at(-1) as ScriptedSocket;
     socket.open();
@@ -89,7 +89,9 @@ function harness(direct = true) {
       type: 'attached',
       window: 0,
       ...(offered ? { direct: { iceServers: ['stun:stun.example.com:3478'], hostId } } : {}),
+      ...(received ? { input: true } : {}),
     });
+    if (received) socket.text({ type: 'input.received', ...received });
     await settle();
     return socket;
   };
@@ -198,6 +200,42 @@ describe('the direct path', () => {
     expect(h.paths.at(-1)).toBe('relay');
     h.stream.send('x');
     expect(socket.typed()).toBe('x');
+  });
+
+  it('attaches again when the channel dies with keys on it, and sends the ones it swallowed', async () => {
+    const h = harness();
+    const first = await h.attach(true, { bytes: 0 });
+    h.stream.send('a');
+    const channel = await h.prove();
+    h.stream.send('b');
+    channel.readyState = 'closing';
+    h.stream.send('c');
+    channel.close();
+    await h.settle();
+    expect(h.sockets).toHaveLength(2);
+    expect(first.closedWith?.code).toBe(1000);
+    expect(channel.typed()).toBe('b');
+    h.stream.send('d');
+    // The host typed `a` and `b`; `c` went down with the channel.
+    const second = await h.attach(true, { bytes: 2, resumed: true });
+    expect(second.typed()).toBe('cd');
+  });
+
+  // The host's count stood still while the console's went on, and the next drop
+  // then typed a whole command again.
+  it('asks the host again however long ago the keys it swallowed were typed', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const h = harness();
+    await h.attach(true, { bytes: 0 });
+    const channel = await h.prove();
+    h.stream.send('ab');
+    clock.mockReturnValue(1_031_000);
+    channel.close();
+    await h.settle();
+    expect(h.sockets).toHaveLength(2);
+    const second = await h.attach(true, { bytes: 0, resumed: true });
+    expect(second.typed()).toBe('');
+    clock.mockRestore();
   });
 
   it('stops trying after the channel has failed twice, so a network that cannot hold one costs nothing more', async () => {
