@@ -3,7 +3,7 @@
  * fails, that it only shrinks and follows a file that moves, how a checkout is
  * read while it is being worked on, and that every practice there shows, in a
  * spec, what it catches. Each practice's own cases are in the `.test.mjs` beside
- * it.
+ * it. That its rule is written down is in `rules-held.test.mjs`.
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';

@@ -222,10 +222,13 @@ function writeLedger(id, counts) {
   else writeFileSync(ledgerPath(id), `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
+/** The one script in the folder that is no practice: it tries them all on a breach. */
+const TRIAL = 'try.mjs';
+
 /** Every practice, or the one named. */
 export async function loadPractices(only) {
   const ids = readdirSync(PRACTICES)
-    .filter((file) => file.endsWith('.mjs') && !file.includes('.test.'))
+    .filter((file) => file.endsWith('.mjs') && !file.includes('.test.') && file !== TRIAL)
     .map((file) => file.replace(/\.mjs$/, ''))
     .filter((id) => !only || id === only);
   return Promise.all(
@@ -386,7 +389,7 @@ node scripts/check-practices.mjs --changed              only the files this bran
 node scripts/check-practices.mjs --only <id> [--list]   one practice; --list prints the ledger's hits too
 node scripts/check-practices.mjs --shrink               lower the ledgers to what is left, where it is now
 node scripts/check-practices.mjs --freeze <id>          the first ledger of a new practice
-pnpm test:practices                                     the tests of this file and of each practice
+pnpm test:practices                                     the tests of this file, of each practice and of the review step
 `;
 
 async function main() {

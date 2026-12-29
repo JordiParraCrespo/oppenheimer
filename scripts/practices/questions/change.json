@@ -1,0 +1,271 @@
+[
+  {
+    "id": "change-does-what-was-asked",
+    "rule": "AGENTS.md#Before you call it done",
+    "job": "every-way-in",
+    "paths": [
+      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
+      "packages/go/**/!(*_test).go",
+      "apps/{web,extension}/public/**/*.{js,mjs}",
+      "apps/*/scripts/**/!(*.test).mjs",
+      "packages/**/scripts/**/!(*.test).{mjs,cjs}",
+      "scripts/**/!(*.test).{mjs,sh}",
+      "scripts/evals/{*,*/*}.ts",
+      ".agents/hooks/!(*.test).{mjs,sh}"
+    ],
+    "ask": "Lay the task beside the change, sentence by sentence. Is each thing it asks for there, whichever way a person or a caller gets to it? Is each changed file there for one of them, with no option, export, column, key or branch that nothing uses yet?"
+  },
+  {
+    "id": "each-line-has-a-spec-that-needs-it",
+    "rule": "AGENTS.md#Before you call it done",
+    "job": "unproved-lines",
+    "paths": [
+      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
+      "packages/go/**/!(*_test).go",
+      "apps/{web,extension}/public/**/*.{js,mjs}",
+      "apps/*/scripts/**/!(*.test).mjs",
+      "packages/**/scripts/**/!(*.test).{mjs,cjs}",
+      "scripts/**/!(*.test).{mjs,sh}",
+      "scripts/evals/{*,*/*}.ts",
+      ".agents/hooks/!(*.test).{mjs,sh}"
+    ],
+    "adds": "\\bif |\\? |&&|\\|\\||\\.(min|max|refine|filter|sort)\\(|WHERE|\\bAND |ORDER BY|\\bcase |[<>]=? ",
+    "ask": "Take each line this change adds that decides, limits, narrows, orders or expires something, a schema's `.max()` and `refine` included. Delete it, or turn it round. Does a spec fail? Has each rule in `domain/` a unit spec on both sides of each edge, with the instant handed in?"
+  },
+  {
+    "id": "way-to-the-rule-is-proved",
+    "rule": ".agents/rules/testing-backend.md#Assertions",
+    "job": "unproved-lines",
+    "paths": [
+      "apps/api/src/**/*.{http.controller,command-handler,query-handler,mapper,module,processor,resolver,registry}.ts",
+      "packages/shared/src/schemas/!(*.spec).ts"
+    ],
+    "ask": "Follow each new value from the request to the row and back to the answer: the route, the schema, the handler, the port, the mapper, the module's wiring. Stop handing it on at any one step (a time zone, an optional field, a `notFound` list, the order of a catalog). Does a spec fail for each?"
+  },
+  {
+    "id": "spec-holds-the-row-that-must-not-match",
+    "rule": ".agents/rules/testing-backend.md#Assertions",
+    "job": "unproved-lines",
+    "paths": ["apps/api/src/**/*.{repository,policy}.ts", "apps/api/src/**/*.integration.spec.ts"],
+    "adds": "\\bWHERE\\b|\\bAND |\\.where\\(|\\.andWhere\\(|\\.filter\\(|INSERT INTO|[sS]eed",
+    "ask": "For each filter, scope, date and limit in the new code, look at the rows its spec runs on. Is there one that this condition alone leaves out: another workspace's, another project's, another person's, one at an hour when the reader's day and the UTC day differ, one past the limit? Does a rival write at the same moment have its spec?"
+  },
+  {
+    "id": "refusal-is-tested-as-it-is-answered",
+    "rule": ".agents/rules/testing-backend.md#Assertions",
+    "paths": ["{apps,packages,e2e}/**/*.spec.ts"],
+    "adds": "\\.rejects\\b|toThrow|\\bcode: '",
+    "ask": "Does each spec of a refusal assert what the client gets (the code, and any `detail` or `extensions` it relies on, as the problem document carries them), and that nothing was written, staged or sent?"
+  },
+  {
+    "id": "test-names-what-it-protects",
+    "rule": "AGENTS.md#Hard rules",
+    "paths": [
+      "{apps,packages,e2e}/**/*.{spec,spec-support}.{ts,tsx}",
+      "{apps,packages}/**/*_test.go",
+      "scripts/**/*.test.mjs",
+      ".agents/hooks/*.test.mjs"
+    ],
+    "adds": [
+      "\\b(it|test)(\\.\\w+)?\\(|\\bfunc Test",
+      "\\b(expect|assert)\\w*[.(]|\\b(t|b|tb)\\.(Error|Fatal)",
+      "\\bvi\\.(fn|hoisted)\\(|\\.mock(Implementation|Resolved|Return)"
+    ],
+    "takesOut": true,
+    "ask": "Would each new test still pass after a rewrite that keeps the behaviour its name states, and fail when that behaviour breaks? Does each case build fakes of its own, which answer in the shape of the real thing, and does a rendered one mount the unit's entry with the real query hooks? Is it beside what it tests, in the cheapest tier that sees the failure, with no export, flag or parameter in production code that only it uses? For each case or expectation taken out or loosened, which test protects that behaviour now, or why is it gone?"
+  },
+  {
+    "id": "line-that-went-is-not-missed",
+    "rule": ".agents/rules/edge-cases.md#Removing, renaming and migrating",
+    "paths": [
+      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
+      "packages/go/**/!(*_test).go",
+      "apps/{web,extension}/public/**/*.{js,mjs}",
+      "apps/*/scripts/**/!(*.test).mjs",
+      "packages/**/scripts/**/!(*.test).{mjs,cjs}",
+      "scripts/**/!(*.test).{mjs,sh}",
+      "scripts/evals/{*,*/*}.ts",
+      ".agents/hooks/!(*.test).{mjs,sh}",
+      "{deploy,docker}/**/*.{conf,yml,yaml,sh}",
+      "apps/*/{Dockerfile,nginx.conf}"
+    ],
+    "takesOut": "\\w",
+    "ask": "Read the lines that this change takes out or loosens, `-` in the diff. What did each one do that refused, narrowed, locked, ordered, limited, timed, cleaned up, made a text safe or told somebody? Name the line that does it now, or the words of the task that let it go. Where there is neither, play it: two requests at once, an id from another workspace, the second page, a side that never answers. That every spec stays green is no answer."
+  },
+  {
+    "id": "nothing-still-says-the-old-thing",
+    "rule": ".agents/rules/edge-cases.md#Copy promises only what the code does",
+    "job": "old-text",
+    "paths": [
+      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
+      "packages/go/**/!(*_test).go",
+      "apps/{web,extension}/public/**/*.{js,mjs}",
+      "apps/*/scripts/**/!(*.test).mjs",
+      "packages/**/scripts/**/!(*.test).{mjs,cjs}",
+      "scripts/**/!(*.test).{mjs,sh}",
+      "scripts/evals/{*,*/*}.ts",
+      ".agents/hooks/!(*.test).{mjs,sh}",
+      "packages/translations/en/!(index|browser).json",
+      "apps/docs/docs/guide/**/*.md",
+      "apps/api/src/**/prompts/**/*.md",
+      ".changeset/!(README).md",
+      "product/{decisions,roadmap}.md"
+    ],
+    "ask": "Take each field, state, route, limit and name this change adds, alters or removes, and the words of its neighbours. Search for them in `apps/docs`, `product/`, `apps/mcp`, `apps/cli`, the bot tools, the routes' descriptions, `packages/translations`, `.agents`, the package's own `README.md`, `AGENTS.md` and `ARCHITECTURE.md`, the e2e specs, the evals and the seeds. Is each sentence that lists or describes them true after the change, the new one in it, with no use left of what is gone? Is each comment, note, text and changeset that the change wrote true of its code, the cases that fail included?"
+  },
+  {
+    "id": "decision-is-in-its-note",
+    "rule": "AGENTS.md#Product notes",
+    "paths": [
+      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
+      "packages/go/**/!(*_test).go",
+      "product/{decisions,roadmap}.md",
+      ".changeset/!(README).md"
+    ],
+    "ask": "Find the text that describes what this change alters: the `README.md`, `ARCHITECTURE.md` or `AGENTS.md` beside the code, the guide, or `product/roadmap.md`. Does it say what a person now sees and can do? Where the change replaces something decided before, does `product/decisions.md` have a dated line that says what and why, in the log that decision belongs to, with every line before it left as it was? Does the changeset say what a person will notice: a new limit, a changed default, what it does not do yet?"
+  },
+  {
+    "id": "excuse-is-true",
+    "rule": "apps/api/CONTRIBUTING.md#18. What is enforced, and what is not",
+    "paths": [
+      "{apps,packages,e2e}/**/*.{ts,tsx,go,cjs}",
+      "scripts/**/*.{mjs,json}",
+      "scripts/evals/{*,*/*}.ts",
+      ".agents/hooks/*.mjs",
+      "apps/web/bundle-budget.json"
+    ],
+    "adds": [
+      "\\ballow\\([a-z-]+\\)|Bounded:|biome-ignore|(es|ox)lint-disable|@ts-expect-error|nolint|#nosec",
+      "'use no (memo|forget)'|@public\\b|@(NoPolicy|Api(Exclude|Hide)\\w+)\\(|\\bgetHttpAdapter\\(",
+      "\\.forRoutes\\(|\\bapp\\.use\\(['`]",
+      "\\.[sS]kip(If|f|Now)?\\("
+    ],
+    "inComments": true,
+    "ask": "Open the code beside each excuse this change adds or widens: `// allow(…)`, `// Bounded:`, a linter's ignore, `'use no memo'`, a route with `@NoPolicy(…)` or left out of the reference, an export tagged `@public`, a skipped test, an entry in a ledger or a budget. Is its reason true, and does it say why the line cannot be written as the rule asks?"
+  },
+  {
+    "id": "exception-in-a-check-is-true",
+    "rule": "apps/api/CONTRIBUTING.md#18. What is enforced, and what is not",
+    "paths": [
+      "apps/api/src/__tests__/{access-log-redaction,event-listener-retry,module-boundary-rules,named-errors,route-auth-coverage,route-documentation,route-scope-coverage}.spec.ts",
+      "apps/api/src/__tests__/{schema-rules.ts,schema.inventory.json}",
+      "apps/api/src/auth/__tests__/closed-auth-paths.spec.ts",
+      "apps/api/module-graph.json",
+      "apps/runner/internal/arch/{agents,arch,exceptions,sessions}_test.go",
+      "packages/frontend/design-system/{web,mobile}/scripts/check-exports.mjs",
+      "scripts/check-{api-structure,api-module-graph,backend-public-api,comments,frontend-structure,prompt-strings}.mjs",
+      "scripts/{dependency-map.json,environment-coverage.test.mjs}",
+      "scripts/practices/unscoped-read.mjs",
+      "scripts/*-debt.mjs"
+    ],
+    "adds": [
+      "\\b(reason|why):( |$)|\\bcount: \\d|_CAP = \\d|^ +\\w+: \\d+,",
+      "^\\s*'[^']+':( ['\"{\\[A-Z]|$)|^( {6}|  [A-Z]+_)\\w+: (['\"][^'\"]* |[A-Z_]+,$)|^  [a-z]\\w*: '[^']* ",
+      "^\\s*\\[?'[@/\\w][\\w@./*-]+( [\\w.]+)?',|^\\s*/.*/,$",
+      "^const [A-Z_]+ = (new Set\\()?\\['|^var \\w+ = \\[\\]string\\{\"|: \\['",
+      "\"[\\w-]+\"(,|\\]|$)|^\\s*\".+\"(: +(\\d+|\\{.*\\}))?,?$",
+      "\\bcontinue;|\\breturn;|[=!]== '[^']+'|\\.(includes|startsWith|endsWith|test)\\("
+    ],
+    "ask": "Read each entry that this change adds to the list a check or a spec keeps of what it lets through. Does it let through the one thing it names, and nothing beside it? Is there a reason next to it, is that true, and does it say why the code cannot do what the rule asks? Is no cap higher than it was? A new edge between two modules or packages has no room for a reason: find it in the code that needs the edge."
+  },
+  {
+    "id": "linter-asks-as-much-as-before",
+    "rule": "apps/api/CONTRIBUTING.md#18. What is enforced, and what is not",
+    "paths": [
+      "{apps,packages}/**/.*.cjs",
+      "packages/tsconfig/depcruise/*.cjs",
+      "biome.json",
+      "knip*.json",
+      ".golangci.yml",
+      "packages/frontend/design-system/{web,mobile}/oxlint.design.json",
+      "{apps/web/vite.config.ts,apps/mobile/app.config.ts}",
+      "apps/runner/internal/arch/*_test.go",
+      "scripts/{module-layout,react-effects}.mjs",
+      "scripts/practices/questions/*.json",
+      "scripts/practices/**/!(*.test).mjs"
+    ],
+    "adds": "^\\s*([^\\s/*#]|/[^/*])",
+    "takesOut": true,
+    "ask": "Read each line that this change adds to the settings of a linter or of the React compiler, to the rules on imports, effects and a module's folders, to a practice or to a question for reviewers, and each one that it takes out. What goes by now that was refused or asked about before: a rule that is gone, off or only a warning, a folder, a kind of file or a word left out, a `pathNot`? Is it as narrow as it can be, and does the change say why the code cannot do what the rule asks?"
+  },
+  {
+    "id": "helper-was-searched-for",
+    "rule": ".agents/rules/readable-code.md#Reuse",
+    "paths": [
+      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
+      "packages/go/**/!(*_test).go",
+      "apps/{web,extension}/public/**/*.{js,mjs}",
+      "apps/*/scripts/**/!(*.test).mjs",
+      "packages/**/scripts/**/!(*.test).{mjs,cjs}",
+      "scripts/**/!(*.test).{mjs,sh}",
+      "scripts/evals/{*,*/*}.ts",
+      ".agents/hooks/!(*.test).{mjs,sh}",
+      "apps/api/src/**/*.spec-support.ts"
+    ],
+    "adds": [
+      "\\bfunction \\w+|\\bfunc (\\([^)]*\\) )?\\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>",
+      "^\\s+(static )?get \\w+\\(\\): boolean",
+      "^export (const|(abstract )?class|type|interface) |^(type|interface) \\w",
+      "\\bt\\('[\\w.]+'"
+    ],
+    "ask": "For each new function, hook, component, type, schema and fake, search by what it does (cut, round, hash, page, encode a cursor, join, count, format a date) in `packages/shared`, `packages/math`, `packages/backend/{core,ddd}`, the kit and its own module, and a rule of the API in every `domain/`. For each new block of markup, search its module, or the feature of the phone, for the translation keys it shows. Is there none already that does it or draws it, or nearly? Is one that knows nothing of its module in a package, and not in the app?"
+  },
+  {
+    "id": "file-reads-once",
+    "rule": ".agents/rules/readable-code.md#Files and functions",
+    "paths": [
+      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
+      "packages/go/**/!(*_test).go",
+      "apps/{web,extension}/public/**/*.{js,mjs}",
+      "apps/*/scripts/**/!(*.test).mjs",
+      "packages/**/scripts/**/!(*.test).{mjs,cjs}",
+      "scripts/**/!(*.test).{mjs,sh}",
+      "scripts/evals/{*,*/*}.ts",
+      ".agents/hooks/!(*.test).{mjs,sh}"
+    ],
+    "adds": [
+      "\\bfunction \\w+|\\bfunc (\\([^)]*\\) )?\\w+|\\bclass \\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>",
+      "^\\s+(private |protected )?(async )?\\w+\\([^)]*\\)(: [\\w<>\\[\\]| ]+)? \\{$"
+    ],
+    "ask": "Read each new or grown file once, from the top. Can you say what it is for in one sentence without \"and\", and is that its name? Does each function do what its name says, with the type of its answer written down where other files use it?"
+  },
+  {
+    "id": "copy-says-the-same-in-each-language",
+    "rule": "packages/translations/AGENTS.md#Conventions",
+    "paths": ["packages/translations/{en,es}/!(index|browser).json"],
+    "ask": "Read each new or changed text in English and in Spanish, beside the code that shows it. Do both say the same, as a person would say it in that language, with one and with five of what it counts? Does a message say what happened and then what to do, and does a button name its result?"
+  },
+  {
+    "id": "model-had-a-case-that-failed",
+    "rule": "AGENTS.md#Hard rules",
+    "paths": [
+      "apps/api/src/**/prompts/**/*.md",
+      "apps/api/src/bots-chat/**/application/**/*tool*.factory.ts",
+      "packages/agents-sdk/src/**/!(*.spec).ts",
+      "packages/backend/{agents,llm}/src/**/!(*.spec).ts",
+      "apps/mcp/src/tools/!(*.spec).ts"
+    ],
+    "ask": "For each new tool, instruction or rule that a model reads: is there an eval case that fails without it? If no eval can see it, is the reason written down, and is it true?"
+  }
+]
