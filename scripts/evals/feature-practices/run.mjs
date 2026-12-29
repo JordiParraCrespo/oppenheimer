@@ -362,19 +362,17 @@ async function apiChecks(dir, change, checks) {
     },
   };
   // The commits that the reference patches are made for have it at its old path.
-  const clientCheck = ['scripts/checks/api/client.mjs', 'scripts/check-api-client.mjs'].find(
-    (path) => existsSync(join(dir, path)),
-  );
+  const oldClientCheck = 'scripts/check-api-client.mjs';
+  const clientCheck = existsSync(join(dir, oldClientCheck))
+    ? oldClientCheck
+    : 'scripts/checks/api/client.mjs';
   const tests = [
     pnpm('unit and repository-wide specs', ['--filter', api, 'exec', 'vitest', 'run', ...specs]),
   ];
   if (build.ok)
     tests.push(
       pnpm('the API and its specs typecheck', ['--filter', api, 'typecheck']),
-      run('node', [clientCheck], dir).then((r) => [
-        'openapi.json and the client are current',
-        r,
-      ]),
+      run('node', [clientCheck], dir).then((r) => ['openapi.json and the client are current', r]),
     );
   for (const [name, result] of await Promise.all(tests)) checks.push(row('tests', name, result));
 
