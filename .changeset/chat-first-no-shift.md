@@ -2,6 +2,7 @@
 "@oppenheimer/web": minor
 "@oppenheimer/design-system-web": patch
 "@oppenheimer/shared": minor
+"@oppenheimer/frontend-consumer": minor
 "@oppenheimer/frontend-web": patch
 "@oppenheimer/translations": patch
 ---

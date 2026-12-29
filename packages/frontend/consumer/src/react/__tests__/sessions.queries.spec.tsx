@@ -574,6 +574,23 @@ describe('useSessionOpening', () => {
     expect(startProgress).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['a step still running', 'running', true],
+    ['no step at all, as a log that was cut', 'pending', false],
+  ])('reads the log when asked to, and with %s answers from it', async (_, state, opening) => {
+    const steps = [{ id: 'clone', state, durationMs: null, download: false }];
+    const startProgress = vi.fn().mockResolvedValue({ ...progress(false), steps });
+    const { wrapper } = setup({ startProgress });
+    const { result, rerender } = renderHook(({ ask }) => useSessionOpening(live, { ask }), {
+      wrapper,
+      initialProps: { ask: false },
+    });
+    rerender({ ask: true });
+    await waitFor(() => expect(startProgress).toHaveBeenCalled());
+    await pause(50);
+    expect(result.current).toBe(opening);
+  });
+
   /**
    * The session screen watches the start log while its start pane reads it,
    * both on the one query. A `session.changed` refetches the detail's prefix,

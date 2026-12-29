@@ -406,9 +406,13 @@ export function useSessionStartProgress(
  *
  * It holds only a start this cache watched: it sent the create, or its start
  * pane read the log. A session opened from a bookmark, or long after it
- * started, goes straight to its terminal without reading the log at all.
+ * started, goes straight to its terminal without reading the log at all, unless
+ * the caller has a reason to doubt that it is up (`ask`).
  */
-export function useSessionOpening(session: SessionEntity | undefined): boolean {
+export function useSessionOpening(
+  session: SessionEntity | undefined,
+  { ask = false }: { ask?: boolean } = {},
+): boolean {
   const live = session?.isLive ?? false;
   // Watched means the log has data in the cache: the create seeded it, or the
   // start pane read it. Read through the observer, not the cache, so the
@@ -416,9 +420,11 @@ export function useSessionOpening(session: SessionEntity | undefined): boolean {
   const { data } = useSessionStartProgress(
     session?.id,
     { starting: live, failed: false },
-    { enabled: (query) => query.state.data !== undefined },
+    { enabled: (query) => ask || query.state.data !== undefined },
   );
-  return live && data !== undefined && !data.settled;
+  if (!live || data === undefined || data.settled) return false;
+  // A log asked about that reports no step says nothing of a start still running.
+  return !ask || data.steps.some((step) => step.state !== 'pending');
 }
 
 /**

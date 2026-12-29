@@ -4,6 +4,9 @@ import { useState } from 'react';
 /** A chat the host is about to send, and how its pane stops expecting it. */
 interface ChatComing {
   coming: boolean;
+  /** It did not come with the terminal, so the session may still be starting. */
+  late: boolean;
+  onLate: () => void;
   /** The terminal attached and no chat came with it (`useNoChat`). */
   onNoChat: () => void;
 }
@@ -20,9 +23,13 @@ export function useChatComing(
   { live, available }: { live: boolean; available: boolean },
 ): ChatComing {
   const [none, setNone] = useState(false);
+  const [late, setLate] = useState(false);
   if (none && !live) setNone(false);
+  if (late && !live) setLate(false);
   return {
     coming: live && !available && !none && hasChatOf(agent),
+    late,
+    onLate: () => setLate(true),
     onNoChat: () => setNone(true),
   };
 }

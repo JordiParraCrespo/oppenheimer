@@ -58,6 +58,8 @@ const pasteFile = vi.hoisted(() => vi.fn());
 let agent: 'claude-code' | 'pi';
 let link: 'live' | 'connecting';
 let opening: boolean;
+/** What the start log says to a pane that asks. */
+let startingStill: boolean;
 let waiting: { state: 'waiting-on-you'; observedSince: Date } | null;
 vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
   ...(await original<typeof import('@oppenheimer/frontend-consumer/react')>()),
@@ -66,7 +68,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
     data: sessionEntity({ id, agent, state: 'idle', hostId: null, ...waiting }),
     error: null,
   }),
-  useSessionOpening: () => opening,
+  useSessionOpening: (_: unknown, { ask }: { ask: boolean }) => opening || (ask && startingStill),
   useAcknowledgeSessionReport: () => ({ mutate: () => {} }),
   useRestartSession: () => ({ mutate: () => {}, isPending: false, isSuccess: false, error: null }),
   useHostPresence: () => ({ data: true, isError: false }),
@@ -127,6 +129,7 @@ beforeEach(() => {
   waiting = null;
   link = 'live';
   opening = false;
+  startingStill = false;
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   Element.prototype.scrollTo ??= () => {};
 });
@@ -188,6 +191,22 @@ describe('the view a session opens on', () => {
     },
   );
 
+  // A host sends no chat to a terminal attached before the session is made.
+  it('waits for the start of a session opened in the middle of it, then shows its chat', () => {
+    vi.useFakeTimers();
+    startingStill = true;
+    const { rerender } = openSession('s-mid-start');
+    act(() => vi.advanceTimersByTime(500));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(switchTo('chat')).toBeNull();
+    startingStill = false;
+    rerender(sessionPane('s-mid-start'));
+    expect(onScreen(LOADING)).toBe(true);
+    act(() => hostSendsChat('s-mid-start'));
+    expect(onScreen(PROMPT)).toBe(true);
+    vi.useRealTimers();
+  });
+
   it('keeps what was typed before the chat came, says it was not sent, and brings it back with a late chat', () => {
     vi.useFakeTimers();
     openSession('s-early');
@@ -199,6 +218,8 @@ describe('the view a session opens on', () => {
     expect(onScreen(LOADING)).toBe(false);
     act(() => hostSendsChat('s-early'));
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('typed early');
+    // The turns came while the chat was hidden: they are drawn, not "nothing said yet".
+    expect(onScreen(PROMPT)).toBe(true);
     vi.useRealTimers();
   });
 

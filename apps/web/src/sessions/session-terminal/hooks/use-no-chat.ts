@@ -9,7 +9,15 @@ import type { PaneReading } from '../../lib/chat-view';
  */
 const CHAT_COMES_MS = 5_000;
 
-/** Tells the pane that its chat is not coming, once the link has been live that long without it. */
-export function useNoChat({ coming, onNoChat }: PaneReading, linked: boolean): void {
-  useTimeout(coming && linked ? 'waiting' : null, CHAT_COMES_MS, () => onNoChat?.());
+/** When an attached terminal without its chat is worth asking about: well past the frame it comes in. */
+const CHAT_LATE_MS = 500;
+
+/**
+ * Tells the pane that its chat is late, and then that it is not coming, by how
+ * long the link has been live without it.
+ */
+export function useNoChat({ coming, onChatLate, onNoChat }: PaneReading, linked: boolean): void {
+  const waiting = coming && linked ? 'waiting' : null;
+  useTimeout(waiting, CHAT_LATE_MS, () => onChatLate?.());
+  useTimeout(waiting, CHAT_COMES_MS, () => onNoChat?.());
 }

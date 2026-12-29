@@ -13,7 +13,7 @@ import {
   expectComposerClickable,
   longTurns,
 } from '../../support/session-chat';
-import { connectInstallation, createSession } from '../../support/sessions';
+import { connectInstallation, createSession, waitForLifecycle } from '../../support/sessions';
 import { linkLive, showTerminal, signInAs } from '../../support/web';
 
 /**
@@ -460,6 +460,49 @@ test('a host slow to answer never shows the terminal first, and what was typed m
   expect(await page.evaluate(() => (window as unknown as { chatLeft: boolean }).chatLeft)).toBe(
     false,
   );
+});
+
+test('a session opened in the middle of its start gets to its chat with no terminal before it', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatstart');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatstart');
+  await signInAs(page, user);
+  // A repository step far longer than a pane waits for its chat.
+  box.host.exec(
+    `real="$(command -v git)"; printf '#!/bin/sh\\nsleep 2\\nexec %s "$@"\\n' "$real" > "$HOME/bin/git"; chmod +x "$HOME/bin/git"`,
+  );
+  const sessionId = await createSession(api, box.id, installationId);
+  // The row opens before the clone: a page loaded now did not watch the start.
+  await waitForLifecycle(api, sessionId, 'open');
+  await page.addInitScript(() => {
+    const seen = window as unknown as { terminalSeen: boolean };
+    seen.terminalSeen = false;
+    const look = () => {
+      const grid = document.querySelector('.xterm');
+      const box = grid?.getBoundingClientRect();
+      const top = box && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      if (top && grid?.contains(top)) seen.terminalSeen = true;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(page.getByText('Starting your session')).toBeVisible();
+  await expect(page.getByText('Nothing said yet')).toBeVisible({ timeout: 90_000 });
+  appendTranscript(box.host, sessionId, longTurns('started', 2));
+  await expect(page.getByText('started answer 1.')).toBeInViewport({ timeout: 30_000 });
+  expect(
+    await page.evaluate(() => (window as unknown as { terminalSeen: boolean }).terminalSeen),
+  ).toBe(false);
 });
 
 test('a guest on a view-only link reads the chat, with no composer', async ({ browser }) => {

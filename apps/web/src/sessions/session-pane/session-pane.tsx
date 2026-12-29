@@ -127,7 +127,7 @@ export function SessionPane({
   useClearUnreadOnOpen(sessionId, readOnOpen);
   // The reader's time on it, open and attended, for Analytics.
   useSessionAttention(sessionId, readOnOpen);
-  const { coming, onNoChat } = useChatComing(session.agent, {
+  const { coming, late, onLate, onNoChat } = useChatComing(session.agent, {
     live: session.isLive,
     available: useChatAvailable(chat),
   });
@@ -135,6 +135,7 @@ export function SessionPane({
   const reading: PaneReading = {
     chat,
     coming,
+    onChatLate: onLate,
     onNoChat,
     view,
     onViewChange: setView,
@@ -157,8 +158,9 @@ export function SessionPane({
   // one that branches on the lifecycle; the pane below it takes props only.
   const comeback = useRestartOnOpen(session, restartOnOpen);
   // A start watched here stays on its pane until the agent is running, not
-  // just until the host made the terminal it will run in.
-  const opening = useSessionOpening(session);
+  // just until the host made the terminal it will run in. One opened mid-start
+  // is told by its chat, which a host sends only to a terminal attached after it.
+  const opening = useSessionOpening(session, { ask: late });
   const switchOffered = session.isLive && !opening && chatOffered;
 
   // The view switch and Share have one home, decided here once: the session's
