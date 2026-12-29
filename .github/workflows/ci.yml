@@ -38,11 +38,10 @@ jobs:
       contents: read
     outputs:
       images: ${{ steps.images.outputs.images }}
-    # The Postgres and Redis `stack.mjs up` would start with Docker Compose,
-    # which this runner lacks (it has the daemon, not the plugin); the stack
-    # uses a pair that is already listening. Same ports and credentials as
-    # docker/docker-compose.dev.yml and .env.example. Only the suites have a
-    # stack; a service with an empty image is not started.
+    # The Postgres and Redis the stack uses, already listening when it comes up.
+    # Same ports and credentials as docker/docker-compose.dev.yml and
+    # .env.example. Only the suites have a stack; a service with an empty image
+    # is not started.
     services:
       postgres:
         image: ${{ matrix.part == 'suites' && 'postgres:16-alpine' || '' }}
@@ -96,12 +95,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - id: images
         run: node scripts/ci/affected.mjs
-      # One step at a time on each VM: one VM, running every job at once, timed out
-      # unit tests' first queries and lost its runner (main-red #595).
+      # One step at a time on each machine: with every job at once, unit tests'
+      # first queries timed out and the runner was lost (main-red #595).
       - name: pnpm ci:local --all, this part
         run: pnpm ci:local --all --max-parallel 1 --skip "$SKIP"
-        # The runner lacks Chromium's system libraries and the sudo to install
-        # them, so the extension's suite runs in Playwright's image.
+        # The extension's suite runs in Playwright's image, which carries
+        # Chromium and the system libraries it loads.
         env:
           CI_EXTENSION_IN_DOCKER: '1'
           SKIP: ${{ matrix.skip }}
@@ -119,7 +118,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # One voice for the parts, on a VM of its own: a lost runner takes its part's
+  # One voice for the parts, on a machine of its own: a lost runner takes its part's
   # remaining steps with it, and that part's report is then the one missing.
   # A run a person cancels stays quiet.
   report:
@@ -150,7 +149,7 @@ jobs:
 
   build-images:
     name: Build Docker Images
-    runs-on: gha-vm
+    runs-on: ubuntu-latest
     # Only an image of a commit that passed every job.
     needs: ci
     permissions:
@@ -192,11 +191,9 @@ jobs:
           tags: |
             ghcr.io/${{ env.REPO_LC }}/oppenheimer-${{ matrix.app }}:latest
             ghcr.io/${{ env.REPO_LC }}/oppenheimer-${{ matrix.app }}:${{ github.sha }}
-          # The layer cache lives in GHCR, as Deploy dev's does: the Actions
-          # cache downloads at 2-5 MB/s on the gha-vm runners, GHCR at
-          # 17-50 MB/s. This reads Deploy dev's cache of the same image too
-          # (same Dockerfile and platform) and writes its own (Cache
-          # destination, above).
+          # The layer cache lives in GHCR, as Deploy dev's does. This reads
+          # Deploy dev's cache of the same image too (same Dockerfile and
+          # platform) and writes its own (Cache destination, above).
           # `mode=max` keeps the build stages' layers; the cache is stored as
           # a plain OCI image manifest, the form GHCR accepts.
           cache-from: |
