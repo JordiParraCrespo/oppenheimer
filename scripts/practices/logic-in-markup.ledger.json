@@ -14,7 +14,6 @@
   "apps/web/src/bots/bots-sidebar/bot-group/bot-group.tsx": 1,
   "apps/web/src/bots/bots-sidebar/bots-filter-menu.tsx": 1,
   "apps/web/src/bots/bots-sidebar/bots-sidebar-list.tsx": 3,
-  "apps/web/src/bots/screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-activity-panel.tsx": 2,
   "apps/web/src/bots/screens/bot-computer/bot-computer-contents/bot-computer-job-row.tsx": 1,
   "apps/web/src/bots/screens/bot-gateways/bot-slack-panel/bot-slack.tsx": 1,
   "apps/web/src/bots/screens/bot-home-host/bot-home-host-settings/bot-home-host-form.tsx": 1,

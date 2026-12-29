@@ -12,10 +12,11 @@ import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TOOL_VIEWS, toToolView } from '../../../lib/tool-search';
+import { toolSummaryText } from '../../../lib/tool-summary';
 import { BotToolGroup } from './bot-tool-group';
 import { BotToolRow } from './bot-tool-row';
 import { useToolFilter } from './hooks/use-tool-filter';
-import { deriveToolList, summarizeToolGroup } from './lib/tool-filter';
+import { deriveToolList } from './lib/tool-filter';
 import { ToolSearchField } from './tool-search-field';
 
 /**
@@ -39,20 +40,6 @@ export function BotToolPermissions({ botId }: { botId: string }) {
   // Clear empties the field too: a new key drops its half-typed word and the
   // search still waiting on its debounce, which would otherwise land after.
   const [cleared, setCleared] = useState(0);
-
-  const summaryOf = (tools: Parameters<typeof summarizeToolGroup>[0]) => {
-    const summary = summarizeToolGroup(tools);
-    return [
-      t('bots.settings.permissions.summary.tools', { count: summary.total }),
-      summary.ask ? t('bots.settings.permissions.summary.ask', { count: summary.ask }) : null,
-      summary.off ? t('bots.settings.permissions.summary.off', { count: summary.off }) : null,
-      summary.changed
-        ? t('bots.settings.permissions.summary.changed', { count: summary.changed })
-        : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  };
 
   return (
     <section className="flex flex-col gap-2.5">
@@ -124,7 +111,7 @@ export function BotToolPermissions({ botId }: { botId: string }) {
             <BotToolGroup
               key={group}
               label={t(`bots.settings.permissions.groups.${group}`)}
-              summary={summaryOf(tools)}
+              summary={toolSummaryText(tools, t)}
               filtering={list.filtering}
             >
               <SettingsGroup>
