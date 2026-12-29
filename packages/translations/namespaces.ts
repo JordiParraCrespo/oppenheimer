@@ -31,7 +31,6 @@ export const namespaces = namespaceList as unknown as readonly [
   'consent',
   'onboarding',
   'public',
-  'landing',
   'theme',
   'toasts',
   'emails',

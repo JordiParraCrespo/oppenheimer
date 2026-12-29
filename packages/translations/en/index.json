@@ -6006,22 +6006,16 @@
       "operator": "Operated by the workspace owner."
     },
     "navigation": {
-      "agents": "Agents",
-      "anywhere": "Anywhere",
       "createAccount": "Create account",
       "guide": "User guide",
       "home": "Home",
       "learn": "Learn",
       "privacy": "Privacy policy",
       "product": "Product",
-      "questions": "Questions",
       "roadmap": "Roadmap",
-      "sections": "On this page",
       "signIn": "Sign in",
       "source": "Source on GitHub",
-      "terms": "Terms of service",
-      "workflow": "Workflow",
-      "yourCode": "Your code"
+      "terms": "Terms of service"
     },
     "privacy": {
       "changes": {
@@ -6142,167 +6136,6 @@
         "title": "5. Third-party services"
       },
       "title": "Terms of service"
-    }
-  },
-  "landing": {
-    "hero": {
-      "title": "Run coding agents on your machines.",
-      "titleRest": "Drive them from anywhere.",
-      "body": "Oppenheimer gives Claude Code, Codex, OpenCode and others a place to work: a session with its own git worktree and terminal, on a Mac or Linux machine you own. Open it from any browser, and it keeps running when you leave.",
-      "source": "View source on GitHub"
-    },
-    "agents": {
-      "title": "Run the agents you already use.",
-      "titleRest": "Give each its own branch.",
-      "list": "Agents a session can run",
-      "parallel": {
-        "title": "Many agents, one repository",
-        "body": "Give each session its own git worktree and the agents work on separate copies of the code. The list shows which are working and which wait for you."
-      },
-      "pick": {
-        "title": "The right agent for each task",
-        "body": "Choose the agent, the model and the machine when you start a session. The agent runs with the sign-in it already has on that machine."
-      }
-    },
-    "workflow": {
-      "title": "Start from a task.",
-      "titleRest": "Finish with a pull request.",
-      "plan": {
-        "title": "Start a session from the board",
-        "body": "Write the task in Plan and start a session from its card. The card shows whether the agent is working or needs you."
-      },
-      "preview": {
-        "title": "Open the app while it changes",
-        "body": "The session's Browser tab shows its dev server, reached through the runner on your machine. When the work is ready, the agent opens the pull request."
-      }
-    },
-    "anywhere": {
-      "title": "Close the laptop.",
-      "titleRest": "The host keeps working.",
-      "approve": {
-        "title": "Answer from your phone",
-        "body": "Open the console in your phone's browser, read what the agent asks and answer it there."
-      },
-      "inbox": {
-        "title": "See what needs you",
-        "body": "Waiting sessions, bot approvals and failed runs arrive in one Inbox."
-      },
-      "bots": {
-        "title": "Hand routine work to bots",
-        "body": "Bots answer you in the console or in Slack, work on a schedule, and start sessions on your machines when a job needs code."
-      },
-      "cli": {
-        "title": "Start work from a script",
-        "body": "The opp command line and the MCP server use the same sessions as the console. An agent on one machine can hand a job to an agent on another and wait for the answer.",
-        "guide": "Read the CLI and MCP guide"
-      }
-    },
-    "privacy": {
-      "title": "Your code stays on your machines.",
-      "items": {
-        "checkout": {
-          "title": "Checkouts live on the host",
-          "body": "Worktrees and agent transcripts stay on the machine that runs the session. Oppenheimer keeps the session's log: its tasks, prompts and states."
-        },
-        "ports": {
-          "title": "No port to open",
-          "body": "The runner holds one outbound connection to Oppenheimer. Nothing on your machine is reachable from the internet."
-        },
-        "logins": {
-          "title": "Agents keep their own sign-in",
-          "body": "You sign in to each agent on your machine, and its login stays in the agent's own config there."
-        },
-        "tokens": {
-          "title": "GitHub access that expires",
-          "body": "A session gets a one-hour token for its repositories only. Git receives it when it needs it, and it is never written to disk."
-        }
-      },
-      "policy": "Read the privacy policy",
-      "source": "Read the source"
-    },
-    "questions": {
-      "title": "Questions",
-      "items": {
-        "machines": {
-          "question": "Which machines can I connect?",
-          "answer": "Machines you own that run macOS, Debian or Ubuntu. Virtual machines and containers cannot be hosts yet."
-        },
-        "subscription": {
-          "question": "Do I need another subscription for the agents?",
-          "answer": "No. Each agent uses the account you signed it in with on that machine. Bots are separate: they run on a model provider you connect in Settings."
-        },
-        "offline": {
-          "question": "What happens if my machine goes offline or restarts?",
-          "answer": "If it only loses its connection, sessions keep running and the terminal reconnects on its own. After a restart, sessions come back stopped with their files intact, and Restart reopens the agent where it left off."
-        },
-        "team": {
-          "question": "Can my team share a workspace?",
-          "answer": "Not yet. A workspace has one person. You can share a single session, for others to watch or, for up to 24 hours, to type in."
-        },
-        "selfHost": {
-          "question": "Can I run Oppenheimer on my own server?",
-          "answer": "Yes. The API, the console and the runner are all in the repository, with a guide to deploying them."
-        },
-        "google": {
-          "question": "What does signing in with Google share?",
-          "answer": "Your name, email address and profile picture, used to sign you in and to create or match your account. It does not read Gmail, Google Drive or any other Google data. Optional Google integrations ask for their own permission."
-        },
-        "ready": {
-          "question": "Is it finished?",
-          "answer": "No. Oppenheimer is pre-release and changes often. The roadmap in the repository says what comes next."
-        }
-      }
-    },
-    "closing": {
-      "title": "Connect your first machine",
-      "body": "Create an account, run one command on the machine, and start a session."
-    },
-    "example": {
-      "sessions": {
-        "export": "Add CSV export to invoices",
-        "auth": "Fix the flaky auth test",
-        "webhooks": "Add rate limits to webhooks",
-        "settings": "Dark mode for settings"
-      },
-      "status": {
-        "working": "Working",
-        "needsYou": "Needs you",
-        "done": "Done"
-      },
-      "tabs": {
-        "browser": "Browser"
-      },
-      "invoices": {
-        "title": "Invoices",
-        "export": "Export CSV"
-      },
-      "picker": {
-        "host": "Host"
-      },
-      "board": {
-        "doing": "In progress",
-        "project": "Billing"
-      },
-      "approval": {
-        "title": "Run this command?",
-        "yes": "Yes",
-        "always": "Yes, and don't ask again",
-        "no": "No"
-      },
-      "inbox": {
-        "title": "Inbox",
-        "session": "Fix the flaky auth test",
-        "sessionAsk": "Which clock should the test freeze?",
-        "bot": "Release notes",
-        "botAsk": "Asks to publish the draft",
-        "run": "Nightly dependency check",
-        "runAsk": "The run failed"
-      },
-      "bots": {
-        "release": "Release notes",
-        "triage": "Issue triage",
-        "support": "Support inbox"
-      }
     }
   },
   "theme": {

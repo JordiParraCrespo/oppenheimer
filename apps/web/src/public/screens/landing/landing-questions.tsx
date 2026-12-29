@@ -1,5 +1,6 @@
 import { Disclosure, DisclosurePanel, DisclosureTrigger } from '@oppenheimer/design-system-web';
 import { useLandingCopy } from './hooks/use-landing-copy';
+import { LandingHeading } from './landing-heading';
 import { LandingSection } from './landing-section';
 
 const QUESTIONS = [
@@ -16,11 +17,8 @@ export function LandingQuestions() {
   const { t } = useLandingCopy();
 
   return (
-    <LandingSection
-      id="questions"
-      title={t('questions.title')}
-      className="grid gap-10 md:grid-cols-2 md:gap-6"
-    >
+    <LandingSection id="questions" className="grid gap-10 lg:grid-cols-2 lg:gap-12">
+      <LandingHeading title={t('questions.title')} />
       <div className="divide-y divide-border-subtle border-y border-border-subtle">
         {QUESTIONS.map((key) => (
           <div key={key} className="py-4">

@@ -1,11 +1,9 @@
 import { AgentMark } from '@oppenheimer/design-system-web';
 import { CODING_AGENT_IDS, CODING_AGENTS } from '@oppenheimer/shared/agents';
 import { useLandingCopy } from './hooks/use-landing-copy';
-import { LandingAgentPicker } from './landing-agent-picker';
-import { LandingFeature } from './landing-feature';
-import { LandingPhoto } from './landing-photo';
+import { LandingHeading } from './landing-heading';
 import { LandingSection } from './landing-section';
-import { LandingSessions } from './landing-sessions';
+import { LandingShot } from './landing-shot';
 
 const AGENTS = CODING_AGENT_IDS.filter((id) => id !== 'shell');
 
@@ -13,37 +11,23 @@ export function LandingAgents() {
   const { t } = useLandingCopy();
 
   return (
-    <LandingSection id="agents" title={t('agents.title')} titleRest={t('agents.titleRest')}>
-      <ul
-        aria-label={t('agents.list')}
-        className="mt-12 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6"
-      >
-        {AGENTS.map((id) => (
-          <li key={id} className="flex min-w-0 items-center gap-2.5 text-body">
-            <AgentMark agent={id} className="size-5" />
-            <span className="truncate">{CODING_AGENTS[id].label}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-14 grid gap-12 md:grid-cols-2 md:gap-6">
-        <LandingFeature title={t('agents.parallel.title')} body={t('agents.parallel.body')}>
-          <LandingPhoto
-            file="oppenheimer-groves"
-            imageClassName="object-center"
-            className="h-115 items-end p-5 lg:h-130"
-          >
-            <LandingSessions />
-          </LandingPhoto>
-        </LandingFeature>
-        <LandingFeature title={t('agents.pick.title')} body={t('agents.pick.body')}>
-          <LandingPhoto
-            file="oppenheimer-einstein"
-            imageClassName="object-bottom"
-            className="h-115 items-end p-5 lg:h-130"
-          >
-            <LandingAgentPicker />
-          </LandingPhoto>
-        </LandingFeature>
+    <LandingSection id="agents" className="grid items-center gap-12 lg:grid-cols-2">
+      <div>
+        <LandingHeading title={t('agents.title')} body={t('agents.body')} />
+        <ul
+          aria-label={t('agents.list')}
+          className="mt-8 grid max-w-md grid-cols-2 gap-x-6 gap-y-4"
+        >
+          {AGENTS.map((id) => (
+            <li key={id} className="flex min-w-0 items-center gap-2.5 text-body">
+              <AgentMark agent={id} className="size-5" />
+              <span className="truncate">{CODING_AGENTS[id].label}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <LandingShot shot="agents" />
       </div>
     </LandingSection>
   );

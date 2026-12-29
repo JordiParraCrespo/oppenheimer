@@ -36,12 +36,10 @@ const namespaces = JSON.parse(readFileSync(join(root, 'namespaces.json'), 'utf8'
  * - `emails`: the API's email templates.
  * - `extension`: the Chrome extension's popup, badge and listing,
  *   which it imports from `{locale}/extension.json` directly.
- * - `landing`: the landing page, whose own chunk carries it from
- *   `{locale}/landing.json`, so nobody signed in downloads it.
  *
  * A screen that starts reading a namespace on this list takes it off.
  */
-const NOT_IN_BROWSER = ['emails', 'extension', 'landing'];
+const NOT_IN_BROWSER = ['emails', 'extension'];
 
 for (const locale of readdirSync(root, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && /^[a-z]{2}$/.test(entry.name))

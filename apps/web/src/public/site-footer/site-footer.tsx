@@ -6,7 +6,7 @@ import { REPOSITORY_URL, ROADMAP_URL, USER_GUIDE_URL } from '../lib/repository';
 import { FooterGroup } from './footer-group';
 
 /** The public site's footer: every page it has, the repository, and the reader's language and theme. */
-export function SiteFooter() {
+export function SiteFooter({ languageSwitcher }: { languageSwitcher: boolean }) {
   const { t } = useTranslation();
 
   return (
@@ -45,7 +45,7 @@ export function SiteFooter() {
         <div className="mt-14 flex flex-wrap items-center justify-between gap-4 text-sm text-fg-muted">
           <p>{t('public.footer.operator')}</p>
           <div className="flex items-center gap-2">
-            <LanguageSwitcher />
+            {languageSwitcher ? <LanguageSwitcher /> : null}
             <ThemeToggle />
           </div>
         </div>

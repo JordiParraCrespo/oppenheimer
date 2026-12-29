@@ -4,22 +4,16 @@
     "operator": "Operated by the workspace owner."
   },
   "navigation": {
-    "agents": "Agents",
-    "anywhere": "Anywhere",
     "createAccount": "Create account",
     "guide": "User guide",
     "home": "Home",
     "learn": "Learn",
     "privacy": "Privacy policy",
     "product": "Product",
-    "questions": "Questions",
     "roadmap": "Roadmap",
-    "sections": "On this page",
     "signIn": "Sign in",
     "source": "Source on GitHub",
-    "terms": "Terms of service",
-    "workflow": "Workflow",
-    "yourCode": "Your code"
+    "terms": "Terms of service"
   },
   "privacy": {
     "changes": {

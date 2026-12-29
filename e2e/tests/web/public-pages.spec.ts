@@ -24,7 +24,7 @@ test.describe('Public pages, signed out', () => {
 
     await expect(page).toHaveURL(/\/$/);
     await expect(
-      page.getByRole('heading', { level: 1, name: /Run coding agents on your machines/ }),
+      page.getByRole('heading', { level: 1, name: /Run coding agents on your own machines/ }),
     ).toBeVisible();
     await expect(
       page.getByRole('list', { name: 'Agents a session can run' }).getByText('Claude Code'),
@@ -42,7 +42,9 @@ test.describe('Public pages, signed out', () => {
     await expect(page).toHaveURL(/\/privacy$/);
   });
 
-  test('the header reaches a section, and the examples take no focus', async ({ page }) => {
+  test('the header reaches a section, and every screenshot of the console is served', async ({
+    page,
+  }) => {
     await page.goto('/');
 
     await page
@@ -51,12 +53,16 @@ test.describe('Public pages, signed out', () => {
       .click();
     await expect(page.getByRole('heading', { level: 2, name: 'Questions' })).toBeInViewport();
 
-    // The pictures of the console hold real buttons; none of them may be reachable.
-    for (const name of ['New session', 'Export CSV']) {
-      const example = page.getByRole('main').getByRole('button', { name }).first();
-      await expect(example).toBeAttached();
-      await example.focus();
-      await expect(example).not.toBeFocused();
+    // A missing file answers with the console's own page, so its status says nothing.
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      const shots = page.locator(`main img[src$="-${theme}.webp"]`);
+      await expect(shots).toHaveCount(9);
+      for (const shot of await shots.all()) {
+        await shot.scrollIntoViewIfNeeded();
+        await expect(shot).toHaveJSProperty('complete', true);
+        await expect(shot).not.toHaveJSProperty('naturalWidth', 0);
+      }
     }
   });
 
@@ -120,6 +126,24 @@ test.describe('Public pages, signed out', () => {
   });
 });
 
+test.describe('Public pages, for a reader whose language is Spanish', () => {
+  test.use({ locale: 'es' });
+
+  // What breaks this: the page wording itself through the console's translator,
+  // or its English instance writing the reader's saved language.
+  test('the landing page is in English and the console stays in Spanish', async ({ page }) => {
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { level: 1, name: /Run coding agents on your own machines/ }),
+    ).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+
+    await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByRole('button', { name: 'Iniciar sesión', exact: true })).toBeVisible();
+  });
+});
+
 test('signed in, `/about` still shows the landing page and `/` opens the console', async ({
   page,
 }) => {
@@ -128,7 +152,7 @@ test('signed in, `/about` still shows the landing page and `/` opens the console
 
   await page.goto('/about');
   await expect(
-    page.getByRole('heading', { level: 1, name: /Run coding agents on your machines/ }),
+    page.getByRole('heading', { level: 1, name: /Run coding agents on your own machines/ }),
   ).toBeVisible();
 
   await page.goto('/');

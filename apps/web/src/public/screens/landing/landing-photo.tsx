@@ -1,41 +1,35 @@
-import { cn } from '@oppenheimer/design-system-web';
-import type { ReactNode } from 'react';
+import { useLandingCopy } from './hooks/use-landing-copy';
 
-/**
- * An archive photograph with a piece of the console in front of it. The
- * picture is decoration and what is in front is an example, so neither is
- * read out nor reachable: the words beside them say what they show.
- */
+const PHOTOS = {
+  portrait: { file: 'oppenheimer-portrait', position: '50% 22%' },
+  einstein: { file: 'oppenheimer-einstein', position: '50% 30%' },
+} as const;
+
+/** An archive photograph in the sign-in screens' frame, with its caption under it. */
 export function LandingPhoto({
-  file,
-  imageClassName,
-  className,
-  children,
+  photo,
+  eager = false,
 }: {
-  /** A file of `public/imagery/`, without its extension. */
-  file: string;
-  /** Where the photograph is anchored in the frame. */
-  imageClassName?: string;
-  /** The frame's height, and where the example sits in it. */
-  className?: string;
-  children: ReactNode;
+  photo: keyof typeof PHOTOS;
+  /** Above the fold: loaded with the page. */
+  eager?: boolean;
 }) {
+  const { t } = useLandingCopy();
+  const { file, position } = PHOTOS[photo];
+
   return (
-    <div
-      inert
-      className={cn(
-        'relative isolate flex justify-center overflow-hidden rounded-xl bg-canvas-recessed',
-        className,
-      )}
-    >
+    <figure className="w-full max-w-117 min-[900px]:justify-self-end">
       <img
         src={`/imagery/${file}.webp`}
-        alt=""
-        loading="lazy"
+        alt={t(`translation:auth.art.slides.${photo}.alt`)}
+        loading={eager ? 'eager' : 'lazy'}
         decoding="async"
-        className={cn('absolute inset-0 -z-10 size-full object-cover', imageClassName)}
+        style={{ objectPosition: position }}
+        className="aspect-4/5 w-full rounded-xl object-cover"
       />
-      {children}
-    </div>
+      <figcaption className="mt-3 text-xs text-fg-subtle">
+        {t(`translation:auth.art.slides.${photo}.caption`)}
+      </figcaption>
+    </figure>
   );
 }

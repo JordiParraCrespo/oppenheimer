@@ -4,22 +4,16 @@
     "operator": "Operado por el propietario del espacio de trabajo."
   },
   "navigation": {
-    "agents": "Agentes",
-    "anywhere": "Desde donde sea",
     "createAccount": "Crear cuenta",
     "guide": "Guía de uso",
     "home": "Inicio",
     "learn": "Aprender",
     "privacy": "Política de privacidad",
     "product": "Producto",
-    "questions": "Preguntas",
     "roadmap": "Hoja de ruta",
-    "sections": "En esta página",
     "signIn": "Iniciar sesión",
     "source": "Código en GitHub",
-    "terms": "Términos del servicio",
-    "workflow": "Flujo de trabajo",
-    "yourCode": "Tu código"
+    "terms": "Términos del servicio"
   },
   "privacy": {
     "changes": {
