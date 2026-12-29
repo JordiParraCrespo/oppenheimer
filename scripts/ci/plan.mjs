@@ -278,7 +278,7 @@ export function plan(
     // (`CGO_ENABLED` is 0 without one); a machine that lacks it says so in the
     // step's log and runs the same tests plain. Always
     // `-count=1`: Go's own cache does not notice a change to a file outside
-    // the module, and one test here reads the docs (errors.md).
+    // the module, and tests here read some (errors.md, the protocol schema).
     add('go', 'go test', 'sh', [
       '-c',
       `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race -count=1 github.com/jordiparracrespo/oppenheimer/...`,

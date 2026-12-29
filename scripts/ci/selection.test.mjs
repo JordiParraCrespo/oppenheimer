@@ -237,6 +237,9 @@ test('the Go job is needed for a change to what it reads, and not for one that o
     'go.work',
     '.golangci.yml',
     'apps/docs/docs/errors.md',
+    // The host's facts are written by hand in Go: only a runner test, reading
+    // this, tells that the two drifted apart.
+    'packages/shared/protocol-schema/protocol.schema.json',
   ]) {
     assert.equal(goNeeded(['README.md', file]), true, file);
   }
