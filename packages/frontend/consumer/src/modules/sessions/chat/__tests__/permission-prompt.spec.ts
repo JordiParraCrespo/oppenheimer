@@ -338,17 +338,15 @@ describe('readPermissionPrompt', () => {
   // two options, and the card takes it for a new one that waits for an answer.
   it('is one Antigravity dialog wherever its cursor is', () => {
     const first = readPermissionPrompt(antigravity, AGY_NARROW);
-    const onNo = AGY_NARROW.flatMap((row) =>
-      row === '> 1. Yes, run command'
-        ? ['  1. Yes, run command']
-        : row === '  4. No, cancel'
-          ? [
-              '> 4. No, cancel',
-              "  5. No, and always deny for commands that start with 'node' in this conversation",
-              "  6. No, and always deny for commands that start with 'node' (Persist to settings.json)",
-            ]
-          : [row],
-    );
+    const redrawn: Record<string, string[]> = {
+      '> 1. Yes, run command': ['  1. Yes, run command'],
+      '  4. No, cancel': [
+        '> 4. No, cancel',
+        "  5. No, and always deny for commands that start with 'node' in this conversation",
+        "  6. No, and always deny for commands that start with 'node' (Persist to settings.json)",
+      ],
+    };
+    const onNo = AGY_NARROW.flatMap((row) => redrawn[row] ?? [row]);
     const moved = readPermissionPrompt(antigravity, onNo);
     expect(moved?.cursor).toBe(3);
     expect(moved?.id).toBe(first?.id);

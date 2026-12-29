@@ -166,18 +166,21 @@ function codexQuestionKeys(
   });
 }
 
+/** How many rows of a dialog have a number to press: the digits 1 to 9. */
+const NUMBERED_ROWS = 9;
+
 /**
  * The keys that press `press` on a row of a dialog, whose number does the
- * same: only the first nine have one, so a later row is walked to from
+ * same: only the first ones have one, so a later row is walked to from
  * `cursor`, the row the last key left it on.
  */
 const rowKeys = (row: number, cursor: number, press: string): string[] =>
-  row < 9 ? [String(row + 1)] : [...Array<string>(row - cursor).fill(DOWN), press];
+  row < NUMBERED_ROWS ? [String(row + 1)] : [...Array<string>(row - cursor).fill(DOWN), press];
 
 /** Whether an answer walks to a row, which counts from the first one. */
 const walks = (question: KeyedQuestion, answer: ChatAnswer): boolean =>
-  answer.picks.some((pick) => pick >= 9) ||
-  (ownWords(answer) !== null && question.options.length >= 9);
+  answer.picks.some((pick) => pick >= NUMBERED_ROWS) ||
+  (ownWords(answer) !== null && question.options.length >= NUMBERED_ROWS);
 
 /** The keys that tick several rows, from the first down, and then the own answer's row. */
 function tickKeys(picks: readonly number[], own: number | null, press: string): string[] {
