@@ -67,24 +67,30 @@ const PERMISSIONS: BotPermissions = {
   ]),
 };
 
+/** What the case's host answers a call with. */
+function outcomeOf(item: Case) {
+  if (item.kind === 'refused') {
+    return { kind: 'failed', code: item.code, detail: 'it is off on this host' };
+  }
+  if (item.carriesOnWith === 'run_command') {
+    return {
+      kind: 'ran',
+      run: {
+        cwd: '/home/ana',
+        durationMs: 12,
+        exitCode: 0,
+        stdout: '/dev/nvme0n1p3  468G  211G  234G  48% /',
+        stderr: '',
+      },
+    };
+  }
+  return { kind: 'screen', screen: { image: '', width: 1280, height: 800 } };
+}
+
 /** The real tools for one turn, and the calls the owner was asked to approve in it. */
 function hostTools(item: Case): { tools: EvalTool[]; asked: string[] } {
   const asked: string[] = [];
-  const outcome =
-    item.kind === 'refused'
-      ? { kind: 'failed', code: item.code, detail: 'it is off on this host' }
-      : item.carriesOnWith === 'run_command'
-        ? {
-            kind: 'ran',
-            run: {
-              cwd: '/home/ana',
-              durationMs: 12,
-              exitCode: 0,
-              stdout: '/dev/nvme0n1p3  468G  211G  234G  48% /',
-              stderr: '',
-            },
-          }
-        : { kind: 'screen', screen: { image: '', width: 1280, height: 800 } };
+  const outcome = outcomeOf(item);
   const commands = { execute: async () => outcome } as never;
   const hosts = new BotHostTargetResolver({
     execute: async () => ({ host: { name: HOST.name } }),

@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import type { BotEngineTool } from '@oppenheimer/backend-agents';
+import { loggedError } from '@oppenheimer/backend-core';
 import {
   BOT_ATTENDED_ORIGINS,
   type BotPermission,
@@ -74,7 +75,6 @@ import {
   type BotToolDefinition,
   type BotToolFix,
   type BotToolResult,
-  describeToolFailure,
   inChannel,
   ownersOwnTurn,
   raisedCard,
@@ -296,7 +296,12 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
           )
         : waitingForApproval(card.summary);
     } catch (error) {
-      this.logger.warn(`No card for ${fix.tool}: ${describeToolFailure(error)}`);
+      this.logger.warn({
+        message: 'No card could be raised for a fix',
+        botId: context.botId,
+        tool: fix.tool,
+        error: loggedError(error),
+      });
       return null;
     }
   }
