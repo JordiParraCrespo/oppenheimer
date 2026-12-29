@@ -16,7 +16,7 @@ down by whoever did the work beside it, and not rechecked here.
 with no wrong behavior today, or a wrong answer that is rare and recoverable.
 No P1 (a lost or wrong write that touches access) is open.
 
-The structure holds: `check:api-structure` passes over 38 modules, with 22
+The structure holds: `check:api-structure` passes over 39 modules, with 22
 violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 
 ## Open findings
@@ -30,7 +30,7 @@ violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 splitting them would spread one transaction over several files. The modules with a
 crowded `application/` or `domain/` (`bots-chat`, `sessions`, `hosts`, `github`,
 `voice`, `automations`, `bots`) sort it in folders by capability; `database/` and
-`infrastructure/` stay flat, 66 files in `bots-chat/database`. Three mappers in `bots-chat`
+`infrastructure/` stay flat, 63 files in `bots-chat/database`, whose parts are moving to `modules/`, `places` first. Three mappers in `bots-chat`
 (`bot-product-offer`, `bot-peer-tool`, `bot-plan-tool`) are within seven lines of
 the 300 cap.
 *Accept:* moves alone, in their own pull request, with the same exports, provider
@@ -50,8 +50,9 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-17 | A plain member cannot leave an organization: the route asks for `read Member`, which that role does not hold | `organizations/commands/leave-organization/leave-organization.http.controller.ts` | P3, run |
 | B-18 | An account cannot be deleted (`USER_004`, nothing erased) while a workspace somebody else owns has a session they started or that ran on a host of theirs, or a GitHub installation they connected: nothing hands those rows to the owner who stays, and short of deleting that workspace no route removes them | `users/application/account-erasure.port.ts` | P3, run |
 | B-19 | An owner whose member role is stored as a list (`owner,admin`) is not counted as one by `ownedBy` or `ownedOnlyBy`, so deleting their account leaves the workspace with no members, or is refused with `USER_004` when it has a session of theirs | `organizations/database/workspace-lookup.repository.ts` | P3, run |
-| B-21 | A platform `admin` holds `manage all`, so it may edit the permissions of the global `superadmin` role, or of any global role a superadmin holds, and a rule that denies is never weighed as a grant. That can take every `/v1` right from every superadmin without touching an account | `roles/application/role-grant.policy.ts` | P1, read |
-| B-22 | `/api/auth/admin/create-user` passes `data.id` through, so an `admin` could make an account under an id that `BETTER_AUTH_ADMIN_USER_IDS` still names after its account was deleted, and hold a break-glass superadmin | `auth/infrastructure/better-auth.config.ts` | P2, read |
+| B-21 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
+| B-24 | A platform `admin` holds `manage all`, so it may edit the permissions of the global `superadmin` role, or of any global role a superadmin holds, and a rule that denies is never weighed as a grant. That can take every `/v1` right from every superadmin without touching an account | `roles/application/role-grant.policy.ts` | P1, read |
+| B-25 | `/api/auth/admin/create-user` passes `data.id` through, so an `admin` could make an account under an id that `BETTER_AUTH_ADMIN_USER_IDS` still names after its account was deleted, and hold a break-glass superadmin | `auth/infrastructure/better-auth.config.ts` | P2, read |
 
 ## Closed
 

@@ -52,6 +52,7 @@ const AFTER_TIME = [
   'loggedStack',
   'namedCatalogErrors',
   'namedErrorClass',
+  'untilAborted',
 ];
 
 describe('the package surface', () => {

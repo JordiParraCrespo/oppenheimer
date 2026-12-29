@@ -10,7 +10,8 @@ The layer model is [`../ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 - A new kernel module `things` → `src/modules/things/` with
   `thing.entity.ts`, `things.errors.ts`, `things.repository.ts`,
-  `things.service.ts`, `things.module.ts`, `index.ts`; then
+  `things.module.ts` and `index.ts` — plus `things.service.ts` only when a
+  method does more than call the repository (`../ARCHITECTURE.md`, step 4); then
   `export * from './things'` in `src/modules/index.ts`, the tokens in
   `src/di/tokens.ts`, the `ContainerModule` in `OppenheimerApp.create`
   (`src/di/oppenheimer-app.ts`) and a `get things()` getter beside `get auth()`.

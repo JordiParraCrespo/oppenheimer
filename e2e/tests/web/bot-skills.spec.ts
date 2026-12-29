@@ -20,14 +20,17 @@ test("a bot's skill from its Skills tab to the chat's / menu", async ({ page }) 
   await expect(page.getByText(/No skills yet/)).toBeVisible();
 
   // The skills Oppenheimer gives every bot are listed under the bot's own,
-  // to read and never to change: a view, no edit or delete.
+  // to read and never to change: no edit or delete.
   await expect(page.getByText('Built in · 2')).toBeVisible();
   const guide = skillRow(page, '/oppenheimer');
   await expect(guide.getByText('Only the bot uses it')).toBeVisible();
   await expect(skillRow(page, '/recap')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit /oppenheimer' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Delete /oppenheimer' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'View /oppenheimer' }).click();
+  // The whole row opens it, its far end included.
+  const box = await guide.boundingBox();
+  if (!box) throw new Error('the built-in skill has no row');
+  await guide.click({ position: { x: box.width - 40, y: box.height / 2 } });
   const builtIn = page.getByRole('dialog', { name: '/oppenheimer' });
   await expect(
     builtIn.getByText('Built into Oppenheimer, read-only', { exact: false }),

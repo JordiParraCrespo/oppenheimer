@@ -1,3 +1,8 @@
+const frontendPackagePath = require('./frontend-package-path.cjs');
+
+/** The product packages that each role never imports. */
+const OTHER_PRODUCTS = { core: 'consumer|admin', consumer: 'admin', admin: 'consumer' };
+
 /**
  * Dependency-cruiser rules for a domain package (`packages/frontend/core`,
  * `/consumer`). The domain is platform-free and product-scoped: `modules/`
@@ -8,10 +13,6 @@
  * @param {'core' | 'consumer' | 'admin'} options.role
  */
 module.exports = function frontendDomain({ role }) {
-  const forbiddenPackages =
-    role === 'core'
-      ? ['packages/frontend/(consumer|admin)/']
-      : [`packages/frontend/${role === 'consumer' ? 'admin' : 'consumer'}/`];
   return {
     forbidden: [
       {
@@ -23,11 +24,32 @@ module.exports = function frontendDomain({ role }) {
       {
         name: 'domain-knows-no-react',
         comment:
-          'modules/ is entities, repositories and services. React lives in react/, which imports modules/ and never the other way round.',
+          'modules/ is entities, repositories and services. React lives in react/, which imports modules/ and never the other way round; the package’s own src/index.ts is both, so a module imports the file it needs, for a type too.',
         severity: 'error',
         from: { path: '^src/modules/' },
-        to: { path: ['^src/react/', 'node_modules/react/', 'node_modules/@tanstack/react-query/'] },
+        to: {
+          path: [
+            '^src/react/',
+            '^src/index\\.ts$',
+            'node_modules/react/',
+            'node_modules/@tanstack/react-query/',
+          ],
+        },
       },
+      ...(role === 'core'
+        ? []
+        : [
+            {
+              name: 'kernel-without-react',
+              comment:
+                'modules/ and di/ import the kernel as `@oppenheimer/frontend-core/kernel`, as modules/hosts/hosts.repository.ts does, for a type too. The root is that entry with the React hooks, so a module that takes it no longer loads without React.',
+              severity: 'error',
+              from: { path: '^src/(modules|di)/' },
+              to: {
+                path: '^(\\.\\./core/(dist|src)/(index\\.|react/)|@oppenheimer/frontend-core(/react)?$)',
+              },
+            },
+          ]),
       {
         name: 'one-api-client',
         comment:
@@ -40,6 +62,14 @@ module.exports = function frontendDomain({ role }) {
         },
       },
       {
+        name: 'repositories-call-the-api',
+        comment:
+          'The API is called from a repository in modules/, where an answer becomes an entity and an error gets its name. A hook in react/ asks the module’s service through the container, as react/hosts.queries.ts does, and names no type of the client either: it has the entity’s.',
+        severity: 'error',
+        from: { path: '^src/react/', pathNot: '\\.(spec|test)\\.tsx?$|/__tests__/' },
+        to: { path: '(^|/)api-client(/|$)' },
+      },
+      {
         name: role === 'core' ? 'kernel-knows-no-product' : 'products-never-meet',
         comment:
           role === 'core'
@@ -47,7 +77,7 @@ module.exports = function frontendDomain({ role }) {
             : 'A product package never imports another product package. Where products meet, the meeting point is a kernel contract.',
         severity: 'error',
         from: {},
-        to: { path: forbiddenPackages },
+        to: { path: frontendPackagePath(OTHER_PRODUCTS[role]) },
       },
       {
         name: 'domain-knows-no-platform',
@@ -56,7 +86,7 @@ module.exports = function frontendDomain({ role }) {
         from: {},
         to: {
           path: [
-            'packages/frontend/(web|mobile)/',
+            frontendPackagePath('web|mobile'),
             'node_modules/(react-dom|@tanstack/react-router)/',
             'node_modules/(react-native|expo-[a-z-]+)/',
           ],

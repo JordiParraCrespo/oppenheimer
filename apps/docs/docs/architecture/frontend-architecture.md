@@ -16,7 +16,7 @@ bootstrap belongs to the platform kit.
 
 | Package                   | Name                      | Holds                                                                                                  |
 | ------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `packages/frontend/core`      | `@oppenheimer/frontend-core`      | The kernel: `auth`, `users`, `user-settings`, `capabilities`, `analytics`, the InversifyJS container (`OppenheimerApp`, `TOKENS`), `validation/` |
+| `packages/frontend/core`      | `@oppenheimer/frontend-core`      | The kernel: `auth`, `users`, `user-settings`, `capabilities`, `feature-flags` and the rest of its `src/modules/`, the InversifyJS container (`OppenheimerApp`, `TOKENS`), `validation/` |
 | `packages/frontend/consumer`  | `@oppenheimer/frontend-consumer`  | The product (`sessions`, `hosts`, `projects`, `bots`, `tasks` and the rest of its `src/modules/`) and the account chrome (`organizations`, `profile`, `permissions`) |
 | `packages/frontend/api-client`| `@oppenheimer/api-client`         | The typed client generated from the API's OpenAPI spec                                                |
 | `packages/frontend/web`       | `@oppenheimer/frontend-web`       | The web platform kit, by concern: `shell`, `auth`, `layout`, `forms`, `theme`, `i18n`, `chat` and the others in its `src/index.ts` |
@@ -130,11 +130,13 @@ persistence policy.
 - `pnpm arch` — dependency-cruiser in every frontend package and app: no
   cycles, `domain-knows-no-react`, `products-never-meet`,
   `domain-knows-no-platform`, `kit-knows-no-product`, `modules-are-islands`,
-  `routes-mount-units`, `module-components-stay-pure`, `one-product-per-app`,
-  and what each unit keeps private.
-- `pnpm check:structure` — module names against the domain packages, the layout
-  of a module, calls to an effect, the route line cap, and app files whose basename the kit already
-  ships.
+  `modules-below-routes`, `routes-mount-units`, `module-components-stay-pure`,
+  `module-lib-stays-pure`, `one-product-per-app`, and what each unit keeps
+  private.
+- `pnpm check:structure` — module names against the domain packages, no code of
+  the console outside its routes, its modules and what starts them, the layout of
+  a module, calls to an effect, the route line cap, and app files whose basename
+  the kit already ships.
 - Biome — nested component definitions, and the
   manual memo imports the React Compiler makes unnecessary.
 
@@ -154,7 +156,7 @@ The console's account flows sit under `apps/web/src/routes`:
 | `/settings` | Goes to `/settings/profile`. Every other section is a route of its own beside it (`hosts`, `repositories`, `model-providers`, `memory`…), under `apps/web/src/routes/_authenticated/settings/`. | the section's module |
 | `/oauth/consent` | The consent screen an OAuth client is sent to. | `auth` |
 
-The sidebar and command palette read their rows from `apps/web/src/lib/nav.ts`.
+The rows of the kit's sidebar and command palette are in `apps/web/src/lib/nav.ts`.
 No row is gated today: a workspace is personal, so its owner reaches everything
 in it. A row that needs a permission takes its policies from
 `ENDPOINT_POLICIES` in `@oppenheimer/shared/permissions`, the catalog the API's

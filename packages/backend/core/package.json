@@ -17,7 +17,7 @@
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "clean": "rm -rf dist",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.28",

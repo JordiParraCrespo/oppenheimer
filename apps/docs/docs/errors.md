@@ -1871,7 +1871,8 @@ error through. Fold its code onto a catalog entry with a mapper and keep the
 original as an `upstreamCode` extension member:
 
 ```ts
-export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError);
+const { raise } = namedCatalogErrors('Organization', OrganizationErrors);
+export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError, raise);
 ```
 
 A mapper must be **total**: match the codes worth branching on, then fall back

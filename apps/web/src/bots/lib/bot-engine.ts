@@ -1,6 +1,5 @@
-import type { AgentId, AgentOption, EffortStop } from '@oppenheimer/design-system-web';
+import type { AgentId, AgentOption } from '@oppenheimer/design-system-web';
 import { botModel } from '@oppenheimer/frontend-consumer';
-import type { SessionEffort } from '@oppenheimer/shared/agents';
 import {
   BOT_PROVIDER_CATALOG,
   BOT_PROVIDERS,
@@ -75,11 +74,4 @@ export function botEngineValue(
   model: string | null,
 ): { agent: string; model: string | null } {
   return { agent: BOT_PROVIDER_MARKS[provider], model: botModel(provider, model) };
-}
-
-export function effortStops(
-  levels: readonly SessionEffort[],
-  labels: Record<SessionEffort, string>,
-): EffortStop<SessionEffort>[] {
-  return levels.map((level) => ({ value: level, label: labels[level] }));
 }

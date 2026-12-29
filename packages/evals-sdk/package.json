@@ -30,7 +30,7 @@
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "devDependencies": {
     "@oppenheimer/tsconfig": "workspace:^",

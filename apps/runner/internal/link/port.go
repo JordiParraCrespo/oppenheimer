@@ -24,7 +24,7 @@ type Port interface {
 
 // Route is a context's share of the link: the messages it takes, the
 // capabilities its hello names, and what it does when a new link comes up.
-// The composition root registers one per context and dispatches to it.
+// The daemon registers each route (daemon/link_routes.go) and dispatches to it.
 type Route interface {
 	// Takes is each message the context takes, and what it does with it.
 	Takes() []Take

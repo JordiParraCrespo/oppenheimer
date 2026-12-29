@@ -7,7 +7,7 @@
 
 ## Where things go
 
-- A new middleware is a `Middleware` in its own file, added to the chain in the composition root, never inside a handler.
+- A new middleware is a `Middleware` in its own file, added to the chain where the router is built (`apps/runner/internal/daemon/socket.go`), never inside a handler.
 - Handlers return errors; `Recover` and the problem writer render them. Do not write a status code by hand.
 - Anything a second service would copy belongs here; anything one service
   owns stays in that service under `internal/`.

@@ -283,8 +283,9 @@ export {
   useUpdateUtilityModel,
 } from './model-providers.queries';
 export {
+  type AddressStatus,
   type ClaimPersonalWorkspaceVariables,
-  useCheckSlug,
+  useAddressCheck,
   useClaimPersonalWorkspace,
   useOrganizations,
 } from './organizations.queries';

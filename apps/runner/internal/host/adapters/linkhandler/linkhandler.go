@@ -45,7 +45,7 @@ const shotsRemembered = 4
 // Preferences is where a host's preferences are kept and applied
 // (idle stop, agent updates, the bots' channels, the device screen width,
 // the release channel): the pairing identity and the service manager, which
-// the composition root owns. Nil on a runner that keeps none.
+// the daemon holds. Nil on a runner that keeps none.
 type Preferences interface {
 	// Save writes the preferences a change gives, after checking every one,
 	// so a value that does not read changes nothing. It reports whether
