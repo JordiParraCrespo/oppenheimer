@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { storedPullRequestOf } from '../application/stored-pull-request.factory';
 import { PullRequestOrmEntity } from '../database/pull-request.orm-entity';
 import type {
   PullRequestQueueFilter,
   PullRequestTally,
 } from '../database/pull-request.repository.port';
-import { PullRequestMapper } from '../pull-request.mapper';
-import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
+import { PullRequestQueueMapper } from '../database/pull-request-queue.mapper';
+import { PullRequestQueueResponseMapper } from '../dtos/pull-request-queue-response.mapper';
 import { ORG, openSnapshot, storedPull } from './stored-pull-request.spec-support';
 
 /**
@@ -14,7 +15,8 @@ import { ORG, openSnapshot, storedPull } from './stored-pull-request.spec-suppor
  */
 
 const NOW = new Date('2026-12-19T12:00:00Z');
-const mapper = new PullRequestQueueMapper(new PullRequestMapper());
+const mapper = new PullRequestQueueMapper();
+const responseMapper = new PullRequestQueueResponseMapper();
 
 const filter = (over: Partial<PullRequestQueueFilter> = {}): PullRequestQueueFilter => ({
   queue: 'mine',
@@ -42,7 +44,7 @@ const synced = [
 
 describe('a page of the stored queue', () => {
   it('counts every scope, and the asked scope’s lanes, ready, conflicts and oldest wait', () => {
-    const queue = mapper.toQueue({
+    const queue = responseMapper.toQueue({
       page: {
         rows: [],
         total: 3,
@@ -79,7 +81,7 @@ describe('a page of the stored queue', () => {
   });
 
   it('says it is syncing while a watched repository has never been read whole, not that it is empty', () => {
-    const queue = mapper.toQueue({
+    const queue = responseMapper.toQueue({
       page: { rows: [], total: 0, tallies: [], gaps: [] },
       // 43 has no sync row yet: as unread as one with no answer.
       syncs: [synced[0] as (typeof synced)[number]],
@@ -92,7 +94,7 @@ describe('a page of the stored queue', () => {
   });
 
   it('says how fresh it is by the stalest repository, and what GitHub refused, once each', () => {
-    const queue = mapper.toQueue({
+    const queue = responseMapper.toQueue({
       page: {
         rows: [],
         total: 0,
@@ -127,7 +129,7 @@ describe('a page of the stored queue', () => {
   it('says a pull request GitHub listed but whose reads kept failing was not read, though no row carries the gap', () => {
     // Given up on with nothing stored, it left no trace: the queue drew a
     // repository read whole and no warning while GitHub listed one it never read.
-    const queue = mapper.toQueue({
+    const queue = responseMapper.toQueue({
       page: { rows: [], total: 0, tallies: [], gaps: [] },
       syncs: [
         synced[0] as (typeof synced)[number],
@@ -141,7 +143,7 @@ describe('a page of the stored queue', () => {
   });
 
   it('draws a stored row with its wait, its gaps and whose it is', () => {
-    const row = mapper.toRow(
+    const row = responseMapper.toRow(
       storedPull(7, {
         headRef: 'oppenheimer/tidy',
         gaps: [
@@ -167,7 +169,7 @@ describe('a page of the stored queue', () => {
 describe('a snapshot stored', () => {
   it('keeps the lane and blocker the live row decides, and the parts GitHub refused', () => {
     const snapshot = openSnapshot(9, { additions: 900, deletions: 200 });
-    const stored = mapper.fromSnapshot(
+    const stored = storedPullRequestOf(
       ORG,
       { ...snapshot, reviews: { value: null, refusal: 'forbidden' } },
       NOW,

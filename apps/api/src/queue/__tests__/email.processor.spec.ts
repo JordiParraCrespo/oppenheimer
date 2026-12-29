@@ -8,8 +8,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { localeResolverFake } from '../../profile/__tests__/profile-collaborators.spec-support';
-import { EmailJobMapper } from '../email-job.mapper';
 import { EmailProcessor } from '../infrastructure/email.processor';
+import { EmailJobMapper } from '../infrastructure/email-job.mapper';
 
 function setup() {
   const email = {

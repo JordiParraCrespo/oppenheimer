@@ -4,9 +4,9 @@
  * calls one of those. The rule, and which hook answers which need, is "No
  * effects" in `.agents/rules/frontend-architecture.md`.
  *
- * Used by `check-frontend-structure.mjs`.
+ * Used by `check-frontend-structure.mjs` and by the practice `effect-sets-state`.
  */
-import ts from 'typescript';
+import { createRequire } from 'node:module';
 
 /** The shared hooks' files. The design system wraps the DOM, so it is not read at all. */
 const HOMES = ['packages/frontend/core/src/react/effects.ts'];
@@ -19,8 +19,19 @@ export const effectsBanned = (name) =>
 
 const EFFECTS = new Set(['useEffect', 'useLayoutEffect', 'useInsertionEffect']);
 
+/**
+ * Whether a source says the name of an effect at all. A call does, through `React.`
+ * or a renamed import too, so a file without one needs no parsing.
+ */
+const namesAnEffect = (source) => [...EFFECTS].some((name) => source.includes(name));
+
+const require = createRequire(import.meta.url);
+
 /** The line of every call to a React effect, through `React.` or a renamed import too. */
 export function effectLines(source, name) {
+  if (!namesAnEffect(source)) return [];
+  // Loaded here: most runs find no such file, and loading it is most of their time.
+  const ts = require('typescript');
   const file = ts.createSourceFile(
     name,
     source,

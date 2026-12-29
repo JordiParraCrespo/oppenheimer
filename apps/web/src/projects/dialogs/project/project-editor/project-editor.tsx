@@ -10,7 +10,15 @@ import {
   DisclosurePanel,
   DisclosureTrigger,
 } from '@oppenheimer/design-system-web';
-import type { ProjectEntity } from '@oppenheimer/frontend-consumer';
+import {
+  type ProjectEntity,
+  type ProjectFormValues,
+  projectBlock,
+  projectChangesOf,
+  projectDraftOf,
+  projectFormSchema,
+  projectInputOf,
+} from '@oppenheimer/frontend-consumer';
 import { useCreateProject, useUpdateProject } from '@oppenheimer/frontend-consumer/react';
 import { lastFailure, useErrorMessage } from '@oppenheimer/frontend-core/react';
 import {
@@ -23,14 +31,6 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { DeleteProjectDialog } from '../../delete-project';
-import {
-  type ProjectFormValues,
-  projectBlock,
-  projectChangesOf,
-  projectDraftOf,
-  projectFormSchema,
-  projectInputOf,
-} from './lib/project-draft';
 import { ProjectAgentField } from './project-agent-field';
 import { ProjectClonedField } from './project-cloned-field';
 import { ProjectDefaultsSummary } from './project-defaults-summary';
@@ -45,9 +45,8 @@ import { ProjectSaveButton } from './project-save-button';
  * New project and Project settings once the project is known; `ProjectDialog`
  * keys this per project so another project is a fresh form, not an effect
  * reset. It owns the two writes and the form's store and reads no field: each
- * field binds its own value (a section when it lists API data, a component
- * when it reads only the form), so a keystroke or a pick renders the part that
- * shows it and not the dialog.
+ * field binds its own value, and reads the API's list where it draws one, so a
+ * keystroke or a pick renders the part that shows it and not the dialog.
  */
 export function ProjectEditorDialog({
   project,

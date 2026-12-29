@@ -1,8 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { checkWakeOf } from '../../application/subscriptions/bot-session-wake.factory';
 import { BotSubscriptionSubjectResolver } from '../../application/subscriptions/bot-subscription-subject.resolver';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
+import { wakeTurnOf } from '../../application/turns/bot-wake-turn.factory';
 import {
   BOT_STALL_CHECKS,
   BOT_STREAM,
@@ -43,7 +44,6 @@ export class CheckStalledSessionCommandHandler
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly subjects: BotSubscriptionSubjectResolver,
-    private readonly mapper: BotSubscriptionMapper,
     @Inject(BOT_STALL_CHECKS) private readonly checks: BotStallChecksPort,
   ) {}
 
@@ -76,11 +76,8 @@ export class CheckStalledSessionCommandHandler
 
     if (decision.kind === 'wake') {
       const minutes = look ? minutesSince(look.handedOffAt, checkedAt) : null;
-      const wake = this.mapper.toCheckWake(subscription, session, task, decision.finding, minutes);
-      const { turn, opening } = sessionWakeTurn(
-        this.mapper.toWakeTurnProps(subscription, bot, ownerUserId),
-        wake,
-      );
+      const wake = checkWakeOf(subscription, session, task, decision.finding, minutes);
+      const { turn, opening } = sessionWakeTurn(wakeTurnOf(subscription, bot, ownerUserId), wake);
       const queued = await this.turns.enqueueOnce(turn, opening, metadata.correlationId, null);
       if (queued.outcome === 'staged' || queued.outcome === 'waiting') {
         await this.stream.publish(bot.id, {

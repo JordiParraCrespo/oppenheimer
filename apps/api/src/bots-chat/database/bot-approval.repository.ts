@@ -18,11 +18,8 @@ import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialE
 import { BotResource } from '../../bots/bots.resource';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import { BotsChatToolGrantsFullError } from '../application/bots-chat-errors.factory';
-import { BotApprovalMapper } from '../bot-approval.mapper';
-import { BotMessageMapper } from '../bot-message.mapper';
-import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
-import { BotTurnMapper } from '../bot-turn.mapper';
 import type { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { BotApprovalMapper } from './bot-approval.mapper';
 import { BotApprovalOrmEntity } from './bot-approval.orm-entity';
 import type {
   BotApprovalEffects,
@@ -30,8 +27,11 @@ import type {
   NamedBotApproval,
 } from './bot-approval.repository.port';
 import { recordDecisionWithin } from './bot-ledger.repository';
+import { BotMessageMapper } from './bot-message.mapper';
 import { insertMessageWithin } from './bot-message.repository';
+import { BotToolPermissionMapper } from './bot-tool-permission.mapper';
 import { insertGrantWithin, upsertDecisionWithin } from './bot-tool-permission.repository';
+import { BotTurnMapper } from './bot-turn.mapper';
 import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
 
 /** The job that carries out an approved call; its payload is `{ approvalId, by }`. */

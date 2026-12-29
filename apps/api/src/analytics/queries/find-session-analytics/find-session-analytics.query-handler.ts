@@ -1,8 +1,8 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AnalyticsMapper } from '../../analytics.mapper';
 import { SessionTabSourcesResolver } from '../../application/session-tab-sources.resolver';
 import { sessionsPerTask, sessionTabTotals } from '../../domain/session-tab.policy';
+import { AnalyticsResponseMapper } from '../../dtos/analytics-response.mapper';
 import type { SessionAnalyticsResponseDto } from '../../dtos/session-analytics.response.dto';
 import { FindSessionAnalyticsQuery } from './find-session-analytics.query';
 
@@ -18,7 +18,7 @@ export class FindSessionAnalyticsQueryHandler
 {
   constructor(
     private readonly sources: SessionTabSourcesResolver,
-    private readonly mapper: AnalyticsMapper,
+    private readonly mapper: AnalyticsResponseMapper,
   ) {}
 
   async execute({ scope, range }: FindSessionAnalyticsQuery): Promise<SessionAnalyticsResponseDto> {

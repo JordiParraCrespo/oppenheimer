@@ -1,13 +1,9 @@
 import { SetMetadata } from '@nestjs/common';
-
-export const ORGANIZATION_PARAM_KEY = 'organization_param';
-
-export type OrganizationSource = 'path' | 'query' | 'body';
-
-export interface OrganizationScope {
-  param: string;
-  from: OrganizationSource;
-}
+import {
+  ORGANIZATION_PARAM_KEY,
+  type OrganizationScope,
+  type OrganizationSource,
+} from '../application/request-tenant.port';
 
 /**
  * Names where a route carries the organization it acts on. That organization

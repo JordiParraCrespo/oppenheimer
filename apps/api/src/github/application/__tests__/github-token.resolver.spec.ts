@@ -6,7 +6,6 @@ import type {
   GithubTokenRepositoryPort,
 } from '../../database/github-token.repository.port';
 import { GithubErrors } from '../../domain/github.errors';
-import { GithubTokenMapper } from '../../github-token.mapper';
 import type {
   GithubTokenInspection,
   GithubTokensPort,
@@ -89,7 +88,7 @@ function build(
     open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
   };
   return {
-    resolver: new GithubTokenResolver(store, github, sealer, new GithubTokenMapper()),
+    resolver: new GithubTokenResolver(store, github, sealer),
     store,
     github,
   };

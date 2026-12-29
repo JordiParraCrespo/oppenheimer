@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
-import { AutomationRunMapper } from '../automation-run.mapper';
+import { AutomationRunMapper } from '../database/automation-run.mapper';
 import { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import { AutomationRunRepository } from '../database/automation-run.repository';
 

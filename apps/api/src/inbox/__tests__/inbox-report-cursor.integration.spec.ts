@@ -7,10 +7,10 @@ import {
 import { INBOX_REPORT_STATUSES, type InboxReportStatus } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { InboxReportMapper } from '../database/inbox-report.mapper';
 import { InboxReportOrmEntity } from '../database/inbox-report.orm-entity';
 import { InboxReportRepository } from '../database/inbox-report.repository';
 import { encodeInboxReportCursor } from '../domain/inbox-report-cursor.policy';
-import { InboxReportMapper } from '../inbox-report.mapper';
 import { FindInboxReportsQuery } from '../queries/find-inbox-reports/find-inbox-reports.query';
 import { FindInboxReportsQueryHandler } from '../queries/find-inbox-reports/find-inbox-reports.query-handler';
 

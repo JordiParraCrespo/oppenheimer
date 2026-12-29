@@ -1293,11 +1293,11 @@ export type HostFindingResponseDto = {
      */
     says: string;
     /**
-     * What to do about it.
+     * What to do about it, or that there is nothing to do; null when the check is `ok`.
      */
     fix: string | null;
     /**
-     * When it began or happened, where the runner knows.
+     * When it began or happened; null when the runner gives no time.
      */
     since: string | null;
 };
@@ -6439,33 +6439,6 @@ export type BotUsageResponseDto = {
     background: Array<BotUsageBackgroundResponseDto>;
 };
 
-export type PlacesSkuUsageResponseDto = {
-    /**
-     * What Google bills the call as: a search (Text Search Pro), a place without hours (Place Details Pro), a place with hours (Place Details Enterprise).
-     */
-    sku: 'text_search_pro' | 'place_details_pro' | 'place_details_enterprise';
-    /**
-     * Calls made this month.
-     */
-    used: number;
-    /**
-     * Calls free a month: the most Oppenheimer makes.
-     */
-    free: number;
-};
-
-export type PlacesUsageResponseDto = {
-    /**
-     * The billing month, on Pacific time.
-     */
-    month: string;
-    /**
-     * When the next month's free calls start.
-     */
-    resetsAt: string;
-    skus: Array<PlacesSkuUsageResponseDto>;
-};
-
 export type BotMemoryDreamResponseDto = {
     id: string;
     /**
@@ -8002,6 +7975,33 @@ export type MergePullRequestRequest = {
     method?: 'squash' | 'merge' | 'rebase';
 };
 
+export type PlacesSkuUsageResponseDto = {
+    /**
+     * What Google bills the call as: a search (Text Search Pro), a place without hours (Place Details Pro), a place with hours (Place Details Enterprise).
+     */
+    sku: 'text_search_pro' | 'place_details_pro' | 'place_details_enterprise';
+    /**
+     * Calls made this month.
+     */
+    used: number;
+    /**
+     * Calls free a month: the most Oppenheimer makes.
+     */
+    free: number;
+};
+
+export type PlacesUsageResponseDto = {
+    /**
+     * The billing month, on Pacific time.
+     */
+    month: string;
+    /**
+     * When the next month's free calls start.
+     */
+    resetsAt: string;
+    skus: Array<PlacesSkuUsageResponseDto>;
+};
+
 export type VoiceTranscriptionResponseDto = {
     /**
      * The transcript as writing: fillers and false starts gone, names spelled as the vocabulary has them.
@@ -8646,6 +8646,10 @@ export type DeleteOwnAccountErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
+     */
+    409: ProblemDetailsDto;
+    /**
      * RATE_001 — Rate limit reached
      */
     429: ProblemDetailsDto;
@@ -8832,6 +8836,8 @@ export type DeleteUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
+     * USER_005 — The account is a superadmin’s and the caller is not one
+     *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
@@ -8839,6 +8845,10 @@ export type DeleteUserErrors = {
      * USER_001 — User not found
      */
     404: ProblemDetailsDto;
+    /**
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
+     */
+    409: ProblemDetailsDto;
 };
 
 export type DeleteUserError = DeleteUserErrors[keyof DeleteUserErrors];
@@ -8894,6 +8904,8 @@ export type UpdateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
+     * USER_005 — The account is a superadmin’s and the caller is not one
+     *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
@@ -9478,7 +9490,7 @@ export type UpdateRoleErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit
+     * ROLE_004 / ROLE_005 / ROLE_006 / ROLE_009 — The rules take full access from a system role that has it, or grant more than the caller holds; the role is not the active organization’s to edit; or it is the superadmin role and the caller is not one
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -9516,7 +9528,7 @@ export type UpdateRolePermissionsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit
+     * ROLE_004 / ROLE_005 / ROLE_006 / ROLE_009 — The rules take full access from a system role that has it, or grant more than the caller holds; the role is not the active organization’s to edit; or it is the superadmin role and the caller is not one
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -9582,7 +9594,7 @@ export type AssignUserRolesErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ROLE_005 — Assigning a role that grants more than the caller holds
+     * ROLE_005 / USER_005 — Assigning a role that grants more than the caller holds, or changing the roles of a superadmin without being one
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12464,7 +12476,7 @@ export type ListUsersErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12508,7 +12520,7 @@ export type CreateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12552,7 +12564,7 @@ export type StopImpersonatingErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12598,7 +12610,7 @@ export type RevokeUserSessionErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12644,7 +12656,7 @@ export type RemoveUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12654,7 +12666,7 @@ export type RemoveUserErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * ADMIN_002 — A user with that email already exists
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
      */
     409: ProblemDetailsDto;
     /**
@@ -12690,7 +12702,7 @@ export type GetUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12736,7 +12748,7 @@ export type AdminUpdateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12782,7 +12794,7 @@ export type SetUserRoleErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12828,7 +12840,7 @@ export type BanUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12874,7 +12886,7 @@ export type UnbanUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12920,7 +12932,7 @@ export type ImpersonateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -12966,7 +12978,7 @@ export type ListUserSessionsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -13021,7 +13033,7 @@ export type ListUserSessionsPageErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -13067,7 +13079,7 @@ export type RevokeUserSessionsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -13113,7 +13125,7 @@ export type SetUserPasswordErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -20494,36 +20506,6 @@ export type FindBotUsageResponses = {
 
 export type FindBotUsageResponse = FindBotUsageResponses[keyof FindBotUsageResponses];
 
-export type FindPlacesUsageData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/places-usage';
-};
-
-export type FindPlacesUsageErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindPlacesUsageError = FindPlacesUsageErrors[keyof FindPlacesUsageErrors];
-
-export type FindPlacesUsageResponses = {
-    200: PlacesUsageResponseDto;
-};
-
-export type FindPlacesUsageResponse = FindPlacesUsageResponses[keyof FindPlacesUsageResponses];
-
 export type FindBotMemoryDreamData = {
     body?: never;
     path: {
@@ -23463,6 +23445,36 @@ export type MergePullRequestResponses = {
 };
 
 export type MergePullRequestResponse = MergePullRequestResponses[keyof MergePullRequestResponses];
+
+export type FindPlacesUsageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/places-usage';
+};
+
+export type FindPlacesUsageErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindPlacesUsageError = FindPlacesUsageErrors[keyof FindPlacesUsageErrors];
+
+export type FindPlacesUsageResponses = {
+    200: PlacesUsageResponseDto;
+};
+
+export type FindPlacesUsageResponse = FindPlacesUsageResponses[keyof FindPlacesUsageResponses];
 
 export type TranscribeVoiceData = {
     body: {

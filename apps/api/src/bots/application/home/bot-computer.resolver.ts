@@ -4,11 +4,11 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { BotComputerFileResponse, BotComputerResponse } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
-import { BotComputerMapper } from '../../bot-computer.mapper';
 import { BOT_HOME_FILES } from '../../bots.di-tokens';
 import { botDocumentsOnHost, botHomeName } from '../../domain/home/bot-home.policy';
 import { BotHomeFileNotFoundError, BotHomeNotReadableError } from '../bot-errors.factory';
 import { BotLookupResolver } from '../bot-lookup.resolver';
+import { computerFileViewOf, computerViewOf, emptyComputerView } from './bot-computer-view.factory';
 import type { BotComputerReadTarget, BotHomeFilesPort } from './bot-home-files.port';
 
 const JOB_ID = /^j[0-9a-f]{12}$/;
@@ -30,14 +30,14 @@ export class BotComputerResolver {
 
   async look(scope: AccessScope, botId: string): Promise<BotComputerResponse> {
     const home = await this.home(scope, botId);
-    if (!home.hostId) return BotComputerMapper.empty('not_on_host', null);
+    if (!home.hostId) return emptyComputerView('not_on_host', null);
     const outcome = await this.homes.look(home.hostId, home.name);
     switch (outcome.kind) {
       case 'listed':
-        return BotComputerMapper.toResponse(home.hostId, outcome.view);
+        return computerViewOf(home.hostId, outcome.view);
       case 'host_offline':
       case 'not_supported':
-        return BotComputerMapper.empty(outcome.kind, home.hostId);
+        return emptyComputerView(outcome.kind, home.hostId);
       case 'timed_out':
       case 'failed':
         throw this.unreadable(outcome.kind, 'detail' in outcome ? outcome.detail : undefined);
@@ -62,7 +62,7 @@ export class BotComputerResolver {
     const outcome = await this.homes.read(home.hostId, home.name, target);
     switch (outcome.kind) {
       case 'read':
-        return BotComputerMapper.toFileResponse(outcome.file);
+        return computerFileViewOf(outcome.file);
       case 'no_file':
         throw new BotHomeFileNotFoundError({
           detail: 'path' in target ? `No file at ${target.path}` : `No log for job ${target.job}`,

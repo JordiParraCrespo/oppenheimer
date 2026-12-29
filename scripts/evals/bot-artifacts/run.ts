@@ -31,7 +31,10 @@ import {
   withBuiltInSkills,
 } from '../../../apps/api/src/bots-chat/domain/skills/bot-skill.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
-import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
+import {
+  type PlainPromptId,
+  promptText,
+} from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
@@ -126,7 +129,7 @@ function publishArtifact(): EvalTool {
 
 /** `share_artifact` and `unshare_artifact`, with their production words; the stub shares at once, as an approved card would. */
 function sharingTools(): EvalTool[] {
-  const idInput = (fragment: string) => ({
+  const idInput = (fragment: PlainPromptId) => ({
     type: 'object',
     additionalProperties: false,
     required: ['artifact_id'],

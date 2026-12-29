@@ -9,8 +9,8 @@ import { TrustWhatsappOwnerHttpController } from '../commands/trust-whatsapp-own
 import { UpdateWhatsappAccountHttpController } from '../commands/update-whatsapp-account/update-whatsapp-account.http.controller';
 import { UpdateWhatsappChatGrantHttpController } from '../commands/update-whatsapp-chat-grant/update-whatsapp-chat-grant.http.controller';
 import { WhatsappErrors } from '../domain/whatsapp.errors';
-import { WhatsappAccountMapper } from '../whatsapp-account.mapper';
-import { WhatsappChatGrantMapper } from '../whatsapp-chat-grant.mapper';
+import { WhatsappAccountResponseMapper } from '../dtos/whatsapp-account-response.mapper';
+import { WhatsappChatGrantResponseMapper } from '../dtos/whatsapp-chat-grant-response.mapper';
 
 /**
  * Every WhatsApp route that writes and then reads its answer back, when the
@@ -29,8 +29,8 @@ describe('a WhatsApp row removed between the write and its answer', () => {
   };
   const command = commandBusFake(async () => ID);
   const gone = queryBusFake(async () => []);
-  const accounts = new WhatsappAccountMapper();
-  const grants = new WhatsappChatGrantMapper();
+  const accounts = new WhatsappAccountResponseMapper();
+  const grants = new WhatsappChatGrantResponseMapper();
   const { ACCOUNT_NOT_FOUND, GRANT_NOT_FOUND } = WhatsappErrors;
 
   it.each([

@@ -1,5 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import { AppError, type CatalogRaiser } from '@oppenheimer/backend-core';
+import type { CatalogRaiser } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import { offsetInstantSchema } from '@oppenheimer/shared';
 import { APIError } from 'better-auth/api';
@@ -17,9 +17,9 @@ export function betterAuthHeaders(headers: IncomingHttpHeaders): Headers {
 }
 
 /**
- * Low-level shaping helpers for the module mappers. Better Auth's `auth.api.*`
- * returns broad, strongly-typed objects; the mappers accept `unknown` and use
- * these to narrow once, so services never carry `as`-casts.
+ * Low-level shaping helpers for the façades' gateways and mappers. Better Auth's
+ * `auth.api.*` returns broad, strongly-typed objects; the mappers accept `unknown`
+ * and use these to narrow once, so services never carry `as`-casts.
  */
 export type UnknownRecord = Record<string, unknown>;
 
@@ -156,10 +156,7 @@ export function upstreamCodeOf(err: APIError): string | undefined {
  * const org = await invokeOrganizationApi(() => auth.api.createOrganization({ … }));
  * ```
  */
-export function betterAuthInvoker(
-  mapper: BetterAuthErrorMapper,
-  raise: CatalogRaiser = (definition, options) => new AppError(definition, options),
-) {
+export function betterAuthInvoker(mapper: BetterAuthErrorMapper, raise: CatalogRaiser) {
   return async function invoke<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();

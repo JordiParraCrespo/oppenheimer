@@ -1,0 +1,19 @@
+---
+import shared from '@oppenheimer/translations/en/browser.json';
+import copy from '@oppenheimer/translations/en/landing.json';
+import ButtonLink from '@/components/common/ButtonLink.astro';
+import { consoleLinks } from '@/config/site';
+import Heading from './Heading.astro';
+import Photo from './Photo.astro';
+import Section from './Section.astro';
+---
+
+<Section class="grid items-center gap-12 min-[900px]:grid-cols-2">
+  <div>
+    <Heading title={copy.closing.title} body={copy.closing.body} />
+    <ButtonLink size="lg" href={consoleLinks.createAccount} class="mt-8">
+      {shared.public.navigation.createAccount}
+    </ButtonLink>
+  </div>
+  <Photo photo="einstein" />
+</Section>

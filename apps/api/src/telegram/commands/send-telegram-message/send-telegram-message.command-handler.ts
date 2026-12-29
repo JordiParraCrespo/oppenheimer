@@ -17,12 +17,12 @@ import {
 import { telegramSentOrThrow } from '../../application/telegram-send-outcome.policy';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
 import type { TelegramMessageRepositoryPort } from '../../database/telegram-message.repository.port';
+import { sentDraftOf } from '../../domain/telegram-message-draft.factory';
 import {
   TELEGRAM_ACCOUNT_REPOSITORY,
   TELEGRAM_DEVICE,
   TELEGRAM_MESSAGE_REPOSITORY,
 } from '../../telegram.di-tokens';
-import { TelegramMessageMapper } from '../../telegram-message.mapper';
 import { SendTelegramMessageCommand } from './send-telegram-message.command';
 
 /**
@@ -45,7 +45,6 @@ export class SendTelegramMessageCommandHandler
     private readonly messages: TelegramMessageRepositoryPort,
     @Inject(TELEGRAM_DEVICE)
     private readonly device: TelegramDevicePort,
-    private readonly mapper: TelegramMessageMapper,
   ) {}
 
   async execute(command: SendTelegramMessageCommand): Promise<string> {
@@ -53,7 +52,7 @@ export class SendTelegramMessageCommandHandler
     if (found.isNone()) throw new TelegramAccountNotFoundError();
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    if (account.status !== 'connected') {
+    if (!account.isConnected) {
       throw new TelegramNotConnectedError({ detail: `The Telegram bot is ${account.status}.` });
     }
 
@@ -85,7 +84,7 @@ export class SendTelegramMessageCommandHandler
     if (!mayHaveGone(outcome)) await this.messages.releaseBotSend(ref, claim.claimId);
     const sent = telegramSentOrThrow(outcome);
     await this.messages.recordBotSend(
-      this.mapper.fromBotSend({
+      sentDraftOf({
         account,
         chat: command.chat,
         text: command.text,

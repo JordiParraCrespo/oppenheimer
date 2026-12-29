@@ -1,4 +1,5 @@
 import { DialogBody, DialogHeader, DialogTitle } from '@oppenheimer/design-system-web';
+import { type AutomationDraft, draftRepoIds, fitCards } from '@oppenheimer/frontend-consumer';
 import { useProject, useVoiceDictation } from '@oppenheimer/frontend-consumer/react';
 import {
   dictateIntoField,
@@ -19,7 +20,7 @@ import { EditorFooter } from './editor-footer';
 import { type EditorStep, EditorSteps } from './editor-steps';
 import { EditorTriggerStep } from './editor-trigger-step/editor-trigger-step';
 import { EditorWhereStep } from './editor-where-step/editor-where-step';
-import { type AutomationDraft, draftRepoIds, fitCards, whereGap } from './lib/automation-draft';
+import { whereGap } from './lib/automation-draft';
 
 /**
  * The automation editor's three steps inside its dialog (the 2026-09-27

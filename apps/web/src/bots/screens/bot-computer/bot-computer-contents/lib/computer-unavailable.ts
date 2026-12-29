@@ -9,7 +9,7 @@ export type ComputerUnavailableAction = 'homeHost' | 'chat' | 'refresh';
 /**
  * What the Computer tab says for each state it cannot list, under
  * `bots.settings.computer.*`, and the next step it offers. A new state is a
- * row here; the section draws whichever row it gets.
+ * row here; the tab draws whichever row it gets.
  */
 export const COMPUTER_UNAVAILABLE = {
   not_on_host: { title: 'notOnHost', body: 'notOnHostBody', action: 'homeHost' },

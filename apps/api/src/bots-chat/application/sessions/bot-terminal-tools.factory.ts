@@ -13,17 +13,13 @@ import type { SessionTerminalOutcome } from '../../../sessions/application/termi
 import { CreateSessionCommand } from '../../../sessions/commands/create-session/create-session.command';
 import { DriveSessionTerminalCommand } from '../../../sessions/commands/drive-session-terminal/drive-session-terminal.command';
 import type { SessionCommandResult } from '../../../sessions/domain/session-command.types';
-import {
-  DEFAULT_TERMINAL_WAIT_SECONDS,
-  type TerminalToolInput,
-  terminalCommandIdOf,
-  toTerminalDriveRequest,
-} from '../../bot-terminal-tool.mapper';
 import { BOT_SESSION_PERMISSION } from '../../domain/sessions/bot-session-launch.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../domain/tools/bot-tool-idempotency.policy';
+import { hostAnswer } from '../hosts/bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
 import {
+  type BotToolAnswer,
   type BotToolArea,
   type BotToolCallContext,
   type BotToolDefinition,
@@ -32,6 +28,12 @@ import {
 } from '../tools/bot-tool.factory';
 import { invalidBodyRefusal } from './bot-session-plan.policy';
 import { describeTerminal, terminalTypeSummary } from './bot-terminal.policy';
+import {
+  DEFAULT_TERMINAL_WAIT_SECONDS,
+  type TerminalToolInput,
+  terminalCommandIdOf,
+  toTerminalDriveRequest,
+} from './bot-terminal-request.factory';
 
 const sessionId = z.uuid().describe(promptText('sessions/tools-terminal.session-id'));
 
@@ -197,7 +199,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
             promptText('sessions/tools-terminal.type-in-terminal-nothing-type-give'),
           );
         }
-        return describeTerminal(await this.drive(context, input), input.session_id);
+        return this.answer(context, input);
       },
     });
   }
@@ -211,9 +213,20 @@ export class BotTerminalToolsFactory implements BotToolArea {
         terminalWaitMaxSeconds: String(TERMINAL_WAIT_MAX_SECONDS),
       }),
       input: z.object({ session_id: sessionId, ...waitFields }),
-      run: async (input, context) =>
-        describeTerminal(await this.drive(context, input), input.session_id),
+      run: (input, context) => this.answer(context, input),
     });
+  }
+
+  /** A drive's answer, with the host's switch that would let it through when that is what refused it. */
+  private async answer(
+    context: BotToolCallContext & { approvalId?: string },
+    input: TerminalToolInput & { session_id: string },
+  ): Promise<BotToolAnswer> {
+    const outcome = await this.drive(context, input);
+    const content = describeTerminal(outcome, input.session_id);
+    if (outcome.kind !== 'failed') return { content };
+    const host = await this.hosts.ofSession(context, input.session_id);
+    return host ? hostAnswer(content, outcome, host) : { content };
   }
 
   private drive(

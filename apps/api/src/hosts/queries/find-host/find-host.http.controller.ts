@@ -19,7 +19,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { HostRead } from '../../application/overview/host-read.resolver';
 import { HostResponseDto } from '../../dtos/host.response.dto';
-import { HostMapper } from '../../host.mapper';
+import { HostResponseMapper } from '../../dtos/host-response.mapper';
 import { FindHostQuery } from './find-host.query';
 
 @ApiTags('Hosts')
@@ -31,7 +31,7 @@ import { FindHostQuery } from './find-host.query';
 export class FindHostHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: HostMapper,
+    private readonly mapper: HostResponseMapper,
   ) {}
 
   @Get(':id')

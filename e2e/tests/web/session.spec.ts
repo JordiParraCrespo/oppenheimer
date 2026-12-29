@@ -89,19 +89,17 @@ test.describe('Session screen', () => {
 
     // `open`: a terminal, whose attach socket is the real relay's. The host
     // holds no link, so the relay answers `host_offline` and the pane says so
-    // and offers to try again, rather than sitting on "Connecting".
+    // and offers the way to fix it, rather than sitting on "Connecting".
     await markOpen(sessionId);
     await page.reload();
     await expect(page.locator('.xterm')).toBeVisible();
-    await expect(page.getByText('Host offline', { exact: true })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('button', { name: 'Retry now' })).toBeVisible();
+    await expect(page.getByText('Quiet box is offline')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'How to fix' })).toBeVisible();
 
     // `stoppedAt`: over, and the pane says where the work is.
     await markStopped(sessionId);
     await page.reload();
-    await expect(
-      page.getByText('This session has stopped. Its work is on its branch.'),
-    ).toBeVisible();
+    await expect(page.getByText('This session has stopped. Its work is on')).toBeVisible();
     await expect(page.locator('.xterm')).toHaveCount(0);
     await page.getByRole('link', { name: 'New session' }).last().click();
     await expect(page).toHaveURL(/\/sessions\/new$/);
@@ -160,9 +158,7 @@ test.describe('Session screen', () => {
     await markStopped(sessionId);
     relay?.send(JSON.stringify({ type: 'closed', reason: 'stopped' }));
     await relay?.close({ code: 4410, reason: 'stopped' });
-    await expect(
-      page.getByText('This session has stopped. Its work is on its branch.'),
-    ).toBeVisible();
+    await expect(page.getByText('This session has stopped. Its work is on')).toBeVisible();
     await expect(page.locator('.xterm')).toHaveCount(0);
 
     await owner.api.dispose();

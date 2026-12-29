@@ -77,6 +77,7 @@ export {
   type GoogleQuota,
   googleBucketsOf,
 } from './upstream/google/google-quota';
+export { untilAborted } from './upstream/until-aborted';
 export type { UpstreamBudgetOptions } from './upstream/upstream-budget';
 export {
   fetchUpstream,

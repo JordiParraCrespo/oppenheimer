@@ -1,8 +1,9 @@
 import { ChatNotice } from '@oppenheimer/design-system-web';
+import { routineNeedsOwner } from '@oppenheimer/frontend-consumer';
 import type { BotRoutineEvent } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { routineEventText, routineNeedsOwner } from '../../lib/routine-event';
+import { routineEventText } from '../../lib/routine-event';
 
 /**
  * A routine's activity the owner has to act on: a run that did not happen,

@@ -13,8 +13,8 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { AbilityRequest } from '../../../roles/application/ability.factory';
 import type { RoleEntity } from '../../domain/role.entity';
 import { RoleResponseDto } from '../../dtos/role.response.dto';
+import { RoleResponseMapper } from '../../dtos/roles-response.mapper';
 import { FindRoleByIdQuery } from '../../queries/find-role-by-id/find-role-by-id.query';
-import { RoleMapper } from '../../roles.mapper';
 import { CreateRoleCommand } from './create-role.command';
 import { CreateRoleRequest } from './create-role.request.dto';
 
@@ -27,7 +27,7 @@ export class CreateRoleHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: RoleMapper,
+    private readonly mapper: RoleResponseMapper,
   ) {}
 
   @Post()

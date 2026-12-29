@@ -6,12 +6,16 @@ import {
   type TraceOutputLabels,
 } from '@oppenheimer/design-system-web';
 import { Globe, ListTodo, UsersIcon, Wrench } from '@oppenheimer/design-system-web/icons';
-import { type BotToolStep, todosOf } from '@oppenheimer/frontend-consumer';
+import {
+  type BotToolStep,
+  searchResults,
+  type ToolAction,
+  todosOf,
+} from '@oppenheimer/frontend-consumer';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
-import { readableOutput, type ToolAction } from '../../lib/tool-activity';
+import { readableOutput } from '../../lib/tool-activity';
 import { BotSubagents } from './bot-subagents';
-import { searchResults } from './lib/search-results';
 
 const PLAN_MARK = { completed: '✓', in_progress: '→', pending: '○' } as const;
 

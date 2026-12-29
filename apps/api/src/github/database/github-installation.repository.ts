@@ -14,7 +14,7 @@ import {
 import { GithubInstallationAlreadyConnectedError } from '../application/github-errors.factory';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { InstallationResource } from '../github.resource';
-import { GithubInstallationMapper } from '../github-installation.mapper';
+import { GithubInstallationMapper } from './github-installation.mapper';
 import { GithubInstallationOrmEntity } from './github-installation.orm-entity';
 import type {
   GithubInstallationRepositoryPort,
@@ -47,6 +47,17 @@ export class GithubInstallationRepository
     private readonly outbox: OutboxService,
   ) {
     super();
+  }
+
+  async namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean> {
+    const [row]: { held: boolean }[] = await this.repository.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM "github_installation"
+          WHERE "installedByUserId" = $1 AND NOT ("organizationId" = ANY($2::uuid[]))
+       ) AS "held"`,
+      [userId, organizationIds],
+    );
+    return row.held;
   }
 
   async insert(entity: GithubInstallationEntity): Promise<void> {

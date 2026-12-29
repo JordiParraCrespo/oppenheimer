@@ -6,20 +6,20 @@ import {
   TodoRow,
 } from '@oppenheimer/design-system-web';
 import { ListFilter } from '@oppenheimer/design-system-web/icons';
-import { taskSessionsOf } from '@oppenheimer/frontend-consumer';
+import {
+  heldByDeadline,
+  type TodoEntry,
+  taskSessionsOf,
+  todoDay,
+  todoPlaceOf,
+} from '@oppenheimer/frontend-consumer';
 import { useMoveTask, useSuspenseTodo, useUpdateTask } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useDragLabels, useLocale } from '@oppenheimer/frontend-web';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useScopeProject } from '../../../hooks/use-scope-project';
 import { useTodoDay } from '../../../hooks/use-todo-day';
-import {
-  heldByDeadline,
-  type TodoEntry,
-  todoDay,
-  todoLabels,
-  todoPlaceOf,
-} from '../../../lib/todo';
+import { todoLabels } from '../../../lib/todo';
 import { TODO_GROUP, useTodoOrder } from './hooks/use-todo-order';
 import { todoStatusOf } from './lib/todo-status';
 import { TodoActions } from './todo-actions';

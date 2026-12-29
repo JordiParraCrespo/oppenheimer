@@ -5,29 +5,9 @@ import {
   type ResolvedErrorMessage,
   useZodResolver,
 } from '@oppenheimer/frontend-web';
-import { resetPasswordSchema } from '@oppenheimer/shared/schemas/auth';
+import { type NewPasswordValues, newPasswordSchema } from '@oppenheimer/shared/schemas/auth';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { z } from 'zod';
-
-/**
- * The token rides in the URL, so only the two password fields are user input.
- * Whether they match is checked here, not in the shared schema, which
- * deliberately carries no messages. A `refine` states its own message, which
- * skips the translated error map, so the message is passed in already
- * translated rather than written here in English.
- */
-function newPasswordSchema(mismatch: string) {
-  return resetPasswordSchema
-    .pick({ password: true })
-    .extend({ confirmPassword: z.string().min(8) })
-    .refine((values) => values.password === values.confirmPassword, {
-      path: ['confirmPassword'],
-      message: mismatch,
-    });
-}
-
-export type NewPasswordValues = z.infer<ReturnType<typeof newPasswordSchema>>;
 
 export function ResetPasswordForm({
   isPending,

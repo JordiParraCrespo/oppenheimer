@@ -2,8 +2,10 @@ package codex_test
 
 import (
 	"encoding/json"
+	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -212,6 +214,72 @@ func TestACodexMessageReadsFromTheItemCodexCompleted(t *testing.T) {
 		image, _ := blocks[len(blocks)-1].(map[string]any)
 		if entry["type"] != "user" || len(blocks) != 2 || text["text"] != "Hello world" || image["type"] != "image" {
 			t.Fatalf("entry = %v, want the person's words and their image", entry)
+		}
+	}
+}
+
+// The images a person sent to Codex reach the chat as pictures, off the line
+// Codex writes for the model just before the message, in either form it
+// writes the message. Regressions: "1 file attached" in place of the image;
+// a version that writes the message both ways showing it twice; an image
+// drawn from a message that carried another.
+func TestImagesSentToCodexReachTheChatAsPreviews(t *testing.T) {
+	sessions, worktree := t.TempDir(), t.TempDir()
+	wide, tall := chattest.Picture(t, 40, 10), chattest.Picture(t, 10, 40)
+	forModel := func(images ...map[string]any) string {
+		content := []any{}
+		for _, img := range images {
+			img["type"] = "input_image"
+			content = append(content, map[string]any{"type": "input_text", "text": "<image>"}, img)
+		}
+		return rolloutLine("response_item", map[string]any{"type": "message", "role": "user", "content": content})
+	}
+	inline := func(data string) map[string]any {
+		return map[string]any{"image_url": "data:image/png;base64," + data}
+	}
+	completed := func(text string, paths ...string) string {
+		content := []any{map[string]any{"type": "text", "text": text}}
+		for _, path := range paths {
+			content = append(content, map[string]any{"type": "local_image", "path": path})
+		}
+		return rolloutLine("event_msg", map[string]any{"type": "item_completed", "item": map[string]any{"type": "UserMessage", "content": content}})
+	}
+	message := func(text string, paths ...string) string {
+		return rolloutLine("event_msg", map[string]any{"type": "user_message", "message": text, "images": []any{}, "local_images": paths})
+	}
+	writeRollout(t, sessions, "mine", time.Now(),
+		rolloutLine("session_meta", map[string]any{"id": "01a1", "cwd": worktree, "source": "cli"}),
+		forModel(inline(wide), inline(tall)), completed("both", "/a.png", "/b.png"), message("both", "/a.png", "/b.png"),
+		forModel(inline(tall)), message("older form", "/b.png"),
+		forModel(map[string]any{"file_id": "file-1"}), completed("kept elsewhere", "/a.png"),
+		forModel(inline(wide)), completed("another count", "/a.png", "/b.png"),
+		completed("no line for the model", "/a.png"),
+	)
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{CodexSessions: sessions}),
+		domain.Session{Agent: domain.AgentCodex, Worktree: worktree, Created: time.Now().Add(-time.Minute)}, sink)
+
+	want := []struct {
+		text     string
+		previews []image.Point
+	}{
+		{"both", []image.Point{{X: 40, Y: 10}, {X: 10, Y: 40}}},
+		{"older form", []image.Point{{X: 10, Y: 40}}},
+		{"kept elsewhere", []image.Point{{}}},
+		{"another count", []image.Point{{}, {}}},
+		{"no line for the model", []image.Point{{}}},
+	}
+	chattest.Eventually(t, "the messages", func() bool { return len(sink.Entries()) >= len(want) })
+	got := sink.Entries()
+	if len(got) != len(want) {
+		t.Fatalf("%d entries, want each message once: %v", len(got), got)
+	}
+	for i, w := range want {
+		if text := chattest.Block(got[i])["text"]; text != w.text {
+			t.Fatalf("message %d = %v, want %q", i, text, w.text)
+		}
+		if previews := chattest.Previews(t, got[i]); !slices.Equal(previews, w.previews) {
+			t.Errorf("%q has previews %v, want %v", w.text, previews, w.previews)
 		}
 	}
 }

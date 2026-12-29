@@ -23,7 +23,8 @@ const details = (extra: Partial<BotApprovalDetails> = {}): BotApprovalDetails =>
  * note; a key typed in a field deciding the card.
  */
 
-vi.mock('react-i18next', () => ({
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
@@ -48,7 +49,8 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useVoiceDictation: () => ({ available: false, transcribe: vi.fn() }),
 }));
 
-vi.mock('@oppenheimer/frontend-web', () => ({
+vi.mock('@oppenheimer/frontend-web', async (importOriginal) => ({
+  inField: (await importOriginal<typeof import('@oppenheimer/frontend-web')>()).inField,
   ErrorAlert: () => null,
   useZodResolver: () => undefined,
   DictationField: ({ children }: { children: ReactNode }) => children,
@@ -190,5 +192,18 @@ describe('BotApprovalCard', () => {
     expect(screen.queryByRole('button', { name: 'bots.chat.approval.alwaysFor' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'bots.chat.approval.always' })).toBeNull();
     expect(buttons()).toEqual(['y', 'n', 'c']);
+  });
+
+  // What breaks this: a letter typed on the session beside the chat deciding
+  // the card, which a narrow window hides under that session.
+  it('beside a session, takes its keys only from the card', () => {
+    state.approval = { id: 'a-1', tool: 'sessions_start', summary: 'Start it', details: details() };
+    render(<BotApprovalCard botId="bot-1" name="Scout" keysFrom="card" />);
+    fireEvent.keyDown(document.body, { key: 'y' });
+    expect(state.mutate).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'bots.chat.approval.approve' }), {
+      key: 'y',
+    });
+    expect(state.mutate).toHaveBeenCalledTimes(1);
   });
 });

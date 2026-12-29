@@ -5,7 +5,6 @@ import {
   MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
   PROVIDER_KEY_SEALER,
 } from '../../bots.di-tokens';
-import { ChatgptSignInMapper } from '../../chatgpt-sign-in.mapper';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
 import { isChatgptTokenFresh } from '../../domain/model-access/chatgpt-login.policy';
 import {
@@ -19,6 +18,7 @@ import {
 } from '../../infrastructure/chatgpt-auth.port';
 import type { ProviderKeySealerPort } from '../../infrastructure/provider-key-sealer.port';
 import { BotChatgptRefreshingError, BotProviderKeyMissingError } from '../bot-errors.factory';
+import { chatgptSecretOf, chatgptTokensOf } from './chatgpt-sign-in.factory';
 import type { TurnCredential } from './turn-credentials.port';
 
 /**
@@ -57,7 +57,6 @@ export class ChatgptCredentialResolver {
     @Inject(PROVIDER_KEY_SEALER) private readonly sealer: ProviderKeySealerPort,
     @Inject(MODEL_PROVIDER_CREDENTIAL_REPOSITORY)
     private readonly credentials: ModelProviderCredentialRepositoryPort,
-    private readonly mapper: ChatgptSignInMapper,
     private readonly cache: CacheService,
   ) {}
 
@@ -66,7 +65,7 @@ export class ChatgptCredentialResolver {
     const credential = ModelProviderCredentialEntity.createNew({
       organizationId,
       provider: 'chatgpt',
-      sealedKey: this.sealer.seal(this.mapper.toSecret(tokens)),
+      sealedKey: this.sealer.seal(chatgptSecretOf(tokens)),
       keyHint: keyHintOf(tokens.accountId),
       updatedByUserId: userId,
     });
@@ -131,7 +130,7 @@ export class ChatgptCredentialResolver {
     }
     const stored = await this.credentials.replaceSecretIfUnchanged(
       credential,
-      this.sealer.seal(this.mapper.toSecret(next)),
+      this.sealer.seal(chatgptSecretOf(next)),
       keyHintOf(next.accountId),
     );
     // A new sign-in landed while this one refreshed: the workspace's choice wins.
@@ -151,7 +150,7 @@ export class ChatgptCredentialResolver {
     let tokens: ChatgptTokens | null = null;
     let cause: unknown;
     try {
-      tokens = this.mapper.tokensOf(this.sealer.open(credential.sealedKey));
+      tokens = chatgptTokensOf(this.sealer.open(credential.sealedKey));
     } catch (error) {
       cause = error;
     }

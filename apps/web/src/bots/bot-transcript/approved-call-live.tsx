@@ -1,7 +1,7 @@
 import { TraceLive } from '@oppenheimer/design-system-web';
+import { type RunningApprovedCall } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
 import { ThinkingOrb } from 'thinking-orbs';
-import type { RunningApprovedCall } from '../lib/approval-event';
 import { BotTurnClock } from './bot-turn-clock';
 
 /**

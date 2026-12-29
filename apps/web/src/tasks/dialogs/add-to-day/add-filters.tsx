@@ -5,15 +5,16 @@ import {
   TASK_STATUS_STATE,
 } from '@oppenheimer/design-system-web';
 import { Folder, ListChecks } from '@oppenheimer/design-system-web/icons';
-import type { ProjectEntity, TaskEntity } from '@oppenheimer/frontend-consumer';
-import { useTranslation } from 'react-i18next';
 import {
   type AddFilter,
   addableCounts,
   isOpenStatus,
   NO_ADD_FILTER,
   OPEN_STATUSES,
-} from '../../lib/todo';
+  type ProjectEntity,
+  type TaskEntity,
+} from '@oppenheimer/frontend-consumer';
+import { useTranslation } from 'react-i18next';
 
 /** The facets' first option: nothing narrowed. */
 const ALL = 'all';

@@ -24,15 +24,6 @@ import type { GmailDraftRef } from '../../../mail/infrastructure/gmail-provider.
 import { FindSentMailQuery } from '../../../mail/queries/find-sent-mail/find-sent-mail.query';
 import { PlanMailQuery } from '../../../mail/queries/plan-mail/plan-mail.query';
 import { PlanMailDraftQuery } from '../../../mail/queries/plan-mail-draft/plan-mail-draft.query';
-import {
-  describeAccount,
-  describePlan,
-  describeSend,
-  draftCardOf,
-  gmailDraftLink,
-  gmailMessageLink,
-  sendSummary,
-} from '../../bot-mail-tool.mapper';
 import { uuidV5 } from '../../domain/follow-ups/bot-routine.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { formatToolList, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
@@ -47,6 +38,15 @@ import {
 } from '../tools/bot-tool.factory';
 import { BotMailAccountsResolver } from './bot-mail-accounts.resolver';
 import { BotMailChatFilesResolver } from './bot-mail-chat-files.resolver';
+import {
+  describeAccount,
+  describePlan,
+  describeSend,
+  draftCardOf,
+  gmailDraftLink,
+  gmailMessageLink,
+  sendSummary,
+} from './bot-mail-text.policy';
 
 /** Sends one list_sent_mail call shows at most, and when it names no limit. */
 const SENT_MAIL_LIMIT_MAX = 50;

@@ -17,7 +17,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { MilestoneListPage } from '../../database/milestone.repository.port';
 import { MilestonePageResponseDto } from '../../dtos/milestone.response.dto';
-import { MilestoneMapper } from '../../milestone.mapper';
+import { MilestoneResponseMapper } from '../../dtos/milestone-response.mapper';
 import { FindMilestonesQuery } from './find-milestones.query';
 import { FindMilestonesRequest } from './find-milestones.request.dto';
 
@@ -30,7 +30,7 @@ import { FindMilestonesRequest } from './find-milestones.request.dto';
 export class FindMilestonesHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: MilestoneMapper,
+    private readonly mapper: MilestoneResponseMapper,
   ) {}
 
   @Get()

@@ -1,6 +1,7 @@
 import { CalendarEventEntity } from '@oppenheimer/frontend-consumer';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EventDialog } from '../dialogs/event/event';
 import { EventEditor } from '../dialogs/event/event-editor';
 import { eventChangesOf, eventValues } from '../dialogs/event/lib/event-changes';
 import { SavedEventEditor } from '../dialogs/event/saved-event-editor';
@@ -19,10 +20,10 @@ vi.mock('react-i18next', () => ({
 const { mutate, navigate, state } = vi.hoisted(() => ({
   mutate: vi.fn(),
   navigate: vi.fn(),
-  state: { rows: [] as unknown[] },
+  state: { rows: [] as unknown[], search: {} },
 }));
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => ({ useSearch: () => ({}), useNavigate: () => navigate }),
+  getRouteApi: () => ({ useSearch: () => state.search, useNavigate: () => navigate }),
 }));
 vi.mock('../hooks/use-calendar-view', () => ({
   useCalendarView: () => ({ today: '2026-12-24' }),
@@ -64,6 +65,7 @@ const save = () => fireEvent.click(screen.getByText('calendar.event.save'));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  state.search = {};
 });
 
 describe('Edit event, saved', () => {
@@ -81,10 +83,10 @@ describe('Edit event, saved', () => {
 
   it('keeps the form when the event is moved out of the days shown', () => {
     state.rows = [event()];
-    const { rerender } = render(<SavedEventEditor eventId="e-1" />);
+    const { rerender } = render(<SavedEventEditor eventId="e-1" onDelete={vi.fn()} />);
     fireEvent.change(title(), { target: { value: 'Standup, mine' } });
     state.rows = [];
-    rerender(<SavedEventEditor eventId="e-1" />);
+    rerender(<SavedEventEditor eventId="e-1" onDelete={vi.fn()} />);
     expect(title().value).toBe('Standup, mine');
   });
 
@@ -127,5 +129,25 @@ describe('Edit event, saved', () => {
       startTime: '09:00',
       endTime: '11:00',
     });
+  });
+});
+
+/** Regression: the confirm opened over the form, two modals and two scrims deep. */
+describe('Edit event, Delete pressed', () => {
+  it('asks in place of the form, and Cancel brings back what was typed', async () => {
+    state.rows = [event()];
+    state.search = { event: 'e-1' };
+    render(<EventDialog />);
+    fireEvent.change(title(), { target: { value: 'Standup, mine' } });
+    fireEvent.click(screen.getByRole('button', { name: 'calendar.event.delete' }));
+
+    const confirm = await screen.findByRole('alertdialog');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(within(confirm).getByRole('button', { name: 'common.cancel' }));
+
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(title().value).toBe('Standup, mine');
+    expect(mutate).not.toHaveBeenCalled();
   });
 });

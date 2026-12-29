@@ -9,6 +9,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 )
 
@@ -130,14 +131,14 @@ func (f *follower) run(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	changed := make(chan struct{}, 1)
-	go func() {
+	crash.Go("hearing of a conversation's changes", func() {
 		_ = f.api.Events(ctx, func(string) {
 			select {
 			case changed <- struct{}{}:
 			default:
 			}
 		})
-	}()
+	})
 	poll := time.NewTicker(pollEvery)
 	defer poll.Stop()
 	for {
@@ -356,7 +357,7 @@ func (f *follower) readUser(message Message) {
 			blocks = append(blocks, chat.Block{Type: "text", Text: text, Truncated: cut})
 		case "file":
 			if len(part.Mime) > 6 && part.Mime[:6] == "image/" {
-				blocks = append(blocks, chat.Block{Type: "image"})
+				blocks = append(blocks, chat.ImageBlock(chat.DataURLImage(part.URL)))
 			} else {
 				blocks = append(blocks, chat.Block{Type: "document"})
 			}
@@ -463,26 +464,35 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 		say(part.ID, start, chat.Block{Type: "tool_use", ID: part.CallID, Name: name, Input: input, Truncated: cut})
 		f.sent[part.ID] = sentCall
 	}
-	if state.Status != "completed" && state.Status != "error" {
+	if !hasEnded(part) {
 		return
 	}
 	f.sent[part.ID] = sentAll
-	output, failed := state.Output, state.Status == "error"
-	if failed {
+	output := state.Output
+	if state.Status == "error" {
 		output = state.Error
 	} else if f.asks(part) {
 		if said, ok := answersOf(state.Input, state.Metadata); ok {
 			output = said
 		}
 	}
-	failed = failed || exitedBadly(part)
 	text, cut := chat.Truncate(output, chat.ToolResultMax)
 	f.add(chat.Entry{
 		Type: "user", UUID: part.ID + ":result", Timestamp: stamp(end),
 		Message: chat.Message{Role: "user", Content: []chat.Block{{
-			Type: "tool_result", ToolUseID: part.CallID, IsError: failed, Content: text, Truncated: cut,
+			Type: "tool_result", ToolUseID: part.CallID, IsError: failed(part), Content: text, Truncated: cut,
 		}}},
 	})
+}
+
+// hasEnded reports whether a call has its result.
+func hasEnded(part Part) bool {
+	return part.State.Status == "completed" || part.State.Status == "error"
+}
+
+// failed reports whether a call that ended did so badly.
+func failed(part Part) bool {
+	return part.State.Status == "error" || exitedBadly(part)
 }
 
 // exitedBadly reports whether part is a command the store calls completed
@@ -513,6 +523,9 @@ func (f *follower) add(entry chat.Entry) {
 	encoded, err := json.Marshal(entry)
 	if err != nil || len(encoded) > f.entryMax {
 		return
+	}
+	if blocks, ok := entry.Message.Content.([]chat.Block); ok {
+		encoded = chat.WithPreviews(entry, blocks, encoded, f.entryMax)
 	}
 	f.out.Pending = append(f.out.Pending, string(encoded))
 }

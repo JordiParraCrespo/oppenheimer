@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MilestoneDialog } from '../dialogs/milestone/milestone';
 
@@ -160,5 +160,24 @@ describe('A milestone that changes while its dialog is open', () => {
       'Near',
     );
     expect(name().value).toBe('Launch day');
+  });
+});
+
+/** Regression: the confirm opened over the form, two modals and two scrims deep. */
+describe('Edit milestone, Delete pressed', () => {
+  it('asks in place of the form, and Cancel brings back what was typed', async () => {
+    open();
+    const name = () => screen.getByLabelText<HTMLInputElement>('tasks.milestone.name');
+    fireEvent.change(name(), { target: { value: 'Launch day' } });
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.milestone.delete' }));
+
+    const confirm = await screen.findByRole('alertdialog');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(within(confirm).getByRole('button', { name: 'common.cancel' }));
+
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(name().value).toBe('Launch day');
+    expect(state.mutate).not.toHaveBeenCalled();
   });
 });

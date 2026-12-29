@@ -38,7 +38,7 @@ const CalendarSidebar = lazy(() =>
     default: module.CalendarSidebar,
   })),
 );
-/** A section's Bots heading, lazy like the sidebars: it is the bots feature's, not the shell's. */
+/** A section's Bots heading, lazy like the sidebars: it is the bots module's, not the shell's. */
 const SectionBots = lazy(() =>
   import('@/bots/section-bots/section-bots').then((module) => ({
     default: module.SectionBots,
@@ -81,16 +81,16 @@ function sidebarOf(list: Exclude<ConsoleList, 'sessions'>) {
  * The sidebar body beside the rail, for the list the address is under. Route
  * composition, beside the layout that mounts it (the `-` keeps it out of the
  * route tree): the Inbox's is its list; Plan's is the tasks
- * feature's head (Tasks, TODO, Milestones, Calendar, Projects, Artifacts);
+ * module's head (Tasks, TODO, Milestones, Calendar, Projects, Artifacts);
  * Analytics' is its tabs,
  * with the calendar's layers and accounts under it on the calendar; the
  * board and Milestones filter by project in the page. Every section but
- * Employees and the Inbox carries the bots placed in it: the bots feature
+ * Employees and the Inbox carries the bots placed in it: the bots module
  * draws them, and each sidebar takes them as its `bots` slot and places
  * them where the design does. On sessions, the first page most visits
  * open, the bots' code arriving after the shell's holds its place
  * (`SearchableSectionBotsSkeleton`) so the list under it does not drop when it lands.
- * Two features that never import each other.
+ * Two modules that never import each other.
  */
 export function ConsoleSidebar({ list }: { list: ConsoleList }) {
   if (list === 'sessions') {

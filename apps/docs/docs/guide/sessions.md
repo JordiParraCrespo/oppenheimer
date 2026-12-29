@@ -55,10 +55,10 @@ Sessions that need input, failed, or have not started after a minute also appear
 
 The session pane has a bar with the name, the state, **Terminal / Chat**, the preview toggle and **Share**.
 
-- **Terminal** (the default) is the agent's real terminal. Type into it as you would locally. A plain drag selects and copies text. Paste or drop files onto it and their paths land in the agent's prompt.
-- **Chat** shows the same conversation read from the agent's transcript on the host: your messages, the agent's replies, its tool calls grouped ("read 3 files, ran 2 commands"), images it read, and files it shared. You can write to the agent and attach files from the chat's composer. When the agent asks your permission or a question, you answer it there too: allow once, always, deny (with a note if you like), pick an answer or write your own. That works for Claude Code, Codex, OpenCode and Antigravity, and for Qwen Code's questions; answer any other agent in the terminal. When Claude Code suggests your next message, the empty composer shows it; **Tab** takes it. Chat works for Claude Code, Codex, OpenCode, Grok, ZCode, Hermes, Qwen Code and Antigravity; Pi, Oh My Pi and a blank terminal have none.
+- **Terminal** is the agent's real terminal. A shared session, or one whose agent has no chat, opens here. Type into it as you would locally. A plain drag selects and copies text. Paste or drop files onto it and their paths land in the agent's prompt.
+- **Chat** (the default) shows the same conversation, read from the agent's transcript on the host: messages, tool calls grouped ("read 3 files, ran 2 commands"), images it read, and files it shared. Write to the agent and attach files from its composer. Answer the agent's permissions and questions there too, in your own words if you like (Claude Code, Codex, OpenCode and Antigravity; Qwen Code's questions only). When it waits on something only the terminal shows, the chat says so, with **Open Terminal**. When Claude Code suggests your next message, the empty composer shows it; press **Tab** to take it, then edit or send it. Chat works for Claude Code, Codex, OpenCode, Grok, ZCode, Hermes, Qwen Code and Antigravity; Pi, Oh My Pi and a blank terminal have none.
 
-The console shows window 0, the agent's window. Extra shell windows can be made from the host with `runner sessions window`, but the console has no tab strip for them yet.
+The console shows window 0, the agent's window. `runner sessions window` makes extra shell windows on the host; the console has no tab strip for them yet.
 
 ## Preview: Browser and Simulator
 

@@ -3,11 +3,11 @@ import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource } from 'typeorm';
 import { MemberOrmEntity } from '../../organizations/database/member.orm-entity';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
-import { ApiTokenMapper } from '../api-tokens.mapper';
 import { RevokeApiTokenCommand } from '../commands/revoke-api-token/revoke-api-token.command';
 import { RevokeApiTokenCommandHandler } from '../commands/revoke-api-token/revoke-api-token.command-handler';
 import { ApiTokenOrmEntity } from '../database/api-token.orm-entity';
 import { ApiTokenRepository } from '../database/api-token.repository';
+import { ApiTokenMapper } from '../database/api-tokens.mapper';
 import { OrganizationMembershipRepository } from '../database/organization-membership.repository';
 
 /**

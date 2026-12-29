@@ -85,8 +85,10 @@ type acpUpdate struct {
 // acpContent is a content block, or a tool call's content item, which wraps
 // a block (`content`) or is a diff of one file.
 type acpContent struct {
-	Type    string          `json:"type"`
-	Text    string          `json:"text"`
+	Type string `json:"type"`
+	Text string `json:"text"`
+	// Data is an image's bytes, in base64.
+	Data    string          `json:"data"`
 	Content json.RawMessage `json:"content"`
 	Path    string          `json:"path"`
 	OldText *string         `json:"oldText"`
@@ -126,16 +128,17 @@ type chatReader struct {
 	// model is the one the turn runs, said with its prompt.
 	model string
 	// run is the chunks of one kind not yet sent: "user", "agent" or
-	// "thought", their text, and how many images came with it.
+	// "thought", their text, and the files that came with it: an image's
+	// source, or nil.
 	run      string
 	runText  strings.Builder
-	runFiles int
+	runFiles []json.RawMessage
 	runID    string
 	runAt    string
 	tools    map[string]*toolCall
 }
 
-func (g *chatReader) Line(raw []byte, _ int) [][]byte {
+func (g *chatReader) Line(raw []byte, max int) [][]byte {
 	g.lines++
 	update, at := acpOf(raw)
 	if update == nil {
@@ -147,7 +150,7 @@ func (g *chatReader) Line(raw []byte, _ int) [][]byte {
 		kind := runOf[update.SessionUpdate]
 		var out [][]byte
 		if kind != g.run {
-			out = g.flush()
+			out = g.flush(max)
 			g.run, g.runID, g.runAt = kind, id, at
 		}
 		if update.Meta.ModelID != "" {
@@ -158,23 +161,25 @@ func (g *chatReader) Line(raw []byte, _ int) [][]byte {
 			switch block.Type {
 			case "text":
 				g.runText.WriteString(block.Text)
-			case "image", "resource", "resource_link":
-				g.runFiles++
+			case "image":
+				g.runFiles = append(g.runFiles, chat.InlineImage(block.Data))
+			case "resource", "resource_link":
+				g.runFiles = append(g.runFiles, nil)
 			}
 		}
 		return out
 	case "tool_call", "tool_call_update":
-		out := g.flush()
+		out := g.flush(max)
 		return append(out, g.call(update, at)...)
 	case "turn_completed":
-		out := g.flush()
+		out := g.flush(max)
 		if update.StopReason != "cancelled" {
 			return out
 		}
 		return append(append(out, g.stop(at)...),
 			chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})...)
 	case "plan":
-		out := g.flush()
+		out := g.flush(max)
 		var todos []any
 		for _, entry := range update.Entries {
 			todos = append(todos, map[string]any{"content": entry.Content, "status": entry.Status})
@@ -185,21 +190,21 @@ func (g *chatReader) Line(raw []byte, _ int) [][]byte {
 	return nil
 }
 
-func (g *chatReader) Quiet(since time.Duration, _ int) [][]byte {
+func (g *chatReader) Quiet(since time.Duration, max int) [][]byte {
 	if since < quietFor {
 		return nil
 	}
-	return g.flush()
+	return g.flush(max)
 }
 
-func (g *chatReader) Holds() bool { return g.runText.Len() > 0 || g.runFiles > 0 }
+func (g *chatReader) Holds() bool { return g.runText.Len() > 0 || len(g.runFiles) > 0 }
 
 // flush sends the run of chunks held: a prompt, a reply or a thought.
-func (g *chatReader) flush() [][]byte {
+func (g *chatReader) flush(max int) [][]byte {
 	kind, text, files, id, at := g.run, g.runText.String(), g.runFiles, g.runID, g.runAt
-	g.run, g.runFiles = "", 0
+	g.run, g.runFiles = "", nil
 	g.runText.Reset()
-	if strings.TrimSpace(text) == "" && files == 0 {
+	if strings.TrimSpace(text) == "" && len(files) == 0 {
 		return nil
 	}
 	switch kind {
@@ -209,10 +214,10 @@ func (g *chatReader) flush() [][]byte {
 			cut, truncated := chat.Truncate(text, chat.TextMax)
 			blocks = append(blocks, chat.Block{Type: "text", Text: cut, Truncated: truncated})
 		}
-		for range files {
-			blocks = append(blocks, chat.Block{Type: "image"})
+		for _, source := range files {
+			blocks = append(blocks, chat.ImageBlock(source))
 		}
-		return chat.UserEntry(id, at, blocks)
+		return chat.PromptEntry(id, at, blocks, max)
 	case "agent":
 		cut, truncated := chat.Truncate(text, chat.TextMax)
 		return g.say(id, at, chat.Block{Type: "text", Text: cut, Truncated: truncated})

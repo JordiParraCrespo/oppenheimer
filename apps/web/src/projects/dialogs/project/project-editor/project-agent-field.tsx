@@ -1,8 +1,8 @@
 import { AgentMark, Chip } from '@oppenheimer/design-system-web';
+import type { ProjectFormValues } from '@oppenheimer/frontend-consumer';
 import { CODING_AGENT_IDS, CODING_AGENTS } from '@oppenheimer/shared/agents';
 import { type Control, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { ProjectFormValues } from './lib/project-draft';
 
 /** The default agent, in the project dialog's Defaults: a chip per agent, the picked one again to clear it. */
 export function ProjectAgentField({ control }: { control: Control<ProjectFormValues> }) {

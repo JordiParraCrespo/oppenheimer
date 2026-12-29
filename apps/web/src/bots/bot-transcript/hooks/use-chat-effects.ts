@@ -1,14 +1,9 @@
 import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
 import { useOncePer, useOnUnmount } from '@oppenheimer/frontend-core/react';
 import { useMemo, useRef } from 'react';
-import {
-  createEffectQueue,
-  type EffectQueue,
-  type EffectRead,
-  type EffectWatch,
-  effectsToPlay,
-  playChatEffect,
-} from '../lib/chat-effects';
+import { playChatEffect } from '../lib/effect-canvas';
+import { createEffectQueue, type EffectQueue } from '../lib/effect-queue';
+import { type EffectRead, type EffectWatch, effectsToPlay } from '../lib/effects-to-play';
 
 const reducedMotion = () =>
   globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;

@@ -444,7 +444,7 @@ func TestApplyRefusesAPinnedHostAndForceOverridesIt(t *testing.T) {
 	pinned := app.New(app.Options{
 		Releases: release.New(release.Options{BaseURL: rs.URL, Target: rs.target, HTTP: rs.Client(), Keys: rs.keys}),
 		Binaries: h.store, Restarter: h.restarts, State: h.state,
-		Version: "1.0.0", Channel: "stable", Pinned: "1.0.0",
+		Version: "1.0.0", Channel: "stable", Pinned: pinnedTo("1.0.0"),
 	})
 
 	_, err := pinned.Apply(context.Background(), app.ApplyOptions{})

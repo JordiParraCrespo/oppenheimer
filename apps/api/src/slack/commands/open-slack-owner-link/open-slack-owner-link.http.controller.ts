@@ -16,8 +16,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { SlackAccountResponseMapper } from '../../dtos/slack-account-response.mapper';
 import { SlackOwnerLinkResponseDto } from '../../dtos/slack-owner-link.response.dto';
-import { SlackAccountMapper } from '../../slack-account.mapper';
 import {
   type OpenedSlackOwnerLink,
   OpenSlackOwnerLinkCommand,
@@ -32,7 +32,7 @@ import {
 export class OpenSlackOwnerLinkHttpController {
   constructor(
     private readonly commandBus: CommandBus,
-    private readonly mapper: SlackAccountMapper,
+    private readonly mapper: SlackAccountResponseMapper,
   ) {}
 
   @Post('accounts/:id/owner-link')

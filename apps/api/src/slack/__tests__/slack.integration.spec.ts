@@ -3,11 +3,11 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { SlackAccountMapper } from '../database/slack-account.mapper';
 import { SlackAccountOrmEntity } from '../database/slack-account.orm-entity';
 import { SlackAccountRepository } from '../database/slack-account.repository';
 import { SlackAccessLostDomainEvent } from '../domain/events/slack-access-lost.domain-event';
 import { hashSlackOwnerCode, SlackAccountEntity } from '../domain/slack-account.entity';
-import { SlackAccountMapper } from '../slack-account.mapper';
 
 /**
  * Who a bot's Slack app belongs to and answers, against a real Postgres: an

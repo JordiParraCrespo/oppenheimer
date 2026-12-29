@@ -11,6 +11,7 @@ oppenheimer/
 │   ├── cli/              # `opp`, the command line over the API
 │   ├── docs/             # Docusaurus documentation
 │   ├── extension/        # Chrome extension for Claude Code cloud sessions
+│   ├── landing/          # The landing page: a static Astro site
 │   ├── mcp/              # MCP server over the API
 │   ├── mobile/           # Expo app
 │   ├── runner/           # Go host agent
@@ -31,6 +32,7 @@ oppenheimer/
 │   │   └── storage/      # File storage Local/S3 (@oppenheimer/backend-storage)
 │   ├── auth/             # Shared Better Auth config (@oppenheimer/auth)
 │   ├── env/              # Root .env loader (@oppenheimer/env)
+│   ├── evals-sdk/        # Cases, checks and judges for what a model does (@oppenheimer/evals-sdk)
 │   ├── frontend/
 │   │   ├── core/         # Kernel every app loads: session, users, settings, DI (@oppenheimer/frontend-core)
 │   │   ├── consumer/     # The console's domain: sessions, hosts, account (@oppenheimer/frontend-consumer)
@@ -60,14 +62,15 @@ packages/backend/authz    → api
 packages/agents-sdk       → backend/agents
 packages/math             → api, shared, backend/i18n
 packages/http-client      → cli, mcp
+packages/evals-sdk        → scripts/evals
 packages/backend/core     → api, other backend packages
 packages/backend/email    → api
 packages/backend/cache    → api
 packages/backend/llm      → api, backend/agents
 packages/backend/agents   → api
 packages/backend/storage  → api
-packages/translations     → api (email copy), web, mobile, extension, frontend/{web,mobile}
-packages/frontend/design-system/web    → web, web-showcase, extension, frontend/web
+packages/translations     → api (email copy), web, landing, mobile, extension, frontend/{web,mobile}
+packages/frontend/design-system/web    → web, web-showcase, landing, extension, frontend/web
 packages/frontend/api-client  → frontend/core, frontend/consumer
 packages/frontend/core        → every frontend package and app
 packages/frontend/consumer    → web, mobile

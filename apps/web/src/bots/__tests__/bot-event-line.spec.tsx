@@ -1,8 +1,13 @@
+import {
+  botMessage,
+  goalEvent,
+  routineEvent,
+  sessionEvent,
+} from '@oppenheimer/frontend-consumer/testing';
 import type { BotRoutineActivity } from '@oppenheimer/shared/schemas/bot';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BotEventLine } from '../bot-transcript/bot-event-line/bot-event-line';
-import { botMessage, goalEvent, routineEvent, sessionEvent } from './bot-entities.spec-support';
 
 /**
  * A decided approval's trace line, a routine's notice, a followed session's, and

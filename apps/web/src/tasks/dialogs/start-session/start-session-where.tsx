@@ -1,17 +1,17 @@
-import { ChipSelect, type ChipSelectOption } from '@oppenheimer/design-system-web';
+import { ChipSelect } from '@oppenheimer/design-system-web';
 import { Cloud, Cpu } from '@oppenheimer/design-system-web/icons';
+import {
+  type HostEntity,
+  placeAgentFor,
+  type StartPlace,
+  type StartSessionValues,
+} from '@oppenheimer/frontend-consumer';
 import { defaultModelFor } from '@oppenheimer/shared/agents';
 import { AUTOMATION_PLACE_RULES, isVendorPlace } from '@oppenheimer/shared/automations';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import {
-  agentFor,
-  parseWhere,
-  type StartPlace,
-  type StartSessionValues,
-  whereChipOptions,
-  whereValue,
-} from './lib/start-session';
+import { cloudHostOptions, hostOptions } from './lib/host-options';
+import { parseWhere, placeOptions, whereChipOptions, whereValue } from './lib/start-session';
 
 /**
  * Where the session runs, bound to the form: the host and where on it as one
@@ -23,16 +23,15 @@ export function StartSessionWhere({
   form,
   place,
   hostId,
-  places,
   hosts,
-  cloudHosts,
+  vendors,
 }: {
   form: Pick<UseFormReturn<StartSessionValues>, 'getValues' | 'setValue'>;
   place: StartPlace;
   hostId: string;
-  places: readonly ChipSelectOption[];
-  hosts: readonly ChipSelectOption[];
-  cloudHosts: readonly ChipSelectOption[];
+  hosts: readonly HostEntity[];
+  /** The clouds the reader holds a key for; any other is listed disabled. */
+  vendors: readonly string[];
 }) {
   const { t } = useTranslation();
   const { getValues, setValue } = form;
@@ -46,7 +45,7 @@ export function StartSessionWhere({
       setValue('hostId', next.hostId);
       setValue('folder', null);
     }
-    const agent = agentFor(next.place, getValues('agent'));
+    const agent = placeAgentFor(next.place, getValues('agent'));
     if (isVendorPlace(next.place)) setValue('model', null);
     else if (agent !== getValues('agent') || leftVendor) {
       setValue('agent', agent);
@@ -58,7 +57,11 @@ export function StartSessionWhere({
     <ChipSelect
       value={whereValue(place, hostId)}
       onValueChange={pick}
-      options={whereChipOptions({ places, hosts, cloudHosts })}
+      options={whereChipOptions({
+        places: placeOptions(t, (provider) => vendors.includes(provider)),
+        hosts: hostOptions(hosts, t),
+        cloudHosts: cloudHostOptions(hosts, t),
+      })}
       width={320}
       icon={AUTOMATION_PLACE_RULES[place].host === 'runs' ? <Cpu /> : <Cloud />}
       variant="tab"

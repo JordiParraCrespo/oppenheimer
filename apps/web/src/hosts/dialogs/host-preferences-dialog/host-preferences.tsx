@@ -1,23 +1,23 @@
 import { FieldSelect, SettingsGroup, SettingsRow, Switch } from '@oppenheimer/design-system-web';
 import {
+  isPreferenceDefault,
+  isPreferencePinned,
+  isSwitchRow,
+  PREFERENCE_VARIABLES,
+  type PreferenceRowId,
+  preferenceChangeOf,
+  preferenceChoices,
+  preferenceOn,
+  preferenceValue,
+  type SelectRowId,
+} from '@oppenheimer/frontend-consumer';
+import {
   useSuspenseHostPreferences,
   useUpdateHostPreferences,
 } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import {
-  changeOf,
-  isDefaultChoice,
-  isPinned,
-  isSwitchRow,
-  PREFERENCE_GROUPS,
-  PREFERENCE_VARIABLES,
-  type PreferenceRowId,
-  type SelectRowId,
-  selectChoices,
-  selectValue,
-  switchOn,
-} from './lib/host-preferences';
+import { PREFERENCE_GROUPS } from './lib/host-preferences';
 
 /**
  * A host's settings in three small groups, as its runner has them in
@@ -33,11 +33,11 @@ export function HostPreferences({ hostId }: { hostId: string }) {
   const { data } = useSuspenseHostPreferences(hostId);
   const update = useUpdateHostPreferences();
   const save = (row: PreferenceRowId, value: string) =>
-    update.mutate({ id: hostId, change: changeOf(row, value) });
+    update.mutate({ id: hostId, change: preferenceChangeOf(row, value) });
 
   const labelOf = (row: SelectRowId, value: string) => {
     const label = valueLabel(row, value);
-    return isDefaultChoice(row, value)
+    return isPreferenceDefault(row, value)
       ? t('hosts.preferences.values.withDefault', { value: label })
       : label;
   };
@@ -63,7 +63,7 @@ export function HostPreferences({ hostId }: { hostId: string }) {
   };
 
   const rowOf = (row: PreferenceRowId) => {
-    const pinned = isPinned(data, row);
+    const pinned = isPreferencePinned(data, row);
     const label = t(`hosts.preferences.${row}`);
     const hint = pinned
       ? t('hosts.preferences.pinned', {
@@ -75,7 +75,7 @@ export function HostPreferences({ hostId }: { hostId: string }) {
       return (
         <SettingsRow key={row} label={label} hint={hint} data-testid={`host-preference-${row}`}>
           <Switch
-            checked={switchOn(data, row)}
+            checked={preferenceOn(data, row)}
             disabled={disabled}
             aria-label={label}
             onCheckedChange={(on) => save(row, on ? 'on' : 'off')}
@@ -83,14 +83,14 @@ export function HostPreferences({ hostId }: { hostId: string }) {
         </SettingsRow>
       );
     }
-    const value = selectValue(data, row);
+    const value = preferenceValue(data, row);
     return (
       <SettingsRow key={row} label={label} hint={hint} data-testid={`host-preference-${row}`}>
         <FieldSelect
           variant="quiet"
           aria-label={label}
           value={value}
-          options={selectChoices(row, value).map((choice) => ({
+          options={preferenceChoices(row, value).map((choice) => ({
             value: choice,
             label: labelOf(row, choice),
           }))}

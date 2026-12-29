@@ -31,7 +31,6 @@ import {
 import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
 import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
-import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
@@ -130,14 +129,7 @@ function setup(options: {
       botOwnerScopeResolverFake(owners),
       queryBusFake(queries.execute),
     ),
-    new BotSubscriptionMapper(),
-    new BotSessionWakeResolver(
-      subscriptions,
-      turns,
-      stream,
-      new BotSubscriptionMapper(),
-      botSessionWatchResolverFake(watches),
-    ),
+    new BotSessionWakeResolver(subscriptions, turns, stream, botSessionWatchResolverFake(watches)),
   );
   const run = () => handler.execute(new WakeSubscribedBotCommand({ subscriptionId: 'sub-1' }));
   return { subscriptions, turns, stream, queries, owners, watches, run };

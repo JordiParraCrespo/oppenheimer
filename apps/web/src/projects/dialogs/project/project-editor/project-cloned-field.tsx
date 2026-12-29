@@ -1,8 +1,8 @@
 import { RepositoryRowList } from '@oppenheimer/design-system-web';
+import type { ProjectFormValues } from '@oppenheimer/frontend-consumer';
 import { type Control, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useProjectRepositoryOptions } from './hooks/use-project-repository-options';
-import type { ProjectFormValues } from './lib/project-draft';
 
 /**
  * Cloned by default, in the project dialog's Defaults: a checkbox per added

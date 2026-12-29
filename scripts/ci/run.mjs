@@ -1,10 +1,11 @@
 /**
  * Runs a `plan.mjs` step list: every job at once, each job's steps in order,
- * a step that names others in `after` once they have passed. A job stops at
- * its first failed step. A job whose steps do not depend on each other splits
- * them into lanes (`lane`), which run side by side the way jobs do. With
- * `maxParallel`, at most that many steps run at once; a step waiting on
- * `after` holds no slot. With `failFast`, the first failure anywhere stops the run: the steps still running are killed (their whole process group)
+ * a step that names others in `after` once they have passed. A job whose steps
+ * do not depend on each other splits them into lanes (`lane`), which run side
+ * by side the way jobs do. A job, or a lane of it, stops at its first failed
+ * step. With `maxParallel`, at most that many steps run at once; a step waiting
+ * on `after` holds no slot. With `failFast`, the first failure anywhere stops
+ * the run: the steps still running are killed (their whole process group)
  * and nothing else starts.
  *
  * Jobs run side by side, so a step's output goes to its own log,
@@ -18,13 +19,26 @@ import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** How a step ended, as the report shows it. */
-export const MARKS = {
+const MARKS = {
   passed: '✅',
   failed: '❌',
   skipped: '⏭️',
   stopped: '⏹️ stopped',
   'not run': '➖ not run',
 };
+
+/**
+ * What a step that passed still has to say: each line of its output that
+ * starts with this is in its row of the report.
+ */
+export const REMARK = '⚠ ';
+
+/** A step's line in the report. */
+export const rowOf = ({ job, name, status, seconds, remarks = [] }) =>
+  `| ${job} | ${name} | ${[MARKS[status], ...remarks].join(' ')} | ${seconds}s |`;
+
+/** Where a step takes its turn: in its lane, or in its whole job. */
+export const laneOf = ({ lane, job }) => lane ?? job;
 
 const TAIL_LINES = 60;
 
@@ -65,8 +79,8 @@ function deferred() {
 }
 
 /**
- * @returns {Promise<Array<{ id, job, name, status, seconds, log? }>>} one row
- *   per step, in the order of `steps`
+ * @returns {Promise<Array<{ id, job, name, status, seconds, log?, remarks? }>>}
+ *   one row per step, in the order of `steps`
  */
 export async function runSteps(
   steps,
@@ -136,6 +150,7 @@ export async function runSteps(
       }
     })();
     const text = code.error ? `${output}${code.error.message}\n` : output;
+    row.remarks = text.split('\n').filter((line) => line.startsWith(REMARK));
     print(`${MARKS[row.status]} [${step.job}] ${step.name} (${row.seconds}s)`);
     if (echo) print(text);
     else if (row.status === 'failed') {
@@ -177,7 +192,7 @@ export async function runSteps(
 
   const lanes = new Map();
   for (const step of steps) {
-    const lane = step.lane ?? step.job;
+    const lane = laneOf(step);
     if (!lanes.has(lane)) lanes.set(lane, []);
     lanes.get(lane).push(step);
   }

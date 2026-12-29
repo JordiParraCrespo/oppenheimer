@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // Options configure the inventory service.
@@ -196,7 +197,9 @@ func (s *Service) probeTools(ctx context.Context) []domain.Tool {
 	var probes sync.WaitGroup
 	for i, name := range domain.ProbedTools {
 		places <- struct{}{}
-		probes.Go(func() {
+		// What it is if asking for it meets a bug: not found.
+		tools[i].Name, tools[i].Required = name, required(name)
+		crash.GoIn(&probes, "asking for a tool's version", func() {
 			defer func() { <-places }()
 			tool := s.prober.Tool(ctx, name)
 			tool.Name, tool.Required = name, required(name)

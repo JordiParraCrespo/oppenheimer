@@ -1,9 +1,10 @@
 import { ActivityFeed, EmptyState, IconButton, useNow } from '@oppenheimer/design-system-web';
 import { X } from '@oppenheimer/design-system-web/icons';
+import { wakeActivityOf } from '@oppenheimer/frontend-consumer';
 import { useBotConversation } from '@oppenheimer/frontend-consumer/react';
 import { dateFormatter, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { shortWhen, wakeActivityOf } from './lib/wake-activity';
+import { shortWhen } from './lib/short-when';
 import { WakeActivityRow } from './wake-activity-row';
 
 /**

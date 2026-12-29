@@ -16,6 +16,7 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { admin, bearer, mcp, multiSession, organization } from 'better-auth/plugins';
 import { adminAc, defaultAc, defaultStatements, userAc } from 'better-auth/plugins/admin/access';
 import { Pool } from 'pg';
+import { superadminIdsFromEnv } from '../../config/admin.config';
 import { databaseConfigFromEnv, poolOptions } from '../../config/database.config';
 import { emailConfigFromEnv, emailDeliveryIsConfigured } from '../../config/email.config';
 import { CompletePasswordResetCommand } from '../commands/complete-password-reset/complete-password-reset.command';
@@ -29,12 +30,17 @@ import { authRateLimit } from './auth-rate-limit.util';
 import { splitName } from './better-auth.util';
 import { betterAuthSecondaryStorage, sessionStore } from './better-auth-secondary-storage.adapter';
 import { refuseBlankName } from './blank-name-gate.util';
-import { CLOSED_MULTI_SESSION_PATHS, CLOSED_ORGANIZATION_PATHS } from './closed-auth-paths.util';
+import {
+  CLOSED_ADMIN_PATHS,
+  CLOSED_MULTI_SESSION_PATHS,
+  CLOSED_ORGANIZATION_PATHS,
+} from './closed-auth-paths.util';
 import { emailQueue, enqueueEmailBestEffort } from './email-queue.util';
 import { buildInvitationUrl } from './invitation-url.util';
 import { mobileAppAuth } from './mobile-app-auth.util';
 import { grantOwnerLookups, grantStepOf, refuseUngrantable } from './oauth-grant-gate.util';
 import { sessionDeleteHooks } from './session-delete-hook.util';
+import { protectSuperadmins } from './superadmin-guard.util';
 
 /**
  * Access-control roles for the admin plugin, derived from Better Auth's own
@@ -46,7 +52,8 @@ import { sessionDeleteHooks } from './session-delete-hook.util';
  *   could make itself `superadmin` (`/admin/set-role`, or a `role` on
  *   create-user or update-user, which Better Auth checks against the same
  *   permission), and so gain every right kept from it. Who holds which
- *   platform role is the `superadmin`'s call alone.
+ *   platform role is the `superadmin`'s call alone. Nor may it act on a
+ *   `superadmin`'s account, which would come to the same (`protectSuperadmins`).
  */
 const superadminAc = defaultAc.newRole(defaultStatements);
 const adminRoleAc = defaultAc.newRole({
@@ -92,16 +99,7 @@ const emailDelivery = emailDeliveryIsConfigured(emailConfigFromEnv());
 const googleConfigured = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 const githubConfigured = Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET);
 
-/**
- * Break-glass super admins, identified by user id, always pass the admin
- * plugin's authorization regardless of their `role`. Provide a comma-separated
- * list via `BETTER_AUTH_ADMIN_USER_IDS` so the first super admin can be
- * bootstrapped before any role is assigned.
- */
-const adminUserIds = (process.env.BETTER_AUTH_ADMIN_USER_IDS ?? '')
-  .split(',')
-  .map((id) => id.trim())
-  .filter(Boolean);
+const adminUserIds = superadminIdsFromEnv();
 
 const sessionDeletion = sessionDeleteHooks({
   tokensOf: async (userId) =>
@@ -120,8 +118,13 @@ export const auth = betterAuth({
   // the one door, so the roster never changes without the application role
   // that goes with it (`closed-auth-paths.util.ts`). `multiSession`'s routes
   // too: they hand session tokens to the page, and the device's accounts are
-  // the auth façade's (`/v1/auth/device-accounts`). `auth.api.*` is unaffected.
-  disabledPaths: [...CLOSED_ORGANIZATION_PATHS, ...CLOSED_MULTI_SESSION_PATHS],
+  // the auth façade's (`/v1/auth/device-accounts`). And the admin plugin's
+  // account delete. `auth.api.*` is unaffected.
+  disabledPaths: [
+    ...CLOSED_ORGANIZATION_PATHS,
+    ...CLOSED_MULTI_SESSION_PATHS,
+    ...CLOSED_ADMIN_PATHS,
+  ],
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
   // Sessions are cached in Redis in front of the `session` table, so an
@@ -481,22 +484,25 @@ export const auth = betterAuth({
   },
   plugins: [
     ...mobileApp.plugins,
-    admin({
-      // Users whose `role` is one of these can call the admin plugin endpoints
-      // (list/ban/impersonate/...; set-role is a superadmin's alone). CASL
-      // still governs the app's own REST routes; this only gates
-      // `/api/auth/admin/*`.
-      roles: {
-        [PLATFORM_ROLES.SUPERADMIN]: superadminAc,
-        [PLATFORM_ROLES.ADMIN]: adminRoleAc,
-        [PLATFORM_ROLES.USER]: userAc,
-      },
-      adminRoles: [...PLATFORM_ADMIN_ROLES],
-      defaultRole: PLATFORM_ROLES.USER,
-      adminUserIds,
-      // Impersonation sessions last 1 hour by default; make it explicit.
-      impersonationSessionDuration: Duration.hours(1).toSeconds(),
-    }),
+    protectSuperadmins(
+      admin({
+        // Users whose `role` is one of these can call the admin plugin endpoints
+        // (list/ban/impersonate/...; set-role is a superadmin's alone). CASL
+        // still governs the app's own REST routes; this only gates
+        // `/api/auth/admin/*`.
+        roles: {
+          [PLATFORM_ROLES.SUPERADMIN]: superadminAc,
+          [PLATFORM_ROLES.ADMIN]: adminRoleAc,
+          [PLATFORM_ROLES.USER]: userAc,
+        },
+        adminRoles: [...PLATFORM_ADMIN_ROLES],
+        defaultRole: PLATFORM_ROLES.USER,
+        adminUserIds,
+        // Impersonation sessions last 1 hour by default; make it explicit.
+        impersonationSessionDuration: Duration.hours(1).toSeconds(),
+      }),
+      { pool, breakGlassIds: adminUserIds },
+    ),
     organization({
       allowUserToCreateOrganization: true,
       creatorRole: 'owner',

@@ -54,6 +54,19 @@ describe('WhatsappAccountEntity', () => {
     expect(linked.phone).toBe('34600111222@s.whatsapp.net');
   });
 
+  it('shows its QR only while it pairs, and only until the code expires', () => {
+    const expires = new Date('2026-10-30T10:00:20Z');
+    const linked = account();
+    expect(linked.showsQrAt(expires)).toBe(false);
+
+    linked.report({ state: 'pairing', qr: '2@abc', qrExpiresAt: expires });
+    expect(linked.showsQrAt(new Date('2026-10-30T10:00:19Z'))).toBe(true);
+    expect(linked.showsQrAt(expires)).toBe(false);
+
+    linked.report({ state: 'connected', phone: '34600111222@s.whatsapp.net' });
+    expect(linked.showsQrAt(new Date('2026-10-30T10:00:19Z'))).toBe(false);
+  });
+
   it('pairs again from a logout, clearing the reason', () => {
     const linked = account();
     linked.report({ state: 'logged_out', reason: 'removed from the phone' });

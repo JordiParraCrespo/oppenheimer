@@ -18,7 +18,6 @@ import {
   botTurnRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import { FollowUpStore } from '../../__tests__/follow-up-store.spec-support';
-import { BotTurnMapper } from '../../bot-turn.mapper';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
@@ -72,7 +71,7 @@ function setup() {
   const factory = new BotCheckBackToolsFactory(
     botMessageRepositoryFake(messages),
     store,
-    new BotFollowUpResolver(store, botTurnRepositoryFake(turns), stream, new BotTurnMapper()),
+    new BotFollowUpResolver(store, botTurnRepositoryFake(turns), stream),
   );
   const tools = new Map(factory.definitions().map((tool) => [tool.name, tool]));
 

@@ -16,13 +16,6 @@ import type {
   GmailLabel,
 } from '../../../mail/infrastructure/gmail-provider.port';
 import { FindMailLabelsQuery } from '../../../mail/queries/find-mail-labels/find-mail-labels.query';
-import {
-  describeAccount,
-  describeLabel,
-  labelChangeOf,
-  organizeAnswer,
-  targetCount,
-} from '../../bot-mail-tool.mapper';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {
   type BotToolAnswer,
@@ -33,6 +26,13 @@ import {
   defineBotTool,
 } from '../tools/bot-tool.factory';
 import { BotMailAccountsResolver } from './bot-mail-accounts.resolver';
+import {
+  describeAccount,
+  describeLabel,
+  labelChangeOf,
+  organizeAnswer,
+  targetCount,
+} from './bot-mail-text.policy';
 
 const account = z
   .string()

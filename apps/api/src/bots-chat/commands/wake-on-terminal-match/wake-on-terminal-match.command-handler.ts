@@ -2,8 +2,8 @@ import { Inject } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { UnwatchSessionTerminalCommand } from '../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import { BotSessionWakeResolver } from '../../application/sessions/bot-session-wake.resolver';
+import { matchWakeOf } from '../../application/subscriptions/bot-session-wake.factory';
 import { BotSubscriptionSubjectResolver } from '../../application/subscriptions/bot-subscription-subject.resolver';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../domain/subscriptions/bot-subscription.policy';
@@ -25,7 +25,6 @@ export class WakeOnTerminalMatchCommandHandler
     private readonly subscriptions: BotSubscriptionRepositoryPort,
     private readonly subjects: BotSubscriptionSubjectResolver,
     private readonly wakes: BotSessionWakeResolver,
-    private readonly mapper: BotSubscriptionMapper,
     private readonly commands: CommandBus,
   ) {}
 
@@ -47,7 +46,7 @@ export class WakeOnTerminalMatchCommandHandler
     }
 
     const ends = subscription.wakes + 1 >= BOT_SUBSCRIPTION_WAKE_LIMIT;
-    const wake = this.mapper.toMatchWake(subscription, subject.session, watch, count, ends);
+    const wake = matchWakeOf(subscription, subject.session, watch, count, ends);
     if ((await this.wakes.queue(subscription, subject, wake, metadata.correlationId)) === 'missing')
       return;
     if (ends) return this.wakes.end(subscription, 'wake_limit');

@@ -1,0 +1,19 @@
+{
+  // The evals import the API's own prompts, policies and tools from source, so
+  // they compile under its settings. What differs is what tsx runs them as: ES
+  // modules, on the Node version `engines` names.
+  "extends": "../../apps/api/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2024"],
+    "types": ["node"],
+    // Reads the types of the `.mjs` helpers the evals import; it does not check them.
+    "allowJs": true
+  },
+  "include": ["**/*.ts"],
+  // What a graded agent is given or measured against: compiled where it is copied to.
+  "exclude": ["node_modules", "*/cases", "*/base", "*/hidden"]
+}

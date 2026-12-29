@@ -11,8 +11,9 @@ import type {
   PlanEventRangeInput,
   PlanEventRepositoryPort,
 } from '../../database/plan-event.repository.port';
+import type { PlanUsageWeek } from '../../domain/plan-usage.types';
 import type { PlanStatsResponseDto } from '../../dtos/plan-stats.response.dto';
-import { PlanStatsMapper, type PlanUsageWeek } from '../../plan-stats.mapper';
+import { PlanStatsResponseMapper } from '../../dtos/plan-stats-response.mapper';
 import { PLAN_EVENT_REPOSITORY } from '../../tasks.di-tokens';
 import { FindPlanStatsQuery } from './find-plan-stats.query';
 
@@ -30,7 +31,7 @@ export class FindPlanStatsQueryHandler
     private readonly events: PlanEventRepositoryPort,
     @Inject(SESSION_USAGE_READER)
     private readonly sessionUsage: SessionUsageReader,
-    private readonly mapper: PlanStatsMapper,
+    private readonly mapper: PlanStatsResponseMapper,
   ) {}
 
   async execute({ scope, period }: FindPlanStatsQuery): Promise<PlanStatsResponseDto> {

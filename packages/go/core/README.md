@@ -16,9 +16,9 @@ only the standard library.
   copies, so a catalog value is never mutated.
 - `New(code, status, title)` declares a catalog entry; `Status(status)` is a
   bare `about:blank` problem.
-- The shared catalog: `ErrValidation`, `ErrUnauthorized`, `ErrForbidden`,
-  `ErrNotFound`, `ErrConflict`, `ErrPayloadSize`, `ErrInternal`
-  (`RUNNER_001`–`RUNNER_006`, `RUNNER_500`).
+- The shared catalog: `ErrValidation`, `ErrNotFound`, `ErrConflict`,
+  `ErrPayloadSize`, `ErrInternal` (`RUNNER_001`, `RUNNER_004`–`RUNNER_006`,
+  `RUNNER_500`).
 - `Writer` renders any error as `application/problem+json` (`Write`), logging
   5xx at error and the rest at debug; `From` picks the problem for an error.
 - `WithCorrelationID` / `CorrelationID` carry the request id on a context
@@ -40,6 +40,11 @@ only the standard library.
 - `Record(dir)` has the Go runtime write a crash of this process to `dir`,
   and returns the one that ended the last process, once. `Kept(dir)` lists the
   five kept. A process killed from outside leaves nothing.
+- `Go(doing, job)` runs a job on a goroutine whose panic ends the job and not
+  the process, logged with its stack. `GoOr` also tells whoever waits on the
+  job, `GoIn` runs it in a `sync.WaitGroup`, and `Keep` starts a loop again
+  after a panic, later each time. `Contain` runs a job here and returns its
+  panic; `Try` does for a job that also returns an error.
 
 `filelock/filelock.go` (darwin, linux)
 
@@ -112,7 +117,6 @@ pnpm --filter @oppenheimer/go-core build   # go build ./...
 
 ## Dependencies
 
-Depends on nothing but the standard library. Imported by every other
-`packages/go` module except `config`, `postgres` and `selfupdate`, and by every
-layer of `apps/runner` (`domain` may import `core/problem` and nothing else
-from the toolkit).
+Depends on nothing but the standard library. Imported by `httpx` and by every
+layer of `apps/runner` (a `domain` may import `core/problem`, `core/wiretext`
+and `core/batch`, and nothing else from the toolkit).

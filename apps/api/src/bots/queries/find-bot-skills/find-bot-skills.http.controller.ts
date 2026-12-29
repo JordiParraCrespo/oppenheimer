@@ -17,9 +17,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotSkillMapper } from '../../bot-skill.mapper';
 import type { BotSkillEntity } from '../../domain/skills/bot-skill.entity';
 import { BotSkillResponseDto } from '../../dtos/bot-skill.response.dto';
+import { BotSkillResponseMapper } from '../../dtos/bot-skill-response.mapper';
 import { FindBotSkillsQuery } from './find-bot-skills.query';
 
 @ApiTags('Bots')
@@ -31,7 +31,7 @@ import { FindBotSkillsQuery } from './find-bot-skills.query';
 export class FindBotSkillsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotSkillMapper,
+    private readonly mapper: BotSkillResponseMapper,
   ) {}
 
   @Get(':id/skills')

@@ -10,6 +10,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // Where a session runs. A worktree session gets a folder of the
@@ -230,7 +231,9 @@ func (s *Service) checkout(ctx context.Context, in CreateInput, session domain.S
 func each(ctx context.Context, checkouts []domain.Checkout, do func(context.Context, int, domain.Checkout) error) error {
 	group, ctx := errgroup.WithContext(ctx)
 	for i, checkout := range checkouts {
-		group.Go(func() error { return do(ctx, i, checkout) })
+		group.Go(func() error {
+			return crash.Try("working on a session's checkout", func() error { return do(ctx, i, checkout) })
+		})
 	}
 	return group.Wait()
 }

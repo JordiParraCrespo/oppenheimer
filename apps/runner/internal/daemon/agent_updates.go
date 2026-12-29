@@ -35,13 +35,17 @@ func (d *Daemon) agentUpdateLoop(ctx context.Context, logger *slog.Logger) {
 	}
 }
 
-func (d *Daemon) updateAgents(ctx context.Context, logger *slog.Logger) {
+func (d *Daemon) runAgentUpdaters(ctx context.Context) []hostdomain.AgentUpdate {
 	if !d.downloads.take(ctx) {
-		return
+		return nil
 	}
-	results := d.Host.UpdateAgents(ctx)
-	d.downloads.release()
-	for _, result := range results {
+	// Deferred: a bug in one round must not hold back every later update.
+	defer d.downloads.release()
+	return d.Host.UpdateAgents(ctx)
+}
+
+func (d *Daemon) updateAgents(ctx context.Context, logger *slog.Logger) {
+	for _, result := range d.runAgentUpdaters(ctx) {
 		attrs := []any{slog.String("agent", result.Tool), slog.String("from", result.From), slog.String("to", result.To)}
 		switch result.Outcome {
 		case hostdomain.AgentUpdated:

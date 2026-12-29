@@ -4,6 +4,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
 import { PULL_REQUEST_DIRECTORY } from '../../../github/github.di-tokens';
 import { RepositoryWalkResolver } from '../../application/repository-walk.resolver';
+import { storedPullRequestOf } from '../../application/stored-pull-request.factory';
 import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';
 import type { WatchedRepositoryRepositoryPort } from '../../database/watched-repository.repository.port';
 import {
@@ -15,7 +16,6 @@ import {
   type RepositoryWalk,
   walkStepOf,
 } from '../../domain/pull-request-sync.policy';
-import { PullRequestQueueMapper } from '../../pull-request-queue.mapper';
 import {
   PULL_REQUEST_REPOSITORY,
   WATCHED_REPOSITORY_REPOSITORY,
@@ -44,7 +44,6 @@ export class ReconcilePullRequestsCommandHandler
     @Inject(PULL_REQUEST_DIRECTORY)
     private readonly directory: PullRequestDirectoryPort,
     private readonly walks: RepositoryWalkResolver,
-    private readonly mapper: PullRequestQueueMapper,
   ) {}
 
   async execute({
@@ -74,7 +73,7 @@ export class ReconcilePullRequestsCommandHandler
     await this.pulls.reconcile({
       organizationId,
       githubRepoId,
-      rows: read.snapshots.map((one) => this.mapper.fromSnapshot(organizationId, one, writtenAt)),
+      rows: read.snapshots.map((one) => storedPullRequestOf(organizationId, one, writtenAt)),
       listed: read.listed,
       writtenAt,
       sweepBefore: step.sweepBefore,

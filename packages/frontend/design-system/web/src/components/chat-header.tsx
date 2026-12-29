@@ -316,7 +316,7 @@ function ChatTab({
           aria-label={closeLabel}
           onClick={onClose}
           {...(sortable ? dragIgnore : {})}
-          className="hidden group-focus-within/tab:flex group-hover/tab:flex group-data-active/tab:flex focus-visible:ring-2 focus-visible:ring-ring"
+          className="hidden group-focus-within/tab:flex group-hover/tab:flex group-data-active/tab:flex"
         >
           <XIcon />
         </IconButton>

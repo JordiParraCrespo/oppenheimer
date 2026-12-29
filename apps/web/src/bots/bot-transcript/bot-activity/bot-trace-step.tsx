@@ -1,10 +1,9 @@
 import { type TraceOutputLabels, TraceStep } from '@oppenheimer/design-system-web';
 import { Clock } from '@oppenheimer/design-system-web/icons';
-import type { BotToolStep } from '@oppenheimer/frontend-consumer';
+import { type BotToolStep, toolAction } from '@oppenheimer/frontend-consumer';
 import { dateFormatter, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { OpenSessionButton } from '../../components/open-session-button';
-import { toolAction } from '../../lib/tool-activity';
 import { viewOf } from './step-views';
 
 /**

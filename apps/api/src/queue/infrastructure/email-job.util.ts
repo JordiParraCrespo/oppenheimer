@@ -1,7 +1,7 @@
 import type { EmailService } from '@oppenheimer/backend-email';
 import type { LocalizedFormatter } from '@oppenheimer/backend-i18n';
 import type { z } from 'zod';
-import type { EmailJobMapper } from '../email-job.mapper';
+import type { EmailJobMapper } from './email-job.mapper';
 import {
   type EmailRecipient,
   hostNetworkChangedEmailJobSchema,

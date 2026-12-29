@@ -2,16 +2,17 @@
 
 > Read the root [`CLAUDE.md`](../../../CLAUDE.md) first.
 
-What both Expo apps share below their routes, organised by concern. The
-concern map, the layering and the "add a concern" cookbook are
+The phone app's kit: what its routes and features build on, organised by
+concern. The concern map, the layering and the "add a concern" cookbook are
 [`ARCHITECTURE.md`](ARCHITECTURE.md); the tier's layer model is
 [`../ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## Where things go
 
-- A component both Expo apps render → `src/<concern>/components/`, exported
-  by name from `src/<concern>/index.ts`. A hook goes in `hooks/`, a wrapper
-  over a native module in `lib/` (no JSX there).
+- A component that several features render and that knows none of them →
+  `src/<concern>/components/`, exported by name from `src/<concern>/index.ts`.
+  A hook goes in `hooks/`, a wrapper over a native module in `lib/` (no JSX
+  there).
 - A new concern → `src/<concern>/` with the kind directories it needs, an
   `index.ts`, `export * from './<concern>'` in `src/index.ts`, a
   `"./<concern>"` entry in `package.json` `exports`, and the concern's name

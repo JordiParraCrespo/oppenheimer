@@ -232,6 +232,12 @@ export interface WorkSessionRepositoryPort {
   eraseWorkspace(organizationId: string): Promise<void>;
 
   /**
+   * Whether a session names `userId` as who started it, or ran on a host of
+   * theirs, whoever started it, in any workspace but `organizationIds`. Unscoped: it is asked for deleting the account.
+   */
+  namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean>;
+
+  /**
    * Insert the session, its checkouts and its first log entries in one transaction,
    * unless the caller's `Idempotency-Key` already created it or its project or host
    * went out from under it. `created: false, refused: null` is the retry after a

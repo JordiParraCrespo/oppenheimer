@@ -21,7 +21,7 @@ function SessionRoute() {
   // Keyed by the id: moving between two sessions is a different terminal, a
   // different socket and a different scrollback, not the same component with
   // new props. Without it xterm would keep the previous session's grid.
-  // A bot's chat in the side pane and a bot's tab are the bots feature's, the
+  // A bot's chat in the side pane and a bot's tab are the bots module's, the
   // tabs this one's: the route composes them.
   return (
     <SessionScreen

@@ -21,7 +21,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
 import { GmailConnectionResponseDto } from '../../dtos/gmail-connection.response.dto';
-import { GmailConnectionMapper } from '../../gmail-connection.mapper';
+import { GmailConnectionResponseMapper } from '../../dtos/gmail-connection-response.mapper';
 import { FindGmailConnectionQuery } from '../../queries/find-gmail-connection/find-gmail-connection.query';
 import { UpdateGmailConnectionCommand } from './update-gmail-connection.command';
 import { UpdateGmailConnectionRequest } from './update-gmail-connection.request.dto';
@@ -36,7 +36,7 @@ export class UpdateGmailConnectionHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: GmailConnectionMapper,
+    private readonly mapper: GmailConnectionResponseMapper,
   ) {}
 
   @Patch('gmail/connections/:id')
@@ -66,6 +66,6 @@ export class UpdateGmailConnectionHttpController {
     const connection = await this.queryBus.execute<FindGmailConnectionQuery, GmailConnectionEntity>(
       new FindGmailConnectionQuery({ scope, id: connectionId }),
     );
-    return this.mapper.toResponse(connection);
+    return this.mapper.toResponse(connection, new Date());
   }
 }
