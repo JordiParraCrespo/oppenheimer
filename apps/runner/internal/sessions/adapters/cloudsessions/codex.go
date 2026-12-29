@@ -2,7 +2,7 @@ package cloudsessions
 
 // Codex cloud (`session.create` with `cloud` and the agent `codex`): the
 // host starts a thread in Codex cloud with its own ChatGPT sign-in
-// (cloud.CodexCloud), then reads where the thread's newest turn stands and reports
+// (cloud.Codex), then reads where the thread's newest turn stands and reports
 // it as the session's state.
 //
 // The budget. OpenAI publishes no limit for Codex cloud; it counts against
@@ -36,7 +36,7 @@ const (
 
 // createCodexCloud starts a Codex cloud thread for the checkout's repository,
 // from its base branch, in the environment the create names or else Codex's
-// default with the repository (cloud.CodexCloud), and reports the thread as
+// default with the repository (cloud.Codex), and reports the thread as
 // the session's `agentSessionId` and the session as working. Codex checks the
 // repository out itself, so nothing is fetched here: the progress is the
 // agent's step alone.
