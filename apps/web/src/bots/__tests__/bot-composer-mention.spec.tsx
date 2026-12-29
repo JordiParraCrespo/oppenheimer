@@ -37,7 +37,7 @@ function bot(id: string, name: string, description = ''): BotEntity {
     name,
     description,
     initials: name.slice(0, 2).toUpperCase(),
-    face: { color: 'mint', seed: id, parts: null },
+    face: { color: 'mint' },
   } as BotEntity;
 }
 

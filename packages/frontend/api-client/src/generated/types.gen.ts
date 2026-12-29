@@ -2854,11 +2854,11 @@ export type BotResponseDto = {
     name: string;
     description: string;
     /**
-     * The colour its face is drawn in.
+     * Its avatar colour, which is the character it is: Meitner (mint), Oppie (tangerine), Albert (snow), Bohr (sky), Curie (lilac), Noether (lemon), Feynman (coral) or Wu (moss).
      */
     avatarColor: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
     /**
-     * The face its owner picked; null wears the one its id picks.
+     * A drawn face picked before bots were characters; null when none was. The console no longer shows it.
      */
     avatarFace: BotFaceDto | null;
     /**

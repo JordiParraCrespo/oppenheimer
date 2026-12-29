@@ -20,7 +20,7 @@ export function BotHello({
   return (
     <EmptyState>
       <EmptyState.Media>
-        <BotAvatar option={{ initials }} size={40} face={face} />
+        <BotAvatar option={{ initials }} size={72} face={face} />
       </EmptyState.Media>
       <EmptyState.Header>
         <EmptyState.Title>{name}</EmptyState.Title>

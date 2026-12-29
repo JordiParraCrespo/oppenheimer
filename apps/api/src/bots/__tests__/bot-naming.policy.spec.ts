@@ -73,8 +73,19 @@ describe('uniqueBotName', () => {
 
 describe('avatarColorFor', () => {
   it('walks the eight colours in order and starts over', () => {
-    expect(avatarColorFor(0)).toBe(BOT_AVATAR_COLORS[0]);
-    expect(avatarColorFor(1)).toBe(BOT_AVATAR_COLORS[1]);
-    expect(avatarColorFor(BOT_AVATAR_COLORS.length)).toBe(BOT_AVATAR_COLORS[0]);
+    expect(avatarColorFor('Alvarez', 0)).toBe(BOT_AVATAR_COLORS[0]);
+    expect(avatarColorFor('Alvarez', 1)).toBe(BOT_AVATAR_COLORS[1]);
+    expect(avatarColorFor('Alvarez', BOT_AVATAR_COLORS.length)).toBe(BOT_AVATAR_COLORS[0]);
+  });
+
+  // What breaks this: a bot called Curie drawn as Meitner, because the colour
+  // that is the character went by the count alone.
+  it('gives a bot named after a character that character, whatever the count', () => {
+    expect(avatarColorFor('Curie', 0)).toBe('lilac');
+    expect(avatarColorFor(' bohr ', 5)).toBe('sky');
+  });
+
+  it('gives a numbered copy of one the next colour, so the two differ', () => {
+    expect(avatarColorFor('Curie 2', 1)).toBe(BOT_AVATAR_COLORS[1]);
   });
 });
