@@ -72,8 +72,8 @@ func (a Conversations) Transcriber() chat.Transcriber {
 	return &reading{home: a.Home}
 }
 
-// PageTranscriber implements chat.PageSource: a page holds back a request agy
-// tries again (`reading.Holds`).
+// PageTranscriber implements chat.PageSource: a page says each request
+// that failed, where the chat view waits for the last.
 func (a Conversations) PageTranscriber() chat.Transcriber {
 	return &reading{home: a.Home, paged: true}
 }

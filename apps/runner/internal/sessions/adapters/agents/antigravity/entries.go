@@ -99,8 +99,9 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 	c.last, c.retried = step.StepIndex, ""
 
 	switch {
-	case step.Source == "SYSTEM" && step.Type == "ERROR_MESSAGE" && attempt.MatchString(step.Error):
+	case !c.paged && step.Source == "SYSTEM" && step.Type == "ERROR_MESSAGE" && attempt.MatchString(step.Error):
 		// agy tries again, so the turn goes on; its screen says so meanwhile.
+		// A page has no screen beside it, so there each try is said.
 		c.retried = step.Error
 		return nil
 	case step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT":
@@ -194,10 +195,7 @@ func (c *reading) Quiet(since time.Duration, _ int) [][]byte {
 	return interrupted(id, at)
 }
 
-// Holds is whether a page ends before a request agy may still be trying again:
-// the next one reads it whole, with what came of it. The chat view waits on
-// nothing, since agy's screen says it is trying.
-func (c *reading) Holds() bool { return c.paged && c.retried != "" }
+func (*reading) Holds() bool { return false }
 
 // interrupted is the line the chat reads as a turn the person stopped.
 func interrupted(id, at string) [][]byte {

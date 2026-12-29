@@ -37,8 +37,8 @@ func agyErrorStep(title, message string, at time.Time) []byte {
 // A turn that failed says why, though agy keeps that out of the transcript,
 // and one agy tries again goes on until it gives up. Regressions: "You stopped
 // this turn" over a request the API refused, and a turn that read as over,
-// with every message after it sent, while agy was still trying. A bot reads the
-// same off a page, which had nothing after the prompt.
+// with every message after it sent, while agy was still trying. A bot
+// reads each try off a page, from wherever it reads on.
 func TestAnAntigravityTurnThatFailsSaysWhy(t *testing.T) {
 	const ended = "Agent execution terminated due to error."
 	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
@@ -79,13 +79,6 @@ func TestAnAntigravityTurnThatFailsSaysWhy(t *testing.T) {
 	reader := transcript.New(transcript.Options{AntigravityHome: home})
 	session := domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}
 	chattest.Follow(t, reader, session, sink)
-	page := func(want int, last string) {
-		t.Helper()
-		got, err := reader.ReadPage(session, app.TranscriptPageRequest{EntryMax: 64 << 10, BytesMax: 128 << 10, Limit: 10})
-		if err != nil || !got.AtEnd || len(got.Entries) != want || !strings.Contains(got.Entries[len(got.Entries)-1], last) {
-			t.Fatalf("page = %+v (%v), want %d entries, the last with %q", got, err, want, last)
-		}
-	}
 
 	chattest.Eventually(t, "the history", sink.HistoryEnded)
 	time.Sleep(2500 * time.Millisecond)
@@ -93,7 +86,6 @@ func TestAnAntigravityTurnThatFailsSaysWhy(t *testing.T) {
 	if len(got) != 3 || chattest.Block(got[1])["text"] != "**API error 400**: No images." {
 		t.Fatalf("entries = %v, want the refused prompt, its error and the prompt agy is still trying", got)
 	}
-	page(3, "go on")
 
 	exec(steps, `INSERT INTO steps VALUES (4, 17, ?)`, agyErrorStep(ended, "agent executor error: generating and executing: "+quota, now))
 	exec(summaries, `UPDATE conversation_summaries SET status = 'CASCADE_RUN_STATUS_IDLE'`)
@@ -102,5 +94,15 @@ func TestAnAntigravityTurnThatFailsSaysWhy(t *testing.T) {
 	if len(got) != 4 || chattest.Block(got[3])["text"] != "**API error 429**: You exceeded your quota, see your plan." {
 		t.Fatalf("entries = %v, want the turn ended on its error, once", got)
 	}
-	page(4, "You exceeded your quota")
+
+	page := app.TranscriptPageRequest{EntryMax: 64 << 10, BytesMax: 128 << 10, Limit: 3}
+	first, err := reader.ReadPage(session, page)
+	if err != nil || len(first.Entries) != 3 || !strings.Contains(first.Entries[1], "No images.") {
+		t.Fatalf("page = %+v (%v), want both prompts and the first one's error", first, err)
+	}
+	page.Conversation, page.After = first.Conversation, first.Next
+	if rest, err := reader.ReadPage(session, page); err != nil || !rest.AtEnd || len(rest.Entries) != 1 ||
+		!strings.Contains(rest.Entries[0], "You exceeded your quota") {
+		t.Fatalf("page = %+v (%v), want the try that failed", rest, err)
+	}
 }
