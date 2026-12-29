@@ -1,3 +1,4 @@
+import type { SessionFirstTask, SessionStartProgress } from '@oppenheimer/frontend-consumer';
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +15,8 @@ import { SessionTerminal } from '../session-terminal/session-terminal';
  * with the chat a press away, one that draws an empty chat for an agent that
  * has none, a reader who picked Terminal sent back to the chat by the next
  * line, the terminal flashing before the chat, and an agent waiting on a dialog the chat hides, with a composer that
- * would type into it.
+ * would type into it. A session just started is drawn in that same chat from
+ * its first frame, with what it was started on, so nothing is swapped on the way.
  */
 
 vi.mock('react-i18next', () => ({
@@ -36,7 +38,7 @@ vi.mock('../session-pane/hooks/use-session-attention', () => ({ useSessionAttent
 vi.mock('../session-pane/session-share-button', () => ({ SessionShareButton: () => null }));
 vi.mock('../session-pane/session-stopped', () => ({ SessionStopped: () => null }));
 vi.mock('../session-pane/session-provisioning/session-provisioning', () => ({
-  SessionProvisioning: () => null,
+  SessionProvisioning: () => <p>{STEPS}</p>,
 }));
 vi.mock('../session-terminal/hooks/use-session-refresh', () => ({
   useSessionRefresh: () => () => {},
@@ -55,14 +57,25 @@ vi.mock('../session-terminal/hooks/use-terminal', () => ({
   }),
 }));
 
+const STEPS = 'the steps of the start';
 const pasteFile = vi.hoisted(() => vi.fn());
 let agent: 'claude-code' | 'pi';
 let link: 'live' | 'connecting';
 let opening: boolean;
+/** What the session was started on, as its log says; null for no task. */
+let task: SessionFirstTask | null;
 let stopped: boolean;
 /** What the start log says to a pane that asks. */
 let startingStill: boolean;
 let waiting: { state: 'waiting-on-you'; observedSince: Date } | null;
+/** The start as its log tells it: the agent coming up until it is over. */
+const progressOf = (settled: boolean): SessionStartProgress => ({
+  task,
+  steps: [{ id: 'agent', state: settled ? 'done' : 'running', durationMs: null, download: false }],
+  downloading: false,
+  failure: null,
+  settled,
+});
 vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
   ...(await original<typeof import('@oppenheimer/frontend-consumer/react')>()),
   RESTART_WATCH_MS: 60_000,
@@ -77,7 +90,15 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
     }),
     error: null,
   }),
-  useSessionOpening: (_: unknown, { ask }: { ask: boolean }) => opening || (ask && startingStill),
+  useSessionOpening: (_: unknown, { ask }: { ask: boolean }) => {
+    const starting = opening || (ask && startingStill);
+    return {
+      opening: starting,
+      progress: progressOf(!starting),
+      read: { error: null, dataUpdatedAt: 0 },
+    };
+  },
+  useHosts: () => ({ data: undefined }),
   useAcknowledgeSessionReport: () => ({ mutate: () => {} }),
   useRestartSession: () => ({ mutate: () => {}, isPending: false, isSuccess: false, error: null }),
   useHostPresence: () => ({ data: true, isError: false }),
@@ -94,6 +115,8 @@ vi.mock('@oppenheimer/frontend-consumer/react', async (original) => ({
 
 const PROMPT = 'Fix the flaky test';
 const LOADING = 'sessions.chat.loading.title';
+const NOTHING_SAID = 'sessions.chat.empty.title';
+const AGENT_COMING = 'sessions.provisioning.steps.agent.coming';
 
 /** Drawn and not hidden: the chat stays in the page while the terminal shows. */
 const onScreen = (text: string) =>
@@ -138,6 +161,7 @@ beforeEach(() => {
   waiting = null;
   link = 'live';
   opening = false;
+  task = null;
   stopped = false;
   startingStill = false;
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
@@ -182,37 +206,15 @@ describe('the view a session opens on', () => {
 
   // What breaks this: a clock that starts before there is a terminal to bring
   // the chat, so a slow host or a slow start flips the pane twice.
-  it.each(['a host slow to answer', 'an agent slow to start'])(
-    'holds the chat’s place for %s',
-    (slow) => {
-      vi.useFakeTimers();
-      const key = `s-${slow}`;
-      if (slow.startsWith('a host')) link = 'connecting';
-      else opening = true;
-      const { rerender } = openSession(key);
-      act(() => vi.advanceTimersByTime(60_000));
-      link = 'live';
-      opening = false;
-      rerender(sessionPane(key));
-      expect(onScreen(LOADING)).toBe(true);
-      act(() => hostSendsChat(key));
-      expect(onScreen(PROMPT)).toBe(true);
-      vi.useRealTimers();
-    },
-  );
-
-  // A host sends no chat to a terminal attached before the session is made.
-  it('waits for the start of a session opened in the middle of it, then shows its chat', () => {
+  it('holds the chat’s place for a host slow to answer', () => {
     vi.useFakeTimers();
-    startingStill = true;
-    const { rerender } = openSession('s-mid-start');
-    act(() => vi.advanceTimersByTime(500));
+    link = 'connecting';
+    const { rerender } = openSession('s-slow-host');
     act(() => vi.advanceTimersByTime(60_000));
-    expect(switchTo('chat')).toBeNull();
-    startingStill = false;
-    rerender(sessionPane('s-mid-start'));
+    link = 'live';
+    rerender(sessionPane('s-slow-host'));
     expect(onScreen(LOADING)).toBe(true);
-    act(() => hostSendsChat('s-mid-start'));
+    act(() => hostSendsChat('s-slow-host'));
     expect(onScreen(PROMPT)).toBe(true);
     vi.useRealTimers();
   });
@@ -267,6 +269,99 @@ describe('the view a session opens on', () => {
     render(<SharedSessionPane slug="abc" />);
     act(() => hostSendsChat('share:abc'));
     expect(onScreen(PROMPT)).toBe(false);
+  });
+});
+
+/**
+ * The regressions: the steps of the start, then "Loading conversation", then
+ * "Nothing said yet", then the conversation, each swapped for the next within
+ * a second of Send.
+ */
+describe('a session just started', () => {
+  const sent = () => {
+    const card = screen
+      .getAllByText(PROMPT)
+      .find((element) => element.closest('[data-slot="chat-user-message"]'));
+    if (!card) throw new Error('what was sent is not on screen');
+    return card;
+  };
+  /** The next moment of the start, on the same pane. */
+  const then = (pane: ReturnType<typeof openSession>, key: string) =>
+    pane.rerender(sessionPane(key));
+
+  beforeEach(() => {
+    opening = true;
+    task = { text: PROMPT, files: 0 };
+  });
+
+  it('is one chat from the first frame to the first turn, and what was sent never moves', () => {
+    const pane = openSession('s-new');
+    const first = sent();
+    expect(onScreen(AGENT_COMING)).toBe(true);
+    expect(switchTo('chat')).toBeTruthy();
+    expect(onScreen(STEPS)).toBe(false);
+
+    // The agent is up, and the host has not sent its chat.
+    opening = false;
+    then(pane, 's-new');
+    expect(sent()).toBe(first);
+    expect(onScreen(LOADING)).toBe(false);
+
+    // The host sends the chat of an agent that has written nothing down.
+    act(() => sessionChatFor('s-new').apply({ reset: true, history: 'end', entries: [] }));
+    expect(sent()).toBe(first);
+    expect(onScreen(NOTHING_SAID)).toBe(false);
+
+    act(() => hostSendsChat('s-new'));
+    expect(sent()).toBe(first);
+    expect(screen.getAllByText(PROMPT)).toHaveLength(1);
+    expect(onScreen(AGENT_COMING)).toBe(false);
+  });
+
+  it('started on no task, says what the start does until the agent is there to talk to', () => {
+    task = null;
+    const pane = openSession('s-no-task');
+    expect(onScreen('sessions.provisioning.title')).toBe(true);
+    opening = false;
+    then(pane, 's-no-task');
+    expect(onScreen('sessions.provisioning.title')).toBe(true);
+    expect(onScreen(LOADING)).toBe(false);
+    act(() => sessionChatFor('s-no-task').apply({ reset: true, history: 'end', entries: [] }));
+    expect(onScreen(NOTHING_SAID)).toBe(true);
+  });
+
+  it('shows its steps to a reader who picks Terminal, then the terminal', () => {
+    const pane = openSession('s-steps');
+    fireEvent.click(switchTo('terminal') as HTMLElement);
+    expect(onScreen(STEPS)).toBe(true);
+    opening = false;
+    then(pane, 's-steps');
+    expect(onScreen(STEPS)).toBe(false);
+    expect(onScreen(PROMPT)).toBe(false);
+    fireEvent.click(switchTo('chat') as HTMLElement);
+    expect(sent()).toBeTruthy();
+  });
+
+  it('shows its steps for an agent with no chat', () => {
+    agent = 'pi';
+    openSession('s-new-pi');
+    expect(onScreen(STEPS)).toBe(true);
+  });
+
+  // A host sends no chat to a terminal attached before the session is made.
+  it('opened in the middle of it, is told by its log, then shows its chat', () => {
+    vi.useFakeTimers();
+    opening = false;
+    startingStill = true;
+    const pane = openSession('s-mid-start');
+    act(() => vi.advanceTimersByTime(500));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(sent()).toBeTruthy();
+    startingStill = false;
+    then(pane, 's-mid-start');
+    act(() => hostSendsChat('s-mid-start'));
+    expect(screen.getAllByText(PROMPT)).toHaveLength(1);
+    vi.useRealTimers();
   });
 });
 

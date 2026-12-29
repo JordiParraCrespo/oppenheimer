@@ -37,9 +37,11 @@ import type {
 } from '../modules/sessions/session.entity';
 import {
   deriveSessionStartProgress,
+  type SessionFirstTask,
   type SessionStartProgress,
 } from '../modules/sessions/session-steps';
 import { settleEach } from '../modules/sessions/settle-each';
+import type { StartLogReadState } from '../modules/sessions/start-log-stall';
 import { useConsumerApp } from './context';
 import { useHostListQuery } from './hosts.queries';
 import {
@@ -395,9 +397,20 @@ export function useSessionStartProgress(
   });
 }
 
+/** How a session's start stands, for the pane that draws it (`useSessionOpening`). */
+export interface SessionOpening {
+  /** The agent is not running yet: the row reads `starting`, or `open` with steps still to land. */
+  opening: boolean;
+  /** The start as last read, once it is over too; undefined for a session whose log nobody asked for. */
+  progress: SessionStartProgress | undefined;
+  /** How reading it goes, for whoever draws it to say that it stalled. */
+  read: StartLogReadState;
+}
+
 /**
- * Whether a session this console watched start is still opening: its row
- * reads `open` but the agent step has not landed.
+ * Whether a session is still opening, and how its start goes. A row that reads
+ * `starting` is, and its log is read; so is one this console watched start
+ * whose row reads `open` but whose agent step has not landed.
  *
  * `session.started` means the session's pane exists, which the host makes
  * before the clone, so the row turns `open` while the repository and the agent
@@ -414,26 +427,35 @@ export function useSessionStartProgress(
 export function useSessionOpening(
   session: SessionEntity | undefined,
   { ask = false }: { ask?: boolean } = {},
-): boolean {
+): SessionOpening {
   const live = session?.isLive ?? false;
+  // One launched at its vendor is followed there: no host logs its start.
+  const preparing = Boolean(session?.isProvisioning && !session.cloud);
   // Watched means the log has data in the cache: the create seeded it, or the
   // start pane read it. Read through the observer, not the cache, so the
   // answer follows the query rather than whichever render read it first.
-  const { data } = useSessionStartProgress(
+  const watched = useSessionStartProgress(
     session?.id,
-    { starting: live, failed: false },
-    { enabled: (query) => query.state.data !== undefined },
+    { starting: live || preparing, failed: false },
+    { enabled: (query) => preparing || query.state.data !== undefined },
   );
+  const { data } = watched;
   const asking = live && ask && data === undefined;
   const asked = useStartAsked(session?.id, asking);
-  if (data !== undefined) return live && !data.settled;
-  return asking && asked;
+  if (preparing || data !== undefined) {
+    return { opening: preparing || (live && !data?.settled), progress: data, read: watched };
+  }
+  return {
+    opening: asking && startUnderWay(asked.data),
+    progress: asked.data,
+    read: asked,
+  };
 }
 
-/** Whether the log says a start is still on its way, read only while `asking`. */
-function useStartAsked(id: string | undefined, asking: boolean): boolean {
+/** The log of a start nobody here watched, read only while `asking`. */
+function useStartAsked(id: string | undefined, asking: boolean) {
   const app = useConsumerApp();
-  const { data } = useQuery({
+  return useQuery({
     queryKey: sessionsKeys.startAsked(id),
     queryFn: id && asking ? () => app.sessions.startProgress(id, { failed: false }) : skipToken,
     ...usePollWhile<SessionStartProgress>(
@@ -442,7 +464,6 @@ function useStartAsked(id: string | undefined, asking: boolean): boolean {
       startUnderWay,
     ),
   });
-  return startUnderWay(data);
 }
 
 /** The log names a step and not yet the end. One that names none was cut, and says nothing. */
@@ -459,11 +480,18 @@ function startUnderWay(progress: SessionStartProgress | undefined): boolean {
  * pane. Stale from the outset, so the first reader fetches the log at once.
  * Every start a console sends calls it: New session's and a pull request's
  * review session.
+ *
+ * `task` is what it was started on, so the pane draws it on its first frame
+ * rather than once the log answers.
  */
-export function watchSessionStart(queryClient: QueryClient, sessionId: string): void {
+export function watchSessionStart(
+  queryClient: QueryClient,
+  sessionId: string,
+  task: SessionFirstTask | null = null,
+): void {
   queryClient.setQueryData(
     sessionsKeys.start(sessionId, false),
-    deriveSessionStartProgress([], { failed: false }),
+    deriveSessionStartProgress(task ? [{ seq: 0, kind: 'task', task }] : [], { failed: false }),
     { updatedAt: 0 },
   );
 }
@@ -481,7 +509,7 @@ export interface CreateSessionVariables {
 
 export const useCreateSession = mutation<SessionEntity, CreateSessionVariables>({
   run: (app, { input, idempotencyKey }) => app.sessions.create(input, idempotencyKey),
-  update: (queryClient, session) => {
+  update: (queryClient, session, { input }) => {
     // The row the API just answered with, put where the session screen reads
     // it. Without this the screen the caller navigates to opens `pending`,
     // draws its skeleton and fetches the session it was handed a moment ago:
@@ -490,7 +518,12 @@ export const useCreateSession = mutation<SessionEntity, CreateSessionVariables>(
     // other session mutation already seeds it ({@link useSessionPatch});
     // create was the one that did not.
     queryClient.setQueryData(sessionsKeys.detail(session.id), session);
-    watchSessionStart(queryClient, session.id);
+    const { prompt, attachmentIds } = input;
+    watchSessionStart(
+      queryClient,
+      session.id,
+      prompt ? { text: prompt, files: attachmentIds?.length ?? 0 } : null,
+    );
     queryClient.invalidateQueries({ queryKey: sessionsKeys.lists() });
   },
 });

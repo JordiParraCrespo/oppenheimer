@@ -1122,6 +1122,7 @@
         "agent": {
           "label": "Iniciar {{agent}}",
           "doing": "Lanzando en tmux…",
+          "coming": "Iniciando {{agent}}…",
           "doingCloud": "Iniciando en la nube…",
           "done": "Listo",
           "shell": "Iniciar shell"

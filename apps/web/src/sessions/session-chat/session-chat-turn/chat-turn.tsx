@@ -19,12 +19,17 @@ import { CopyTextButton, dateFormatter, useLocale } from '@oppenheimer/frontend-
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../../components/elapsed-clock';
-import { elapsedOf, formatChatElapsed } from '../../lib/chat-view';
+import { type ChatStart, elapsedOf, formatChatElapsed } from '../../lib/chat-view';
 import { ChatImages } from './chat-images';
 import { ChatTurnBlock } from './chat-turn-block';
 
 /** Every block and the prompt rise into place as they arrive; history fades in once. */
 const ENTER = 'motion-safe:animate-appear';
+
+/** How long a start runs before it says for how long: most are over by then, and the turn has a clock of its own. */
+const START_CLOCK_AFTER_MS = 10_000;
+
+const formatStartElapsed = (ms: number) => (ms < START_CLOCK_AFTER_MS ? '' : formatChatElapsed(ms));
 
 /**
  * One turn of the chat view: what the person sent, as a card on the right,
@@ -45,11 +50,14 @@ export function ChatTurn({
   turn,
   found = false,
   timed = false,
+  start = null,
 }: {
   turn: Turn;
   found?: boolean;
   /** Show how fast the model wrote: only where the agent's line times hold. */
   timed?: boolean;
+  /** The session's start, when this turn stands for it: its line is the header's. */
+  start?: ChatStart | null;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -61,7 +69,7 @@ export function ChatTurn({
   const speed = timed ? speedOf(turn) : null;
   const clock =
     live && since ? (
-      <ElapsedClock since={since} ticking format={formatChatElapsed} />
+      <ElapsedClock since={since} ticking format={start ? formatStartElapsed : formatChatElapsed} />
     ) : (
       elapsedOf(turn)
     );
@@ -129,13 +137,14 @@ export function ChatTurn({
           open={shown}
           onToggle={live || found ? undefined : () => setOpen(!open)}
           labels={{
-            working: t('sessions.chat.turn.working'),
+            working: start ? start.line : t('sessions.chat.turn.working'),
             worked: t('sessions.chat.turn.worked'),
             stopped: t('sessions.chat.turn.stopped'),
             interrupted: t('sessions.chat.turn.interrupted'),
           }}
         />
       ) : null}
+      {start?.note ? <p className="text-sm text-fg-muted">{start.note}</p> : null}
       {visible.map((block, index) => {
         const last = index === visible.length - 1;
         return (

@@ -3,6 +3,7 @@ import {
   type ChatToolKind,
   type ChatTurn,
   type SessionChat,
+  type SessionFirstTask,
 } from '@oppenheimer/frontend-consumer';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
@@ -32,8 +33,10 @@ export const DEFAULT_SHARED_VIEW: SessionView = 'terminal';
  */
 export interface PaneReading {
   chat: SessionChat;
-  /** The chat is expected and has not come (`useChatComing`): the chat view says it loads. */
+  /** The chat is expected and has not come (`useSessionStart`): the chat view says it loads. */
   coming?: boolean;
+  /** The session is not up yet: the terminal waits for it before it attaches. */
+  starting?: boolean;
   /** Called by the terminal when the expected chat did not come as it attached. */
   onChatLate?: () => void;
   /** Called by the terminal once it is attached and the expected chat did not come. */
@@ -47,6 +50,20 @@ export interface PaneReading {
    * a chip on the next message rather than a path in the agent's prompt.
    */
   files?: FileHandOff;
+}
+
+/**
+ * A session's start, as its chat draws it: what it was started on, where its
+ * first turn will stand, and under it what the start is doing. It is drawn
+ * until the agent writes its first turn down, which takes its place.
+ */
+export interface ChatStart {
+  task: SessionFirstTask | null;
+  since: Date;
+  /** What the start is doing now, in one line. */
+  line: ReactNode;
+  /** Why this one is slow, when it is slow on purpose. */
+  note: string | null;
 }
 
 /** What the pane lends its chat's composer: the session files go to, its hand-off, and the message it last held. */

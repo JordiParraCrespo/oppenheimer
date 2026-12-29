@@ -29,6 +29,9 @@ export const SESSION_RESTARTED_EVENT_KIND = 'session.restarted';
 /** The kind that says every step landed and window 0 is up. */
 export const SESSION_STARTED_EVENT_KIND = 'session.started';
 
+/** The kind the first task is logged as; its payload is {@link sessionFirstPromptPayloadSchema}. */
+export const SESSION_FIRST_PROMPT_EVENT_KIND = 'prompt.first';
+
 /**
  * The steps, in the order the host runs them. `host` is the create frame reaching
  * the runner and being accepted; the other three are the stages of create.
@@ -67,6 +70,12 @@ export const sessionFailedPayloadSchema = z.object({
   detail: z.string().max(500).optional(),
   /** The problem code, when the failure had one (`SESS_004`, `TMUX_001`, …). */
   code: z.string().max(64).optional(),
+});
+
+/** What of the first task a console draws while the session starts: its words, and how many files. */
+export const sessionFirstPromptPayloadSchema = z.object({
+  text: z.string(),
+  images: z.array(z.unknown()).optional(),
 });
 
 export type SessionFailedPayload = z.infer<typeof sessionFailedPayloadSchema>;

@@ -59,6 +59,10 @@ const AGENT_WINDOW = 0;
  * on it as it takes the grid's. While it shows, the terminal
  * paints no ground of its own, so its status bar sits on the cover's.
  *
+ * A session still starting (`reading.starting`) draws its chat with nothing
+ * attached under it: the host sends the chat only to a terminal attached once
+ * the agent is up, and the chat that stands there through it never remounts.
+ *
  * **There is no prompt row of ours.** The artboard draws one, but a real
  * agent draws its own prompt inside the grid, and a second field gave the pane
  * two carets; the agent's has the history, slash commands and mode, so the
@@ -107,9 +111,11 @@ export function SessionTerminal({
     onFiles: upload.send,
     hostId,
     snapshotKey: `${sessionId}:${AGENT_WINDOW}`,
+    held: reading.starting,
   });
   const { containerRef, status, hasOutput, ended, retryNow, awaySince } = terminal;
-  useNoChat(reading, status === 'live');
+  // Held again mid-start, the link's last word may still be `live`.
+  useNoChat(reading, status === 'live' && !reading.starting);
   const phase = hostLinkPhaseOf({
     status,
     away: awaySince !== null,

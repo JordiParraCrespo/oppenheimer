@@ -1,6 +1,6 @@
 import { Callout, Stepper } from '@oppenheimer/design-system-web';
-import { type SessionEntity, sessionAgentLabel } from '@oppenheimer/frontend-consumer';
-import { useHosts, useSessionStartProgress } from '@oppenheimer/frontend-consumer/react';
+import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import { useSessionStartProgress } from '@oppenheimer/frontend-consumer/react';
 import {
   ErrorAlert,
   PageFrame,
@@ -11,12 +11,15 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../../components/elapsed-clock';
 import { SessionStatusHead } from '../../components/session-status-head';
-import { useStartLogStalled } from './hooks/use-start-log-stalled';
-import { PENDING_START, provisioningSteps } from './lib/provisioning-steps';
+import { useStartContext } from '../../hooks/use-start-context';
+import { useStartLogStalled } from '../../hooks/use-start-log-stalled';
+import { PENDING_START, provisioningSteps } from '../../lib/provisioning-steps';
 import { SessionRetryStart } from './session-retry-start';
 
 /**
- * A session that is not a terminal yet.
+ * A session that is not a terminal yet, where it opens on no chat: a start that
+ * failed, an agent with none, or a reader who picked Terminal meanwhile. One
+ * read as a chat starts in its chat (`SessionStartLine`).
  *
  * The provisioning pane: the host as the eyebrow, "Starting your session",
  * the scope line, and named steps with a ring, a check and a mono meta line,
@@ -34,33 +37,12 @@ export function SessionProvisioning({ session }: { session: SessionEntity }) {
   // A read that fails once is a blip the next poll clears; only reads that
   // keep failing are worth an alert over steps that may still be advancing.
   const stalled = useStartLogStalled(progress);
-  // The list is the one place a host's name and presence live. Only this
-  // host's two are subscribed to, so a refetch of the host list re-renders
-  // this pane when one of them changes and not otherwise.
-  const { data: hostRow } = useHosts({
-    select: (hosts) => {
-      const row = hosts.find((candidate) => candidate.id === session.hostId);
-      return row ? { id: row.id, name: row.name, online: row.online } : undefined;
-    },
-  });
-  const host = hostRow?.name ?? t('sessions.provisioning.steps.host.fallback');
-  const checkout = session.cwdCheckout;
+  const { host: hostRow, context } = useStartContext(session);
 
   const failure = useStartFailure(progress.data?.failure, t('sessions.provisioning.failed'));
   const steps = provisioningSteps(
     progress.data?.steps ?? PENDING_START,
-    {
-      host,
-      hostOffline: session.isHostOffline,
-      repo: checkout?.repositoryName ?? session.slug,
-      branch: checkout?.branch ?? session.slug,
-      agent: sessionAgentLabel(session.agent),
-      failure: failure?.reason ?? null,
-      folder: session.isFolder ? session.folderPath : null,
-      shell: session.agent === 'shell',
-      cloud: session.isCloud,
-      skipsCheckout: session.isCloud && session.agent !== 'claude-code',
-    },
+    { ...context, failure: failure?.reason ?? null },
     t,
   );
 
@@ -71,7 +53,7 @@ export function SessionProvisioning({ session }: { session: SessionEntity }) {
     <PageFrame size="status">
       <div>
         <SessionStatusHead
-          eyebrow={host}
+          eyebrow={context.host}
           title={t(failed ? 'sessions.provisioning.failedTitle' : 'sessions.provisioning.title')}
           lead={failed ? t('sessions.provisioning.failedLead') : session.scopeLabel}
         />

@@ -3,6 +3,7 @@ import {
   deriveSessionStartProgress,
   type SessionStartEntry,
   settlesStart,
+  startedRecently,
   toStartEntry,
 } from '../session-steps';
 
@@ -212,6 +213,23 @@ describe('deriveSessionStartProgress', () => {
     expect(deriveSessionStartProgress([...cut, restarted], { failed: false }).settled).toBe(true);
   });
 
+  // What breaks this: a chat that draws its start with nothing sent, or loses
+  // it on Try again, whose log names the task once, before the first attempt.
+  it('says what the session was started on, through a retry too', () => {
+    const task = toStartEntry({
+      seq: 0,
+      kind: 'prompt.first',
+      payload: { text: 'Fix the empty wallet', images: ['a.png', 'b.png'] },
+    }) as SessionStartEntry;
+    const sent = { text: 'Fix the empty wallet', files: 2 };
+    expect(deriveSessionStartProgress([task], { failed: false }).task).toEqual(sent);
+    const retried = [task, failedEntry(), { seq: ++seq, kind: 'retried' } as SessionStartEntry];
+    expect(deriveSessionStartProgress(retried, { failed: false }).task).toEqual(sent);
+    const up = [task, step('agent', 'done')];
+    expect(deriveSessionStartProgress(up, { failed: false }).task).toEqual(sent);
+    expect(deriveSessionStartProgress([started()], { failed: false }).task).toBeNull();
+  });
+
   it('reads the log in sequence order, not arrival order', () => {
     const running = step('clone', 'running');
     const done = step('clone', 'done', 10);
@@ -295,5 +313,13 @@ describe('toStartEntry', () => {
         download: false,
       }),
     ).toBe(false);
+  });
+});
+
+describe('startedRecently', () => {
+  it('holds for two minutes from the create', () => {
+    const session = { createdAt: new Date('2026-12-29T09:00:00Z') };
+    expect(startedRecently(session, Date.parse('2026-12-29T09:01:59Z'))).toBe(true);
+    expect(startedRecently(session, Date.parse('2026-12-29T09:02:00Z'))).toBe(false);
   });
 });

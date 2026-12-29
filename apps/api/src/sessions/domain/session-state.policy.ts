@@ -21,6 +21,7 @@ import {
   fileSharedPayloadSchema,
   PULL_WATCHED_EVENT_KIND,
   pullWatchedPayloadSchema,
+  SESSION_FIRST_PROMPT_EVENT_KIND,
   SESSION_PERMISSIONS,
   SESSION_SHARED_FILES_MAX,
   SESSION_WATCHED_PULLS_MAX,
@@ -138,7 +139,7 @@ export const SESSION_EVENT_KINDS = {
    * The first task: the composer's, written by the API at create, or one a runner
    * reads off the agent's transcript (Claude Code's, for now). Payload `{ text, images? }`.
    */
-  PROMPT_FIRST: 'prompt.first',
+  PROMPT_FIRST: SESSION_FIRST_PROMPT_EVENT_KIND,
   /**
    * A follow-up prompt the API typed into window 0 for somebody other than a
    * person at the terminal: a bot, or a person over the API (`opp`, MCP).
