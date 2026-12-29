@@ -130,6 +130,16 @@ describe('toCreateInput', () => {
     expect(input).not.toHaveProperty('folder');
   });
 
+  // Naming it twice is refused by the API, and the session never starts.
+  it('names a file attached twice once, and keeps the others in order', () => {
+    const input = toCreateInput(draft, {
+      prompt: 'Fix it',
+      attachmentIds: ['file-2', 'file-1', 'file-2'],
+    });
+
+    expect(input?.attachmentIds).toEqual(['file-2', 'file-1']);
+  });
+
   // Google's cloud asks as the account's Remote Agents settings say: a level
   // sent for it would be recorded as a safeguard that is not there. The same
   // agent on the host keeps the level picked.
