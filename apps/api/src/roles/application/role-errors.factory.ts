@@ -16,3 +16,4 @@ export const RolePermissionNotGrantableError = classes.PERMISSION_NOT_GRANTABLE;
 export const RoleCrossOrganizationRoleError = classes.CROSS_ORGANIZATION_ROLE;
 export const RoleSystemRoleMissingError = classes.SYSTEM_ROLE_MISSING;
 export const RoleOrganizationRequiredError = classes.ORGANIZATION_REQUIRED;
+export const RoleSuperadminProtectedError = classes.SUPERADMIN_PROTECTED;

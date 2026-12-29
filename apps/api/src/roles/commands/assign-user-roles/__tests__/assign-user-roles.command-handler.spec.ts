@@ -5,6 +5,7 @@ import {
 } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { configStub } from '../../../../config/__tests__/config-stub';
 import {
   accountChangePolicyFake,
   userRepositoryFake,
@@ -163,7 +164,7 @@ describe('AssignUserRolesCommandHandler', () => {
         userRepositoryFake(userRepo),
         roleRepositoryFake(roleRepo),
         userRoleRepo,
-        new RoleGrantPolicy(abilityFactory),
+        new RoleGrantPolicy(abilityFactory, configStub()),
         accountChangePolicyFake(),
       );
     }
