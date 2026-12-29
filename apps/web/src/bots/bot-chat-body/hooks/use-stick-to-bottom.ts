@@ -1,5 +1,6 @@
 import { useStickToBottom as useStickToBottomCore } from '@oppenheimer/design-system-web';
 import { useRef } from 'react';
+import { isSendStored } from '../../lib/sent-message';
 
 /**
  * The id of the newest message you sent that `root` shows, as the transcript
@@ -26,8 +27,10 @@ export function useStickToBottom(): ReturnType<typeof useStickToBottomCore> {
     repin: (content) => {
       const newest = newestSent(content);
       // A send names a message; the name going away (your last message slid
-      // out of the window into older history) is no send.
-      const changed = newest !== undefined && newest !== sent.current;
+      // out of the window into older history) is no send, and neither is the
+      // stored message taking the place of the one drawn on send.
+      const changed =
+        newest !== undefined && newest !== sent.current && !isSendStored(sent.current, newest);
       sent.current = newest;
       return changed;
     },
