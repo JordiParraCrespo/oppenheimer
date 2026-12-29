@@ -233,7 +233,7 @@ func (s *Service) stopIfIdle(ctx context.Context, id string, after time.Duration
 	return s.decide(session, domain.StateStopped, ""), true, nil
 }
 
-// idleLocked is whether a session is due to stop: itself idle (idleSelf)
+// idleLocked is whether a session is due to stop: itself idle (idleSelfLocked)
 // and not held running by its family. s.mu is held.
 func (s *Service) idleLocked(session domain.Session, now time.Time, after time.Duration, looks looking) bool {
 	if !s.idleSelfLocked(session, now, after, looks) {

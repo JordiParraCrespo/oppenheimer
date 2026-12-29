@@ -23,7 +23,6 @@ import {
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
-import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
@@ -96,12 +95,10 @@ function setup(
   const handler = new WakeOnPullRequestCommandHandler(
     subscriptions,
     subjects,
-    new BotSubscriptionMapper(),
     new BotSessionWakeResolver(
       subscriptions,
       turns,
       stream,
-      new BotSubscriptionMapper(),
       botSessionWatchResolverFake({
         release: vi.fn(async () => undefined),
       }),

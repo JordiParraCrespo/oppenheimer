@@ -7,11 +7,11 @@ import { WorkTaskLogResolver } from '../application/work-task-log.resolver';
 import { PlanEventOrmEntity } from '../database/plan-event.orm-entity';
 import { WorkAnalyticsRepository } from '../database/work-analytics.repository';
 import { WORK_ANALYTICS_BATCH } from '../database/work-analytics.repository.port';
+import { WorkAnalyticsResponseMapper } from '../dtos/work-analytics-response.mapper';
 import { FindWorkAnalyticsQuery } from '../queries/find-work-analytics/find-work-analytics.query';
 import { FindWorkAnalyticsQueryHandler } from '../queries/find-work-analytics/find-work-analytics.query-handler';
 import { FindWorkMilestonesQuery } from '../queries/find-work-milestones/find-work-milestones.query';
 import { FindWorkMilestonesQueryHandler } from '../queries/find-work-milestones/find-work-milestones.query-handler';
-import { WorkAnalyticsMapper } from '../work-analytics.mapper';
 
 /**
  * Analytics' Work tab against a real Postgres, past its old caps: every task
@@ -125,7 +125,7 @@ describe('tasks: the Work tab past one read (integration)', () => {
       reader,
       sessions,
       new WorkTaskLogResolver(reader),
-      new WorkAnalyticsMapper(),
+      new WorkAnalyticsResponseMapper(),
     );
     const response = await handler.execute(
       new FindWorkAnalyticsQuery({
@@ -183,7 +183,7 @@ describe('tasks: the Work tab past one read (integration)', () => {
         a.name.localeCompare(b.name),
     );
 
-    const handler = new FindWorkMilestonesQueryHandler(reader, new WorkAnalyticsMapper());
+    const handler = new FindWorkMilestonesQueryHandler(reader, new WorkAnalyticsResponseMapper());
     const page = (number: number) =>
       handler.execute(
         new FindWorkMilestonesQuery({

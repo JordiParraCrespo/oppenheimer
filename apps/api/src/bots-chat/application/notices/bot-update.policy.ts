@@ -8,6 +8,8 @@ import {
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { permissionForBotMadeBy } from '../../../bots/domain/creation/bot-creation.policy';
 import type { BotGroupEntity } from '../../../bots/domain/sidebar/bot-group.entity';
+import { promptText } from '../../domain/tools/bot-prompt-text.policy';
+import { describeBotEffort } from '../../domain/turns/bot-effort.policy';
 import {
   BOT_PERMISSION_LABELS,
   engineLabelOf,
@@ -17,9 +19,7 @@ import {
   resolveProvider,
   toUpdateBotBody,
   type UpdateBotsInput,
-} from '../../bot-peer-tool.mapper';
-import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import { describeBotEffort } from '../../domain/turns/bot-effort.policy';
+} from '../peers/bot-creation.policy';
 
 export type { UpdateBotsInput };
 

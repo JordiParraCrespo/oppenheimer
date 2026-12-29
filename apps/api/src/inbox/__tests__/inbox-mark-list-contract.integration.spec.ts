@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { InboxMarkMapper } from '../database/inbox-mark.mapper';
 import { InboxMarkOrmEntity } from '../database/inbox-mark.orm-entity';
 import { InboxMarkRepository } from '../database/inbox-mark.repository';
-import { InboxMarkMapper } from '../inbox-mark.mapper';
 
 /**
  * What `GET /v1/inbox/marks` answers today, pinned before it is paged, so

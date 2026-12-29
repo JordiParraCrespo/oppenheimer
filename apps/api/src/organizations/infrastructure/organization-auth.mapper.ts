@@ -1,0 +1,155 @@
+import {
+  asArray,
+  asRecord,
+  betterAuthFields,
+  unwrap,
+} from '../../auth/infrastructure/better-auth.util';
+import { organizationMetadataOf } from '../domain/organization-metadata.policy';
+import type {
+  FullOrganizationResponseDto,
+  InvitationResponseDto,
+  MemberResponseDto,
+  MemberUserResponseDto,
+  OrganizationResponseDto,
+} from '../dtos/organization.response.dto';
+import type {
+  WorkspaceMemberResponseDto,
+  WorkspaceResponseDto,
+} from '../dtos/workspace.response.dto';
+import type { AcceptedInvitation } from './invitation-auth.port';
+import { OrganizationUpstreamFailedError } from './organization-error.util';
+
+const fields = betterAuthFields((cause) => new OrganizationUpstreamFailedError({ cause }));
+
+function parseMetadata(value: unknown): Record<string, unknown> | null {
+  if (value == null) return null;
+  if (typeof value === 'string') return organizationMetadataOf(value);
+  return asRecord(value);
+}
+
+/**
+ * What the Better Auth organization plugin answers, narrowed once onto this
+ * module's DTOs. A row of its tables read straight from Postgres is
+ * `OrganizationMapper`'s, in `database/`.
+ */
+export class OrganizationAuthMapper {
+  static toOrganization(input: unknown): OrganizationResponseDto {
+    const o = asRecord(input);
+    return {
+      id: fields.id(o, 'id'),
+      name: fields.text(o, 'name'),
+      slug: fields.text(o, 'slug'),
+      logo: (o.logo as string | null) ?? null,
+      metadata: parseMetadata(o.metadata),
+      createdAt: fields.date(o, 'createdAt'),
+    };
+  }
+
+  static toOrganizations(input: unknown): OrganizationResponseDto[] {
+    return asArray(input).map(OrganizationAuthMapper.toOrganization);
+  }
+
+  static toFullOrganization(input: unknown): FullOrganizationResponseDto {
+    const o = asRecord(input);
+    return {
+      ...OrganizationAuthMapper.toOrganization(o),
+      members: asArray(o.members).map(OrganizationAuthMapper.toMember),
+      invitations: asArray(o.invitations).map(OrganizationAuthMapper.toInvitation),
+      teams: asArray(o.teams).map(asRecord),
+    };
+  }
+
+  static toMember(input: unknown): MemberResponseDto {
+    const m = asRecord(input);
+    return {
+      id: fields.id(m, 'id'),
+      organizationId: fields.id(m, 'organizationId'),
+      userId: fields.id(m, 'userId'),
+      role: fields.text(m, 'role'),
+      createdAt: fields.date(m, 'createdAt'),
+      user: m.user ? OrganizationAuthMapper.toMemberUser(m.user) : null,
+    };
+  }
+
+  static toMemberUser(input: unknown): MemberUserResponseDto {
+    const user = asRecord(input);
+    return {
+      id: fields.id(user, 'id'),
+      name: String(user.name ?? ''),
+      email: String(user.email ?? ''),
+      image: (user.image as string | null) ?? null,
+      firstName: String(user.firstName ?? ''),
+      lastName: String(user.lastName ?? ''),
+      isActive: user.isActive !== false,
+      emailVerified: user.emailVerified === true,
+    };
+  }
+
+  static toInvitation(input: unknown): InvitationResponseDto {
+    const i = asRecord(input);
+    return {
+      id: fields.id(i, 'id'),
+      organizationId: fields.id(i, 'organizationId'),
+      email: fields.text(i, 'email'),
+      role: (i.role as string | null) ?? null,
+      status: fields.text(i, 'status'),
+      teamId: fields.idOrNull(i, 'teamId'),
+      inviterId: fields.id(i, 'inviterId'),
+      expiresAt: fields.date(i, 'expiresAt'),
+      createdAt: fields.date(i, 'createdAt'),
+    };
+  }
+
+  /** What an acceptance answers, `{ invitation, member }`: the member is the account it admitted. */
+  static toAcceptedInvitation(input: unknown): AcceptedInvitation {
+    return {
+      invitation: OrganizationAuthMapper.toInvitation(unwrap(input, 'invitation')),
+      userId: fields.id(asRecord(unwrap(input, 'member')), 'userId'),
+    };
+  }
+
+  static toInvitations(input: unknown): InvitationResponseDto[] {
+    return asArray(input).map(OrganizationAuthMapper.toInvitation);
+  }
+
+  /**
+   * The pending subset of an invitation list. Better Auth cancels an invitation
+   * by flipping its status to `canceled` rather than deleting it, and returns
+   * every status from `listInvitations` — so the "pending invitations" endpoints
+   * must drop anything already resolved, or a cancelled invite keeps coming back.
+   */
+  static toPendingInvitations(input: unknown): InvitationResponseDto[] {
+    return OrganizationAuthMapper.toInvitations(input).filter(
+      (invitation) => invitation.status === 'pending',
+    );
+  }
+
+  static toWorkspace(input: unknown): WorkspaceResponseDto {
+    const t = asRecord(input);
+    return {
+      id: fields.id(t, 'id'),
+      name: fields.text(t, 'name'),
+      organizationId: fields.id(t, 'organizationId'),
+      createdAt: fields.date(t, 'createdAt'),
+      updatedAt: fields.dateOrNull(t, 'updatedAt'),
+    };
+  }
+
+  static toWorkspaces(input: unknown): WorkspaceResponseDto[] {
+    return asArray(input).map(OrganizationAuthMapper.toWorkspace);
+  }
+
+  static toWorkspaceMember(input: unknown): WorkspaceMemberResponseDto {
+    const tm = asRecord(input);
+    return {
+      id: fields.id(tm, 'id'),
+      teamId: fields.id(tm, 'teamId'),
+      userId: fields.id(tm, 'userId'),
+      createdAt: fields.date(tm, 'createdAt'),
+    };
+  }
+
+  static toWorkspaceMembers(input: unknown): WorkspaceMemberResponseDto[] {
+    return asArray(input).map(OrganizationAuthMapper.toWorkspaceMember);
+  }
+}

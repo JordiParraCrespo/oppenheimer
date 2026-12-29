@@ -1,7 +1,7 @@
 import { useLoadOlderBotMessages } from '@oppenheimer/frontend-consumer/react';
 import { useSubscription } from '@oppenheimer/frontend-core/react';
-import { useContext, useMemo, useRef } from 'react';
-import { ChatScroll } from '../../hooks/use-sent-glide';
+import { useMemo, useRef } from 'react';
+import { useChatPane } from '../../hooks/use-chat-pane';
 
 /** How far above the top of the pane the next page starts loading, so it is in before the reader gets there. */
 const AHEAD_PX = 600;
@@ -65,7 +65,7 @@ function keepLine(box: HTMLElement, reading: ReadingLine): void {
  * the oldest message the chat holds.
  */
 export function useOlderOnScrollUp(botId: string, hasOlder: boolean, firstId: string | undefined) {
-  const pane = useContext(ChatScroll);
+  const pane = useChatPane();
   const { loadOlder, isPending, error } = useLoadOlderBotMessages(botId);
   const top = useRef<HTMLDivElement>(null);
   const reading = useRef<ReadingLine | null>(null);
@@ -83,7 +83,7 @@ export function useOlderOnScrollUp(botId: string, hasOlder: boolean, firstId: st
   useSubscription(watched, () => {
     const sentinel = top.current;
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
-    const box = pane?.scroller.current ?? null;
+    const box = pane?.current ?? null;
     const observer = new IntersectionObserver(
       (entries) => {
         // A page already out keeps its line: asking again would start a load
@@ -103,7 +103,7 @@ export function useOlderOnScrollUp(botId: string, hasOlder: boolean, firstId: st
 
   // Follows the reader's own scrolling while a page is out.
   useSubscription(pane, () => {
-    const box = pane?.scroller.current;
+    const box = pane?.current;
     if (!box) return;
     const onScroll = () => {
       const held = reading.current;
@@ -121,7 +121,7 @@ export function useOlderOnScrollUp(botId: string, hasOlder: boolean, firstId: st
     [firstId, isPending, error, pane],
   );
   const settle = () => {
-    const box = pane?.scroller.current;
+    const box = pane?.current;
     const held = reading.current;
     if (box && held?.line.isConnected) keepLine(box, held);
     if (isPending) return;

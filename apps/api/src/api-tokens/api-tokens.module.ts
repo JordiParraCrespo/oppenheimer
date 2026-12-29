@@ -4,7 +4,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { MemberOrmEntity } from '../organizations/database/member.orm-entity';
 import { API_TOKEN_REPOSITORY, ORGANIZATION_MEMBERSHIP_READER } from './api-tokens.di-tokens';
-import { ApiTokenMapper } from './api-tokens.mapper';
 import { ApiTokenCredentialResolver } from './application/api-token-credential.resolver';
 import { ApiTokenRevokedDomainEventHandler } from './application/event-handlers/api-token-revoked.domain-event-handler';
 import { MembershipEndedDomainEventHandler } from './application/event-handlers/membership-ended.domain-event-handler';
@@ -15,7 +14,9 @@ import { RevokeApiTokenCommandHandler } from './commands/revoke-api-token/revoke
 import { RevokeApiTokenHttpController } from './commands/revoke-api-token/revoke-api-token.http.controller';
 import { ApiTokenOrmEntity } from './database/api-token.orm-entity';
 import { ApiTokenRepository } from './database/api-token.repository';
+import { ApiTokenMapper } from './database/api-tokens.mapper';
 import { OrganizationMembershipRepository } from './database/organization-membership.repository';
+import { ApiTokenResponseMapper } from './dtos/api-tokens-response.mapper';
 import { FindApiTokenByIdQueryHandler } from './queries/find-api-token-by-id/find-api-token-by-id.query-handler';
 import { FindApiTokensHttpController } from './queries/find-api-tokens/find-api-tokens.http.controller';
 import { FindApiTokensQueryHandler } from './queries/find-api-tokens/find-api-tokens.query-handler';
@@ -72,6 +73,7 @@ const repositories: Provider[] = [
     ...queryHandlers,
     ...repositories,
     ApiTokenMapper,
+    ApiTokenResponseMapper,
     ...AuthModule.contributeCredentials([ApiTokenCredentialResolver]),
     // Revoking a token has to reach the session cached for it; the kernel
     // publishes the port, this module knows when to call it.

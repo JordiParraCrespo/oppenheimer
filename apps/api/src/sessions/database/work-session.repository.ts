@@ -38,15 +38,14 @@ import {
   SESSION_EVENT_PAYLOAD_MAX_BYTES,
   type WorkSessionEventEntity,
 } from '../domain/work-session-event.entity';
-import { HostFoldersMapper } from '../host-folders.mapper';
 import { SessionResource } from '../sessions.resource';
-import { WorkSessionMapper } from '../work-session.mapper';
-import { WorkSessionEventMapper } from '../work-session-event.mapper';
+import { HostFoldersMapper } from './host-folders.mapper';
 import { SessionCheckoutOrmEntity } from './session-checkout.orm-entity';
 import { SessionCheckoutRepository } from './session-checkout.repository';
 import { SessionCloudRunOrmEntity } from './session-cloud-run.orm-entity';
 import { SessionCloudRunRepository } from './session-cloud-run.repository';
 import { SessionTurnRepository } from './session-turn.repository';
+import { WorkSessionMapper } from './work-session.mapper';
 import { WorkSessionOrmEntity } from './work-session.orm-entity';
 import type {
   HostSessionRow,
@@ -63,6 +62,7 @@ import type {
   SessionSearchMatch,
   WorkSessionRepositoryPort,
 } from './work-session.repository.port';
+import { WorkSessionEventMapper } from './work-session-event.mapper';
 import { WorkSessionEventRepository } from './work-session-event.repository';
 
 /** Sessions the system's own reads load at a time (`inBatches`). */
@@ -484,8 +484,9 @@ export class WorkSessionRepository
       eventSince = `AND e."occurredAt" >= $${values.length}`;
       nameSince = `AND COALESCE(s."lastEventAt", s."createdAt") >= $${values.length}`;
     }
-    // Literals, not parameters: the planner proves the partial index's
-    // predicate from them. They are the policy's own constants.
+    // The kinds are literals: they prove the partial index's predicate in any
+    // plan, a bound value only in one made for that value. They are the
+    // policy's own constants.
     const kinds = SESSION_SEARCH_KINDS.map((kind) => `'${kind.replace(/'/g, "''")}'`).join(', ');
     const words = `websearch_to_tsquery('simple', $${at + 1})`;
     const eventWords = `work_session_event_search_vector(e."kind", e."payload")`;

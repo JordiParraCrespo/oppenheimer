@@ -29,7 +29,7 @@
     "clean": "rm -rf dist",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.28",

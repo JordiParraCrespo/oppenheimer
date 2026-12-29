@@ -46,6 +46,7 @@ export function SessionChat({
   agent,
   readOnly,
   attach,
+  waitingSince,
   onOpenTerminal,
 }: {
   chat: Chat;
@@ -53,6 +54,8 @@ export function SessionChat({
   agent: SessionAgent | null;
   readOnly: boolean;
   attach?: ChatAttach;
+  /** Since when the host says the agent waits on the person; null while it does not. */
+  waitingSince?: Date | null;
   /** Shows the session's terminal, where Claude Code's review of a drafted report opens. */
   onOpenTerminal?: () => void;
 }) {
@@ -126,6 +129,7 @@ export function SessionChat({
               chat={chat}
               agent={agent}
               attach={attach}
+              waitingSince={waitingSince}
               onOpenTerminal={onOpenTerminal}
               onSent={toLatest}
             />

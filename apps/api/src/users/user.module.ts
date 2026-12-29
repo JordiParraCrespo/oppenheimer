@@ -2,6 +2,7 @@ import { Global, Module, type Provider, type Type } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CREDENTIAL_OWNER } from '../auth/auth.di-tokens';
+import { AccountChangePolicy } from './application/account-change.policy';
 import type { AccountErasurePort, AccountHoldPort } from './application/account-erasure.port';
 import { AccountErasureRegistry } from './application/account-erasure.registry';
 import { UserDeactivatedDomainEventHandler } from './application/event-handlers/user-deactivated.domain-event-handler';
@@ -11,8 +12,10 @@ import { DeleteUserCommandHandler } from './commands/delete-user/delete-user.com
 import { DeleteUserHttpController } from './commands/delete-user/delete-user.http.controller';
 import { UpdateUserCommandHandler } from './commands/update-user/update-user.command-handler';
 import { UpdateUserHttpController } from './commands/update-user/update-user.http.controller';
+import { UserMapper } from './database/user.mapper';
 import { UserOrmEntity } from './database/user.orm-entity';
 import { UserRepository } from './database/user.repository';
+import { UserResponseMapper } from './dtos/user-response.mapper';
 import { AccountSessionsGateway } from './infrastructure/account-sessions.gateway';
 import { UserCredentialOwnerAdapter } from './infrastructure/credential-owner.adapter';
 import { FindUserByIdHttpController } from './queries/find-user-by-id/find-user-by-id.http.controller';
@@ -22,8 +25,7 @@ import { FindUsersQueryHandler } from './queries/find-users/find-users.query-han
 import { GetMeHttpController } from './queries/get-me/get-me.http.controller';
 import { GetMyPermissionsHttpController } from './queries/get-my-permissions/get-my-permissions.http.controller';
 import { GetMyPermissionsQueryHandler } from './queries/get-my-permissions/get-my-permissions.query-handler';
-import { ACCOUNT_SESSIONS, USER_LOOKUP, USER_REPOSITORY } from './user.di-tokens';
-import { UserMapper } from './user.mapper';
+import { ACCOUNT_CHANGE, ACCOUNT_SESSIONS, USER_LOOKUP, USER_REPOSITORY } from './user.di-tokens';
 
 // Controller registration order matters: `me` must be matched before `:id`.
 const httpControllers = [
@@ -49,7 +51,7 @@ const eventHandlers: Provider[] = [
   UserDeactivatedDomainEventHandler,
 ];
 
-const mappers: Provider[] = [UserMapper];
+const mappers: Provider[] = [UserMapper, UserResponseMapper];
 
 const repositories: Provider[] = [
   { provide: USER_REPOSITORY, useClass: UserRepository },
@@ -59,6 +61,7 @@ const repositories: Provider[] = [
 const ports: Provider[] = [
   { provide: CREDENTIAL_OWNER, useClass: UserCredentialOwnerAdapter },
   { provide: ACCOUNT_SESSIONS, useClass: AccountSessionsGateway },
+  { provide: ACCOUNT_CHANGE, useClass: AccountChangePolicy },
 ];
 
 /**
@@ -80,7 +83,14 @@ const ports: Provider[] = [
     ...ports,
     AccountErasureRegistry,
   ],
-  exports: [USER_REPOSITORY, USER_LOOKUP, CREDENTIAL_OWNER, TypeOrmModule, AccountErasureRegistry],
+  exports: [
+    USER_REPOSITORY,
+    USER_LOOKUP,
+    CREDENTIAL_OWNER,
+    TypeOrmModule,
+    AccountErasureRegistry,
+    ACCOUNT_CHANGE,
+  ],
 })
 export class UsersModule {
   /**

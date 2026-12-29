@@ -1,0 +1,11 @@
+{
+  "apps/api/src/capabilities/capabilities.module.ts": 1,
+  "apps/api/src/health/probes/readiness.indicator.ts": 2,
+  "apps/api/src/hosts/infrastructure/dbip-geolocation.adapter.ts": 1,
+  "apps/api/src/queue/infrastructure/email.processor.ts": 1,
+  "apps/api/src/relay/infrastructure/ticket-socket.util.ts": 2,
+  "packages/backend/core/src/upstream/upstream-budget.ts": 1,
+  "packages/backend/core/src/upstream/upstream-limiter.ts": 3,
+  "packages/backend/core/src/upstream/upstream-pause.ts": 1,
+  "packages/backend/email/src/console-email.service.ts": 1
+}

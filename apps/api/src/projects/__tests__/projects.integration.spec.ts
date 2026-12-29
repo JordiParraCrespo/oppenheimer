@@ -3,11 +3,11 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { ProjectMapper } from '../database/project.mapper';
 import { ProjectOrmEntity } from '../database/project.orm-entity';
 import { ProjectRepository } from '../database/project.repository';
 import { ProjectRepositoryOrmEntity } from '../database/project-repository.orm-entity';
 import { ProjectEntity } from '../domain/project.entity';
-import { ProjectMapper } from '../project.mapper';
 
 /**
  * Projects against a real Postgres: the slug constraint, the repository set and its

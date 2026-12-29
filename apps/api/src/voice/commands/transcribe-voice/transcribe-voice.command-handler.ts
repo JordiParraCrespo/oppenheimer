@@ -12,8 +12,8 @@ import {
 import type { VoiceSettingsRepositoryPort } from '../../database/voice-settings.repository.port';
 import { isPcmWav } from '../../domain/voice-audio.policy';
 import { speechPrompt } from '../../domain/voice-speech.policy';
+import { VoiceTranscriptionResponseMapper } from '../../dtos/voice-transcription-response.mapper';
 import { VOICE_SETTINGS_REPOSITORY } from '../../voice.di-tokens';
-import { VoiceTranscriptionMapper } from '../../voice-transcription.mapper';
 import { TranscribeVoiceCommand } from './transcribe-voice.command';
 
 /**
@@ -62,6 +62,6 @@ export class TranscribeVoiceCommandHandler
     const polished = target.polish
       ? await this.polish.polish(heard.raw, vocabulary, target.model)
       : null;
-    return VoiceTranscriptionMapper.toResponse(heard, polished);
+    return VoiceTranscriptionResponseMapper.toResponse(heard, polished);
   }
 }

@@ -12,14 +12,15 @@ import {
 } from '../../../../lib/new-session-draft';
 
 /**
- * The New session draft as one React Hook Form store. The section never reads
- * its values during render; each chip takes its own field with `useController`
- * / `useWatch`, so a pick re-renders only the chips reading that field.
+ * The New session draft as one React Hook Form store. `NewSessionForm` never
+ * reads its values during render; each chip takes its own field with
+ * `useController` or `useWatch`, so a pick re-renders only the chips reading
+ * that field.
  *
  * The context carries the form object, whose identity is stable for the
  * form's life, so the provider never re-renders a consumer. That is why it is
  * its own context rather than `FormProvider`, which spreads the methods into a
- * new object on every render of the section.
+ * new object on every render of the form.
  */
 export type NewSessionDraftForm = UseFormReturn<NewSessionDraft>;
 
@@ -45,7 +46,7 @@ export function useNewSessionForm(seed?: DraftSeed): {
 
   // `localStorage`: the remembered fields are written out as they change.
   // `subscribe` rather than `useWatch`, so remembering a pick does not
-  // re-render the section that owns the form.
+  // re-render the component that owns the form.
   const { subscribe, getValues, setValue } = form;
   useSubscription(subscribe, () =>
     subscribe({

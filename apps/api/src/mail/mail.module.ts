@@ -31,15 +31,18 @@ import { TrashMailCommandHandler } from './commands/trash-mail/trash-mail.comman
 import { UpdateGmailConnectionCommandHandler } from './commands/update-gmail-connection/update-gmail-connection.command-handler';
 import { UpdateGmailConnectionHttpController } from './commands/update-gmail-connection/update-gmail-connection.http.controller';
 import { UpdateMailDraftCommandHandler } from './commands/update-mail-draft/update-mail-draft.command-handler';
+import { GmailConnectionMapper } from './database/gmail-connection.mapper';
 import { GmailConnectionOrmEntity } from './database/gmail-connection.orm-entity';
 import { GmailConnectionRepository } from './database/gmail-connection.repository';
 import { GmailWatchCheckOrmEntity } from './database/gmail-watch-check.orm-entity';
+import { MailSendMapper } from './database/mail-send.mapper';
 import { MailSendOrmEntity } from './database/mail-send.orm-entity';
 import { MailSendRepository } from './database/mail-send.repository';
+import { MailWatchStateMapper } from './database/mail-watch-state.mapper';
 import { MailWatchStateOrmEntity } from './database/mail-watch-state.orm-entity';
 import { MailWatchStateRepository } from './database/mail-watch-state.repository';
-import { GmailConnectionMapper } from './gmail-connection.mapper';
-
+import { GmailConnectionResponseMapper } from './dtos/gmail-connection-response.mapper';
+import { MailSendResponseMapper } from './dtos/mail-send-response.mapper';
 import { DocumentAttachmentReaderAdapter } from './infrastructure/document-attachment-reader.adapter';
 import { GmailGateway } from './infrastructure/gmail.gateway';
 import { GmailEventSource } from './infrastructure/gmail-event-source.adapter';
@@ -53,8 +56,6 @@ import {
   MAIL_WATCH_STATE_REPOSITORY,
 } from './mail.di-tokens';
 import { MailResource } from './mail.resource';
-import { MailSendMapper } from './mail-send.mapper';
-import { MailWatchStateMapper } from './mail-watch-state.mapper';
 import { FindGmailConnectionQueryHandler } from './queries/find-gmail-connection/find-gmail-connection.query-handler';
 import { FindGmailConnectionsHttpController } from './queries/find-gmail-connections/find-gmail-connections.http.controller';
 import { FindGmailConnectionsQueryHandler } from './queries/find-gmail-connections/find-gmail-connections.query-handler';
@@ -138,6 +139,7 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     GmailConnectionMapper,
+    GmailConnectionResponseMapper,
     GmailConnectStateResolver,
     GmailCallResolver,
     MailComposeResolver,
@@ -145,6 +147,7 @@ const queryHandlers: Provider[] = [
     MailTrackResolver,
     MailWatchStateMapper,
     MailSendMapper,
+    MailSendResponseMapper,
     MailMinuteProcessor,
     ...InboundEventsModule.contributeSources([GmailEventSource]),
     { provide: MAIL_SEND_REPOSITORY, useClass: MailSendRepository },

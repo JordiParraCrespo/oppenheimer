@@ -1,6 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import {
   BOT_STREAM,
   BOT_SUBSCRIPTION_REPOSITORY,
@@ -16,6 +15,7 @@ import {
 } from '../../domain/subscriptions/bot-subscription.policy';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
+import { wakeTurnOf } from '../turns/bot-wake-turn.factory';
 import { BotSessionWatchResolver } from './bot-session-watch.resolver';
 
 /**
@@ -33,7 +33,6 @@ export class BotSessionWakeResolver {
     private readonly subscriptions: BotSubscriptionRepositoryPort,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
-    private readonly mapper: BotSubscriptionMapper,
     private readonly watches: BotSessionWatchResolver,
   ) {}
 
@@ -47,10 +46,7 @@ export class BotSessionWakeResolver {
     wake: SessionWake,
     correlationId: string | null,
   ): Promise<'queued' | 'missing'> {
-    const built = sessionWakeTurn(
-      this.mapper.toWakeTurnProps(subscription, owner.bot, owner.ownerUserId),
-      wake,
-    );
+    const built = sessionWakeTurn(wakeTurnOf(subscription, owner.bot, owner.ownerUserId), wake);
     const queued = await this.queueTurn(subscription, owner, built, correlationId);
     return queued === 'missing' ? 'missing' : 'queued';
   }

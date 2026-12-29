@@ -6,10 +6,11 @@ import { BotsModule } from '../bots/bots.module';
 import { BotsChatModule } from '../bots-chat/bots-chat.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { TasksModule } from '../tasks/tasks.module';
-import { AnalyticsMapper } from './analytics.mapper';
 import { AnalyticsSourcesResolver } from './application/analytics-sources.resolver';
 import { SessionTabSourcesResolver } from './application/session-tab-sources.resolver';
 import { ToolSourcesResolver } from './application/tool-sources.resolver';
+import { AnalyticsResponseMapper } from './dtos/analytics-response.mapper';
+import { ToolAnalyticsResponseMapper } from './dtos/tool-analytics-response.mapper';
 import { FindAnalyticsHttpController } from './queries/find-analytics/find-analytics.http.controller';
 import { FindAnalyticsQueryHandler } from './queries/find-analytics/find-analytics.query-handler';
 import { FindAnalyticsBreakdownHttpController } from './queries/find-analytics-breakdown/find-analytics-breakdown.http.controller';
@@ -26,7 +27,6 @@ import { FindToolAnalyticsHttpController } from './queries/find-tool-analytics/f
 import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/find-tool-analytics.query-handler';
 import { FindToolAnalyticsBreakdownHttpController } from './queries/find-tool-analytics-breakdown/find-tool-analytics-breakdown.http.controller';
 import { FindToolAnalyticsBreakdownQueryHandler } from './queries/find-tool-analytics-breakdown/find-tool-analytics-breakdown.query-handler';
-import { ToolAnalyticsMapper } from './tool-analytics.mapper';
 
 /**
  * Analytics: a person's time on sessions, the agents' and the bots' tokens,
@@ -69,8 +69,8 @@ import { ToolAnalyticsMapper } from './tool-analytics.mapper';
     ToolSourcesResolver,
     FindLimitAnalyticsQueryHandler,
     FindBotAnalyticsQueryHandler,
-    AnalyticsMapper,
-    ToolAnalyticsMapper,
+    AnalyticsResponseMapper,
+    ToolAnalyticsResponseMapper,
   ],
 })
 export class AnalyticsModule {}

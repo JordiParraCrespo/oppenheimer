@@ -1,0 +1,94 @@
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import type { Pool } from 'pg';
+import { mayChangeAccount, type PlatformAccount } from '../domain/superadmin-protection.policy';
+
+/** The refusal's code; `admin-error.util.ts` maps it to `ADMIN_010`. */
+export const SUPERADMIN_PROTECTED = 'SUPERADMIN_PROTECTED';
+
+interface GuardDeps {
+  pool: Pick<Pool, 'query'>;
+  /** Accounts that are superadmins whatever their `role`. */
+  breakGlassIds: readonly string[];
+}
+
+interface AdminPlugin {
+  endpoints: Record<string, unknown>;
+}
+
+/**
+ * The admin plugin, refusing an `admin` every call that names a superadmin's
+ * account. The plugin asks what the caller may do and never to whom.
+ *
+ * The check is appended to each endpoint's own middleware rather than written
+ * as a `hooks.before`: a hook runs before `bearer()` has turned a token into a
+ * session, so it cannot tell who is calling, while here the plugin has already
+ * resolved the caller. It holds for the raw routes and for `auth.api.*` alike,
+ * and for an endpoint a later version adds, because it goes by the body: every
+ * call on one account names it by `userId` or by a session's token.
+ */
+export function protectSuperadmins<T extends AdminPlugin>(plugin: T, deps: GuardDeps): T {
+  const guard = createAuthMiddleware(async (ctx) => {
+    const caller = callerOf(ctx.context);
+    const target = targetOf(ctx.body);
+    // No session is the endpoint's own to refuse.
+    if (!caller || !target) return;
+
+    const [actor, account] = await Promise.all([
+      accountById(deps.pool, caller),
+      'userId' in target
+        ? accountById(deps.pool, target.userId)
+        : accountBySessionToken(deps.pool, target.sessionToken),
+    ]);
+    if (!actor || !account || mayChangeAccount(actor, account, deps.breakGlassIds)) return;
+
+    throw new APIError('FORBIDDEN', {
+      code: SUPERADMIN_PROTECTED,
+      message: 'Only a superadmin can change a superadmin’s account',
+    });
+  });
+
+  for (const endpoint of Object.values(plugin.endpoints)) {
+    const { options } = endpoint as { options: { use?: unknown[] } };
+    options.use = [...(options.use ?? []), guard];
+  }
+  return plugin;
+}
+
+function callerOf(context: unknown): string | null {
+  const { session } = context as { session?: { user?: { id?: string } } | null };
+  return session?.user?.id ?? null;
+}
+
+type Target = { userId: string } | { sessionToken: string };
+
+function targetOf(body: unknown): Target | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const { userId, sessionToken } = body as { userId?: unknown; sessionToken?: unknown };
+  // The plugin has already coerced both to strings.
+  if (typeof userId === 'string') return { userId };
+  if (typeof sessionToken === 'string') return { sessionToken };
+  return null;
+}
+
+/** Read from the row, not the session: a role taken away counts at once. */
+async function accountById(
+  pool: GuardDeps['pool'],
+  userId: string,
+): Promise<PlatformAccount | undefined> {
+  const found = await pool.query<PlatformAccount>(
+    `SELECT "id", "role" FROM "user" WHERE "id" = $1`,
+    [userId],
+  );
+  return found.rows[0];
+}
+
+async function accountBySessionToken(
+  pool: GuardDeps['pool'],
+  token: string,
+): Promise<PlatformAccount | undefined> {
+  const found = await pool.query<PlatformAccount>(
+    `SELECT u."id", u."role" FROM "session" s JOIN "user" u ON u."id" = s."userId" WHERE s."token" = $1`,
+    [token],
+  );
+  return found.rows[0];
+}

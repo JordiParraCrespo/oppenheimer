@@ -13,13 +13,16 @@ import { UpdateFeatureFlagCommandHandler } from './commands/update-feature-flag/
 import { UpdateFeatureFlagHttpController } from './commands/update-feature-flag/update-feature-flag.http.controller';
 import { UpdateFlagSegmentCommandHandler } from './commands/update-flag-segment/update-flag-segment.command-handler';
 import { UpdateFlagSegmentHttpController } from './commands/update-flag-segment/update-flag-segment.http.controller';
+import { FeatureFlagMapper } from './database/feature-flag.mapper';
 import { FeatureFlagOrmEntity } from './database/feature-flag.orm-entity';
 import { FeatureFlagRepository } from './database/feature-flag.repository';
 import { FlagChangeOrmEntity } from './database/flag-change.orm-entity';
 import { FlagChangeRepository } from './database/flag-change.repository';
+import { FlagSegmentMapper } from './database/flag-segment.mapper';
 import { FlagSegmentOrmEntity } from './database/flag-segment.orm-entity';
 import { FlagSegmentRepository } from './database/flag-segment.repository';
-import { FeatureFlagMapper } from './feature-flag.mapper';
+import { FeatureFlagResponseMapper } from './dtos/feature-flag-response.mapper';
+import { FlagSegmentResponseMapper } from './dtos/flag-segment-response.mapper';
 import {
   FEATURE_FLAG_REPOSITORY,
   FLAG_CHANGE_REPOSITORY,
@@ -27,7 +30,6 @@ import {
   FLAG_SEGMENT_REPOSITORY,
   FLAG_SNAPSHOT,
 } from './feature-flags.di-tokens';
-import { FlagSegmentMapper } from './flag-segment.mapper';
 import { FeatureFlagGuard } from './guards/feature-flag.guard';
 import { EvaluateFeatureFlagHttpController } from './queries/evaluate-feature-flag/evaluate-feature-flag.http.controller';
 import { EvaluateFeatureFlagQueryHandler } from './queries/evaluate-feature-flag/evaluate-feature-flag.query-handler';
@@ -110,7 +112,9 @@ const repositories: Provider[] = [
     ...eventHandlers,
     ...repositories,
     FeatureFlagMapper,
+    FeatureFlagResponseMapper,
     FlagSegmentMapper,
+    FlagSegmentResponseMapper,
     FlagSnapshotResolver,
     // One instance behind both: the published evaluator, and the snapshot
     // controls only this module's change handler uses.

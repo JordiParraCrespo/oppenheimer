@@ -1,4 +1,4 @@
-// The type only: a feature's `forms/` takes a resolved failure as a prop and may
+// The type only: a module's `forms/` takes a resolved failure as a prop and may
 // not import the kernel's React entry. `useErrorMessage` itself comes from there.
 
 export { changedFields } from '@oppenheimer/frontend-core';

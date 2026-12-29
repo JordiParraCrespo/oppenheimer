@@ -10,9 +10,9 @@ import { WatchedSubjectsRegistry } from './application/watched-subjects.registry
 import { ProcessInboundDeliveryCommandHandler } from './commands/process-inbound-delivery/process-inbound-delivery.command-handler';
 import { ReceiveInboundDeliveryCommandHandler } from './commands/receive-inbound-delivery/receive-inbound-delivery.command-handler';
 import { InboundDeliveryOrmEntity } from './database/inbound-delivery.orm-entity';
+import { InboundEventMapper } from './database/inbound-event.mapper';
 import { InboundEventOrmEntity } from './database/inbound-event.orm-entity';
 import { InboundEventRepository } from './database/inbound-event.repository';
-import { InboundEventMapper } from './inbound-event.mapper';
 import {
   INBOUND_EVENT_LOOKUP,
   INBOUND_EVENT_REPOSITORY,

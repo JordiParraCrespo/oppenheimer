@@ -1,0 +1,18 @@
+{
+  "apps/api/src/auth/database/credential-cutoff.repository.port.ts": 1,
+  "apps/api/src/automations/database/automation-webhook.repository.port.ts": 1,
+  "apps/api/src/bots-chat/database/bot-conversation.repository.port.ts": 1,
+  "apps/api/src/bots-chat/database/bot-follow-up.repository.port.ts": 2,
+  "apps/api/src/bots-chat/database/bot-goal.repository.port.ts": 1,
+  "apps/api/src/bots-chat/database/bot-host-conversation.repository.port.ts": 1,
+  "apps/api/src/bots-chat/database/bot-loop.repository.port.ts": 2,
+  "apps/api/src/bots-chat/database/bot-message.repository.port.ts": 2,
+  "apps/api/src/bots-chat/database/bot-subscription.repository.port.ts": 2,
+  "apps/api/src/bots-chat/database/bot-turn.repository.port.ts": 5,
+  "apps/api/src/github/database/github-token.repository.port.ts": 1,
+  "apps/api/src/github/database/github-user-grant.repository.port.ts": 1,
+  "apps/api/src/sessions/database/session-terminal-watch.repository.port.ts": 1,
+  "apps/api/src/sessions/database/work-session.repository.port.ts": 2,
+  "apps/api/src/telegram/database/telegram-message.repository.port.ts": 1,
+  "apps/api/src/whatsapp/database/whatsapp-message.repository.port.ts": 2
+}

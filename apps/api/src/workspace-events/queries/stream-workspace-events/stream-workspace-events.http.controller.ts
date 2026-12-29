@@ -1,6 +1,5 @@
 import {
   Controller,
-  Inject,
   type MessageEvent,
   Req,
   Sse,
@@ -15,10 +14,10 @@ import { ApiAuthProblemResponses, AppError } from '@oppenheimer/backend-core';
 import {
   WORKSPACE_STREAM_EVENT,
   WORKSPACE_STREAM_READY,
+  type WorkspaceEventType,
 } from '@oppenheimer/shared/workspace-events';
 import { map, type Observable } from 'rxjs';
-import type { AbilityPort, AbilityRequest } from '../../../auth/application/ability.port';
-import { ABILITY } from '../../../auth/auth.di-tokens';
+import type { AbilityRequest } from '../../../auth/application/ability.port';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentScope } from '../../../auth/decorators/current-scope.decorator';
 import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
@@ -39,11 +38,7 @@ import type { WorkspaceStreamFrame } from './stream-workspace-events.query-handl
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('events')
 export class StreamWorkspaceEventsHttpController {
-  constructor(
-    private readonly queryBus: QueryBus,
-    @Inject(ABILITY)
-    private readonly abilities: AbilityPort,
-  ) {}
+  constructor(private readonly queryBus: QueryBus) {}
 
   @Sse()
   @Version('1')
@@ -64,7 +59,10 @@ export class StreamWorkspaceEventsHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @CurrentScope() credential: ScopeContext | null,
   ): Promise<Observable<MessageEvent>> {
-    const types = readableTypes(await this.abilities.forRequest(request), credential);
+    // `AccessScopeInterceptor` attached the ability. Without one, nothing may be read.
+    const types = request.ability
+      ? readableTypes(request.ability, credential)
+      : new Set<WorkspaceEventType>();
     if (types.size === 0) throw new AppError(AuthErrors.FORBIDDEN);
 
     const frames = await this.queryBus.execute<

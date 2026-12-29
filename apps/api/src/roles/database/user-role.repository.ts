@@ -5,9 +5,9 @@ import { MEMBERSHIP_ROLES } from '@oppenheimer/shared';
 import { type EntityManager, In, IsNull, type Repository } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import type { RoleEntity } from '../domain/role.entity';
-import { RoleMapper } from '../roles.mapper';
 import { bumpForAssignment, bumpRoleVersion } from './authz-version.repository';
 import { RoleOrmEntity } from './role.orm-entity';
+import { RoleMapper } from './roles.mapper';
 import { UserRoleOrmEntity } from './user-role.orm-entity';
 import type { UserRoleRepositoryPort } from './user-role.repository.port';
 

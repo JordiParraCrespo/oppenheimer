@@ -188,7 +188,14 @@ afterEach(() => {
 });
 
 function open() {
-  render(<TaskEditor filter={{ milestoneId: M_FAR }} onClose={vi.fn()} onStartSession={vi.fn()} />);
+  render(
+    <TaskEditor
+      filter={{ milestoneId: M_FAR }}
+      onClose={vi.fn()}
+      onDelete={vi.fn()}
+      onStartSession={vi.fn()}
+    />,
+  );
 }
 
 describe('TaskEditor: a new task on a board filtered to a milestone', () => {
@@ -235,7 +242,7 @@ describe('TaskEditor: a new task on a board filtered to a milestone', () => {
  */
 describe('TaskEditor: a new task on an unfiltered board', () => {
   function openUnfiltered() {
-    render(<TaskEditor onClose={vi.fn()} onStartSession={vi.fn()} />);
+    render(<TaskEditor onClose={vi.fn()} onDelete={vi.fn()} onStartSession={vi.fn()} />);
   }
 
   it('files it under Unassigned when the walk stopped before it', async () => {
@@ -260,7 +267,12 @@ describe('TaskEditor: a new task on an unfiltered board', () => {
   it('says when the filter’s project past the walk cannot be read, rather than Choose project', () => {
     state.projectFails = true;
     render(
-      <TaskEditor filter={{ projectIds: [P_FOUND] }} onClose={vi.fn()} onStartSession={vi.fn()} />,
+      <TaskEditor
+        filter={{ projectIds: [P_FOUND] }}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+        onStartSession={vi.fn()}
+      />,
     );
     expect(screen.queryByText('tasks.dialog.chooseProject')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
@@ -284,7 +296,12 @@ describe('TaskEditor: a new task on an unfiltered board', () => {
 describe('TaskEditor: the Milestone field', () => {
   it('offers the API’s milestones of the project, and saves one past the walk', async () => {
     render(
-      <TaskEditor filter={{ projectIds: [P_NEAR] }} onClose={vi.fn()} onStartSession={vi.fn()} />,
+      <TaskEditor
+        filter={{ projectIds: [P_NEAR] }}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+        onStartSession={vi.fn()}
+      />,
     );
     expect(state.milestoneScopes.at(-1)).toEqual([P_NEAR]);
     fireEvent.change(screen.getByLabelText('tasks.dialog.titleLabel'), {
@@ -310,7 +327,7 @@ describe('TaskEditor: the Milestone field', () => {
  */
 describe('TaskEditor: the Project field', () => {
   it('keeps naming a project picked from the search once the search clears', async () => {
-    render(<TaskEditor onClose={vi.fn()} onStartSession={vi.fn()} />);
+    render(<TaskEditor onClose={vi.fn()} onDelete={vi.fn()} onStartSession={vi.fn()} />);
     const field = screen.getByRole('button', { name: 'tasks.dialog.project' });
     fireEvent.click(field);
     fireEvent.change(await screen.findByPlaceholderText('common.search.projects'), {
@@ -348,7 +365,7 @@ describe('TaskEditor: editing a task filed past the walk', () => {
       offTodo: false,
       ...fields,
     };
-    render(<TaskEditor taskId={T} onClose={vi.fn()} onStartSession={vi.fn()} />);
+    render(<TaskEditor taskId={T} onClose={vi.fn()} onDelete={vi.fn()} onStartSession={vi.fn()} />);
   }
 
   it('says when its milestone cannot be read, rather than None', () => {
@@ -382,7 +399,9 @@ describe('TaskEditor: editing a task filed past the walk', () => {
  */
 describe('TaskEditor: a task that changes while it is open', () => {
   const onClose = vi.fn();
-  const editor = () => <TaskEditor taskId="t-1" onClose={onClose} onStartSession={vi.fn()} />;
+  const editor = () => (
+    <TaskEditor taskId="t-1" onClose={onClose} onDelete={vi.fn()} onStartSession={vi.fn()} />
+  );
   const task = (fields: object = {}) => ({
     id: 't-1',
     title: 'Ship it',

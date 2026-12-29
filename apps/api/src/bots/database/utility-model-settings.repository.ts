@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { UtilityModelSettings } from '@oppenheimer/shared';
 import { Repository } from 'typeorm';
-import { UtilityModelSettingsMapper } from '../utility-model-settings.mapper';
+import { UtilityModelSettingsMapper } from './utility-model-settings.mapper';
 import { UtilityModelSettingsOrmEntity } from './utility-model-settings.orm-entity';
 import type { UtilityModelSettingsRepositoryPort } from './utility-model-settings.repository.port';
 

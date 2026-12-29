@@ -14,6 +14,7 @@ import {
   type AutomationRunEntityProps,
 } from '../modules/automations/automation.entity';
 import { BotEntity, type BotEntityProps } from '../modules/bots/bot.entity';
+import { BotPermissionsEntity, type BotToolSetting } from '../modules/bots/bot-permissions.entity';
 import { ProjectEntity } from '../modules/projects/project.entity';
 import {
   SessionCheckoutEntity,
@@ -181,6 +182,11 @@ export function botEntity(overrides: Partial<BotEntityProps> = {}): BotEntity {
     lastActivityAt: CREATED,
     ...overrides,
   });
+}
+
+/** What a bot may do on its own: the tools given, no grants and no rules. */
+export function botPermissionsEntity(tools: BotToolSetting[]): BotPermissionsEntity {
+  return new BotPermissionsEntity('auto', tools, [], []);
 }
 
 /** A task a person made, on To do with nothing due, titled and ranked by its id. */

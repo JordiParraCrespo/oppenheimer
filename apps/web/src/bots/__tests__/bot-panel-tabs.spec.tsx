@@ -1,0 +1,173 @@
+import {
+  BotConversationEntity,
+  BotMemoryFactEntity,
+  BotSkillEntity,
+  HostEntity,
+} from '@oppenheimer/frontend-consumer';
+import { botEntity, botPermissionsEntity } from '@oppenheimer/frontend-consumer/testing';
+import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { kernelResolving } from '../../__tests__/support/kernel';
+import { BotActivityPanel } from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-activity-panel';
+
+/**
+ * Who the bot is at the panel's top, and the tab each icon opens. What breaks
+ * this: a bot whose host is away reading as connected, a tab that draws
+ * another's rows, an archived skill listed as one in use, a read that failed
+ * drawn as an empty tab, or a tab with no way to where it is changed.
+ */
+
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'en' } }),
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, params, ...props }: { to: string; params: { botId: string } }) => (
+    <a href={to.replace('$botId', params.botId)} {...props} />
+  ),
+}));
+
+const NOW = new Date('2026-12-29T09:00:00Z');
+const bot = botEntity({ id: 'bot-1', name: 'Juno', homeHostId: 'h1' });
+const skill = (name: string, archivedAt: Date | null) =>
+  new BotSkillEntity(
+    name,
+    name,
+    `does ${name}`,
+    '',
+    true,
+    true,
+    'user',
+    NOW,
+    NOW,
+    false,
+    archivedAt,
+  );
+
+let working: string[];
+let online: boolean;
+let findMemory: () => Promise<BotMemoryFactEntity[]>;
+let queryClient: QueryClient;
+
+const bots = {
+  findActivity: async () => ({ working, waitingOnYou: [] }),
+  findConversation: async () => new BotConversationEntity([], [], 0),
+  findFollowUps: async () => ({ followUps: [], total: 0 }),
+  findRoutines: async () => ({ items: [], total: 0, page: 1, limit: 3, pages: 1 }),
+  findPermissions: async () =>
+    botPermissionsEntity([
+      {
+        name: 'send_mail',
+        group: 'mail',
+        description: '',
+        asks: true,
+        perCallOnly: false,
+        decision: 'ask',
+        set: null,
+      },
+    ]),
+  findMemory: () => findMemory(),
+  findSkills: async () => [skill('triage', null), skill('retired', NOW)],
+};
+const hosts = {
+  findAll: async () => [new HostEntity('h1', 'mac', online, null, null, null, null, null, NOW)],
+};
+const app = kernelResolving((token) => {
+  if (token === 'BotsRepository') return bots;
+  if (token === 'HostsRepository') return hosts;
+  if (token === 'ErrorReportingService') return { capture: () => undefined };
+  return { findAll: async () => [] };
+});
+
+const onClose = vi.fn();
+const open = () =>
+  render(
+    <QueryClientProvider client={queryClient}>
+      <OppenheimerProvider app={app}>
+        <BotActivityPanel
+          bot={bot}
+          onOpenFeed={() => undefined}
+          onOpenSession={() => undefined}
+          onClose={onClose}
+        />
+      </OppenheimerProvider>
+    </QueryClientProvider>,
+  );
+const openTab = (tab: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `bots.chat.panel.tabs.${tab}` }));
+const linksTo = (href: string) => document.querySelector(`a[href="${href}"]`) !== null;
+
+beforeEach(() => {
+  working = [];
+  online = true;
+  findMemory = async () => [
+    new BotMemoryFactEntity(
+      'f1',
+      'Prefers squash merges',
+      'user',
+      'profile',
+      'bot',
+      'bot-1',
+      NOW,
+      NOW,
+    ),
+  ];
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+});
+
+afterEach(() => {
+  cleanup();
+  queryClient.clear();
+  onClose.mockClear();
+});
+
+describe('BotActivityPanel', () => {
+  it('says the host is connected, the way to the profile, and closes', async () => {
+    open();
+    expect(await screen.findByText('bots.chat.panel.state.connected')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Juno' })).toBeTruthy();
+    expect(linksTo('/bots/bot-1/settings/profile')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'bots.chat.panel.hide' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the host is offline', async () => {
+    online = false;
+    open();
+    expect(await screen.findByText('bots.chat.panel.state.offline')).toBeTruthy();
+  });
+
+  it('says it is working before anything about its host', async () => {
+    working = ['bot-1'];
+    open();
+    expect(await screen.findByText('bots.chat.panel.state.working')).toBeTruthy();
+    expect(screen.queryByText('bots.chat.panel.state.connected')).toBeNull();
+  });
+
+  it.each([
+    ['permissions', 'bots.settings.permissions.groups.mail'],
+    ['memory', 'Prefers squash merges'],
+    ['skills', '/triage'],
+  ])('draws %s and the way to change it', async (tab, row) => {
+    open();
+    openTab(tab);
+    expect(await screen.findByText(row)).toBeTruthy();
+    expect(linksTo(`/bots/bot-1/settings/${tab}`)).toBe(true);
+    expect(screen.queryByText('/retired')).toBeNull();
+  });
+
+  it('says a tab could not be read, never that it is empty', async () => {
+    findMemory = async () => {
+      throw Object.assign(new Error('down'), { status: 500 });
+    };
+    open();
+    openTab('memory');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'bots.settings.memory.loadFailed',
+    );
+    expect(screen.queryByText('bots.chat.panel.noFacts')).toBeNull();
+  });
+});

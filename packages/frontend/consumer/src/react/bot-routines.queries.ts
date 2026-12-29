@@ -27,7 +27,7 @@ import { loadMoreOf, nextPageOf } from './load-more';
 const ROUTINE_PAGE_SIZE = 25;
 
 /** How many routines the chat panel says run next. */
-const NEXT_ROUTINES = 2;
+const NEXT_ROUTINES = 3;
 
 /**
  * A bot's routines, oldest first, a page at a time under a Suspense

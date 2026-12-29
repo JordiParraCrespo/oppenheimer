@@ -66,7 +66,7 @@ if (existsSync(moduleDir)) {
 }
 const screen = args.screen ?? args.module;
 const component = screen.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
-const SCREEN = `import { PageHead } from '@oppenheimer/frontend-web';
+const SCREEN = `import { PageHeader, PageHeaderRow } from '@oppenheimer/design-system-web';
 import { useTranslation } from 'react-i18next';
 import { ${component}Panel } from './${screen}-panel/${screen}-panel';
 
@@ -76,7 +76,9 @@ export function ${component}Screen() {
 
   return (
     <>
-      <PageHead title={t('common.appName')} />
+      <PageHeader>
+        <PageHeaderRow size="display" title={t('common.appName')} />
+      </PageHeader>
       <${component}Panel />
     </>
   );

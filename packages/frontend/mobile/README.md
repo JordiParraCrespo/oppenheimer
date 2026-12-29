@@ -5,10 +5,10 @@ and MMKV, form plumbing, i18n, theming, the sign-in chrome,
 error boundaries, the tab chrome and analytics. It is source-exported (`main` points at `src/index.ts`) and compiled
 by each app's Metro bundler, with a subpath export per concern.
 
-The kit is organised by concern — `src/<concern>/<kind>/`, the kinds a
-feature has — and the concerns are layered: `platform`, `theme`, `forms`
-and `analytics` are leaves, `i18n` and `layout` build on them, and
-`auth` sits on top. The kit imports `@oppenheimer/design-system-mobile` and
+The kit is organised by concern — `src/<concern>/<kind>/`, where a kind is
+`components/`, `hooks/` or `lib/`, and in `auth` also `forms/` or `screens/` — and
+the concerns are layered: `platform`, `theme`, `forms` and `analytics` are leaves,
+`i18n` and `layout` build on them, and `auth` sits on top. The kit imports `@oppenheimer/design-system-mobile` and
 `@oppenheimer/frontend-core`, never a product package.
 
 Two modules run code when imported and are imported for that alone:
@@ -28,14 +28,14 @@ From the root and from the matching subpath (`./analytics`, `./auth`,
 - **i18n** — the i18next instance, `LOCALE_STORAGE_KEY`, `setLocale`,
   `LanguageSwitcher`.
 - **theme** — `THEME`, `NAV_THEME`.
-- **auth** — the sign-in chrome both apps wear, mirroring
-  `@oppenheimer/frontend-web`'s concern of the same name: `AuthLayout`, `BrandLogo`,
-  the `Auth*` primitives (title, subtitle, divider, note, form error, …),
-  `PasswordInput`, `PasswordRequirements`/`PasswordChecklist` and
-  `SocialLoginButtons`.
+- **auth** — the sign-in chrome of the phone app, mirroring
+  `@oppenheimer/frontend-web`'s concern of the same name: `AuthLayout`, the
+  `Auth*` primitives (title, subtitle, divider, note, form error, …),
+  `PasswordInput`, `SocialLoginButtons`, the sign-in and password forms, and the
+  accounts signed in on the phone.
 - **layout** — `ErrorBoundary`, `AppErrorFallback`, `ScreenErrorFallback`. The
-  boundary logs what it catches to the console and reports it nowhere: neither
-  Expo app gets error reporting from this package.
+  boundary logs what it catches to the console and reports it nowhere: no app
+  gets error reporting from this package.
 - **analytics** — `ScreenViewTracker`.
 - **tailwind-config** — the package-owned NativeWind content glob, exported
   separately for app Tailwind configs.

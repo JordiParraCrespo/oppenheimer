@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { type SessionToolDayRow, toolReport } from '../domain/tool-analytics.policy';
-import { ToolAnalyticsMapper } from '../tool-analytics.mapper';
+import { ToolAnalyticsResponseMapper } from '../dtos/tool-analytics-response.mapper';
 
 const DAY = '2026-12-04';
 
@@ -18,7 +18,7 @@ const used = (tool: string, calls: number, errors: number | null): SessionToolDa
 });
 
 const failingOf = (rows: SessionToolDayRow[]) =>
-  new ToolAnalyticsMapper().toToolsResponse({
+  new ToolAnalyticsResponseMapper().toToolsResponse({
     range: { from: DAY, to: DAY, timeZone: 'UTC', projectId: null },
     previous: { from: '2026-12-03', to: '2026-12-03' },
     botsLeftOut: false,
@@ -26,7 +26,7 @@ const failingOf = (rows: SessionToolDayRow[]) =>
     report: toolReport({ sessions: rows, bots: [] }, { sessions: [], bots: [] }, [DAY], null),
   }).failing;
 
-describe('ToolAnalyticsMapper failing rates', () => {
+describe('ToolAnalyticsResponseMapper failing rates', () => {
   // 57/800 is exactly 0.07125. Rounding the float `rate * 10_000` read
   // 712.4999… and drew 0.0712; the rate is the exact quotient, half up.
   it('rounds an exact half tie up, from the integer counts', () => {

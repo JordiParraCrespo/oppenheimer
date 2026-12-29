@@ -16,17 +16,6 @@ import {
 } from '../../../mail/queries/read-mail-attachment/read-mail-attachment.query';
 import { ReadMailThreadQuery } from '../../../mail/queries/read-mail-thread/read-mail-thread.query';
 import { SearchMailQuery } from '../../../mail/queries/search-mail/search-mail.query';
-import {
-  describeAccount,
-  describeDraft,
-  describeLabel,
-  describeMessage,
-  describeMessageLine,
-  fenceMail,
-  formatSize,
-  MAIL_UNTRUSTED_NOTE,
-  NO_GMAIL,
-} from '../../bot-mail-tool.mapper';
 import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
@@ -43,6 +32,17 @@ import {
   toolLimit,
 } from '../tools/bot-tool.factory';
 import { BotMailAccountsResolver } from './bot-mail-accounts.resolver';
+import {
+  describeAccount,
+  describeDraft,
+  describeLabel,
+  describeMessage,
+  describeMessageLine,
+  fenceMail,
+  formatSize,
+  MAIL_UNTRUSTED_NOTE,
+  NO_GMAIL,
+} from './bot-mail-text.policy';
 
 /** Results one search call asks each account for. */
 export const MAIL_SEARCH_LIMIT_MAX = 25;

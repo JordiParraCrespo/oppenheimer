@@ -16,7 +16,7 @@
     "test": "vitest run --passWithNoTests",
     "clean": "rm -rf .expo node_modules",
     "postinstall": "npx tailwindcss -i ./global.css -o ./node_modules/.cache/nativewind/global.css",
-    "arch": "depcruise app features lib --config .dependency-cruiser.cjs"
+    "arch": "depcruise app features lib --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@better-auth/expo": "1.6.25",

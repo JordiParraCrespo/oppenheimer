@@ -9,13 +9,13 @@ import { FindProjectQuery } from '../../../projects/queries/find-project/find-pr
 import type { MilestoneWithProgress } from '../../../tasks/database/milestone.repository.port';
 import { TaskErrors } from '../../../tasks/domain/tasks.errors';
 import { FindMilestoneQuery } from '../../../tasks/queries/find-milestone/find-milestone.query';
-import { type PlanWatch, toPlanWatchProps } from '../../bot-plan-tool.mapper';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
 import { BOT_SUBSCRIPTIONS_PER_BOT } from '../../domain/subscriptions/bot-subscription.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { type BotToolCallContext, BotToolRefusal } from '../tools/bot-tool.factory';
+import { type PlanWatch, toPlanWatchProps } from './bot-plan-text.policy';
 
 /** What a project or milestone watch came to: the subscription as stored, and the name read. */
 export interface PlanWatchResult {

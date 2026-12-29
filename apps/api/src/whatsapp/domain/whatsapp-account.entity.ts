@@ -150,6 +150,11 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   get qrExpiresAt(): Date | null {
     return this.props.qrExpiresAt;
   }
+  /** Whether the pairing QR is there to scan: only while pairing, and only until it expires. */
+  showsQrAt(now: Date): boolean {
+    const { status, qr, qrExpiresAt } = this.props;
+    return status === 'pairing' && qr !== null && (qrExpiresAt === null || qrExpiresAt > now);
+  }
   get statusReason(): string | null {
     return this.props.statusReason;
   }

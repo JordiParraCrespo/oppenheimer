@@ -1,0 +1,44 @@
+---
+import { Image } from 'astro:assets';
+import copy from '@oppenheimer/translations/en/landing.json';
+import type { ImageMetadata } from 'astro';
+
+/** A screenshot of the console, in the theme the page is read in. */
+interface Props {
+  shot: keyof typeof copy.shots;
+  /** The widths the file is made in, and the one the page draws it at. */
+  widths: number[];
+  sizes: string;
+  class?: string;
+}
+
+const { shot, widths, sizes, class: className } = Astro.props;
+
+const FILES = import.meta.glob<{ default: ImageMetadata }>('../../assets/console/*.webp', {
+  eager: true,
+});
+
+const themes = (['light', 'dark'] as const).map((theme) => {
+  const file = FILES[`../../assets/console/${shot}-${theme}.webp`];
+  if (!file) throw new Error(`No ${theme} screenshot named "${shot}" in src/assets/console`);
+  return { theme, src: file.default };
+});
+---
+
+{
+  themes.map(({ theme, src }) => (
+    <Image
+      src={src}
+      alt={copy.shots[shot]}
+      widths={widths}
+      sizes={sizes}
+      quality={88}
+      data-shot={`${shot}-${theme}`}
+      class:list={[
+        'h-auto w-full rounded-xl border border-border-subtle',
+        className,
+        theme === 'light' ? 'dark:hidden' : 'hidden dark:block',
+      ]}
+    />
+  ))
+}

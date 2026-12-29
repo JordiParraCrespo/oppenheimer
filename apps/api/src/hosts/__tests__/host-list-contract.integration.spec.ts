@@ -4,17 +4,17 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { PAGINATION } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { HostMapper } from '../database/host.mapper';
 import { HostOrmEntity } from '../database/host.orm-entity';
 import { HostRepository } from '../database/host.repository';
 import { HostEventOrmEntity } from '../database/host-event.orm-entity';
 import { HostInventoryOrmEntity } from '../database/host-inventory.orm-entity';
 import { HostMetadataRepository } from '../database/host-metadata.repository';
 import { HostNetworkOrmEntity } from '../database/host-network.orm-entity';
+import { HostPairingTokenMapper } from '../database/host-pairing-token.mapper';
 import { HostPairingTokenOrmEntity } from '../database/host-pairing-token.orm-entity';
 import { HostPairingTokenRepository } from '../database/host-pairing-token.repository';
 import { HostPresenceOrmEntity } from '../database/host-presence.orm-entity';
-import { HostMapper } from '../host.mapper';
-import { HostPairingTokenMapper } from '../host-pairing-token.mapper';
 
 /**
  * What `GET /v1/hosts` and `GET /v1/hosts/pairing` read today, pinned before

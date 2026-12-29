@@ -2,7 +2,6 @@ import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { wireLines } from '../../__tests__/wire-lines.spec-support';
 import type { SessionActivityRow } from '../../sessions/domain/activity/session-activity.policy';
-import { AnalyticsMapper } from '../analytics.mapper';
 import { breakdownPage, breakdownRows } from '../domain/analytics-breakdown.policy';
 import {
   type AnalyticsSources,
@@ -13,6 +12,7 @@ import {
 } from '../domain/analytics-report.policy';
 import { type BotTabUsage, botTab } from '../domain/bot-tab.policy';
 import { sessionTabBreakdown, sessionTabRows } from '../domain/session-tab.policy';
+import { AnalyticsResponseMapper } from '../dtos/analytics-response.mapper';
 
 /**
  * Whole Analytics responses, from token counts to the JSON sent. The snapshots
@@ -150,7 +150,7 @@ const SUMS_PAST_DOUBLE = sources({
 
 const overview = (current: AnalyticsSources, previous: AnalyticsSources | null) =>
   wireLines(
-    new AnalyticsMapper().toResponse({
+    new AnalyticsResponseMapper().toResponse({
       range: RANGE,
       botsLeftOut: false,
       days: DAYS,
@@ -182,7 +182,7 @@ const named = {
 const breakdown = (group: AnalyticsBreakdownGroup, read: AnalyticsSources) => {
   const { sessions } = analyticsPeriod(read, DAYS, null);
   return wireLines(
-    new AnalyticsMapper().toBreakdownResponse({
+    new AnalyticsResponseMapper().toBreakdownResponse({
       ...named,
       group,
       page: breakdownPage(breakdownRows(group, sessions, TASKS_OF), 1, 25),
@@ -218,7 +218,7 @@ const sessionsTable = (group: AnalyticsBreakdownGroup, read: AnalyticsSources) =
     TASKS_OF,
   );
   return wireLines(
-    new AnalyticsMapper().toSessionBreakdownResponse({
+    new AnalyticsResponseMapper().toSessionBreakdownResponse({
       ...named,
       group,
       page: breakdownPage(sessionTabBreakdown(group, rows), 1, 25),

@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "@oppenheimer/design-system-web/styles";
+
+/* Only the components the pages draw: the whole system's classes would go in every page. */
+@source "../../../../packages/frontend/design-system/web/src/components/{agent-mark,brand-glyph,brand-mark,button,wordmark}.tsx";
+
+@custom-variant dark (&:where(.dark, .dark *));

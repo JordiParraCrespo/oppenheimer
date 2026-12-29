@@ -11,7 +11,6 @@ import { DELEGATED_SESSION } from '../../auth/auth.di-tokens';
 import { auth } from '../../auth/infrastructure/better-auth.config';
 import { asRecord, betterAuthHeaders, splitName } from '../../auth/infrastructure/better-auth.util';
 import type { DelegatedSessionPort } from '../../auth/infrastructure/delegated-session.port';
-import { AdminUserMapper } from '../admin-user.mapper';
 import type {
   AdminSessionResponseDto,
   AdminSuccessResponseDto,
@@ -24,6 +23,7 @@ import {
   AdminSessionNotFoundError,
   invokeAdminApi,
 } from './admin-error.util';
+import { AdminUserMapper } from './admin-user.mapper';
 
 /** What the admin plugin is asked about, in its own resource and action names. */
 type AdminPermission = { session: ['list' | 'revoke'] } | { user: ['delete'] };

@@ -1,0 +1,29 @@
+---
+import copy from '@oppenheimer/translations/en/landing.json';
+import Agents from '@/components/sections/Agents.astro';
+import Closing from '@/components/sections/Closing.astro';
+import Feature from '@/components/sections/Feature.astro';
+import Hero from '@/components/sections/Hero.astro';
+import Phone from '@/components/sections/Phone.astro';
+import Questions from '@/components/sections/Questions.astro';
+import Routine from '@/components/sections/Routine.astro';
+import Scripts from '@/components/sections/Scripts.astro';
+import YourCode from '@/components/sections/YourCode.astro';
+import { site } from '@/config/site';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout title={site.title} description={site.description}>
+  <Hero />
+  <Feature id="sessions" title={copy.sessions.title} body={copy.sessions.body} shot="sessions" />
+  <Agents />
+  <Feature id="plan" title={copy.plan.title} body={copy.plan.body} shot="plan" />
+  <Feature title={copy.inbox.title} body={copy.inbox.body} shot="inbox" />
+  <Phone />
+  <Feature id="bots" title={copy.bots.title} body={copy.bots.body} shot="bots" />
+  <Routine />
+  <Scripts />
+  <YourCode />
+  <Questions />
+  <Closing />
+</BaseLayout>

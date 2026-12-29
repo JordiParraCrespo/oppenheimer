@@ -4,8 +4,8 @@ import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
-import { BotMemoryDreamMapper } from '../bot-memory-dream.mapper';
 import type { DreamState, StoredDream } from '../domain/memory/bot-dream.policy';
+import { BotMemoryDreamMapper } from './bot-memory-dream.mapper';
 import type { BotMemoryDreamOrmEntity } from './bot-memory-dream.orm-entity';
 import type {
   BotMemoryDreamRepositoryPort,

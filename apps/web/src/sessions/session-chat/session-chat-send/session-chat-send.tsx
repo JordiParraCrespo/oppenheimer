@@ -19,11 +19,15 @@ import { useTranslation } from 'react-i18next';
 import type { HeldFile } from '../../hooks/use-held-files';
 import { useChatState } from '../../hooks/use-session-chat';
 import type { FileHandOff } from '../../lib/file-hand-off';
+import type { KnownWaits } from '../../lib/known-waits';
 import { isPictureFile } from '../../lib/session-files';
+import type { UnsentMessage } from '../../lib/unsent-message';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';
 import { ChatPermissionCard } from './chat-permission-card';
+import { ChatTerminalWaitCard } from './chat-terminal-wait-card';
 import type { ChatSendResult } from './hooks/use-chat-message';
 import { usePermissionAnswer } from './hooks/use-permission-answer';
+import { useTerminalWait } from './hooks/use-terminal-wait';
 import { SessionChatComposer } from './session-chat-composer';
 
 /**
@@ -59,16 +63,22 @@ const FILES_SETTLE_MS = 1500;
  * terminal, and the call with no result it asks about), `ChatPermissionCard`
  * takes the composer's place the same way. Once answered it stays, its pick
  * filled, until the transcript gives that call its result or a moment after
- * the dialog left the terminal (`usePermissionAnswer`); a dialog
- * the console does not read leaves the composer and the status line as they
- * were.
+ * the dialog left the terminal (`usePermissionAnswer`).
+ *
+ * While it waits on anything else (`waitingSince`, with no card of the two
+ * above), `ChatTerminalWaitCard` takes the composer's place and leads to the
+ * terminal (`useTerminalWait`), or back to the composer: the host reads some
+ * waits off the agent's screen and can take its words for one.
  */
 export function SessionChatSend({
   chat,
   agent,
   files,
+  unsent,
+  waits,
   upload,
   hostCommands = false,
+  waitingSince = null,
   onOpenTerminal,
   onSent,
 }: {
@@ -77,6 +87,10 @@ export function SessionChatSend({
   agent: SessionAgent | null;
   /** The pane's hand-off of the files it catches, when this reader can send files. */
   files?: FileHandOff;
+  /** Where a message not sent waits while the chat is not on screen. */
+  unsent?: UnsentMessage;
+  /** The waits this chat dealt with, kept while it is not on screen. */
+  waits?: KnownWaits;
   /** Puts one file in the agent's prompt; resolves once the host has pasted its path. */
   upload?: (file: File) => Promise<void>;
   /**
@@ -85,6 +99,8 @@ export function SessionChatSend({
    * replies take none.
    */
   hostCommands?: boolean;
+  /** Since when the host says the agent waits on the person; null while it does not. */
+  waitingSince?: Date | null;
   /** Shows the session's terminal, where Claude Code's own review of a drafted report opens. */
   onOpenTerminal?: () => void;
   onSent: () => void;
@@ -99,7 +115,13 @@ export function SessionChatSend({
   const live = question || !agent ? null : pendingPermission(last, state.permission);
   const answer = usePermissionAnswer(last, live);
   const permission = question || !agent ? null : answer.permission;
-  const blocked = question !== null || permission !== null;
+  const carded = question !== null || permission !== null;
+  const wait = useTerminalWait(state.loading ? null : waitingSince, carded, waits);
+  const elsewhere =
+    wait.told && agent && onOpenTerminal
+      ? { agent, onOpenTerminal, onDismiss: wait.dismiss }
+      : null;
+  const blocked = carded || elsewhere !== null;
 
   function deliver(text: string, files: readonly File[]): ChatSendResult {
     // Words alone wait their turn while the agent works; with files, they
@@ -186,6 +208,7 @@ export function SessionChatSend({
           }}
         />
       ) : null}
+      {elsewhere ? <ChatTerminalWaitCard {...elsewhere} /> : null}
       <div hidden={blocked} className={blocked ? undefined : 'contents'}>
         <SessionChatComposer
           agent={agent}
@@ -196,6 +219,7 @@ export function SessionChatSend({
           model={modelName(latestModel(state.turns))}
           voice={voice}
           files={upload ? files : undefined}
+          unsent={unsent}
           queued={state.queued}
           context={latestContext(state.turns, state.status)}
           limits={{

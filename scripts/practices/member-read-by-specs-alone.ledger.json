@@ -1,0 +1,10 @@
+{
+  "apps/api/src/sessions/domain/work-session.entity.ts": 1,
+  "packages/frontend/consumer/src/modules/calendar/calendar-event.entity.ts": 1,
+  "packages/frontend/consumer/src/modules/profile/profile.entity.ts": 1,
+  "packages/frontend/consumer/src/modules/projects/project.entity.ts": 1,
+  "packages/frontend/consumer/src/modules/pull-requests/pull-request.entity.ts": 1,
+  "packages/frontend/consumer/src/modules/tasks/task.entity.ts": 2,
+  "packages/frontend/consumer/src/modules/whatsapp/whatsapp-chat-route.entity.ts": 1,
+  "packages/frontend/core/src/modules/users/user.entity.ts": 1
+}

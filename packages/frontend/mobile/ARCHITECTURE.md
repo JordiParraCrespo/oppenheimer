@@ -1,12 +1,12 @@
 # @oppenheimer/frontend-mobile — concerns, layered
 
-The mobile kit is what `apps/mobile` shares below
-their routes. Its top level is **concerns**, not kinds: `src/<concern>/<kind>/`,
-where the kinds are the ones a feature has (`components/`, `hooks/`, `lib/`,
-and in `auth` also `forms/` and `screens/`: the sign-in, forgot-password and
-reset-password forms and the two screens both mobile apps mount). Most of what
-is here is glue — native modules, storage, a bundler-level bootstrap — so
-`lib/` is the largest kind, and there is no `dialogs/`.
+The mobile kit is what the routes and features of `apps/mobile` build on. Its
+top level is **concerns**, not kinds: `src/<concern>/<kind>/`, where a kind is
+`components/`, `hooks/` or `lib/`, and in `auth` also `forms/` or `screens/`
+(the sign-in, forgot-password and reset-password forms, and the two screens
+that the app mounts). Most of what is here is glue — native modules, storage, a
+bundler-level bootstrap — so `lib/` is the largest kind, and there is no
+`dialogs/`.
 
 The package is source-exported: `main`, and one subpath per concern
 (`./analytics`, `./auth`, `./forms`, `./i18n`, `./layout`, `./platform`,
@@ -23,11 +23,11 @@ compiles it with the app.
 | `analytics` | `ScreenViewTracker` | leaf |
 | `i18n` | the i18next instance, `LOCALE_STORAGE_KEY`, `setLocale`, `LanguageSwitcher`, and — re-exported from `@oppenheimer/frontend-core` — `useLocale` and the date formatters; it reads `platform`'s MMKV store for the saved locale | middle |
 | `layout` | `ErrorBoundary` (it logs what it catches to the console), `AppErrorFallback`, `ScreenErrorFallback` (optional title, message and retrying state) | middle |
-| `auth` | the sign-in chrome: `AuthLayout`, `BrandLogo`, the `Auth*` primitives, `PasswordInput`, `PasswordRequirements`/`PasswordChecklist`, `SocialLoginButtons`, `SignOutButton` (owns `useLogout`), `DeviceAccountRow`, `useDeviceAccounts` and `useDeviceAccountMove`; `LoginForm`, `ForgotPasswordForm`, `ResetPasswordForm`; `ForgotPasswordScreen`, `ResetPasswordScreen` | top |
+| `auth` | the sign-in chrome: `AuthLayout`, the `Auth*` primitives, `PasswordInput`, the provider icons and `SocialLoginButtons`, `useSocialSignIn`, `DeviceAccountRow`, `useDeviceAccounts` and `useDeviceAccountMove`, `newPasswordSchema`; `LoginForm`, `ForgotPasswordForm`, `ResetPasswordForm`; `ForgotPasswordScreen`, `ResetPasswordScreen` | top |
 
 `auth` is the one concern on top, and it is on top because it is the one that
-composes: it frames a screen with the wordmark, the theme pill and the
-language switch, so it reaches `theme`, `forms` and `i18n` at once. It is the
+composes: its forms are built on `forms`, and the accounts signed in on the phone
+come from `platform` and are drawn with `layout`. It is the
 mobile half of `@oppenheimer/frontend-web`'s concern of the same name — same names,
 same type ramp, same rhythm — so a change to how sign-in looks is one decision
 made twice rather than two designs drifting apart.
@@ -37,10 +37,11 @@ which passes them to `packages/tsconfig/depcruise/frontend-kit.cjs`.
 
 ## The layering, and why
 
-A leaf imports only `@oppenheimer/design-system-mobile` and
-`@oppenheimer/frontend-core` — no other concern, not even another leaf
-(`leaves-import-no-leaf`). A middle concern may import a leaf, and `auth` on
-top may import anything below it. Nothing imports upwards.
+A leaf may import the packages below the kit, such as
+`@oppenheimer/design-system-mobile` and `@oppenheimer/frontend-core`, and no
+other concern, not even another leaf (`leaves-import-no-leaf`). A middle
+concern may import a leaf, and `auth` on top may import anything below it.
+Nothing imports upwards.
 
 The rule exists for the reason it exists on web: the concern everyone reaches
 for — here `platform`, with storage and the query client in it — must stay at
@@ -99,7 +100,7 @@ The kit names no error-reporting vendor. `ErrorBoundary` logs what it catches
 with `console.error`, the error itself among the arguments, and that is all it
 does with it. An app that sends errors somewhere does that in a file of its
 own, imported by its entry file, and picks them up there. Nothing here reports
-errors for an app, so neither Expo app inherits a reporter from this package.
+errors for an app, so none inherits a reporter from this package.
 
 ## Add a concern
 
@@ -111,19 +112,31 @@ errors for an app, so neither Expo app inherits a reporter from this package.
    `exports`.
 4. Put the concern in `leaves`, `middle` or `top` in
    [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs).
-5. If a file runs code at import, add it to `sideEffects`.
-6. `pnpm --filter @oppenheimer/frontend-mobile arch lint test`.
+5. Add its row to the table above, what it holds and its layer, and its line to
+   `README.md`, "What it exports".
+6. If a file runs code at import, add it to `sideEffects`.
+7. `pnpm --filter @oppenheimer/frontend-mobile arch lint test`.
 
 ## What `pnpm arch` enforces
 
 - `no-circular` — no import cycles, counting value imports only.
 - `leaves-stay-leaves` — `platform`, `theme`, `analytics`, `forms` never
   import `i18n`, `layout` or `auth`.
-- `middle-below-top` — `i18n` and `layout` never import `auth`.
+- `leaves-import-no-leaf` — a leaf never imports another leaf.
+- `middle-below-top` — `i18n` and `layout` never import `auth`, nor each
+  other.
+- `concern-has-a-layer` — a concern is a leaf, in the middle or on top.
 - `concerns-meet-at-their-index` — a concern reaches another only through
-  that concern's `index.ts`.
+  that concern's `index.ts`, never through `src/index.ts`.
 - `lib-has-no-jsx` — a concern's `lib/` may name React types but not import
-  React for values.
-- `kit-knows-no-product` — nothing here imports `@oppenheimer/frontend-consumer`
-  or `@oppenheimer/frontend-admin`.
+  React, nor `react-dom`, for values.
+- `kit-knows-no-product` — nothing here imports `@oppenheimer/frontend-consumer`,
+  `@oppenheimer/frontend-admin` or `@oppenheimer/api-client`.
 - `kit-knows-no-app` — nothing here imports `apps/`.
+- `resolves` — every import leads to a file, so none goes by an app's alias
+  (`@/…`) or to what a package does not export.
+
+`pnpm check:structure` holds the rest of a concern's shape: its kind
+directories, its `index.ts` with no other file beside it, a `use-*` name in
+`hooks/` and no `.tsx` in `lib/`. It refuses a file beside `src/index.ts`, except
+a `*.spec-support.ts`, since no rule on the layers reads one.

@@ -1,0 +1,16 @@
+---
+interface Props {
+  /** What the header's link points at. */
+  id?: string;
+  class?: string;
+}
+
+const { id, class: className } = Astro.props;
+---
+
+<section
+  id={id}
+  class:list={['mx-auto max-w-6xl scroll-mt-16 px-5 py-14 sm:px-8 lg:py-20', className]}
+>
+  <slot />
+</section>

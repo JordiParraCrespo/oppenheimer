@@ -65,6 +65,7 @@ import {
 } from './ports.js';
 import {
   attachmentIdSchema,
+  catalogCodeSchema,
   checkoutIdSchema,
   codexEnvironmentRefSchema,
   commandIdSchema,
@@ -1127,7 +1128,7 @@ export const hostDiagnosisSchema = z.object({
          * Names the problem for good (`DOCTOR_033`), whatever its words; absent
          * when `ok`. Open: a newer runner finds what this release does not know.
          */
-        code: z.string().min(1).max(32).optional(),
+        code: catalogCodeSchema.optional(),
         /** One sentence: the state when `ok`, the problem otherwise. */
         says: z.string().max(HOST_FINDING_MAX_TEXT),
         /** What to do about it. */
@@ -1972,8 +1973,7 @@ export type WelcomeMessage = z.infer<typeof welcomeSchema>;
 export const commandFailedSchema = z.object({
   type: z.literal('command.failed'),
   commandId: commandIdSchema,
-  /** A catalog code (`SESS_003`, `TMUX_001`), so the console can render it. */
-  code: z.string().min(1).max(32),
+  code: catalogCodeSchema,
   detail: z.string().max(500).optional(),
 });
 

@@ -1,13 +1,6 @@
+import { Button, Callout, Field, FieldLabel, Textarea } from '@oppenheimer/design-system-web';
 import {
-  Button,
-  Callout,
-  type ChipSelectOption,
-  Field,
-  FieldLabel,
-  Textarea,
-} from '@oppenheimer/design-system-web';
-import {
-  type StartRepository,
+  type HostEntity,
   type StartSessionValues,
   startReadiness,
 } from '@oppenheimer/frontend-consumer';
@@ -22,11 +15,14 @@ import {
 } from '@oppenheimer/frontend-web';
 import { agentTakesPermission } from '@oppenheimer/shared/agents';
 import { AUTOMATION_PLACE_RULES } from '@oppenheimer/shared/automations';
-import type { BaseSyntheticEvent, ReactNode } from 'react';
+import type { BaseSyntheticEvent } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { startHolds } from './lib/start-session';
+import { StartSessionBranch } from './start-session-branch';
 import { StartSessionEngine } from './start-session-engine';
+import { StartSessionFolder } from './start-session-folder';
+import { StartSessionHostNote } from './start-session-host-note';
 import { type RepositoryChoices, StartSessionRepository } from './start-session-repository';
 import { StartSessionWhere } from './start-session-where';
 
@@ -39,15 +35,16 @@ import { StartSessionWhere } from './start-session-where';
  * cloud started from a host (Claude Code only), or Cursor's cloud with no host (Cursor's
  * own agent and pick of model, offered once the reader has a key); a cloud session needs
  * a task; in Claude Code's cloud each host names the claude.ai account it would run on,
- * and the picked one is said under the chips. ⌘↩ starts. `offline` is the note for a host
- * that is away, and the button then reads Queue session. The prompt can be dictated.
+ * and the picked one is said under the chips (`StartSessionHostNote`), as is a host that is
+ * away; the button then reads Queue session. ⌘↩ starts. The prompt can be dictated.
  * Defaults that change while it is open are followed until something is edited (`startHolds`).
  *
  * The choices are New session's foot row, one line under the box (`ComposerChoices`):
  * on the left the host and where on it (`StartSessionWhere`), the repository
- * (`StartSessionRepository`), the branch the worktree starts from (`branch` draws it for
- * the picked repository) and, on a host, the permission level where the agent takes one;
- * on the right the agent, model and, on a host, the effort where the model has one.
+ * (`StartSessionRepository`), the branch the worktree starts from (`StartSessionBranch`)
+ * or, with no repository, the folder (`StartSessionFolder`) and, on a host, the permission
+ * level where the agent takes one; on the right the agent, model and, on a host, the
+ * effort where the model has one.
  *
  * Validated with React Hook Form's own rules: the body the API checks is built
  * from these choices (`toStartSession`), not typed into them.
@@ -56,52 +53,19 @@ export function StartSessionForm({
   values,
   repositories,
   hosts,
-  cloudHosts,
-  places,
-  online,
-  offline,
-  homeOffline,
-  account,
-  branch,
-  folder,
-  favourites,
-  onFavouritesChange,
+  vendors,
   voice,
   pending,
   error,
   onSubmit,
   onCancel,
-  ...repositoryChoices
-}: RepositoryChoices & {
+}: {
   values: StartSessionValues;
-  hosts: ChipSelectOption[];
-  /** The hosts as a place whose host only starts the session lists them: each with its claude.ai account. */
-  cloudHosts: ChipSelectOption[];
-  /** Where it can run: a host, Claude Code's cloud, Cursor's; one that cannot now is disabled. */
-  places: ChipSelectOption[];
-  /** Whether the host is online; an offline one queues the session, or holds one with no repository. */
-  online: (hostId: string) => boolean;
-  /** The note under the pickers when the session is queued for its offline host. */
-  offline: (hostId: string) => ReactNode;
-  /** In its place, with no repository picked: why the start waits for the host. */
-  homeOffline: (hostId: string) => ReactNode;
-  /** The line naming the claude.ai account a session the picked host starts runs on. */
-  account: (hostId: string) => ReactNode;
-  /** The branch chip for the picked repository; null is its base branch. */
-  branch: (
-    repository: StartRepository,
-    value: string | null,
-    onValueChange: (branch: string) => void,
-  ) => ReactNode;
-  /** The folder chip for the picked host, with no repository; null is the host's home. */
-  folder: (
-    hostId: string,
-    value: string | null,
-    onValueChange: (path: string) => void,
-  ) => ReactNode;
-  /** The engine picker's starred models, New session's. */
-  favourites: readonly string[];
-  onFavouritesChange: (favourites: string[]) => void;
+  /** The repositories it can start from, and what the chip asks of whoever reads them. */
+  repositories: RepositoryChoices;
+  hosts: readonly HostEntity[];
+  /** The clouds the reader holds a key for. */
+  vendors: readonly string[];
   voice: VoiceInput;
   pending: boolean;
   error: ResolvedErrorMessage | null;
@@ -120,17 +84,19 @@ export function StartSessionForm({
   const repositoryId = useWatch({ control, name: 'repository' });
   const noRepository = repositoryId === null;
   const folderPicked = useWatch({ control, name: 'folder', compute: (path) => path !== null });
-  const picked = repositories.find((row) => row.key === repositoryId);
+  const picked = repositories.repositories.find((row) => row.key === repositoryId);
   const agent = useWatch({ control, name: 'agent' });
   const rule = AUTOMATION_PLACE_RULES[place];
-  const { hold, queues } = startReadiness({
+  const host = hosts.find((row) => row.id === hostId);
+  const readiness = startReadiness({
     place,
     promptEmpty,
     noRepository,
     folderPicked,
     hasHosts: hosts.length > 0,
-    hostOnline: hostId && rule.host !== null ? online(hostId) : null,
+    hostOnline: hostId && rule.host !== null ? Boolean(host?.online) : null,
   });
+  const { hold, queues } = readiness;
   const ready = hold === null && !pending;
   // The shortcut reaches this past the disabled button, so it asks the same question.
   const submit = (event: BaseSyntheticEvent) => {
@@ -158,29 +124,39 @@ export function StartSessionForm({
           form={{ getValues, setValue: pick }}
           place={place}
           hostId={hostId}
-          places={places}
           hosts={hosts}
-          cloudHosts={cloudHosts}
+          vendors={vendors}
         />
         <StartSessionRepository
           control={control}
           setValue={pick}
           hostRuns={rule.host === 'runs'}
-          repositories={repositories}
-          {...repositoryChoices}
+          {...repositories}
         />
         {noRepository && rule.host === 'runs' && hostId ? (
           <Controller
             control={control}
             name="folder"
-            render={({ field }) => <>{folder(hostId, field.value, field.onChange)}</>}
+            render={({ field }) => (
+              <StartSessionFolder
+                hostId={hostId}
+                value={field.value}
+                onValueChange={field.onChange}
+              />
+            )}
           />
         ) : null}
         {picked ? (
           <Controller
             control={control}
             name="branch"
-            render={({ field }) => <>{branch(picked, field.value, field.onChange)}</>}
+            render={({ field }) => (
+              <StartSessionBranch
+                repository={picked}
+                value={field.value}
+                onValueChange={field.onChange}
+              />
+            )}
           />
         ) : null}
         {rule.host === 'runs' && agentTakesPermission(agent) ? (
@@ -195,21 +171,16 @@ export function StartSessionForm({
         {rule.host === null ? null : (
           // The agent, model and effort, at the row's right end as in New session's foot row.
           <span className="ml-auto flex items-center">
-            <StartSessionEngine
-              control={control}
-              place={place}
-              favourites={favourites}
-              onFavouritesChange={onFavouritesChange}
-            />
+            <StartSessionEngine control={control} place={place} />
           </span>
         )}
       </div>
-      {hostId && rule.host === 'starts' ? account(hostId) : null}
+      {host ? (
+        <StartSessionHostNote host={host} starts={rule.host === 'starts'} readiness={readiness} />
+      ) : null}
       {hold === 'host' ? <Callout>{t('tasks.start.noHosts')}</Callout> : null}
       {hold === 'task' ? <Callout>{t('tasks.start.cloudNeedsTask')}</Callout> : null}
       {hold === 'repository' ? <Callout>{t('tasks.start.cloudNeedsRepository')}</Callout> : null}
-      {hold === 'home' ? homeOffline(hostId) : null}
-      {queues ? offline(hostId) : null}
       <ErrorAlert message={error?.message} correlationId={error?.correlationId} />
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>

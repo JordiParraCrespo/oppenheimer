@@ -16,7 +16,9 @@ import (
 // A rule names functions of a package the runner's code does not use, and
 // the files that still do, each with how many times. The counts are exact: a
 // new use fails, and so does a list that says more than the code does, so a
-// list only ever gets shorter. A file that moves takes its line with it.
+// list only ever gets shorter. A file that moves takes its line with it. The
+// same thing done through another function passes: a file made with
+// `os.OpenFile`, a line written through `slog.Default()`.
 type rule struct {
 	pkg       string
 	functions []string
@@ -63,6 +65,11 @@ var rules = map[string]rule{
 			"host/app/bot_home_vault.go":      3,
 			"sessions/adapters/state/file.go": 1,
 		},
+	},
+	"logs through the package log": {
+		pkg:       "log",
+		functions: []string{"Print", "Printf", "Println", "Fatal", "Fatalf", "Fatalln", "Panic", "Panicf", "Panicln", "Output", "New", "Default"},
+		instead:   "take a *slog.Logger in Options: log writes a line with no level and no keys",
 	},
 	"jobs that end the runner with a bug": {
 		statements: goStatements,
@@ -192,8 +199,20 @@ func goStatements(f *ast.File) int {
 }
 
 // usesOf counts the mentions of functions of package pkg in f, called or
-// passed as a value, under whatever name the file imports the package.
+// passed as a value.
 func usesOf(f *ast.File, pkg string, functions []string) int {
+	n := 0
+	for _, name := range namesFrom(f, pkg) {
+		if slices.Contains(functions, name) {
+			n++
+		}
+	}
+	return n
+}
+
+// namesFrom lists what f mentions of package pkg, as often as it does and
+// under whatever name it imports the package.
+func namesFrom(f *ast.File, pkg string) []string {
 	name := ""
 	for _, imp := range f.Imports {
 		if path, err := strconv.Unquote(imp.Path.Value); err == nil && path == pkg {
@@ -203,40 +222,49 @@ func usesOf(f *ast.File, pkg string, functions []string) int {
 			}
 		}
 	}
-	if name == "" {
-		return 0
-	}
-	n := 0
+	var names []string
 	ast.Inspect(f, func(node ast.Node) bool {
 		if sel, ok := node.(*ast.SelectorExpr); ok {
-			if from, ok := sel.X.(*ast.Ident); ok && from.Name == name && slices.Contains(functions, sel.Sel.Name) {
-				n++
+			if from, ok := sel.X.(*ast.Ident); ok && name != "" && from.Name == name {
+				names = append(names, sel.Sel.Name)
 			}
 		}
 		return true
 	})
-	return n
+	return names
 }
 
 // The count is what the lists rest on: it sees a function passed as a value
 // and a package imported under another name, and not a method that shares a
-// function's name.
+// function's name. The last cases name each function of a rule, because no
+// count of the runner's files misses one that none of them uses.
 func TestUsesOfAPackageAreCounted(t *testing.T) {
 	for name, c := range map[string]struct {
-		source string
-		want   int
+		rule, source string
+		want         int
 	}{
-		"called and passed":     {"package p\nimport \"os\"\nvar a = os.Getenv(\"A\")\nvar b = os.Getenv", 2},
-		"under another name":    {"package p\nimport system \"os\"\nvar a = system.Getenv(\"A\")", 1},
-		"a method of that name": {"package p\nimport \"os\"\nvar _ = os.Args\nfunc f(e env) { e.Getenv(\"A\") }", 0},
-		"no import of os":       {"package p\nfunc f(os env) { os.Getenv(\"A\") }", 0},
+		"called and passed":     {"environment reads", "package p\nimport \"os\"\nvar a = os.Getenv(\"A\")\nvar b = os.Getenv", 2},
+		"under another name":    {"environment reads", "package p\nimport system \"os\"\nvar a = system.Getenv(\"A\")", 1},
+		"a method of that name": {"environment reads", "package p\nimport \"os\"\nvar _ = os.Args\nfunc f(e env) { e.Getenv(\"A\") }", 0},
+		"no import of os":       {"environment reads", "package p\nfunc f(os env) { os.Getenv(\"A\") }", 0},
+
+		"the environment": {"environment reads", `package p; import "os"
+			var all = []any{os.Getenv, os.LookupEnv, os.Setenv, os.Unsetenv}`, 4},
+		"the default logger": {"logs through the default logger", `package p; import "log/slog"
+			var all = []any{slog.Debug, slog.Info, slog.Warn, slog.Error, slog.Log, slog.LogAttrs, slog.With,
+				slog.DebugContext, slog.InfoContext, slog.WarnContext, slog.ErrorContext}`, 11},
+		"the package log": {"logs through the package log", `package p; import "log"
+			var all = []any{log.Print, log.Printf, log.Println, log.Fatal, log.Fatalf, log.Fatalln,
+				log.Panic, log.Panicf, log.Panicln, log.Output, log.New, log.Default}`, 12},
+		"a file": {"files written by hand", `package p; import "os"
+			var all = []any{os.WriteFile, os.Create, os.Rename}`, 3},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f, err := parser.ParseFile(token.NewFileSet(), "p.go", c.source, parser.SkipObjectResolution)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := usesOf(f, "os", []string{"Getenv"}); got != c.want {
+			if got := usesOf(f, rules[c.rule].pkg, rules[c.rule].functions); got != c.want {
 				t.Fatalf("counted %d uses, want %d", got, c.want)
 			}
 		})

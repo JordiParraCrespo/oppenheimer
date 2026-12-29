@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { InboxMarkMapper } from '../database/inbox-mark.mapper';
 import { InboxMarkOrmEntity } from '../database/inbox-mark.orm-entity';
 import { InboxMarkRepository } from '../database/inbox-mark.repository';
 import { InboxMarkEntity, type InboxMarkProps } from '../domain/inbox-mark.entity';
-import { InboxMarkMapper } from '../inbox-mark.mapper';
 
 /**
  * A person's Inbox marks against a real Postgres: one row

@@ -1,7 +1,7 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { VoiceStatusDto } from '@oppenheimer/shared';
 import { SpeechProviderRegistry } from '../../application/transcription/speech-provider.registry';
-import { VoiceTranscriptionMapper } from '../../voice-transcription.mapper';
+import { VoiceTranscriptionResponseMapper } from '../../dtos/voice-transcription-response.mapper';
 import { FindVoiceStatusQuery } from './find-voice-status.query';
 
 /**
@@ -17,6 +17,6 @@ export class FindVoiceStatusQueryHandler
 
   async execute({ organizationId }: FindVoiceStatusQuery): Promise<VoiceStatusDto> {
     const providers = organizationId ? await this.registry.availableFor(organizationId) : [];
-    return VoiceTranscriptionMapper.toStatus(providers);
+    return VoiceTranscriptionResponseMapper.toStatus(providers);
   }
 }

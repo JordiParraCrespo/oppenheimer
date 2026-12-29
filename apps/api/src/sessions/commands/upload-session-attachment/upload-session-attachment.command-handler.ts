@@ -10,7 +10,7 @@ import {
   SessionTooManyAttachmentsError,
   SessionUnsupportedFileError,
 } from '../../application/session-errors.factory';
-import { SessionAttachmentMapper } from '../../session-attachment.mapper';
+import { SessionAttachmentResponseMapper } from '../../dtos/session-attachment-response.mapper';
 import { UploadSessionAttachmentCommand } from './upload-session-attachment.command';
 
 /**
@@ -51,6 +51,6 @@ export class UploadSessionAttachmentCommandHandler
       data: command.data,
     });
     if (!id) throw new SessionTooManyAttachmentsError();
-    return SessionAttachmentMapper.toResponse(id, mediaType, command.data);
+    return SessionAttachmentResponseMapper.toResponse(id, mediaType, command.data);
   }
 }

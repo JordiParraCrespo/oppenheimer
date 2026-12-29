@@ -21,7 +21,9 @@ import { ConfigService } from "@nestjs/config";
 ### When `import type` IS safe
 
 - **Interfaces and type aliases** — they don't exist at runtime anyway
-- **Types used only in annotations** — e.g. `Request`, `Response` from express
+- **Types used only in annotations** — e.g. `Request`, `Response` from express. Not the
+  request DTO of a `@Body()`, `@Query()` or `@Param()`: the validation pipe looks its
+  schema up on the class
 - **Classes resolved via explicit decorators** — `@InjectRepository(User)` provides its own token, so `Repository` can be `import type`
 - **Classes resolved via `@InjectQueue()`** — same as above
 - **Repository ports resolved via `@Inject(TOKEN)`** — the token provides the

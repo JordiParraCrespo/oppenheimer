@@ -1,10 +1,12 @@
 import type { HostFactsDto } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  capabilitiesOf,
   factsHashOf,
   inventoryChanges,
   inventoryFromFacts,
 } from '../domain/inventory/host-inventory.policy';
+import type { HostVitals } from '../domain/inventory/host-metadata.types';
 
 const facts: HostFactsDto = {
   platform: 'ubuntu',
@@ -106,5 +108,27 @@ describe('inventoryChanges', () => {
 
   it('never reads a hello without a channel as the channel going away', () => {
     expect(inventoryChanges(before, inventoryFromFacts(facts, null))).toEqual([]);
+  });
+});
+
+describe('capabilitiesOf', () => {
+  const inventory = inventoryFromFacts(facts, 'stable');
+  const vitals = (diskFreeBytes: number | null): HostVitals => ({
+    lastSeenAt: new Date('2026-12-29T10:00:00Z'),
+    connectedAt: null,
+    roundTripMillis: null,
+    loadAverage: null,
+    memoryAvailableBytes: null,
+    diskFreeBytes,
+  });
+
+  it("answers the report's own reading of the disk until a heartbeat brings one", () => {
+    expect(capabilitiesOf(inventory, null)).toEqual(facts);
+    expect(capabilitiesOf(inventory, vitals(null))).toEqual(facts);
+  });
+
+  it("answers the heartbeat's reading over the report's, a full disk included", () => {
+    expect(capabilitiesOf(inventory, vitals(7)).diskFreeBytes).toBe(7);
+    expect(capabilitiesOf(inventory, vitals(0)).diskFreeBytes).toBe(0);
   });
 });

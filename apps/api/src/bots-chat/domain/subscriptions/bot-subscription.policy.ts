@@ -33,6 +33,11 @@ import { BotTurnEntity } from '../turns/bot-turn.entity';
 export const BOT_SUBSCRIPTION_UNTIL = ['task', 'closed'] as const;
 export type BotSubscriptionUntil = (typeof BOT_SUBSCRIPTION_UNTIL)[number];
 
+/** How long a stored subscription lasts; one this version does not know ends with its task. */
+export function subscriptionUntilOf(stored: string): BotSubscriptionUntil {
+  return BOT_SUBSCRIPTION_UNTIL.find((until) => until === stored) ?? 'task';
+}
+
 /**
  * Where a new watch starts: the session's first task (the bot started it),
  * the live or next task (`watch_session`), one task by its number (the one
@@ -51,6 +56,11 @@ export type BotWatchFrom = 'first_task' | 'now' | { turn: number } | { answered:
  */
 export const BOT_SUBSCRIPTION_KINDS = ['session', 'pull_request', 'project', 'milestone'] as const;
 export type BotSubscriptionKind = (typeof BOT_SUBSCRIPTION_KINDS)[number];
+
+/** What a stored subscription follows; one this version does not know is a session's. */
+export function subscriptionKindOf(stored: string): BotSubscriptionKind {
+  return BOT_SUBSCRIPTION_KINDS.find((kind) => kind === stored) ?? 'session';
+}
 
 /** How many times one subscription may wake its bot; the next wake ends it instead. */
 export const BOT_SUBSCRIPTION_WAKE_LIMIT = 20;

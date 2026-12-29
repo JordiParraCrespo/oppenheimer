@@ -1,0 +1,5 @@
+{
+  "apps/api/src/automations/infrastructure/automation-schedules.processor.ts": 1,
+  "apps/api/src/bots-chat/infrastructure/bot-attachment-retention.processor.ts": 3,
+  "apps/api/src/inbound-events/infrastructure/inbound-events.processor.ts": 1
+}

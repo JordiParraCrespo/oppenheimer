@@ -1,16 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { likeContains } from '@oppenheimer/backend-core';
+import { OutboxMessageSchema } from '@oppenheimer/backend-ddd';
 import { USERNAME_PATTERN } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from './integration-services';
+import { sourceFiles } from './route-scopes';
 import { loadMigrations } from './run-migrations';
+import { BEYOND_TYPEORM, SCHEMA_RULES, UNMIRRORED } from './schema-rules';
 import { planOf } from './sent-statements.spec-support';
 
 /**
  * Rules the schema holds as a whole, checked on what the migrations build rather than
  * on the entities: a migration's raw SQL and the outbox's `EntitySchema` land in the
- * same catalogue, and only here are all of them seen at once. The last case reverts
- * and reapplies the migrations, so every `down()` is proven too.
+ * same catalogue, and only here are all of them seen at once. The last two cases
+ * revert the migrations, one at a time and then all of them, so every `down()` is
+ * proven too. What still breaks a design rule is listed beside it, in `schema-rules.ts`.
  *
  * The suite migrates an empty database of its own on the run's shared Postgres
  * (`integration-services.ts`), not a copy of the migrated template, so the
@@ -20,10 +24,10 @@ import { planOf } from './sent-statements.spec-support';
  */
 describe('the migrated schema (integration)', () => {
   let dataSource: DataSource;
+  let url: string;
 
   beforeAll(async () => {
-    const url =
-      process.env.SCHEMA_TEST_DATABASE_URL ?? (await createTestDatabase({ empty: true })).url;
+    url = process.env.SCHEMA_TEST_DATABASE_URL ?? (await createTestDatabase({ empty: true })).url;
 
     dataSource = new DataSource({ type: 'postgres', url, migrations: await loadMigrations() });
     await dataSource.initialize();
@@ -37,6 +41,20 @@ describe('the migrated schema (integration)', () => {
   /** Every row of a catalog query, keyed by its `name` column. */
   const byName = async <Row extends { name: string }>(sql: string) =>
     new Map<string, Row>(((await dataSource.query(sql)) as Row[]).map((row) => [row.name, row]));
+
+  /** The entities on this database, and what TypeORM would run to make `schema` say what they do. */
+  const mirrorOf = async (schema?: string) => {
+    const mirror = new DataSource({
+      type: 'postgres',
+      url,
+      schema,
+      entities: await loadEntities(),
+    });
+    await mirror.initialize();
+    onTestFinished(() => mirror.destroy());
+    const { upQueries } = await mirror.driver.createSchemaBuilder().log();
+    return { mirror, statements: upQueries.map(({ query }) => query.trim()) };
+  };
 
   const foreignKeys = () =>
     byName<{ name: string; onDelete: string; valid: boolean }>(
@@ -304,6 +322,95 @@ describe('the migrated schema (integration)', () => {
     expect(plan).toContain('IDX_oauthAccessToken_refreshToken');
   });
 
+  for (const { rule, breaches, fix, allowed } of SCHEMA_RULES) {
+    it(rule, async () => {
+      const found = [...(await byName(breaches)).keys()].sort();
+      expectOnly(found, Array.isArray(allowed) ? allowed : Object.keys(allowed), fix);
+    });
+  }
+
+  // What breaks this: a column only the entity has, which fails every read of the table, or a
+  // limit only the migration has, which nobody who reads the entity learns of.
+  it('has entities that say what the migrations built', async () => {
+    const { statements } = await mirrorOf();
+    const built = new Set(
+      [...(await indexDefinitions()).values()].map(({ definition }) => unnamed(definition)),
+    );
+    const changes = statements.filter(
+      (sql) => !LEFT_OUT_ON_PURPOSE.test(sql) && !built.has(unnamed(sql)),
+    );
+    expectOnly(
+      changes,
+      UNMIRRORED,
+      'TypeORM would run this to match the entity: declare there what the migration built, under the same names and with no cast in a default, or write the migration it lacks (database-design.md#Migrations)',
+    );
+  });
+
+  // TypeORM compares a CHECK and a unique by name alone, and an index without its predicate or the
+  // order of its columns. So the entities build a schema of their own here, and Postgres writes
+  // out both. What breaks this: a value added to the catalog a CHECK is built from, and no
+  // migration: the request's schema takes it, and the database refuses the row.
+  it('has entities that define each check, unique and index as the migrations did', async () => {
+    const { mirror, statements } = await mirrorOf(DECLARED);
+    const runner = mirror.createQueryRunner();
+    await runner.startTransaction();
+    await runner.query(`CREATE SCHEMA ${DECLARED}`);
+    await runner.query(statements.join(';'));
+    const pairs: { name: string; built: string; declared: string }[] =
+      await runner.query(SAME_NAME);
+    await runner.rollbackTransaction();
+
+    const differing = new Map(
+      pairs
+        .filter(({ built, declared }) => inOneOrder(built) !== inOneOrder(declared))
+        .map(({ name, built, declared }) => [
+          name,
+          `${name} is ${built}, and its entity declares ${declared}`,
+        ]),
+    );
+    expectOnly(
+      [...differing.keys()],
+      Object.keys(BEYOND_TYPEORM),
+      'write the migration it lacks, or declare what the migrations built (database-design.md#Migrations)',
+      (name) => differing.get(name) ?? name,
+    );
+  });
+
+  // In a database of its own, so that each meets the schema it was written for.
+  it('has a down() that puts back what its up() found', async () => {
+    const { url } = await createTestDatabase({ empty: true });
+    const empty = new DataSource({ type: 'postgres', url });
+    await empty.initialize();
+    onTestFinished(() => empty.destroy());
+    const runner = empty.createQueryRunner();
+    const catalogue = async () => {
+      const rows: { line: string }[] = await runner.query(CATALOGUE);
+      return new Set(rows.map(({ line }) => line));
+    };
+
+    let before = await catalogue();
+    for (const Migration of await loadMigrations()) {
+      const migration = new Migration();
+      // A transaction for each: one for all of them fills a default server's lock table, and
+      // whatever runs beside it then fails with "out of shared memory".
+      await runner.startTransaction();
+      await migration.up(runner);
+      await migration.down(runner);
+      const after = await catalogue();
+      expectNone(
+        [
+          ...[...after].filter((line) => !before.has(line)).map((line) => `leaves ${line}`),
+          ...[...before].filter((line) => !after.has(line)).map((line) => `loses ${line}`),
+        ],
+        `undo every statement of up() in the down() of ${Migration.name} (database-design.md#Migrations)`,
+      );
+
+      await migration.up(runner);
+      before = await catalogue();
+      await runner.commitTransaction();
+    }
+  }, 180000);
+
   // Last, because it takes every table away and puts it back empty.
   it('reverts every migration to an empty schema, and applies them again', async () => {
     const tables = () =>
@@ -368,6 +475,91 @@ describe('the migrated schema (integration)', () => {
     );
   };
 });
+
+/** A new breach fails, and so does an entry of `allowed` that no longer is one. */
+function expectOnly(
+  found: readonly string[],
+  allowed: readonly string[],
+  fix: string,
+  told: (name: string) => string = (name) => name,
+): void {
+  expectNone(found.filter((name) => !allowed.includes(name)).map(told), fix);
+  expectNone(
+    allowed.filter((name) => !found.includes(name)),
+    'fixed: take it off its list, in schema-rules.ts or schema.inventory.json',
+  );
+}
+
+/** Names each breach in the message itself: Vitest cuts a list longer than a few words. */
+function expectNone(breaches: string[], fix: string): void {
+  expect(breaches, `${breaches.join('; ')}: ${fix}`).toEqual([]);
+}
+
+/** The entities of every module, and the outbox's, which is a schema of its package. */
+async function loadEntities() {
+  const files = sourceFiles().filter((file) => file.endsWith('.orm-entity.ts'));
+  const modules = await Promise.all(files.map((file) => import(file)));
+  const entities = modules
+    .flatMap((module) => Object.values(module))
+    .filter((exported): exported is new () => object => typeof exported === 'function');
+  return [OutboxMessageSchema, ...entities];
+}
+
+/** What an entity does not say, by rule: a foreign key, which only the migration has. */
+const LEFT_OUT_ON_PURPOSE = /DROP CONSTRAINT "FK_/;
+
+/**
+ * An index's definition without its name. TypeORM builds the index of an `@Index` with no name
+ * again, under a hash; what is wrong there is the name, which its `DROP INDEX` already says.
+ */
+function unnamed(definition: string): string {
+  return definition
+    .replace(/ INDEX "?\w+"? ON (public\.)?/, ' INDEX ON ')
+    .replaceAll(/USING btree |"/g, '');
+}
+
+/** The schema the entities build theirs in, until it is rolled back. */
+const DECLARED = 'declared';
+
+/** Each constraint and index that both schemas have under one name, and its definition in each. */
+const SAME_NAME = `
+  WITH definitions AS (
+    SELECT 'constraint' AS kind, connamespace AS schema, conname AS name,
+           pg_get_constraintdef(oid) AS definition
+      FROM pg_constraint
+    UNION ALL
+    SELECT 'index', relnamespace, relname,
+           replace(pg_get_indexdef(oid), relnamespace::regnamespace || '.', '')
+      FROM pg_class WHERE relkind = 'i')
+  SELECT name, built.definition AS built, declared.definition AS declared
+    FROM definitions built JOIN definitions declared USING (kind, name)
+   WHERE built.schema = 'public'::regnamespace AND declared.schema = '${DECLARED}'::regnamespace`;
+
+/**
+ * A definition with the values of each closed set sorted: `IN ('b', 'a')` takes what
+ * `IN ('a', 'b')` takes.
+ */
+function inOneOrder(definition: string): string {
+  return definition.replace(/ARRAY\[(.+?)\]/g, (_, values: string) =>
+    values.split(', ').sort().join(', '),
+  );
+}
+
+/** Every column, constraint and index, a line each. */
+const CATALOGUE = `
+  SELECT 'column ' || t.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod)
+         || CASE WHEN a.attnotnull THEN ' NOT NULL' ELSE '' END
+         || coalesce(' DEFAULT ' || pg_get_expr(d.adbin, d.adrelid), '') AS line
+    FROM pg_attribute a
+    JOIN pg_class t ON t.oid = a.attrelid
+    LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+   WHERE t.relnamespace = 'public'::regnamespace AND t.relkind = 'r'
+     AND a.attnum > 0 AND NOT a.attisdropped
+  UNION ALL
+  SELECT 'constraint ' || conrelid::regclass || '.' || conname || ' ' || pg_get_constraintdef(oid)
+    FROM pg_constraint WHERE connamespace = 'public'::regnamespace
+  UNION ALL
+  SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'`;
 
 /**
  * Foreign keys with no index whose leading columns are exactly theirs, and why.

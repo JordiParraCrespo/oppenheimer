@@ -1,8 +1,9 @@
 import type { core } from 'zod';
 
 /**
- * Keys {@link createZodErrorMap} resolves. Every locale in `@oppenheimer/translations`
- * must define these, otherwise the apps' typed `t()` will reject the map.
+ * Keys {@link createZodErrorMap} resolves. The apps' `t()` is typed over the English
+ * catalog, so a key missing there does not compile. One missing from another
+ * language does, and fails `pnpm check:practices`.
  */
 const VALIDATION_MESSAGE_KEYS = [
   'validation.required',

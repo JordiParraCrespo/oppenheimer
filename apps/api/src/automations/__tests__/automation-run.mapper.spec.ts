@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { AutomationRunMapper } from '../automation-run.mapper';
+import { runFiltersOf } from '../application/run-filters.factory';
+import { AutomationRunMapper } from '../database/automation-run.mapper';
 import type { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import type { RunReadModel } from '../domain/automation-read.types';
+import { AutomationRunResponseMapper } from '../dtos/automation-run-response.mapper';
 import { storedEvent } from './automation-rows.spec-support';
 
 /**
@@ -10,11 +12,12 @@ import { storedEvent } from './automation-rows.spec-support';
  * breaks it: an unknown status drawn as a live one, a column read from the
  * wrong name, a named session losing its name, or a field of an answer lost
  * or reordered. A stored cause's words are `run-cause.policy.spec.ts`'s, the
- * picked days `run-filters.mapper.spec.ts`'s, and the session a run starts
+ * picked days `run-filters.factory.spec.ts`'s, and the session a run starts
  * `run-session-launch.spec.ts`'s.
  */
 
 const mapper = () => new AutomationRunMapper();
+const responses = () => new AutomationRunResponseMapper();
 
 /** The answer as it goes over the wire: its keys, their order and their values. */
 const wire = (value: unknown) => JSON.stringify(value, null, 2);
@@ -239,7 +242,7 @@ describe('a run’s own row', () => {
 
 describe('a stored event', () => {
   it('is listed by the trigger preview without its body', () => {
-    expect(JSON.stringify(mapper().toPreviewMatch(storedEvent()))).toBe(
+    expect(JSON.stringify(responses().toPreviewMatch(storedEvent()))).toBe(
       '{"repository":"acme/atlas","ref":"#124","title":"Harden API config loading","actor":"jordiparra","url":"https://github.com/acme/atlas/pull/124","occurredAt":"2026-12-01T08:00:00.000Z"}',
     );
   });
@@ -249,7 +252,7 @@ describe('a stored event', () => {
       actor: { login: null, isOwnApp: false },
       context: { ref: '', title: undefined },
     });
-    expect(JSON.stringify(mapper().toPreviewMatch(silent))).toBe(
+    expect(JSON.stringify(responses().toPreviewMatch(silent))).toBe(
       '{"repository":"acme/atlas","occurredAt":"2026-12-01T08:00:00.000Z"}',
     );
   });
@@ -266,14 +269,14 @@ describe('the runs list’s filters', () => {
   };
 
   it('carry the facets beside the window or the picked days', () => {
-    expect(mapper().toRunFilters({ ...base, window: '24h' }, now)).toStrictEqual({
+    expect(runFiltersOf({ ...base, window: '24h' }, now)).toStrictEqual({
       automationId: 'automation-1',
       projectId: 'project-1',
       statuses: ['failed'],
       since: new Date('2026-12-16T10:00:00.000Z'),
     });
     expect(
-      mapper().toRunFilters({ ...base, window: '24h', from: '2026-12-01', to: '2026-12-02' }, now),
+      runFiltersOf({ ...base, window: '24h', from: '2026-12-01', to: '2026-12-02' }, now),
     ).toStrictEqual({
       automationId: 'automation-1',
       projectId: 'project-1',
@@ -284,15 +287,15 @@ describe('the runs list’s filters', () => {
   });
 
   it('read the window when only one day was picked', () => {
-    expect(
-      mapper().toRunFilters({ ...base, window: '30d', from: '2026-12-01' }, now).since,
-    ).toEqual(new Date('2026-11-17T10:00:00.000Z'));
+    expect(runFiltersOf({ ...base, window: '30d', from: '2026-12-01' }, now).since).toEqual(
+      new Date('2026-11-17T10:00:00.000Z'),
+    );
   });
 });
 
 describe('what the console reads of a run', () => {
   it('answers one that ran whole, with how long it took and its turn', () => {
-    expect(wire(mapper().toResponse(fullRun()))).toMatchInlineSnapshot(`
+    expect(wire(responses().toResponse(fullRun()))).toMatchInlineSnapshot(`
       "{
         "id": "run-1",
         "automationId": "automation-1",
@@ -336,7 +339,7 @@ describe('what the console reads of a run', () => {
   });
 
   it('answers one that never started with nulls, not gaps', () => {
-    expect(wire(mapper().toResponse(mapper().readModelOf(bareRow())))).toMatchInlineSnapshot(`
+    expect(wire(responses().toResponse(mapper().readModelOf(bareRow())))).toMatchInlineSnapshot(`
       "{
         "id": "run-2",
         "automationId": "automation-1",
@@ -381,24 +384,24 @@ describe('what the console reads of a run', () => {
     [undefined, 'null'],
   ])('sends a stored cost of %s as the number %s, the rest of the run unmoved', (stored, sent) => {
     const response = wire(
-      mapper().toResponse(mapper().readModelOf({ ...fullRow(), turnCostUsd: stored })),
+      responses().toResponse(mapper().readModelOf({ ...fullRow(), turnCostUsd: stored })),
     );
-    const usual = wire(mapper().toResponse(mapper().readModelOf(fullRow())));
+    const usual = wire(responses().toResponse(mapper().readModelOf(fullRow())));
     expect(response).toBe(usual.replace('"costUsd": 0.42,', `"costUsd": ${sent},`));
   });
 
   it('answers no duration while its turn runs', () => {
     const { turn } = fullRun();
     if (!turn) throw new Error('the fixture has a turn');
-    const live = mapper().toResponse(fullRun({ turn: { ...turn, endedAt: null } }));
+    const live = responses().toResponse(fullRun({ turn: { ...turn, endedAt: null } }));
     expect(live).toMatchObject({ endedAt: null, durationMs: null });
   });
 
   it('answers a last run and a routine’s run as their lists show them', () => {
-    expect(JSON.stringify(mapper().toSummary(fullRun()))).toBe(
+    expect(JSON.stringify(responses().toSummary(fullRun()))).toBe(
       '{"id":"run-1","title":"Fix flaky test","status":"failed","sessionId":"session-1","createdAt":"2026-12-01T08:00:00.000Z"}',
     );
-    expect(JSON.stringify(mapper().toRoutineRun(fullRun({ status: 'completed' })))).toBe(
+    expect(JSON.stringify(responses().toRoutineRun(fullRun({ status: 'completed' })))).toBe(
       '{"id":"run-1","status":"completed","skipReason":null,"cause":"event","report":"replied","notice":"sent","createdAt":"2026-12-01T08:00:00.000Z"}',
     );
   });

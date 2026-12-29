@@ -1,4 +1,5 @@
 export type { ChatAnswer } from '@oppenheimer/shared/sessions';
+export { lastMovedAt, sessionsOfBot } from './bot-sessions';
 export {
   type ChatActivity,
   type ChatCommandTail,
@@ -149,7 +150,12 @@ export {
 } from './session-groups';
 export { type AgentReportWord, agentNoteFor, attentionFor } from './session-needs';
 export { isSessionNotFound } from './session-not-found';
-export { type SessionStateWord, stateWordFor } from './session-state-word';
+export {
+  type SessionDotTone,
+  type SessionStateWord,
+  sessionDotOf,
+  stateWordFor,
+} from './session-state-word';
 export type {
   SessionStartProgress,
   SessionStartStep,

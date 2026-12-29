@@ -1,0 +1,55 @@
+---
+import { BrandMark } from '@oppenheimer/design-system-web/brand-mark';
+import shared from '@oppenheimer/translations/en/browser.json';
+import { consoleLinks, repository } from '@/config/site';
+import TextLink from './TextLink.astro';
+import ThemeToggle from './ThemeToggle.astro';
+
+const GROUPS = [
+  {
+    title: shared.public.navigation.product,
+    links: [
+      { label: shared.public.navigation.createAccount, href: consoleLinks.createAccount },
+      { label: shared.public.navigation.signIn, href: consoleLinks.signIn },
+    ],
+  },
+  {
+    title: shared.public.navigation.learn,
+    links: [
+      { label: shared.public.navigation.guide, href: repository.guide },
+      { label: shared.public.navigation.roadmap, href: repository.roadmap },
+      { label: shared.public.navigation.source, href: repository.source },
+    ],
+  },
+  {
+    title: shared.public.footer.legalNavigation,
+    links: [
+      { label: shared.public.navigation.privacy, href: consoleLinks.privacy },
+      { label: shared.public.navigation.terms, href: consoleLinks.terms },
+    ],
+  },
+];
+---
+
+<footer class="border-t border-border-subtle">
+  <div class="mx-auto max-w-6xl px-5 py-14 sm:px-8">
+    <div class="grid grid-cols-2 gap-10 md:grid-cols-4">
+      <BrandMark size={32} aria-hidden="true" className="col-span-2 md:col-span-1" />
+      {
+        GROUPS.map(({ title, links }) => (
+          <nav aria-label={title} class="flex flex-col items-start gap-3 text-operate">
+            <p class="text-fg-subtle">{title}</p>
+            {links.map(({ label, href }) => (
+              <TextLink muted href={href}>
+                {label}
+              </TextLink>
+            ))}
+          </nav>
+        ))
+      }
+    </div>
+    <div class="mt-14 flex justify-end">
+      <ThemeToggle />
+    </div>
+  </div>
+</footer>

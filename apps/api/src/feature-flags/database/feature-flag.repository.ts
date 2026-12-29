@@ -4,7 +4,7 @@ import { OutboxService, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import type { FeatureFlagEntity } from '../domain/feature-flag.entity';
-import { FeatureFlagMapper } from '../feature-flag.mapper';
+import { FeatureFlagMapper } from './feature-flag.mapper';
 import { FeatureFlagOrmEntity } from './feature-flag.orm-entity';
 import type { FeatureFlagRepositoryPort } from './feature-flag.repository.port';
 

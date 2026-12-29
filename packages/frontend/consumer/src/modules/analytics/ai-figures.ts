@@ -21,14 +21,33 @@ export function cacheHitRate(...sources: readonly (TokenFigures | null)[]): numb
   return counted.reduce((sum, source) => sum + source.cacheReadTokens, 0) / input;
 }
 
+/** One model response's tokens on average, in all and by what they were. */
+export interface MessageTokens {
+  total: number;
+  /** Input read from the cache. */
+  cached: number;
+  /** Input written to the cache. */
+  written: number;
+  /** Input the cache had no part in. */
+  fresh: number;
+  output: number;
+}
+
 /**
- * Tokens a session's model response read and wrote, cache included, so a
+ * The tokens a session's model response read and wrote, cache included, so a
  * long session's context shows. Sessions only: a bot's messages are its
  * chat's, a different unit. `null` with no messages.
  */
-export function tokensPerMessage(sessions: TokenFigures & { messages: number }): number | null {
-  if (sessions.messages === 0) return null;
-  return (allInput(sessions) + sessions.outputTokens) / sessions.messages;
+export function messageTokens(sessions: TokenFigures & { messages: number }): MessageTokens | null {
+  const { messages } = sessions;
+  if (messages === 0) return null;
+  return {
+    total: (allInput(sessions) + sessions.outputTokens) / messages,
+    cached: sessions.cacheReadTokens / messages,
+    written: sessions.cacheWriteTokens / messages,
+    fresh: sessions.inputTokens / messages,
+    output: sessions.outputTokens / messages,
+  };
 }
 
 /** Which week is the tightest, by how its pace stands. */

@@ -1,4 +1,4 @@
-<!-- What the project tools tell a model: each tool's description (named for the tool, its first line the index line), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-project-tools.factory.ts`, `bot-project-tool.mapper.ts` and `bot-project.policy.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
+<!-- What the project tools tell a model: each tool's description (named for the tool, its first line the index line), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-project-tools.factory.ts`, `bot-project-body.factory.ts` and `bot-project.policy.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
 
 <!-- fragment: namesake-refusal -->
 

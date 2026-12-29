@@ -17,9 +17,9 @@ import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.type
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
-import { ArtifactMapper } from '../../artifact.mapper';
 import type { ArtifactEntity } from '../../domain/artifact.entity';
 import { ArtifactResponseDto } from '../../dtos/artifact.response.dto';
+import { ArtifactResponseMapper } from '../../dtos/artifact-response.mapper';
 import { FindArtifactQuery } from '../../queries/find-artifact/find-artifact.query';
 import { ShareArtifactCommand } from './share-artifact.command';
 
@@ -32,7 +32,7 @@ export class ShareArtifactHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: ArtifactMapper,
+    private readonly mapper: ArtifactResponseMapper,
   ) {}
 
   @Post(':id/share')

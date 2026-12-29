@@ -78,7 +78,7 @@ _auth.tsx                  no guard                     →  AuthLayout
 Four things to take from it:
 
 - A pathless layout route with **no `component`** is a fine thing to write. It
-  defaults to rendering `<Outlet />`, so `_public.tsx` is four lines that exist
+  defaults to rendering `<Outlet />`, so `_public.tsx` is a few lines that exist
   only to hold a guard.
 - The guard moved *down* rather than being merged. Two subtrees wanted opposite
   answers, so neither answer belongs on the shared parent.

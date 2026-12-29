@@ -25,8 +25,8 @@ import { RenameGithubTokenCommandHandler } from '../commands/rename-github-token
 import { RenameGithubTokenHttpController } from '../commands/rename-github-token/rename-github-token.http.controller';
 import type { GithubTokenRecord } from '../database/github-token.repository.port';
 import { GithubErrors } from '../domain/github.errors';
+import { GithubTokenResponseMapper } from '../dtos/github-token-response.mapper';
 import { GITHUB_TOKEN_REPOSITORY, GITHUB_TOKENS, USER_TOKEN_SEALER } from '../github.di-tokens';
-import { GithubTokenMapper } from '../github-token.mapper';
 import type { GithubTokenInspection, GithubTokensPort } from '../infrastructure/github-tokens.port';
 import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
 import { FindGithubTokenQueryHandler } from '../queries/find-github-token/find-github-token.query-handler';
@@ -154,7 +154,7 @@ describe('a person’s GitHub token over HTTP', () => {
         FindGithubTokenQueryHandler,
         FindGithubTokensQueryHandler,
         GithubTokenResolver,
-        GithubTokenMapper,
+        GithubTokenResponseMapper,
         { provide: GITHUB_TOKEN_REPOSITORY, useValue: tokensOf(rows) },
         { provide: GITHUB_TOKENS, useValue: github },
         { provide: USER_TOKEN_SEALER, useValue: sealer },

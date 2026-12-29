@@ -141,7 +141,7 @@ func (a *App) Register(ctx context.Context, out io.Writer, opts RegisterOptions)
 				return err
 			}
 		} else if err := layout.ExcludeFromIndexing(workspaces); err != nil {
-			// A chosen directory got the opt-out from ChooseWorkspaces; the
+			// A chosen directory got the opt-out from layout.ChooseWorkspaces; the
 			// default gets it here, so pairing leaves both roots the same way.
 			p.printf(look.Label("warn", "warning:")+" could not keep %s out of the desktop search index (%v); indexing a session's checkouts costs this host CPU it owes the agents\n", workspaces, err)
 		}

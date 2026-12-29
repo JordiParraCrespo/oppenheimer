@@ -21,9 +21,11 @@ import { AuthzVersionRepository } from './database/authz-version.repository';
 import { RoleOrmEntity } from './database/role.orm-entity';
 import { RoleRepository } from './database/role.repository';
 import { RoleCatalogVersionOrmEntity } from './database/role-catalog-version.orm-entity';
+import { RoleMapper } from './database/roles.mapper';
 import { UserRoleOrmEntity } from './database/user-role.orm-entity';
 import { UserRoleRepository } from './database/user-role.repository';
 import { UserRoleVersionOrmEntity } from './database/user-role-version.orm-entity';
+import { RoleResponseMapper } from './dtos/roles-response.mapper';
 import { FindRoleByIdHttpController } from './queries/find-role-by-id/find-role-by-id.http.controller';
 import { FindRoleByIdQueryHandler } from './queries/find-role-by-id/find-role-by-id.query-handler';
 import { FindRolesHttpController } from './queries/find-roles/find-roles.http.controller';
@@ -33,7 +35,6 @@ import { FindUserRolesQueryHandler } from './queries/find-user-roles/find-user-r
 import { FindUserRolesPageHttpController } from './queries/find-user-roles-page/find-user-roles-page.http.controller';
 import { FindUserRolesPageQueryHandler } from './queries/find-user-roles-page/find-user-roles-page.query-handler';
 import { AUTHZ_VERSION_REPOSITORY, ROLE_REPOSITORY, USER_ROLE_REPOSITORY } from './roles.di-tokens';
-import { RoleMapper } from './roles.mapper';
 
 // Register list/static routes before parameterized ones.
 const httpControllers = [
@@ -64,7 +65,7 @@ const queryHandlers: Provider[] = [
   FindUserRolesPageQueryHandler,
 ];
 
-const mappers: Provider[] = [RoleMapper];
+const mappers: Provider[] = [RoleMapper, RoleResponseMapper];
 
 const repositories: Provider[] = [
   { provide: ROLE_REPOSITORY, useClass: RoleRepository },

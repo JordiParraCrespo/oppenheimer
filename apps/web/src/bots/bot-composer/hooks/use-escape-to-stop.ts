@@ -1,19 +1,9 @@
 import { useGlobalEvent } from '@oppenheimer/design-system-web';
+import { inField } from '@oppenheimer/frontend-web';
 import type { RefObject } from 'react';
 
 /** A popup the Escape belongs to: a dialog, a menu or a list open over the chat. */
 const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
-
-/** Whether a key press lands in a field someone writes in: a search box, a name being edited. */
-function inField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  );
-}
 
 /**
  * Escape stops the bot's turn under way, as the composer's Stop does, the

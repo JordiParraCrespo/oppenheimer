@@ -9,6 +9,17 @@ export interface TenantSourceRequest extends TenantRequest {
   session?: Record<string, unknown> | null;
 }
 
+/** Where `@OrganizationScoped` leaves a route's {@link OrganizationScope}. */
+export const ORGANIZATION_PARAM_KEY = 'organization_param';
+
+export type OrganizationSource = 'path' | 'query' | 'body';
+
+/** The field of a request that names the organization its route acts on. */
+export interface OrganizationScope {
+  param: string;
+  from: OrganizationSource;
+}
+
 /**
  * Stamps a request with its tenant — the only writer of `request.tenant`.
  * Bound to {@link REQUEST_TENANT}; the auth guards stamp through it, and
