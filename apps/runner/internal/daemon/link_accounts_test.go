@@ -27,7 +27,7 @@ import (
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
 
@@ -446,7 +446,7 @@ func TestWhatAnOlderRunnerMadeIsClaimedByTheMigratedAccountWhoeverMigrated(t *te
 		t.Fatal(err)
 	}
 	app := &Daemon{Deps: Deps{Homes: personsHomes{}, Paths: layout.Paths{Home: home}}}
-	if err := newCloudLedger(app.Paths.State()).record("s-old", "", codexCloudAgent, cloud.Started{ID: "task_1"}, time.Now()); err != nil {
+	if err := sessions.NewCloudLedger(app.Paths.State()).Record("s-old", "", "codex", sessionsdomain.CloudStarted{ID: "task_1"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	identities := pairapp.NewIdentities(pairapp.IdentitiesOptions{
@@ -471,7 +471,7 @@ func TestWhatAnOlderRunnerMadeIsClaimedByTheMigratedAccountWhoeverMigrated(t *te
 
 	app.claimUnowned(slog.New(slog.NewTextHandler(io.Discard, nil)))
 
-	if owner, _ := newCloudLedger(app.Paths.State()).owner("s-old"); owner != "acct_a" {
+	if owner, _ := sessions.NewCloudLedger(app.Paths.State()).Owner("s-old"); owner != "acct_a" {
 		t.Fatalf("the older runner's cloud start is owned by %q, want the migrated account", owner)
 	}
 	if session, err := svc.Get("a-folder"); err != nil || session.Owner != "acct_a" {
