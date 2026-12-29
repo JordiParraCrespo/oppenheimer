@@ -695,6 +695,34 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
     assert.equal(found, 5);
   });
 
+  // Regression: every file of `database/` was a repository, whose specs need Postgres, and the mappers moved there.
+  it('asks a unit spec about a mapper of `database/`, whose integration specs run it too', async () => {
+    const spec = (says) =>
+      linesOf(
+        "import { expect, it } from 'vitest';",
+        "import { basketOf } from '../database/basket.mapper';",
+        says,
+      );
+    const { prove } = shopWith({
+      'src/database/basket.mapper.ts': linesOf(
+        'type Row = { id: string; note: string };',
+        'export const basketOf = (row: Row) => ({ id: row.id, note: row.note });',
+      ),
+      'src/__tests__/basket.mapper.spec.ts': spec(
+        "it('has its id', () => expect(basketOf({ id: 'a', note: '' }).id).toBe('a'));",
+      ),
+      'src/__tests__/baskets.integration.spec.ts': spec(
+        "it('is read', () => expect(basketOf).toBeDefined());",
+      ),
+      'vitest.integration.config.ts': configWith({}),
+    });
+
+    const { text } = await prove();
+
+    assert.match(text, /basket\.mapper\.ts:2 .*dropped `note`: .* \(basket\.mapper\.spec\.ts\)/);
+    assert.match(text, /2 breaks tried, 1 noticed/);
+  });
+
   it('gives back what the specs took and judges again, when there is no room left for one', async () => {
     const { prove } = shopWith(GIVEN_BACK);
 
