@@ -19,6 +19,8 @@ describe('hasVisibleText', () => {
       '\u001b]11;?\u0007',
       '\u001b]0;a title\u001b\\',
       '\u001b7\u001b8',
+      // tmux 3.4 on attach to a pane that shows nothing: it picks a character set.
+      '\u001b[?2004h\u001b(B\u001b[m\u001b[1;24r\u001b[c\u001b[1;1H\u001b[K\r\n\u001b[K',
     ]) {
       expect(hasVisibleText(preamble), preamble).toBe(false);
     }

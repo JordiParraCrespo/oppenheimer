@@ -112,6 +112,7 @@ export function useTerminal(
     // to say over it. The pane may be a new session's, so this is set either way.
     setHasOutput(snapshot !== undefined);
     setHostWrote(false);
+    chat?.chat.setStarting(true);
     const unmount = mountSessionTerminal(container, stream, {
       agentWindow,
       readOnly,
@@ -141,6 +142,7 @@ export function useTerminal(
       setHistory(null);
       offStatus();
       releaseChat?.();
+      chat?.chat.setStarting(false);
       offEnd();
       unmount();
       stream.dispose();

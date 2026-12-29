@@ -113,6 +113,12 @@ export interface ChatState {
    */
   interruptible: boolean;
   /**
+   * The agent is not up on the terminal yet (`setStarting`). Until it is, the terminal turns the Enter after a message into a line break and
+   * the agent finds the words in its prompt, unsent: a message waits in the
+   * queue, and files wait to go (`started`).
+   */
+  starting: boolean;
+  /**
    * The slash commands the session's project gives its agent, from the
    * host's last reset; null until a host says, and from one that predates
    * them, when the composer offers the agent's built-ins alone.
@@ -151,6 +157,7 @@ const EMPTY: ChatState = {
   feedback: null,
   permission: null,
   interruptible: true,
+  starting: false,
   commands: null,
 };
 
@@ -422,14 +429,15 @@ export class SessionChat {
    * A message from the composer: sent now when the agent is free, queued
    * while it works, to go when its turn ends. Claude Code would queue a
    * message typed mid-turn too, but out of sight; this keeps it in the chat,
-   * where it can still be edited, sent now or taken back.
+   * where it can still be edited, sent now or taken back. One written while
+   * the agent starts waits there too.
    */
   post(message: string): void {
     const text = message.trim();
     if (text === '') return;
     // A source that cannot stop the turn keeps the message itself until the
     // agent takes it, so nothing waits here.
-    if (!this.busy() || !this.state.interruptible) {
+    if (!this.state.starting && (!this.busy() || !this.state.interruptible)) {
       this.send(message);
       return;
     }
@@ -451,7 +459,7 @@ export class SessionChat {
 
   /** Sends a queued message at once, into the turn under way, as the terminal would take it. */
   sendQueued(id: string): void {
-    if (!this.type) return;
+    if (!this.type || this.state.starting) return;
     const text = this.unqueue(id);
     if (text !== null) this.send(text);
   }
@@ -463,7 +471,7 @@ export class SessionChat {
    */
   private flush(): void {
     const [next, ...rest] = this.state.queued;
-    if (!next || !this.type || this.busy()) return;
+    if (!next || !this.type || this.state.starting || this.busy()) return;
     const during = this.queuedDuring;
     if (during && !this.state.turns.some((turn) => turn.id === during)) return;
     this.queuedDuring = null;
@@ -655,6 +663,28 @@ export class SessionChat {
     setTimeout(() => {
       if (this.type === type && this.busy()) type(ESCAPE);
     }, this.stopAgainMs);
+  }
+
+  /** Whether the agent on the terminal the chat types into is not up yet; what waited for it goes once it is. */
+  setStarting(starting: boolean): void {
+    if (this.state.starting === starting) return;
+    this.publish({ ...this.state, starting });
+    this.flush();
+  }
+
+  /**
+   * Resolves once the agent takes input: at once, unless it is starting.
+   * False when the terminal went away first.
+   */
+  started(): Promise<boolean> {
+    if (!this.state.starting) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const off = this.subscribe(() => {
+        if (this.state.starting) return;
+        off();
+        resolve(this.type !== null);
+      });
+    });
   }
 
   /**

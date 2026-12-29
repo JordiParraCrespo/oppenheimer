@@ -794,6 +794,7 @@ describe('SessionChat', () => {
       feedback: null,
       permission: null,
       interruptible: true,
+      starting: false,
       commands: null,
     });
     expect(before.turns).toHaveLength(2);
@@ -1554,6 +1555,48 @@ describe('a message on its way', () => {
     chat.apply({ entries: [JSON.stringify(user('u1', '/tmp/a.png /tmp/b.png'))] });
     expect(chat.snapshot().sending).toEqual([]);
     vi.useRealTimers();
+  });
+});
+
+// What breaks this: words typed before the agent has the terminal, whose Enter
+// it reads as a line break and leaves in its prompt.
+describe('a message written while the agent starts', () => {
+  it('waits, and goes once the agent has drawn', () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.setStarting(true);
+    chat.connect((data) => typed.push(data));
+    chat.post('Fix the flaky test');
+    const [queued] = chat.snapshot().queued;
+    chat.sendQueued(queued?.id ?? '');
+    chat.apply({ reset: true, entries: [] });
+    vi.advanceTimersByTime(60_000);
+    expect(typed).toEqual([]);
+    expect(chat.snapshot().queued.map(({ text }) => text)).toEqual(['Fix the flaky test']);
+
+    chat.setStarting(false);
+    vi.advanceTimersByTime(1000);
+    expect(typed).toEqual(['Fix the flaky test', '\r']);
+    expect(chat.snapshot().queued).toEqual([]);
+    expect(chat.snapshot().sending.map(({ text }) => text)).toEqual(['Fix the flaky test']);
+    vi.useRealTimers();
+  });
+
+  it('tells files when they may go, and that they may not once the terminal is gone', async () => {
+    const chat = new SessionChat();
+    expect(await chat.started()).toBe(true);
+    chat.setStarting(true);
+    const release = chat.connect(() => {});
+    const drew = chat.started();
+    chat.setStarting(false);
+    expect(await drew).toBe(true);
+
+    chat.setStarting(true);
+    const left = chat.started();
+    release();
+    chat.setStarting(false);
+    expect(await left).toBe(false);
   });
 });
 
