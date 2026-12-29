@@ -146,6 +146,7 @@ const (
 	CapabilityAttachmentChat           = "attachment.chat"
 	CapabilityAttachmentChatOlder      = "attachment.chat.older"
 	CapabilityAttachmentHistory        = "attachment.history"
+	CapabilityAttachmentInputReceived  = "attachment.input.received"
 	CapabilityDeviceScreen             = "device.screen"
 	CapabilityPortForward              = "port.forward"
 	CapabilityDesktopStream            = "desktop.stream"
@@ -244,6 +245,7 @@ const (
 	TypeAttachmentChatOlder     = "attachment.chat.older"
 	TypeAttachmentHistory       = "attachment.history"
 	TypeAttachmentHistoryPage   = "attachment.history.page"
+	TypeAttachmentInputReceived = "attachment.input.received"
 	TypeDeviceAttach            = "device.attach"
 	TypeDeviceInfo              = "device.info"
 	TypeDeviceInput             = "device.input"
@@ -363,6 +365,7 @@ var MessageTypes = []string{
 	TypeAttachmentChatOlder,
 	TypeAttachmentHistory,
 	TypeAttachmentHistoryPage,
+	TypeAttachmentInputReceived,
 	TypeDeviceAttach,
 	TypeDeviceInfo,
 	TypeDeviceInput,
@@ -540,6 +543,8 @@ func NewMessage(messageType string) (any, bool) {
 		return new(AttachmentHistory), true
 	case TypeAttachmentHistoryPage:
 		return new(AttachmentHistoryPage), true
+	case TypeAttachmentInputReceived:
+		return new(AttachmentInputReceived), true
 	case TypeDeviceAttach:
 		return new(DeviceAttach), true
 	case TypeDeviceInfo:
@@ -880,6 +885,7 @@ type SessionAttach struct {
 	Rows         int    `json:"rows"`
 	ReadOnly     bool   `json:"readOnly,omitempty"`
 	ChatTail     bool   `json:"chatTail,omitempty"`
+	InputStream  string `json:"inputStream,omitempty"`
 }
 
 // MessageType implements Body.
@@ -1511,6 +1517,17 @@ type AttachmentHistoryPage struct {
 
 // MessageType implements Body.
 func (AttachmentHistoryPage) MessageType() string { return TypeAttachmentHistoryPage }
+
+// AttachmentInputReceived is the `attachment.input.received` message.
+type AttachmentInputReceived struct {
+	Type         string `json:"type"`
+	AttachmentID uint32 `json:"attachmentId"`
+	Bytes        int64  `json:"bytes"`
+	Resumed      bool   `json:"resumed,omitempty"`
+}
+
+// MessageType implements Body.
+func (AttachmentInputReceived) MessageType() string { return TypeAttachmentInputReceived }
 
 // DeviceAttach is the `device.attach` message.
 type DeviceAttach struct {
