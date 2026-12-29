@@ -1,7 +1,7 @@
-import { globSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MODULE_MOCK } from './vitest-module-mock.mjs';
+import { splitByModuleMock } from './vitest-module-mock.mjs';
 
 /**
  * The three vitest projects of the packages with component specs (`apps/web`,
@@ -18,7 +18,7 @@ import { MODULE_MOCK } from './vitest-module-mock.mjs';
  *   enabled would be measuring the build step rather than the code.
  *
  * - `logic` is the `*.spec.ts` that only call functions: no DOM, no module mock
- *   ({@link isLogic}). Most of their time went to importing the design system and
+ *   ({@link logicSpecs}). Most of their time went to importing the design system and
  *   the domain package again for each file, so they share one module graph per
  *   worker, in Node. `vitest-shared-world.mjs` fails one that leaves something
  *   behind, and one that does need a DOM fails on the missing global: it says
@@ -53,29 +53,10 @@ const LOGIC_GUARD = fileURLToPath(new URL('./vitest-logic-guard.mjs', import.met
 /** Per worker: `apps/web` peaks at 5.1GB with it, 8.7GB without, and runs no slower. */
 const VM_MEMORY_LIMIT = '1GB';
 
-/** Whether a spec can share its module graph with others, and do without a DOM. */
-function isLogic(source) {
-  return !MODULE_MOCK.test(source) && !NEEDS_DOM.test(source);
-}
-
-/**
- * The specs of the `logic` project, by path from `root`.
- *
- * The scan reads specs only, so it refuses a module mock written in a helper:
- * the spec that imports it would leak the mock into its neighbours.
- */
+/** The specs of the `logic` project, by path from `root`. */
 function logicSpecs(root) {
-  const read = (file) => readFileSync(join(root, file), 'utf8');
-  const hidden = globSync('src/**/*.{ts,tsx}', { cwd: root, exclude: ALL_SPECS }).filter((file) =>
-    MODULE_MOCK.test(read(file)),
-  );
-  if (hidden.length > 0) {
-    throw new Error(
-      `vi.mock outside a spec is invisible to the isolation scan: ${hidden.join(', ')}. ` +
-        'Call it in each spec that needs the mock.',
-    );
-  }
-  return globSync(LOGIC_SPECS, { cwd: root }).filter((file) => isLogic(read(file)));
+  const { plain } = splitByModuleMock({ root, include: [LOGIC_SPECS] });
+  return plain.filter((file) => !NEEDS_DOM.test(readFileSync(join(root, file), 'utf8')));
 }
 
 /**
