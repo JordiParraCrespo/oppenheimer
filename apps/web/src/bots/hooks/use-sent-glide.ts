@@ -1,6 +1,6 @@
-import { isSendingBotTurn } from '@oppenheimer/frontend-consumer';
 import { useLatest, useSubscription } from '@oppenheimer/frontend-core/react';
 import { createContext, type RefObject, useContext, useMemo, useRef, useState } from 'react';
+import { isSendStored } from '../lib/sent-message';
 
 /**
  * The chat's scrolling pane, for what inside it moves the scroll: the pane,
@@ -46,9 +46,7 @@ function glideOf(
   sentId: string | undefined,
 ): string | undefined {
   if (sentId === named.id) return named.glide;
-  const stored =
-    named.id !== undefined && isSendingBotTurn(named.id) && sentId && !isSendingBotTurn(sentId);
-  return stored ? named.glide : sentId;
+  return isSendStored(named.id, sentId) ? named.glide : sentId;
 }
 
 /**
