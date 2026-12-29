@@ -115,10 +115,16 @@ export class TypedKeys {
     if (old > 0) this.log.splice(0, old);
   }
 
+  /**
+   * The attachment is gone. A pause it cut short told its reader nothing, so
+   * what is typed until the next one still goes on from what was let go.
+   */
+  away(): void {
+    if (this.now() - this.lostAt < PAUSE_MS) this.broken = true;
+  }
+
   /** These were typed with nowhere to send them yet. */
   hold(typed: Typed[]): void {
-    // It went on from typing that was let go, so what comes after it does too.
-    if (typed.length === 0) this.broken = true;
     for (const one of typed) {
       if (one.report) continue;
       if (this.broken) {

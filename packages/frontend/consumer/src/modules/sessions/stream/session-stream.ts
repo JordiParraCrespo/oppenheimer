@@ -431,6 +431,7 @@ export class AttachSessionStream implements SessionStream {
   private async connect(): Promise<void> {
     if (this.disposed) return;
     const thisEpoch = ++this.epoch;
+    this.keys.away();
     this.attached = false;
     this.typing = false;
     this.closedReason = null;
@@ -478,6 +479,7 @@ export class AttachSessionStream implements SessionStream {
     ws.onclose = (event: CloseEvent) => {
       if (thisEpoch !== this.epoch) return;
       this.socket = null;
+      this.keys.away();
       this.attached = false;
       this.typing = false;
       this.paths.reset();

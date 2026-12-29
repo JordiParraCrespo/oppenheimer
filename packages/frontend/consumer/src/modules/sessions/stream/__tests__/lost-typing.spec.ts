@@ -181,16 +181,21 @@ describe('typing over a lost connection', () => {
     expect(socket.typed()).toBe('\x03ls');
   });
 
-  it.each(['before', 'after'])(
-    'drops an Enter %s the terminal is back from a second loss inside the pause',
-    async (when) => {
+  it.each([
+    ['before', '/build'],
+    ['after', '/build'],
+    ['before', ''],
+    ['after', ''],
+  ])(
+    'drops an Enter %s the terminal is back from a second loss inside the pause, "%s" typed in it',
+    async (when, inPause) => {
       const stream = terminal();
       const first = await attach({ bytes: 0 });
       stream.send('rm -rf .');
       first.drop(ATTACH_CLOSE_CODES.REATTACH);
       (await attach({ bytes: 0 })).drop(1006);
       now += 200;
-      stream.send('/build');
+      stream.send(inPause);
       now += 2_000;
       if (when === 'before') stream.send('\r');
       const socket = await attach({ bytes: 0, resumed: true });
