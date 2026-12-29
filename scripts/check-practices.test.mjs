@@ -371,7 +371,6 @@ function withCommand(files) {
     '.agents/hooks',
     'scripts/check-practices.mjs',
     'scripts/practices/support',
-    'scripts/stale-sentences',
   ]) {
     cpSync(join(ROOT, path), join(root, path), { recursive: true });
   }

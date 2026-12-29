@@ -196,7 +196,7 @@ function letsMoreThrough(root, { base, moves }, path) {
   const [, practice] = /^(.+)\.ledger\.json$/.exec(path) ?? [];
   if (practice && before(`${practice}.mjs`) === null) return false;
   const text = before(path);
-  // `practice-review/change.mjs` merges for itself. What did not fit there is held against `main`.
+  // A tool may have merged this copy by itself. What did not fit there is held against `main`.
   const was = IN_CONFLICT.test(text ?? '') ? before(path, branchBase(root)) : text;
   try {
     return allowsMore(was, textOf(join(root, path)), moves);

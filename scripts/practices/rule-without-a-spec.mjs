@@ -2,8 +2,8 @@
  * A rule that only an integration test runs is held by nobody: that test tries one path of many,
  * so a side of the rule can go with everything green. A unit spec reaches a rule when it names it,
  * when a file it imports does, or when a rule it reaches is made of it. A method is named with its
- * class: every other entity has a `rename` too. Whether the spec then tries every side is for
- * `tests-prove` and the reviewer.
+ * class: every other entity has a `rename` too. Whether the spec then tries every side does not
+ * show here.
  */
 import { posix } from 'node:path';
 import ts from 'typescript';
