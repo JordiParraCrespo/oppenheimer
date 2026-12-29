@@ -117,7 +117,7 @@ function HostCard({
           <span className="text-[13px] text-fg">{state}</span>
           {seen ? <span className="figures text-[11.5px] text-fg-subtle">{seen}</span> : null}
         </div>
-        {action ? <span className="shrink-0 [&_button]:text-fg-muted [&_button:hover]:text-fg">{action}</span> : null}
+        {action ? <span className="min-w-0 @xl:shrink-0 [&_button]:text-fg-muted [&_button:hover]:text-fg">{action}</span> : null}
       </div>
       {offline ? (
         <div
@@ -214,7 +214,7 @@ const SKELETON_METAS = ['w-56', 'w-44', 'w-48'] as const;
 /**
  * A card's place while the hosts have not answered: the card's frame and
  * columns, a bar for the dot, the name and meta line, the state and last-seen,
- * and the menu's control, each at its line's height, so the card that
+ * and the controls of a host that answers, each at its line's height, so the card that
  * replaces it lands where it stood. `index` varies the widths.
  */
 function HostCardSkeleton({ index = 0, className, ...props }: React.ComponentProps<'div'> & { index?: number }) {
@@ -238,8 +238,12 @@ function HostCardSkeleton({ index = 0, className, ...props }: React.ComponentPro
             <Skeleton shape="sm" className="h-2 w-20" />
           </span>
         </div>
-        <span className="flex size-(--control-h-sm) shrink-0 items-center justify-center">
-          <Skeleton shape="sm" className="size-3.5" />
+        <span className="flex h-(--control-h-sm) items-center gap-2 @xl:shrink-0">
+          <Skeleton shape="pill" className="h-full w-33" />
+          <Skeleton shape="pill" className="h-full w-24" />
+          <span className="flex size-(--control-h-sm) shrink-0 items-center justify-center">
+            <Skeleton shape="sm" className="size-3.5" />
+          </span>
         </span>
       </div>
     </div>
