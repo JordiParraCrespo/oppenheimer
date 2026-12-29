@@ -8,15 +8,16 @@
   "scripts": {
     "start": "electron .",
     "lint": "biome check .",
-    "test": "node --test navigation.test.cjs release.test.cjs",
+    "test": "node --test navigation.test.cjs release.test.cjs releases.test.cjs",
     "test:electron": "node --test --test-timeout=20000 lifecycle.test.mjs",
     "pack:local": "electron-builder --dir --config builder.cjs --publish never",
-    "dist:mac": "electron-builder --mac --config release.cjs --publish never",
-    "dist:win": "electron-builder --win --config release.cjs --publish never"
+    "dist:mac": "electron-builder --mac --arm64 --x64 --config release.cjs --publish never",
+    "dist:linux": "electron-builder --linux AppImage --x64 --config release.cjs --publish never"
   },
   "dependencies": {
-    "ws": "8.22.0",
-    "electron-updater": "6.8.11"
+    "electron-updater": "6.8.11",
+    "semver": "7.8.5",
+    "ws": "8.22.0"
   },
   "devDependencies": {
     "electron": "45.7.0",

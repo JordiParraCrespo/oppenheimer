@@ -42,7 +42,7 @@ const OTHER_READERS = [
   },
   { pattern: /^RUNNER_/, reader: 'the Go runner', directory: 'apps/runner' },
   {
-    pattern: /^OPPENHEIMER_(CONSOLE_URL|UPDATE_URL|NO_BRIDGE|BENCH)$/,
+    pattern: /^OPPENHEIMER_(CONSOLE_URL|NO_BRIDGE|BENCH)$/,
     reader: 'the Electron app and release build',
     directory: 'apps/desktop',
   },

@@ -54,6 +54,50 @@ file_sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; el
 # The release keys stamped into an installer (scripts/runner/release.sh).
 installer_keys() { sed -n 's/^RELEASE_PUBLIC_KEYS="\([^"]*\)"$/\1/p' "$1" | head -n1; }
 
+# artifact_files <manifest> — the file name of every artifact it names.
+artifact_files() { jq -r '.artifacts[].url | sub(".*/"; "")' "$1"; }
+
+# check_artifacts <dir> <channel> <base URL> <file name regex> — the manifest is
+# one of that channel, and every artifact it names is served from <base URL>
+# and in <dir> with the digest and size it signed.
+check_artifacts() {
+  local dir="$1" channel="$2" base="$3" names="$4" name file url want got size
+  jq -e --arg c "$channel" '.schema == "oppenheimer.release/v1" and .channel == $c
+      and (.version | type == "string" and length > 0) and (.artifacts | type == "object" and length > 0)' \
+      "$dir/$channel.json" >/dev/null 2>&1 \
+    || die "$channel.json is not an oppenheimer.release/v1 manifest for the $channel channel"
+  while IFS=$'\t' read -r name url want size; do
+    file="${url##*/}"
+    [ "$url" = "$base/$file" ] \
+      || die "$channel.json points $name at $url, not at $base/ (build it with RELEASE_BASE_URL=https://$DEV_HOSTNAME/releases)"
+    [[ "$file" =~ $names ]] || die "$channel.json names an artifact this server does not serve: $file"
+    [ -f "$dir/$file" ] || die "$channel.json names $file, which is not in the release"
+    got="$(file_sha256 "$dir/$file")"
+    # A carried channel and an incoming one naming the same file with
+    # different bytes (the same version rebuilt) land here too.
+    [ "$got" = "$want" ] || die "$file does not match $channel.json: sha256 $got, the manifest signed $want; refusing"
+    [ "$(wc -c < "$dir/$file" | tr -d ' ')" = "$size" ] || die "$file is not the size $channel.json signed ($size bytes)"
+  done < <(jq -r '.artifacts | to_entries[] | [.key, .value.url, .value.sha256, (.value.size | tostring)] | @tsv' "$dir/$channel.json")
+}
+
+# check_nothing_else <dir> <expected names, spaced> — SHA256SUMS agrees with the
+# files, and there is no file beyond the expected ones.
+check_nothing_else() {
+  local dir="$1" expected="$2" want f
+  if [ -e "$dir/SHA256SUMS" ]; then
+    while read -r want f; do
+      f="${f#./}"
+      [ -f "$dir/$f" ] && [ "$(file_sha256 "$dir/$f")" = "$want" ] || die "SHA256SUMS disagrees with $f"
+    done < "$dir/SHA256SUMS"
+  fi
+  for f in "$dir"/*; do
+    case "$expected" in
+      *" ${f##*/} "*) ;;
+      *) die "the release has ${f##*/}, which no manifest names; refusing to publish it" ;;
+    esac
+  done
+}
+
 # check_set <dir> <incoming channels> [--new-keys] — the whole candidate set,
 # as hosts would see it after the swap: an installer carrying release keys;
 # every manifest in the set (the incoming ones and any carried over) signed by
@@ -62,7 +106,7 @@ installer_keys() { sed -n 's/^RELEASE_PUBLIC_KEYS="\([^"]*\)"$/\1/p' "$1" | head
 # in the field take the update; every artifact a manifest names present with
 # its digest and size, on this server's /releases; and nothing else.
 check_set() {
-  local dir="$1" incoming="$2" new_keys="${3:-}" keys live_keys f channel manifests="" name file url want got size
+  local dir="$1" incoming="$2" new_keys="${3:-}" keys live_keys channel manifests=""
   local base="https://$DEV_HOSTNAME/releases"
   local expected=" install.sh SHA256SUMS "
 
@@ -97,40 +141,13 @@ check_set() {
         fi ;;
     esac
 
-    jq -e --arg c "$channel" '.schema == "oppenheimer.release/v1" and .channel == $c
-        and (.version | type == "string" and length > 0) and (.artifacts | type == "object" and length > 0)' \
-        "$dir/$channel.json" >/dev/null 2>&1 \
-      || die "$channel.json is not an oppenheimer.release/v1 manifest for the $channel channel"
-    while IFS=$'\t' read -r name url want size; do
-      file="${url##*/}"
-      [ "$url" = "$base/$file" ] \
-        || die "$channel.json points $name at $url, not at $base/ (build it with RELEASE_BASE_URL=$base)"
-      [[ "$file" =~ ^runner_[0-9A-Za-z.+-]+_(darwin|linux)_(amd64|arm64)\.tar\.gz$ ]] \
-        || die "$channel.json names an artifact this server does not serve: $file"
-      [ -f "$dir/$file" ] || die "$channel.json names $file, which is not in the release"
-      got="$(file_sha256 "$dir/$file")"
-      # A carried channel and an incoming one naming the same file with
-      # different bytes (the same version rebuilt) land here too.
-      [ "$got" = "$want" ] || die "$file does not match $channel.json: sha256 $got, the manifest signed $want; refusing"
-      [ "$(wc -c < "$dir/$file" | tr -d ' ')" = "$size" ] || die "$file is not the size $channel.json signed ($size bytes)"
-      expected="$expected$file "
-    done < <(jq -r '.artifacts | to_entries[] | [.key, .value.url, .value.sha256, (.value.size | tostring)] | @tsv' "$dir/$channel.json")
+    check_artifacts "$dir" "$channel" "$base" '^runner_[0-9A-Za-z.+-]+_(darwin|linux)_(amd64|arm64)\.tar\.gz$'
+    expected="$expected$(artifact_files "$dir/$channel.json" | tr '\n' ' ')"
     ok "$channel.json $(jq -r .version "$dir/$channel.json") is signed and every artifact matches it"
   done
   [ -n "$manifests" ] || die "no stable.json or beta.json in the release"
 
-  if [ -e "$dir/SHA256SUMS" ]; then
-    while read -r want f; do
-      f="${f#./}"
-      [ -f "$dir/$f" ] && [ "$(file_sha256 "$dir/$f")" = "$want" ] || die "SHA256SUMS disagrees with $f"
-    done < "$dir/SHA256SUMS"
-  fi
-  for f in "$dir"/*; do
-    case "$expected" in
-      *" ${f##*/} "*) ;;
-      *) die "the release has ${f##*/}, which no manifest names; refusing to publish it" ;;
-    esac
-  done
+  check_nothing_else "$dir" "$expected"
   ok "install.sh carries the release keys; its sha256 is $(file_sha256 "$dir/install.sh")"
 }
 
@@ -159,6 +176,45 @@ receive_tar() {
   mkdir -p "$dir"
   tar -xf "$archive" -C "$dir" --no-same-owner --no-same-permissions || die "could not extract the tar on stdin"
   rm -f "$archive"
+}
+
+# read_release <dir | -> <into> — the release as it was handed over, a
+# directory or a tar on stdin, copied into <into>.
+read_release() {
+  local src="$1" into="$2"
+  if [ "$src" = - ]; then
+    [ ! -t 0 ] || die "pipe a tar of the release directory into stdin"
+    receive_tar "$into"
+  else
+    [ -d "$src" ] || die "no such directory: $src"
+    [ -z "$(find "$src" -mindepth 1 \( ! -type f -o -path "$src/*/*" \) -print -quit)" ] \
+      || die "$src holds something other than plain files (a directory or a link); refusing"
+    mkdir "$into"
+    cp -p "$src"/* "$into/"
+  fi
+}
+
+# carry_channels <live set> <next set> <incoming channels> — every channel this
+# publish does not bring, as it is live now, into the next set.
+carry_channels() {
+  local live="$1" next="$2" incoming="$3" other f
+  for other in stable beta; do
+    case " $incoming " in *" $other "*) continue ;; esac
+    [ -s "$live/$other.json" ] && [ -s "$live/$other.json.sig" ] || continue
+    for f in "$other.json" "$other.json.sig" $(artifact_files "$live/$other.json"); do
+      # A file the publish brings itself stays; the check compares its bytes
+      # with what the carried manifest signed.
+      [ -e "$next/$f" ] || [ ! -f "$live/$f" ] || ln "$live/$f" "$next/$f" 2>/dev/null || cp -p "$live/$f" "$next/$f"
+    done
+    log "carrying the live $other channel ($(jq -r .version "$live/$other.json")) into the new set"
+  done
+}
+
+# prune_sets <sets directory> <live set> — keep the newest few, and the live one.
+prune_sets() {
+  local sets="$1" live="$2" f
+  find "$sets" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%f\n' | sort -r | tail -n +$((KEEP_RELEASE_SETS + 1)) \
+    | while read -r f; do [ "$f" = "$live" ] || rm -rf "${sets:?}/$f"; done
 }
 
 # set_env <file> <KEY> <value> [--if-empty] — rewrite one KEY= line, or append
@@ -210,22 +266,13 @@ cmd_publish_release() {
   PUBLISH_OPENSSL="$(release_openssl)" || die "no OpenSSL 3 here, so a manifest signature cannot be checked"
   if [ -z "$check_only" ]; then lock; fi
 
-  local work f channel incoming="" other live="" previous="" version stamp set
+  local work f channel incoming="" live="" previous="" version stamp set
   install -d -m 0755 "$RELEASE_SETS"
   # Beside the live sets, so carrying a channel over is a hard link.
   work="$(mktemp -d "$RELEASE_SETS/.incoming.XXXXXX")"
   # shellcheck disable=SC2064 # the path is fixed now, on purpose
   trap "rm -rf '$work'" EXIT
-  if [ "$src" = - ]; then
-    [ ! -t 0 ] || die "pipe a tar of the release directory into stdin"
-    receive_tar "$work/in"
-  else
-    [ -d "$src" ] || die "no such directory: $src"
-    [ -z "$(find "$src" -mindepth 1 \( ! -type f -o -path "$src/*/*" \) -print -quit)" ] \
-      || die "$src holds something other than plain files (a directory or a link); refusing"
-    mkdir "$work/in"
-    cp -p "$src"/* "$work/in/"
-  fi
+  read_release "$src" "$work/in"
   for channel in stable beta; do
     [ -e "$work/in/$channel.json" ] && incoming="$incoming $channel"
   done
@@ -238,16 +285,7 @@ cmd_publish_release() {
   live="$(readlink -f "$PUBLIC/releases" 2>/dev/null || true)"
   if [ -L "$PUBLIC/releases" ] && [ -d "$live" ]; then
     previous="${live##*/}"
-    for other in stable beta; do
-      case " $incoming " in *" $other "*) continue ;; esac
-      [ -s "$live/$other.json" ] && [ -s "$live/$other.json.sig" ] || continue
-      for f in "$other.json" "$other.json.sig" $(jq -r '.artifacts[].url | sub(".*/"; "")' "$live/$other.json"); do
-        # A file the publish brings itself stays; check_set compares its bytes
-        # with what the carried manifest signed.
-        [ -e "$work/set/$f" ] || [ ! -f "$live/$f" ] || ln "$live/$f" "$work/set/$f" 2>/dev/null || cp -p "$live/$f" "$work/set/$f"
-      done
-      log "carrying the live $other channel ($(jq -r .version "$live/$other.json")) into the new set"
-    done
+    carry_channels "$live" "$work/set" "$incoming"
   fi
   check_set "$work/set" "$incoming" "$new_keys"
   [ -z "$check_only" ] || { ok "would publish (--check: nothing changed)"; return 0; }
@@ -300,7 +338,6 @@ cmd_publish_release() {
 
   # The newest few sets stay, for a look at what was live before; never the
   # live one. Only now, once nothing can need the previous set again.
-  find "$RELEASE_SETS" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%f\n' | sort -r | tail -n +$((KEEP_RELEASE_SETS + 1)) \
-    | while read -r f; do [ "$f" = "$set" ] || rm -rf "${RELEASE_SETS:?}/$f"; done
+  prune_sets "$RELEASE_SETS" "$set"
   ok "runner $version is live at https://$DEV_HOSTNAME/install.sh"
 }

@@ -5,44 +5,61 @@ const { setImmediate: nextTurn } = require('node:timers/promises');
 const release = require('./release.cjs');
 const { startUpdates } = require('./src/updates.cjs');
 
-test('release packages pin a secure console and update feed and require signing', (t) => {
+const KEY = `${'A'.repeat(43)}=`;
+const BUILD = {
+  APPLE_KEYCHAIN_PROFILE: 'test',
+  DESKTOP_VERSION: '1.2.0',
+  RELEASE_BASE_URL: 'https://console.example/releases',
+  RELEASE_PUBLIC_KEYS: KEY,
+  OPPENHEIMER_CONSOLE_URL: '',
+};
+
+function configure(changes = {}) {
   const original = process.env;
-  t.after(() => {
+  process.env = { ...original, ...BUILD, ...changes };
+  try {
+    return release();
+  } finally {
     process.env = original;
-  });
-  process.env = {
-    ...original,
-    APPLE_KEYCHAIN_PROFILE: 'test',
-    OPPENHEIMER_CONSOLE_URL: 'https://console.example',
-    OPPENHEIMER_UPDATE_URL: 'https://updates.example/mac/',
-  };
-  const config = release();
+  }
+}
+
+test('a release package pins its console, its feed and the keys it trusts, and requires signing', () => {
+  const config = configure();
   assert.equal(config.forceCodeSigning, true);
+  assert.equal(config.mac.notarize, true);
   if (process.platform !== 'darwin') {
     assert.throws(() => config.afterSign({ electronPlatformName: 'darwin' }), /on a Mac/);
   }
-  assert.equal(config.mac.notarize, true);
-  assert.deepEqual(config.mac.target, ['dmg', 'zip']);
-  assert.equal(config.win.target, 'nsis');
-  assert.equal(config.extraMetadata.consoleUrl, 'https://console.example/');
-  assert.equal(config.publish.url, 'https://updates.example/mac/');
-  for (const key of ['OPPENHEIMER_UPDATE_URL', 'OPPENHEIMER_CONSOLE_URL']) {
-    const valid = process.env[key];
-    for (const bad of [
-      '',
-      'http://example.org',
-      'https://user@example.org',
-      'https://example.org/?test=1',
-    ]) {
-      process.env[key] = bad;
-      assert.throws(release, /HTTPS/);
-    }
-    process.env[key] = valid;
+  assert.deepEqual(config.extraMetadata, {
+    version: '1.2.0',
+    release: {
+      consoleUrl: 'https://console.example/',
+      feed: { url: 'https://console.example/releases/desktop', channel: 'stable', keys: [KEY] },
+    },
+  });
+  const elsewhere = configure({ OPPENHEIMER_CONSOLE_URL: 'https://app.example' });
+  assert.equal(elsewhere.extraMetadata.release.consoleUrl, 'https://app.example/');
+});
+
+test('a pre-release version is a beta', () => {
+  const { extraMetadata } = configure({ DESKTOP_VERSION: '1.2.0-beta.1' });
+  assert.equal(extraMetadata.release.feed.channel, 'beta');
+});
+
+test('a release is not built without a version, a trusted key or secure addresses', () => {
+  assert.throws(() => configure({ DESKTOP_VERSION: '' }), /DESKTOP_VERSION/);
+  assert.throws(() => configure({ RELEASE_PUBLIC_KEYS: '' }), /refuses every update/);
+  assert.throws(() => configure({ RELEASE_PUBLIC_KEYS: `${KEY} nonsense` }), /RELEASE_PUBLIC_KEYS/);
+  for (const url of ['http://a.example', 'https://user@a.example', 'https://a.example/?test=1']) {
+    assert.throws(() => configure({ RELEASE_BASE_URL: url }), /RELEASE_BASE_URL/);
+    assert.throws(() => configure({ OPPENHEIMER_CONSOLE_URL: url }), /OPPENHEIMER_CONSOLE_URL/);
   }
+  assert.throws(() => configure({ RELEASE_BASE_URL: '' }), /RELEASE_BASE_URL/);
 });
 
 test('offline update checks are nonfatal and only an explicit restart installs', async (t) => {
-  const updater = new EventEmitter();
+  const updater = Object.assign(new EventEmitter(), { setFeedURL() {} });
   let checks = 0,
     installs = 0,
     response = 1;
@@ -71,7 +88,7 @@ test('offline update checks are nonfatal and only an explicit restart installs',
 });
 
 test('losing connectivity during an automatic download does not cause an unhandled rejection', async (t) => {
-  const updater = new EventEmitter();
+  const updater = Object.assign(new EventEmitter(), { setFeedURL() {} });
   updater.checkForUpdates = async () => ({
     downloadPromise: Promise.reject(new Error('interrupted')),
   });

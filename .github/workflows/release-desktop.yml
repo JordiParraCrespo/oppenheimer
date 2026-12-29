@@ -1,0 +1,129 @@
+# Build the desktop app for macOS and Linux and attach it to a GitHub Release,
+# together with the manifest installed apps read. The runner's release
+# (release-runner.yml) for the app: the same signing certificate, the same
+# offline key, the same server.
+#
+# The release manifest is **not signed here**. The Ed25519 key that authorises
+# an update lives offline and never enters CI; whoever holds it signs and
+# publishes with scripts/desktop/publish-dev.sh.
+#
+# A tag desktop-v0.2.0-beta.1 is a beta, desktop-v0.2.0 is stable.
+name: Release desktop
+
+on:
+  push:
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, without the desktop-v prefix (attached to no release)"
+        required: true
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: read
+
+env:
+  DESKTOP_VERSION: ${{ inputs.version }}
+  RELEASE_PUBLIC_KEYS: ${{ vars.RUNNER_RELEASE_PUBLIC_KEYS }}
+  RELEASE_BASE_URL: ${{ vars.RUNNER_RELEASE_BASE_URL }}
+  # Empty takes the origin of RELEASE_BASE_URL.
+  OPPENHEIMER_CONSOLE_URL: ${{ vars.DESKTOP_CONSOLE_URL }}
+
+jobs:
+  build:
+    name: Build for ${{ matrix.target }}
+    strategy:
+      matrix:
+        include:
+          - target: mac
+            os: macos-26
+          - target: linux
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    # Apple can hold a submission for notarization far longer than usual.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile --filter @oppenheimer/desktop
+
+      - name: Resolve the version
+        run: |
+          version="${DESKTOP_VERSION:-${GITHUB_REF_NAME#desktop-v}}"
+          printf '%s' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?' \
+            || { echo "::error::version '$version' is not x.y.z[-pre]"; exit 1; }
+          echo "DESKTOP_VERSION=$version" >> "$GITHUB_ENV"
+
+      # The runner keeps its App Store Connect key as rcodesign's JSON, whose
+      # private_key is the .p8 without its PEM armour; notarytool wants the .p8.
+      - name: Write the notarization key
+        if: matrix.target == 'mac'
+        env:
+          NOTARY_KEY: ${{ secrets.RUNNER_MACOS_NOTARY_KEY }}
+        run: node scripts/desktop/notary-key.mjs "$RUNNER_TEMP/notary-key.p8" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          CSC_LINK: ${{ matrix.target == 'mac' && secrets.RUNNER_MACOS_P12_BASE64 || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.target == 'mac' && secrets.RUNNER_MACOS_P12_PASSWORD || '' }}
+        run: pnpm --filter @oppenheimer/desktop dist:${{ matrix.target }}
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-${{ matrix.target }}
+          path: |
+            apps/desktop/dist/*.dmg
+            apps/desktop/dist/*.zip
+            apps/desktop/dist/*.AppImage
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Write the manifest and attach the release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: desktop-*
+          path: dist/desktop
+          merge-multiple: true
+
+      - name: Write the manifest
+        run: |
+          version="${DESKTOP_VERSION:-${GITHUB_REF_NAME#desktop-v}}"
+          node scripts/desktop/manifest.mjs "$version" dist/desktop
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          flags=(--latest=false)
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "desktop $VERSION" --generate-notes "${flags[@]}"
+          gh release upload "$GITHUB_REF_NAME" dist/desktop/* --clobber
+
+      - name: Say what is left to do
+        run: |
+          {
+            echo "### Desktop $VERSION built"
+            echo
+            echo "Installed apps do not see it yet: the manifest is unsigned, and the signing key never comes to CI."
+            echo "To sign and publish it, on the machine holding the offline key:"
+            echo
+            echo '```'
+            echo "DEV_SSH_HOST=<tailnet host> DEV_HOSTNAME=<public host> \\"
+            echo "  scripts/desktop/publish-dev.sh $VERSION /path/to/release.key"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,7 +1,14 @@
+const { SignedReleases } = require('./releases.cjs');
+
+const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+
 // Download in the background. Restart only after the user can save their work.
-function startUpdates(updater, dialog, copy) {
+function startUpdates(updater, dialog, copy, source) {
+  updater.setFeedURL({ provider: 'custom', updateProvider: SignedReleases, source });
+  // No block maps are published, so a partial download could only fail first.
+  updater.disableDifferentialDownload = true;
   updater.autoInstallOnAppQuit = false;
-  updater.on('error', () => console.warn('Oppenheimer update failed'));
+  updater.on('error', (error) => console.warn(`Oppenheimer update failed: ${error.message}`));
   updater.on('update-downloaded', async ({ version }) => {
     const { response } = await dialog.showMessageBox({
       type: 'info',
@@ -20,7 +27,7 @@ function startUpdates(updater, dialog, copy) {
       .then((result) => result?.downloadPromise)
       .catch(() => {});
   void check();
-  return setInterval(check, 6 * 60 * 60 * 1000).unref();
+  return setInterval(check, CHECK_EVERY_MS).unref();
 }
 
 module.exports = { startUpdates };

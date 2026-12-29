@@ -1,15 +1,17 @@
 // Oppenheimer desktop: the hosted console in a window, plus one bridge
 // to the runner on this machine (its 0600 Unix socket), so a session whose host
 // is this machine is attached with no network in between.
-const { app, BrowserWindow, ipcMain, shell, Menu, dialog, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, dialog, nativeTheme, net } = require('electron');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const WebSocket = require('ws');
 const { destination, isProviderLogin } = require('./navigation.cjs');
 
-const releaseUrl = app.isPackaged && require('../package.json').consoleUrl;
-const CONSOLE_URL = releaseUrl || (process.env.OPPENHEIMER_CONSOLE_URL ?? 'http://localhost:3000');
+// Written into the package by release.cjs; a local build has none of it.
+const release = app.isPackaged ? require('../package.json').release : undefined;
+const CONSOLE_URL =
+  release?.consoleUrl || (process.env.OPPENHEIMER_CONSOLE_URL ?? 'http://localhost:3000');
 const origin = new URL(CONSOLE_URL).origin;
 if (destination(CONSOLE_URL, origin) !== 'console') {
   throw new Error('OPPENHEIMER_CONSOLE_URL must be an HTTP or HTTPS address');
@@ -270,8 +272,14 @@ app.whenReady().then(() => {
     ]),
   );
   createWindow();
-  if (releaseUrl && (mac || process.platform === 'win32')) {
-    require('./updates.cjs').startUpdates(require('electron-updater').autoUpdater, dialog, copy);
+  if (release) {
+    require('./updates.cjs').startUpdates(require('electron-updater').autoUpdater, dialog, copy, {
+      ...release.feed,
+      platform: process.platform,
+      arch: process.arch,
+      // Chromium's, so a check goes through the system's proxy as the window does.
+      fetch: (url, init) => net.fetch(url, init),
+    });
   }
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });

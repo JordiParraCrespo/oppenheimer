@@ -33,7 +33,7 @@ pnpm --filter @oppenheimer/desktop test
 pnpm --filter @oppenheimer/desktop test:electron
 ```
 
-The first command tests link routing, release settings and update prompts. The second launches the workspace app with
+The first command tests link routing, release settings, the signed manifest and update prompts. The second launches the workspace app with
 a temporary profile, a loopback page and a simulated runner socket. It needs a
 display. On headless Linux prefix the second command with `xvfb-run -a`.
 The [research scripts](../../product/research/spikes/desktop-spike/) exercise
@@ -46,20 +46,44 @@ Run `pnpm --filter @oppenheimer/desktop pack:local` for an unpacked smoke build 
 File → New Console Window opens another view with the same sign-in. If the console
 is offline at launch, start the stack and select Retry.
 
-For a release, set `OPPENHEIMER_CONSOLE_URL` to the trusted HTTPS console and
-`OPPENHEIMER_UPDATE_URL` to a dedicated HTTPS directory for this platform and CPU
-architecture. Both are built into the release. Never put secrets in either URL.
-Build on the target OS with the signing identity available to electron-builder.
+## Release
 
-- On macOS, configure a Developer ID Application certificate and an Apple
-  notarization keychain profile (`APPLE_KEYCHAIN_PROFILE`). Run
-  `pnpm --filter @oppenheimer/desktop dist:mac` for the DMG and update ZIP.
-- On Windows, configure the publisher's signing certificate through the build
-  environment (`WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`). Run
-  `pnpm --filter @oppenheimer/desktop dist:win` for the NSIS installer.
+A release goes the runner's way: a tag builds it, the offline key signs it on
+your machine, and the dev server serves it. A version with a pre-release part
+is a **beta**, any other is **stable**.
 
-These commands require signing and do not publish. Test the installer on the
-target platform. For each new version, put the signed artifacts and blockmaps
-in the configured directory before replacing its latest-mac.yml or latest.yml.
-Keep the signing identity stable. Installed releases check at startup and every
-six hours, download in the background and ask before restarting.
+1. Push the tag, `desktop-v0.2.0-beta.1` or `desktop-v0.2.0`. The
+   `Release desktop` workflow builds a DMG and an update archive for Apple
+   silicon and Intel Macs and an AppImage for 64-bit Linux, and attaches them to
+   the GitHub release with an unsigned manifest.
+2. On the machine with the release key, sign and publish it:
+
+   ```sh
+   DEV_SSH_HOST=oppenheimer-dev DEV_HOSTNAME=dev.example.com \
+     scripts/desktop/publish-dev.sh 0.2.0-beta.1 ~/secure/runner-release.key
+   ```
+
+   It prints the addresses to download the app from.
+
+The workflow uses what the runner's release has already set up
+([Runner releases](../../deploy/dev/README.md#runner-releases)): the Developer ID
+certificate, the notarization key, `RUNNER_RELEASE_PUBLIC_KEYS` and
+`RUNNER_RELEASE_BASE_URL`. The app opens the console at that address; set the
+repository variable `DESKTOP_CONSOLE_URL` when it is somewhere else. Keep the
+certificate and the key: an installed app takes no update signed by another.
+
+There is no Windows release, for want of a certificate to sign one with. On
+Windows, run the app from the repository.
+
+### How an installed app updates
+
+It checks when it starts and every six hours, downloads in the background and
+asks before it restarts. It reads the same signed manifest a runner does
+(`src/releases.cjs`) and refuses one the release key did not sign, or a download
+whose digest is not the one signed. A beta follows both channels and takes the
+newer version, so it ends on the stable release it became. To try betas, install
+one.
+
+An app never goes back to an older version by itself. To undo a bad release,
+publish the previous code under a higher version. The files of earlier versions
+stay on their GitHub releases.
