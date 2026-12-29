@@ -10,13 +10,18 @@ import {
   DropdownMenuTrigger,
 } from '@oppenheimer/design-system-web';
 import { Clock } from '@oppenheimer/design-system-web/icons';
-import { eventLabel } from '@oppenheimer/frontend-consumer';
+import {
+  duplicateCard,
+  eventLabel,
+  githubCard,
+  scheduleCard,
+  type TriggerCard,
+} from '@oppenheimer/frontend-consumer';
 import { viewerTimeZone } from '@oppenheimer/frontend-web';
 import { EDITOR_SCHEDULE_FREQUENCIES, GITHUB_EVENT_TYPES } from '@oppenheimer/shared/automations';
 import { MAX_AUTOMATION_TRIGGERS } from '@oppenheimer/shared/schemas/automation';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { duplicateCard, githubCard, scheduleCard, type TriggerCard } from '../lib/automation-draft';
 import { GithubTriggerCard } from './github-trigger-card';
 import { ScheduleTriggerCard } from './schedule-trigger-card';
 

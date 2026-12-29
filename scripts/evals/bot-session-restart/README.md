@@ -27,7 +27,7 @@ person's message asking the bot to have that session do more.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-session-restart                          # every case, 3 runs each
 pnpm eval:bot-session-restart --case screenshot-es     # one case
 pnpm eval:bot-session-restart --runs 5

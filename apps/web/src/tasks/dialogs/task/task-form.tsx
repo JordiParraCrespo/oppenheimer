@@ -7,6 +7,7 @@ import {
   TaskPriorityIcon,
   Textarea,
 } from '@oppenheimer/design-system-web';
+import type { TaskFormOutput, TaskFormValues } from '@oppenheimer/frontend-consumer';
 import {
   DictationField,
   dictateIntoField,
@@ -21,12 +22,7 @@ import { type ReactNode, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type ProjectFieldSearch, ProjectSelectRow } from '../../components/project-select-row';
-import {
-  type TaskFormInput,
-  type TaskFormOutput,
-  type TaskFormValues,
-  taskHolds,
-} from '../../lib/task-form';
+import { type TaskFormInput, taskHolds } from '../../lib/task-form';
 import { ChoiceRow } from './choice-row';
 import { TaskDueRow } from './task-due-row';
 import { TaskFocusRow } from './task-focus-row';

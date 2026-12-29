@@ -79,7 +79,7 @@ function toolsOf(): EvalTool[] {
     },
   } as unknown as CommandBus;
   const routines = new BotRoutineToolsFactory(commandBus, queryBus, {} as never).definitions();
-  const notices = new BotNoticeToolsFactory({} as never)
+  const notices = new BotNoticeToolsFactory({} as never, {} as never)
     .definitions()
     .filter((definition) => ['notify', 'nothing_to_report'].includes(definition.name));
   return [...routines, ...notices].map((definition) => {

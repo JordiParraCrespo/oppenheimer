@@ -12,12 +12,12 @@ import {
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, IsNull, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
-import { BotAttachmentMapper } from '../bot-attachment.mapper';
 import {
   BOT_ATTACHMENT_SEND_WINDOW_MS,
   type BotAttachmentEntity,
 } from '../domain/messages/bot-attachment.entity';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import { BotAttachmentMapper } from './bot-attachment.mapper';
 import { BotAttachmentOrmEntity } from './bot-attachment.orm-entity';
 import type { BotAttachmentRepositoryPort } from './bot-attachment.repository.port';
 

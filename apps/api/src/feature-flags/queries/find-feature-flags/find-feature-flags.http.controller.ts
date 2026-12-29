@@ -8,7 +8,7 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { FeatureFlagResponseDto } from '../../dtos/feature-flag.response.dto';
-import { FeatureFlagMapper } from '../../feature-flag.mapper';
+import { FeatureFlagResponseMapper } from '../../dtos/feature-flag-response.mapper';
 import { type FeatureFlagView, FindFeatureFlagsQuery } from './find-feature-flags.query';
 
 @ApiTags('Feature flags')
@@ -19,7 +19,7 @@ import { type FeatureFlagView, FindFeatureFlagsQuery } from './find-feature-flag
 export class FindFeatureFlagsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: FeatureFlagMapper,
+    private readonly mapper: FeatureFlagResponseMapper,
   ) {}
 
   @Get('admin')

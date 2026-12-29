@@ -14,7 +14,7 @@ import type {
   TelegramMessage,
   TelegramMessageDraft,
 } from '../domain/telegram-message.types';
-import { TelegramMessageMapper } from '../telegram-message.mapper';
+import { TelegramMessageMapper } from './telegram-message.mapper';
 import { TelegramMessageOrmEntity } from './telegram-message.orm-entity';
 import type {
   TelegramAccountRef,

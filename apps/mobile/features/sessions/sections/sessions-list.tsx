@@ -12,6 +12,7 @@ import {
   missingProjectIds,
   type SessionEntity,
   sessionAgentLabel,
+  sessionDotOf,
   sessionSearchOf,
 } from '@oppenheimer/frontend-consumer';
 import {
@@ -34,7 +35,6 @@ import { SessionRow } from '../components/session-row';
 import { SessionRowSkeleton } from '../components/session-row-skeleton';
 import {
   askOf,
-  dotOf,
   FILTER_LABEL,
   filterCounts,
   leadKeyOf,
@@ -150,7 +150,7 @@ export function SessionsList() {
             first={index === 0}
             name={session.name}
             agentInitial={agent.charAt(0)}
-            dot={dotOf(session)}
+            dot={sessionDotOf(session)}
             meta={[lead, agent, placeOf(session)].filter(Boolean).join(' · ')}
             ask={needsInput(session) ? askOf(session) : null}
             age={formatAge(session.lastEventAt ?? session.createdAt, now, t)}

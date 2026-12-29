@@ -7,18 +7,24 @@ import {
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import type { FileHandOff } from './file-hand-off';
+import type { KnownWaits } from './known-waits';
+import type { UnsentMessage } from './unsent-message';
 
 /** How a session pane reads its session: the grid, or the chat (0.7). */
 export type SessionView = 'terminal' | 'chat';
 
 /**
- * The view every session pane opens on, a member's and a guest's: the
- * terminal, which draws at once from the grid this tab kept of the session
- * (`terminal-snapshots.ts`), where the chat waits for the host to resend the
- * whole transcript each time the pane mounts, moving between sessions too.
- * Chat is a press away once that transcript has come (`useChatReading`).
+ * The view a member's session pane opens on. The terminal shows until the host sends the chat, and stays for an agent that
+ * has none (`useChatReading`). Coming back to a session draws the chat this
+ * tab kept of it (`session-chats.ts`), with no wait for the host.
  */
-export const DEFAULT_SESSION_VIEW: SessionView = 'terminal';
+export const DEFAULT_SESSION_VIEW: SessionView = 'chat';
+
+/**
+ * The view a share opens on. A guest is not told which agent it is nor when
+ * it waits, so their chat could not say that a dialog is up in the terminal.
+ */
+export const DEFAULT_SHARED_VIEW: SessionView = 'terminal';
 
 /**
  * What a session pane hands its terminal about the chat: the chat its stream
@@ -38,10 +44,12 @@ export interface PaneReading {
   files?: FileHandOff;
 }
 
-/** What the chat's composer needs to carry files: the session they go to, and the pane's hand-off. */
+/** What the pane lends its chat's composer: the session files go to, its hand-off, and what outlives a visit to the terminal: a message not sent, the waits dealt with. */
 export interface ChatAttach {
   sessionId: string;
   files: FileHandOff;
+  unsent: UnsentMessage;
+  waits: KnownWaits;
 }
 
 /** A tool's kind as the chat names it: a plan or a task list is never in a group. */

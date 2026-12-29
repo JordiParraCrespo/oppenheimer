@@ -24,7 +24,7 @@ func (h *linkHandler) takes() []link.Take {
 		}),
 		link.On(func(m link.Hint) {
 			h.logger.Warn("hint from the control plane", slog.String("kind", m.Kind), slog.String("detail", m.Detail))
-			if m.Kind == "update_required" && h.daemon.Updates != nil {
+			if m.Kind == link.HintUpdateRequired && h.daemon.Updates != nil {
 				h.daemon.Updates.NoteRefused()
 			}
 		}),

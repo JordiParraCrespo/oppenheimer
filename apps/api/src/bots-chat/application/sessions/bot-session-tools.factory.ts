@@ -13,7 +13,6 @@ import { StopSessionCommand } from '../../../sessions/commands/stop-session/stop
 import type { SessionCommandResult } from '../../../sessions/domain/session-command.types';
 import type { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
-import { closeSummary, promptSummary } from '../../bot-session-tool.mapper';
 import {
   type SessionActionVerb,
   sessionActionAnswer,
@@ -48,6 +47,7 @@ import {
   sessionStartPlaceOf,
 } from './bot-cloud-session.policy';
 import { BotSessionStartResolver } from './bot-session-start.resolver';
+import { closeSummary, promptSummary } from './bot-session-text.policy';
 import { BotSessionWatchResolver } from './bot-session-watch.resolver';
 
 /** How long `sessions_start` waits for a cloud session's id: the runner's own start limit. */

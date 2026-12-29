@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 
 /**
  * A table row's ellipsis: Edit, Run now, Pause or Resume, Duplicate, Delete
- * (the frame's order). Props in, choice out: the mutations are the section's.
+ * (the frame's order). Props in, choice out: the mutations are the table's.
  * The trigger and the menu both stop the click: the menu is portaled, but a
  * React event still bubbles to the row, which would open the automation's
  * page under a pick (and unmount the table's delete confirm with it).

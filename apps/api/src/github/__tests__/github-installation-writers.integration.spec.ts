@@ -3,13 +3,13 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
+import { GithubInstallationMapper } from '../database/github-installation.mapper';
 import { GithubInstallationOrmEntity } from '../database/github-installation.orm-entity';
 import { GithubInstallationRepository } from '../database/github-installation.repository';
 import {
   GithubInstallationEntity,
   type RefreshInstallationProps,
 } from '../domain/github-installation.entity';
-import { GithubInstallationMapper } from '../github-installation.mapper';
 
 /**
  * Two writers on one installation row, against a real Postgres: a disconnect, a

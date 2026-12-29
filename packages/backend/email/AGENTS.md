@@ -35,7 +35,7 @@ src/
 - Templates are **React Email** components rendered via `render.ts`. The
   package holds the layout and the account emails (reset, verification,
   welcome, invitation); a product notice is a `sendAction` call with copy the
-  API's `queue/email-job.mapper.ts` writes, not a template here.
+  API's `queue/infrastructure/email-job.mapper.ts` writes, not a template here.
 - Ships **CommonJS**.
 
 ## Commands

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -58,11 +59,26 @@ func markedGroups(table, mark string) []int {
 		}
 		fields := strings.Fields(line)
 		pid, err := strconv.Atoi(fields[0])
-		if err == nil && pid > 1 && len(fields) > 2 && fields[1] == fields[0] && filepath.Base(fields[2]) == "git" {
+		if err == nil && pid > 1 && len(fields) > 2 && fields[1] == fields[0] &&
+			(filepath.Base(fields[2]) == "git" || spacedGit(line)) {
 			groups = append(groups, pid)
 		}
 	}
 	return groups
+}
+
+// spacedGit reports whether a line of ps runs a git whose path has spaces, as
+// one inside an app does once a wrapper or Apple's own git started it. ps does
+// not quote them, so what stands before the first setting must be a file:
+// `/usr/bin/agent why does /usr/bin/git` is none.
+func spacedGit(line string) bool {
+	command, _, _ := strings.Cut(line, " -c ")
+	from := strings.Index(command, "/")
+	if from < 0 || filepath.Base(command) != "git" || strings.Trim(command[:from], " 0123456789") != "" {
+		return false
+	}
+	info, err := os.Stat(command[from:])
+	return err == nil && info.Mode().IsRegular()
 }
 
 // groupGone reports whether a process group ended within limit.

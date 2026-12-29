@@ -19,6 +19,7 @@ export function useBoardFilter(): BoardFilter {
     select: (rows) => projectIdsOfSlugs(slugs, rows),
   });
   // Until the projects load, a narrowed board shows nothing rather than everything.
+  // allow(failure-drawn-as-empty): PlanFilters says when this read fails, with Retry.
   const ids = slugs.length ? (projectIds ?? []).join(',') : undefined;
   return useMemo(
     () => ({

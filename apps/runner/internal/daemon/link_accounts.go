@@ -2,10 +2,13 @@ package daemon
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
 )
 
 // accountLinks is the daemon's links, one per paired account, and the
@@ -56,6 +59,64 @@ func (l *accountLinks) get(account string) *linkHandler {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.links[account]
+}
+
+// all is every account's link.
+func (l *accountLinks) all() []*linkHandler {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Collect(maps.Values(l.links))
+}
+
+// commandsUnderWay counts the lanes at work on every link. The runner's own
+// update is left out: it would wait for itself.
+func (l *accountLinks) commandsUnderWay() int {
+	n := 0
+	for _, h := range l.all() {
+		if h.lanes != nil {
+			n += h.lanes.busy(laneHostUpdate)
+		}
+	}
+	return n
+}
+
+// reached is how this version gets on with the control plane, wanted being
+// whether any account should have a link. It is reached once any account's
+// link has held and did not fail since, or with no account to have one for.
+// failing is every link failing on this version's own account, again and
+// again, and away every link's last try ended by something else. A link that
+// is wanted and missing is none of the three: something is wrong here before a
+// link is even tried.
+func (l *accountLinks) reached(wanted bool) (reached, failing, away bool) {
+	links := l.all()
+	failing, away = len(links) > 0, len(links) > 0
+	for _, h := range links {
+		client, ok := h.client.(linkHealth)
+		if !ok {
+			continue
+		}
+		state := client.State()
+		if state.Held && state.Faults == 0 {
+			return true, false, false
+		}
+		failing = failing && state.Faults >= upddomain.MaxLinkFaults
+		away = away && state.Faults == 0 && state.Err != nil && !state.Stalled
+	}
+	return !wanted, failing, away
+}
+
+// progress is what every link's client did so far, and whether one is served.
+func (l *accountLinks) progress() (steps uint64, serving bool) {
+	for _, h := range l.all() {
+		if client, ok := h.client.(linkHealth); ok {
+			n, up := client.Progress()
+			steps, serving = steps+n, serving || up
+		}
+	}
+	return steps, serving
 }
 
 // of is the link of the account session belongs to.

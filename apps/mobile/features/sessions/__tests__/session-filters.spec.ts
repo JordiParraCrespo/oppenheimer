@@ -2,7 +2,6 @@ import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { describe, expect, it } from 'vitest';
 import {
   askOf,
-  dotOf,
   filterCounts,
   leadKeyOf,
   matchesFilter,
@@ -46,16 +45,6 @@ describe('the Sessions tab', () => {
       running: 1,
       failed: 2,
     });
-  });
-
-  it('colours each dot as its chip counts it, so the list and the chips agree', () => {
-    expect([waiting, running, failed, refused].map(dotOf)).toEqual([
-      'waiting',
-      'running',
-      'failed',
-      'failed',
-    ]);
-    expect(dotOf(stopped)).toBe('idle');
   });
 
   it('leads a refused delete with why it is red, and any other row with its state', () => {

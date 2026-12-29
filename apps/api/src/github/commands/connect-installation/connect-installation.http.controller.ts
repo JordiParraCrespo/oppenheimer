@@ -12,8 +12,8 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { GithubNoActiveOrganizationError } from '../../application/github-errors.factory';
 import type { GithubInstallationEntity } from '../../domain/github-installation.entity';
+import { GithubInstallationResponseMapper } from '../../dtos/github-installation-response.mapper';
 import { InstallationResponseDto } from '../../dtos/installation.response.dto';
-import { GithubInstallationMapper } from '../../github-installation.mapper';
 import { FindInstallationQuery } from '../../queries/find-installation/find-installation.query';
 import { ConnectInstallationCommand } from './connect-installation.command';
 import { ConnectInstallationRequest } from './connect-installation.request.dto';
@@ -28,7 +28,7 @@ export class ConnectInstallationHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: GithubInstallationMapper,
+    private readonly mapper: GithubInstallationResponseMapper,
   ) {}
 
   @Post()

@@ -18,6 +18,15 @@ export interface AccountErasurePort {
 }
 
 /**
+ * What refuses to lose the account: a row that names it, in a workspace that
+ * stays. Asked before anything is erased, because the user row goes last and
+ * its foreign keys would refuse once the rest was gone.
+ */
+export interface AccountHoldPort {
+  holdsAccount(userId: string): Promise<boolean>;
+}
+
+/**
  * The order the contributions run in, each after the one before it:
  *
  * 1. `automations` — the workspace's automations and their runs, first so

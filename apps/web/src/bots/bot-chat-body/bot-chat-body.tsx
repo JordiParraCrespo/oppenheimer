@@ -31,7 +31,7 @@ import { useReadBotOnOpen } from './hooks/use-read-bot-on-open';
  * `children` lead the transcript: the head's failure to read the bot again.
  *
  * The chips are made here, not in the composer, so the draft the composer
- * owns never re-renders them; and this section owns their save. The save
+ * owns never re-renders them; and this component owns their save. The save
  * writes the pick into the bot it reads, so a picked value shows at once, a
  * refused one snaps back and says why above the box. A bot left on a provider
  * with no key, while another has one, is moved onto it the same way.
@@ -46,8 +46,9 @@ export function BotChatBody({
   /** Whether the transcript shows each turn's tool calls, the head's choice. */
   toolCallsShown: boolean;
   /**
-   * Where a dropped image is taken: anywhere on the `pane` on the bot's own
-   * page, on its `box` alone beside a session, where the rest is the session's.
+   * What of the screen is the bot's, for a dropped image, Escape and an
+   * approval's keys: the whole `pane` on its own page, its `box` and cards
+   * alone beside a session, where the rest is the session's.
    */
   dropsOn: 'pane' | 'box';
   children?: ReactNode;
@@ -90,7 +91,11 @@ export function BotChatBody({
       <div className="@container">
         <div className="px-3 pb-3 @2xl:px-8 @2xl:pb-4">
           <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
-            <BotApprovalCard botId={bot.id} name={bot.name} />
+            <BotApprovalCard
+              botId={bot.id}
+              name={bot.name}
+              keysFrom={dropsOn === 'box' ? 'card' : 'page'}
+            />
             <BotQuestionCard botId={bot.id} />
             <BotFormCard botId={bot.id} name={bot.name} />
             <ErrorAlert

@@ -25,8 +25,11 @@ export const DEFAULT_JOB_OPTIONS = {
  * Retries for work whose owing row lives in Postgres. The outbox marks a row
  * processed once the job is added, so the retries are the queue's: a job that
  * throws on a transient fault (the database, GitHub, a session create) is
- * tried again with backoff. What outlives the retries — or a Redis entry lost
- * outright — is re-staged by each module's sweep, from the rows still owed.
+ * tried again with backoff. What outlives the retries, or a Redis entry lost
+ * outright, is staged again only where a sweep looks for the rows still owed:
+ * `restageUnprocessed` for inbound events, `restageStalled` for automation runs.
+ * Every other queue gives such a job up, so work that must not be lost there
+ * needs a sweep of its own.
  */
 export const DURABLE_JOB_OPTIONS = {
   attempts: 8,

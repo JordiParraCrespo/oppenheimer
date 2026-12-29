@@ -1,8 +1,8 @@
 import { FieldDescription } from '@oppenheimer/design-system-web';
+import type { AutomationDraft } from '@oppenheimer/frontend-consumer';
 import { useProject } from '@oppenheimer/frontend-consumer/react';
 import { AUTOMATION_PLACE_RULES } from '@oppenheimer/shared/automations';
 import { useTranslation } from 'react-i18next';
-import type { AutomationDraft } from '../lib/automation-draft';
 import type { WherePatch } from './lib/where-patch';
 import { WhereCode } from './where-code';
 import { WhereRunsOn } from './where-runs-on';

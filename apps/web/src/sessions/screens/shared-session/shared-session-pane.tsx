@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSessionChat } from '../../hooks/use-session-chat';
-import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../../lib/chat-view';
+import { DEFAULT_SHARED_VIEW, type PaneReading, type SessionView } from '../../lib/chat-view';
 import { shareRefusalOf } from '../../lib/share-session';
 import { SessionChat } from '../../session-chat/session-chat';
 import { SharedEndsIn } from './shared-ends-in';
@@ -38,7 +38,7 @@ export function SharedSessionPane({ slug }: { slug: string }) {
   const { data: session, error, refetch } = useSuspenseSharedSession(slug);
   // A guest's chat is kept apart from a member's of the same session.
   const chat = useSessionChat(`share:${slug}`);
-  const [view, setView] = useState<SessionView>(DEFAULT_SESSION_VIEW);
+  const [view, setView] = useState<SessionView>(DEFAULT_SHARED_VIEW);
   const refusal = error ? shareRefusalOf(error) : null;
   if (refusal) return <SharedRefusal refusal={refusal} slug={slug} />;
 

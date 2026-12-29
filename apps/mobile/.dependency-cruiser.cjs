@@ -4,4 +4,5 @@ module.exports = require('@oppenheimer/tsconfig/depcruise/frontend-app.cjs')({
   platform: 'mobile',
   routes: 'app',
   features: 'features',
+  lib: 'lib',
 });

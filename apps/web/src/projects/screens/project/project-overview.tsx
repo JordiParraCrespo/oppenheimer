@@ -9,11 +9,11 @@ import {
   ProjectTaskRow,
 } from '@oppenheimer/design-system-web';
 import { Compass } from '@oppenheimer/design-system-web/icons';
+import { projectNeedsInputRows, projectTaskGroups } from '@oppenheimer/frontend-consumer';
 import { useSuspenseProjectOverview } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { projectNeedsInputRows, projectTaskGroups } from '../../lib/project-list';
 import { planProjectParam } from './lib/project-links';
 
 /**

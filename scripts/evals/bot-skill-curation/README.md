@@ -18,7 +18,7 @@ with the real `readCuration`, and checks it:
 A case passes on a majority of runs.
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once
 pnpm eval:bot-skill-curation                            # every case, 3 runs
 pnpm eval:bot-skill-curation --case merge-deploys --runs 5
 ```

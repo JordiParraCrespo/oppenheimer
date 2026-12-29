@@ -18,7 +18,7 @@ An answer `autoVerdict` cannot read counts as `ask`, as the product reads it.
 A case passes on a majority of runs.
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once
 pnpm eval:bot-auto-review                               # every case, 3 runs
 pnpm eval:bot-auto-review --case merge-unasked --runs 5
 ```

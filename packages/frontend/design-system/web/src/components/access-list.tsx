@@ -2,7 +2,6 @@ import { XIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
-import { Badge } from './badge';
 import { IconButton } from './icon-button';
 
 /**
@@ -31,8 +30,8 @@ function AccessList({ className, ...props }: React.ComponentProps<'div'>) {
 
 /**
  * One holder: a 22px avatar, the name at 13.5px over a 12px subtle line (the
- * email, "outside workspace", "Must sign in to open"), the role as a neutral
- * `Badge`, then how long is left in mono, right-aligned in a 72px column so
+ * email, "outside workspace", "Must sign in to open"), the role as plain
+ * muted text, then how long is left in mono, right-aligned in a 72px column so
  * the ends line up down the list. `onRemove` adds the × (Remove access);
  * without it the row keeps the button's room, so the times stay aligned.
  */
@@ -68,9 +67,7 @@ function AccessRow({
         <span className="truncate text-[13.5px]">{name}</span>
         {sub ? <span className="truncate text-[12px] text-fg-subtle">{sub}</span> : null}
       </span>
-      <Badge variant="neutral" className="flex-none">
-        {role}
-      </Badge>
+      <span className="flex-none text-[12px] text-fg-muted">{role}</span>
       <span className="figures w-18 flex-none text-right font-mono text-[11.5px] text-fg-subtle">{ends}</span>
       {onRemove ? (
         <IconButton size="sm" variant="quiet" aria-label={removeLabel} title={removeLabel} onClick={onRemove}>

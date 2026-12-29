@@ -1,5 +1,4 @@
-import type { BotToolStep } from '@oppenheimer/frontend-consumer';
-import { traceRuns } from '../../lib/explored-steps';
+import { type BotToolStep, traceRuns } from '@oppenheimer/frontend-consumer';
 import { BotTraceRun } from './bot-trace-run';
 
 /**

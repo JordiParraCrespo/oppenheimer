@@ -11,14 +11,6 @@ import { AllowWhatsappChatCommand } from '../../../whatsapp/commands/allow-whats
 import { RevokeWhatsappChatCommand } from '../../../whatsapp/commands/revoke-whatsapp-chat/revoke-whatsapp-chat.command';
 import type { WhatsappChatGrantEntity } from '../../../whatsapp/domain/whatsapp-chat-grant.entity';
 import { FindWhatsappChatGrantsQuery } from '../../../whatsapp/queries/find-whatsapp-chat-grants/find-whatsapp-chat-grants.query';
-import {
-  describeWhatsappAccount,
-  describeWhatsappGrant,
-  describeWhatsappTarget,
-  fenceWhatsapp,
-  WHATSAPP_UNTRUSTED_NOTE,
-  whatsappTargetOfGrant,
-} from '../../bot-whatsapp-tool.mapper';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {
   type BotToolArea,
@@ -31,6 +23,14 @@ import {
   BotWhatsappAccountsResolver,
   whatsappChatInput as chat,
 } from './bot-whatsapp-accounts.resolver';
+import {
+  describeWhatsappAccount,
+  describeWhatsappGrant,
+  describeWhatsappTarget,
+  fenceWhatsapp,
+  WHATSAPP_UNTRUSTED_NOTE,
+  whatsappTargetOfGrant,
+} from './bot-whatsapp-text.policy';
 
 /**
  * The turns offered the tools that change who may talk on a number: the

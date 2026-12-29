@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
@@ -157,4 +158,4 @@ func (h *linkHandler) run(lane string, m link.Body, job func()) {
 }
 
 // beside runs job, what m asks for, on a goroutine of its own.
-func (h *linkHandler) beside(m link.Body, job func()) { go h.tracked(m, job)() }
+func (h *linkHandler) beside(m link.Body, job func()) { crash.Go("a command", h.tracked(m, job)) }

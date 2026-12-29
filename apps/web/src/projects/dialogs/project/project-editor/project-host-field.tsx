@@ -1,8 +1,8 @@
 import { Skeleton } from '@oppenheimer/design-system-web';
+import type { ProjectFormValues } from '@oppenheimer/frontend-consumer';
 import { QueryState } from '@oppenheimer/frontend-web';
 import { type Control, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { ProjectFormValues } from './lib/project-draft';
 import { ProjectHostChips } from './project-host-chips';
 
 /**

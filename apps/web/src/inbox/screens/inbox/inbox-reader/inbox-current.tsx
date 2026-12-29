@@ -8,6 +8,7 @@ import {
   useNow,
 } from '@oppenheimer/design-system-web';
 import { ChevronLeft } from '@oppenheimer/design-system-web/icons';
+import { waitsOnAnswer } from '@oppenheimer/frontend-consumer';
 import { useSessions } from '@oppenheimer/frontend-consumer/react';
 import { formatAge } from '@oppenheimer/frontend-web';
 import { Duration, Time } from '@oppenheimer/shared/time';
@@ -18,7 +19,6 @@ import { useInboxListing } from '../../../hooks/use-inbox-listing';
 import { useInboxMarks } from '../../../hooks/use-inbox-marks';
 import { useMarkRead } from '../../../hooks/use-inbox-read';
 import { inboxCopy, inboxFrom } from '../../../lib/inbox-copy';
-import { waitsOnAnswer } from '../../../lib/inbox-pending';
 import { useDeckMoves } from './hooks/use-deck-moves';
 import { InboxDeckAlerts } from './inbox-deck-alerts';
 import { InboxItemMessage } from './inbox-item-message/inbox-item-message';

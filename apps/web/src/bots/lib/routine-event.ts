@@ -1,7 +1,5 @@
-import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
+import { type RoutineEvent, routineNeedsOwner } from '@oppenheimer/frontend-consumer';
 import type { TFunction } from 'i18next';
-
-type RoutineEvent = Extract<NonNullable<BotMessageEntity['event']>, { kind: 'routine' }>;
 
 const ROUTINE_REASONS = [
   'expired',
@@ -19,16 +17,6 @@ const ROUTINE_REASONS = [
 function reasonText(reason: string | null, t: TFunction): string {
   const known = ROUTINE_REASONS.find((candidate) => candidate === reason);
   return t(`bots.chat.routineReason.${known ?? 'unknown'}`);
-}
-
-/**
- * Whether a routine's activity needs its owner, which is the only kind the
- * chat shows, as a notice: a run that did not happen, or a pause they did
- * not make.
- */
-export function routineNeedsOwner(event: RoutineEvent): boolean {
-  if (event.activity === 'failed') return true;
-  return event.activity === 'paused' && event.reason !== null && event.reason !== 'user';
 }
 
 /** A routine's activity in words, for its notice in the chat and for an export: "Created routine “Morning PR digest”". */

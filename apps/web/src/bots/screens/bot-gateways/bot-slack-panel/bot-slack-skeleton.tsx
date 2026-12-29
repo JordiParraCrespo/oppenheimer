@@ -9,7 +9,6 @@ export function BotSlackSkeleton() {
         align="center"
         aria-hidden
         meta={<Skeleton shape="sm" className="h-2.5 w-48" />}
-        kind={<Skeleton shape="sm" className="h-2 w-20" />}
         actions={<Skeleton shape="pill" className="h-7 w-32" />}
       >
         <Skeleton shape="sm" className="h-3 w-24" />

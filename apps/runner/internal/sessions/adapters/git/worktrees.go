@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
@@ -133,6 +136,11 @@ func (c *Client) fill(ctx context.Context, store, path string, checkout []string
 	}
 	_, err = c.run(ctx, command{timeout: fetchTimeout, dir: path, mark: checkoutMark(path)}, checkout...)
 	done()
+	if err != nil && ctx.Err() == nil && c.hookFailed(ctx, path, checkout, err) {
+		c.logger.Warn("a post-checkout hook failed; the session goes on with its files checked out",
+			slog.String("worktree", path), slog.Any("error", err))
+		err = nil
+	}
 	if err == nil {
 		// One left locked would be taken for half made, with an agent in it.
 		_, err = c.run(context.WithoutCancel(ctx), command{timeout: quickTimeout, dir: store}, "worktree", "unlock", path)
@@ -145,6 +153,38 @@ func (c *Client) fill(ctx context.Context, store, path string, checkout []string
 		c.discard(ctx, store, path)
 	}
 	return err
+}
+
+// hookFailed reports whether checkout, which ended with err in the worktree at
+// path, did its own work. git runs the person's post-checkout hook last and
+// ends with the hook's status, whatever it is, and git's own switch or clone
+// keeps the files then. Before the hook git writes the index and then moves
+// HEAD, so both are read rather than what a hook printed.
+func (c *Client) hookFailed(ctx context.Context, path string, checkout []string, err error) bool {
+	var ended *exec.ExitError
+	if !errors.As(err, &ended) || !ended.Exited() {
+		return false
+	}
+	quick := command{timeout: quickTimeout, dir: path, stdout: true}
+	index, err := c.run(ctx, quick, "rev-parse", "--git-path", "index")
+	if err != nil {
+		return false
+	}
+	if index = strings.TrimSpace(index); !filepath.IsAbs(index) {
+		index = filepath.Join(path, index)
+	}
+	// The worktree was added with no index, so one is there only once a
+	// checkout wrote every file.
+	if _, err := os.Stat(index); err != nil {
+		return false
+	}
+	at := slices.Index(checkout, "-b")
+	if at < 0 {
+		return true
+	}
+	// A spare had its index already: here it is the branch that says so.
+	head, err := c.run(ctx, quick, "symbolic-ref", "--quiet", "HEAD")
+	return err == nil && strings.TrimSpace(head) == "refs/heads/"+checkout[at+1]
 }
 
 // turn waits until fewer than maxCheckouts are writing files and answers what

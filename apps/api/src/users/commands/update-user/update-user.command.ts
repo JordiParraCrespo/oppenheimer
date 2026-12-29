@@ -2,6 +2,8 @@ import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 
 export class UpdateUserCommand extends CommandBase {
   readonly userId: string;
+  /** The administrator asking, held to `AccountChangePolicy`; absent when nobody else is. */
+  readonly actorId?: string;
   readonly firstName?: string;
   readonly lastName?: string;
   readonly isActive?: boolean;
@@ -9,6 +11,7 @@ export class UpdateUserCommand extends CommandBase {
   constructor(props: CommandProps<UpdateUserCommand>) {
     super(props);
     this.userId = props.userId;
+    this.actorId = props.actorId;
     this.firstName = props.firstName;
     this.lastName = props.lastName;
     this.isActive = props.isActive;

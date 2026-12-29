@@ -21,11 +21,11 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { TelegramAccountNotFoundError } from '../../application/telegram-errors.factory';
 import { TelegramAccountResponseDto } from '../../dtos/telegram-account.response.dto';
+import { TelegramAccountResponseMapper } from '../../dtos/telegram-account-response.mapper';
 import {
   FindTelegramAccountsQuery,
   type TelegramAccountView,
 } from '../../queries/find-telegram-accounts/find-telegram-accounts.query';
-import { TelegramAccountMapper } from '../../telegram-account.mapper';
 import { UpdateTelegramAccountCommand } from './update-telegram-account.command';
 import { UpdateTelegramAccountRequest } from './update-telegram-account.request.dto';
 
@@ -39,7 +39,7 @@ export class UpdateTelegramAccountHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: TelegramAccountMapper,
+    private readonly mapper: TelegramAccountResponseMapper,
   ) {}
 
   @Patch('accounts/:id')

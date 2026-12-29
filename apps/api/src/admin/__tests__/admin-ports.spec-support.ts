@@ -19,7 +19,9 @@ export function adminAuthFake(answers: Partial<AdminAuthPort> = {}): AdminAuthFa
     setRole: vi.fn(answers.setRole ?? fake.unexpected('setRole')),
     ban: vi.fn(answers.ban ?? fake.unexpected('ban')),
     unban: vi.fn(answers.unban ?? fake.unexpected('unban')),
-    remove: vi.fn(answers.remove ?? fake.unexpected('remove')),
+    assertMayDeleteUsers: vi.fn(
+      answers.assertMayDeleteUsers ?? fake.unexpected('assertMayDeleteUsers'),
+    ),
     setPassword: vi.fn(answers.setPassword ?? fake.unexpected('setPassword')),
     listSessions: vi.fn(answers.listSessions ?? fake.unexpected('listSessions')),
     revokeSessionById: vi.fn(answers.revokeSessionById ?? fake.unexpected('revokeSessionById')),

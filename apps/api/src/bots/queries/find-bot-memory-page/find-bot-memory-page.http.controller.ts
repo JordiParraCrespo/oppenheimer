@@ -20,9 +20,9 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
-import { BotMemoryFactMapper } from '../../bot-memory-fact.mapper';
 import type { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
 import { BotMemoryFactPageResponseDto } from '../../dtos/bot-memory-fact.response.dto';
+import { BotMemoryFactResponseMapper } from '../../dtos/bot-memory-fact-response.mapper';
 import { FindBotMemoryPageQuery } from './find-bot-memory-page.query';
 
 @ApiTags('Bots')
@@ -34,7 +34,7 @@ import { FindBotMemoryPageQuery } from './find-bot-memory-page.query';
 export class FindBotMemoryPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotMemoryFactMapper,
+    private readonly mapper: BotMemoryFactResponseMapper,
   ) {}
 
   @Get(':id/memory/page')

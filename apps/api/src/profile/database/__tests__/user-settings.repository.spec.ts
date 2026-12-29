@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { UserSettingsEntity } from '../../domain/user-settings.entity';
-import { ProfileMapper } from '../../profile.mapper';
+import { ProfileMapper } from '../profile.mapper';
 import { UserSettingsOrmEntity } from '../user-settings.orm-entity';
 import { UserSettingsRepository } from '../user-settings.repository';
 

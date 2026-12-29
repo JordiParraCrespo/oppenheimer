@@ -1,10 +1,10 @@
+import type { AutomationDraft } from '@oppenheimer/frontend-consumer';
 import {
   useCloudAgentModels,
   useCloudAgentStatus,
   useHosts,
 } from '@oppenheimer/frontend-consumer/react';
 import { isVendorPlace } from '@oppenheimer/shared/automations';
-import type { AutomationDraft } from '../../lib/automation-draft';
 import { agentModels } from '../lib/agent-models';
 
 /**

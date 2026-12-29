@@ -9,5 +9,8 @@ func HourOf(at string) int64 {
 	if err != nil {
 		t = time.Now()
 	}
-	return t.Unix() / 3600 * 3600
+	return HourAt(t)
 }
+
+// HourAt is the start of the hour t falls in.
+func HourAt(t time.Time) int64 { return t.Unix() / 3600 * 3600 }

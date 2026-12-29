@@ -1,0 +1,42 @@
+{
+  "name": "@oppenheimer/evals-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Evaluates what a model does: cases, repeated runs, checks, judges, and one version against another",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "node": [
+        "./dist/node/index.d.ts"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
+  },
+  "devDependencies": {
+    "@oppenheimer/tsconfig": "workspace:^",
+    "@types/node": "^22.20.1",
+    "dependency-cruiser": "^18.1.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.0"
+  }
+}

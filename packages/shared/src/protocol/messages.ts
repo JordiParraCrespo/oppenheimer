@@ -65,6 +65,7 @@ import {
 } from './ports.js';
 import {
   attachmentIdSchema,
+  catalogCodeSchema,
   checkoutIdSchema,
   codexEnvironmentRefSchema,
   commandIdSchema,
@@ -192,6 +193,12 @@ export const RUNNER_CAPABILITIES = [
    * in the console without moving the pane anyone else is looking at.
    */
   'attachment.history',
+  /**
+   * Answers a `session.attach` that names an `inputStream` with
+   * `attachment.input.received`: how much of that stream reached the
+   * terminal, so a browser that lost its connection sends the rest again.
+   */
+  'attachment.input.received',
   /**
    * Answers `device.attach`: the session has a simulator or emulator of its
    * own on this host, whose screen streams as JPEG frames and which takes
@@ -817,6 +824,14 @@ export const sessionAttachSchema = z.object({
    * cuts a conversation nobody can scroll back through.
    */
   chatTail: z.boolean().optional(),
+  /**
+   * The browser's own name for everything one terminal of its types, kept
+   * across its reconnects. The runner counts what it typed into the pane under
+   * it and answers with `attachment.input.received`; a later attach of the
+   * same stream ends the earlier one, whose late keystrokes would otherwise
+   * be typed twice. Set only for a runner that named that capability.
+   */
+  inputStream: z.uuid().optional(),
 });
 
 export type SessionAttachMessage = z.infer<typeof sessionAttachSchema>;
@@ -1113,7 +1128,7 @@ export const hostDiagnosisSchema = z.object({
          * Names the problem for good (`DOCTOR_033`), whatever its words; absent
          * when `ok`. Open: a newer runner finds what this release does not know.
          */
-        code: z.string().min(1).max(32).optional(),
+        code: catalogCodeSchema.optional(),
         /** One sentence: the state when `ok`, the problem otherwise. */
         says: z.string().max(HOST_FINDING_MAX_TEXT),
         /** What to do about it. */
@@ -1958,8 +1973,7 @@ export type WelcomeMessage = z.infer<typeof welcomeSchema>;
 export const commandFailedSchema = z.object({
   type: z.literal('command.failed'),
   commandId: commandIdSchema,
-  /** A catalog code (`SESS_003`, `TMUX_001`), so the console can render it. */
-  code: z.string().min(1).max(32),
+  code: catalogCodeSchema,
   detail: z.string().max(500).optional(),
 });
 
@@ -2152,6 +2166,22 @@ export const attachmentHistoryPageSchema = z.object({
 
 export type AttachmentHistoryPageMessage = z.infer<typeof attachmentHistoryPageSchema>;
 
+/**
+ * How many bytes of an attach's `inputStream` the runner has typed into the
+ * pane, over every attachment that carried it: sent once, when the attachment
+ * opens. `resumed` is absent when the runner does not know the stream (its
+ * first attach, or the runner restarted), and `bytes` is then 0: nobody can
+ * say which of the keystrokes sent before arrived.
+ */
+export const attachmentInputReceivedSchema = z.object({
+  type: z.literal('attachment.input.received'),
+  attachmentId: attachmentIdSchema,
+  bytes: z.number().int().nonnegative(),
+  resumed: z.boolean().optional(),
+});
+
+export type AttachmentInputReceivedMessage = z.infer<typeof attachmentInputReceivedSchema>;
+
 // the union
 
 /**
@@ -2218,6 +2248,7 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   attachmentChatOlderSchema,
   attachmentHistorySchema,
   attachmentHistoryPageSchema,
+  attachmentInputReceivedSchema,
   deviceAttachSchema,
   deviceInfoSchema,
   deviceInputSchema,

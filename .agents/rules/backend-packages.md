@@ -122,7 +122,7 @@ in its own diff.
 - `react`, `@react-email/components`, `@react-email/render` are **production** deps (not devDeps)
 - Templates live in `src/templates/` as React components: the layout and the
   account emails. A product notice is `sendAction` with copy the API writes
-  (`apps/api/src/queue/email-job.mapper.ts`), not a template in the package
+  (`apps/api/src/queue/infrastructure/email-job.mapper.ts`), not a template in the package
 
 ## Shared config dependency
 

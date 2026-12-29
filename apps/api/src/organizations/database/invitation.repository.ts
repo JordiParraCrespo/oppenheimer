@@ -9,9 +9,9 @@ import {
   readListPage,
 } from '../../config/list-page';
 import type { Invitation } from '../domain/invitation.types';
-import { OrganizationMapper } from '../organization.mapper';
 import { InvitationOrmEntity } from './invitation.orm-entity';
 import type { InvitationRepositoryPort } from './invitation.repository.port';
+import { OrganizationMapper } from './organization.mapper';
 
 const INVITATIONS_ORDER = byInstant('invitation', 'DESC');
 

@@ -16,7 +16,7 @@ import { isBodyTooLarge, rawBodyOf } from '../../../config/raw-body-parser';
 import { AutomationWebhookBodyTooLargeError } from '../../application/automation-errors.factory';
 import type { ReceivedWebhook } from '../../domain/routines/routine-webhook.types';
 import { RoutineWebhookReceivedResponseDto } from '../../dtos/routine-webhook.response.dto';
-import { RoutineWebhookMapper } from '../../routine-webhook.mapper';
+import { RoutineWebhookResponseMapper } from '../../dtos/routine-webhook-response.mapper';
 import { ReceiveRoutineWebhookCommand } from './receive-routine-webhook.command';
 
 /**
@@ -71,6 +71,6 @@ export class ReceiveRoutineWebhookHttpController {
         idempotencyKey,
       }),
     );
-    return RoutineWebhookMapper.receivedToResponse(received);
+    return RoutineWebhookResponseMapper.receivedToResponse(received);
   }
 }

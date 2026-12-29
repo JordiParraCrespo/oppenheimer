@@ -1,8 +1,8 @@
-import type { BotTurnEntity } from '@oppenheimer/frontend-consumer';
+import { type BotTurnEntity, turnDurationMs } from '@oppenheimer/frontend-consumer';
 import { formatTimeAway } from '@oppenheimer/frontend-web';
 import { botModelOf } from '@oppenheimer/shared/schemas/bot';
 import type { TFunction } from 'i18next';
-import { compactTokens, type TrailView, turnDurationMs } from '../../lib/chat-turns';
+import { compactTokens, type TrailView } from '../../lib/turn-trail';
 
 /**
  * The words of a finished turn's trail: Stopped first when someone pressed

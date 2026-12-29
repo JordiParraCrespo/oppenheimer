@@ -69,6 +69,25 @@ const PUBLIC: Record<string, string> = {
 };
 
 /**
+ * Public routes with no `@Throttle` of their own, and what holds an anonymous
+ * caller back instead. "The app's limit" is `RATE_LIMIT_DEFAULT_LIMIT`, a
+ * minute, per address for a caller with no credential.
+ */
+const NO_LIMIT_OF_ITS_OWN: Record<string, string> = {
+  'GET /v1/health': "the app's limit; it reads nothing",
+  'GET /v1/health/capabilities': "the app's limit; it reads the configuration",
+  'GET /v1/ready': "the app's limit; the deploy gate asks it",
+  'GET /v1/metrics': "the app's limit; METRICS_TOKEN is checked before anything is read",
+  'GET /v1/auth/device-accounts': "the app's limit; it reads the sessions of the caller's cookies",
+  'GET /v1/feature-flags': "the app's limit; it answers from the flags held in memory",
+  'POST /v1/routine-webhooks/:token': "the app's limit, then the routine's own caps by the hour",
+  'POST /v1/slack/events':
+    'nothing (`@SkipThrottle`), since Slack sends a refused event again; one lookup, then the HMAC',
+  'POST /v1/github/webhook':
+    'nothing (`@SkipThrottle`), on a body of up to 25 MB; the HMAC is checked before it is parsed',
+};
+
+/**
  * Every place the API accepts a socket, keyed by file: how the handshake is
  * authenticated, and the method whose call does it. The call must still be in
  * the file as code (`calls`), so the entry cannot outlive the check it
@@ -124,6 +143,20 @@ describe('route authentication coverage', () => {
   it('gives every public route a non-trivial reason', () => {
     const weak = Object.entries(PUBLIC).filter(([, reason]) => reason.trim().length < 30);
     expect(weak).toEqual([]);
+  });
+
+  it('limits every public route by itself, unless the ledger says what does', () => {
+    const unlimited = routes
+      .filter(({ route, file }) => {
+        const code = withoutComments(readFileSync(resolve(SRC, file), 'utf8'));
+        return route in PUBLIC && !code.includes('@Throttle(');
+      })
+      .map((route) => route.route);
+
+    expect(
+      unlimited.sort(),
+      'Add @Throttle with what one caller needs, and document its 429 (api-config.md#Rate limiting)',
+    ).toEqual(Object.keys(NO_LIMIT_OF_ITS_OWN).sort());
   });
 
   it('lists every place that accepts a socket, and only those', () => {

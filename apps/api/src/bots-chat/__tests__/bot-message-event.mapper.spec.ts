@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BotMessageMapper } from '../bot-message.mapper';
+import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
 import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import { BotMessageResponseMapper } from '../dtos/bot-message-response.mapper';
 
 /**
  * A message's stored event, whatever its `event` jsonb holds: read into the
@@ -296,14 +297,14 @@ describe('a stored event', () => {
   it.each(KINDS)('of kind %s reads, answers and stores as itself', (kind, raw, json) => {
     const message = stored({ unknownField: 1, ...raw, kind }, 'event');
     expect(JSON.stringify(message.event)).toBe(json);
-    expect(JSON.stringify(new BotMessageMapper().toResponse(message).event)).toBe(json);
+    expect(JSON.stringify(new BotMessageResponseMapper().toResponse(message).event)).toBe(json);
     expect(JSON.stringify(new BotMessageMapper().toPersistence(message).event)).toBe(json);
   });
 
   it.each(LEAST)('of kind %s falls back on what it cannot read', (kind, raw, json) => {
     const message = stored({ ...raw, kind }, 'event');
     expect(JSON.stringify(message.event)).toBe(json);
-    expect(JSON.stringify(new BotMessageMapper().toResponse(message).event)).toBe(json);
+    expect(JSON.stringify(new BotMessageResponseMapper().toResponse(message).event)).toBe(json);
   });
 
   // Every field a kind needs, wrong one at a time: the rest of the row is readable.
@@ -350,7 +351,7 @@ describe('a stored event', () => {
     expect(stored(null, 'user').event).toBeNull();
     expect(stored({}, 'user').event).toBeNull();
     expect(stored({ kind: 'eclipse' }, 'user').event).toBeNull();
-    const response = new BotMessageMapper().toResponse(stored(null, 'user'));
+    const response = new BotMessageResponseMapper().toResponse(stored(null, 'user'));
     expect(response.event).toBeNull();
   });
 

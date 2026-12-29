@@ -48,7 +48,7 @@ solves one in a way that made no sense.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-blocked-run                          # every case, 3 runs each
 pnpm eval:bot-blocked-run --case closed-first-time # one case
 pnpm eval:bot-blocked-run --runs 5

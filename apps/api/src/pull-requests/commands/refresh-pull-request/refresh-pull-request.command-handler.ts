@@ -5,9 +5,9 @@ import { loggedError } from '@oppenheimer/backend-core';
 import type { PullRequestSnapshot } from '../../../github/application/pull-requests/pull-request-access.port';
 import type { PullRequestReadPort } from '../../../github/application/pull-requests/pull-request-read.port';
 import { PULL_REQUEST_READS } from '../../../github/github.di-tokens';
+import { storedPullRequestOf } from '../../application/stored-pull-request.factory';
 import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';
 import type { WatchedRepositoryRepositoryPort } from '../../database/watched-repository.repository.port';
-import { PullRequestQueueMapper } from '../../pull-request-queue.mapper';
 import {
   PULL_REQUEST_REPOSITORY,
   WATCHED_REPOSITORY_REPOSITORY,
@@ -33,7 +33,6 @@ export class RefreshPullRequestCommandHandler
     private readonly pulls: PullRequestRepositoryPort,
     @Inject(PULL_REQUEST_READS)
     private readonly reads: PullRequestReadPort,
-    private readonly mapper: PullRequestQueueMapper,
   ) {}
 
   async execute({
@@ -58,7 +57,7 @@ export class RefreshPullRequestCommandHandler
       });
       return false;
     }
-    await this.pulls.upsert([this.mapper.fromSnapshot(organizationId, snapshot, new Date())]);
+    await this.pulls.upsert([storedPullRequestOf(organizationId, snapshot, new Date())]);
     return true;
   }
 }

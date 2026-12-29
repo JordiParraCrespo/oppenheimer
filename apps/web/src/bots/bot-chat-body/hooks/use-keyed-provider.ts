@@ -1,9 +1,9 @@
+import { keyedProviderFor } from '@oppenheimer/frontend-consumer';
 import { useModelProviders } from '@oppenheimer/frontend-consumer/react';
 import { useOncePer } from '@oppenheimer/frontend-core/react';
 import type { BotProvider } from '@oppenheimer/shared/schemas/bot';
 import { botProvidersOf } from '@oppenheimer/shared/schemas/model-provider';
 import { useRef } from 'react';
-import { keyedProviderFor } from '../../lib/bot-engine';
 
 /**
  * A bot left on a provider with no key, while another provider has one (a

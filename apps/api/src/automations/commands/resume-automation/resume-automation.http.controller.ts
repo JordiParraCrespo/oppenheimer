@@ -18,9 +18,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { AutomationMapper } from '../../automation.mapper';
 import type { AutomationDetail } from '../../domain/automation-read.types';
 import { AutomationResponseDto } from '../../dtos/automation.response.dto';
+import { AutomationResponseMapper } from '../../dtos/automation-response.mapper';
 import { FindAutomationQuery } from '../../queries/find-automation/find-automation.query';
 import { ResumeAutomationCommand } from './resume-automation.command';
 
@@ -34,7 +34,7 @@ export class ResumeAutomationHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: AutomationMapper,
+    private readonly mapper: AutomationResponseMapper,
   ) {}
 
   @Post(':id/resume')

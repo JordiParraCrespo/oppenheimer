@@ -1,16 +1,11 @@
+import { synthesisModels, synthesisVoices } from '@oppenheimer/frontend-consumer';
 import {
   MODEL_PROVIDER_CATALOG,
   type ModelProvider,
 } from '@oppenheimer/shared/schemas/model-provider';
 import { POLISH_OFF, type VoiceSettings } from '@oppenheimer/shared/schemas/voice';
 import type { TFunction } from 'i18next';
-import {
-  AUTOMATIC,
-  shownModel,
-  synthesisModels,
-  synthesisVoices,
-  type VoiceRow,
-} from '../../lib/voice-settings';
+import { AUTOMATIC, shownModel, type VoiceRow } from '../../lib/voice-settings';
 
 /** A select's value for "a voice of the account's own", which opens the voice id dialog. */
 export const OWN_VOICE = '__own_voice__';

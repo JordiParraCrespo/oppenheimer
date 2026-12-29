@@ -11,8 +11,8 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
-import { BotNoticeMapper } from '../../bot-notice.mapper';
 import type { NamedBotNotice } from '../../database/bot-notice.repository.port';
+import { BotNoticeResponseMapper } from '../../dtos/bot-notice-response.mapper';
 import { WorkspaceBotNoticePageResponseDto } from '../../dtos/workspace-bot-notice.response.dto';
 import { FindWorkspaceBotNoticesPageQuery } from './find-workspace-bot-notices-page.query';
 
@@ -25,7 +25,7 @@ import { FindWorkspaceBotNoticesPageQuery } from './find-workspace-bot-notices-p
 export class FindWorkspaceBotNoticesPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotNoticeMapper,
+    private readonly mapper: BotNoticeResponseMapper,
   ) {}
 
   @Get('page')

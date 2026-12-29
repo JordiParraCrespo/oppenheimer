@@ -8,6 +8,7 @@ import { cloudRunsFake } from '../../cloud-agents/__tests__/cloud-agents-ports.s
 import { CloudSessionSyncResolver } from '../application/cloud/cloud-session-sync.resolver';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
+import { WorkSessionMapper } from '../database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
@@ -15,7 +16,6 @@ import { mintSessionSlug } from '../domain/naming/session-slug.policy';
 import { encodeSessionListCursor } from '../domain/session-list-cursor.policy';
 import { FindSessionsQuery } from '../queries/find-sessions/find-sessions.query';
 import { FindSessionsQueryHandler } from '../queries/find-sessions/find-sessions.query-handler';
-import { WorkSessionMapper } from '../work-session.mapper';
 import { workSessionRepositoryFake } from './session-repository.spec-support';
 
 /**

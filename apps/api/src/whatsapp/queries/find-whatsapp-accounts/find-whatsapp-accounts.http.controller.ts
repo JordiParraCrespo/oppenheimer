@@ -10,7 +10,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { WhatsappAccountResponseDto } from '../../dtos/whatsapp-account.response.dto';
-import { WhatsappAccountMapper } from '../../whatsapp-account.mapper';
+import { WhatsappAccountResponseMapper } from '../../dtos/whatsapp-account-response.mapper';
 import {
   FindWhatsappAccountsQuery,
   type WhatsappAccountView,
@@ -25,7 +25,7 @@ import {
 export class FindWhatsappAccountsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: WhatsappAccountMapper,
+    private readonly mapper: WhatsappAccountResponseMapper,
   ) {}
 
   @Get('accounts')
@@ -43,6 +43,7 @@ export class FindWhatsappAccountsHttpController {
     const views = await this.queryBus.execute<FindWhatsappAccountsQuery, WhatsappAccountView[]>(
       new FindWhatsappAccountsQuery({ scope }),
     );
-    return views.map(({ account, hostOnline }) => this.mapper.toResponse(account, hostOnline));
+    const now = new Date();
+    return views.map(({ account, hostOnline }) => this.mapper.toResponse(account, hostOnline, now));
   }
 }

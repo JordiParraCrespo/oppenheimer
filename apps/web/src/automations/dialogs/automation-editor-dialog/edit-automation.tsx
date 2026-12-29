@@ -1,10 +1,10 @@
+import { automationDraftOf, automationUpdateInput } from '@oppenheimer/frontend-consumer';
 import { useSuspenseAutomation } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AutomationEditor } from './automation-editor';
 import { useAutomationSave } from './hooks/use-automation-save';
-import { draftOf, toUpdateInput } from './lib/automation-draft';
 
 /**
  * Edit automation, in `AutomationEditorDialog`'s `QueryState.Data`: the
@@ -41,14 +41,14 @@ export function EditAutomation({
 
   return (
     <AutomationEditor
-      initialDraft={draftOf(opened)}
+      initialDraft={automationDraftOf(opened)}
       initialTask={{ name: opened.name, prompt: opened.revision.prompt }}
       editing
       saving={saving}
       failure={failure ? resolveError(failure, t('automations.editor.saveFailed')) : null}
       onCancel={onClose}
       onSubmit={(draft, task) => {
-        const input = toUpdateInput(draft, task, opened.version);
+        const input = automationUpdateInput(draft, task, opened.version);
         if (input) update.mutate({ id: opened.id, input });
       }}
     />

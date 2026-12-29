@@ -1,0 +1,25 @@
+---
+import copy from '@oppenheimer/translations/en/landing.json';
+import TextLink from '@/components/common/TextLink.astro';
+import { consoleLinks, repository } from '@/config/site';
+import Heading from './Heading.astro';
+import Section from './Section.astro';
+---
+
+<Section id="your-code">
+  <Heading title={copy.privacy.title} />
+  <div class="mt-10 grid gap-x-12 gap-y-10 sm:grid-cols-2">
+    {
+      Object.values(copy.privacy.items).map(({ title, body }) => (
+        <div class="border-t border-border-subtle pt-5">
+          <h3 class="text-h4 font-semibold">{title}</h3>
+          <p class="mt-2 max-w-md text-body text-pretty text-fg-muted">{body}</p>
+        </div>
+      ))
+    }
+  </div>
+  <div class="mt-10 flex flex-wrap gap-x-8 gap-y-3 text-body">
+    <TextLink href={consoleLinks.privacy}>{copy.privacy.policy}</TextLink>
+    <TextLink href={repository.source}>{copy.privacy.source}</TextLink>
+  </div>
+</Section>

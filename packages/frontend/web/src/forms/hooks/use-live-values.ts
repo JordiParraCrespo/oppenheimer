@@ -1,7 +1,7 @@
+import { changedFields } from '@oppenheimer/frontend-core';
 import { useOncePer } from '@oppenheimer/frontend-core/react';
 import { useRef } from 'react';
 import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form';
-import { changedFields } from '../lib/changed-fields';
 import { KEEP_TYPED } from '../lib/keep-typed';
 
 /** What a form knows when its record changes under it. */

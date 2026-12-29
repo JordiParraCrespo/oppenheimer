@@ -2,7 +2,6 @@ import { vi } from 'vitest';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
 import { TelegramAnswerResolver } from '../application/telegram-answer.resolver';
 import { TelegramReplyResolver } from '../application/telegram-reply.resolver';
-import { TelegramMessageMapper } from '../telegram-message.mapper';
 import {
   telegramAccountRepositoryFake,
   telegramDeviceFake,
@@ -19,11 +18,7 @@ export function telegramReplyResolverFake(answers: Partial<TelegramReplyResolver
   const fake = fakeOf<TelegramReplyResolver>('TelegramReplyResolver');
   return fake.track(
     Object.assign(
-      new TelegramReplyResolver(
-        telegramDeviceFake(),
-        telegramMessageRepositoryFake(),
-        new TelegramMessageMapper(),
-      ),
+      new TelegramReplyResolver(telegramDeviceFake(), telegramMessageRepositoryFake()),
       {
         send: vi.fn(answers.send ?? fake.unexpected('send')),
       },

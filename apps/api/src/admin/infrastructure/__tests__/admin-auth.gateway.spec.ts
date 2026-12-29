@@ -14,7 +14,6 @@ const api = vi.hoisted(() => ({
   setRole: vi.fn(),
   banUser: vi.fn(),
   unbanUser: vi.fn(),
-  removeUser: vi.fn(),
   userHasPermission: vi.fn(),
   revokeUserSession: vi.fn(),
   revokeUserSessions: vi.fn(),
@@ -34,6 +33,7 @@ vi.mock('../../../auth/infrastructure/better-auth.config', () => ({
 import type { DelegatedSessionPort } from '../../../auth/infrastructure/delegated-session.port';
 import { configStub } from '../../../config/__tests__/config-stub';
 import { AdminAuthGateway } from '../admin-auth.gateway';
+import { AdminNotAllowedError } from '../admin-error.util';
 
 const headers: IncomingHttpHeaders = {
   authorization: 'Bearer token',
@@ -193,10 +193,14 @@ describe('AdminAuthGateway', () => {
     },
   );
 
-  it('removes a user and reports success', async () => {
-    api.removeUser.mockResolvedValue({ success: true });
-    const result = await gateway.remove(headers, 'u1');
-    expect(result).toEqual({ success: true });
+  it('refuses a caller the admin plugin does not let delete accounts', async () => {
+    api.userHasPermission.mockResolvedValue({ success: false });
+    await expect(gateway.assertMayDeleteUsers(headers)).rejects.toBeInstanceOf(
+      AdminNotAllowedError,
+    );
+    expect(api.userHasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { permissions: { user: ['delete'] } } }),
+    );
   });
 
   it('lists user sessions from Postgres, after the admin plugin allows it', async () => {

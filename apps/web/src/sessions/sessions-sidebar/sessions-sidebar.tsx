@@ -20,7 +20,7 @@ const SECTIONS_GROUP = 'sidebar-sections';
 /**
  * The console's sidebar body: New session, which needs no read and stays in
  * every state, the section's bots (`bots`, the route's to compose, since they
- * are another feature's), and the sessions, read under Suspense.
+ * are another module's), and the sessions, read under Suspense.
  * Offline, both fail the same way, so `OfflineOnce` says so once above them.
  *
  * The reader drags Bots and Sessions by their headings into the order they

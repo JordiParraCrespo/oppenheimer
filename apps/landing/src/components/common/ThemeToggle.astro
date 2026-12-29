@@ -1,0 +1,47 @@
+---
+import { Moon, Sun } from '@oppenheimer/design-system-web/icons';
+import shared from '@oppenheimer/translations/en/browser.json';
+
+const HALF = 'flex flex-1 items-center justify-center rounded-full transition-colors';
+---
+
+<button
+  type="button"
+  data-theme-toggle
+  aria-label={shared.theme.toggle}
+  class="inline-flex h-(--control-h-sm) w-15 items-stretch rounded-full border border-border-default p-0.5 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+>
+  <span
+    class:list={[
+      HALF,
+      'bg-theme-toggle-knob text-theme-toggle-icon dark:bg-transparent dark:text-theme-toggle-icon-idle',
+    ]}
+  >
+    <Sun className="size-3.5" />
+  </span>
+  <span
+    class:list={[
+      HALF,
+      'text-theme-toggle-icon-idle dark:bg-theme-toggle-knob dark:text-theme-toggle-icon',
+    ]}
+  >
+    <Moon className="size-3.5" />
+  </span>
+</button>
+
+<script>
+  const root = document.documentElement;
+  const toggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+  const sync = () => toggle?.setAttribute('aria-pressed', String(root.classList.contains('dark')));
+
+  sync();
+  toggle?.addEventListener('click', () => {
+    const dark = root.classList.toggle('dark');
+    sync();
+    try {
+      localStorage.setItem('theme', dark ? 'dark' : 'light');
+    } catch {
+      // Storage is off: the choice lasts until the page is left.
+    }
+  });
+</script>

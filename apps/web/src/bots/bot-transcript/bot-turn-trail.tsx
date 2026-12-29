@@ -1,9 +1,9 @@
 import { IconButton, MessageTrail } from '@oppenheimer/design-system-web';
 import { RotateCcw } from '@oppenheimer/design-system-web/icons';
-import type { BotTurnEntity } from '@oppenheimer/frontend-consumer';
+import { type BotTurnEntity, type ChatTurnBlock, replyText } from '@oppenheimer/frontend-consumer';
 import { CopyTextButton, MessageReactButton, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { type ChatTurnBlock, replyText, type TrailView } from '../lib/chat-turns';
+import { type TrailView } from '../lib/turn-trail';
 import { trailMeta } from './lib/trail-meta';
 
 /** A trail shown only while the turn is hovered or holds focus (`TrailView`'s `onHover`). */

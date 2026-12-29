@@ -20,7 +20,7 @@ import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import type { InboxReportEntity } from '../../domain/inbox-report.entity';
 import { InboxReportResponseDto } from '../../dtos/inbox-report.response.dto';
-import { InboxReportMapper } from '../../inbox-report.mapper';
+import { InboxReportResponseMapper } from '../../dtos/inbox-report-response.mapper';
 import { FindInboxReportQuery } from '../../queries/find-inbox-report/find-inbox-report.query';
 import { AnswerInboxReportCommand } from './answer-inbox-report.command';
 import { AnswerInboxReportRequest } from './answer-inbox-report.request.dto';
@@ -34,7 +34,7 @@ export class AnswerInboxReportHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: InboxReportMapper,
+    private readonly mapper: InboxReportResponseMapper,
   ) {}
 
   @Post('reports/:id/answer')

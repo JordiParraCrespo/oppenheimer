@@ -30,22 +30,22 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { TurnCredentialsPort } from '../../../apps/api/src/bots/application/model-access/turn-credentials.port';
-import { BotPlacesToolsFactory } from '../../../apps/api/src/bots-chat/application/places/bot-places-tools.factory';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
-import type { PlacesUsageRepositoryPort } from '../../../apps/api/src/bots-chat/database/places-usage.repository.port';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
-import { placeToday } from '../../../apps/api/src/bots-chat/domain/places/place-hours.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { BotPlacesToolsFactory } from '../../../apps/api/src/bots-chat/modules/places/application/bot-places-tools.factory';
+import type { PlacesUsageRepositoryPort } from '../../../apps/api/src/bots-chat/modules/places/database/places-usage.repository.port';
+import { placeToday } from '../../../apps/api/src/bots-chat/modules/places/domain/place-hours.policy';
 import {
   placeCandidatesOf,
   placeDetailsOf,
-} from '../../../apps/api/src/bots-chat/infrastructure/google-places.util';
-import type { PlacesPort } from '../../../apps/api/src/bots-chat/infrastructure/places.port';
+} from '../../../apps/api/src/bots-chat/modules/places/infrastructure/google-places.util';
+import type { PlacesPort } from '../../../apps/api/src/bots-chat/modules/places/infrastructure/places.port';
 import { arg, type EvalTool, fromApi, pool, transport, writeReport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

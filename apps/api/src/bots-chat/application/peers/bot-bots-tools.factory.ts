@@ -27,16 +27,6 @@ import { FindBotGroupsQuery } from '../../../bots/queries/find-bot-groups/find-b
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
 import { FindModelProviderCredentialsQuery } from '../../../bots/queries/find-model-provider-credentials/find-model-provider-credentials.query';
 import {
-  BOT_PERMISSION_LABELS,
-  type BotCreationPlan,
-  botCreatedAnswer,
-  botCreationSummary,
-  type CreateBotInput,
-  engineLabelOf,
-  explicitCreateBotInput,
-  planBotCreation,
-} from '../../bot-peer-tool.mapper';
-import {
   SendBotPeerMessageCommand,
   type SendBotPeerMessageResult,
 } from '../../commands/send-bot-peer-message/send-bot-peer-message.command';
@@ -61,6 +51,16 @@ import {
   BotToolRefusal,
   defineBotTool,
 } from '../tools/bot-tool.factory';
+import {
+  BOT_PERMISSION_LABELS,
+  type BotCreationPlan,
+  botCreatedAnswer,
+  botCreationSummary,
+  type CreateBotInput,
+  engineLabelOf,
+  explicitCreateBotInput,
+  planBotCreation,
+} from './bot-creation.policy';
 
 /**
  * Other bots: which bots the workspace has and what each

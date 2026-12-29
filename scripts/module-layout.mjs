@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url);
 const {
   FAMILIES,
   SHARED,
+  TAKES_PROPS,
   UNIT_DIRS,
   modulesIn,
   nameOf,
@@ -40,13 +41,19 @@ export function modulesOfApp(appDir) {
 }
 
 /**
- * A hook is always in a `hooks/` and a plain helper always in a `lib/`, the
- * unit's own or the module's, even when it is the only one: one rule leaves
+ * What is wrong with a file's name or with where it is, by its path in the
+ * module. A hook is always in a `hooks/` and a plain helper always in a `lib/`,
+ * the unit's own or the module's, even when it is the only one: one rule leaves
  * nothing to weigh.
  */
 function placeProblem(path) {
-  if (!/\.tsx?$/.test(path) || path.startsWith('__tests__/')) return null;
+  if (!/\.tsx?$/.test(path)) return null;
   const [file, dir] = path.split('/').reverse();
+  if (/[A-Z_]/.test(file)) return 'a file name is kebab-case (thing-row.tsx, not ThingRow.tsx)';
+  if (path.startsWith('__tests__/')) return null;
+  if (/\.(?:spec|test)\.tsx?$/.test(file)) {
+    return "a module's specs are in its __tests__/ (apps/web/src/sessions/__tests__/cloud-chat-setup.spec.ts)";
+  }
   if (file.startsWith('use-') !== (dir === 'hooks')) {
     return dir === 'hooks'
       ? 'hooks/ holds use-* files only'
@@ -150,19 +157,23 @@ export function moduleLayoutProblems(appDir, { app, allowed }) {
   return problems;
 }
 
+/** Whether a file takes props and never reads, by its path under `src/`. */
+const takesProps = (path) => new RegExp(`^[^/]+/(?:${TAKES_PROPS})`).test(path);
+
 /** Whether a module's component may read data itself, by its file: the same line the import rules draw. */
 function mayRead(path, declared) {
   const parts = path.replace(/\.tsx?$/, '').split('/');
   const file = parts.pop();
   const [, group] = parts;
-  if (SHARED.includes(group) || group === 'forms') return false;
-  if (parts.length === 2 && FAMILIES.includes(group)) return group !== 'tables';
+  if (takesProps(path)) return false;
+  if (parts.length === 2 && FAMILIES.includes(group)) return true;
   return file === parts.at(-1) || (declared[parts.join('/')]?.reads ?? []).includes(file);
 }
 
 /**
- * Every component file of the app's modules, with the components it imports
- * from its own module and whether each may read for itself.
+ * Every component file of the app's modules, with whether it only takes props,
+ * and the components it imports from its own module and whether each may read
+ * for itself.
  */
 export function* moduleComponents(appDir) {
   const { src, names, declared } = modulesOfApp(appDir);
@@ -186,7 +197,7 @@ export function* moduleComponents(appDir) {
           if (/^[A-Z]/.test(local)) locals.set(local, { path, reads: mayRead(path, declared) });
         }
       }
-      yield { file, source, locals };
+      yield { file, source, locals, takesProps: takesProps(`${name}/${entry}`) };
     }
   }
 }

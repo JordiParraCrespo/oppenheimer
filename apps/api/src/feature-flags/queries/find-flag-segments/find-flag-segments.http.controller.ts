@@ -7,7 +7,7 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { FlagSegmentResponseDto } from '../../dtos/flag-segment.response.dto';
-import { FlagSegmentMapper } from '../../flag-segment.mapper';
+import { FlagSegmentResponseMapper } from '../../dtos/flag-segment-response.mapper';
 import { FindFlagSegmentsQuery, type FlagSegmentView } from './find-flag-segments.query';
 
 @ApiTags('Feature flags')
@@ -18,7 +18,7 @@ import { FindFlagSegmentsQuery, type FlagSegmentView } from './find-flag-segment
 export class FindFlagSegmentsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: FlagSegmentMapper,
+    private readonly mapper: FlagSegmentResponseMapper,
   ) {}
 
   @Get('segments')

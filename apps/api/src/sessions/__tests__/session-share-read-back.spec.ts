@@ -2,7 +2,7 @@ import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { describe, expect, it, vi } from 'vitest';
 import { PutSessionShareHttpController } from '../commands/put-session-share/put-session-share.http.controller';
 import { SetSessionSharePeopleHttpController } from '../commands/set-session-share-people/set-session-share-people.http.controller';
-import { SessionShareMapper } from '../session-share.mapper';
+import { SessionShareResponseMapper } from '../dtos/session-share-response.mapper';
 
 /**
  * Both routes write a share and answer what they read back. A member who stops
@@ -25,7 +25,7 @@ describe('a share stopped between the write and the answer', () => {
     const controller = new PutSessionShareHttpController(
       commands,
       queries,
-      new SessionShareMapper(),
+      new SessionShareResponseMapper(),
     );
     await expect(
       controller.put(SCOPE, 'user-1', 's1', { audience: 'link', access: 'read', lifetime: null }),
@@ -36,7 +36,7 @@ describe('a share stopped between the write and the answer', () => {
     const controller = new SetSessionSharePeopleHttpController(
       commands,
       queries,
-      new SessionShareMapper(),
+      new SessionShareResponseMapper(),
     );
     await expect(controller.setPeople(SCOPE, 's1', { people: ['a@x.dev'] })).rejects.toMatchObject({
       code: 'SESSIONS_021',

@@ -11,7 +11,7 @@ import {
   type SessionLogEntry,
 } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { WorkSessionMapper } from '../work-session.mapper';
+import { WorkSessionResponseMapper } from '../dtos/work-session-response.mapper';
 
 const NOW = new Date('2026-12-03T18:00:00.000Z');
 /** The deployment default (`SESSION_UNATTENDED_AFTER_MINUTES`). */
@@ -355,7 +355,7 @@ describe('a muted session in its reader’s response', () => {
   };
 
   it('is never unattended for the person who muted it, and says it is muted', () => {
-    const mapper = new WorkSessionMapper();
+    const mapper = new WorkSessionResponseMapper();
     const muted = mapper.toResponse(quietBlocked(), {
       unattendedAfterMinutes: AFTER,
       muted: true,

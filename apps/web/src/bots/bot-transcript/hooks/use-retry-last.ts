@@ -1,5 +1,5 @@
+import { type ChatTurnBlock, newestTurn, retryContent } from '@oppenheimer/frontend-consumer';
 import { useSendBotMessage } from '@oppenheimer/frontend-consumer/react';
-import { type ChatTurnBlock, newestTurn, retryContent } from '../../lib/chat-turns';
 
 /**
  * Retry on the newest turn, once it has ended: your last message, sent again.

@@ -21,12 +21,16 @@ a review that says "covers X" points at that test.
 
 ## Text is code points, and storage has rules
 
-- **Cut on code points, never on UTF-16 units.** `text.slice(0, n)` can split
-  an emoji's surrogate pair, and Postgres `jsonb` and `text` refuse a lone
-  surrogate. Use `Array.from(text).slice(0, n).join('')`, or
-  `Intl.Segmenter` when a grapheme must survive whole. A cut that has to fit
-  a budget leaves no fragment of a marker or reminder behind, and does not
-  drop the text after it.
+- **A cut splits no character, and counts as its limit counts.**
+  `text.slice(0, n)` can leave half an emoji, a lone surrogate that Postgres `jsonb`
+  and `text` refuse. A limit compared with `.length`, as our entities do, counts
+  UTF-16 units: cut as `startOf` in
+  `apps/api/src/bots-chat/domain/tools/bot-tool-text.policy.ts`, which drops the
+  half. Zod's `.max()` and a `varchar(n)` count code points: where nothing else
+  holds the limit, cut with `Array.from(text).slice(0, n).join('')`. Use
+  `Intl.Segmenter` when a grapheme must survive whole. A cut that has to fit a
+  budget leaves no fragment of a marker or reminder behind, and does not drop the
+  text after it.
 - **Text bound for Postgres goes through `storableText`** (`storableJson` for
   JSON; `@oppenheimer/backend-core`), which drops NUL (`\u0000`) and replaces a
   lone surrogate half. The global pipe does it for a request's body, query and
@@ -143,7 +147,13 @@ voice note is recoverable, running a destructive command is not.
   the composer by its old placeholder).
 - **Rows already stored keep working.** Removing a catalog entry that saved
   records point at drops what they carried; a new column that a guard
-  reads is backfilled or the guard handles `null`.
+  reads is backfilled or the guard handles `null`. Jobs, events and cached values
+  outlive the release that wrote them too.
+- **A line that goes was there for something.** Before a condition, a lock, an
+  order, a limit, a time limit or a check is taken out, name the line that does
+  it from now on, or the words of the task that let it go. Green specs do not
+  tell: without `status: 'scheduled'` in the statement that cancels a mail, one
+  that is being sent is reported as cancelled, and in a trial no spec saw it.
 - **What mounts once at the root is checked at the root.** A provider, a
   portal host, a stream subscription: a new screen that needs one confirms
   the app's root mounts it (no portal host, so every dialog opened
@@ -156,3 +166,10 @@ only actions the routes and tools can perform today (the Guide
 promised "Bring back" for done tasks; a read-only bot offered to make
 changes). A prompt template refuses to send an unfilled slot instead of
 falling back to the placeholder.
+
+**Before a change is done, look for what it made untrue**: `git grep` the old
+wording and the neighbours of what was added. A new field, route, state or folder
+(a kit's concern, a package, an eval) is missing from every sentence that lists the
+others: the guide, `product/`, the console's copy in each language, tool and API
+descriptions, a README's table, comments. A sentence left behind on purpose is
+named in the pull request.

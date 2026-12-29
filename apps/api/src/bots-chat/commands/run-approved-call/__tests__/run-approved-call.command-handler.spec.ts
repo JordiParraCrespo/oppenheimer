@@ -13,6 +13,7 @@ import {
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botToolboxOver } from '../../../__tests__/bot-toolbox.spec-support';
 import {
+  botApprovalRequestFactoryFake,
   botOwnerPermissionsResolverFake,
   botOwnerScopeResolverFake,
   botPermissionsResolverFake,
@@ -41,6 +42,7 @@ import { RunApprovedCallCommandHandler } from '../run-approved-call.command-hand
  * it started is kept as data, beside words that never name it.
  */
 const OWNER = 'owner-1';
+const TOKEN: readonly Scope[] = ['sessions:write', 'bots:write'];
 const SESSION = '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c';
 
 const watched = watchUnexpectedCalls();
@@ -51,6 +53,9 @@ function setup(
     decidedWith?: readonly Scope[] | null;
     alreadyRan?: boolean;
     fails?: boolean;
+    /** The host refuses the call over a switch another tool turns on. */
+    blocked?: boolean;
+    tool?: string;
   } = {},
 ) {
   const bot = BotEntity.createNew({
@@ -77,8 +82,8 @@ function setup(
     organizationId: bot.organizationId,
     botId: bot.id,
     turnId: asked.id,
-    tool: 'sessions_start',
-    input: { task: 'Fix the test', where: 'host' },
+    tool: options.tool ?? 'sessions_start',
+    input: options.tool ? { computer: 'on' } : { task: 'Fix the test', where: 'host' },
     summary: 'Start Claude Code on build-02: Fix the test',
   });
   approval.approve(OWNER, new Date(), options.decidedWith ?? null);
@@ -87,8 +92,15 @@ function setup(
 
   const run = vi.fn(async (input: { task: string }, _context: BotToolCallContext) => {
     if (options.fails) throw new Error('boom');
+    if (options.blocked) {
+      return {
+        content: 'build-02 refused.',
+        fix: { tool: 'set_host_settings', input: { computer: 'on' }, why: 'The screen is off.' },
+      };
+    }
     return { content: `Started session for ${input.task}.`, sessionId: SESSION };
   });
+  const changeHost = vi.fn(async () => 'on');
   const area: BotToolArea = {
     group: 'sessions',
     definitions: () => [
@@ -100,9 +112,23 @@ function setup(
         input: z.object({ task: z.string() }),
         run,
       }),
+      defineBotTool({
+        name: 'set_host_settings',
+        scope: 'sessions:write',
+        asks: true,
+        perCallOnly: true,
+        ownerOnlyOn: ['message'],
+        description: 'Changes a host.',
+        input: z.object({ computer: z.enum(['on', 'off']) }),
+        summarize: () => 'Turn the screen on',
+        run: changeHost,
+      }),
     ],
   };
   const toolbox = botToolboxOver(area);
+  const cards = botApprovalRequestFactoryFake({
+    request: vi.fn(async () => ({ status: 'requested' as const, approvalId: 'a-2' })),
+  });
   const owners = botOwnerScopeResolverFake({
     resolve: vi.fn(async () => emptyScope(OWNER, 'org-1')),
   });
@@ -132,12 +158,13 @@ function setup(
         forBot: async () => NO_PERMISSIONS,
       }),
       approvals,
+      cards,
     ),
   );
   const execute = () =>
     handler.execute(new RunApprovedCallCommand({ approvalId: approval.id, by: 'Ana' }));
   const effects = () => approvals.saveTransition.mock.calls[0]?.[1] as BotApprovalEffects;
-  return { approval, approvals, turns, run, stream, execute, effects };
+  return { approval, approvals, turns, run, changeHost, stream, cards, execute, effects };
 }
 
 describe('RunApprovedCallCommandHandler', () => {
@@ -200,6 +227,47 @@ describe('RunApprovedCallCommandHandler', () => {
       'sessions:read',
       'sessions:write',
     ]);
+  });
+
+  // What breaks this: a yes to "look at the screen" that ends on a host whose
+  // screen is off, with nothing for the person to press (the report's turn is
+  // not offered `set_host_settings`).
+  it('asks for the switch an approved call was refused over, and says so in the report', async () => {
+    const { approval, cards, execute, effects } = setup({ blocked: true });
+    await execute();
+    expect(cards.request).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        turnId: approval.turnId,
+        tool: 'set_host_settings',
+        input: { computer: 'on' },
+        summary: 'Turn the screen on',
+        reviewNote: 'The screen is off.',
+        perCallOnly: true,
+      }),
+    );
+    expect(effects().continuation?.opening.content).toContain('("Turn the screen on")');
+  });
+
+  // A token could approve the card itself, reaching a change kept to the owner's own turns.
+  it('asks for no switch when a token sent or approved the call', async () => {
+    for (const scopes of [{ askedWith: TOKEN }, { decidedWith: TOKEN }]) {
+      const { approval, cards, execute } = setup({ blocked: true, ...scopes });
+      await execute();
+      expect(cards.request).not.toHaveBeenCalled();
+      expect(approval.result).toBe('build-02 refused.');
+    }
+  });
+
+  // What breaks this: a token firing a routine, then approving the card its
+  // refusal raised, which switches a host's screen on.
+  it('runs no tool kept to the owner’s own turns on a token’s yes', async () => {
+    const byToken = setup({ tool: 'set_host_settings', decidedWith: TOKEN });
+    await byToken.execute();
+    expect(byToken.changeHost).not.toHaveBeenCalled();
+    expect(byToken.approval.status).toBe('failed');
+    const byOwner = setup({ tool: 'set_host_settings' });
+    await byOwner.execute();
+    expect(byOwner.changeHost).toHaveBeenCalledOnce();
   });
 
   it('ends failed, and says so, when the call throws', async () => {

@@ -3,9 +3,9 @@ import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
-import { describeAccount, NO_GMAIL } from '../../bot-mail-tool.mapper';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { BotToolRefusal } from '../tools/bot-tool.factory';
+import { describeAccount, NO_GMAIL } from './bot-mail-text.policy';
 
 /**
  * Which of the owner's Gmail accounts a mail tool's call means: by its id,

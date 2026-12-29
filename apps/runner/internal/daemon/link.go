@@ -40,6 +40,15 @@ type linkSender interface {
 	SendFrame(ctx context.Context, attachmentID uint32, bytes []byte) error
 }
 
+// linkHealth is how a link's client stands, for the update gate and the watch
+// on a stuck runner.
+type linkHealth interface {
+	State() link.State
+	Progress() (steps uint64, serving bool)
+}
+
+var _ linkHealth = (*link.Client)(nil)
+
 // linkHandler is what the link does to this host: the
 // mapping from 01's messages onto the session service, and the routes it
 // builds for the contexts that take their own (link_routes.go). It holds the

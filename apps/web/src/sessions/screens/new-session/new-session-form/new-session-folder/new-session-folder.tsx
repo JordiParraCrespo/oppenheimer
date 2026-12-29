@@ -14,7 +14,7 @@ import { NewSessionFolderSearch } from './new-session-folder-search';
  * as it is. The host's folders are read only while the popup is open, by the
  * browser it draws; the chip itself names the folder from what this host's
  * last pick remembered, `~/…` under its home. A `?path=` under `~` is
- * resolved against the host's home by a section of its own, the one read made
+ * resolved against the host's home by a component of its own, the one read made
  * with the popup shut.
  */
 export function NewSessionFolder() {

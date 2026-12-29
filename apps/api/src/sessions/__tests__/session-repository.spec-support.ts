@@ -47,6 +47,7 @@ export function workSessionRepositoryFake(
     countRunningChildrenForMachine: vi.fn(
       answers.countRunningChildrenForMachine ?? fake.unexpected('countRunningChildrenForMachine'),
     ),
+    namesUserOutside: vi.fn(answers.namesUserOutside ?? fake.unexpected('namesUserOutside')),
     eraseWorkspace: vi.fn(answers.eraseWorkspace ?? fake.unexpected('eraseWorkspace')),
     createIfUnclaimed: vi.fn(answers.createIfUnclaimed ?? fake.unexpected('createIfUnclaimed')),
     saveCloudRunIf: vi.fn(answers.saveCloudRunIf ?? fake.unexpected('saveCloudRunIf')),

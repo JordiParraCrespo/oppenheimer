@@ -19,8 +19,8 @@ import { AccessScopeInterceptor } from '../../authz/interceptors/access-scope.in
 import { OpenTelegramOwnerLinkCommandHandler } from '../commands/open-telegram-owner-link/open-telegram-owner-link.command-handler';
 import { OpenTelegramOwnerLinkHttpController } from '../commands/open-telegram-owner-link/open-telegram-owner-link.http.controller';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
+import { TelegramAccountResponseMapper } from '../dtos/telegram-account-response.mapper';
 import { TELEGRAM_ACCOUNT_REPOSITORY } from '../telegram.di-tokens';
-import { TelegramAccountMapper } from '../telegram-account.mapper';
 import { telegramAccountRepositoryFake } from './telegram-ports.spec-support';
 
 /**
@@ -63,7 +63,7 @@ describe('POST /telegram/accounts/:id/owner-link', () => {
       controllers: [OpenTelegramOwnerLinkHttpController],
       providers: [
         OpenTelegramOwnerLinkCommandHandler,
-        TelegramAccountMapper,
+        TelegramAccountResponseMapper,
         { provide: TELEGRAM_ACCOUNT_REPOSITORY, useValue: accountsOf(account) },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
       ],

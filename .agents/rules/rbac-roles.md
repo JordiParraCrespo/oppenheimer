@@ -28,13 +28,7 @@ paths:
 >   counters, and **every write that changes effective permissions bumps one in
 >   the same transaction as the write** — a missed bump is a revoked
 >   permission that stays live.
-> - **Nobody grants what they do not hold.** `RoleGrantPolicy` enforces it on
->   role writes and assignments; `canGrantScope` on access grants. Role
->   containment respects conditions: a rule someone holds only for their
->   organization (`{ organizationId: '${activeOrganizationId}' }`) lets them
->   grant that rule or a narrower one, never the unconditioned rule or another
->   organization's id. A type-level `ability.can(action, subject)` is not a
->   containment check.
+> - **Nobody grants what they do not hold**, below.
 
 Authorization is **database-backed and admin-managed** (dynamic RBAC). Roles and
 their permissions live in the `role` table (not in code); a user's effective
@@ -180,6 +174,15 @@ silently: a deny written with `$or` denied nothing. So:
   names some). `permissionSchema` still reads one, so it can be corrected.
 - A new operator goes in the list in `conditions.ts` only with a case in
   `conditions.spec.ts`, which runs each against the real engine.
+
+## Nobody grants what they do not hold
+
+`RoleGrantPolicy` enforces it on role writes and assignments, and `canGrantScope`
+on access grants. Containment respects conditions: a rule someone holds only for
+their organization (`{ organizationId: '${activeOrganizationId}' }`) lets them
+grant that rule or a narrower one, never the unconditioned rule or another
+organization's id. A type-level `ability.can(action, subject)` is not a containment
+check.
 
 ## Adding a new protected resource
 

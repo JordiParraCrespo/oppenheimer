@@ -14,7 +14,7 @@ import { NewSessionScope } from './new-session-scope';
 import { NewSessionSend } from './new-session-send/new-session-send';
 
 /**
- * New session: the draft's store and where each control sits. This section
+ * New session: the draft's store and where each control sits. This component
  * holds and reads no field: the draft (`useNewSessionForm`) goes down a
  * context whose value never changes, and each chip binds one field and
  * fetches its own list. So a pick re-renders the chips reading that field, a

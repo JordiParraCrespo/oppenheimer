@@ -53,7 +53,8 @@ export interface AdminAuthPort {
   ): Promise<void>;
   ban(headers: IncomingHttpHeaders, userId: string, input: BanInput): Promise<void>;
   unban(headers: IncomingHttpHeaders, userId: string): Promise<void>;
-  remove(headers: IncomingHttpHeaders, userId: string): Promise<AdminSuccessResponseDto>;
+  /** Refuses (`ADMIN_*`) a caller the admin plugin does not let delete accounts. */
+  assertMayDeleteUsers(headers: IncomingHttpHeaders): Promise<void>;
   setPassword(
     headers: IncomingHttpHeaders,
     userId: string,
