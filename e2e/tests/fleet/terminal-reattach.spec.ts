@@ -58,6 +58,18 @@ test('a terminal whose client or runner died is attached again', async ({ page }
   await attachedAgain(() => void box.host.exec(`${clients} | xargs kill -9`));
   await answers('client-died');
 
+  // Typed right through it, a command runs whole or not at all.
+  for (const run of [1, 2, 3]) {
+    const typed = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    setTimeout(() => void box.host.exec(`${clients} | xargs -r kill -9`), 300);
+    await page.keyboard.type(`printf %s ${typed} >> ~/through-${run}`, { delay: 25 });
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(1_500);
+    await expect(linkLive(page)).toBeVisible({ timeout: 45_000 });
+    await page.keyboard.press('Control+C');
+    expect(['', typed]).toContain(box.host.exec(`cat ~/through-${run} 2>/dev/null || true`));
+  }
+
   await attachedAgain(() => box.host.killRunner());
   await answers('runner-died');
 });

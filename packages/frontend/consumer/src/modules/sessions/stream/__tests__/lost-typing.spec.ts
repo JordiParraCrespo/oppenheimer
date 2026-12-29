@@ -116,10 +116,29 @@ describe('typing over a lost connection', () => {
     // The runner restarted: it may or may not have typed the first part.
     const second = await attach({ bytes: 0 });
     expect(second.typed()).toBe('');
+    now += 1_000;
     stream.send('pwd\r');
     second.drop(1006);
     const third = await attach({ bytes: 2, resumed: true });
     expect(third.typed()).toBe('d\r');
+  });
+
+  // `echo one two` with the client dying at `one`: ` two` and Enter ran alone.
+  it('sends nothing that goes on from typing it let go, until a pause', async () => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    stream.send('echo one');
+    first.drop(ATTACH_CLOSE_CODES.REATTACH);
+    const socket = await attach({ bytes: 0 });
+    for (const key of ' two\r') {
+      now += 400;
+      stream.send(key);
+      stream.send('\x1b[I');
+    }
+    expect(socket.typed().replaceAll('\x1b[I', '')).toBe('');
+    now += 1_000;
+    stream.send('ls\r');
+    expect(socket.typed().replaceAll('\x1b[I', '')).toBe('ls\r');
   });
 
   it('sends none of it when its start was too long ago to be kept', async () => {
@@ -251,6 +270,7 @@ describe('typing over a lost connection', () => {
     stream.send('\r');
     while (timers.length > 0) elapse();
     expect(socket.typed()).toBe('\x15rm -rf .');
+    now += 1_000;
     stream.send('ls');
     expect(socket.typed()).toBe('\x15rm -rf .ls');
   });
@@ -267,6 +287,7 @@ describe('typing over a lost connection', () => {
       stream.send('\r');
       if (when === 'sent into the drop') socket.drop(1006);
       expect((await attach({ bytes: 0, resumed: true })).typed()).toBe('');
+      now += 1_000;
       stream.send('ls');
       expect(sockets.at(-1)?.typed()).toBe('ls');
     },
