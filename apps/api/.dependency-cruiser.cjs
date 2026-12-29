@@ -41,6 +41,9 @@ const CROSS_MODULE_PUBLIC_SURFACE = [
   // The one way to report a system role the database does not have: two of
   // the three paths that raise it live outside `roles`.
   '^src/roles/application/missing-system-role\\.factory\\.ts$',
+  // What a bot's tool is made with, for the modules inside `bots-chat` alone:
+  // `bot-tools-are-made-in-bots-chat` below is what enforces that.
+  '^src/bots-chat/application/tools/bot-tool\\.factory\\.ts$',
   '\\.di-tokens\\.ts$', // the token a port is bound to
   '\\.repository\\.port\\.ts$', // the port itself
   `^src/${MODULE}/infrastructure/[^/]+\\.port\\.ts$`, // ports for non-database adapters
@@ -387,6 +390,14 @@ module.exports = {
           '^src/auth/infrastructure/better-auth\\.config\\.ts$',
         ],
       },
+    },
+    {
+      name: 'bot-tools-are-made-in-bots-chat',
+      comment:
+        'bot-tool.factory.ts is how a bot’s tool is defined, bound and refused. The modules inside bots-chat define their tools with it and contribute them (BotsChatModule.contributeTools); any other module offers a port, and bots-chat makes the tool.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: [...TESTS, '^src/bots-chat/'] },
+      to: { path: '^src/bots-chat/application/tools/bot-tool\\.factory\\.ts$' },
     },
     {
       name: 'better-auth-toolkit-is-for-adapters',

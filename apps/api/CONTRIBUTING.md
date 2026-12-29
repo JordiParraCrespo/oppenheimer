@@ -150,7 +150,8 @@ The contributor spreads `contributeUsage([...])` into its own `providers`, so
 the class is built in the injector that has its ports. With nobody registered
 the registry refuses (`PROJECTS_003`) and never assumes there is nothing open.
 The same shape carries credential kinds (`AuthModule.contributeCredentials`),
-account erasure, host usage, inbound event sources, the subjects routines watch
+account erasure, host usage, the bots' tools of a submodule
+(`BotsChatModule.contributeTools`), inbound event sources, the subjects routines watch
 (`InboundEventsModule.contributeWatchedSubjects`), automation run targets and
 bot copies.
 
@@ -239,7 +240,7 @@ or may stage something, it runs in
 | the same, on a table with no version column | an `UPDATE` of only the columns this edit changed; the entity records which | `save` in [`bot.repository.ts`](./src/bots/database/bot.repository.ts), `saveSettingsIfActive` in [`project.repository.ts`](./src/projects/database/project.repository.ts) |
 | an edit whose rule needs the row as it is now | the row locked, changed by a callback and saved in one transaction | `edit` in [`role.repository.ts`](./src/roles/database/role.repository.ts) |
 | a transition only one writer may win | `UPDATE … WHERE id AND status = <status when loaded>`, won only if one row changed | [`bot-approval.repository.ts`](./src/bots-chat/database/bot-approval.repository.ts) |
-| an insert under a cap | an advisory lock per owner, then count, then insert, in one transaction. `SELECT … FOR UPDATE` on the owner's row does as well. One `INSERT … SELECT` that counts does not: two at once each miss the other's row. A cap kept as one counter row is a conditional upsert on it ([`places-usage.repository.ts`](./src/bots-chat/database/places-usage.repository.ts)) | [`api-token.repository.ts`](./src/api-tokens/database/api-token.repository.ts) |
+| an insert under a cap | an advisory lock per owner, then count, then insert, in one transaction. `SELECT … FOR UPDATE` on the owner's row does as well. One `INSERT … SELECT` that counts does not: two at once each miss the other's row. A cap kept as one counter row is a conditional upsert on it ([`places-usage.repository.ts`](./src/bots-chat/modules/places/database/places-usage.repository.ts)) | [`api-token.repository.ts`](./src/api-tokens/database/api-token.repository.ts) |
 | many rows, some already stored | batched `INSERT … ON CONFLICT DO NOTHING RETURNING` | [`inbound-event.repository.ts`](./src/inbound-events/database/inbound-event.repository.ts) |
 | an update that must respect a scope | the scoped read as a sub-query of the `UPDATE` | [`project.repository.ts`](./src/projects/database/project.repository.ts), `saveSettingsIfActive` |
 | a sweep that claims due work | `FOR UPDATE SKIP LOCKED`, restaging the jobs in the same transaction | `restageStalled` in [`automation-run.repository.ts`](./src/automations/database/automation-run.repository.ts) |
@@ -726,7 +727,7 @@ await this.limiter.exchange(
 [`upstream-transport.spec.ts`](./src/__tests__/upstream-transport.spec.ts)**: one
 entry in `GATEWAYS` runs it against a stalled, a cut and an oversized answer.
 
-Copy [`google-places.gateway.ts`](./src/bots-chat/infrastructure/google-places.gateway.ts),
+Copy [`google-places.gateway.ts`](./src/bots-chat/modules/places/infrastructure/google-places.gateway.ts),
 which does all of it in one method. What does not go through it, and why, is in
 the [`backend-core` README](../../packages/backend/core/README.md).
 

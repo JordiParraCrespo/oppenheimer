@@ -36,5 +36,3 @@ export const BotsChatFormNotFoundError = classes.FORM_NOT_FOUND;
 export const BotsChatFormValuesInvalidError = classes.FORM_VALUES_INVALID;
 export const BotsChatFormDecidedError = classes.FORM_DECIDED;
 export const BotsChatFollowUpNotFoundError = classes.FOLLOW_UP_NOT_FOUND;
-export const BotsChatWeatherRateLimitedError = classes.WEATHER_RATE_LIMITED;
-export const BotsChatPlacesRateLimitedError = classes.PLACES_RATE_LIMITED;

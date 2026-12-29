@@ -223,7 +223,7 @@ Versioned and conditional writes cover one row. The races around them:
   `INSERT … SELECT … WHERE (SELECT count(*) …) < $cap` is not enough: two at
   once each miss the other's uncommitted row and both insert. A cap kept as a
   counter needs no count: a conditional upsert on its row
-  (`bots-chat/database/places-usage.repository.ts`).
+  (`bots-chat/modules/places/database/places-usage.repository.ts`).
 - **What a save implies happens in the save's transaction, or through the
   outbox.** Revoking the URL a trigger used to have, clearing the code
   a request replaced: done as a call after the commit, a failure leaves the
