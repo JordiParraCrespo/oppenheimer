@@ -45,4 +45,4 @@ const modulesIn = (src) =>
     .filter((name) => !NO_MODULES.includes(name))
     .flatMap((name) => [name, ...innerModulesOf(src, name)]);
 
-module.exports = { INNER, MODULE, OTHER_MODULE, moduleOf, modulesIn };
+module.exports = { INNER, MODULE, NO_MODULES, OTHER_MODULE, moduleOf, modulesIn };

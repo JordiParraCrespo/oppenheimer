@@ -41,7 +41,7 @@ describe('where the tables and the migrations of a module are', () => {
     root = join(scratch, 'src');
     built = join(scratch, 'dist');
     const files = [...TABLES, ...MIGRATIONS];
-    const beside = ['.js', '.js.map', '.d.ts'].flatMap((ending) => compiled(files, ending));
+    const beside = ['.js', '.js.map'].flatMap((ending) => compiled(files, ending));
     for (const path of [
       ...[...files, ...NEITHER].map((file) => join(root, file)),
       ...beside.map((file) => join(built, file)),
@@ -70,10 +70,7 @@ describe('where the tables and the migrations of a module are', () => {
 
   // What breaks this: a pattern for TypeScript alone. The server has only what the build wrote.
   it('finds the same in the build', () => {
-    const loaded = (globs: string[]) =>
-      found(globSync(globs), built)
-        .filter((file) => !file.endsWith('.d.ts'))
-        .sort();
+    const loaded = (globs: string[]) => found(globSync(globs), built).sort();
     expect(loaded(entityGlobs(built))).toEqual(compiled(TABLES, '.js'));
     expect(loaded(migrationGlobs(built))).toEqual(compiled(MIGRATIONS, '.js').sort());
   });

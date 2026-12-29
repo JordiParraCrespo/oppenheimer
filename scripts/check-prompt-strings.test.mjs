@@ -210,8 +210,10 @@ test('a module inside another that has prompts is read as well, and what is in b
   const src = mkdtempSync(join(tmpdir(), 'prompt-strings-'));
   const outer = ['hosts/domain/prompts/text.md', 'hosts/domain/host.policy.ts'];
   const inBoth = ['hosts/modules/places/domain/prompts/text.md', 'hosts/modules/places/place.ts'];
+  const withNone = ['hosts/modules/names/name.ts'];
   const inOneWithout = ['bots/modules/tone/domain/prompts/text.md', 'bots/modules/tone/tone.ts'];
-  for (const file of [...outer, ...inBoth, ...inOneWithout, 'bots/domain/bot.policy.ts']) {
+  const files = [...outer, ...inBoth, ...withNone, ...inOneWithout, 'bots/domain/bot.policy.ts'];
+  for (const file of files) {
     mkdirSync(dirname(join(src, file)), { recursive: true });
     writeFileSync(join(src, file), '');
   }
@@ -220,6 +222,7 @@ test('a module inside another that has prompts is read as well, and what is in b
   assert.deepEqual(read.sort(), [
     'bots/modules/tone/tone.ts',
     'hosts/domain/host.policy.ts',
+    'hosts/modules/names/name.ts',
     'hosts/modules/places/place.ts',
   ]);
 });

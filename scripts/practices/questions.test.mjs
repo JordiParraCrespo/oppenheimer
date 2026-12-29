@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { git, textOf } from '../../.agents/hooks/branch.mjs';
 import { isIn, questionsIn, raisedBy } from '../../.agents/hooks/verification.mjs';
+import { NO_MODULES } from '../../packages/tsconfig/depcruise/api-modules.cjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const QUESTIONS = questionsIn(ROOT);
@@ -54,11 +55,9 @@ test('each question is about files that are there, by every glob it names and ea
   );
 });
 
-/** The folders of `apps/api/src` that are no module. */
-const NO_MODULE = '(?:config|database|__tests__)/';
 /** Files of a module by a pattern that looks in its own folders alone: `src/hosts/domain/*.ts`. */
 const IN_ITS_OWN_FOLDERS = new RegExp(
-  `^apps/api/src/(?!\\*\\*/|${NO_MODULE})[^/]+/(?!\\*\\*/).*\\*`,
+  `^apps/api/src/(?!\\*\\*/|(?:${NO_MODULES.join('|')})/)[^/]+/(?!\\*\\*/).*\\*`,
 );
 
 // Regression: tools of the bots moved into a module inside theirs, and nine questions about tools were
