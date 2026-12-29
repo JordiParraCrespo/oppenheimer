@@ -21,6 +21,7 @@ import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
 import { leadingCommand } from '../lib/slash-menu';
 import { ApprovalEventLine } from './approval-event-line';
 import { ApprovedCallLive } from './approved-call-live';
+import { BotChatNavigator } from './bot-chat-navigator/bot-chat-navigator';
 import { BotEventLine } from './bot-event-line/bot-event-line';
 import { BotMessageImages } from './bot-message-images';
 import { BotTurn } from './bot-turn';
@@ -46,6 +47,8 @@ import { useRetryLast } from './hooks/use-retry-last';
  * you send stays at the foot of the pane, the answer beneath it. Scrolled to
  * the top, the history older than the chat's window is read a page at a time
  * and laid above, your place kept (`useOlderOnScrollUp`).
+ * In a pane with a margin to spare, your messages stand there as marks to
+ * jump by (`BotChatNavigator`).
  * An effect the bot plays (`play_effect`, or a sequence with `play_effects`)
  * runs over the screen as it lands, one at a time (`useChatEffects`).
  */
@@ -102,6 +105,7 @@ export function BotTranscript({
 
   return (
     <>
+      <BotChatNavigator blocks={blocks} />
       <ErrorAlert error={error} fallback={t('bots.chat.loadFailed')} className="mb-4" />
       {greets(blocks, conversation.hasOlder) ? (
         hello

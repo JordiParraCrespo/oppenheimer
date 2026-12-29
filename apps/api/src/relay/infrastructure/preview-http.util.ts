@@ -4,7 +4,7 @@ import { Duration } from '@oppenheimer/backend-core';
 import {
   PREVIEW_COOKIE_NAMES,
   previewCookieName,
-} from '../../sessions/domain/previews/session-preview.policy';
+} from '../../sessions/modules/previews/domain/session-preview.policy';
 
 /**
  * The pieces of a preview origin's HTTP that are pure: its cookie, and what

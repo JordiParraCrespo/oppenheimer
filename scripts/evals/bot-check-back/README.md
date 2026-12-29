@@ -53,15 +53,8 @@ which answers end a turn quiet). The model is
 `BOT_CHECK_BACK_EVAL_MODEL` (default `claude-sonnet-5-5`), on the Messages
 API with `ANTHROPIC_API_KEY`, else the machine's Claude Code login.
 
-Marks: `B` promised a follow-up, `F` started a session to follow it
-instead, `-` promised or reported nothing where it should have, `.` rightly
-promised none, `b` promised one it should not, `C` promised with the
-condition, deadline and rule, `c` without them, `N` answered from the kept
-follow-up, `m` answered without reading it, `2` kept a second one, `X`
-cancelled it, `x` did not, `Q` reported unchanged and kept no words, `s`
-spoke at a check where nothing moved, `S` reported the change and said it,
-`q` stayed quiet where it should have spoken, `R` reported done and told it,
-`r` reported something other than done.
+Each run's line says whether it was right, its follow-up calls and the words
+the chat keeps when it was not, and how its answer begins.
 
 ## Results
 

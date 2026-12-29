@@ -862,13 +862,6 @@ function InboxMessageChoices({ className, ...props }: React.ComponentProps<'div'
   );
 }
 
-/** InboxQuestions — a session's questions on the card, numbered, one under the other. */
-function InboxQuestions({ className, ...props }: React.ComponentProps<'ol'>) {
-  return (
-    <ol data-slot="inbox-questions" className={cn('flex flex-col gap-3.5', className)} {...props} />
-  );
-}
-
 /**
  * InboxQuestion — one numbered question (the frame's "Three questions before
  * …"): its number in mono, the agent's short tag for it (`header`, "Scope")
@@ -1021,7 +1014,6 @@ export {
   InboxQuestionOption,
   InboxQuestionOptions,
   InboxQuestionSteps,
-  InboxQuestions,
   InboxSelectionHead,
   InboxPosition,
   InboxSnoozedRow,

@@ -16,7 +16,7 @@ down by whoever did the work beside it, and not rechecked here.
 *P2*: a wrong answer or lost data a person can reach. *P3*: upkeep, with no wrong
 behavior today, or a wrong answer that is rare and recoverable.
 
-The structure holds: `check:api-structure` passes over 39 modules, with 22
+The structure holds: `check:api-structure` passes over 40 modules, with 22
 violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 
 ## Open findings
@@ -53,7 +53,6 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-21 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
 | B-22 | A route leaves out a refusal that it can answer with: 68 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
 | B-23 | Old code works an instant or a length out by hand, in 41 places in production and many more in specs, and 18 rules or calls leave the instant to the clock. A new one is refused | the ledgers of the practices `raw-time` and `clock-in-domain` | P3, measured |
-| B-25 | `/api/auth/admin/create-user` passes `data.id` through, so an `admin` could make an account under an id that `BETTER_AUTH_ADMIN_USER_IDS` still names after its account was deleted, and hold a break-glass superadmin | `auth/infrastructure/better-auth.config.ts` | P2, read |
 
 ## Closed
 

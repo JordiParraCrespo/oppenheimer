@@ -234,6 +234,23 @@ describe('the direct path', () => {
     await h.settle();
     expect(h.sockets).toHaveLength(2);
     const second = await h.attach(true, { bytes: 0, resumed: true });
+    // They were let go, so what goes on from them is too.
+    h.stream.send('\r');
+    expect(second.typed()).toBe('');
+    clock.mockRestore();
+  });
+
+  it('drops an Enter just after a long loss of a channel that died with keys on it', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const h = harness();
+    await h.attach(true, { bytes: 0 });
+    const channel = await h.prove();
+    h.stream.send('/build');
+    channel.close();
+    await h.settle();
+    clock.mockReturnValue(1_031_000);
+    const second = await h.attach(true, { bytes: 0 });
+    h.stream.send('\r');
     expect(second.typed()).toBe('');
     clock.mockRestore();
   });

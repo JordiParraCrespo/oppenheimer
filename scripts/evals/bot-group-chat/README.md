@@ -45,8 +45,7 @@ pnpm eval:bot-group-chat --control                          # without the group 
 It passes when every case is right on a majority of its runs. Each run's
 reply goes to `reports/`.
 
-Marks: `A` answered, `S` kept out, `a` answered a line that was not for it,
-`s` kept out of a line that was, `-` the turn failed.
+Each run's line says whether it was right and what it sent.
 
 ## Cases
 

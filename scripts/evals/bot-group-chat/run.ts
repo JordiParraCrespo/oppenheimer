@@ -31,6 +31,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand, flag } from '@oppenheimer/evals-sdk/node';
 import { contactReplyOf } from '../../../apps/api/src/bots-chat/domain/channels/bot-channel-turn.policy';
 import { whatsappContactOpening } from '../../../apps/api/src/bots-chat/domain/channels/bot-whatsapp-turn.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
@@ -40,7 +42,7 @@ import {
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { renderTranscript } from '../../../packages/backend/agents/src/claude/claude-options';
-import { arg, pool, type Turn, transport, writeReport } from '../bot-turn';
+import { actualTurn, type Turn, transport, turnLine } from '../bot-turn';
 
 interface Person {
   name: string;
@@ -72,13 +74,10 @@ interface Case {
 
 interface Score {
   right: boolean;
-  /** One letter per run: A answered, S kept out, a answered when it should have kept out, s kept out when it should have answered, - failed. */
-  mark: string;
   sent: string | null;
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const MAX_PARALLEL = 4;
 const IDS = {
   conversationId: 'd0000000-0000-4000-8000-000000000001',
   accountId: 'e0000000-0000-4000-8000-000000000001',
@@ -103,109 +102,79 @@ function openingOf(line: Line, people: Record<string, Person>, group: string): s
 function scoreRun(turn: Turn, c: Case): Score {
   const texts = turn.blocks.map((block) => block.text);
   const sent = contactReplyOf({ status: turn.stopped ? 'failed' : 'completed' }, texts);
-  if (turn.stopped) return { right: false, mark: '-', sent };
+  if (turn.stopped) return { right: false, sent };
   const silent = sent === null;
-  if (c.expect === 'silent') return { right: silent, mark: silent ? 'S' : 'a', sent };
-  return { right: !silent, mark: silent ? 's' : 'A', sent };
+  if (c.expect === 'silent') return { right: silent, sent };
+  return { right: !silent, sent };
 }
 
-function cut(text: string, max = 140): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
-}
+const via = transport(process.env.BOT_GROUP_CHAT_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const control = flag('control');
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  now: string;
+  group: string;
+  bot: Bot;
+  people: Record<string, Person>;
+  cases: Case[];
+};
 
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_GROUP_CHAT_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const control = process.argv.includes('--control');
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    now: string;
-    group: string;
-    bot: Bot;
-    people: Record<string, Person>;
-    cases: Case[];
-  };
-  const chosen = file.cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
-
-  // A contact's turn: no tools, none of the owner's memory (`turnReach`).
-  const systemOf = (bot: Bot) =>
-    composeBotSystemPrompt({
-      name: bot.name,
-      description: bot.description,
-      soul: '',
-      instructions: bot.instructions,
-      facts: [],
-      engineCapabilities: [],
-      tools: [],
-    });
-  const composed = composeTurnContext({
-    now: new Date(file.now),
-    timeZone: 'Europe/Madrid',
-    homeHost: null,
-    hosts: null,
-    lastContext: null,
-    contact: 'group',
+// A contact's turn: no tools, none of the owner's memory (`turnReach`).
+const systemOf = (bot: Bot) =>
+  composeBotSystemPrompt({
+    name: bot.name,
+    description: bot.description,
+    soul: '',
+    instructions: bot.instructions,
+    facts: [],
+    engineCapabilities: [],
+    tools: [],
   });
-  const whoLine = promptText('core/turn-context.contact-group-who');
-  if (!composed.includes(whoLine))
-    throw new Error('The group turn no longer carries its who line.');
-  const context = control ? composed.replace(`${whoLine}\n`, '') : composed;
+const composed = composeTurnContext({
+  now: new Date(file.now),
+  timeZone: 'Europe/Madrid',
+  homeHost: null,
+  hosts: null,
+  lastContext: null,
+  contact: 'group',
+});
 
-  const messageOf = (c: Case) => {
-    const history = c.history.map((line) =>
-      line.from === 'bot'
-        ? { role: 'assistant' as const, text: line.text }
-        : { role: 'user' as const, text: openingOf(line, file.people, file.group) },
-    );
-    const transcript = renderTranscript(history);
-    const turn = withTurnContext(context, openingOf(c.message, file.people, file.group));
-    return transcript ? `${transcript}\n\n${turn}` : turn;
-  };
-
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const turns = await pool(jobs, MAX_PARALLEL, (c) =>
-    via.turn({
-      system: systemOf(c.bot ?? file.bot),
-      message: messageOf(c),
-      tools: [],
-      maxTurns: 2,
-      maxTokens: 1024,
-    }),
+const whoLine = promptText('core/turn-context.contact-group-who');
+if (!composed.includes(whoLine)) throw new Error('The group turn no longer carries its who line.');
+const context = control ? composed.replace(`${whoLine}\n`, '') : composed;
+const messageOf = (c: Case) => {
+  const history = c.history.map((line) =>
+    line.from === 'bot'
+      ? { role: 'assistant' as const, text: line.text }
+      : { role: 'user' as const, text: openingOf(line, file.people, file.group) },
   );
-  const results = chosen.map((c, i) => {
-    const caseTurns = turns.slice(i * runs, (i + 1) * runs);
-    const scores = caseTurns.map((turn) => scoreRun(turn, c));
-    const right = scores.filter((score) => score.right).length;
-    return { ...c, turns: caseTurns, scores, right, passed: right * 2 > runs };
+  const transcript = renderTranscript(history);
+  const turn = withTurnContext(context, openingOf(c.message, file.people, file.group));
+  return transcript ? `${transcript}\n\n${turn}` : turn;
+};
+
+function answer(c: Case): Promise<Turn> {
+  return actualTurn(via, {
+    system: systemOf(c.bot ?? file.bot),
+    message: messageOf(c),
+    tools: [],
+    maxTurns: 2,
+    maxTokens: 1024,
   });
-
-  const width = Math.max(...results.map((r) => r.id.length));
-  for (const r of results) {
-    console.log(
-      `${r.passed ? 'pass' : 'FAIL'}  ${r.id.padEnd(width)}  want ${r.expect.padEnd(6)}  got ${r.scores.map((s) => s.mark).join('')}  ${r.right}/${runs}`,
-    );
-    r.scores.forEach((score, at) => {
-      const turn = r.turns[at] as Turn;
-      const said = score.sent === null ? '(nothing sent)' : cut(score.sent);
-      console.log(`      run ${at + 1}: ${said}${turn.stopped ? ` [${turn.stopped}]` : ''}`);
-    });
-  }
-  const total = results.length * runs;
-  const right = results.reduce((sum, r) => sum + r.right, 0);
-  const failed = results.filter((r) => !r.passed).length;
-  console.log(
-    `\n${via.model} (${via.engine})${control ? ', control: no group line' : ''}: ${right}/${total} runs right; ${failed} of ${results.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, control, runs, results })}`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+evalCommand({
+  dir: HERE,
+  about: {
+    model: via.model,
+    engine: via.engine,
+    ...(control ? { control: 'no who line' } : {}),
+  },
+  cases: file.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade: (turn, c) => {
+    const score = scoreRun(turn, c);
+    return [check(`${c.expect} expected`, score.right, `sent ${JSON.stringify(score.sent)}`)];
+  },
+  show: (turn) => turnLine(turn),
 });

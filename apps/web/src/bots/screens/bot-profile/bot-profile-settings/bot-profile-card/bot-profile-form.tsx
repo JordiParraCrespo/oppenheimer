@@ -21,12 +21,11 @@ import { type Control, Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
-/** The Profile card's five fields as the card edits them: the shared schema's own constraints. */
+/** The Profile card's four fields as the card edits them: the shared schema's own constraints. */
 const botProfileSchema = z.object({
   name: updateBotSchema.shape.name.unwrap(),
   description: updateBotSchema.shape.description.unwrap(),
   avatarColor: updateBotSchema.shape.avatarColor.unwrap(),
-  avatarFace: updateBotSchema.shape.avatarFace.unwrap(),
   groupId: updateBotSchema.shape.groupId.unwrap(),
 });
 
@@ -36,8 +35,8 @@ export type BotProfileControl = Control<BotProfileValues>;
 
 /**
  * The Profile card as one form: Name and Description stacked, then the card's
- * other rows (`children`, handed the form's `control`: the colour, the face
- * and the sidebar group, each binding its own field), then the save row that
+ * other rows (`children`, handed the form's `control`: the character and
+ * the sidebar group, each binding its own field), then the save row that
  * appears only when something changed and reads Saved after a save until the
  * next edit. Nothing saves before Save, which sends only the fields that
  * changed, so an unchanged group keeps its place. `values` is the saved bot: a

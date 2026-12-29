@@ -96,13 +96,9 @@ turn through the Claude Agent SDK on the machine's Claude Code login, with
 the tools served the way the Claude bot engine serves them. The transport is
 `../bot-turn.ts`, shared with the other bot evals.
 
-It prints a line per case, one mark per run: `U` used a skill, `S` saved a
-new one, `R` replaced one, `P` patched one, `x` a save or patch the tool
-refused, `D` a delete, `!` after a save or patch that set `asked_by_person`,
-`^` when the reminder was due, `-` no skill call. Then the totals: runs
-right, runs that set `asked_by_person` when the person had not asked, runs
-that saved when they should not, and runs that did not save when they
-should. Every run's calls and answer go to `reports/` (ignored by git).
+It prints a line per case and one per run: whether it was right, why not, the
+tools it called and how its answer begins. Every run's calls
+and answer go to `reports/` (ignored by git).
 
 ## Results
 

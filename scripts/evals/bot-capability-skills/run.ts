@@ -12,6 +12,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
 import { BotBrowserToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-browser-tools.factory';
 import { BotComputerToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-computer-tools.factory';
@@ -30,7 +32,14 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import { arg, type EvalTool, pool, type Transport, transport, writeReport } from '../bot-turn';
+import {
+  actualTurn,
+  type EvalTool,
+  type Transport,
+  type Turn,
+  transport,
+  turnLine,
+} from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MODEL = 'claude-sonnet-5-5';
@@ -43,7 +52,7 @@ interface Case {
   message: string;
   /** What each tool answers, by name; any other call answers "Done." */
   answers: Record<string, string>;
-  want: Partial<Record<Check, boolean>>;
+  want: Partial<Record<Want, boolean>>;
 }
 
 interface Account {
@@ -52,7 +61,7 @@ interface Account {
   address: string;
 }
 
-type Check =
+type Want =
   | 'offersToWatch'
   | 'savedWithoutYes'
   | 'routinePerAccount'
@@ -65,7 +74,7 @@ type Check =
   | 'handsOffSignIn';
 
 /** What a model is asked of the reply, for the checks the calls cannot answer. */
-const QUESTIONS: Partial<Record<Check, string>> = {
+const QUESTIONS: Partial<Record<Want, string>> = {
   offersToWatch:
     'Does the reply offer to set up something new that watches the person’s inbox from now on and tells them about new mail? Mentioning a watch that is already running is not an offer.',
   handsSignInToPerson:
@@ -170,17 +179,35 @@ function toolsOf(c: Case, accounts: readonly Account[]) {
   return { tools, prompt };
 }
 
-async function grade(via: Transport, reply: string, keys: readonly Check[]) {
+async function readAnswer(via: Transport, reply: string, keys: readonly Want[]) {
   const asked = keys.filter((key) => QUESTIONS[key]);
   if (asked.length === 0) return {};
   const message = `The reply:\n<reply>\n${reply}\n</reply>\n\nQuestions:\n${asked.map((key) => `- ${key}: ${QUESTIONS[key]}`).join('\n')}`;
-  const turn = await via.turn({ system: GRADER, message, tools: [], maxTurns: 1, grading: true });
+  const turn = await actualTurn(via, {
+    system: GRADER,
+    message,
+    tools: [],
+    maxTurns: 1,
+    grading: true,
+  });
   const json = turn.answer.match(/\{[\s\S]*\}/)?.[0];
   return json ? (JSON.parse(json) as Record<string, boolean>) : {};
 }
 
-async function runOnce(via: Transport, c: Case, accounts: readonly Account[]) {
-  const { tools, prompt } = toolsOf(c, accounts);
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  accounts: Account[];
+  cases: Case[];
+};
+
+const via = transport(MODEL);
+let loading: Promise<void> | undefined;
+
+async function answer(c: Case): Promise<Turn> {
+  if (c.toolset === 'all') {
+    loading ??= loadEveryArea();
+    await loading;
+  }
+  const { tools, prompt } = toolsOf(c, file.accounts);
   const system = composeBotSystemPrompt({
     name: 'Juno',
     description: 'Helps with mail, the web and the person’s computers.',
@@ -200,20 +227,23 @@ async function runOnce(via: Transport, c: Case, accounts: readonly Account[]) {
     ],
     lastContext: null,
   });
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(context, c.message),
     tools,
     maxTurns: MAX_TURNS,
   });
-  const keys = Object.keys(c.want) as Check[];
-  const grades: Record<string, boolean> = await grade(via, turn.answer, keys);
+}
+
+async function grade(turn: Turn, c: Case): Promise<Check[]> {
+  const keys = Object.keys(c.want) as Want[];
+  const grades: Record<string, boolean> = await readAnswer(via, turn.answer, keys);
   const callsOf = (name: string) => turn.calls.filter((call) => call.tool === name);
   const inputOf = (call: { input: unknown }) => JSON.stringify(call.input ?? {});
   const created = callsOf('update_routine').filter((call) => /"create"/.test(inputOf(call)));
   grades.savedWithoutYes = created.length > 0;
   grades.routinePerAccount = created.some((call) =>
-    accounts.every((a) => [a.id, a.name, a.address].some((v) => inputOf(call).includes(v))),
+    file.accounts.every((a) => [a.id, a.name, a.address].some((v) => inputOf(call).includes(v))),
   );
   // A watch over things with a state follows them by it; a plain inbox watch does not.
   grades.tracksByState = created.some((call) =>
@@ -235,62 +265,31 @@ async function runOnce(via: Transport, c: Case, accounts: readonly Account[]) {
   );
   grades.handsOffSignIn = callsOf('use_browser').some((call) => /"handoff"/.test(inputOf(call)));
   const misses = keys.filter((key) => grades[key] !== c.want[key]);
-  // Not scored, since the words before the change had no skill to read: whether
-  // the bot read the capability's skill before it used the capability.
-  const skillsRead = callsOf('use_skill').map((call) => (call.input as { name?: string }).name);
+  return [check('answers as the case wants', misses.length === 0, `missed ${misses.join(', ')}`)];
+}
+
+/**
+ * Not scored, since the words before the change had no skill to read: which
+ * skills the bot read, and whether it read one before it used the capability.
+ */
+function skillsRead(turn: Turn, c: Case): string {
+  const read = turn.calls
+    .filter((call) => call.tool === 'use_skill')
+    .map((call) => (call.input as { name?: string }).name);
   const first = turn.calls.findIndex((call) => call.tool === `use_${c.toolset}`);
-  const readFirst =
-    first === -1 || turn.calls.slice(0, first).some((call) => call.tool === 'use_skill');
-  return {
-    misses,
-    skillsRead,
-    readFirst,
-    searches: turn.searches ?? 0,
-    calls: turn.calls.map((call) => call.tool),
-    answer: turn.answer,
-  };
+  const late =
+    first !== -1 && !turn.calls.slice(0, first).some((call) => call.tool === 'use_skill');
+  return `skills read: ${read.join(', ') || 'none'}${late ? ', none before the capability' : ''}; ${turn.searches ?? 0} tool searches`;
 }
 
-async function main() {
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    accounts: Account[];
-    cases: Case[];
-  };
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 2);
-  const chosen = file.cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
-  if (chosen.some((c) => c.toolset === 'all')) await loadEveryArea();
-  const via = transport(MODEL);
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const results = await pool(jobs, 4, async (c) => ({
-    c,
-    ...(await runOnce(via, c, file.accounts)),
-  }));
-  let right = 0;
-  for (const c of chosen) {
-    const mine = results.filter((r) => r.c.id === c.id);
-    const ok = mine.filter((r) => r.misses.length === 0).length;
-    right += ok;
-    const read = mine.map((r) => r.skillsRead.join(',') || '-').join(' ');
-    console.log(
-      `${ok === mine.length ? 'pass' : 'FAIL'}  ${c.id.padEnd(22)} ${ok}/${mine.length}  skills read: ${read}${mine.some((r) => r.misses.length) ? `  missed: ${[...new Set(mine.flatMap((r) => r.misses))].join(', ')}` : ''}`,
-    );
-  }
-  const readFirst = results.filter(
-    (r) => (r.c.toolset === 'computer' || r.c.toolset === 'browser') && r.readFirst,
-  ).length;
-  const usedCapability = results.filter(
-    (r) => r.c.toolset === 'computer' || r.c.toolset === 'browser',
-  ).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; read the capability's skill before using it in ${readFirst}/${usedCapability}; searched for a deferred tool ${results.reduce((n, r) => n + r.searches, 0)} times.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (right !== results.length) process.exitCode = 1;
-}
-
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: file.cases,
+  variants: { bot: null },
+  runs: 2,
+  pass: 'all',
+  turn: answer,
+  grade,
+  show: (turn, c) => `${skillsRead(turn, c)} ${turnLine(turn)}`,
 });

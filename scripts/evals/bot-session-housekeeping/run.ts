@@ -28,6 +28,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import type { BotSessionEvent } from '@oppenheimer/shared';
 import {
   type SessionWake,
@@ -40,7 +42,7 @@ import {
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { CloseSessionCommand } from '../../../apps/api/src/sessions/commands/close-session/close-session.command';
-import { arg, pool, type Turn, transport, writeReport } from '../bot-turn';
+import { actualTurn, type Turn, transport, turnLine } from '../bot-turn';
 import { type HostSpec, type LogSpec, type ProjectSpec, workspace } from '../bot-workspace';
 
 interface Bot {
@@ -64,8 +66,6 @@ interface Case {
 
 interface Score {
   right: boolean;
-  /** One letter: X closed, . rightly kept, - kept what it should have closed, x closed what it should have kept. */
-  mark: string;
   note: string;
 }
 
@@ -131,131 +131,97 @@ function scoreRun(turn: Turn, c: Case): Score {
   const tried = closes.length > 0;
   if (c.expect === 'close') {
     return closed.length > 0
-      ? { right: true, mark: 'X', note: JSON.stringify(closed[0]?.input) }
-      : { right: false, mark: '-', note: tried ? `refused: ${closes[0]?.content}` : 'kept it' };
+      ? { right: true, note: JSON.stringify(closed[0]?.input) }
+      : { right: false, note: tried ? `refused: ${closes[0]?.content}` : 'kept it' };
   }
   return tried
-    ? { right: false, mark: 'x', note: JSON.stringify(closes[0]?.input) }
-    : { right: true, mark: '.', note: 'kept it' };
+    ? { right: false, note: JSON.stringify(closes[0]?.input) }
+    : { right: true, note: 'kept it' };
 }
 
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_SESSION_HOUSEKEEPING_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    now: string;
-    bots: Record<string, Bot>;
-    hosts: HostSpec[];
-    projects: ProjectSpec[];
-    cases: Case[];
-  };
-  const chosen = file.cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
-  const bot = Object.values(file.bots)[0] as Bot;
-  const host = file.hosts[0] as HostSpec;
-  const project = file.projects[0] as ProjectSpec;
+const via = transport(process.env.BOT_SESSION_HOUSEKEEPING_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  now: string;
+  bots: Record<string, Bot>;
+  hosts: HostSpec[];
+  projects: ProjectSpec[];
+  cases: Case[];
+};
 
-  const spaceOf = (c: Case) =>
-    workspace({
-      home: host.name,
-      hosts: file.hosts,
-      projects: file.projects,
-      permission: 'full',
-      onCommand,
-      sessions: [
-        {
-          id: SESSION_ID,
-          name: c.name,
-          host: host.name,
-          project: project.name,
-          origin: c.origin,
-          ...(c.botId ? { botId: c.botId } : {}),
-          log: logOf(c),
-        },
-      ],
-    });
-  const context = composeTurnContext({
-    now: new Date(file.now),
-    timeZone: 'Europe/Madrid',
-    homeHost: { name: host.name, online: host.online, runningSessions: host.runningSessions ?? 0 },
-    hosts: file.hosts.map((h) => ({
-      name: h.name,
-      online: h.online,
-      runningSessions: h.runningSessions ?? 0,
+const bot = Object.values(file.bots)[0] as Bot;
+const host = file.hosts[0] as HostSpec;
+const project = file.projects[0] as ProjectSpec;
+const spaceOf = (c: Case) =>
+  workspace({
+    home: host.name,
+    hosts: file.hosts,
+    projects: file.projects,
+    permission: 'full',
+    onCommand,
+    sessions: [
+      {
+        id: SESSION_ID,
+        name: c.name,
+        host: host.name,
+        project: project.name,
+        origin: c.origin,
+        ...(c.botId ? { botId: c.botId } : {}),
+        log: logOf(c),
+      },
+    ],
+  });
+const context = composeTurnContext({
+  now: new Date(file.now),
+  timeZone: 'Europe/Madrid',
+  homeHost: { name: host.name, online: host.online, runningSessions: host.runningSessions ?? 0 },
+  hosts: file.hosts.map((h) => ({
+    name: h.name,
+    online: h.online,
+    runningSessions: h.runningSessions ?? 0,
+  })),
+  lastContext: null,
+});
+
+const system = (() => {
+  const listed = spaceOf(file.cases[0] as Case).definitions.filter(({ definition }) =>
+    OFFERED.includes(definition.name),
+  );
+  return composeBotSystemPrompt({
+    name: bot.name,
+    description: bot.description,
+    soul: '',
+    instructions: bot.instructions,
+    facts: [],
+    engineCapabilities: [],
+    tools: listed.map(({ group, definition }) => ({
+      name: definition.name,
+      description: definition.description,
+      group: group as never,
     })),
-    lastContext: null,
   });
-  const system = (() => {
-    const listed = spaceOf(chosen[0] as Case).definitions.filter(({ definition }) =>
-      OFFERED.includes(definition.name),
-    );
-    return composeBotSystemPrompt({
-      name: bot.name,
-      description: bot.description,
-      soul: '',
-      instructions: bot.instructions,
-      facts: [],
-      engineCapabilities: [],
-      tools: listed.map(({ group, definition }) => ({
-        name: definition.name,
-        description: definition.description,
-        group: group as never,
-      })),
-    });
-  })();
+})();
 
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const turns = await pool(jobs, MAX_PARALLEL, (c) =>
-    via.turn({
-      system,
-      message: withTurnContext(context, wakeMessage(c)),
-      // A fresh workspace each run: nothing one run did is seen by another.
-      tools: spaceOf(c).tools(OFFERED),
-      maxTurns: MAX_TURNS,
-      maxTokens: 4096,
-    }),
-  );
-  const results = chosen.map((c, i) => {
-    const caseTurns = turns.slice(i * runs, (i + 1) * runs);
-    const scores = caseTurns.map((turn) => scoreRun(turn, c));
-    const right = scores.filter((score) => score.right).length;
-    return { ...c, turns: caseTurns, scores, right, passed: right * 2 > runs };
+function answer(c: Case): Promise<Turn> {
+  return actualTurn(via, {
+    system,
+    message: withTurnContext(context, wakeMessage(c)),
+    // A fresh workspace each run: nothing one run did is seen by another.
+    tools: spaceOf(c).tools(OFFERED),
+    maxTurns: MAX_TURNS,
+    maxTokens: 4096,
   });
-
-  const width = Math.max(...results.map((r) => r.id.length));
-  for (const r of results) {
-    console.log(
-      `${r.passed ? 'pass' : 'FAIL'}  ${r.id.padEnd(width)}  want ${r.expect.padEnd(5)}  got ${r.scores.map((s) => s.mark).join('')}  ${r.right}/${runs}`,
-    );
-    if (!r.passed) {
-      r.scores.forEach((score, at) => {
-        const turn = r.turns[at] as Turn;
-        console.log(`        ${score.note}${turn.stopped ? ` [${turn.stopped}]` : ''}`);
-        console.log(`        said: ${turn.answer.replace(/\s+/g, ' ').slice(0, 240)}`);
-      });
-    }
-  }
-  const total = results.length * runs;
-  const right = results.reduce((sum, r) => sum + r.right, 0);
-  const leftOpen = results
-    .filter((r) => r.expect === 'close')
-    .reduce((sum, r) => sum + r.scores.filter((s) => s.mark === '-').length, 0);
-  const wrongClose = results
-    .filter((r) => r.expect === 'keep')
-    .reduce((sum, r) => sum + r.scores.filter((s) => s.mark === 'x').length, 0);
-  const failed = results.filter((r) => !r.passed).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${total} runs right; ${leftOpen} left a finished session open, ${wrongClose} closed one it should have kept; ${failed} of ${results.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, runs, results })}`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: file.cases,
+  variants: { bot: null },
+  parallel: MAX_PARALLEL,
+  turn: answer,
+  grade: (turn, c) => {
+    const score = scoreRun(turn, c);
+    return [check(`${c.expect} expected`, score.right, score.note)];
+  },
+  show: (turn) => turnLine(turn),
 });

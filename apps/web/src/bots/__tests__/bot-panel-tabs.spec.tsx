@@ -7,7 +7,7 @@ import {
 import { botEntity, botPermissionsEntity } from '@oppenheimer/frontend-consumer/testing';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kernelResolving } from '../../__tests__/support/kernel';
 import { BotActivityPanel } from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-activity-panel';
@@ -31,7 +31,8 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 const NOW = new Date('2026-12-29T09:00:00Z');
-const bot = botEntity({ id: 'bot-1', name: 'Juno', homeHostId: 'h1' });
+// Curie (lilac): a character with a clip for every mood.
+const bot = botEntity({ id: 'bot-1', name: 'Juno', homeHostId: 'h1', avatarColor: 'lilac' });
 const skill = (name: string, archivedAt: Date | null) =>
   new BotSkillEntity(
     name,
@@ -48,12 +49,13 @@ const skill = (name: string, archivedAt: Date | null) =>
   );
 
 let working: string[];
+let waitingOnYou: string[];
 let online: boolean;
 let findMemory: () => Promise<BotMemoryFactEntity[]>;
 let queryClient: QueryClient;
 
 const bots = {
-  findActivity: async () => ({ working, waitingOnYou: [] }),
+  findActivity: async () => ({ working, waitingOnYou }),
   findConversation: async () => new BotConversationEntity([], [], 0),
   findFollowUps: async () => ({ followUps: [], total: 0 }),
   findRoutines: async () => ({ items: [], total: 0, page: 1, limit: 3, pages: 1 }),
@@ -102,6 +104,7 @@ const linksTo = (href: string) => document.querySelector(`a[href="${href}"]`) !=
 
 beforeEach(() => {
   working = [];
+  waitingOnYou = [];
   online = true;
   findMemory = async () => [
     new BotMemoryFactEntity(
@@ -145,6 +148,42 @@ describe('BotActivityPanel', () => {
     open();
     expect(await screen.findByText('bots.chat.panel.state.working')).toBeTruthy();
     expect(screen.queryByText('bots.chat.panel.state.connected')).toBeNull();
+  });
+
+  /**
+   * The face acts out the bot's state. What breaks this: a bot waiting on an
+   * answer drawn at work, or one whose host is off drawn awake.
+   */
+  it.each([
+    { state: 'at rest', set: () => undefined, mood: 'idle' },
+    {
+      state: 'working',
+      set: () => {
+        working = ['bot-1'];
+      },
+      mood: 'working',
+    },
+    {
+      state: 'working and waiting on you',
+      set: () => {
+        working = ['bot-1'];
+        waitingOnYou = ['bot-1'];
+      },
+      mood: 'needs',
+    },
+    {
+      state: 'on a host that is off',
+      set: () => {
+        online = false;
+      },
+      mood: 'asleep',
+    },
+  ])('acts out a bot $state', async ({ set, mood }) => {
+    set();
+    open();
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="mascot"]')?.getAttribute('data-mood')).toBe(mood),
+    );
   });
 
   it.each([
