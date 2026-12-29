@@ -395,4 +395,26 @@ func TestABugInOneOfItsLoopsClosesTheAttachment(t *testing.T) {
 	if closed.AttachmentID != attachmentUnderTest || hs.h.attachmentByID(attachmentUnderTest) != nil {
 		t.Fatalf("closed %+v, and it is still open: %v", closed, hs.h.attachmentByID(attachmentUnderTest))
 	}
+	if !closed.Reattach {
+		t.Fatal("the browser is not told to attach again")
+	}
+}
+
+// A tmux client that dies on its own leaves its window running: a browser told
+// that it was gone showed a dead pane until it was reloaded.
+func TestATerminalWhoseWindowStillRunsIsAttachedAgain(t *testing.T) {
+	for name, gone := range map[string]bool{"only its client ended": false, "its session ended": true} {
+		t.Run(name, func(t *testing.T) {
+			pty := fake.NewPTY(false)
+			hs := newHarness(t, pty, nil, nil)
+			hs.attached(t, false)
+			if gone {
+				_ = hs.terminals.Kill(t.Context(), "opp-"+sessionUnderTest)
+			}
+			_ = pty.Close()
+			if closed := waitSent[link.AttachmentClosed](t, hs.sent, nil); closed.Reattach == gone {
+				t.Fatalf("told %+v", closed)
+			}
+		})
+	}
 }

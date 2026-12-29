@@ -70,7 +70,8 @@ export type AttachmentSignal =
   | AttachmentDirectRefusedMessage
   | AttachmentPathMessage;
 
-export type AttachmentClosedReason = 'link_lost' | 'runner_closed';
+/** `reattach`: the runner closed this attachment and what it showed is still there. */
+export type AttachmentClosedReason = 'link_lost' | 'runner_closed' | 'reattach';
 
 /** A session command this link sent, remembered so a refusal of it can be recorded. */
 export interface SentSessionCommand {

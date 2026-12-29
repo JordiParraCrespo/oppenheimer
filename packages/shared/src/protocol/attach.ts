@@ -342,4 +342,6 @@ export const ATTACH_CLOSE_CODES = Object.freeze({
   REFUSED: 4409,
   /** The runner's link dropped while attached. */
   LINK_LOST: 4504,
+  /** The host closed this attachment and the terminal is still there: attach again. */
+  REATTACH: 4505,
 });

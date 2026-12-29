@@ -181,6 +181,9 @@ function endOfMintFailure(error: unknown): StreamEnd | null {
   }
 }
 
+/** How long an attachment holds before the host's closing it is no longer a pattern. */
+const SETTLED_MS = 10_000;
+
 type DataListener = (chunk: Uint8Array | string, consumed: () => void) => void;
 
 /**
@@ -221,6 +224,9 @@ export class AttachSessionStream implements SessionStream {
   /** What was typed and may not have reached the host. */
   private readonly keys = new TypedKeys();
   private attempt = 0;
+  /** When the host took this attachment, and how many it closed soon after in a row. */
+  private liveAt = 0;
+  private closedEarly = 0;
   private cancelRetry: (() => void) | null = null;
   /** Between a failed dial and the next one, the one time `reconnectNow` may act. */
   private waiting = false;
@@ -478,6 +484,11 @@ export class AttachSessionStream implements SessionStream {
         this.end(final);
         return;
       }
+      if (event.code === ATTACH_CLOSE_CODES.REATTACH) {
+        // One that is closed again each time it opens waits longer each time.
+        this.closedEarly = Date.now() - this.liveAt < SETTLED_MS ? this.closedEarly + 1 : 0;
+        this.attempt = this.closedEarly;
+      }
       // Host offline, link lost, a relay restart, a dropped radio: the ladder.
       this.retry(event.code === ATTACH_CLOSE_CODES.HOST_OFFLINE ? 'offline' : 'connecting');
     };
@@ -494,6 +505,7 @@ export class AttachSessionStream implements SessionStream {
         this.attached = true;
         this.answersHistory = message.history === true;
         this.attempt = 0;
+        this.liveAt = Date.now();
         this.setStatus('live');
         // A host that counts says what it has first (`input.received`).
         this.counted = message.input === true;

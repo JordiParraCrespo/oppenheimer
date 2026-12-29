@@ -756,6 +756,7 @@ type AttachmentClosed struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 	Reason       string `json:"reason,omitempty"`
+	Reattach     bool   `json:"reattach,omitempty"`
 }
 
 // MessageType implements Body.

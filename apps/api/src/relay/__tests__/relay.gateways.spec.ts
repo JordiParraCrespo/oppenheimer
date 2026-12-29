@@ -1986,6 +1986,16 @@ describe('browser attach socket', () => {
       expect((await next).text).toMatchObject({ type: 'session.detach' });
     });
 
+    it.each([
+      [true, ATTACH_CLOSE_CODES.REATTACH],
+      [undefined, ATTACH_CLOSE_CODES.SESSION_UNAVAILABLE],
+    ])('closes with whether the terminal is still there (%s)', async (reattach, code) => {
+      const { runner, browser } = await attached();
+      const gone = closed(browser);
+      runner.send(JSON.stringify({ type: 'attachment.closed', attachmentId: 1, reattach }));
+      await expect(gone).resolves.toMatchObject({ code });
+    });
+
     it('drops them for a person the flag is off for', async () => {
       const { runner, browser } = await attached();
       const heard: unknown[] = [];

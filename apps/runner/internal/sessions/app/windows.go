@@ -218,6 +218,19 @@ func (s *Service) Attach(ctx context.Context, id string, window int, size Size, 
 	return &watchedAttachment{Attachment: pty, release: s.presence.attach(id, s.now)}, nil
 }
 
+// WindowOpen reports whether a session's window still runs in tmux. One that
+// cannot be asked about has not.
+func (s *Service) WindowOpen(ctx context.Context, id string, window int) bool {
+	session, err := s.recorded(id)
+	if err != nil {
+		return false
+	}
+	panes, err := s.terminals.Panes(ctx)
+	return err == nil && slices.ContainsFunc(panes, func(p Pane) bool {
+		return p.Session == session.TmuxName() && p.Window == window
+	})
+}
+
 // Send types into a window, which is how the browser's keystrokes arrive
 // while nothing is attached.
 func (s *Service) Send(ctx context.Context, id string, window int, keys string) error {

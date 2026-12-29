@@ -49,6 +49,7 @@ type Options struct {
 // Sessions is the session service as this route reaches it: on a machine of
 // several accounts, the link's own account's view (app.AccountSessions).
 type Sessions interface {
+	WindowOpen(ctx context.Context, id string, window int) bool
 	Attach(ctx context.Context, id string, window int, size app.Size, readOnly bool) (app.Attachment, error)
 	Scrollback(ctx context.Context, id string, window, lines int) (string, error)
 	Send(ctx context.Context, id string, window int, keys string) error

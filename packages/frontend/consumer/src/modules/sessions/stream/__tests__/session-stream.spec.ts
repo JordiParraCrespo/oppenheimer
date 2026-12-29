@@ -214,6 +214,26 @@ describe('AttachSessionStream', () => {
     expect(h.tickets).toHaveBeenCalledTimes(1);
   });
 
+  // A pane whose host gave up on one attachment stayed dead until a reload.
+  it('attaches again when only the attachment ended, waiting longer while it keeps ending', async () => {
+    const h = harness();
+    await h.flush();
+    const waits: number[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const socket = h.sockets.at(-1) as ScriptedSocket;
+      socket.open();
+      socket.text({ type: 'attached', window: 0 });
+      socket.drop(ATTACH_CLOSE_CODES.REATTACH);
+      const [retry] = h.timers.splice(0);
+      waits.push(retry?.ms ?? -1);
+      retry?.fn();
+      await h.flush();
+    }
+    expect(h.ends).toEqual([]);
+    expect(h.sockets).toHaveLength(5);
+    for (const [i, wait] of waits.slice(1).entries()) expect(wait).toBeGreaterThan(waits[i] ?? 0);
+  });
+
   it('ends with the reason the relay named on the socket, so a stop is not a ladder', async () => {
     const h = harness();
     await h.flush();

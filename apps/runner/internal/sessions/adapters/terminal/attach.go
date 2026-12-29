@@ -314,7 +314,11 @@ func (h *Handler) pump(ctx context.Context, att *attachment) {
 	h.port.Streams().Release(att.id, att)
 	// Its context ends with it, or inputPump, waiting on it, never returns.
 	att.stop()
-	_ = h.port.Send(link.AttachmentClosed{Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: "pty closed"})
+	// Usually its window went. When it did not, only this client of tmux ended.
+	_ = h.port.Send(link.AttachmentClosed{
+		Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: "pty closed",
+		Reattach: h.opts.Sessions.WindowOpen(h.port.Life(), att.sessionID, att.window),
+	})
 }
 
 // input is the control plane's own path for a window nobody is watching: the
@@ -354,10 +358,13 @@ func (h *Handler) release(att *attachment) bool {
 }
 
 // closeAttachment ends an attachment the host gave up on and tells the
-// control plane, which frees the id.
+// control plane, which frees the id. The terminal is still there, so its
+// browser attaches again.
 func (h *Handler) closeAttachment(att *attachment, reason string) {
 	att.stop()
-	_ = h.port.Send(link.AttachmentClosed{Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: reason})
+	_ = h.port.Send(link.AttachmentClosed{
+		Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: reason, Reattach: true,
+	})
 }
 
 func (h *Handler) detach(id uint32) {

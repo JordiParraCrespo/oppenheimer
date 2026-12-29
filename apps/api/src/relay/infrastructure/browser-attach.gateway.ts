@@ -505,7 +505,10 @@ class BrowserAttachment implements AttachmentSink {
       this.ws.close(ATTACH_CLOSE_CODES.LINK_LOST, 'link lost');
       return;
     }
-    this.ws.close(ATTACH_CLOSE_CODES.SESSION_UNAVAILABLE, detail ?? 'attachment closed');
+    this.ws.close(
+      reason === 'reattach' ? ATTACH_CLOSE_CODES.REATTACH : ATTACH_CLOSE_CODES.SESSION_UNAVAILABLE,
+      detail ?? 'attachment closed',
+    );
   }
 
   signal(message: AttachmentSignal): void {
