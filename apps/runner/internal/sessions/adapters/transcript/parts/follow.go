@@ -190,7 +190,7 @@ func (f *follower) check(ctx context.Context) error {
 		return err
 	}
 	if n := len(messages); n > 0 {
-		f.readEnd(ctx, messages[n-1].Info)
+		f.readEnd(ctx, messages[n-1])
 	}
 	f.out.Flush()
 	return nil

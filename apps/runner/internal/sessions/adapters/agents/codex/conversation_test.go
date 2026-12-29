@@ -162,6 +162,34 @@ func TestACodexRolloutReadsAsTheChatsTranscript(t *testing.T) {
 	}
 }
 
+// A request the API refuses ends the turn on its `task_complete`, the one line
+// that says so (0.180.0). Regression: the chat said the turn was at work for
+// ever, and held every message sent after it.
+func TestACodexTurnThatFailsEndsOnItsError(t *testing.T) {
+	sessions, worktree := t.TempDir(), t.TempDir()
+	now := time.Now()
+	failed := func(message string) string {
+		return rolloutLine("event_msg", map[string]any{"type": "task_complete", "turn_id": "t", "last_agent_message": nil,
+			"error": map[string]any{"message": message, "codex_error_info": "other"}})
+	}
+	writeRollout(t, sessions, "failed", now,
+		rolloutLine("session_meta", map[string]any{"id": "0195", "cwd": filepath.Clean(worktree), "source": "cli"}),
+		failed(`{"error":{"message":"This model does not take images.","type":"invalid_request_error","code":null}}`),
+		failed("You've hit your usage limit."),
+		rolloutLine("event_msg", map[string]any{"type": "task_complete", "turn_id": "t", "last_agent_message": "Done."}),
+	)
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{CodexSessions: sessions}),
+		domain.Session{Agent: domain.AgentCodex, Worktree: worktree, Created: now.Add(-time.Hour)}, sink)
+	chattest.Eventually(t, "both errors", func() bool { return len(sink.Entries()) >= 2 })
+	got := sink.Entries()
+	first, second := chattest.Block(got[0]), chattest.Block(got[1])
+	if len(got) != 2 || got[0]["type"] != "assistant" || first["text"] != "**Error**: This model does not take images." ||
+		second["text"] != "**Error**: You've hit your usage limit." {
+		t.Fatalf("entries = %v, want each error once, in the API's words, and none for a turn that went well", got)
+	}
+}
+
 // Codex 0.167 stopped writing `user_message` to the rollout: what the person
 // typed is the `UserMessage` an `item_completed` finishes, the same words as
 // the `response_item` beside it but without the context Codex injects there.

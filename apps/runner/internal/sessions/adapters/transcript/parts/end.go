@@ -14,21 +14,23 @@ import (
 // unfinished. The chat would draw each as work under way, and hold every
 // message written after it.
 //
-// last is the newest message as this check read it. The store may have moved
-// since, so once it says the conversation is idle, last must still be the
+// message is the newest one as this check read it. The store may have moved
+// since, so once it says the conversation is idle, it must still be the
 // newest, as it was: a turn that went on would have written another.
-func (f *follower) readEnd(ctx context.Context, last Info) {
+func (f *follower) readEnd(ctx context.Context, message Message) {
 	idler, ok := f.api.(Idler)
+	last := message.Info
 	key := "end:" + last.ID
-	if !ok || !last.open() || f.sent[key] != 0 {
+	if !ok || !message.open() || f.sent[key] != 0 {
 		return
 	}
 	if idle, err := idler.Idle(ctx, f.session); err != nil || !idle {
 		f.idle = idleSeen{}
 		return
 	}
-	if last.Role == "user" {
-		// A message is there a moment before its turn is.
+	if last.Time.Completed == 0 {
+		// A message is there a moment before its turn is, and a reply that
+		// failed is unfinished a moment after its turn, until its error is.
 		if f.idle.message != last.ID {
 			f.idle = idleSeen{message: last.ID, at: time.Now()}
 			return
@@ -41,8 +43,8 @@ func (f *follower) readEnd(ctx context.Context, last Info) {
 	if err != nil || len(now) == 0 {
 		return
 	}
-	newest := now[len(now)-1].Info
-	if newest.ID != last.ID || newest.Time != last.Time || !newest.open() {
+	newest := now[len(now)-1]
+	if newest.Info.ID != last.ID || newest.Info.Time != last.Time || !newest.open() {
 		return
 	}
 	f.sent[key] = sentAll
@@ -68,9 +70,13 @@ type idleSeen struct {
 
 // open is whether a turn goes on after this message, by what it says: one of
 // the person's, or a reply not finished, or finished for its calls' answers.
-func (i Info) open() bool {
+// One finished with nothing in it, and no word of why, is what OpenCode
+// (1.19.6) leaves of a turn stopped while it waits to try a request again.
+func (m Message) open() bool {
+	i := m.Info
 	if i.Role == "user" {
 		return true
 	}
-	return i.Role == "assistant" && i.Error == nil && (i.Time.Completed == 0 || i.Finish == ToolCalls)
+	return i.Role == "assistant" && i.Error == nil &&
+		(i.Time.Completed == 0 || i.Finish == ToolCalls || i.Finish == "" && len(m.Parts) == 0)
 }

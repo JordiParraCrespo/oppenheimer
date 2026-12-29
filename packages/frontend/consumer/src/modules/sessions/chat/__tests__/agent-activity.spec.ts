@@ -215,6 +215,19 @@ describe('the other agents’ working lines', () => {
     expect(tailLinesOf(narrow?.tail, 'ls')).toBeNull();
   });
 
+  it('says why OpenCode is waiting to try again, off a footer whole, cut or wrapped', () => {
+    const why = 'You exceeded your current quota, please check your plan and billing details';
+    expect(
+      readActivity([`   ⬝⬝⬝■■■⬝⬝ ${why}. [retrying in 4s atte`, `${' '.repeat(117)}s`], 'opencode'),
+    ).toEqual({ verb: why, detail: 'retrying in 4s' });
+    const wrapped = `   ⬝You■exceeded${why.slice('You exceeded'.length)}. [retrying`;
+    expect(readActivity([wrapped, '    in 1s attempt #4]'], 'opencode')).toEqual({
+      verb: why,
+      detail: 'retrying in 1s',
+    });
+    expect(readActivity(['   ⬝⬝⬝■■■⬝⬝  esc interrupt'], 'opencode')).toBeNull();
+  });
+
   it('ends on the mark of more where OpenCode cut the output, so old lines do not pass for the last', () => {
     expect(readActivity(working.opencodeCut, 'opencode')?.tail?.lines).toEqual([
       'line 9',

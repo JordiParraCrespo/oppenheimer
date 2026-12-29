@@ -272,8 +272,12 @@ type rolloutPayload struct {
 		URL     string   `json:"url"`
 		Command []string `json:"command"`
 	} `json:"action"`
-	Message string   `json:"message"`
-	Images  []string `json:"images"`
+	Message string `json:"message"`
+	// Error is what a turn that failed ended on, on its `task_complete`.
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error"`
+	Images []string `json:"images"`
 	// Item is what an `item_completed` finished.
 	Item *completedItem `json:"item"`
 	// StartedAt is when that began, in milliseconds.
@@ -397,6 +401,12 @@ func (c *chatReader) event(id, at string, p rolloutPayload) [][]byte {
 			}
 		}
 		return c.typedBy(id, at, strings.Join(parts, ""), images)
+	case "task_complete":
+		if p.Error == nil || p.Error.Message == "" {
+			return nil
+		}
+		text, cut := chat.Truncate("**Error**: "+errorText(p.Error.Message), chat.TextMax)
+		return c.say(id, at, chat.Block{Type: "text", Text: text, Truncated: cut})
 	case "turn_aborted":
 		return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
 	case "token_count":
@@ -499,6 +509,20 @@ func (c *chatReader) typedBy(id, at, message string, images int) [][]byte {
 		blocks = append(blocks, chat.Block{Type: "image"})
 	}
 	return chat.UserEntry(id, at, blocks)
+}
+
+// errorText is an error in the words of the API that answered it, or as Codex
+// wrote it: one it has no words for it writes as the JSON the API sent.
+func errorText(message string) string {
+	var sent struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal([]byte(message), &sent) == nil && sent.Error.Message != "" {
+		return sent.Error.Message
+	}
+	return message
 }
 
 // say is one assistant entry.

@@ -86,10 +86,34 @@ const BLOCK_HEADER = /^[\u2801-\u28ff]\s+(\S.*)$/u;
 const BLOCK_MORE = /^Click to (?:expand|collapse)\s*$/;
 
 /**
- * What the shell call in flight printed on OpenCode's screen; it draws a bar
- * that moves where the others draw words, so there is no verb.
+ * OpenCode's footer while it waits to try a failed request again: the bar that
+ * moves, why it failed, then "[retrying in 4s attempt #2]", which a narrow
+ * screen cuts, or wraps with the bar drawn over the words' spaces.
+ */
+const RETRY_BAR = /^\s*[⬝■]/u;
+const RETRYING = /^\s*(\S.*?)\s*\[retrying(?:\s+(in\s+~?\d+\s?[a-z]+(?:\s\d+[hms])?))?/u;
+const RETRY_ROWS = 3;
+const RETRY_CHARS = 120;
+
+function openCodeRetry(rows: readonly string[]): ChatActivity | null {
+  let at = rows.length - 1;
+  while (at >= 0 && !RETRY_BAR.test(rows[at] ?? '')) at--;
+  if (at < 0) return null;
+  const footer = rows.slice(at, at + RETRY_ROWS).map((row) => row.replace(/[⬝■]/gu, ' ').trim());
+  const match = RETRYING.exec(footer.join(' '));
+  if (!match) return null;
+  const why = (match[1] ?? '').replace(/\s+/g, ' ').replace(/\.$/, '');
+  return { verb: why.slice(0, RETRY_CHARS), detail: `retrying${match[2] ? ` ${match[2]}` : ''}` };
+}
+
+/**
+ * Why OpenCode waits to try again, or what the shell call in flight printed on
+ * its screen; it draws a bar that moves where the others draw words, so a call
+ * has no verb.
  */
 function readOpenCode(rows: readonly string[]): ChatActivity | null {
+  const retry = openCodeRetry(rows);
+  if (retry) return retry;
   const block = rows.map((row) => BLOCK_ROW.exec(row.trimEnd()));
   for (let index = rows.length - 1; index >= 0; index--) {
     const header = BLOCK_HEADER.exec(block[index]?.[1] ?? '');
