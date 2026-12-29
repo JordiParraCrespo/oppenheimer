@@ -4,7 +4,7 @@ import { requireFound } from '@oppenheimer/backend-core';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import type { UserEntity } from '../../../users/domain/user.entity';
 import { USER_REPOSITORY } from '../../../users/user.di-tokens';
-import { ProfileNotFoundError } from '../../profile-error.mapper';
+import { ProfileNotFoundError } from '../../infrastructure/profile-error.util';
 import { GetProfileQuery } from './get-profile.query';
 
 @QueryHandler(GetProfileQuery)

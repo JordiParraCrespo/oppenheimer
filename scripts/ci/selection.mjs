@@ -36,9 +36,9 @@ export const GLOBAL_PATHS = [
 ];
 
 /**
- * Under `scripts/`, but read only by the lint job, which runs every time:
- * the repo checks and their tests, and the evals' cases. A change here runs
- * lint and selects nothing else.
+ * Under `scripts/`, but read by the lint job, which runs every time: the repo
+ * checks and their tests, and the evals' cases. A change here runs lint, and
+ * selects only the package that `OWNED_PATHS` names for it, if any.
  */
 export const LINT_ONLY_PATHS = [
   /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
@@ -51,7 +51,7 @@ export const LINT_ONLY_PATHS = [
   /^scripts\/evals\//,
 ];
 
-/** Root scripts that one package's step runs, and that package. */
+/** Root scripts that one package's step runs or reads, and that package. */
 export const OWNED_PATHS = [
   // `First-load budgets`, a step of the web app's.
   [/^scripts\/check-bundle-size\.mjs$/, '@oppenheimer/web'],
@@ -60,6 +60,8 @@ export const OWNED_PATHS = [
   // `API document and client are current`. The client's, not the API's: the
   // plan runs it for the API only when `apiSuites` holds, which this file never sets.
   [/^scripts\/check-api-client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
+  // A spec of the API's asks this test whether it still tries a rule that has no case there.
+  [/^scripts\/check-api-structure\.test\.mjs$/, '@oppenheimer/api'],
 ];
 
 const EVALS = '@oppenheimer/evals';
@@ -75,8 +77,9 @@ const EVALS_COMPILED =
 /**
  * Sorts the changed files. `global` is the files that force a full run,
  * `owners` the packages the owned scripts select, `lintOnly` the files that
- * select nothing. `manifest` is what the root package.json's edit amounts to
- * (`rootManifestChange`); without it the edit is global.
+ * the lint job reads and that force no full run. `manifest` is what the root
+ * package.json's edit amounts to (`rootManifestChange`); without it the edit is
+ * global.
  */
 export function classify(changed, { manifest = 'global' } = {}) {
   const global = [];
@@ -91,15 +94,11 @@ export function classify(changed, { manifest = 'global' } = {}) {
       owners.add(EVALS);
       continue;
     }
-    if (LINT_ONLY_PATHS.some((re) => re.test(file))) {
-      lintOnly.push(file);
-      continue;
-    }
-    const owned = OWNED_PATHS.find(([re]) => re.test(file));
-    if (owned) {
-      owners.add(owned[1]);
-      continue;
-    }
+    const [, owner] = OWNED_PATHS.find(([re]) => re.test(file)) ?? [];
+    if (owner) owners.add(owner);
+    const isLintOnly = LINT_ONLY_PATHS.some((re) => re.test(file));
+    if (isLintOnly) lintOnly.push(file);
+    if (owner || isLintOnly) continue;
     if (GLOBAL_PATHS.some((re) => re.test(file))) global.push(file);
   }
   return { global, lintOnly, owners: [...owners].sort() };

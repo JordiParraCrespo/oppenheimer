@@ -1,4 +1,4 @@
-import { Module, type Provider } from '@nestjs/common';
+import { Module, type Provider, type Type } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { createBotEngine, type HostTurnTransport } from '@oppenheimer/backend-agents';
@@ -84,8 +84,6 @@ import { BotNoticeToolsFactory } from './application/notices/bot-notice-tools.fa
 import { BotUrgentNoticeResolver } from './application/notices/bot-urgent-notice.resolver';
 import { BotPeerToolsFactory } from './application/peers/bot-bots-tools.factory';
 import { BotPeerImagesResolver } from './application/peers/bot-peer-images.resolver';
-import { BotPlacesToolsFactory } from './application/places/bot-places-tools.factory';
-import { BotWeatherToolsFactory } from './application/places/bot-weather-tools.factory';
 import { BotPlanToolsFactory } from './application/projects/bot-plan-tools.factory';
 import { BotPlanWatchResolver } from './application/projects/bot-plan-watch.resolver';
 import { BotPlanWatchToolsFactory } from './application/projects/bot-plan-watch-tools.factory';
@@ -110,6 +108,11 @@ import { BotSubscriptionSubjectResolver } from './application/subscriptions/bot-
 import { BotWatchToolsFactory } from './application/subscriptions/bot-watch-tools.factory';
 import { BotGuideToolsFactory } from './application/tools/bot-guide-tools.factory';
 import { BotSelfToolsFactory } from './application/tools/bot-self-tools.factory';
+import type { BotToolArea } from './application/tools/bot-tool.factory';
+import {
+  type BotContributedArea,
+  BotToolAreaRegistry,
+} from './application/tools/bot-tool-area.registry';
 import { BotToolboxFactory } from './application/tools/bot-toolbox.factory';
 import { BotCompletionResolver } from './application/turns/bot-completion.resolver';
 import { BotModelAccessResolver } from './application/turns/bot-model-access.resolver';
@@ -176,12 +179,7 @@ import {
   BOT_TURN_REPOSITORY,
   BOT_USAGE_REPOSITORY,
   OWNER_HOSTS,
-  PLACES,
-  PLACES_USAGE_REPOSITORY,
-  WEATHER_FORECAST,
-  WEATHER_LOCATOR,
   WEB_PAGE,
-  WORLD_WEATHER_FORECAST,
 } from './bots-chat.di-tokens';
 import { AnswerBotQuestionCommandHandler } from './commands/answer-bot-question/answer-bot-question.command-handler';
 import { AnswerBotQuestionHttpController } from './commands/answer-bot-question/answer-bot-question.http.controller';
@@ -294,9 +292,6 @@ import { BotTurnRepository } from './database/bot-turn.repository';
 import { BotTurnTimeOrmEntity } from './database/bot-turn-time.orm-entity';
 import { BotUsageOrmEntity } from './database/bot-usage.orm-entity';
 import { BotUsageRepository } from './database/bot-usage.repository';
-import { PlacesUsageOrmEntity } from './database/places-usage.orm-entity';
-import { PlacesUsageRepository } from './database/places-usage.repository';
-import { AemetWeatherGateway } from './infrastructure/aemet-weather.gateway';
 import { BotApprovalsProcessor } from './infrastructure/bot-approvals.processor';
 import { BotAttachmentRetentionProcessor } from './infrastructure/bot-attachment-retention.processor';
 import { BotBackgroundTurnsProcessor } from './infrastructure/bot-background-turns.processor';
@@ -306,7 +301,6 @@ import { BotRoutineTarget } from './infrastructure/bot-routine-target.adapter';
 import { BotStallChecksProcessor } from './infrastructure/bot-stall-checks.processor';
 import { BotSummariesProcessor } from './infrastructure/bot-summaries.processor';
 import { BotTurnsProcessor } from './infrastructure/bot-turns.processor';
-import { GooglePlacesGateway } from './infrastructure/google-places.gateway';
 import { GuardedWebPageAdapter } from './infrastructure/guarded-web-page.adapter';
 import {
   BotEngineMetrics,
@@ -320,8 +314,6 @@ import { QueryBusOwnerHostsAdapter } from './infrastructure/query-bus-owner-host
 import { RedisBotStreamAdapter } from './infrastructure/redis-bot-stream.adapter';
 import { RelayBotTurnAdapter } from './infrastructure/relay-bot-turn.adapter';
 import { StorageBotAttachmentFilesAdapter } from './infrastructure/storage-bot-attachment-files.adapter';
-import { WorldWeatherGateway } from './infrastructure/world-weather.gateway';
-import { PlacesUsageMapper } from './places-usage.mapper';
 import { ExportBotConversationHttpController } from './queries/export-bot-conversation/export-bot-conversation.http.controller';
 import { ExportBotConversationQueryHandler } from './queries/export-bot-conversation/export-bot-conversation.query-handler';
 import { FindBotActivityHttpController } from './queries/find-bot-activity/find-bot-activity.http.controller';
@@ -353,8 +345,6 @@ import { FindPendingBotFormHttpController } from './queries/find-pending-bot-for
 import { FindPendingBotFormQueryHandler } from './queries/find-pending-bot-form/find-pending-bot-form.query-handler';
 import { FindPendingBotQuestionHttpController } from './queries/find-pending-bot-question/find-pending-bot-question.http.controller';
 import { FindPendingBotQuestionQueryHandler } from './queries/find-pending-bot-question/find-pending-bot-question.query-handler';
-import { FindPlacesUsageHttpController } from './queries/find-places-usage/find-places-usage.http.controller';
-import { FindPlacesUsageQueryHandler } from './queries/find-places-usage/find-places-usage.query-handler';
 import { FindWorkspaceBotApprovalsHttpController } from './queries/find-workspace-bot-approvals/find-workspace-bot-approvals.http.controller';
 import { FindWorkspaceBotApprovalsQueryHandler } from './queries/find-workspace-bot-approvals/find-workspace-bot-approvals.query-handler';
 import { FindWorkspaceBotApprovalsPageHttpController } from './queries/find-workspace-bot-approvals-page/find-workspace-bot-approvals-page.http.controller';
@@ -386,7 +376,6 @@ const httpControllers = [
   FindBotLoopHttpController,
   FindBotSuggestionHttpController,
   FindBotUsageHttpController,
-  FindPlacesUsageHttpController,
   FindBotMemoryDreamHttpController,
   RequestBotMemoryDreamHttpController,
   UndoBotMemoryDreamHttpController,
@@ -462,7 +451,6 @@ const commandHandlers: Provider[] = [
   FindBotLoopQueryHandler,
   FindBotSuggestionQueryHandler,
   FindBotUsageQueryHandler,
-  FindPlacesUsageQueryHandler,
   SetBotToolDecisionCommandHandler,
   CreateBotPermissionRuleCommandHandler,
   DeleteBotPermissionRuleCommandHandler,
@@ -531,7 +519,6 @@ const queryHandlers: Provider[] = [
       BotTurnTimeOrmEntity,
       BotDecisionOrmEntity,
       BotGoalEndOrmEntity,
-      PlacesUsageOrmEntity,
       BotToolPermissionOrmEntity,
       BotPermissionRuleOrmEntity,
     ]),
@@ -576,7 +563,6 @@ const queryHandlers: Provider[] = [
     BotLoopMapper,
     BotSuggestionMapper,
     BotUsageMapper,
-    PlacesUsageMapper,
     BotTurnContextResolver,
     BotTurnKeyFailoverResolver,
     BotVoiceReplyResolver,
@@ -626,6 +612,7 @@ const queryHandlers: Provider[] = [
     BotAutoReviewerFactory,
     BotOwnerPermissionsResolver,
     BotToolboxFactory,
+    BotToolAreaRegistry,
     BotHostToolsFactory,
     BotHostCommandToolsFactory,
     BotHostSettingsToolsFactory,
@@ -674,7 +661,6 @@ const queryHandlers: Provider[] = [
     BotRoutineToolsFactory,
     BotPeerToolsFactory,
     BotWebToolsFactory,
-    BotPlacesToolsFactory,
     BotProductToolsFactory,
     BotVisualToolsFactory,
     BotEffectToolsFactory,
@@ -694,13 +680,6 @@ const queryHandlers: Provider[] = [
     BotSubagentToolsFactory,
     BotSubagentRunnerFactory,
     { provide: WEB_PAGE, useClass: GuardedWebPageAdapter },
-    BotWeatherToolsFactory,
-    { provide: WEATHER_FORECAST, useClass: AemetWeatherGateway },
-    WorldWeatherGateway,
-    { provide: WORLD_WEATHER_FORECAST, useExisting: WorldWeatherGateway },
-    { provide: WEATHER_LOCATOR, useExisting: WorldWeatherGateway },
-    { provide: PLACES, useClass: GooglePlacesGateway },
-    { provide: PLACES_USAGE_REPOSITORY, useClass: PlacesUsageRepository },
     ...AutomationsModule.contributeRunTargets([BotRoutineTarget]),
     BotRoutineActivityDomainEventHandler,
     BotSessionWakeDomainEventHandler,
@@ -761,6 +740,34 @@ const queryHandlers: Provider[] = [
     { provide: BOT_ENGINE, useClass: MeteredBotEngine },
   ],
   // For Analytics: the bots' ledger, read over a range, and which tools a person can allow.
-  exports: [BOT_LEDGER_READER, BOT_TOOL_CATALOG],
+  // `BotToolAreaRegistry` is what a submodule reaches across to contribute its tools.
+  exports: [BOT_LEDGER_READER, BOT_TOOL_CATALOG, BotToolAreaRegistry],
 })
-export class BotsChatModule {}
+export class BotsChatModule {
+  /**
+   * The providers a submodule adds to offer bots its tools:
+   * `providers: [...BotsChatModule.contributeTools({ weather: BotWeatherToolsFactory })]`.
+   * Same shape and reason as `ProjectsModule.contributeUsage`: each area is built in the
+   * injector that owns its adapters, and only the registry is reached across.
+   */
+  static contributeTools(
+    areas: Partial<Record<BotContributedArea, Type<BotToolArea>>>,
+  ): Provider[] {
+    const names = Object.keys(areas) as BotContributedArea[];
+    const factories = Object.values(areas);
+    return [
+      ...factories,
+      {
+        provide: Symbol('BOT_TOOLS_CONTRIBUTION'),
+        inject: [BotToolAreaRegistry, ...factories],
+        useFactory: (registry: BotToolAreaRegistry, ...built: BotToolArea[]) => {
+          built.forEach((area, index) => {
+            const name = names[index];
+            if (name) registry.register(name, area);
+          });
+          return built;
+        },
+      },
+    ];
+  }
+}

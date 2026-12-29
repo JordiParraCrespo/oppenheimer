@@ -21,20 +21,38 @@ const UPLOAD_REFUSALS = new Set(['tooLarge', 'missing']);
  * What a plain raise names: `XErrors.KEY`, or the expression that chose it. A helper
  * handed a class, or anything but a catalog entry, is not one.
  */
-export function plainlyRaised(node: ts.Node): string | null {
+function plainlyRaised(node: ts.Node): string[] {
   if (ts.isPropertyAssignment(node) && UPLOAD_REFUSALS.has(node.name.getText())) {
-    return entryIn(node.initializer);
+    return entriesIn(node.initializer);
   }
-  if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return null;
+  if (ts.isShorthandPropertyAssignment(node) && UPLOAD_REFUSALS.has(node.name.text)) {
+    return entriesIn(node.name);
+  }
+  if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return [];
   const raiser = node.expression.getText();
-  if (raiser === 'AppError') return node.arguments?.[0]?.getText() ?? null;
+  const given = node.arguments ?? [];
+  if (raiser === 'AppError') return given.slice(0, 1).map((entry) => entry.getText());
   const position = RAISES_FOR_ITS_CALLER[raiser];
-  return position === undefined ? null : entryIn(node.arguments?.[position]);
+  return position === undefined ? [] : entriesIn(given[position]);
 }
 
-function entryIn(node: ts.Expression | undefined): string | null {
-  const text = node?.getText() ?? '';
-  return /^\w+Errors\.\w+$/.test(text) ? text : null;
+/**
+ * The entries of an expression: by their catalog, by the bare key taken out of it, or held in a
+ * constant. A condition has those of both its answers.
+ */
+function entriesIn(node: ts.Expression | undefined): string[] {
+  if (node && ts.isConditionalExpression(node)) {
+    return [node.whenTrue, node.whenFalse].flatMap(entriesIn);
+  }
+  const named = node?.getText().match(/\b\w+Errors\.\w+|^[A-Z][A-Z\d_]+$/g) ?? [];
+  if (named.length > 0 || !node || !ts.isIdentifier(node)) return named;
+  return entriesIn(constantNamed(node.text, node.getSourceFile()));
+}
+
+/** What the constant of a file with this name was given. */
+function constantNamed(name: string, within: ts.Node): ts.Expression | undefined {
+  if (ts.isVariableDeclaration(within) && within.name.getText() === name) return within.initializer;
+  return ts.forEachChild(within, (child) => constantNamed(name, child));
 }
 
 /** The tenant guards, which raise the authz kernel's entry and name no class. */
@@ -44,12 +62,19 @@ const TENANT_GUARDS = new Set(['requireTenant', 'requireOrganization']);
 const RAISERS = ['AppError', ...Object.keys(RAISES_FOR_ITS_CALLER), ...UPLOAD_REFUSALS];
 export const mayRaisePlainly = (text: string) => RAISERS.some((name) => text.includes(name));
 
-export function walkSource(text: string, visit: (node: ts.Node) => void): void {
+function walkSource(text: string, visit: (node: ts.Node) => void): void {
   const each = (node: ts.Node): void => {
     visit(node);
     ts.forEachChild(node, each);
   };
   each(ts.createSourceFile('source.ts', text, ts.ScriptTarget.Latest, true));
+}
+
+/** The entries that a file raises as a plain `AppError`, in order. */
+export function plainRaisesIn(text: string): string[] {
+  const raised: string[] = [];
+  walkSource(text, (node) => raised.push(...plainlyRaised(node)));
+  return raised;
 }
 
 /**
@@ -60,8 +85,7 @@ export function walkSource(text: string, visit: (node: ts.Node) => void): void {
 export function raisedNames(text: string): string[] {
   const names = new Set<string>();
   walkSource(text, (node) => {
-    const plain = plainlyRaised(node);
-    if (plain) names.add(plain);
+    for (const plain of plainlyRaised(node)) names.add(plain);
     if (ts.isCallExpression(node) && TENANT_GUARDS.has(node.expression.getText())) {
       names.add('TenancyErrors.NO_ACTIVE_ORGANIZATION');
     }
