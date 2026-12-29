@@ -192,8 +192,10 @@ test('--skip leaves a job out, and skipping both suites starts no stack', () => 
 });
 
 test('the suites without the test job build the API they run against', () => {
+  const env = { GITHUB_ACTIONS: 'true' };
   const steps = plan(everything('@oppenheimer/api'), {
     skip: new Set(['lint', 'evals', 'go', 'test']),
+    env,
   });
   assert.deepEqual([...new Set(steps.map((s) => s.job))], ['services', 'integration', 'e2e']);
   assert.deepEqual(step(steps, 'services/stack up').after, ['services/build the API']);
@@ -201,6 +203,7 @@ test('the suites without the test job build the API they run against', () => {
   // Typecheck builds what it needs too, and two builds at once write the same `dist/`.
   const linted = plan(everything('@oppenheimer/api', '@oppenheimer/runner'), {
     skip: new Set(['test']),
+    env,
   });
   assert.deepEqual(step(linted, 'lint/Typecheck').after, ['services/build the API']);
   assert.deepEqual(step(linted, 'go/go vet').after, ['services/build the API']);
