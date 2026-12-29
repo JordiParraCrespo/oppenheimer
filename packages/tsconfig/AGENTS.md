@@ -29,7 +29,14 @@ the same way.
   and type-checks.
 - Match the preset to the runtime target (library vs NestJS vs Next.js) rather
   than adding per-app overrides upstream.
+- A new rule in `depcruise/` needs a breach in the `leaky` fixture of its
+  configuration and a line in `depcruise/package-rules.test.mjs`, which fails
+  without one. A rule for the console's modules (`moduleRules` in
+  `frontend-app.cjs`) has its case in `scripts/module-boundaries.test.mjs`
+  instead, which fails without one too.
 
 The dependency-cruiser factories in `depcruise/` are described in [`.agents/rules/frontend-architecture.md`](../../.agents/rules/frontend-architecture.md),
-except `backend-package.cjs`, which is [`.agents/rules/backend-packages.md`](../../.agents/rules/backend-packages.md) ("Imports").
+except `backend-package.cjs`, which is [`.agents/rules/backend-packages.md`](../../.agents/rules/backend-packages.md) ("Imports"),
+`shared-package.cjs`, which is [`packages/shared/AGENTS.md`](../shared/AGENTS.md) ("Layout"), and
+`portable-package.cjs` (`agents-sdk`, `evals-sdk`), which its own comment describes.
 `api-modules.cjs` is no factory: it says what a module of the API is ([`apps/api/ARCHITECTURE.md`](../../apps/api/ARCHITECTURE.md), "The module contract").
