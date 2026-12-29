@@ -870,6 +870,47 @@ describe('a long conversation', () => {
     // default when the whole repository's suites run side by side.
   }, 15_000);
 
+  it('opens a Claude Code conversation with its mascot, at its first turn only', () => {
+    // What breaks this: a chat that starts straight at the first message, the
+    // mascot standing over a middle turn as if the conversation began there,
+    // or another agent wearing it.
+    vi.useFakeTimers();
+    const observer = observeIntersections();
+    const mascot = (from: HTMLElement) => from.querySelector('[data-slot="claude-code-mascot"]');
+    const chat = new Chat();
+    const { container, unmount } = render(
+      <SessionChat chat={chat} agent="claude-code" readOnly={false} />,
+    );
+    expect(screen.getByText('sessions.chat.empty.title')).toBeTruthy();
+    expect(mascot(container)).toBeTruthy();
+
+    act(() =>
+      chat.apply({
+        reset: true,
+        entries: Array.from({ length: 41 }, (_, i) => turn(i + 1)).flat(),
+      }),
+    );
+    expect(screen.queryByText('Prompt 1')).toBeNull();
+    expect(mascot(container)).toBeNull();
+
+    observer.reach(screen.getByRole('status', { name: 'sessions.chat.earlier' }));
+    act(() => vi.runAllTimers());
+    const first = screen.getByText('Prompt 1');
+    const drawn = mascot(container);
+    if (!drawn) throw new Error('the conversation opens with no mascot');
+    expect(drawn.compareDocumentPosition(first)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    unmount();
+
+    const codex = new Chat();
+    const other = render(<SessionChat chat={codex} agent="codex" readOnly={false} />);
+    expect(mascot(other.container)).toBeNull();
+    act(() => codex.apply({ reset: true, entries: turn(1) }));
+    expect(screen.getByText('Prompt 1')).toBeTruthy();
+    expect(mascot(other.container)).toBeNull();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }, 15_000);
+
   it('asks the host for the turns before its tail at the top, and draws them when they come', () => {
     // What breaks this: a chat that holds only the conversation's tail
     // showing nothing above it, or the page that comes drawn after a second

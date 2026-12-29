@@ -33,7 +33,7 @@ import { PasswordInput } from '@oppenheimer/design-system-web/password-input';
 import { Separator } from '@oppenheimer/design-system-web/separator';
 import { StatusDot } from '@oppenheimer/design-system-web/status-dot';
 import { Textarea } from '@oppenheimer/design-system-web/textarea';
-import { AgentMark } from '@oppenheimer/design-system-web/agent-mark';
+import { AgentMark, ClaudeCodeMascot } from '@oppenheimer/design-system-web/agent-mark';
 import { CODING_AGENT_IDS, CODING_AGENTS } from '@oppenheimer/shared/agents';
 import { StepHeader } from '@oppenheimer/design-system-web/step-header';
 import { SuccessMark } from '@oppenheimer/design-system-web/success-mark';
@@ -694,7 +694,7 @@ export default function Page() {
         id="agentmark"
         title="AgentMark"
         meta="agent-mark.tsx"
-        desc="The coding agent's mark at 15px. Claude Code carries Anthropic's mark in its own orange, Codex the OpenAI mark, OpenCode its square, Grok its slashed circle and Cursor (a cloud agent) its cube in the current ink, and Blank terminal a terminal glyph. A bot's providers without a coding agent of their own take theirs: GLM Z.ai's mark, DeepSeek its whale, ChatGPT OpenAI's, having none of its own. An unknown id falls back to the bot."
+        desc="The coding agent's mark at 15px. Claude Code carries Anthropic's mark in its own orange, Codex the OpenAI mark, OpenCode its square, Grok its slashed circle and Cursor (a cloud agent) its cube in the current ink, and Blank terminal a terminal glyph. A bot's providers without a coding agent of their own take theirs: GLM Z.ai's mark, DeepSeek its whale, ChatGPT OpenAI's, having none of its own. An unknown id falls back to the bot. ClaudeCodeMascot is the character Claude Code prints when it starts, at the head of its chat."
         code={`<AgentMark agent="claude-code" />`}
       >
         {CODING_AGENT_IDS.map((agent) => (
@@ -719,6 +719,9 @@ export default function Page() {
             </span>
           </Swatch>
         ))}
+        <Swatch label="ClaudeCodeMascot">
+          <ClaudeCodeMascot />
+        </Swatch>
       </Spec>
 
       <Spec

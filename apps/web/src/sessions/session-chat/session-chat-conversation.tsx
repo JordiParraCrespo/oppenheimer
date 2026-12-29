@@ -1,4 +1,9 @@
-import { AgentMark, ChatTranscript, EmptyState } from '@oppenheimer/design-system-web';
+import {
+  AgentMark,
+  ChatTranscript,
+  ClaudeCodeMascot,
+  EmptyState,
+} from '@oppenheimer/design-system-web';
 import { LoaderIcon } from '@oppenheimer/design-system-web/icons';
 import {
   type SessionChat as Chat,
@@ -16,6 +21,8 @@ import { SessionChatTurn } from './session-chat-turn/session-chat-turn';
  * What the chat's column holds: a line while the history is still arriving,
  * an empty conversation, or the turns drawn, under a spinner while there are
  * earlier ones, with what is being sent and what the agent is doing after them.
+ * A Claude Code conversation opens with its mascot, as its terminal does: at
+ * the first turn only, so it is not drawn while there are turns above.
  */
 export function SessionChatConversation({
   chat,
@@ -45,6 +52,8 @@ export function SessionChatConversation({
   found: string | null;
 }) {
   const { t } = useTranslation();
+  const hasMascot = agent === 'claude-code';
+  const hasEarlier = first > 0 || older !== 'none';
   // The history is still arriving: the conversation is drawn once it has, at
   // its end, so until then the column says so.
   if (loading) return <SessionChatLoading agent={agent} />;
@@ -54,7 +63,7 @@ export function SessionChatConversation({
         <EmptyState.Header>
           {agent ? (
             <EmptyState.Media>
-              <AgentMark agent={agent} className="size-10" />
+              {hasMascot ? <ClaudeCodeMascot /> : <AgentMark agent={agent} className="size-10" />}
             </EmptyState.Media>
           ) : null}
           <EmptyState.Title>{t('sessions.chat.empty.title')}</EmptyState.Title>
@@ -66,7 +75,7 @@ export function SessionChatConversation({
   return (
     <CommandTailContext.Provider value={chat}>
       <ChatTranscript className="max-w-none">
-        {first > 0 || older !== 'none' ? (
+        {hasEarlier ? (
           // Keyed by what is left above it and whether a page is
           // coming, so a spinner still in view once a page is drawn,
           // or once a reconnect let a page asked for go, is a new
@@ -81,6 +90,7 @@ export function SessionChatConversation({
             <LoaderIcon aria-hidden className="size-4 text-fg-subtle motion-safe:animate-spin" />
           </div>
         ) : null}
+        {hasMascot && !hasEarlier ? <ClaudeCodeMascot /> : null}
         {shown.map((id) => (
           <SessionChatTurn
             key={id}

@@ -265,5 +265,37 @@ function AgentMark({
   );
 }
 
-export { AgentMark };
+/**
+ * ClaudeCodeMascot — the character Claude Code prints beside its name when it
+ * starts, for the head of its chat. Transcribed quadrant by quadrant from the
+ * CLI's own glyphs (v2.1.358), each half as wide as it is tall, as a terminal
+ * draws them:
+ *
+ * ```
+ *  ▐▛███▛█
+ * ▝▜██████▀
+ *  ▝▝   ▝▝
+ * ```
+ *
+ * It keeps Claude's orange in both themes, and its eyes show the ground.
+ * Decorative: the name beside it or under it is what is read out.
+ */
+function ClaudeCodeMascot({ className, ...props }: Omit<React.ComponentProps<'svg'>, 'children'>) {
+  return (
+    <svg
+      data-slot="claude-code-mascot"
+      viewBox="0 0 17 10"
+      fill={CLAUDE_ORANGE}
+      fillRule="evenodd"
+      shapeRendering="crispEdges"
+      aria-hidden
+      className={cn('h-10 w-17 shrink-0', className)}
+      {...props}
+    >
+      <path d="M2 0h13v4h2v2h-2v4h-1V8h-1v2h-1V8H5v2H4V8H3v2H2V6H0V4h2zM4 2v2h1V2zM12 2v2h1V2z" />
+    </svg>
+  );
+}
+
+export { AgentMark, ClaudeCodeMascot };
 export type { AgentId };
