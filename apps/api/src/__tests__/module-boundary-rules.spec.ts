@@ -712,11 +712,14 @@ const isFile = (name: string) => name.startsWith('src/');
 const isNamedBy = (rule: IForbiddenRuleType, module: string) =>
   new RegExp(`\\b${module}\\b`).test(JSON.stringify({ ...rule, name: '', comment: '' }));
 
+/** Where the second tree has the modules of the first. */
+const AROUND = 'gallery/modules';
+
 /** The same imports, with each module that the rule does not name inside another one. */
 const movedInside = (rule: IForbiddenRuleType, imports: Imports): Imports => {
   const moved = (path: string) =>
     path.replace(MODULE_OF_A_FILE, (whole, module) =>
-      isNamedBy(rule, module) ? whole : `src/gallery/modules/${module}/`,
+      isNamedBy(rule, module) ? whole : `src/${AROUND}/${module}/`,
     );
   const movedTarget = (target: Target): Target =>
     typeof target === 'string' ? moved(target) : { type: moved(target.type) };
@@ -734,6 +737,8 @@ const ruleOf = (name: string) => {
   return rule;
 };
 
+const INSIDE = 'inside another module';
+
 /** Each case as it is written, and again with its modules inside another one. */
 const TREES = CASES.flatMap(({ rule: name, refused, allowed }) => {
   const rule = ruleOf(name);
@@ -742,7 +747,7 @@ const TREES = CASES.flatMap(({ rule: name, refused, allowed }) => {
     {
       name,
       rule,
-      where: 'inside another module',
+      where: INSIDE,
       refused: movedInside(rule, refused),
       allowed: movedInside(rule, allowed),
     },
@@ -825,6 +830,16 @@ describe.each(TREES)('$name, of modules $where', ({ rule, refused, allowed }) =>
     // A case that refuses nothing says nothing of a rule that matches nothing.
     expect(edgesOf(refused)).not.toEqual([]);
   });
+});
+
+// What breaks this: a move that finds no module, so that the second tree is the first one again and
+// a rule that knows one place only passes. The one rule left over is about a file in no module.
+it('tries every rule on modules inside another one', () => {
+  const inPlace = TREES.filter(
+    ({ where, refused }) =>
+      where === INSIDE && !edgesOf(refused).some((edge) => edge.includes(`src/${AROUND}/`)),
+  );
+  expect(inPlace.map(({ name }) => name)).toEqual(['reporter-starts-before-nest']);
 });
 
 /** Rules with a test of their own, which tries more ways round them than a case here does. */

@@ -365,10 +365,10 @@ module.exports = {
       severity: 'error',
       from: {
         path: '^src/',
-        pathNot: ['^src/sessions/database/work-session\\.repository\\.ts$', ...TESTS],
+        pathNot: ['/work-session\\.repository\\.ts$', ...TESTS],
       },
       to: {
-        path: '^src/sessions/database/(session-checkout|session-cloud-run|session-turn|work-session-event)\\.repository\\.ts$',
+        path: '/(session-checkout|session-cloud-run|session-turn|work-session-event)\\.repository\\.ts$',
       },
     },
     {
