@@ -64,6 +64,9 @@ export class TypedKeys {
 
   /** When typing was last let go: as its last key came or, if later, as that was known. */
   private lostAt = Number.NEGATIVE_INFINITY;
+  /** When a key last went out, and whether that was shortly before the attachment was lost. */
+  private sentAt = Number.NEGATIVE_INFINITY;
+  private sentLately = false;
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -104,6 +107,7 @@ export class TypedKeys {
       this.logBytes += one.bytes.byteLength;
       this.sent += one.bytes.byteLength;
       this.uncounted = true;
+      if (!one.report) this.sentAt = this.now();
     }
     const { heldTypingBytes, heldTypingMs } = CONSUMER_CONFIG.stream;
     let old = 0;
@@ -121,6 +125,7 @@ export class TypedKeys {
    */
   away(): void {
     if (this.now() - this.lostAt < PAUSE_MS) this.broken = true;
+    if (this.now() - this.sentAt <= CONSUMER_CONFIG.stream.heldTypingMs) this.sentLately = true;
   }
 
   /** These were typed with nowhere to send them yet. */
@@ -154,14 +159,11 @@ export class TypedKeys {
   resume(received: InputReceived | null): void {
     const lost = this.lost(received);
     const typed = lost && !this.broken && this.fits() ? [...lost, ...this.waiting] : null;
-    const unsent = this.broken || this.waiting.length > 0;
-    const last = [...this.log, ...this.waiting].filter(({ report }) => !report).at(-1);
+    const unsent = this.broken || this.waiting.length > 0 || Boolean(lost?.length);
     this.letGo();
     if (!typed || !this.sendable(typed)) {
-      this.lostAt = Math.max(this.lostAt, last?.at ?? this.lostAt);
       // Only from here can its reader see that nothing came.
-      const recent = this.now() - this.lostAt <= CONSUMER_CONFIG.stream.heldTypingMs;
-      if (unsent || recent) this.lostAt = this.now();
+      if (unsent || this.sentLately) this.lostAt = this.now();
     } else {
       this.waiting = typed;
       this.waitingBytes = size(typed);
@@ -171,6 +173,7 @@ export class TypedKeys {
     this.logBytes = 0;
     this.sent = received?.bytes ?? 0;
     this.uncounted = false;
+    this.sentLately = false;
     // What goes out from here is not in the count a host may still keep.
     if (!received) this.name = crypto.randomUUID();
   }

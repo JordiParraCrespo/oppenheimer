@@ -207,6 +207,24 @@ describe('typing over a lost connection', () => {
     },
   );
 
+  it.each([
+    ['knows it never came', { bytes: 0, resumed: true }],
+    ['cannot say', { bytes: 0 }],
+  ])('drops an Enter just after a long loss when the host %s', async (_, received) => {
+    const stream = terminal();
+    const first = await attach({ bytes: 0 });
+    stream.send('/build');
+    now += 5_000;
+    first.drop(1006);
+    now += heldTypingMs + 1;
+    const socket = await attach(received);
+    stream.send('\r');
+    expect(socket.typed()).toBe('');
+    now += 1_000;
+    stream.send('ls');
+    expect(socket.typed()).toBe('ls');
+  });
+
   it('types at once after a loss long after the last key', async () => {
     const stream = terminal();
     const first = await attach({ bytes: 0 });
