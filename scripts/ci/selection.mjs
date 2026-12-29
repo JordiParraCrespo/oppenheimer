@@ -47,7 +47,7 @@ export const LINT_ONLY_PATHS = [
   /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
   /^scripts\/check-(dependency-map|frontend-structure|react-compiler)(\.test)?\.mjs$/,
   /^scripts\/check-(api-module-graph|changesets|comments|duplication)(\.test)?\.mjs$/,
-  /^scripts\/dependency-map\.json$/,
+  /^scripts\/(dependency-map\.json|environment-coverage\.test\.mjs)$/,
   /^scripts\/(frontend-structure-debt|skeleton-slab-debt)\.mjs$/,
   /^scripts\/(module-boundaries|module-layout|scaffold-feature)(\.test)?\.mjs$/,
   /^scripts\/(nested-ternaries|react-effects)\.mjs$/,
@@ -88,7 +88,7 @@ export const OWNED_PATHS = [
   [/^apps\/web-showcase\/src\//, '@oppenheimer/design-system-web'],
   // The test of the packages' import rules puts these manifests around its fixtures.
   [
-    /^packages\/(backend\/(core|ddd)|frontend\/[\w-]+|agents-sdk|shared)\/package\.json$/,
+    /^(apps\/mobile|packages\/(backend\/(core|ddd)|frontend\/[\w-]+|agents-sdk|shared))\/package\.json$/,
     '@oppenheimer/tsconfig',
   ],
   // A spec of the API's asks this test whether it still tries a rule that has no case there.

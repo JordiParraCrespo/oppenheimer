@@ -3,6 +3,7 @@
 // reaching an API built before this commit, a slow or unrelated step coming
 // back on every run, and `--dirty` running more than the lint job.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { plan, teardown } from './plan.mjs';
 
@@ -98,9 +99,15 @@ test('the frontend audit eval runs when its cases change and on a full run, not 
   assert.deepEqual(step(plan(everything('@oppenheimer/web')), id).after, ['test/turbo test']);
 });
 
-test('the dependency map is checked whatever changed', () => {
+// Regression: the check of `.env.example` ran with the API's tests, so the branch that took out the last
+// read of a variable in the console was green, and `main` was not.
+test('what reads files of several packages is checked whatever changed', () => {
   const { command, args } = step(plan(affected()), 'lint/Dependency map') ?? {};
   assert.deepEqual([command, args], ['pnpm', ['check:dependency-map']]);
+  const manifest = readFileSync(new URL('../../package.json', import.meta.url), 'utf8');
+  const { scripts } = JSON.parse(manifest);
+  for (const file of ['environment-coverage.test.mjs', 'cloud-chat.copies.test.mjs'])
+    assert.ok(scripts['check:dependency-map'].includes(file), file);
 });
 
 test('--dirty is the lint job alone, nothing that waits for a build or reads HEAD', () => {
@@ -131,7 +138,7 @@ test('step ids are unique, and every wait names a step of the plan', () => {
   for (const s of steps) for (const id of s.after ?? []) assert.ok(ids.includes(id), id);
 });
 
-test('an API reached only through copy it never reads runs no suite, but its unit tests', () => {
+test('an API reached only by files that its suites never read runs its unit tests alone', () => {
   const steps = plan({
     ...affected('@oppenheimer/api', '@oppenheimer/translations'),
     apiSuites: false,

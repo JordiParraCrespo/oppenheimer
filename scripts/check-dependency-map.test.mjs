@@ -68,7 +68,7 @@ test('a package.json that says no name, or cannot be read, is reported by its pa
   assert.match(errorFor('{ "name": "@opp'), /^package\.json cannot be held .*JSON/);
 });
 
-test('the command fails for a package that is not in git yet, and passes once the map lists what it uses', (t) => {
+test('the command goes by what is on disk, and passes once the map lists what a new package uses', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'dependency-map-'));
   t.after(() => rmSync(root, { recursive: true }));
   const write = (path, content) => {
@@ -81,7 +81,10 @@ test('the command fails for a package that is not in git yet, and passes once th
   }
   execFileSync('git', ['init', '-q'], { cwd: root });
   write('packages/shared/package.json', SHARED);
+  write('packages/math/package.json', { name: '@oppenheimer/math' });
   execFileSync('git', ['add', 'packages'], { cwd: root });
+  // git does not know yet that one is gone and that another has come.
+  rmSync(join(root, 'packages/math'), { recursive: true });
   write('apps/web/package.json', web({ dependencies: ON_SHARED }));
   // Neither of these is a package of ours.
   writeFileSync(join(root, '.gitignore'), 'node_modules\n');

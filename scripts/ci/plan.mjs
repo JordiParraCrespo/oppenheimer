@@ -55,8 +55,9 @@ const STACK_UP = 'services/stack up';
 
 /**
  * @param {object} selection  `affected.mjs`'s outputs: scope, packages,
- *   filters, lintOnly (the changed files only the lint job reads), apiSuites
- *   (false when the API is affected only through copy it never reads),
+ *   filters, lintOnly (the changed files that the lint job reads and that force
+ *   no full run), apiSuites (false when neither suite of the API reads what
+ *   changed),
  *   auditEval (false when nothing the frontend audit eval runs changed),
  *   consoleFiles (the changed console sources, when they are all that needs
  *   the console's tests; null runs the whole suite)
@@ -127,7 +128,9 @@ export function plan(
     add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings'], { lane: 'lint api' });
   // The comment standard (`.claude/skills/deslop/SKILL.md`): its five mechanical shapes.
   add('lint', 'Comment standard', 'pnpm', ['check:comments'], { lane: 'lint repo' });
-  // Which workspace package may depend on which: a new edge joins the list or fails.
+  // Which workspace package may depend on which: a new edge joins the list or fails. With it,
+  // two tests that read files of several packages, so any branch can break one: of `.env.example`,
+  // and of the two copies of the cloud chat hook.
   add('lint', 'Dependency map', 'pnpm', ['check:dependency-map'], { lane: 'lint repo' });
   add('lint', 'Feature flags', 'pnpm', ['check:flags']);
   // The agent git guard (`.agents/hooks/git-guard.mjs`): its policy, case by case.
