@@ -1,6 +1,6 @@
 import { globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { modulesIn } from '../../__tests__/api-modules.spec-support';
 import { entityGlobs } from '../entity-paths';
@@ -10,6 +10,8 @@ import {
   migrationGlobs,
   newMigrationDir,
 } from '../migration-paths';
+
+const SOURCE_ROOT = resolve(__dirname, '../..');
 
 /**
  * A module's tables and migrations are found wherever the module is: under the source root, or in
@@ -65,14 +67,19 @@ describe('where the tables and the migrations of a module are', () => {
   const found = (files: string[], under = root) => files.map((file) => relative(under, file));
 
   // The checks ask `api-modules.cjs`, which the build has not. What breaks this: a place for a
-  // module that only one of the two knows.
-  it('looks in each module that the checks know, and in nothing else', () => {
-    const folders = globSync(MODULE_FOLDERS, { cwd: root, withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => relative(root, join(entry.parentPath, entry.name)));
-    const besideThem = 'database';
-    expect(folders.sort()).toEqual([...modulesIn(root), besideThem].sort());
-  });
+  // module that only one of the two knows. One that this tree has not shows once the API has it.
+  it.each([
+    { of: 'this tree', src: () => root, besideThem: ['database'] },
+    { of: 'the API', src: () => SOURCE_ROOT, besideThem: ['__tests__', 'config', 'database'] },
+  ])(
+    'looks in each module of $of that the checks know, and nowhere else',
+    ({ src, besideThem }) => {
+      const folders = globSync(MODULE_FOLDERS, { cwd: src(), withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => relative(src(), join(entry.parentPath, entry.name)));
+      expect(folders.sort()).toEqual([...modulesIn(src()), ...besideThem].sort());
+    },
+  );
 
   it('finds the tables', () => {
     expect(found(globSync(entityGlobs(root))).sort()).toEqual(TABLES);
