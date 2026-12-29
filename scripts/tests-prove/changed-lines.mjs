@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { branchBase, LARGEST_ANSWER } from '../../.agents/hooks/branch.mjs';
+import { counted } from '../practices/support/text.mjs';
 
 /** Which lines of production TypeScript the branch added or changed. */
 
@@ -81,7 +82,11 @@ export function namedLines(root, names) {
     const [, path, from, to] = /^(.*?)(?::(\d+)(?:-(\d+))?)?$/.exec(name);
     const file = relative(root, resolve(root, path));
     if (!isProduction(file)) throw new Error(`${file} is not production TypeScript`);
-    const named = from ? new Set(range(Number(from), Number(to ?? from))) : everyLine(root, file);
+    const every = everyLine(root, file);
+    const named = from ? range(Number(from), Number(to ?? from)) : [...every];
+    if (named.length === 0 || named.some((line) => !every.has(line))) {
+      throw new Error(`${name} cannot be read: ${file} has ${counted(every.size, 'line')}`);
+    }
     lines.set(file, new Set([...(lines.get(file) ?? []), ...named]));
   }
   return lines;

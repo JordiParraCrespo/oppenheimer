@@ -1,4 +1,3 @@
-import { rankOf } from './breaks.mjs';
 import { judgeAll, runAll, runSettled } from './judge.mjs';
 import { openLane } from './lanes.mjs';
 import { instrument } from './probes.mjs';
@@ -130,19 +129,4 @@ function spectatorsOf(files, suite, { hits, sound, upset }) {
     }
   }
   return ran;
-}
-
-/**
- * The `count` most telling breaks, taken from each file in turn so that one long
- * file does not use up the run.
- */
-export function mostTelling(breaks, count) {
-  const byFile = [...Map.groupBy(breaks, ({ of }) => of).values()].map((ofFile) =>
-    ofFile.toSorted((a, b) => rankOf(a) - rankOf(b)),
-  );
-  const chosen = [];
-  for (let turn = 0; chosen.length < count && byFile.some((ofFile) => ofFile[turn]); turn += 1) {
-    chosen.push(...byFile.flatMap((ofFile) => ofFile[turn] ?? []));
-  }
-  return chosen.slice(0, count);
 }

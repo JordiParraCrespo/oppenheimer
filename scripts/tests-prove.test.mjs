@@ -27,6 +27,7 @@ import { dropUnused, moduleCacheOf } from './tests-prove/module-cache.mjs';
 import { instrument } from './tests-prove/probes.mjs';
 import { whenQuiet } from './tests-prove/quiet.mjs';
 import { sqlBreaks } from './tests-prove/sql-breaks.mjs';
+import { chosenFor } from './tests-prove/turns.mjs';
 import { readWorkspace, sourceBehind } from './tests-prove/workspace.mjs';
 import { testsProve } from './tests-prove.mjs';
 
@@ -75,6 +76,7 @@ describe('breaksOf', () => {
     assert.deepEqual(whats("const f = (a) => a.at !== null && a.at > 3 && a.kind === 'x';"), [
       "dropped `a.kind === 'x'` from the condition",
       'dropped `a.at > 3` from the condition',
+      '`>` became `>=`',
     ]);
   });
 
@@ -116,14 +118,14 @@ describe('breaksOf', () => {
     ]);
   });
 
-  it('leaves logs, metrics, decorators, types and imports alone', () => {
+  it('leaves logs, decorators, types and imports alone', () => {
     const text = [
       "import { a } from './a';",
       "@ApiProperty({ description: 'x', nullable: true })",
       'class Row {',
       '  run(count) {',
       "    this.logger.log({ message: 'done', count });",
-      '    if (count > 0) this.metrics.increment(count);',
+      '    if (count > 0) this.logger?.warn(refusedLog({ count }));',
       '  }',
       '}',
       'interface Shape { a: string }',
@@ -131,13 +133,23 @@ describe('breaksOf', () => {
     assert.deepEqual(whats(text), []);
   });
 
-  it('looks only at the lines it is given, and takes two breaks from one at most', () => {
-    const text = 'const f = (a, b, c, d) => a.x && b.x && c.x && d.x;\nconst g = (a) => a.x > 1;';
+  // Regression: whatever had `log` or `span` in its name was taken for a log, a list of entries too.
+  it('breaks what is only called like a log', () => {
+    assert.deepEqual(whats('const f = (log) => log.filter((entry) => entry.isOpen);'), [
+      'dropped `.filter((entry) => entry.isOpen)`',
+    ]);
+    assert.deepEqual(whats('const f = (q) => span(q.from, q.timeZone);'), [
+      'in UTC, not in `q.timeZone`',
+      '`q.timeZone` not passed to `span`',
+    ]);
+  });
+
+  it('looks only at the lines it is given', () => {
+    const text = 'const f = (a) => a.x && a.y;\nconst g = (a) => a.x > 1;';
     assert.deepEqual(
       breaksIn(text, new Set([2])).map(({ what }) => what),
       ['`>` became `>=`'],
     );
-    assert.equal(breaksIn(text, new Set([1])).length, 2);
   });
 
   it('never makes a text that does not parse', () => {
@@ -296,6 +308,65 @@ describe('the changed lines', () => {
     ]) {
       assert.ok(!isProduction(path), path);
     }
+  });
+});
+
+describe('chosenFor', () => {
+  const UNIT = { isIntegration: false };
+  const INTEGRATION = { isIntegration: true };
+  const RULE = { path: 'packages/a/src/rule.ts', specs: ['rule.spec.ts'] };
+  const REPOSITORY_FILE = {
+    path: 'apps/api/src/a/database/a.repository.ts',
+    specs: ['a.spec.ts', 'a.integration.spec.ts'],
+  };
+  const breaksIn = (of, ...names) => names.map((name) => ({ of, name, kind: 'boundary' }));
+  /** What a suite left behind that ran all of them, and tried those it has an answer for. */
+  const after = (suite, ran, answers) => ({
+    suite,
+    ran: new Map(ran.map((broken) => [broken, ['a.spec.ts']])),
+    noticed: new Map(answers.map((by, index) => [ran[index], by])),
+  });
+  const namesOf = (chosen) => chosen.map(({ name }) => name);
+
+  // Regression: the specs of another package were asked instead, and that they pass was a finding.
+  it('leaves what the first specs had no room for, and looks again at what went by them', () => {
+    const ran = breaksIn(RULE, 'seen', 'went by', 'no room', 'no room either');
+    const results = [after(UNIT, ran, [{ message: 'expected 2 to be 1' }, undefined])];
+
+    for (const max of [2, 60]) {
+      const chosen = chosenFor(UNIT, ran, { results, waiting: [], max });
+      assert.deepEqual(namesOf(chosen), ['went by']);
+    }
+  });
+
+  it('asks no integration spec about a rule that went by its own', () => {
+    const ran = breaksIn({ ...RULE, path: 'apps/api/src/a/domain/rule.ts' }, 'went by');
+    const results = [after(UNIT, ran, [undefined])];
+
+    assert.deepEqual(chosenFor(INTEGRATION, ran, { results, waiting: [], max: 60 }), []);
+  });
+
+  it('keeps room for what only a later suite may judge, in the same file too', () => {
+    const rule = breaksIn(RULE, 'a', 'b', 'c');
+    const query = breaksIn(REPOSITORY_FILE, 'd', 'e', 'f');
+    const all = [...rule, ...query];
+
+    const first = chosenFor(UNIT, all, { results: [], waiting: all, max: 4 });
+    const results = [after(UNIT, all, [undefined, undefined])];
+    const second = chosenFor(INTEGRATION, all, { results, waiting: [], max: 4 });
+
+    assert.deepEqual(namesOf(first), ['a', 'b']);
+    assert.deepEqual(namesOf(second), ['a', 'b', 'd', 'e']);
+  });
+
+  it('takes the third break of a line after the first ones of every file', () => {
+    const [a, b, c] = breaksIn(RULE, 'a', 'b', 'c');
+    const [d] = breaksIn({ ...RULE, path: 'packages/a/src/other.ts' }, 'd');
+    const ran = [a, b, { ...c, isSpare: true }, d];
+    const namesAt = (max) => namesOf(chosenFor(UNIT, ran, { results: [], waiting: [], max }));
+
+    assert.deepEqual(namesAt(3), ['a', 'd', 'b']);
+    assert.deepEqual(namesAt(4), ['a', 'd', 'b', 'c']);
   });
 });
 
@@ -530,6 +601,13 @@ function shopWith(files) {
   return { root, write, prove: (options) => proveIn(root, options) };
 }
 
+/** The phone app and its kit are on it, and bring it with them. */
+function putOnVitest3(root, path) {
+  const vitest = 'node_modules/vitest';
+  mkdirSync(join(root, path, 'node_modules'));
+  symlinkSync(join(REPOSITORY, 'packages/frontend/mobile', vitest), join(root, path, vitest));
+}
+
 /**
  * Each run of the spec takes one of four rooms, as an integration spec takes a Redis
  * database, and nobody looks at three of the four fields.
@@ -649,7 +727,7 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
 
   it('lists what no spec noticed, through a package that is not built, and leaves the files alone', async () => {
     const before = readFileSync(join(root, 'packages/limits/src/limits.ts'), 'utf8');
-    const { text, found } = await prove();
+    const { text, found, isWhole } = await prove();
 
     assert.match(
       text,
@@ -663,7 +741,7 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
       text,
       /Not tried.*\n.*baskets\.ts {2}openBaskets .*\(shop\.integration\.spec\.ts\)/,
     );
-    assert.equal(found, 4);
+    assert.deepEqual({ found, isWhole }, { found: 4, isWhole: false });
     assert.equal(readFileSync(join(root, 'packages/limits/src/limits.ts'), 'utf8'), before);
     assert.equal(git('status', '--porcelain', '--', 'packages/limits/dist').toString(), '');
   });
@@ -677,6 +755,16 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
     await assert.rejects(prove({ names: ['apps/shop/package.json'] }), /not production TypeScript/);
   });
 
+  it('refuses lines that a file does not have, which would prove nothing', async () => {
+    for (const lines of ['9000', '4-9', '2-1', '0-1']) {
+      await assert.rejects(
+        prove({ names: [`packages/limits/src/limits.ts:${lines}`] }),
+        /limits\.ts has 5 lines/,
+        lines,
+      );
+    }
+  });
+
   it('says what the ceiling left out', async () => {
     const { text } = await prove({ max: 1 });
     assert.match(text, /\d less telling breaks not tried: raise --max \(now 1\) to try them\./);
@@ -684,7 +772,7 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
   });
 
   it('tries a query with --integration, and still asks a unit spec for a rule', async () => {
-    const { text, found } = await prove({ integration: true });
+    const { text, found, isWhole } = await prove({ integration: true });
 
     assert.match(
       text,
@@ -692,7 +780,33 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
     );
     assert.match(text, /discount\.ts:1 {2}no unit spec runs discountOf \(line 1\)/);
     assert.doesNotMatch(text, /Not tried/);
-    assert.equal(found, 5);
+    assert.deepEqual({ found, isWhole }, { found: 5, isWhole: true });
+  });
+
+  it('says so where only a fake answers a query, and not that --max would try it', async () => {
+    const query = 'query("SELECT id FROM basket WHERE open = TRUE")';
+    const { prove } = shopWith({
+      'src/baskets.ts': linesOf(
+        'type Query = (sql: string) => string[];',
+        `export const openBaskets = (query: Query) => ${query};`,
+        'export const oneBasket = (query: Query) => query("SELECT id FROM basket");',
+      ),
+      'src/__tests__/baskets.spec.ts': linesOf(
+        "import { expect, it } from 'vitest';",
+        "import { openBaskets } from '../baskets';",
+        "it('reads', () => expect(openBaskets(() => ['a'])).toEqual(['a']));",
+      ),
+    });
+
+    for (const integration of [false, true]) {
+      const { text } = await prove({ names: ['apps/shop/src/baskets.ts:2'], integration });
+
+      assert.match(
+        text,
+        /baskets\.ts:2 {2}only a fake answers it \(baskets\.spec\.ts\): no integration spec that was run asks/,
+      );
+      assert.doesNotMatch(text, /raise --max/);
+    }
   });
 
   // Regression: every file of `database/` was a repository, whose specs need Postgres, and the mappers moved there.
@@ -769,6 +883,36 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
     assert.deepEqual({ found, isWhole }, { found: 0, isWhole: false });
   });
 
+  // Regression: the phone app is on Vitest 3, where nothing could start, and its kit sets nothing.
+  it('runs a package that is on Vitest 3 and has no settings, and rewrites none of its snapshots', async () => {
+    const { root, write, prove } = shopWith({});
+    write('packages/kit/package.json', manifest('@prove/kit'));
+    putOnVitest3(root, 'packages/kit');
+    const spec = linesOf(
+      "import { expect, it } from 'vitest';",
+      "import { labelOf } from '../label';",
+      "it('labels', () => expect(labelOf(3)).toMatchInlineSnapshot('\"many\"'));",
+    );
+    write('packages/kit/src/__tests__/label.spec.ts', spec);
+    write(
+      'packages/kit/src/label.ts',
+      "export const labelOf = (count: number) => (count > 2 ? 'many' : 'few');\n",
+    );
+
+    const { text, isWhole } = await prove();
+
+    assert.match(
+      text,
+      /label\.ts:1 .*`>` became `>=`.*: every spec still passes \(label\.spec\.ts\)/,
+    );
+    assert.match(text, /3 breaks tried, 1 noticed/);
+    assert.equal(isWhole, true);
+    assert.equal(
+      readFileSync(join(root, 'packages/kit/src/__tests__/label.spec.ts'), 'utf8'),
+      spec,
+    );
+  });
+
   it('takes a worker that dies for a failure, also where the config ignores what nobody caught', async () => {
     const { prove } = shopWith({
       'vitest.config.ts': configWith({ dangerouslyIgnoreUnhandledErrors: true }),
@@ -833,14 +977,14 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
     renameSync(join(root, 'apps/shop/src/basket.ts'), join(root, 'apps/shop/src/basket.tsx'));
     const { text } = await prove({ names: ['packages/limits/src/index.ts'] });
 
-    assert.match(text, /dropped `count < 0` from the condition: every spec still passes/);
-    assert.match(text, /2 breaks tried, 1 noticed/);
+    assert.match(text, /dropped `count < 0` from the condition.*: every spec still passes/);
+    assert.match(text, /4 breaks tried, 2 noticed/);
 
     write('apps/shop/vitest.config.ts', configCounting('-items.length'));
     const configured = await prove({ names: ['packages/limits/src/index.ts'] });
     assert.match(
       configured.text,
-      /dropped `count >= 10` from the condition: every spec still passes/,
+      /dropped `count >= 10` from the condition.*: every spec still passes/,
     );
   });
 
@@ -909,7 +1053,7 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
     assert.equal(unproved.code, 1);
   });
 
-  it('gives back what a break that loops for ever holds, and leaves nothing, when told to end', async () => {
+  const givesBackWhenToldToEnd = async (putOn) => {
     const { root } = shopWith({
       ...GIVEN_BACK,
       'src/order.ts': linesOf(
@@ -931,6 +1075,7 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
         '});',
       ),
     });
+    putOn?.(root, 'apps/shop');
     const shop = join(root, 'apps/shop');
     const startedBy = () => readFileSync(join(shop, 'started-by'), 'utf8').split('\n').slice(0, -1);
     const { child, scratch, ended } = runCommand(root);
@@ -944,7 +1089,13 @@ describe('testsProve', { concurrency: true, timeout: 60_000 }, () => {
     await until(() => !isRunning(lane));
     assert.deepEqual(readdirSync(join(shop, 'taken')), []);
     assert.deepEqual(readdirSync(scratch), []);
-  });
+  };
+
+  it('gives back what a break that loops for ever holds, and leaves nothing, when told to end', () =>
+    givesBackWhenToldToEnd());
+
+  it('does so on Vitest 3 too, which cannot stop a test that has started', () =>
+    givesBackWhenToldToEnd(putOnVitest3));
 });
 
 describe('testsProve, when the specs never come to their end', () => {
