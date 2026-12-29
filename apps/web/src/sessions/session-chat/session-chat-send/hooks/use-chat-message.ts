@@ -1,6 +1,6 @@
 import { useOnUnmount } from '@oppenheimer/frontend-core/react';
 import { useComposerDraft } from '@oppenheimer/frontend-web';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { type HeldFile, useHeldFiles } from '../../../hooks/use-held-files';
 import { useTakeFiles } from '../../../hooks/use-take-files';
 import type { FileHandOff } from '../../../lib/file-hand-off';
@@ -18,7 +18,7 @@ export type ChatSendResult = { sent: true } | { sent: false; landed: readonly st
  * the send; what did not reach the host stays, with the words, to be sent
  * again. With `unsent`, a message not sent when the chat gives way to the
  * terminal is there when it comes back; one still on its way is not, since it
- * would be sent twice.
+ * would be sent twice, unless its files then fail to arrive.
  */
 export function useChatMessage({
   handOff,
@@ -36,7 +36,11 @@ export function useChatMessage({
     unsent?.read().files,
   );
   useTakeFiles(handOff, hold);
-  useOnUnmount(() => unsent?.keep(sending ? { text: '', files: [] } : { text: draft, files }));
+  const left = useRef(false);
+  useOnUnmount(() => {
+    left.current = true;
+    unsent?.keep(sending ? { text: '', files: [] } : { text: draft, files });
+  });
 
   async function submit(text: string) {
     const carried = files;
@@ -51,6 +55,10 @@ export function useChatMessage({
       release(carried.map((file) => file.id));
     } else if (result.landed.length > 0) {
       release(result.landed);
+    }
+    if (!result.sent && left.current) {
+      const { landed } = result;
+      unsent?.keep({ text, files: carried.filter((file) => !landed.includes(file.id)) });
     }
   }
 

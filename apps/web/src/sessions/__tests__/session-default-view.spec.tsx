@@ -2,6 +2,7 @@ import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
+import { createKnownWaits } from '../lib/known-waits';
 import { sessionChatFor } from '../lib/session-chats';
 import { SharedSessionPane } from '../screens/shared-session/shared-session-pane';
 import { useTerminalWait } from '../session-chat/session-chat-send/hooks/use-terminal-wait';
@@ -167,11 +168,23 @@ describe('the view a session opens on', () => {
 describe('the chat of a session whose agent waits on the reader', () => {
   const WAIT = 'sessions.chat.terminalWait.title';
   const composer = () => screen.queryByRole('textbox');
+  const since = new Date('2026-12-29T09:00:00Z');
+  /** How long a dialog may take to be read off the terminal, then how long the host may take to hear. */
+  const screenIsRead = () => act(() => vi.advanceTimersByTime(3_000));
+  const hostHears = () => act(() => vi.advanceTimersByTime(15_000));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('says so in place of the composer, and leads to the terminal, when the chat has no card for it', () => {
-    waiting = { state: 'waiting-on-you', observedSince: new Date('2026-12-29T09:00:00Z') };
+    waiting = { state: 'waiting-on-you', observedSince: since };
     hostSendsChat('s-plan');
     openSession('s-plan');
+    screenIsRead();
     expect(screen.getByText(WAIT)).toBeTruthy();
     expect(composer()).toBeNull();
     fireEvent.click(screen.getByText('sessions.chat.terminalWait.open'));
@@ -179,7 +192,7 @@ describe('the chat of a session whose agent waits on the reader', () => {
   });
 
   it('leaves a question to its own card, and says nothing more once that is answered', () => {
-    waiting = { state: 'waiting-on-you', observedSince: new Date('2026-12-29T09:00:00Z') };
+    waiting = { state: 'waiting-on-you', observedSince: since };
     hostSendsChat('s-question');
     const line = (type: 'user' | 'assistant', content: unknown[]) =>
       act(() =>
@@ -214,27 +227,55 @@ describe('the chat of a session whose agent waits on the reader', () => {
     expect(composer()).toBeTruthy();
   });
 
+  // What breaks this: opening a session stopped on an ordinary permission
+  // flashes the terminal's card, whose rows then turn into Allow and Deny.
+  it('says nothing of a permission whose dialog is still being read off the terminal', () => {
+    const { result, rerender } = renderHook(({ carded }) => useTerminalWait(since, carded), {
+      initialProps: { carded: false },
+    });
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(result.current.told).toBe(false);
+    rerender({ carded: true });
+    hostHears();
+    expect(result.current.told).toBe(false);
+  });
+
   it('tells of the next dialog of one wait, once the host had time to hear of the answered one', () => {
-    vi.useFakeTimers();
-    const waitingSince = new Date('2026-12-29T09:00:00Z');
-    const { result, rerender } = renderHook(({ carded }) => useTerminalWait(waitingSince, carded), {
+    const { result, rerender } = renderHook(({ carded }) => useTerminalWait(since, carded), {
       initialProps: { carded: true },
     });
     rerender({ carded: false });
+    screenIsRead();
     expect(result.current.told).toBe(false);
-    act(() => vi.advanceTimersByTime(15_000));
+    hostHears();
     expect(result.current.told).toBe(true);
-    vi.useRealTimers();
+  });
+
+  it('still knows the answered wait after a visit to the terminal', () => {
+    const known = createKnownWaits();
+    const first = renderHook(() => useTerminalWait(since, true, known));
+    first.unmount();
+    const back = renderHook(() => useTerminalWait(since, false, known));
+    screenIsRead();
+    expect(back.result.current.told).toBe(false);
+    hostHears();
+    expect(back.result.current.told).toBe(true);
   });
 
   it('gives the composer back to a reader who sees that nothing waits, and tells of the next wait', () => {
-    waiting = { state: 'waiting-on-you', observedSince: new Date('2026-12-29T09:00:00Z') };
+    waiting = { state: 'waiting-on-you', observedSince: since };
     hostSendsChat('s-false');
     const pane = openSession('s-false');
+    screenIsRead();
     fireEvent.click(screen.getByText('sessions.chat.terminalWait.dismiss'));
+    expect(composer()).toBeTruthy();
+    fireEvent.click(switchTo('terminal') as HTMLElement);
+    fireEvent.click(switchTo('chat') as HTMLElement);
+    screenIsRead();
     expect(composer()).toBeTruthy();
     waiting = { state: 'waiting-on-you', observedSince: new Date('2026-12-29T09:05:00Z') };
     pane.rerender(sessionPane('s-false'));
+    screenIsRead();
     expect(screen.getByText(WAIT)).toBeTruthy();
   });
 

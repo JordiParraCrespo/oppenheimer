@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import type { HeldFile } from '../../hooks/use-held-files';
 import { useChatState } from '../../hooks/use-session-chat';
 import type { FileHandOff } from '../../lib/file-hand-off';
+import type { KnownWaits } from '../../lib/known-waits';
 import { isPictureFile } from '../../lib/session-files';
 import type { UnsentMessage } from '../../lib/unsent-message';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';
@@ -74,6 +75,7 @@ export function SessionChatSend({
   agent,
   files,
   unsent,
+  waits,
   upload,
   hostCommands = false,
   waitingSince = null,
@@ -87,6 +89,8 @@ export function SessionChatSend({
   files?: FileHandOff;
   /** Where a message not sent waits while the chat is not on screen. */
   unsent?: UnsentMessage;
+  /** The waits this chat dealt with, kept while it is not on screen. */
+  waits?: KnownWaits;
   /** Puts one file in the agent's prompt; resolves once the host has pasted its path. */
   upload?: (file: File) => Promise<void>;
   /**
@@ -112,9 +116,9 @@ export function SessionChatSend({
   const answer = usePermissionAnswer(last, live);
   const permission = question || !agent ? null : answer.permission;
   const carded = question !== null || permission !== null;
-  const wait = useTerminalWait(waitingSince, carded);
+  const wait = useTerminalWait(state.loading ? null : waitingSince, carded, waits);
   const elsewhere =
-    wait.told && !state.loading && agent && onOpenTerminal
+    wait.told && agent && onOpenTerminal
       ? { agent, onOpenTerminal, onDismiss: wait.dismiss }
       : null;
   const blocked = carded || elsewhere !== null;

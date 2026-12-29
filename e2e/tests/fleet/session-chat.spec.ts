@@ -248,6 +248,41 @@ test('the chat covers a WebGL grid, and takes clicks over it', async ({ page }) 
   await expectComposerClickable(page);
 });
 
+const TERMINAL_WAIT = 'Claude Code is waiting for you';
+/** Octal escape for printf, so the command typed into the terminal is plain ASCII. */
+const CURSOR = '\\342\\235\\257';
+
+/** A session read as a chat, its terminal showing `dialog` as Claude Code draws it. */
+async function sessionStoppedOn(
+  page: Page,
+  { name, dialog, entries }: { name: string; dialog: string[]; entries: string[] },
+): Promise<string> {
+  const { api, user } = await signedUpContext(`fleetchat${name}`);
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, `chat${name}`);
+  const sessionId = await createSession(api, box.id, installationId);
+  appendTranscript(box.host, sessionId, entries);
+
+  await signInAs(page, user);
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(linkLive(page)).toBeVisible({ timeout: 120_000 });
+  await showTerminal(page);
+  await page.locator('.xterm').first().click();
+  await page.keyboard.type(
+    `clear; printf '${dialog.join('\\n')}\\n'; stty raw -echo; a=$(head -c 1); stty sane; clear; echo "GOT:$a"`,
+  );
+  await page.keyboard.press('Enter');
+  await expect.poll(() => screenText(page)).toContain('1. Yes');
+  // Until the host confirms that the agent waits.
+  await expect
+    .poll(async () => (await (await api.get(`/api/v1/sessions/${sessionId}`)).json()).state, {
+      timeout: 60_000,
+    })
+    .toBe('waiting-on-you');
+  return sessionId;
+}
+
 test('a dialog the chat cannot show takes the composer away and leads to the terminal', async ({
   page,
 }) => {
@@ -257,39 +292,93 @@ test('a dialog the chat cannot show takes the composer away and leads to the ter
   );
   test.skip(!up, `the console is not running on ${WEB_URL}`);
 
-  const { api, user } = await signedUpContext('fleetchatplan');
-  await turnOnForEveryone(api, 'session_chat_view');
-  const installationId = await connectInstallation(api);
-  const [box] = await pairedHosts(api, 1, 'chatplan');
-  const sessionId = await createSession(api, box.id, installationId);
-  appendTranscript(box.host, sessionId, [entry('user', 'u1', 'Plan the wallet fix')]);
-
-  await signInAs(page, user);
-  await page.goto(`/sessions/${sessionId}`);
-  await expect(linkLive(page)).toBeVisible({ timeout: 120_000 });
-  await showTerminal(page);
-  // What Claude Code draws when it has a plan to approve, read off its screen by the runner.
-  await page.locator('.xterm').first().click();
-  const dialog = [
-    ' Would you like to proceed?',
-    '',
-    ' \\342\\235\\257 1. Yes, and use auto mode',
-    '   2. Yes, manually approve edits',
-    '   3. Tell Claude what to change',
-    '',
-    ' ctrl+g to edit in Vim · esc to cancel',
-  ].join('\\n');
-  await page.keyboard.type(`clear; printf '${dialog}\\n'; read -r _`);
-  await page.keyboard.press('Enter');
-  await expect.poll(() => screenText(page)).toContain('Would you like to proceed?');
+  const sessionId = await sessionStoppedOn(page, {
+    name: 'plan',
+    dialog: [
+      ' Would you like to proceed?',
+      '',
+      ` ${CURSOR} 1. Yes, and use auto mode`,
+      '   2. Yes, manually approve edits',
+      '   3. Tell Claude what to change',
+      '',
+      ' ctrl+g to edit in Vim · esc to cancel',
+    ],
+    entries: [entry('user', 'u1', 'Plan the wallet fix')],
+  });
 
   // Opened afresh, as from the Inbox: on the chat, which says the agent waits.
   await page.goto(`/sessions/${sessionId}`);
-  await expect(page.getByText('Claude Code is waiting for you')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(TERMINAL_WAIT)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('textbox', { name: 'Message Claude Code' })).toBeHidden();
   await page.getByRole('button', { name: /Open Terminal/ }).click();
   await expect.poll(() => screenText(page)).toContain('Yes, manually approve edits');
-  await expect(page.getByText('Claude Code is waiting for you')).toBeHidden();
+  await expect(page.getByText(TERMINAL_WAIT)).toBeHidden();
+});
+
+test('a session stopped on a permission opens on its card, never on the one for the terminal', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const sessionId = await sessionStoppedOn(page, {
+    name: 'permission',
+    dialog: [
+      '\\342\\224\\200'.repeat(40),
+      ' Bash command',
+      '',
+      '   pnpm generate:api-client',
+      '   Regenerate the typed API client',
+      '',
+      ' Do you want to proceed?',
+      ` ${CURSOR} 1. Yes`,
+      '   2. Yes, and don\\047t ask again for pnpm commands',
+      '   3. No, and tell Claude what to do differently (esc)',
+      '',
+    ],
+    entries: [
+      entry('user', 'u1', 'Regenerate the client'),
+      entry('assistant', 'a1', [
+        {
+          type: 'tool_use',
+          id: 't1',
+          name: 'Bash',
+          input: { command: 'pnpm generate:api-client' },
+        },
+      ]),
+    ],
+  });
+
+  // Every frame counts: the wrong card used to stand for a few hundred
+  // milliseconds, until the dialog had been read off the terminal.
+  await page.addInitScript((wrong) => {
+    const seen = window as unknown as { sawWrongCard: boolean };
+    seen.sawWrongCard = false;
+    const look = () => {
+      if (document.body?.innerText.includes(wrong)) seen.sawWrongCard = true;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, TERMINAL_WAIT);
+  const sawWrongCard = () =>
+    page.evaluate(() => (window as unknown as { sawWrongCard: boolean }).sawWrongCard);
+  const allow = page.getByRole('button', { name: /Allow once/ });
+  for (let open = 0; open < 3; open++) {
+    await page.goto(`/sessions/${sessionId}`);
+    await expect(allow).toBeVisible({ timeout: 60_000 });
+    expect(await sawWrongCard()).toBe(false);
+  }
+
+  // Answered, then to the terminal and back before the host has heard.
+  await allow.click();
+  await showTerminal(page);
+  await expect.poll(() => screenText(page)).toContain('GOT:');
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  await page.waitForTimeout(5_000);
+  expect(await sawWrongCard()).toBe(false);
 });
 
 test('a guest on a view-only link reads the chat, with no composer', async ({ browser }) => {

@@ -11,6 +11,7 @@ import { useChatReading, useSessionChat } from '../hooks/use-session-chat';
 import { useClearUnreadOnOpen } from '../hooks/use-session-unread';
 import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../lib/chat-view';
 import { createFileHandOff } from '../lib/file-hand-off';
+import { createKnownWaits } from '../lib/known-waits';
 import { createUnsentMessage } from '../lib/unsent-message';
 import { SessionChat } from '../session-chat/session-chat';
 import { CloudSessionAway } from './cloud-session-away';
@@ -120,8 +121,9 @@ export function SessionPane({
   // Made once: the terminal delivers the files it catches over the chat, the
   // chat's composer takes them.
   const [files] = useState(createFileHandOff);
-  // What the chat's composer held as the reader moved to the terminal.
+  // What the chat held as the reader moved to the terminal.
   const [unsent] = useState(createUnsentMessage);
+  const [waits] = useState(createKnownWaits);
   const { data: session, error } = useSuspenseSession(sessionId);
   // Opening a session reads what its last turn left: its blue dot goes.
   useReadOnOpen(session, readOnOpen);
@@ -139,7 +141,7 @@ export function SessionPane({
         chat={chat}
         agent={session.agent}
         readOnly={false}
-        attach={{ sessionId, files, unsent }}
+        attach={{ sessionId, files, unsent, waits }}
         waitingSince={session.state === 'waiting-on-you' ? session.observedSince : null}
         onOpenTerminal={() => setView('terminal')}
       />

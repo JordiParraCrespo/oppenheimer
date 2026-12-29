@@ -33,6 +33,7 @@ export function SessionChatAttachingSend({
       agent={agent}
       files={attach.files}
       unsent={attach.unsent}
+      waits={attach.waits}
       upload={(file) => paste.mutateAsync(file)}
       hostCommands
       waitingSince={waitingSince}
