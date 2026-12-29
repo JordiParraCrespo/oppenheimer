@@ -229,6 +229,7 @@ export type PromptId =
   | "core/system-what-you-can-do.on-host-no-tools"
   | "core/tools-approval.asked-for-approval"
   | "core/tools-approval.asked-for-fix"
+  | "core/tools-approval.asked-for-fix-in-channel"
   | "core/tools-approval.waiting-for-approval"
   | "core/tools-artifacts.publish-artifact"
   | "core/tools-artifacts.publish-artifact-title"
@@ -418,6 +419,7 @@ export type PromptId =
   | "core/tools-toolbox.run-approved-content-run-turned-off"
   | "core/tools-toolbox.no-place"
   | "core/tools-toolbox.approved-not-covered-by-credential"
+  | "core/tools-toolbox.approved-not-by-owner"
   | "core/tools-visual.show-visual"
   | "core/tools-visual.show-visual-title"
   | "core/tools-visual.show-visual-subtitle"
@@ -1763,6 +1765,7 @@ export interface PromptSlots {
   "core/system-what-you-can-do.on-host": { lines: string; codeWork: string };
   "core/tools-approval.asked-for-approval": { summary: string };
   "core/tools-approval.asked-for-fix": { summary: string };
+  "core/tools-approval.asked-for-fix-in-channel": { summary: string };
   "core/tools-approval.waiting-for-approval": { pendingSummary: string };
   "core/tools-artifacts.publish-artifact": { contentMax: string; artifactsPerTurn: string; artifactsMax: string };
   "core/tools-artifacts.published": { title: string; artifactId: string };
@@ -1859,6 +1862,7 @@ export interface PromptSlots {
   "core/tools-toolbox.run-approved-content-run-turned-off": { tool: string };
   "core/tools-toolbox.no-place": { tool: string };
   "core/tools-toolbox.approved-not-covered-by-credential": { scope: string };
+  "core/tools-toolbox.approved-not-by-owner": { tool: string };
   "core/tools-visual.show-visual": { blocksMax: string; seriesMax: string; visualsPerTurn: string };
   "core/tools-visual.shown": { title: string; blocks: string };
   "core/tools-visual.invalid": { errors: string };
@@ -2670,6 +2674,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/system-what-you-can-do.on-host-no-tools": "- None on this turn. When a request needs one of Oppenheimer's services, say so in one sentence and stop.",
   "core/tools-approval.asked-for-approval": "Not done yet: this needs the person's approval, so it waits on an approval card in Oppenheimer (\"{{summary}}\"). Nothing has run. End your turn now: say in one sentence what you asked for and that you will carry on once they answer. Do not try to do it another way meanwhile.",
   "core/tools-approval.asked-for-fix": "The person is already being asked to fix this, on an approval card in Oppenheimer (\"{{summary}}\"): do not make or ask for that change yourself. End your turn now: say in one sentence what is in the way and that you will carry on once they approve the card. Do not try to do it another way meanwhile.",
+  "core/tools-approval.asked-for-fix-in-channel": "The person is already being asked to fix this, on an approval card in Oppenheimer (\"{{summary}}\"): do not make or ask for that change yourself. End your turn now: say in one or two sentences what is in the way, that the card is in Oppenheimer, and that once they approve it they should ask you again here. Do not promise to carry on by yourself, and do not try to do it another way meanwhile.",
   "core/tools-approval.waiting-for-approval": "Not done: an earlier request of yours is still waiting for the person's approval (\"{{pendingSummary}}\"), and only one can wait at a time. End your turn now and say you are waiting for their answer.",
   "core/tools-artifacts.publish-artifact": "Publishes a report, plan or dashboard to Artifacts, to keep or pass on.\n\nPuts a page in the workspace's Artifacts, a view in the console's Plan, where the person opens it and finds it again later. A page stays private to the workspace until the person shares it, so publish your own work without asking first. The answer gives the artifact id: call again with that id and the whole new content to replace the page, keeping its place. You cannot change another bot's page.\n\nPublish when a page is clearer than a reply, or the person will keep it, come back to it or pass it on: a report, a write-up for others, a table of findings, a plan, a dashboard, an explainer. When the request names who else will read it or where it will be shown, publish even when it is asked as a question (\"can you write up…?\"). For a quick answer, a figure or two, your own verdict (\"should we ship?\") or advice the person acts on right away, answer in the chat, and offer the page in one line when it could be worth keeping. For figures that belong in this reply, use `show_visual`.\n\nNever publish a page that imitates a real person or organization (their name, logo, layout or letterhead), or a record presented as genuine that you did not read (an invoice, a receipt, a statement, a review): say why in the chat instead. Never make up data: publish only what you read or computed.\n\nBefore your first page in a conversation, follow the `artifact-design` skill. Afterwards, tell the person in one line that it is in Artifacts, under Plan, by its title; do not paste the page into the chat.\n\nLimits: {{contentMax}} characters a page; {{artifactsPerTurn}} publishes a turn; the workspace keeps {{artifactsMax}} pages.",
   "core/tools-artifacts.publish-artifact-title": "What the page is, in two to five words: the name its card shows (\"Deploys, week 47\").",
@@ -2859,6 +2864,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/tools-toolbox.run-approved-content-run-turned-off": "Not run: {{tool}} is turned off for this bot.",
   "core/tools-toolbox.no-place": "Not run: this {{tool}} call names no place it runs in, so nothing was started. Call again with where set.",
   "core/tools-toolbox.approved-not-covered-by-credential": "Not run: your credential does not cover {{scope}}.",
+  "core/tools-toolbox.approved-not-by-owner": "Not run: {{tool}} runs only when the person asks for it and approves it signed in to Oppenheimer, not with an API token.",
   "core/tools-visual.show-visual": "Draws a chart, table or set of figures in the chat, for numbers to compare.\n\nDraws a visual in the chat with the app's own charts and type: figures, a chart, a table, a checklist or a record. Use it without being asked whenever your answer holds numbers to compare, a trend over time, a breakdown or shares of a whole, progress, or the state of several things at once: the person rarely asks for a chart by name. Use words for one or two numbers, and a plain Markdown table in your reply only when the person asks for a table. Show only data you read or computed; never make up numbers. The visual shows where you called it, before the rest of your reply: do not repeat its numbers in words, say what they mean.\n\nGive a `title`, an optional `subtitle` (the period or the source) and up to {{blocksMax}} `blocks`, each an object with a `type`:\n\n- `markdown`: `text`.\n- `metrics`: `items` (1–8) of `{label, value, delta?, good?: \"up\"|\"down\", hint?}`; `value` is a number or short text, `delta` the change in the same units, `good` which way is good (default up).\n- `bar`, `line`, `area`: `title?`, `labels` (the x axis, one per point; up to 60 for bar, 200 otherwise) and `series` (1–{{seriesMax}}) of `{label, values}`, one value per label, none under zero (the charts draw from zero; show a change as a figure in `metrics`). Bar compares categories or a few periods; line a trend; area a volume over time.\n- `ring`: `title?`, `total?` (the word over the total), `segments` (1–{{seriesMax}}) of `{label, value}`: shares of a whole.\n- `ranking`: `title?`, `items` (1–20) of `{label, value, detail?}`, drawn largest first.\n- `table`: `title?`, `columns` (1–10) of `{label, align?}`, `rows` (up to 200) of cells, each a number, text or null; one cell per column.\n- `checklist`: `title?`, `items` (1–30) of `{text, done, note?}`.\n- `progress`: `title?`, `items` (1–12) of `{label, value, target?}`; target defaults to 100.\n- `record`: `title?`, `status?` `{label, tone?}`, `fields` (1–16) of `{label, value}`: one thing's details.\n- `callout`: `tone?` (neutral, info, success, warning, danger), `title?`, `text`.\n- `links`: `title?`, `items` (1–12) of `{label, url, description?}`, http or https only.\n- `html`: `title?`, `html` (up to 50,000 characters), `height?`: a fragment of HTML (no `<html>`, `<head>` or `<body>`) with inline `<style>` and `<script>`, for what the other blocks cannot draw: a simulation, a custom diagram, a small calculator. It runs in a sandbox with the network closed: no fetch, no script, style, image or font from a URL; use inline SVG or canvas. The app's theme is in CSS variables (`--fg`, `--fg-muted`, `--background`, `--card`, `--border`, `--primary`, `--chart-1` to `--chart-5`), and classes `card`, `btn`, `btn-primary`, `muted`, `mono` match it. Use it last, when no other block says it.\n\nNumeric blocks take `format`: `{prefix?, suffix?, decimals?, compact?}` (\"$\", \"%\", \" ms\"; compact writes 1.2k).\n\nLimits: {{visualsPerTurn}} visuals a turn, {{blocksMax}} blocks each, {{seriesMax}} series a chart.",
   "core/tools-visual.show-visual-title": "What the visual shows, in a few words: \"Deploys this week\". Required.",
   "core/tools-visual.show-visual-subtitle": "The period, the source or the scope, in a few words. Optional.",

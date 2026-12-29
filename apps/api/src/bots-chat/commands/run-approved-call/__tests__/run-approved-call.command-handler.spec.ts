@@ -55,6 +55,7 @@ function setup(
     fails?: boolean;
     /** The host refuses the call over a switch another tool turns on. */
     blocked?: boolean;
+    tool?: string;
   } = {},
 ) {
   const bot = BotEntity.createNew({
@@ -81,8 +82,8 @@ function setup(
     organizationId: bot.organizationId,
     botId: bot.id,
     turnId: asked.id,
-    tool: 'sessions_start',
-    input: { task: 'Fix the test', where: 'host' },
+    tool: options.tool ?? 'sessions_start',
+    input: options.tool ? { computer: 'on' } : { task: 'Fix the test', where: 'host' },
     summary: 'Start Claude Code on build-02: Fix the test',
   });
   approval.approve(OWNER, new Date(), options.decidedWith ?? null);
@@ -99,6 +100,7 @@ function setup(
     }
     return { content: `Started session for ${input.task}.`, sessionId: SESSION };
   });
+  const changeHost = vi.fn(async () => 'on');
   const area: BotToolArea = {
     group: 'sessions',
     definitions: () => [
@@ -119,7 +121,7 @@ function setup(
         description: 'Changes a host.',
         input: z.object({ computer: z.enum(['on', 'off']) }),
         summarize: () => 'Turn the screen on',
-        run: async () => 'on',
+        run: changeHost,
       }),
     ],
   };
@@ -162,7 +164,7 @@ function setup(
   const execute = () =>
     handler.execute(new RunApprovedCallCommand({ approvalId: approval.id, by: 'Ana' }));
   const effects = () => approvals.saveTransition.mock.calls[0]?.[1] as BotApprovalEffects;
-  return { approval, approvals, turns, run, stream, cards, execute, effects };
+  return { approval, approvals, turns, run, changeHost, stream, cards, execute, effects };
 }
 
 describe('RunApprovedCallCommandHandler', () => {
@@ -254,6 +256,18 @@ describe('RunApprovedCallCommandHandler', () => {
       expect(cards.request).not.toHaveBeenCalled();
       expect(approval.result).toBe('build-02 refused.');
     }
+  });
+
+  // What breaks this: a token firing a routine, then approving the card its
+  // refusal raised, which switches a host's screen on.
+  it('runs no tool kept to the owner’s own turns on a token’s yes', async () => {
+    const byToken = setup({ tool: 'set_host_settings', decidedWith: TOKEN });
+    await byToken.execute();
+    expect(byToken.changeHost).not.toHaveBeenCalled();
+    expect(byToken.approval.status).toBe('failed');
+    const byOwner = setup({ tool: 'set_host_settings' });
+    await byOwner.execute();
+    expect(byOwner.changeHost).toHaveBeenCalledOnce();
   });
 
   it('ends failed, and says so, when the call throws', async () => {

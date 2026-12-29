@@ -45,6 +45,7 @@ function setup(
     granted?: readonly Scope[] | null;
     held?: readonly Scope[];
     waiting?: string;
+    conversationId?: string;
   } = {},
 ) {
   const request = vi.fn(async () =>
@@ -57,7 +58,7 @@ function setup(
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
-    conversationId: 'bot-1',
+    conversationId: options.conversationId ?? 'bot-1',
     turnId: 'turn-1',
     homeHostId: HOST,
     timeZone: 'Europe/Madrid',
@@ -180,6 +181,14 @@ describe('a call refused over a host’s switch', () => {
     const { childCall, request } = setup('EXEC_006');
     await childCall('read_terminal', { session_id: SESSION });
     expect(request).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: promising on Telegram to carry on, when the turn a yes
+  // gives runs in the console's chat and never saw the request.
+  it('asks to be asked again when the request came from a channel', async () => {
+    const { call, request } = setup('COMPUTER_001', { conversationId: 'telegram-1' });
+    expect((await call('use_computer', LOOK)).content).toContain('ask you again here');
+    expect(request).toHaveBeenCalledOnce();
   });
 
   it('says it waits when another card is already up', async () => {

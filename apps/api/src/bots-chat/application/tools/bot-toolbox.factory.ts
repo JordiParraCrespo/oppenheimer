@@ -77,6 +77,7 @@ import {
   type BotToolFix,
   type BotToolResult,
   describeToolFailure,
+  inChannel,
   ownersOwnTurn,
   raisedCard,
 } from './bot-tool.factory';
@@ -259,8 +260,8 @@ export class BotToolboxFactory implements BotToolCatalog {
    * - the turn could make the fix itself with no card (`offered`, under Full
    *   access): the bot does it on the person's word, as the refusal says;
    * - the owner turned the fix's tool Off, or their roles do not cover it;
-   * - the turn was sent with a token, which could then approve the card
-   *   itself: a change kept to the owner's own turns is never reached so;
+   * - the turn was sent with a token: a change kept to the owner's own turns
+   *   would not run for it (`runApproved`);
    * - the card could not be raised.
    */
   async requestFix(
@@ -278,7 +279,13 @@ export class BotToolboxFactory implements BotToolCatalog {
       if (await refusalFor(definition, held)) return null;
       const card = await definition.ask(fix.input, context, fix.why);
       return card.status === 'requested'
-        ? promptText('core/tools-approval.asked-for-fix', { summary: card.summary })
+        ? promptText(
+            // The report of a yes runs in the console's chat, which never saw a channel's request.
+            inChannel(context)
+              ? 'core/tools-approval.asked-for-fix-in-channel'
+              : 'core/tools-approval.asked-for-fix',
+            { summary: card.summary },
+          )
         : waitingForApproval(card.summary);
     } catch (error) {
       this.logger.warn(`No card for ${fix.tool}: ${describeToolFailure(error)}`);
@@ -311,7 +318,8 @@ export class BotToolboxFactory implements BotToolCatalog {
    * both cover; null for none narrower than the owner) covers the tool's
    * scope, and the owner's roles still do (`held`, read when it runs, so a
    * role removed while the card waited stops it); otherwise nothing runs. A
-   * tool gone since is a failed run.
+   * tool gone since is a failed run, and so is one kept to the owner's own
+   * turns (`ownerOnlyOn`) when a token sent or approved the call.
    */
   async runApproved(
     context: ApprovedCallContext,
@@ -353,6 +361,13 @@ export class BotToolboxFactory implements BotToolCatalog {
         content: promptText('core/tools-toolbox.approved-not-covered-by-credential', {
           scope: definition.scope,
         }),
+        isError: true,
+      };
+    }
+    // Kept to the owner's own turns, so a token's yes does not reach it either.
+    if (granted !== null && definition.ownerOnlyOn !== null) {
+      return {
+        content: promptText('core/tools-toolbox.approved-not-by-owner', { tool: definition.name }),
         isError: true,
       };
     }
