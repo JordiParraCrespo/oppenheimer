@@ -52,7 +52,8 @@ the reason), never a silent skip.
 A script already rejects wrong directories, forbidden imports, any call to
 `useEffect`, manual memo imports, nested component definitions, raw
 colours, a route file over 120 lines, two components in one app file, a query
-a screen holds for one child, TanStack's own `useQuery` in a package's React
+a screen holds for one child, a form or a component that calls a hook which
+reads, TanStack's own `useQuery` in a package's React
 layer, a `refetchInterval` anywhere but the product package's
 `live-poll.ts`, React Query imported by a module, a
 path into the API client, and `providers/` importing more than a module's

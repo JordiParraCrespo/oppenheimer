@@ -55,10 +55,11 @@ const STACK_UP = 'services/stack up';
 
 /**
  * @param {object} selection  `affected.mjs`'s outputs: scope, packages,
- *   filters, lintOnly (the changed files only the lint job reads), apiSuites
- *   (false when the API is affected only through copy it never reads),
- *   go (false when nothing the Go job reads changed, though a package it
- *   covers is affected), auditEval (false when nothing the frontend audit eval runs changed),
+ *   filters, lintOnly (the changed files that the lint job reads and that force
+ *   no full run), apiSuites (false when nothing that the API's suites check has
+ *   changed), go (false when nothing the Go job reads changed, though a package
+ *   it covers is affected), auditEval (false when nothing the frontend audit
+ *   eval runs changed),
  *   consoleFiles (the changed console sources, when they are all that needs
  *   the console's tests; null runs the whole suite)
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
@@ -129,6 +130,10 @@ export function plan(
     add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings'], { lane: 'lint api' });
   // The comment standard (`.claude/skills/deslop/SKILL.md`): its five mechanical shapes.
   add('lint', 'Comment standard', 'pnpm', ['check:comments'], { lane: 'lint repo' });
+  // Which workspace package may depend on which: a new edge joins the list or fails. With it,
+  // two tests that read files of several packages, so any branch can break one: of `.env.example`,
+  // and of the two copies of the cloud chat hook.
+  add('lint', 'Dependency map', 'pnpm', ['check:dependency-map'], { lane: 'lint repo' });
   add('lint', 'Feature flags', 'pnpm', ['check:flags']);
   // The agent git guard (`.agents/hooks/git-guard.mjs`): its policy, case by case.
   add('lint', 'Agent git guard', 'pnpm', ['check:hooks'], { lane: 'lint repo' });
@@ -216,8 +221,8 @@ export function plan(
     ]);
   }
   // The frontend audit's fixtures: each case still typechecks, and the
-  // mechanical checks fail only where the case says they should. Slow (a
-  // worktree and a typecheck per case, six minutes), so it is a job of its
+  // mechanical checks fail only where the case says they should. Slow (its
+  // own worktree, and every whole-console check run over it), so it is a job of its
   // own, and runs when the eval changes and on the scheduled run, which
   // catches the console moving under a case.
   if (!dirty && auditEval) {

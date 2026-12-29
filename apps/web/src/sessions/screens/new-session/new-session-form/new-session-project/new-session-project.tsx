@@ -22,7 +22,9 @@ import { ProjectSelect } from './project-select';
  * session it is optional and only files the session. What it shows and offers
  * is `useProjectRows`. Of the hosts it subscribes only to whether the list has
  * answered, because a pick before then would drop the project's default host
- * as if it were gone.
+ * as if it were gone. It draws no focus outline, because the user asked for
+ * none on it: focus moved with the keys shows the hover wash, and focus left
+ * by the mouse shows nothing.
  */
 export function NewSessionProject() {
   const { t } = useTranslation();
@@ -84,6 +86,7 @@ export function NewSessionProject() {
         ) : undefined
       }
       variant="tab"
+      className="focus-visible:outline-none [:root:not([data-pointer-focus])_&]:focus-visible:bg-hover-surface"
     />
   );
 }

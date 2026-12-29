@@ -16,16 +16,16 @@ export function BotComputerSkeleton() {
       <section className="flex flex-col gap-2.5">
         <h2 className="eyebrow m-0 px-1">{t('bots.settings.computer.jobs')}</h2>
         <SettingsGroup>
-          <SettingsListRowSkeleton index={0} />
-          <SettingsListRowSkeleton index={1} />
+          <SettingsListRowSkeleton index={0} opens />
+          <SettingsListRowSkeleton index={1} opens />
         </SettingsGroup>
       </section>
       <section className="flex flex-col gap-2.5">
         <h2 className="eyebrow m-0 px-1">{t('bots.settings.computer.files')}</h2>
         <SettingsGroup>
-          <SettingsListRowSkeleton index={0} />
-          <SettingsListRowSkeleton index={1} />
-          <SettingsListRowSkeleton index={2} />
+          <SettingsListRowSkeleton index={0} opens />
+          <SettingsListRowSkeleton index={1} opens />
+          <SettingsListRowSkeleton index={2} opens />
         </SettingsGroup>
       </section>
     </div>

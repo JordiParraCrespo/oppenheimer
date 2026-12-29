@@ -19,16 +19,17 @@ InversifyJS container (`OppenheimerApp`, `TOKENS`) and `validation/`.
 (`organizations` as the personal workspace, `profile`, and `permissions`, the
 catalog OAuth consent names scopes from). Each package's modules are the
 directories under its `src/modules/` — that is the list, and `pnpm
-check:structure` reads it; the kernel's `core/` there is its own wiring, not a
-module an app's is named after. An app loads exactly one product package, and the kernel never
-imports it.
+check:structure` reads it; the kernel's `core/` there is its own wiring, and no
+module of an app takes its name. An app loads exactly one product package, and
+the kernel never imports it.
 
 **By platform, for UI and glue.** A component, a hook over a browser API, an
 i18n bootstrap belong to a platform kit. `web` is the web kit (`shell`,
 `auth`, `layout`, `forms`, `theme`, `chat` and the others its `src/index.ts`
 lists) and `mobile` the Expo one, held to the same rules. A kit is organised by
-concern, each concern with kind directories (`components/`, `dialogs/`,
-`hooks/`, `lib/`).
+concern, each concern with the kind directories that its kit has: `components/`,
+`hooks/` and `lib/`, in the web kit also `dialogs/`, and in the phone's `auth`
+also `forms/` and `screens/`.
 
 The split by product keeps logic free of the DOM and testable without one;
 the split by platform keeps UI out of the packages that hold the domain.
@@ -204,9 +205,11 @@ Nothing moves before its second consumer appears; nothing is written twice.
    repository when there is none. The hooks read `app.things` either way.
 9. `src/react/things.keys.ts` — `thingsKeys` (every key derived from
    `all: ['things']`), alone in its file so the persistence list (or anything
-   else on the entry) can name it without loading the hooks; `src/react/things.queries.ts` — query and
-   mutation hooks over `useConsumerApp()`; mutations invalidate by prefix
-   through `...withCacheOnSuccess(options, update)`.
+   else on the entry) can name it without loading the hooks;
+   `src/react/things.queries.ts` — the query hooks over `useConsumerApp()`, and
+   one `mutation({ run, invalidates, update })` for each write (`./mutation`),
+   which invalidates by prefix. A write that needs an `onMutate` or `onError` of
+   its own is a `useMutation` with `...withCacheOnSuccess(options, update)`.
 10. `src/react/index.ts` — export by name the hooks the app imports. The key
     factory stays in its file: nothing outside the package names a key, and
     `pnpm check:unused` fails an export nobody imports.
@@ -224,9 +227,10 @@ package carries it.
 The kit's own `ARCHITECTURE.md` (`web/ARCHITECTURE.md`) has the full
 cookbook. In short: create
 `src/<concern>/` with only the kind directories it needs (`components/`,
-`dialogs/`, `hooks/`, `lib/`), give it an `index.ts` that names what is
-public, add `export * from './<concern>'` to `src/index.ts`, and place the concern in one of the
-`leaves`, `middle` or `top` lists of the kit's `.dependency-cruiser.cjs`.
+`hooks/`, `lib/`, and in the web kit `dialogs/`), give it an `index.ts` that names what is
+public, add `export * from './<concern>'` to `src/index.ts`, place the concern in one of the
+`leaves`, `middle` or `top` lists of the kit's `.dependency-cruiser.cjs`, and add its row,
+what it holds and its layer, to the table in the kit's `ARCHITECTURE.md`.
 
 ## What the checkers enforce
 
@@ -237,12 +241,16 @@ in `packages/tsconfig/depcruise/`.
 
 - `no-circular` — no import cycles.
 - `domain-knows-no-react` — `src/modules/` never imports `src/react/`,
-  `react` or `@tanstack/react-query`.
+  `react`, `@tanstack/react-query` or the package's own root, which is both.
+- `kernel-without-react` (consumer) — `modules/` and `di/` import the kernel
+  as `@oppenheimer/frontend-core/kernel`, never its root or `/react`.
+- `repositories-call-the-api` — `src/react/` never imports the API client; a
+  repository in `modules/` calls it.
 - `kernel-knows-no-product` (core) — the kernel never imports a product.
 - `products-never-meet` (consumer) — a product never imports another product
   package; a meeting point is a kernel contract.
-- `domain-knows-no-platform` — nothing imports a kit, `react-dom` or
-  `@tanstack/react-router`.
+- `domain-knows-no-platform` — nothing imports a kit, `react-dom`,
+  `@tanstack/react-router`, `react-native` or an `expo-*` package.
 - `one-api-client` — the API is called through `@oppenheimer/api-client`'s
   root, which exports `heyApiSdk` and nothing else that calls it; never a
   path into its `src/`. The SDK's function names come from the API's
@@ -254,21 +262,35 @@ in `packages/tsconfig/depcruise/`.
 
 - `no-circular`.
 - `leaves-stay-leaves` — a leaf concern never imports a middle or top one.
-- `middle-below-top` — a middle concern never imports a top one.
+- `leaves-import-no-leaf` (`mobile`) — a leaf concern never imports another leaf.
+- `middle-below-top` — a middle concern never imports a top one, nor another
+  middle one.
+- `concern-has-a-layer` — a concern is in one of the kit's three lists.
 - `concerns-meet-at-their-index` — a concern imports another only through
-  that concern's `index.ts`.
-- `lib-has-no-jsx` — a concern's `lib/` imports `react` for types only.
-- `kit-knows-no-product` — nothing imports a product package.
+  that concern's `index.ts`, never through the kit's own root.
+- `lib-has-no-jsx` — a concern's `lib/` imports `react` and `react-dom` for types only.
+- `kit-knows-no-product` — nothing imports a product package or the API client.
 - `kit-knows-no-app` — nothing imports `apps/`.
+- `resolves` — every import leads to a file, so none goes by an app's alias.
 
-`frontend-app.cjs` (`apps/web`): `no-circular`, `one-product-per-app`,
-`kit-through-its-entry`, and the rules for its modules and their units, listed
-in `apps/web/ARCHITECTURE.md`, "What the checkers enforce".
+`frontend-app.cjs` (`apps/web`, `apps/mobile`): `no-circular`,
+`one-product-per-app`, `kit-through-its-entry`, and the rules of the app's own
+layout, listed under "What the checkers enforce" in
+[`apps/web/ARCHITECTURE.md`](../../apps/web/ARCHITECTURE.md) for the console's
+modules and their units, and in
+[`apps/mobile/ARCHITECTURE.md`](../../apps/mobile/ARCHITECTURE.md) for the phone
+app's features.
 
 `pnpm check:structure` (`scripts/check-frontend-structure.mjs`) checks the
-shapes the cruiser cannot: module names against the domain packages' lists, a
-module's layout, the route line cap, app files the kit already ships, a query a
-screen holds for one child, two components in one app file, TanStack's own
+shapes the cruiser cannot: module names against the domain packages' lists, that
+an app has its code in its routes, its modules and what starts them, the layout
+of the console's modules and the kind directories of the phone app's features and
+of a kit's concern, what a file of a kind is (a `use-*` name in `hooks/`, no
+markup in `lib/`; in the apps also specs in `__tests__/` and dialogs in
+`dialogs/`), the `index.ts` of a concern with no other file beside it, the route
+line cap, app files the kit already ships, a query a screen holds for one child, a
+form or a component that calls a hook which reads, two components in one app file, a
+component that never says its Suspense read failed later, TanStack's own
 `useQuery` in a package's React layer (the core's shares entities), a
 `refetchInterval` anywhere but the product package's `live-poll.ts`, a ternary
 inside another, a call to an effect in the console or the packages below it (the

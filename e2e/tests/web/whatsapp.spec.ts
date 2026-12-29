@@ -216,6 +216,13 @@ test('the default bot is saved, and the reader names their number and enters the
   await expect(ownerRow).toContainText('Only +34600999888 is answered here.');
   await expect(ownerRow.getByRole('button', { name: 'Change' })).toBeVisible();
   expect(writes.at(-1)).toEqual({ path: 'POST /owner/confirm', body: { code: '424242' } });
+
+  // The number's chats open from the far end of their row, not only its text.
+  const chats = page.getByTestId('whatsapp-chats-link');
+  const box = await chats.boundingBox();
+  if (!box) throw new Error('the chats row is not drawn');
+  await chats.click({ position: { x: box.width - 24, y: box.height / 2 } });
+  await expect(page).toHaveURL(new RegExp(`/settings/whatsapp/${SPARE.id}$`));
   await owner.api.dispose();
 });
 

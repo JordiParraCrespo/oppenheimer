@@ -212,7 +212,7 @@ describe('chatTurns', () => {
 describe('newestSentId', () => {
   // What breaks this: a page of older history laid above a window that holds
   // none of your messages counts your last message there as just sent, so the
-  // chat glides it to the top and pins to the end while you scroll up.
+  // chat pins to the end while you scroll up.
   it('is your newest message in the live window, never one in an older page', () => {
     const blocks = chatTurns(
       conversation(

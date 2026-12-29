@@ -5,7 +5,9 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -46,32 +48,54 @@ func TestEveryContextIsListed(t *testing.T) {
 	}
 }
 
-// The composition root reaches a context through its module only.
+// The composition root and the binary reach a context through its module only.
 func TestNothingOutsideAModuleNamesItsAdapters(t *testing.T) {
-	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		rel, _ := filepath.Rel("..", path)
-		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
-		if err != nil {
-			return err
-		}
-		for _, imp := range file.Imports {
-			target, internal := strings.CutPrefix(strings.Trim(imp.Path.Value, `"`), modulePrefix)
-			ctx, layer := split(target)
-			if !internal || ctx == "" || sameContext(filepath.ToSlash(filepath.Dir(rel)), target) {
-				continue
-			}
-			if strings.HasPrefix(layer, "adapters/") {
-				t.Errorf("%s imports %s: go through the %s module", rel, target, ctx)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+	for _, breach := range adaptersNamedOutside(t, "../..") {
+		t.Error(breach)
 	}
+}
+
+func TestAnAdapterNamedOutsideItsModuleIsSeen(t *testing.T) {
+	const imports = `; import _ "` + modulePrefix + `sessions/adapters/tmux"`
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		"cmd/runner/main.go":          "package main" + imports,
+		"cmd/runner/main_test.go":     "package main" + imports,
+		"internal/cli/app.go":         "package cli" + imports,
+		"internal/daemon/run.go":      `package daemon; import _ "` + modulePrefix + `sessions"`,
+		"internal/sessions/module.go": "package sessions" + imports,
+	})
+	want := []string{"cmd/runner/main.go imports", "internal/cli/app.go imports"}
+	if got := adaptersNamedOutside(t, root); !slices.EqualFunc(got, want, strings.HasPrefix) {
+		t.Fatalf("saw %q, want %q", got, want)
+	}
+}
+
+// adaptersNamedOutside says which files of the app at root import an adapter of
+// a context that is not theirs. A test may.
+func adaptersNamedOutside(t *testing.T, root string) []string {
+	t.Helper()
+	var breaches []string
+	for _, file := range slices.Concat(goFilesUnder(t, filepath.Join(root, "cmd")), goFilesUnder(t, filepath.Join(root, "internal"))) {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rel, _ := filepath.Rel(root, file)
+		rel = filepath.ToSlash(rel)
+		from := strings.TrimPrefix(path.Dir(rel), "internal/")
+		for _, imp := range parsed.Imports {
+			target := strings.TrimPrefix(strings.Trim(imp.Path.Value, `"`), modulePrefix)
+			ctx, layer := split(target)
+			if strings.HasPrefix(layer, "adapters/") && !sameContext(from, target) {
+				breaches = append(breaches, rel+" imports "+target+": go through the "+ctx+" module")
+			}
+		}
+	}
+	return breaches
 }
 
 // moduleProblems is what keeps a module.go from the contract.

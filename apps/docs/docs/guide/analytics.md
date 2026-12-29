@@ -67,7 +67,7 @@ Picking a project leaves the bots out, as they have none, and the page says so.
 
 - **Tiles**: your attended and open time, tokens, cost at API prices, the weekly limit and 5-hour window you used, messages and tool calls. Tokens, cost and tool calls total the sessions and the bots and show each under the figure. Messages are the sessions' model responses; the bots' chat messages are shown beside them, never added, because they are not the same thing.
 - **Cost by source**: the cost per day of the sessions and of the bots.
-- **Efficiency**: the cache hit rate (cache reads as a share of all input, sessions and bots apart), the tokens a session's model response read and wrote, cache included, and the bots' messages.
+- **Efficiency**: the cache hit rate as a ring (cache reads as a share of all input, with the sessions' and the bots' own rates once both have one), and the tokens a session's model response took on average, split into input read from the cache, new input, input written to the cache and output.
 - Then a year of activity, the busiest models and hour, time and tokens per day, the tools (a bot's tool is marked as a bot's), and a table by project, task or session.
 
 A bot's cost is priced like a session's, cache reads and writes apart, from the bots' own record, so clearing a bot's chat does not remove its spend.

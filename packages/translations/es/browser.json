@@ -383,6 +383,7 @@
       "USER_002": "Ese nombre de usuario ya está en uso. Prueba con otro.",
       "USER_003": "Escribe tu dirección de correo exactamente para confirmar.",
       "USER_004": "Esta cuenta aún no se puede eliminar: un espacio de trabajo de otra persona conserva sesiones o una conexión de GitHub que dependen de ella.",
+      "USER_005": "Solo un superadministrador puede cambiar la cuenta de otro superadministrador.",
       "TOKEN_001": "No se ha encontrado ese token de API.",
       "TOKEN_002": "No puedes conceder a un token más acceso del que tienes tú.",
       "TOKEN_003": "Ese token de API no es válido o ha caducado.",
@@ -421,6 +422,7 @@
       "ADMIN_006": "Ese usuario está baneado.",
       "ADMIN_007": "No se ha podido completar esa solicitud.",
       "ADMIN_008": "La administración de usuarios no está disponible temporalmente. Inténtalo de nuevo.",
+      "ADMIN_010": "Solo un superadministrador puede cambiar la cuenta de otro superadministrador.",
       "INVALID_EMAIL_OR_PASSWORD": "Correo electrónico o contraseña incorrectos.",
       "INVALID_EMAIL": "Esa dirección de correo electrónico no es válida.",
       "INVALID_PASSWORD": "Esa contraseña no es correcta.",
@@ -1537,7 +1539,6 @@
       "inviteSubmit": "Invitar",
       "inviting": "Invitando…",
       "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
-      "live": "Compartida",
       "generalAccess": "Acceso general",
       "audiencesShort": {
         "people": "Solo invitados",
@@ -2842,7 +2843,6 @@
           "count_many": "Integradas · {{count}}",
           "hint": "Oppenheimer se las da a todos los bots. Puedes leerlas, pero no cambiarlas ni borrarlas.",
           "meta": "Integrada en Oppenheimer",
-          "view": "Ver {{name}}",
           "readOnly": "Integrada en Oppenheimer, solo lectura"
         },
         "dialog": {
@@ -3217,7 +3217,6 @@
         "jobFailedWith": "Falló, código {{code}}",
         "jobStarted": "Empezó hace {{age}}",
         "jobStartedNow": "Empezó hace un momento",
-        "openLog": "Abrir registro",
         "homeFolder": "Casa",
         "truncated": "Se muestran los primeros 2.000 archivos y carpetas.",
         "fileOf": "Leyendo el archivo en el host del bot…",
@@ -5289,7 +5288,7 @@
       "split": "Sesiones {{sessions}} · Bots {{bots}}",
       "botsLeftOut": "Los bots no tienen proyecto: quedan fuera.",
       "leftOut": "Fuera",
-      "percent": "{{value}} %",
+      "percent": "{{value}} %",
       "botTool": "{{tool}} · bot",
       "botMessages_one": "Bots: {{formatted}} mensaje en sus chats",
       "botMessages_other": "Bots: {{formatted}} mensajes en sus chats",
@@ -5302,10 +5301,18 @@
         "cacheHit": "Aciertos de caché",
         "cacheHitDetail": "Lecturas de caché como parte de la entrada",
         "perMessage": "Tokens por mensaje",
-        "perMessageDetail": "Entrada, caché y salida por respuesta del modelo en sesiones",
-        "botMessages": "Mensajes de bots",
-        "botMessagesDetail": "Mensajes en los chats de los bots. No son respuestas del modelo, así que se cuentan aparte.",
-        "notMeasured": "Sin medir"
+        "perMessageDetail": "Media por respuesta del modelo en sesiones",
+        "notMeasured": "Sin medir",
+        "shareOfInput": "Parte de la entrada",
+        "cacheHits": "En caché",
+        "none": "Ninguna sesión ni bot informó de tokens en este periodo.",
+        "restOfInput": "El resto de la entrada",
+        "part": {
+          "cached": "Leído de caché",
+          "written": "Escrito en caché",
+          "fresh": "Entrada nueva",
+          "output": "Salida"
+        }
       },
       "models": {
         "loadFailed": "No se pudieron cargar las cifras de los modelos. Recarga la página para intentarlo de nuevo.",
@@ -5876,7 +5883,6 @@
       "chats": {
         "title": "Chats",
         "linkMeta": "Elige qué bot responde a cada grupo y persona en este número, o ninguno.",
-        "manage": "Gestionar chats",
         "manageLabel": "Gestionar los chats de {{label}}",
         "pageTitle": "Número de WhatsApp",
         "goneTitle": "Este número ya no está vinculado.",
@@ -6166,38 +6172,16 @@
       "legalNavigation": "Información legal",
       "operator": "Operado por el propietario del espacio de trabajo."
     },
-    "home": {
-      "cta": "Entrar al espacio de trabajo",
-      "description": "Invita a compañeros, define roles y permisos y conecta las herramientas que usáis, todo desde un espacio de trabajo seguro.",
-      "eyebrow": "Espacio de trabajo para equipos",
-      "featuresTitle": "Lo que el espacio de trabajo aporta a tu equipo",
-      "google": {
-        "body": "Cuando inicias sesión con Google, usamos tu información básica de perfil para autenticarte y crear o vincular tu cuenta.",
-        "eyebrow": "Uso claro de los datos de Google",
-        "scope": "El inicio de sesión con Google solo solicita tu nombre, dirección de correo y foto de perfil. No lee Gmail, Google Drive ni ningún otro dato de Google. Las integraciones opcionales con Google requieren una autorización separada y explícita.",
-        "title": "El acceso con Google solo sirve para tu cuenta."
-      },
-      "privacyCta": "Cómo protegemos los datos",
-      "title": "Un espacio de trabajo para tu equipo, con el acceso adecuado para cada persona.",
-      "features": {
-        "team": {
-          "title": "Gestión del equipo",
-          "body": "Invita a miembros, ve quién está activo y mantén la plantilla en un solo sitio."
-        },
-        "access": {
-          "title": "Roles y permisos",
-          "body": "Da a cada rol exactamente lo que necesita y cámbialo sin desplegar nada."
-        },
-        "api": {
-          "title": "Acceso por API",
-          "body": "Crea claves de API con permisos acotados para que tus herramientas y automatizaciones trabajen junto al equipo."
-        }
-      }
-    },
     "navigation": {
+      "createAccount": "Crear cuenta",
+      "guide": "Guía de uso",
       "home": "Inicio",
+      "learn": "Aprender",
       "privacy": "Política de privacidad",
+      "product": "Producto",
+      "roadmap": "Hoja de ruta",
       "signIn": "Iniciar sesión",
+      "source": "Código en GitHub",
       "terms": "Términos del servicio"
     },
     "privacy": {

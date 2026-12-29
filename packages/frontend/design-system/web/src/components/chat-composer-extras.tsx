@@ -90,7 +90,7 @@ function VoiceRecorderBar({
         aria-label={labels?.cancel ?? 'Cancel voice recording'}
         size="sm"
         onClick={onCancel}
-        className="bg-hover-surface text-fg hover:bg-control-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-ring"
+        className="bg-hover-surface text-fg hover:bg-control-hover hover:text-fg"
       >
         <XIcon />
       </IconButton>
@@ -99,7 +99,6 @@ function VoiceRecorderBar({
         variant="primary"
         size="sm"
         onClick={onStop}
-        className="focus-visible:ring-3 focus-visible:ring-ring"
       >
         <ArrowUpIcon aria-hidden strokeWidth={2.2} />
       </IconButton>

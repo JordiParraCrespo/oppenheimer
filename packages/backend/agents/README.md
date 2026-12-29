@@ -45,7 +45,6 @@ for await (const event of engine.run({
   message,                      // this turn's user message
   tools,                        // BotEngineTool[]: JSON Schema in, text out
   signal,                       // Stop aborts it
-  scratchDir,                   // created and deleted by the caller
 })) {
   // publish to the chat's stream, store the messages
 }
