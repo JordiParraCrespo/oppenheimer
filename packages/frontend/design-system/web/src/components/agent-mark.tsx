@@ -278,7 +278,7 @@ function AgentMark({
  * ```
  *
  * It keeps Claude's orange in both themes, and its eyes show the ground.
- * Decorative: the name beside it or under it is what is read out.
+ * Decorative, so hidden from assistive technology: the composer names the agent.
  */
 function ClaudeCodeMascot({ className, ...props }: Omit<React.ComponentProps<'svg'>, 'children'>) {
   return (
