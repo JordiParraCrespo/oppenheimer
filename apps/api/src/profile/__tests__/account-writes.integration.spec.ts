@@ -3,6 +3,7 @@ import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource } from 'typeorm';
 import { sessionCacheFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
+import { accountChangePolicyFake } from '../../users/__tests__/users-ports.spec-support';
 import { AccountErasureRegistry } from '../../users/application/account-erasure.registry';
 import { DeleteUserCommand } from '../../users/commands/delete-user/delete-user.command';
 import { DeleteUserCommandHandler } from '../../users/commands/delete-user/delete-user.command-handler';
@@ -73,7 +74,7 @@ describe('writes to an account (integration)', () => {
     });
     return {
       updateUser: (props: { firstName?: string; lastName?: string; isActive?: boolean }) =>
-        new UpdateUserCommandHandler(users, sessions).execute(
+        new UpdateUserCommandHandler(users, sessions, accountChangePolicyFake()).execute(
           new UpdateUserCommand({ userId, ...props }),
         ),
       updateProfile: (
@@ -97,9 +98,12 @@ describe('writes to an account (integration)', () => {
           new DeleteAvatarCommand({ userId }),
         ),
       deleteAccount: () =>
-        new DeleteUserCommandHandler(users, new AccountErasureRegistry(), sessions).execute(
-          new DeleteUserCommand({ userId }),
-        ),
+        new DeleteUserCommandHandler(
+          users,
+          new AccountErasureRegistry(),
+          sessions,
+          accountChangePolicyFake(),
+        ).execute(new DeleteUserCommand({ userId })),
     };
   }
 

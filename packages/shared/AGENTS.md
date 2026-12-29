@@ -23,10 +23,20 @@ src/
 ├── urls/          # `isSameOriginPath`: the one open-redirect rule the console and the API share
 ├── pricing/       # the model price table, `costOf` and `CostTally`: how a dollar figure is made from tokens
 ├── decimal/       # exact sums, quotients and rounding of numbers, over `@oppenheimer/math`; off the root barrel
+├── automations/   # the trigger catalog, and when a schedule or a cron expression next fires
+├── sessions/      # driving a session from a client, with no schema: the keys that answer its agent, a launch's body, when a wait is over
+├── plan/          # where a project stands, from its tasks and milestones, and which tasks To do lists on a day
+├── workspace-events/ # what `GET /v1/events` says has changed, one type per change
+├── text/          # a channel's messages: late, unanswered or asking to stop, and a long reply cut into several
 ├── paging/        # `walkPages`: the one walk of a paged list the console and `opp` take
 ├── guide/         # "Using Oppenheimer" as bots read it, generated from apps/docs (never edit the .gen.ts)
 └── index.ts
 ```
+
+`pnpm --filter @oppenheimer/shared arch` holds three of these lines
+(`packages/tsconfig/depcruise/shared-package.cjs`): `time/` imports nothing outside
+itself, `sessions/` loads no schema, and `index.ts` passes on none of `agents/`,
+`automations/`, `decimal/`, `feature-flags/` and `protocol/`.
 
 ## What lives here
 
@@ -61,18 +71,19 @@ src/
   refuses the cycle). Keep it data; its only functions are type
   guards and small lookups over the records (`effortFor`, `canTeleport`),
   which every tier asks the same way.
-- **`hostFactsSchema` is the runner's `Facts` struct, verbatim.** It mirrors
-  `apps/runner/internal/host/domain/facts.go` key for key and json tag for json
-  tag, because the runner marshals that struct whole into `POST /hosts/register`
-  and into the link's `hello` and `heartbeat` — all three parse one schema. The
-  register body is the **runner's** to define: if the struct changes, this
-  schema follows it, never the other way round. Agents are read from `tools`
-  (entries named `claude` / `codex`); there is no agents key. The protocol's
-  copy is built from this one, and `src/__tests__/wire-primitives.spec.ts`
-  parses a literal sample of the Go output against both.
+- **A new fact about a host starts in Go.** `Facts`
+  (`apps/runner/internal/host/domain/facts.go`) is the one part of the wire
+  written by hand there: the runner marshals it whole into `POST /hosts/register`
+  and into the link's `hello` and `heartbeat`. Add the field to the struct, then
+  to `hostFactsSchema` under the same key, optional because older runners do not
+  send it, then run `generate`: the protocol's copy is built from this schema.
+  The runner's `protocol_test.go` fails while the two differ, and
+  `src/__tests__/wire-primitives.spec.ts` parses a sample of the Go output against
+  both schemas. Agents are read from `tools` (entries named `claude` / `codex`);
+  there is no agents key.
 - **The wire protocol** (`protocol/`): the runner link's control messages as
   Zod, with `protocolMessageSchema` the discriminated union over `type`. It is
-  the **only** description of the wire: `generate` emits
+  the **only** description of the wire, a host's facts aside: `generate` emits
   `protocol-schema/protocol.schema.json` from it and the Go structs are
   generated from that, so never hand-write a twin in either language. Changing
   a message means running `generate` and committing what it writes —
@@ -143,9 +154,45 @@ the row is declared and reads `ENDPOINT_POLICIES[<endpoint>]`; there is no
 shared route list, and the API takes no dependency on a frontend package to
 check itself against the catalog.
 
+A state, a sum or a verdict that several clients show is answered by the API, not
+worked out here for each of them.
+
 The test is whether both tiers would need the thing if the other were replaced
 wholesale. A DTO shape, a role name, an endpoint's rules: yes. A screen, a
 sidebar row, a URL: no.
+
+## What the link promises
+
+The control plane and a host speak over one link, in the messages of
+`src/protocol/`. Whoever adds or handles one, on either side, keeps three
+promises:
+
+- **A command can come twice.** The link drops before the answer, or the runner
+  restarts, and the control plane sends it again: a launch, a stop and a close at
+  the host's next `hello`, a stop at a `heartbeat` too, an approved call when its
+  job runs again. The second delivery does nothing new and answers as the first
+  did, because the runner knows a session's command by what that session already
+  is on the host, and a call by its `commandId` (`link.Replays`, in memory, so a
+  restart forgets it). A launch and a close stay owed on the session's row until
+  the host says how they ended. A stop is recorded at once, so the session reads
+  as stopped, and stays owed until the host no longer lists the session or
+  refuses the stop, or somebody closes the session or starts it again. A refusal
+  while the session is still being built came too early, and the stop stays owed.
+- **The host is the record of what only it knows**: its windows, its changes,
+  its files, a transcript. Its answer goes to whoever asked, and into no table
+  and no cache. What is kept is what a host reports by itself (its facts in a
+  `hello` and a `heartbeat`, a session's log, a channel's messages, the backup
+  of a bot's home) and, in a bot's chat, what came back to its turn. Another
+  copy is a decision, with a line in `product/decisions.md`.
+- **A terminal's bytes are never dropped**, on either side: one frame lost cuts
+  an escape sequence in half and never comes back as credit, so the pane stalls
+  for good. A pane whose browser cannot keep up is not read until credit comes
+  back, and a socket that is too far behind is closed: no frame is skipped. The
+  runner's one writer sends every control frame first, then one frame of each
+  attachment in turn, with an `attachment.closed` behind that attachment's own
+  frames. Each link of a host has a higher `epoch` than the one before: the
+  control plane closes the older socket, and the runner opens nothing that was
+  asked for on it.
 
 ## Schemas carry no message strings
 
@@ -163,8 +210,11 @@ so a hardcoded string silently pins every consumer to English. The apps' forms
 translate from the issue code instead (`createZodErrorMap` in
 `@oppenheimer/frontend-core/validation`), and that only works if the schema stays quiet.
 
-A `refine` whose meaning cannot be recovered from the issue code — an IP-or-CIDR
-check, say — is the exception, and falls through untranslated by design.
+A `refine` has no issue code worth reading, so it names its message:
+`.refine(fn, { params: { i18nKey: 'validation.tooLong' } })`, one of the
+`VALIDATION_MESSAGE_KEYS` beside `createZodErrorMap`. One that names none reads as
+`validation.invalid`. The IP-or-CIDR check on API tokens still states its own
+English: do not copy it.
 
 Full context in [`.agents/rules/forms.md`](../../.agents/rules/forms.md).
 
@@ -172,6 +222,7 @@ Full context in [`.agents/rules/forms.md`](../../.agents/rules/forms.md).
 
 - Changing a schema/type may ripple into `apps/api`, the
   `@oppenheimer/frontend-*` packages and `@oppenheimer/api-client`. Check consumers before altering the public surface.
+- What an installed client or runner reads goes only once no release in use reads it.
 - The build is two outputs from one source: CommonJS plus the `.d.ts` in
   `dist/` for `require` (the API, the backend packages, the `emit-*.cjs`
   scripts), and ESM in `dist/esm/` for `import` (Vite, vitest, Next, and a

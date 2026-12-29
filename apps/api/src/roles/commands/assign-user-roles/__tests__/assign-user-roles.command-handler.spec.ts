@@ -5,7 +5,10 @@ import {
 } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
+import {
+  accountChangePolicyFake,
+  userRepositoryFake,
+} from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
 import { UserErrors } from '../../../../users/domain/user.errors';
 import {
@@ -61,6 +64,7 @@ describe('AssignUserRolesCommandHandler', () => {
       roleRepositoryFake(roleRepo),
       userRoleRepo,
       roleGrantPolicyFake(grantPolicy),
+      accountChangePolicyFake(),
     );
   });
 
@@ -160,6 +164,7 @@ describe('AssignUserRolesCommandHandler', () => {
         roleRepositoryFake(roleRepo),
         userRoleRepo,
         new RoleGrantPolicy(abilityFactory),
+        accountChangePolicyFake(),
       );
     }
 

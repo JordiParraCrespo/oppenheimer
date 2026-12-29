@@ -15,8 +15,8 @@ import (
 //
 // A session of another account that reaches the view anyway (a writer
 // handed one from elsewhere) is the bug this type exists to catch: Admit
-// refuses it and calls Foreign, which the composition root logs as an error
-// and a test fails on.
+// refuses it and calls foreign, which the daemon logs as an error and a test
+// fails on.
 type AccountSessions struct {
 	svc     *Service
 	account string

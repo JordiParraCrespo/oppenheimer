@@ -141,9 +141,11 @@ screens/thing/
   `queryFn: id ? () => app.things.findOne(id) : skipToken`, with
   `queryKey: thingsKeys.detail(id)`. A resource under a record nests under
   its detail key (`installationsKeys.repositories(id)`).
-- A 404 is a state the screen renders (an `EmptyState` with a way back), not
-  a thrown error. `SessionScreen` is the reference: it reads the one session
-  and every branch below it renders that result.
+- A record that is not there is a page that says so with a way back, not a
+  failure to retry. `SessionScreen` is the reference: its `QueryState.Error`
+  draws the kit's `RouteNotFound` for `isSessionNotFound(error)` and
+  `RouteError` with a retry for the rest, and `SessionPane`, in
+  `QueryState.Data`, reads the one session.
 
 ## 6. A screen gated on state
 

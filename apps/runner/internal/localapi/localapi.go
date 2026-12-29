@@ -1,6 +1,6 @@
-// Package localapi is what is said on the runner's local socket: the bodies the
-// commands inside a session send (internal/cli) and the daemon answers
-// (internal/daemon).
+// Package localapi is the bodies that the runner's commands (internal/cli) and
+// the daemon (internal/daemon) share on the local socket, whether a command is
+// typed on the host or run by a session's agent or a bot's turn.
 package localapi
 
 import (

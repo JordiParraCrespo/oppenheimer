@@ -1,9 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
+import type { AccountChangePort } from '../../../users/application/account-change.port';
 import type { UserLookupPort } from '../../../users/application/user-lookup.port';
 import { UserErrors } from '../../../users/domain/user.errors';
-import { USER_LOOKUP } from '../../../users/user.di-tokens';
+import { ACCOUNT_CHANGE, USER_LOOKUP } from '../../../users/user.di-tokens';
 import { RoleNotFoundError } from '../../application/role-errors.factory';
 import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
@@ -28,11 +29,16 @@ export class AssignUserRolesCommandHandler
     @Inject(USER_ROLE_REPOSITORY)
     private readonly userRoleRepository: UserRoleRepositoryPort,
     private readonly grantPolicy: RoleGrantPolicy,
+    @Inject(ACCOUNT_CHANGE)
+    private readonly accountChange: AccountChangePort,
   ) {}
 
   async execute(command: AssignUserRolesCommand): Promise<void> {
     const user = await this.userRepository.findOneById(command.userId);
     requireFound(user, UserErrors.NOT_FOUND);
+    // Whatever the roles are: taking one away, or giving one that denies,
+    // changes what the account may do as surely as a password does.
+    await this.accountChange.assertMayChange(command.actorId, command.userId);
 
     const uniqueRoleIds = [...new Set(command.roleIds)];
     const roles =
