@@ -349,7 +349,7 @@ DTO, and what builds an answer sees no ORM entity; `.dependency-cruiser.cjs` hol
 both. `projects/` is the example. A module named in `ROOT_MAPPERS`
 (`scripts/check-api-structure.mjs`) still has one mapper for both, at its root. Field-by-field translation between representations lives
 here, not in handlers — including turning a vendor's answer into our own shape,
-as `OrganizationMapper` does with Better Auth's. A mapper may add methods
+as `OrganizationAuthMapper` does with Better Auth's. A mapper may add methods
 beyond the interface's for these cross-boundary shapes.
 
 A mapper does not build what the domain decides. The entries a create request

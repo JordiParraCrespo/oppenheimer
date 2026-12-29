@@ -304,7 +304,7 @@ split it when you change what it maps, and never add another there.
 
 **Shape-to-shape translation belongs in the mapper, not in handlers.** Any
 "copy these fields from representation A into representation B" logic — including
-turning a vendor's answer into our own shape, as `OrganizationMapper` does with
+turning a vendor's answer into our own shape, as `OrganizationAuthMapper` does with
 Better Auth's — is a mapper method. Handlers orchestrate; they don't
 hand-assemble object literals field by field. A mapper may add methods beyond the interface's for these cross-boundary shapes.
 

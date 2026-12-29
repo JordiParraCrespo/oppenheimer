@@ -41,7 +41,7 @@ double-casts or repeated `as Record<string, unknown>` at call sites.
 
 ```ts
 // GOOD — the mapper narrows once; the gateway is cast-free
-export class OrganizationMapper {
+export class OrganizationAuthMapper {
   static toMember(input: unknown): MemberResponseDto {
     const m = asRecord(input);
     return {
@@ -51,7 +51,7 @@ export class OrganizationMapper {
     };
   }
 }
-// gateway:  return OrganizationMapper.toMember(unwrap(result, 'member'));
+// gateway:  return OrganizationAuthMapper.toMember(unwrap(result, 'member'));
 
 // BAD — dirty casts leaking into the gateway
 const member =

@@ -12,7 +12,7 @@ import {
   AutomationResponseDto,
   AutomationRevisionResponseDto,
 } from './automation.response.dto';
-import type { AutomationRunResponseMapper } from './automation-run-response.mapper';
+import { AutomationRunResponseMapper } from './automation-run-response.mapper';
 import { AutomationTriggerResponseMapper } from './automation-trigger-response.mapper';
 import { BotRoutineResponseDto } from './bot-routine.response.dto';
 import { RoutineWebhookResponseMapper } from './routine-webhook-response.mapper';
