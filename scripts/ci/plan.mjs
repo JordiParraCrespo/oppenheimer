@@ -56,9 +56,8 @@ const STACK_UP = 'services/stack up';
 /**
  * @param {object} selection  `affected.mjs`'s outputs: scope, packages,
  *   filters, lintOnly (the changed files that the lint job reads and that force
- *   no full run), apiSuites (false when neither suite of the API reads what
- *   changed),
- *   auditEval (false when nothing the frontend audit eval runs changed),
+ *   no full run), apiSuites (false when nothing that the API's suites check has
+ *   changed), auditEval (false when nothing the frontend audit eval runs changed),
  *   consoleFiles (the changed console sources, when they are all that needs
  *   the console's tests; null runs the whole suite)
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
