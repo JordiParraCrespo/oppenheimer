@@ -1,5 +1,6 @@
 import {
   BOT_AVATAR_COLORS,
+  BOT_CHARACTERS,
   BOT_NAME_MAX,
   type BotAvatarColor,
   botSoulFor,
@@ -91,9 +92,17 @@ function fitting(text: string, max: number): string {
   return kept;
 }
 
-/** The colour a new bot is drawn on: the next of the eight, so neighbours differ. */
-export function avatarColorFor(existingBots: number): BotAvatarColor {
-  return BOT_AVATAR_COLORS[existingBots % BOT_AVATAR_COLORS.length];
+/**
+ * The colour a new bot starts on, which is its character: the one it is named
+ * after, so a bot called Curie looks like Curie, or the next of the eight, so
+ * neighbours differ.
+ */
+export function avatarColorFor(name: string, existingBots: number): BotAvatarColor {
+  const called = name.trim().toLowerCase();
+  const namesake = BOT_AVATAR_COLORS.find(
+    (color) => BOT_CHARACTERS[color].toLowerCase() === called,
+  );
+  return namesake ?? BOT_AVATAR_COLORS[existingBots % BOT_AVATAR_COLORS.length];
 }
 
 /**
