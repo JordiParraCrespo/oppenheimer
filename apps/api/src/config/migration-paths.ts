@@ -19,29 +19,26 @@ import { basename, dirname, join } from 'node:path';
  */
 export const MODULE_FOLDERS = ['*', '*/modules/*'];
 
-/** The folder of the migrations that change more than one module's tables. */
-export const SHARED_MIGRATIONS = join('database', 'migrations');
+/** In a module, and under the root itself for those that change more than one module's tables. */
+const MIGRATIONS = join('database', 'migrations');
 
 /** Every folder that holds migrations, under the source (or compiled) root. */
-const MIGRATION_FOLDERS = [
-  ...MODULE_FOLDERS.map((module) => moduleMigrationsDir('', module)),
-  SHARED_MIGRATIONS,
-];
+const MIGRATION_FOLDERS = [...MODULE_FOLDERS.map((module) => join(module, MIGRATIONS)), MIGRATIONS];
 
 /** The globs TypeORM loads migrations from, under the source (or compiled) root. */
 export function migrationGlobs(root: string): string[] {
   return MIGRATION_FOLDERS.map((folder) => `${root}/${folder}/*{.ts,.js}`);
 }
 
-/** The folder a module's migrations live in, under root. */
-export function moduleMigrationsDir(root: string, module: string): string {
-  return join(root, module, 'database', 'migrations');
-}
-
-/** The modules that keep tables, each by its path under root: `sessions`, `sessions/modules/hosts`. */
-export function modulesWithTables(root: string): string[] {
-  const folders = MODULE_FOLDERS.map((module) => join(module, 'database'));
-  return globSync(folders, { cwd: root }).map((folder) => dirname(folder));
+/**
+ * The folder for a new migration of `owner`: a module by its path under root (`sessions`,
+ * `sessions/modules/sharing`), or `shared`. Undefined where no module there has a `database/`.
+ */
+export function newMigrationDir(root: string, owner: string): string | undefined {
+  if (owner === 'shared') return join(root, MIGRATIONS);
+  const databases = MODULE_FOLDERS.map((module) => join(module, 'database'));
+  const modules = globSync(databases, { cwd: root }).map((folder) => dirname(folder));
+  return modules.includes(owner) ? join(root, owner, MIGRATIONS) : undefined;
 }
 
 /**

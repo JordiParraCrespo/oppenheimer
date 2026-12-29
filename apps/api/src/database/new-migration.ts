@@ -1,11 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, relative, resolve } from 'node:path';
-import {
-  migrationFiles,
-  moduleMigrationsDir,
-  modulesWithTables,
-  SHARED_MIGRATIONS,
-} from '../config/migration-paths';
+import { migrationFiles, newMigrationDir } from '../config/migration-paths';
 import { newMigrationFile } from './migration-file';
 
 /**
@@ -26,8 +21,8 @@ function workspaceRoot(from: string): string {
 }
 
 const [owner = '', name = ''] = process.argv.slice(2).filter((arg) => arg !== '--');
-const shared = owner === 'shared';
-if (!shared && !modulesWithTables(SOURCE_ROOT).includes(owner)) {
+const dir = newMigrationDir(SOURCE_ROOT, owner);
+if (!dir) {
   console.error(`"${owner}" is not a module with a database folder.\n${USAGE}`);
   process.exit(1);
 }
@@ -39,9 +34,6 @@ if ('error' in file) {
   process.exit(1);
 }
 
-const dir = shared
-  ? resolve(SOURCE_ROOT, SHARED_MIGRATIONS)
-  : moduleMigrationsDir(SOURCE_ROOT, owner);
 mkdirSync(dir, { recursive: true });
 const path = resolve(dir, file.fileName);
 writeFileSync(path, file.source, { flag: 'wx' });

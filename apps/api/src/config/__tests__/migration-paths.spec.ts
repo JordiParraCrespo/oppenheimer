@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entityGlobs } from '../entity-paths';
-import { migrationFiles, migrationGlobs, modulesWithTables } from '../migration-paths';
+import { migrationFiles, migrationGlobs, newMigrationDir } from '../migration-paths';
 
 /**
  * A module's tables and migrations are found wherever the module is: under the source root, or in
@@ -27,22 +27,35 @@ const NEITHER = [
   'sessions/modules/work-session.orm-entity.ts',
 ];
 
+/** What the build writes for each file: the server has these and no other. */
+const compiled = (files: string[], ending: string) =>
+  files.map((file) => file.replace(/\.ts$/, ending));
+
 describe('where the tables and the migrations of a module are', () => {
+  let scratch = '';
   let root = '';
+  let built = '';
 
   beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), 'migration-paths-'));
-    for (const file of [...TABLES, ...MIGRATIONS, ...NEITHER]) {
-      mkdirSync(dirname(join(root, file)), { recursive: true });
-      writeFileSync(join(root, file), '');
+    scratch = mkdtempSync(join(tmpdir(), 'migration-paths-'));
+    root = join(scratch, 'src');
+    built = join(scratch, 'dist');
+    const files = [...TABLES, ...MIGRATIONS];
+    const beside = ['.js', '.js.map', '.d.ts'].flatMap((ending) => compiled(files, ending));
+    for (const path of [
+      ...[...files, ...NEITHER].map((file) => join(root, file)),
+      ...beside.map((file) => join(built, file)),
+    ]) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, '');
     }
   });
 
   afterAll(() => {
-    if (root) rmSync(root, { recursive: true, force: true });
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
   });
 
-  const found = (files: string[]) => files.map((file) => relative(root, file));
+  const found = (files: string[], under = root) => files.map((file) => relative(under, file));
 
   it('finds the tables', () => {
     expect(found(globSync(entityGlobs(root))).sort()).toEqual(TABLES);
@@ -55,11 +68,25 @@ describe('where the tables and the migrations of a module are', () => {
     expect(loaded.sort()).toEqual([...MIGRATIONS].sort());
   });
 
-  it('names each module with tables by its path, for the command that writes a migration', () => {
-    expect(modulesWithTables(root).sort()).toEqual([
-      'hosts',
-      'sessions',
-      'sessions/modules/sharing',
-    ]);
+  // What breaks this: a pattern for TypeScript alone. The server has only what the build wrote.
+  it('finds the same in the build', () => {
+    const loaded = (globs: string[]) =>
+      found(globSync(globs), built)
+        .filter((file) => !file.endsWith('.d.ts'))
+        .sort();
+    expect(loaded(entityGlobs(built))).toEqual(compiled(TABLES, '.js'));
+    expect(loaded(migrationGlobs(built))).toEqual(compiled(MIGRATIONS, '.js').sort());
+  });
+
+  it.each([
+    ['shared', 'database/migrations'],
+    ['sessions', 'sessions/database/migrations'],
+    ['sessions/modules/sharing', 'sessions/modules/sharing/database/migrations'],
+  ])('writes a new migration of %s to %s', (owner, folder) => {
+    expect(newMigrationDir(root, owner)).toBe(join(root, folder));
+  });
+
+  it.each(['sesions', 'sessions/modules', '../hosts', ''])('knows no module "%s"', (owner) => {
+    expect(newMigrationDir(root, owner)).toBeUndefined();
   });
 });
