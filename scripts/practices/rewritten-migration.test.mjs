@@ -153,7 +153,7 @@ test('nor does a header that says something else, or the same reasons in another
       .replace('// and so', '//   and so');
     assert.match(said(again, main)[0] ?? '', SPENT, main);
   }
-  // Its first line is what the reviewer of a new reason is shown.
+  // A reason is told from another by its first line.
   for (const lines of [
     [GONE],
     [GONE.replace(',', '')],

@@ -15,7 +15,3 @@ export const withoutComments = (text) => text.replace(COMMENT, '');
 
 /** `1 file` and `2 files`. */
 export const counted = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
-
-/** A word of a command, in quotes where a shell would take part of it for something else. */
-export const inShell = (word) =>
-  /^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`;

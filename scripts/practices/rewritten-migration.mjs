@@ -13,7 +13,7 @@ import ts from 'typescript';
 import { classOf, isFirstSchema, isMigration, isUndoing } from './support/migrations.mjs';
 import { bareOf } from './support/text.mjs';
 
-/** The reasons above its class, by the line each starts on: a reviewer is asked about one that is added. */
+/** The reasons above its class, by the line each starts on: the header may follow under one. */
 function reasonsIn(source) {
   const migration = classOf(source);
   const above = source.text.slice(migration?.pos, migration?.getStart());

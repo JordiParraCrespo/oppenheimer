@@ -1024,7 +1024,6 @@ pnpm ci:local --all                            # everything
 
 ```mermaid
 flowchart LR
-  push["push-ready<br/>the review, the evals, the screenshots, the run on the stack"]
   lint["lint<br/>Biome, practices, structure, arch, types, budgets"]
   go["go"]
   evals["evals<br/>fixtures only, no model call"]
@@ -1032,7 +1031,6 @@ flowchart LR
   services["services<br/>Postgres, Redis, stubs"]
   integration["integration"]
   e2e["e2e<br/>API only"]
-  push --> lint & go & evals & test & services
   test -.->|"build, before arch and types"| lint
   services --> integration
   services --> e2e

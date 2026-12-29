@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LARGEST_ANSWER } from '../../../.agents/hooks/branch.mjs';
-import { changeSince } from '../../../.agents/hooks/change-since.mjs';
+import { pathsSince } from '../../../.agents/hooks/change-since.mjs';
 
 const NEWLINE = 10;
 
@@ -17,9 +17,9 @@ const NEWLINE = 10;
  *  - `before(path)`: what one of those said at `base`, or null when it is new.
  */
 export function checkoutSince(root, base) {
-  // `changeSince` names a file that moved by its new place, and what it said is at the old one.
+  // `pathsSince` names a file that moved by its new place, and what it said is at the old one.
   const gone = ['diff', '--name-only', '--no-renames', '--diff-filter=D', '-z', base, '--'];
-  const changed = unique([...changeSince(root, base).paths, ...pathsOf(root, gone)]);
+  const changed = unique([...pathsSince(root, base), ...pathsOf(root, gone)]);
   const before = textsAt(root, base, changed);
   // A path in conflict is listed once for each side.
   const all = unique(
