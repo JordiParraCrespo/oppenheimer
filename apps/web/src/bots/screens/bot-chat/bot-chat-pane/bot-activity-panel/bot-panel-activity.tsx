@@ -76,6 +76,8 @@ export function BotPanelActivity({
   const unnamed = (followUpsRead.data?.total ?? 0) - watched.length;
   // The API picks and orders them: the soonest first, then the paused ones.
   const scheduled = routinesRead.data?.items ?? [];
+  const drawn = [sessions, items, watched, scheduled].some((rows) => rows.length > 0);
+  const nothingYet = landed && !failed && !drawn;
   const today = dateFormatter(locale, { hour: 'numeric', minute: '2-digit' });
   const other = dateFormatter(locale, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   const when = (date: Date) => shortWhen(date, now, today, other);
@@ -106,9 +108,9 @@ export function BotPanelActivity({
               key={routine.id}
               icon={<AlarmClock />}
               note={
-                routine.isPaused || !routine.nextRunAt
-                  ? t('bots.chat.panel.paused')
-                  : nextInstantText(routine.nextRunAt, now, locale, t)
+                routine.comingRunAt
+                  ? nextInstantText(routine.comingRunAt, now, locale, t)
+                  : t('bots.chat.panel.paused')
               }
               detail={routineWhen(routine, locale, t)}
             >
@@ -182,12 +184,7 @@ export function BotPanelActivity({
           />
         </ActivityPanelSection>
       ) : null}
-      {landed &&
-      !failed &&
-      sessions.length === 0 &&
-      items.length === 0 &&
-      watched.length === 0 &&
-      scheduled.length === 0 ? (
+      {nothingYet ? (
         <ActivityPanelSection label={t('bots.chat.panel.label')}>
           <ActivityPanelText>{t('bots.chat.panel.feed.empty')}</ActivityPanelText>
         </ActivityPanelSection>
