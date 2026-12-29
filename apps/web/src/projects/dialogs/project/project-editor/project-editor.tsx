@@ -45,9 +45,8 @@ import { ProjectSaveButton } from './project-save-button';
  * New project and Project settings once the project is known; `ProjectDialog`
  * keys this per project so another project is a fresh form, not an effect
  * reset. It owns the two writes and the form's store and reads no field: each
- * field binds its own value (a section when it lists API data, a component
- * when it reads only the form), so a keystroke or a pick renders the part that
- * shows it and not the dialog.
+ * field binds its own value, and reads the API's list where it draws one, so a
+ * keystroke or a pick renders the part that shows it and not the dialog.
  */
 export function ProjectEditorDialog({
   project,

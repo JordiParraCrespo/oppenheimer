@@ -34,6 +34,7 @@ const xai = from('https://docs.x.ai/docs/models', '2026-12-23');
 const zai = from('https://docs.z.ai/guides/overview/pricing', '2026-12-23');
 const deepseek = from('https://api-docs.deepseek.com/quick_start/pricing', '2026-12-23');
 const moonshot = from('https://platform.kimi.ai/docs/pricing/chat', '2026-12-23');
+const minimax = from('https://platform.minimax.io/docs/guides/pricing-paygo', '2026-12-28');
 const meta = from('https://dev.meta.ai/docs/pricing-rate-limits', '2026-12-23');
 
 /**
@@ -113,6 +114,8 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   'kimi-k3.1-pro': moonshot(2, 0.2, 10),
   'kimi-k3': moonshot(3, 0.3, 15),
   'kimi-k2.7-code': moonshot(0.95, 0.19, 4),
+
+  'minimax-m3.1-flash': minimax(0.15, 0.015, 0.6),
 
   'muse-spark-1.3': meta(1.25, 0.15, 4.25),
   'muse-spark-1.2': meta(1.25, 0.15, 4.25),

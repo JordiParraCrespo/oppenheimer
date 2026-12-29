@@ -1,0 +1,6 @@
+{
+  "packages/frontend/core/src/modules/capabilities/capabilities.service.ts": 1,
+  "packages/frontend/core/src/modules/release/release.service.ts": 1,
+  "packages/frontend/core/src/modules/user-settings/user-settings.service.ts": 1,
+  "packages/frontend/core/src/modules/users/users.service.ts": 1
+}

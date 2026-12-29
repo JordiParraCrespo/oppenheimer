@@ -1293,11 +1293,11 @@ export type HostFindingResponseDto = {
      */
     says: string;
     /**
-     * What to do about it.
+     * What to do about it, or that there is nothing to do; null when the check is `ok`.
      */
     fix: string | null;
     /**
-     * When it began or happened, where the runner knows.
+     * When it began or happened; null when the runner gives no time.
      */
     since: string | null;
 };
@@ -9490,7 +9490,7 @@ export type UpdateRoleErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit
+     * ROLE_004 / ROLE_005 / ROLE_006 / ROLE_009 — The rules take full access from a system role that has it, or grant more than the caller holds; the role is not the active organization’s to edit; or it is the superadmin role and the caller is not one
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -9528,7 +9528,7 @@ export type UpdateRolePermissionsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit
+     * ROLE_004 / ROLE_005 / ROLE_006 / ROLE_009 — The rules take full access from a system role that has it, or grant more than the caller holds; the role is not the active organization’s to edit; or it is the superadmin role and the caller is not one
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */

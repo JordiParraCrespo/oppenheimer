@@ -78,8 +78,8 @@ export function uniqueBotName(base: string, taken: readonly string[]): string {
 }
 
 /**
- * The longest start of `text` within `max` UTF-16 units (what the name's limit
- * counts), cut between code points so an emoji at the cut is dropped whole rather
+ * The longest start of `text` within `max` UTF-16 units (what `BotEntity` counts of
+ * a name), cut between code points so an emoji at the cut is dropped whole rather
  * than split into a lone surrogate.
  */
 function fitting(text: string, max: number): string {

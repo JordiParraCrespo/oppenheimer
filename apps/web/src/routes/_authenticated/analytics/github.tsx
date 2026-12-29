@@ -8,9 +8,9 @@ export const Route = createFileRoute('/_authenticated/analytics/github')({
 });
 
 /**
- * Route composition: the pull requests feature draws the tab, and the
- * Analytics feature, which owns the project picker, names the project it is
- * narrowed to. The two features never import each other.
+ * Route composition: the pull requests module draws the tab, and the
+ * Analytics module, which owns the project picker, names the project it is
+ * narrowed to. The two modules never import each other.
  */
 function GitHubTab() {
   return <PullRequestAnalyticsScreen projectMeta={<AnalyticsProjectMeta />} />;

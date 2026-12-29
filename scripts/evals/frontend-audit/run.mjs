@@ -4,9 +4,10 @@
 // Each case in `cases.json` is a small change to `apps/web` (the files under
 // `cases/<id>/`, laid over the repo at their own paths) committed on top of
 // HEAD in a throwaway worktree, the way a day's merge lands before the routine
-// runs. Eleven cases plant rule breaks (one of them two); four are decoys that
-// look like one and are not. `scripts/evals` is deleted from the worktree
-// first, so the expectations are out of the auditor's reach.
+// runs. A case plants the rule breaks that its `expect` names. One that names
+// none is a decoy, which looks like a break and is not. `scripts/evals` is
+// deleted from the worktree first, so the expectations are out of the
+// auditor's reach.
 //
 // The auditor runs the skill exactly as the routine does, in diff mode against
 // the commit before the case, and must end with the skill's JSON block. The
@@ -26,18 +27,12 @@
 //   node scripts/evals/frontend-audit/run.mjs --grade <report.json>   re-grade a saved report
 //   options: --model <id> (default claude-sonnet-5-5), --timeout <minutes>, --keep
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import {
-  cpSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from '../../../.agents/hooks/is-main.mjs';
+import { hideEvals } from '../support/hide-evals.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
@@ -118,9 +113,7 @@ function git(dir, ...gitArgs) {
 function prepareWorktree(dir) {
   git(ROOT, 'worktree', 'add', '--detach', dir, 'HEAD');
   log(`worktree ${dir}`);
-  rmSync(join(dir, 'scripts/evals'), { recursive: true, force: true });
-  git(dir, 'add', '-A');
-  git(dir, 'commit', '-q', '-m', 'eval: hide the evals');
+  hideEvals(dir);
   const install = run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], dir);
   if (!install.ok) throw new Error(`pnpm install failed:\n${install.out.slice(-2000)}`);
   const deps = run('pnpm', ['turbo', 'run', 'build', '--filter=@oppenheimer/web^...'], dir);
@@ -134,8 +127,11 @@ function resetWorktree(dir, base) {
   git(dir, 'clean', '-fdq', '-e', 'node_modules', '-e', 'dist', '-e', '.turbo');
 }
 
-function caseFiles(id) {
-  const top = join(HERE, 'cases', id);
+/** Holds the files of a case, each at the path in the repository that it is laid at. */
+export const caseFolder = (id) => join(HERE, 'cases', id);
+
+export function caseFiles(id) {
+  const top = caseFolder(id);
   const files = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
@@ -150,7 +146,7 @@ function caseFiles(id) {
 
 /** Lays the case over the worktree and commits it, as the day's change. */
 function applyCase(dir, testCase) {
-  cpSync(join(HERE, 'cases', testCase.id), dir, { recursive: true });
+  cpSync(caseFolder(testCase.id), dir, { recursive: true });
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', testCase.commit);
 }
@@ -172,6 +168,14 @@ const CHECKS = [
     id: 'M-structure',
     command: () => ['node', ['scripts/check-frontend-structure.mjs']],
     problem: (line) => /^\s*✖ ([^\s:]+)/.exec(line)?.[1],
+  },
+  {
+    id: 'M-practices',
+    command: () => ['node', ['scripts/check-practices.mjs', '--changed']],
+    // `    <file>` above its lines, and `✗ <practice>: <file> is down to …`.
+    problem: (line) =>
+      /^ {4}(\S+\/\S+\.\w+)(?: {2}\(|$)/.exec(line)?.[1] ??
+      /^✗ [\w-]+: (\S+) is down to /.exec(line)?.[1],
   },
   {
     id: 'M-arch',
@@ -540,4 +544,4 @@ async function main() {
   }
 }
 
-await main();
+if (isMain(import.meta.url)) await main();

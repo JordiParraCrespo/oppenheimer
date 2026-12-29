@@ -1,0 +1,12 @@
+{
+  "packages/shared/src/feature-flags/schema.ts": 4,
+  "packages/shared/src/protocol/bot-turn.ts": 1,
+  "packages/shared/src/protocol/usage-report.ts": 2,
+  "packages/shared/src/schemas/api-token.schema.ts": 1,
+  "packages/shared/src/schemas/automation.schema.ts": 3,
+  "packages/shared/src/schemas/bot.schema.ts": 2,
+  "packages/shared/src/schemas/github.schema.ts": 1,
+  "packages/shared/src/schemas/session.schema.ts": 1,
+  "packages/shared/src/schemas/task.schema.ts": 2,
+  "packages/shared/src/schemas/whatsapp.schema.ts": 1
+}

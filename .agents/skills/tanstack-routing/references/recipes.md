@@ -16,9 +16,12 @@ node .agents/skills/tanstack-routing/scripts/generate-route-tree.mjs apps/web
 pnpm turbo run build --filter=@oppenheimer/web
 ```
 
-4. If the route should appear in navigation, add it to the rail
-   (`src/sessions/lib/rail-landing.ts` and `rail-order.ts`); a page of Settings
-   is a row of its sidebar.
+4. If the route should appear in navigation, add it where its kind is listed: a
+   list of the console in the rail (`sessions/lib/rail-landing.ts`, its name and
+   glyph in `rail-order.ts` beside it), a settings page in
+   `routes/_authenticated/settings.tsx`, a link of the account menu in
+   `src/lib/nav.ts`. Each is typed from the route tree, so a URL that does not
+   exist fails the build.
 
 ## Add a guarded subtree under an existing layout
 
@@ -32,8 +35,7 @@ sibling pathless child carrying theirs:
 ```tsx
 // routes/_auth/_public.tsx — no component; it defaults to <Outlet />
 export const Route = createFileRoute('/_auth/_public')({
-  beforeLoad: ({ context, location }) =>
-    redirectSignedIn({ context, location, landing: '/sessions' }),
+  beforeLoad: ({ context, location }) => redirectSignedIn({ context, location, landing: '/' }),
 });
 ```
 
@@ -70,7 +72,7 @@ changed URL.
 ## A search param that other routes must not delete
 
 A route's search is a Zod object from the module's `lib/`, or from a unit that
-exposes it, as here; what it does not name is dropped:
+exposes it, as here (shortened); what it does not name is dropped:
 
 ```ts
 // automations/tables/runs-table/lib/runs-search.ts
@@ -87,11 +89,16 @@ export const Route = createFileRoute('/_authenticated/automations/runs')({
 });
 ```
 
-A hook that writes it merges into the current search and replaces the entry,
-so a filter is not a page Back returns to:
+A hook that writes it goes through the route that draws the list, merges into
+the current search and replaces the entry, so a filter is not a page Back
+returns to:
 
 ```ts
-navigate({ to: '.', search: (previous: RunsSearch) => ({ ...previous, ...patch }), replace: true });
+// automations/tables/runs-table/hooks/use-runs-filters.ts
+const overview = getRouteApi('/_authenticated/automations/runs');
+
+const navigate = overview.useNavigate();
+navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
 ```
 
 When you want a clean slate instead, pass the whole object:
@@ -102,17 +109,19 @@ When you want a clean slate instead, pass the whole object:
 The target arrives in the URL, so it is attacker-controlled. Two rules:
 
 ```tsx
-// 1. Sanitise. An absolute or protocol-relative value is an open redirect.
-validateSearch: (search) => ({ redirect: sanitizeRedirect(search.redirect) }),
+// 1. Sanitise, in the route's schema. An absolute or protocol-relative value is an open redirect.
+export const loginSearchSchema = z.object({
+  redirect: z.unknown().optional().transform(sanitizeRedirect),
+});
 
 // 2. `to` is a pathname. A target may carry its own search, so split it.
-const [pathname, query] = (redirectTo ?? '/sessions').split('?');
+const [pathname, query] = (redirectTo ?? '/').split('?');
 navigate({ to: pathname, search: Object.fromEntries(new URLSearchParams(query ?? '')) });
 ```
 
 Passing the whole string as `to` swallows everything after the `?` into the
-pathname and 404s. `routes/_auth/_public/login.tsx` and
-`auth/screens/login/login.tsx` are the reference.
+pathname and 404s. `auth/lib/search.ts` and `auth/screens/login/login.tsx` are
+the reference.
 
 For the reverse direction — a guard capturing where someone was going — send
 `location.href`, not `location.pathname`, or a deep link loses its search
@@ -146,20 +155,30 @@ the hook in the screen's `hooks/`, not in the route file — a route composes.
 
 ## Make a route answer "this does not exist"
 
-The boundaries already exist — `__root.tsx` for a URL outside any layout,
-`_authenticated.tsx` for one inside the console, and `_authenticated/$.tsx` as
-the console's catch-all. So a route with a bad id does not add a screen; it
-throws:
+A URL that no route matches is answered already: `__root.tsx` for one outside
+any layout, and `_authenticated/$.tsx`, the console's catch-all, for the rest.
+
+An id that is not there is known when the page's read answers 404, since no
+route has a `loader`. The screen says so in its `QueryState`, and any other
+failure stays a failure with a way to try again:
 
 ```tsx
-export const Route = createFileRoute('/_authenticated/sessions/$sessionId')({
-  beforeLoad: ({ params }) => {
-    if (!looksLikeId(params.sessionId)) throw notFound();
-  },
-});
+// sessions/screens/session.tsx
+<QueryState.Error>
+  {(error, retry) =>
+    isSessionNotFound(error) ? (
+      <RouteNotFound>
+        <Button variant="secondary" render={<Link to="/sessions/new" />}>
+          {t('nav.newSession')}
+        </Button>
+      </RouteNotFound>
+    ) : (
+      <RouteError error={error} onRetry={retry} />
+    )
+  }
+</QueryState.Error>
 ```
 
-`notFoundMode` is `fuzzy` by default, so this renders at the closest match with
-a boundary — inside `AppShell`, with the sidebar still beside it, rather than
-replacing the page. Reach for `__root`'s boundary only for something genuinely
-outside the app.
+The page's own `beforeLoad` throws `notFound()` only for an address that its
+params alone rule out. `notFoundMode` is `fuzzy` by default, so that renders at
+the closest match with a boundary, with the shell still around it.

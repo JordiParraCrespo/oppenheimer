@@ -40,6 +40,8 @@ type usageMeter struct {
 	limits map[string]domain.UsageLimit
 	// status is the version of the Claude Code status file last read.
 	status statusVersion
+	// own is the agent's own meter, for one that keeps no files of lines.
+	own chat.SessionMeter
 }
 
 type toolTally struct {
@@ -72,8 +74,16 @@ func newUsageMeter() *usageMeter {
 
 // Usage implements app.UsageReader: the session's running totals so far,
 // read from where the last call stopped. An agent whose files do not say
-// (chat.UsageSource) has none.
+// (chat.UsageSource, chat.SessionUsageSource) has none.
 func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
+	if agent, ok := r.agents[session.Agent].(chat.SessionUsageSource); ok {
+		meter := r.meterOf(session.ID)
+		if meter.own == nil {
+			meter.own = agent.NewSessionMeter()
+		}
+		meter.own.Measure(session, meter)
+		return meter.totals()
+	}
 	source, ok := r.agents[session.Agent].(chat.Source)
 	if !ok {
 		return domain.UsageTotals{}
@@ -86,16 +96,7 @@ func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
 	if !ok {
 		return domain.UsageTotals{}
 	}
-	r.mu.Lock()
-	if r.meters == nil {
-		r.meters = map[string]*usageMeter{}
-	}
-	meter := r.meters[session.ID]
-	if meter == nil {
-		meter = newUsageMeter()
-		r.meters[session.ID] = meter
-	}
-	r.mu.Unlock()
+	meter := r.meterOf(session.ID)
 
 	if main := find(); main != "" {
 		meter.mains[main] = true
@@ -122,6 +123,21 @@ func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
 		totals = meter.wholeOnly(totals)
 	}
 	return totals
+}
+
+// meterOf is the session's meter, made when there is none.
+func (r *Reader) meterOf(session string) *usageMeter {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.meters == nil {
+		r.meters = map[string]*usageMeter{}
+	}
+	meter := r.meters[session]
+	if meter == nil {
+		meter = newUsageMeter()
+		r.meters[session] = meter
+	}
+	return meter
 }
 
 // PruneUsage implements app.UsageReader: it forgets the meters of the

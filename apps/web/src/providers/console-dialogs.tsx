@@ -77,8 +77,8 @@ function dialogOf(request: ConsoleDialogRequest, close: () => void) {
 /**
  * The console's dialogs, mounted once by the authenticated layout: whichever
  * one a surface asked for through `useConsoleDialog`, and nothing while none
- * did. App glue rather than a feature, because the dialogs belong to
- * several features and a feature never imports another.
+ * did. App glue rather than a module, because the dialogs belong to
+ * several modules and a module never imports another.
  */
 export function ConsoleDialogs() {
   const request = useConsoleDialogRequest();

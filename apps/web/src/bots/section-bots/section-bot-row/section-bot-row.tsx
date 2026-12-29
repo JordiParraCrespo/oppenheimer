@@ -17,8 +17,8 @@ import { SectionBotRowMenu } from './section-bot-row-menu';
  * row's tooltip, opening its chat where the section opens one
  * (`useSectionBotChat`). Its ellipsis opens
  * Settings, hides it from this section (`onHide`, the heading's write) or
- * deletes it for good, behind the same confirmation as in Employees. A
- * section because it subscribes to the route, to light up on its own chat.
+ * deletes it for good, behind the same confirmation as in Employees. It
+ * subscribes to the route itself, to light up on its own chat.
  * The row drags by itself (a click still opens the chat) on its heading's
  * drag layer, unless `dragDisabled`. A right-click opens the row's menu at its ellipsis.
  */

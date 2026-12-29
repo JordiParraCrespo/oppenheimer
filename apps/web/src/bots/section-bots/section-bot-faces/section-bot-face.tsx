@@ -16,7 +16,7 @@ const STATE_LABEL = {
  * One bot's face in a folded Bots heading: what its `SectionBotRow` would
  * show, on the face alone, opening the same chat and lit by the same
  * decision (`useSectionBotChat`). Its label says the state the row's hook
- * picked. A section because it subscribes to the route.
+ * picked. It subscribes to the route itself.
  */
 export function SectionBotFace({ bot, section }: { bot: BotEntity; section: BotSection }) {
   const { t } = useTranslation();

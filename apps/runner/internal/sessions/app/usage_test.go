@@ -231,3 +231,44 @@ func TestUsageIsSentWholeAgainOnANewLink(t *testing.T) {
 		t.Fatalf("reports after another drop = %d, then %d an hour on, want 0 and 1", soon, later)
 	}
 }
+
+// OpenCode is asked for its conversation over an API that ends with it, so a
+// stop measures it while its terminal is still up. Regression: what a session
+// did since the last pass, up to a minute, lost at every stop and close.
+func TestAServedSessionIsMeasuredBeforeItsTerminalEnds(t *testing.T) {
+	terminals := fake.NewTerminals()
+	transcripts := &endingTranscripts{meteredTranscripts: meteredTranscripts{typedTranscripts: typedTranscripts{typed: map[string]string{}}, totals: map[string]domain.UsageTotals{}}, terminals: terminals}
+	svc, err := app.New(app.Options{
+		Terminals: terminals, Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+		Store: state.New(state.Options{Dir: t.TempDir()}), Publisher: &usageRecorder{}, Transcripts: transcripts,
+		Places: fake.NewPlaces(), Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := svc.Create(context.Background(), app.CreateInput{
+		Repo: "jordi/oppenheimer", BaseBranch: "main", Agent: domain.AgentOpenCode,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Stop(context.Background(), session.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !transcripts.measuredUp {
+		t.Fatal("the session was not measured while its terminal was up")
+	}
+}
+
+// endingTranscripts notes whether a session was measured with its terminal up.
+type endingTranscripts struct {
+	meteredTranscripts
+	terminals  *fake.Terminals
+	measuredUp bool
+}
+
+func (e *endingTranscripts) Usage(session domain.Session) domain.UsageTotals {
+	up, _ := e.terminals.Has(context.Background(), session.TmuxName())
+	e.measuredUp = e.measuredUp || up
+	return e.meteredTranscripts.Usage(session)
+}

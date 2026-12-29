@@ -33,7 +33,7 @@ function workspaceInitial(name: string): string {
  * keeps the brand row level with an app's content bar.
  *
  * The body is the nav list unless the app passes its own `sidebar` (the
- * console's session list, a feature because it reads a product hook); the
+ * console's session list, the app's because it reads a product hook); the
  * brand row and account menu stay here either way.
  *
  * On a phone the app's `menu` leads the body: the destinations the tab bar

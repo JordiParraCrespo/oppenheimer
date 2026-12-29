@@ -14,7 +14,7 @@ import { SideSession } from '../side-session/side-session';
  * session under Suspense; this draws its placeholder and a first failure. A
  * session id that answers 404 is not a failure to retry: it is a destination
  * that will never exist, said with the kit's 404, like the catch-all route's —
- * a feature may not import another feature's screen, and what they share is
+ * a module may not import another module's screen, and what they share is
  * the pane, not the button under it.
  *
  * With `bar`, the route has declared `staticData.bar: 'own'` and this screen
@@ -32,12 +32,12 @@ export function SessionScreen({
   /**
    * Present: the screen draws the session's bar. `open` is the open tabs
    * over Sessions, the bar's title in every state, the route's since a bot's
-   * tab is the bots feature's.
+   * tab is the bots module's.
    */
   bar?: { open?: ReactNode };
   /**
    * A bot's chat in the side pane beside the session, from the route: the
-   * chat is the bots feature's. Without it the pane offers no bots.
+   * chat is the bots module's. Without it the pane offers no bots.
    */
   sideBot?: (botId: string) => ReactNode;
   /**
@@ -47,7 +47,7 @@ export function SessionScreen({
    * different thing to say about it: a run's turn ended and its session did
    * not, and the way back in is **Open in terminal**, not Restart, with no
    * New session under it. The route composes the two — the terminal is this
-   * feature's, the run's vocabulary is the automations feature's, and
+   * module's, the run's vocabulary is the automations module's, and
    * neither imports the other.
    */
   closed?: (session: {

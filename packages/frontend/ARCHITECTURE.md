@@ -292,8 +292,7 @@ line cap, app files the kit already ships, a query a screen holds for one child,
 form or a component that calls a hook which reads, two components in one app file, a
 component that never says its Suspense read failed later, TanStack's own
 `useQuery` in a package's React layer (the core's shares entities), a
-`refetchInterval` anywhere but the product package's `live-poll.ts`, a ternary
-inside another, a call to an effect in the console or the packages below it (the
+`refetchInterval` anywhere but the product package's `live-poll.ts`, a call to an effect in the console or the packages below it (the
 design system and the phone app are exempt), and that
 every package here carries a `README.md`, an `AGENTS.md` linking a rule file,
 and — for the tier and the kits — an `ARCHITECTURE.md`.
@@ -303,3 +302,7 @@ export in `apps/web` and the `core`, `consumer` and `web` packages, checked thro
 package exports what the app imports. A documented kernel contract with no
 caller yet carries `/** @public <why> */` on its barrel line. The rule is "Nothing is kept for later" in
 `.agents/rules/frontend-architecture.md`.
+
+`pnpm check:practices` (`scripts/practices/`) fails the breaks of `.agents/rules/`
+that a script can see: markup that decides, a ternary inside another, a late
+answer that wins, a lost focus ring.
