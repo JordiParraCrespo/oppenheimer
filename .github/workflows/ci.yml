@@ -16,12 +16,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # `pnpm ci:local --all` in three parts of about the same length, each on a
+  # machine of its own. Together they skip nothing: a test holds that every job
+  # runs in exactly one part. They run on GitHub's own machines, which cost a
+  # public repository nothing, because `gha-vm` has room for two jobs at a time
+  # and the deploys need it.
   ci:
     name: CI (${{ matrix.part }})
-    runs-on: gha-vm
-    # `pnpm ci:local --all` in three parts of about the same length, each on a
-    # VM of its own. Together they skip nothing: a test holds that every job
-    # runs in exactly one part.
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -122,7 +124,7 @@ jobs:
   # A run a person cancels stays quiet.
   report:
     name: Open or close the main-red issue
-    runs-on: gha-vm
+    runs-on: ubuntu-latest
     needs: ci
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     permissions:
