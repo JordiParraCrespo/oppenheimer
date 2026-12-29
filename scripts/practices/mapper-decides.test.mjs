@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import practice from './mapper-decides.mjs';
 import { linesIn } from './support/harness.mjs';
 
-const at = (text, path = 'apps/api/src/automations/automation.mapper.ts') =>
+const at = (text, path = 'apps/api/src/automations/database/automation.mapper.ts') =>
   linesIn(practice, path, text);
 
 test('a missing value becomes null, an empty or another field, and never a state of its own', () => {

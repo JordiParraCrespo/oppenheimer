@@ -31,14 +31,14 @@ import { RoleMapper } from '../../roles/database/roles.mapper';
 import { UserRoleOrmEntity } from '../../roles/database/user-role.orm-entity';
 import { UserRoleRepository } from '../../roles/database/user-role.repository';
 import { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
+import { WhatsappAccountMapper } from '../database/whatsapp-account.mapper';
 import { WhatsappAccountOrmEntity } from '../database/whatsapp-account.orm-entity';
 import { WhatsappAccountRepository } from '../database/whatsapp-account.repository';
+import { WhatsappMessageMapper } from '../database/whatsapp-message.mapper';
 import { WhatsappMessageOrmEntity } from '../database/whatsapp-message.orm-entity';
 import { WhatsappMessageRepository } from '../database/whatsapp-message.repository';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import type { WhatsappMessageDraft } from '../domain/whatsapp-message.types';
-import { WhatsappAccountMapper } from '../whatsapp-account.mapper';
-import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
 import { whatsappReplyResolverFake } from './whatsapp-collaborators.spec-support';
 import { whatsappChatGrantRepositoryFake } from './whatsapp-ports.spec-support';
 

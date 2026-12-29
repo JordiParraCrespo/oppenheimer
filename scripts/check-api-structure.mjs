@@ -196,20 +196,7 @@ const ROOT_FILES = [
  * A module leaves the list when its mappers move into the layers they serve, and
  * none joins it: a module that is not here has no mapper at its root.
  */
-const ROOT_MAPPERS = [
-  'admin',
-  'automations',
-  'bots',
-  'bots-chat',
-  'bots-chat/modules/places',
-  'hosts',
-  'mail',
-  'organizations',
-  'pull-requests',
-  'sessions',
-  'telegram',
-  'whatsapp',
-];
+const ROOT_MAPPERS = ['bots', 'bots-chat', 'bots-chat/modules/places'];
 
 /**
  * Directory names that used to mean "somewhere to put this", each with the

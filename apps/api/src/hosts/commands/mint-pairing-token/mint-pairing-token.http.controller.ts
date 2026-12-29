@@ -12,8 +12,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { HostPairingTokenResponseMapper } from '../../dtos/host-pairing-token-response.mapper';
 import { MintedPairingTokenResponseDto } from '../../dtos/pairing-token.response.dto';
-import { HostPairingTokenMapper } from '../../host-pairing-token.mapper';
 import { MintPairingTokenCommand } from './mint-pairing-token.command';
 import type { MintPairingTokenResult } from './mint-pairing-token.command-handler';
 import { MintPairingTokenRequest } from './mint-pairing-token.request.dto';
@@ -27,7 +27,7 @@ import { MintPairingTokenRequest } from './mint-pairing-token.request.dto';
 export class MintPairingTokenHttpController {
   constructor(
     private readonly commandBus: CommandBus,
-    private readonly mapper: HostPairingTokenMapper,
+    private readonly mapper: HostPairingTokenResponseMapper,
   ) {}
 
   @Post('pairing')

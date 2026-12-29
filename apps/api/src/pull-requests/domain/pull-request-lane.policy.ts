@@ -119,3 +119,11 @@ function riskyDirectory(path: string): string {
   }
   return path;
 }
+
+/** A stored lane's reason; one this release does not know, as a newer one may store, reads as size alone. */
+export function storedLaneReasonOf(
+  value: unknown,
+  size: { additions: number; deletions: number },
+): LaneReason {
+  return laneReasonOf(value) ?? decideLane(null, size.additions, size.deletions).reason;
+}

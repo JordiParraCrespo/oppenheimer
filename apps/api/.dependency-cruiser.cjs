@@ -416,12 +416,7 @@ module.exports = {
       severity: 'error',
       from: {
         path: '^src/',
-        pathNot: [
-          ...BETTER_AUTH_ADAPTERS,
-          // Accepted: these two narrow what Better Auth answers, with the toolkit's readers. The
-          // rule above refuses them the instance.
-          '^src/(admin/admin-user|organizations/organization)\\.mapper\\.ts$',
-        ],
+        pathNot: BETTER_AUTH_ADAPTERS,
       },
       to: { path: '^src/auth/infrastructure/better-auth\\.util\\.ts$' },
     },

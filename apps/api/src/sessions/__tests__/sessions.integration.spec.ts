@@ -11,6 +11,7 @@ import { ProjectRepositoryOrmEntity } from '../../projects/database/project-repo
 import { SessionLookupResolver } from '../application/session-lookup.resolver';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
+import { WorkSessionMapper } from '../database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
@@ -28,7 +29,6 @@ import {
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { TURN_EVENT_KINDS } from '../domain/transcript/session-turn.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { WorkSessionMapper } from '../work-session.mapper';
 import { sessionShareRepositoryFake } from './sessions-ports.spec-support';
 
 /**

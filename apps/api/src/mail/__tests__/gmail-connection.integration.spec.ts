@@ -3,10 +3,10 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { GmailConnectionMapper } from '../database/gmail-connection.mapper';
 import { GmailConnectionOrmEntity } from '../database/gmail-connection.orm-entity';
 import { GmailConnectionRepository } from '../database/gmail-connection.repository';
 import { GmailWatchCheckOrmEntity } from '../database/gmail-watch-check.orm-entity';
-import { GmailConnectionMapper } from '../gmail-connection.mapper';
 
 /**
  * The poll's history marks against a real Postgres, through the repository

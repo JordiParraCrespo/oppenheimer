@@ -69,8 +69,9 @@ is not narrowed with them: where a helper for that goes is "Reuse" in
 `*.mappers.ts` bag of loose functions. `pnpm check:api-structure` rejects the
 plural name. Array and envelope mappers belong on the aggregate's response mapper
 beside the scalar ones, as methods. Where Better Auth owns the record and there is no
-aggregate, the same holds: `admin-user.mapper.ts` and `organization.mapper.ts`
-are one class each, a static method per shape the plugin returns.
+aggregate, the same holds: `infrastructure/admin-user.mapper.ts` and
+`infrastructure/organization-auth.mapper.ts` are one class each, a static method
+per shape the plugin returns.
 
 ## What a model is told is prose, in `domain/prompts/`
 

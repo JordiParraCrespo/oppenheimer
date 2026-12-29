@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { escapeLike } from '@oppenheimer/backend-core';
 import type { EntityManager, Repository } from 'typeorm';
 import type { WhatsappChatFacets } from '../domain/whatsapp-chat-route.policy';
-import { WhatsappChatGrantMapper } from '../whatsapp-chat-grant.mapper';
+import { WhatsappChatGrantMapper } from './whatsapp-chat-grant.mapper';
 import { WhatsappChatGrantOrmEntity } from './whatsapp-chat-grant.orm-entity';
 import type {
   WhatsappChatFilter,

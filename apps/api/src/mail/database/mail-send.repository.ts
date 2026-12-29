@@ -12,7 +12,7 @@ import { None, type Option, Some } from 'oxide.ts';
 import { LessThanOrEqual, Repository } from 'typeorm';
 import type { MailSendEntity } from '../domain/mail-send.entity';
 import { MailResource } from '../mail.resource';
-import { MailSendMapper } from '../mail-send.mapper';
+import { MailSendMapper } from './mail-send.mapper';
 import { MailSendOrmEntity } from './mail-send.orm-entity';
 import type { MailSendClaimOutcome, MailSendRepositoryPort } from './mail-send.repository.port';
 

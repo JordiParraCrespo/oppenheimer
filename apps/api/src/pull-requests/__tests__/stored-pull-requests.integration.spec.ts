@@ -8,12 +8,11 @@ import type {
   PullRequestQueueFilter,
   StoredPullRequest,
 } from '../database/pull-request.repository.port';
+import { PullRequestQueueMapper } from '../database/pull-request-queue.mapper';
 import { PullRequestRepositorySyncOrmEntity } from '../database/pull-request-repository-sync.orm-entity';
 import { WatchedRepositoryOrmEntity } from '../database/watched-repository.orm-entity';
 import { WatchedRepositoryRepository } from '../database/watched-repository.repository';
 import { scopeOf as scopeOfPull } from '../domain/pull-request-merge.policy';
-import { PullRequestMapper } from '../pull-request.mapper';
-import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
 import { SCOPE_CASES } from './pull-request-scope.spec-support';
 import { REPO, storedPull } from './stored-pull-request.spec-support';
 
@@ -56,7 +55,7 @@ describe('stored pull requests (integration)', () => {
     pulls = new PullRequestRepository(
       dataSource.getRepository(PullRequestOrmEntity),
       dataSource.getRepository(PullRequestRepositorySyncOrmEntity),
-      new PullRequestQueueMapper(new PullRequestMapper()),
+      new PullRequestQueueMapper(),
     );
     watches = new WatchedRepositoryRepository(dataSource.getRepository(WatchedRepositoryOrmEntity));
   }, 180000);

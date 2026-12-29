@@ -21,8 +21,8 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import { WhatsappGrantNotFoundError } from '../../application/whatsapp-errors.factory';
 import type { WhatsappChatGrantEntity } from '../../domain/whatsapp-chat-grant.entity';
 import { WhatsappChatGrantResponseDto } from '../../dtos/whatsapp-chat-grant.response.dto';
+import { WhatsappChatGrantResponseMapper } from '../../dtos/whatsapp-chat-grant-response.mapper';
 import { FindWhatsappChatGrantsQuery } from '../../queries/find-whatsapp-chat-grants/find-whatsapp-chat-grants.query';
-import { WhatsappChatGrantMapper } from '../../whatsapp-chat-grant.mapper';
 import { AllowWhatsappChatCommand } from './allow-whatsapp-chat.command';
 import { AllowWhatsappChatRequest } from './allow-whatsapp-chat.request.dto';
 
@@ -36,7 +36,7 @@ export class AllowWhatsappChatHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: WhatsappChatGrantMapper,
+    private readonly mapper: WhatsappChatGrantResponseMapper,
   ) {}
 
   @Post('accounts/:id/grants')
