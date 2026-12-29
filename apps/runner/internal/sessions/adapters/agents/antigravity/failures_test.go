@@ -106,3 +106,57 @@ func TestAnAntigravityTurnThatFailsSaysWhy(t *testing.T) {
 		t.Fatalf("page = %+v (%v), want the try that failed", rest, err)
 	}
 }
+
+// What breaks this: a page's reader that starts with nothing before it, so a
+// request agy refused is on no page once its prompt ended the one before.
+func TestAnAntigravityFailureIsOnThePageAfterItsPrompt(t *testing.T) {
+	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	path := filepath.Join(home, "conversations", "conv-1.db")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	steps, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = steps.Close() })
+	if _, err := steps.Exec(`CREATE TABLE steps (idx integer PRIMARY KEY, step_type integer, step_payload blob); INSERT INTO steps VALUES (1, 17, ?)`,
+		agyErrorStep("Agent execution terminated due to error.", "Error 400, Message: No images., Status: INVALID_ARGUMENT, Details: []", now)); err != nil {
+		t.Fatal(err)
+	}
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+	reader := transcript.New(transcript.Options{AntigravityHome: home})
+	session := domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}
+	const next = `{"step_index":2,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"go on"}` + "\n" +
+		`{"step_index":3,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"Done."}` + "\n" +
+		`{"step_index":4,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"thanks"}` + "\n"
+
+	for _, limit := range []int{1, 2, 3, 50} {
+		page := app.TranscriptPageRequest{EntryMax: 64 << 10, BytesMax: 128 << 10, Limit: limit}
+		var got []string
+		read := func() {
+			for {
+				rest, err := reader.ReadPage(session, page)
+				if err != nil || rest.Restarted {
+					t.Fatalf("page = %+v (%v), want it to read on", rest, err)
+				}
+				got = append(got, rest.Entries...)
+				page.Conversation, page.After = rest.Conversation, rest.Next
+				if rest.AtEnd {
+					return
+				}
+			}
+		}
+		writeAgyTranscript(t, home, "conv-1", agyPrompt+"\n", now)
+		read()
+		writeAgyTranscript(t, home, "conv-1", agyPrompt+"\n"+next, now)
+		read()
+		all := strings.Join(got, "\n")
+		if strings.Count(all, "No images.") != 1 {
+			t.Errorf("at %d a page, entries = %v, want the first prompt's error, once", limit, got)
+		}
+		if want := 5; limit > 1 && len(got) != want {
+			t.Errorf("at %d a page, %d entries, want %d", limit, len(got), want)
+		}
+	}
+}
