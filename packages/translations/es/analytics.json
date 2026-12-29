@@ -506,10 +506,18 @@
       "cacheHit": "Aciertos de caché",
       "cacheHitDetail": "Lecturas de caché como parte de la entrada",
       "perMessage": "Tokens por mensaje",
-      "perMessageDetail": "Entrada, caché y salida por respuesta del modelo en sesiones",
-      "botMessages": "Mensajes de bots",
-      "botMessagesDetail": "Mensajes en los chats de los bots. No son respuestas del modelo, así que se cuentan aparte.",
-      "notMeasured": "Sin medir"
+      "perMessageDetail": "Media por respuesta del modelo en sesiones",
+      "notMeasured": "Sin medir",
+      "shareOfInput": "Parte de la entrada",
+      "cacheHits": "En caché",
+      "none": "Ninguna sesión ni bot informó de tokens en este periodo.",
+      "restOfInput": "El resto de la entrada",
+      "part": {
+        "cached": "Leído de caché",
+        "written": "Escrito en caché",
+        "fresh": "Entrada nueva",
+        "output": "Salida"
+      }
     },
     "models": {
       "loadFailed": "No se pudieron cargar las cifras de los modelos. Recarga la página para intentarlo de nuevo.",
