@@ -8,9 +8,10 @@ import { DisconnectGmailAccountDialog } from '../../../dialogs/disconnect-gmail-
 import { RenameGmailAccountDialog } from '../../../dialogs/rename-gmail-account/rename-gmail-account';
 
 /**
- * One Gmail account: its name over its address, whether bots can reach it,
- * and Rename, Reconnect (when Google dropped the grant) and Disconnect. The
- * row owns whether a dialog is open; each dialog owns its own write.
+ * One Gmail account: its name over its address, a tag only once bots can't
+ * reach it, and Rename, Reconnect (when Google dropped the grant) and
+ * Disconnect. The row owns whether a dialog is open; each dialog owns its own
+ * write.
  */
 export function GmailAccountRow({ connection }: { connection: GmailConnectionEntity }) {
   const { t } = useTranslation();
@@ -22,10 +23,12 @@ export function GmailAccountRow({ connection }: { connection: GmailConnectionEnt
       <SettingsListRow
         align="center"
         data-testid="gmail-account"
-        meta={connection.accountEmail}
-        kind={t(
-          connection.needsReconnect ? 'settings.mail.needsReconnect' : 'settings.mail.connected',
-        )}
+        meta={
+          connection.needsReconnect
+            ? connection.accountEmail
+            : `${t('settings.mail.connected')} · ${connection.accountEmail}`
+        }
+        kind={connection.needsReconnect ? t('settings.mail.needsReconnect') : undefined}
         actions={
           <>
             <Button size="sm" variant="ghost" onClick={() => setOpen('rename')}>

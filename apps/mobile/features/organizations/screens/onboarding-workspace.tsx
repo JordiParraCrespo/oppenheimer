@@ -1,8 +1,15 @@
+import { useDebouncedValue } from '@oppenheimer/design-system-mobile';
 import { Button } from '@oppenheimer/design-system-mobile/button';
 import { Input } from '@oppenheimer/design-system-mobile/input';
 import { Text } from '@oppenheimer/design-system-mobile/text';
 import { isProvisionalSlug, slugify } from '@oppenheimer/frontend-consumer';
-import { useClaimPersonalWorkspace, useOrganizations } from '@oppenheimer/frontend-consumer/react';
+import { CONSUMER_CONFIG } from '@oppenheimer/frontend-consumer/config';
+import {
+  type AddressStatus,
+  useAddressCheck,
+  useClaimPersonalWorkspace,
+  useOrganizations,
+} from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage, useLogout, useProfile } from '@oppenheimer/frontend-core/react';
 import {
   AuthFormError,
@@ -18,7 +25,6 @@ import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { type AddressStatus, useAddressCheck } from '../hooks/use-address-check';
 
 /**
  * Name the workspace and pick its permanent address, which follows the name
@@ -57,7 +63,12 @@ export function OnboardingWorkspaceScreen({ webHost }: { webHost: string }) {
 
   const name = draft?.name ?? existing?.name ?? '';
   const address = draft?.address ?? claimedAddress ?? slugify(existing?.name ?? '');
-  const { status, error: checkError } = useAddressCheck(claimedAddress ? '' : address);
+  const asked = claimedAddress ? '' : address;
+  const debounceMs = CONSUMER_CONFIG.organizations.addressCheckDebounceMs;
+  const { status, error: checkError } = useAddressCheck(
+    asked,
+    useDebouncedValue(asked, debounceMs),
+  );
   const full = `${webHost}/${address}`;
   const addressReady = Boolean(claimedAddress) || status === 'ok';
 

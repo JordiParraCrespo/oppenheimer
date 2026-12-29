@@ -1,4 +1,4 @@
-import { Badge, Button, Separator } from '@oppenheimer/design-system-web';
+import { Button, Separator } from '@oppenheimer/design-system-web';
 import { useSuspenseSessionShare } from '@oppenheimer/frontend-consumer/react';
 import { useProfile } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
@@ -43,10 +43,7 @@ export function ShareSessionPanel({
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex flex-col gap-0.5 px-4 pt-3.5 pb-3">
-        <div className="flex items-center gap-2">
-          <Title className="text-[14px] font-medium">{t('sessions.share.title')}</Title>
-          {share ? <Badge variant="active">{t('sessions.share.live')}</Badge> : null}
-        </div>
+        <Title className="text-[14px] font-medium">{t('sessions.share.title')}</Title>
         <p className="truncate text-[12px] text-fg-subtle">
           <span className="font-mono">{session.name}</span> · {t('sessions.share.on', { host })}
         </p>

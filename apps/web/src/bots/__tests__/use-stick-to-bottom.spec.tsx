@@ -85,6 +85,27 @@ describe('useStickToBottom', () => {
     expect(box.scrollTop).toBe(1000);
   });
 
+  // What breaks this: the stored message taking the place of the one drawn on
+  // send read as a second send, so scrolling up while the bot starts to answer
+  // is undone when the answer first grows.
+  it('stays where you read when the message you sent is stored', () => {
+    const view = render(<Harness sent={['m1']} />);
+    const box = view.getByTestId('scroller');
+    measure(box);
+    view.rerender(<Harness sent={['m1', 'sending:a']} />);
+    act(() => grow?.());
+    expect(box.scrollTop).toBe(1000);
+    scrollUp(box);
+
+    view.rerender(<Harness sent={['m1', 'm2']} />);
+    act(() => grow?.());
+    expect(box.scrollTop).toBe(100);
+
+    view.rerender(<Harness sent={['m1', 'm2', 'sending:b']} />);
+    act(() => grow?.());
+    expect(box.scrollTop).toBe(1000);
+  });
+
   // What breaks this: the bot writing past your last message, which moves it
   // into older history the reader is in, read as a send and the chat pulled
   // to its end.

@@ -33,6 +33,7 @@ import {
   SettingsAddRow,
   SettingsGroup,
   SettingsListRow,
+  SettingsListRowOpen,
 } from '@oppenheimer/design-system-web/settings-group';
 import { SettingsTopBar } from '@oppenheimer/design-system-web/settings-shell';
 import {
@@ -414,6 +415,9 @@ export function SettingsListDemo() {
         <SettingsListRow muted kind="Shared" meta="From Quota Bot">
           The billing service owns usage limits
         </SettingsListRow>
+        <SettingsListRow meta="2.1 kB · Oct 2" opens>
+          <SettingsListRowOpen className="font-mono">notes/plan.md</SettingsListRowOpen>
+        </SettingsListRow>
         <SettingsAddRow
           value={draft}
           onValueChange={setDraft}
@@ -594,7 +598,7 @@ export function EmployeesSection() {
 
       <Spec
         id="settingslist"
-        title="SettingsListRow · SettingsAddRow"
+        title="SettingsListRow · SettingsListRowOpen · SettingsAddRow"
         meta="settings-group.tsx"
         desc="Records in a settings card rather than settings: a revision with who made it as a pill and Revert, a learned fact with its kind as an 18px tag and its source, a connector with its URL in mono and a Switch. A fact shared from another bot is muted. SettingsAddRow is the card's last row, a borderless field and Add, off until there is something to add; Enter adds too."
         code={`<SettingsGroup><SettingsListRow kind="Preference" meta="Learned in chat · Oct 2" actions={…}>Prefers squash merges</SettingsListRow><SettingsAddRow value={draft} onValueChange={setDraft} onAdd={add} aria-label="New fact" /></SettingsGroup>`}

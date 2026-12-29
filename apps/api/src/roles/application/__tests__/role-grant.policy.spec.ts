@@ -5,6 +5,7 @@ import {
   SYSTEM_ROLE_PERMISSIONS,
 } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { configStub } from '../../../config/__tests__/config-stub';
 import { abilityFactoryFake } from '../../__tests__/roles-collaborators.spec-support';
 import { RoleEntity } from '../../domain/role.entity';
 import type { AbilityFactory } from '../ability.factory';
@@ -14,7 +15,7 @@ function policyFor(actorPermissions: PermissionDefinition[]): RoleGrantPolicy {
   const abilityFactory = abilityFactoryFake({
     createForUser: vi.fn().mockResolvedValue(defineAbilitiesFromPermissions(actorPermissions)),
   });
-  return new RoleGrantPolicy(abilityFactory);
+  return new RoleGrantPolicy(abilityFactory, configStub());
 }
 
 const ACTOR = { id: 'admin-1', organizationId: 'org-1' };
@@ -35,7 +36,7 @@ function policyInContext(actorPermissions: PermissionDefinition[]): {
   const abilityFactory = abilityFactoryFake({
     createForUser: vi.fn().mockResolvedValue(ability),
   });
-  return { policy: new RoleGrantPolicy(abilityFactory), abilityFactory };
+  return { policy: new RoleGrantPolicy(abilityFactory, configStub()), abilityFactory };
 }
 
 // biome-ignore lint/suspicious/noTemplateCurlyInString: a condition placeholder, not a template literal
@@ -169,7 +170,7 @@ describe('RoleGrantPolicy', () => {
 
   it('skips the lookup entirely for an empty permission set', async () => {
     const abilityFactory = abilityFactoryFake();
-    const policy = new RoleGrantPolicy(abilityFactory);
+    const policy = new RoleGrantPolicy(abilityFactory, configStub());
 
     await policy.assertGrantable(ACTOR, []);
 
@@ -257,5 +258,21 @@ describe('roleActorOf', () => {
 
   it('is nobody for a command no person sent, whatever organization it names', () => {
     expect(roleActorOf({ organizationId: 'org-1' })).toBeUndefined();
+  });
+
+  it('keeps the superadmin role from an admin, and no other role', async () => {
+    const policy = policyFor([{ action: 'manage', subject: 'all' }]);
+    const admin = { id: 'admin-1', role: 'admin' };
+    const superadminRole = RoleEntity.createNew({ name: 'superadmin' });
+
+    await expect(policy.assertCanModify(admin, superadminRole)).rejects.toMatchObject({
+      code: 'ROLE_009',
+    });
+    await expect(
+      policy.assertCanModify({ id: 'root', role: 'superadmin' }, superadminRole),
+    ).resolves.toBeUndefined();
+    await expect(
+      policy.assertCanModify(admin, RoleEntity.createNew({ name: 'user' })),
+    ).resolves.toBeUndefined();
   });
 });

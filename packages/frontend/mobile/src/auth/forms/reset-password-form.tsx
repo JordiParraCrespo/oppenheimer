@@ -1,13 +1,13 @@
 import { Button } from '@oppenheimer/design-system-mobile/button';
 import { Text } from '@oppenheimer/design-system-mobile/text';
 import { cn } from '@oppenheimer/design-system-mobile/utils';
+import { type NewPasswordValues, newPasswordSchema } from '@oppenheimer/shared';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { FormField, useZodResolver } from '../../forms';
 import { AuthFormError, authControlClass } from '../components/auth-primitives';
 import { PasswordInput } from '../components/password-input';
-import { type NewPasswordValues, newPasswordSchema } from '../lib/new-password-schema';
 
 export interface ResetPasswordFormProps {
   onSubmit: (values: NewPasswordValues) => void;

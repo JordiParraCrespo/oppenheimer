@@ -9,6 +9,9 @@
  * modules that need each other's types cannot be read, moved or replaced apart.
  * `no-circular` in `.dependency-cruiser.cjs` sees only files that import each
  * other, so a module cycle through two pairs of unrelated files passes it.
+ * A module imports from none of those in its own `modules/`, listed or not: a part
+ * is taken out without the one around it changing.
+ *
  * The kernel is outside this, as it is outside the list: every module imports it,
  * `auth` may import none back (`auth-is-a-kernel`), `authz` lists what it does.
  *
@@ -127,6 +130,13 @@ export async function checkModuleGraph(apiDir) {
   const actual = await moduleImports(apiDir, modules);
   for (const [from, targets] of actual) {
     for (const [to, file] of targets) {
+      if (to.startsWith(`${from}/modules/`)) {
+        fail(
+          'module-imports-its-part',
+          `src/${from} imports from ${to} (${file}), a module inside it: let the part contribute what ${from} needs of it (BotsChatModule.contributeTools does), and load the part in app.module.ts`,
+        );
+        continue;
+      }
       if (listed[from]?.includes(to)) continue;
       fail(
         'module-dependency-unlisted',
