@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -68,7 +69,7 @@ func (h *linkHandler) cloudOwner(sessionID string) (string, bool) {
 	if h.daemon.Paths.Home == "" {
 		return "", false
 	}
-	return newCloudLedger(h.daemon.Paths.State()).owner(sessionID)
+	return sessions.NewCloudLedger(h.daemon.Paths.State()).Owner(sessionID)
 }
 
 // addressed is the part of every command that names a session.

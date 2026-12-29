@@ -1,8 +1,8 @@
-package daemon
+package cloudsessions
 
 // Codex cloud (`session.create` with `cloud` and the agent `codex`): the
 // host starts a thread in Codex cloud with its own ChatGPT sign-in
-// (sessions.CodexCloud), then reads where the thread's newest turn stands and reports
+// (cloud.CodexCloud), then reads where the thread's newest turn stands and reports
 // it as the session's state.
 //
 // The budget. OpenAI publishes no limit for Codex cloud; it counts against
@@ -18,10 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
-
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
@@ -38,37 +36,37 @@ const (
 
 // createCodexCloud starts a Codex cloud thread for the checkout's repository,
 // from its base branch, in the environment the create names or else Codex's
-// default with the repository (sessions.CodexCloud), and reports the thread as
+// default with the repository (cloud.CodexCloud), and reports the thread as
 // the session's `agentSessionId` and the session as working. Codex checks the
 // repository out itself, so nothing is fetched here: the progress is the
 // agent's step alone.
-func (h *linkHandler) createCodexCloud(
+func (h *Handler) createCodexCloud(
 	ctx context.Context,
 	m link.SessionCreate,
-	ledger cloudLedger,
+	ledger Ledger,
 	stage stageFunc,
 	fail func(error),
 ) {
 	checkout := m.Checkouts[0]
-	var started sessions.CloudStarted
-	if err := stage(sessionsdomain.StageAgent, false, func() error {
+	var started domain.CloudStarted
+	if err := stage(domain.StageAgent, false, func() error {
 		var err error
-		started, err = h.codexCloud().Start(ctx, checkout.RepositoryFullName, checkout.BaseBranch, m.Prompt, m.CodexEnvironment)
+		started, err = h.opts.Codex().Start(ctx, checkout.RepositoryFullName, checkout.BaseBranch, m.Prompt, m.CodexEnvironment)
 		return err
 	}); err != nil {
 		fail(err)
 		return
 	}
-	if err := ledger.record(m.SessionID, h.account(), codexCloudAgent, started, time.Now()); err != nil {
-		h.logger.Warn("cloud start not remembered", "session", m.SessionID, "error", err)
+	if err := ledger.Record(m.SessionID, h.opts.Account, codexCloudAgent, started, time.Now()); err != nil {
+		h.opts.Logger.Warn("cloud start not remembered", "session", m.SessionID, "error", err)
 	}
-	h.reportCloudStarted(m.SessionID, started)
-	h.reportCodexStatus(ledger, m.SessionID, sessions.CodexPending)
+	h.reportStarted(m.SessionID, started)
+	h.reportCodexStatus(ledger, m.SessionID, domain.CodexPending)
 }
 
-// watchCodexCloud asks Codex where the host's unsettled tasks stand, for as
+// WatchCodex asks Codex where the host's unsettled tasks stand, for as
 // long as the daemon lives.
-func (h *linkHandler) watchCodexCloud(ctx context.Context) {
+func (h *Handler) WatchCodex(ctx context.Context) {
 	wait := codexCloudPoll
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
@@ -78,9 +76,9 @@ func (h *linkHandler) watchCodexCloud(ctx context.Context) {
 			return
 		case <-timer.C:
 		}
-		if err := h.pollCodexCloud(ctx); err != nil {
+		if err := h.pollCodex(ctx); err != nil {
 			wait = min(wait*2, codexCloudPollMax)
-			h.logger.Warn("codex cloud status not read", slog.Duration("next", wait), slog.Any("error", err))
+			h.opts.Logger.Warn("codex cloud status not read", slog.Duration("next", wait), slog.Any("error", err))
 		} else {
 			wait = codexCloudPoll
 		}
@@ -88,7 +86,7 @@ func (h *linkHandler) watchCodexCloud(ctx context.Context) {
 	}
 }
 
-// pollCodexCloud asks Codex where each unsettled thread the host started
+// pollCodex asks Codex where each unsettled thread the host started
 // stands, and reports each one whose status moved. A thread it cannot read
 // (archived, deleted, refused) is skipped and stays as last reported, so one
 // does not hold the others back; only ChatGPT's own "wait" or a refused
@@ -96,21 +94,21 @@ func (h *linkHandler) watchCodexCloud(ctx context.Context) {
 // task (`task_…`, from a runner that drove `codex cloud`) is not asked about:
 // the current service does not know it. With nothing to watch, Codex is not
 // asked.
-func (h *linkHandler) pollCodexCloud(ctx context.Context) error {
-	ledger := newCloudLedger(h.daemon.Paths.State())
-	watched := ledger.unsettled(h.account(), codexCloudAgent, sessions.CodexSettled, time.Now().Add(-codexCloudWatchFor))
+func (h *Handler) pollCodex(ctx context.Context) error {
+	ledger := NewLedger(h.opts.StateDir)
+	watched := ledger.unsettled(h.opts.Account, codexCloudAgent, domain.CodexSettled, time.Now().Add(-codexCloudWatchFor))
 	var unread error
 	for _, w := range watched {
 		if strings.HasPrefix(w.ID, "task_") {
 			continue
 		}
-		status, err := h.codexCloud().Status(ctx, w.ID)
+		status, err := h.opts.Codex().Status(ctx, w.ID)
 		if err != nil {
 			if pe := problem.From(err); pe != nil &&
-				(pe.Code == sessionsdomain.ErrCodexRateLimited.Code || pe.Code == sessionsdomain.ErrCodexCloudSignIn.Code) {
+				(pe.Code == domain.ErrCodexRateLimited.Code || pe.Code == domain.ErrCodexCloudSignIn.Code) {
 				return err
 			}
-			h.logger.Warn("codex cloud thread not read", "thread", w.ID, "error", err)
+			h.opts.Logger.Warn("codex cloud thread not read", "thread", w.ID, "error", err)
 			unread = err
 			continue
 		}
@@ -130,7 +128,7 @@ func (h *linkHandler) pollCodexCloud(ctx context.Context) error {
 // event: one held in memory when the runner ends is reported again by the
 // next poll, never lost behind a ledger that says it was sent. While it waits
 // for that ack, a poll that sees the same status again sends nothing more.
-func (h *linkHandler) reportCodexStatus(ledger cloudLedger, sessionID, status string) {
+func (h *Handler) reportCodexStatus(ledger Ledger, sessionID, status string) {
 	kind, payload, known := codexStatusEvent(status)
 	if !known {
 		return
@@ -139,10 +137,10 @@ func (h *linkHandler) reportCodexStatus(ledger cloudLedger, sessionID, status st
 		return
 	}
 	h.codexReporting.Store(sessionID, status)
-	h.reporter.AppendSettled(sessionID, kind, payload, func() {
+	h.opts.Reporter.AppendSettled(sessionID, kind, payload, func() {
 		h.codexReporting.CompareAndDelete(sessionID, status)
 		if err := ledger.reported(sessionID, status); err != nil {
-			h.logger.Warn("codex cloud status not remembered", "session", sessionID, "error", err)
+			h.opts.Logger.Warn("codex cloud status not remembered", "session", sessionID, "error", err)
 		}
 	})
 }
@@ -151,26 +149,14 @@ func (h *linkHandler) reportCodexStatus(ledger cloudLedger, sessionID, status st
 // for a status this runner does not know.
 func codexStatusEvent(status string) (string, map[string]any, bool) {
 	switch status {
-	case sessions.CodexPending:
+	case domain.CodexPending:
 		return "agent.observed", map[string]any{"state": "working"}, true
-	case sessions.CodexReady, sessions.CodexApplied:
+	case domain.CodexReady, domain.CodexApplied:
 		return "agent.observed", map[string]any{"state": "done"}, true
-	case sessions.CodexError:
+	case domain.CodexError:
 		return "session.failed", map[string]any{
 			"detail": "Codex cloud reported the task failed or stopped; its thread in Codex says why",
 		}, true
 	}
 	return "", nil, false
-}
-
-func (h *linkHandler) codexCloud() sessions.CodexCloud {
-	if h.daemon.CodexCloud != nil {
-		return h.daemon.CodexCloud
-	}
-	// The account's own ChatGPT sign-in, in its own Codex home.
-	home := ""
-	if h.daemon.Homes != nil {
-		home = h.daemon.Homes.Home(h.account(), sessionsdomain.AgentCodex)
-	}
-	return sessions.NewCodexCloud(home)
 }

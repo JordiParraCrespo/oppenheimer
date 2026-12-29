@@ -8,6 +8,7 @@ import (
 	"time"
 
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
@@ -181,7 +182,7 @@ func (d *Daemon) claimUnowned(logger *slog.Logger) {
 		logger.Info("sessions an older runner made are now their account's", slog.Any("sessions", claimed))
 	}
 	if migrated != "" && slices.Contains(accounts, migrated) {
-		if err := newCloudLedger(d.Paths.State()).claim(migrated); err != nil {
+		if err := sessions.NewCloudLedger(d.Paths.State()).Claim(migrated); err != nil {
 			logger.Warn("could not claim the cloud starts an older runner recorded", slog.Any("error", err))
 		}
 	}

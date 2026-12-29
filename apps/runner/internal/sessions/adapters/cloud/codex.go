@@ -18,7 +18,7 @@ package cloud
 // The budget. OpenAI publishes no limit for this service; it counts against
 // the ChatGPT account the host is signed in as, so that is the bucket. A
 // start is two calls (Prewarm, AddUserMessage); following one is one
-// ListTurns a minute per unsettled task (internal/daemon/link_cloud_codex.go).
+// ListTurns a minute per unsettled task (adapters/cloudsessions/codex.go).
 // "Stop" is HTTP 429 or gRPC RESOURCE_EXHAUSTED: the account is paused for
 // the answer's Retry-After (a minute when it names none), nothing is sent for
 // it until then, and the refusal is SESS_011.
@@ -60,27 +60,6 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
-
-// The statuses a Codex cloud task is reported in, as the host's ledger keeps
-// them.
-const (
-	// CodexPending is a task queued or running.
-	CodexPending = "pending"
-	// CodexReady is a finished task whose diff is ready to apply.
-	CodexReady = "ready"
-	// CodexApplied is a finished task whose diff was applied somewhere: a
-	// status only the CLI this runner used to drive reported, kept so a
-	// ledger written then still reads as settled.
-	CodexApplied = "applied"
-	// CodexError is a task that failed or was stopped.
-	CodexError = "error"
-)
-
-// CodexSettled reports whether a task's status will not change again on its
-// own: finished or failed.
-func CodexSettled(status string) bool {
-	return status == CodexReady || status == CodexApplied || status == CodexError
-}
 
 // CodexDefaultEnvironment is the environment a thread for a repository starts
 // in when none is picked: Codex's own default, with the repository checked
@@ -177,11 +156,11 @@ func (c Codex) Status(ctx context.Context, threadID string) (string, error) {
 	}
 	switch latestTurnStatus(raw) {
 	case turnCompleted:
-		return CodexReady, nil
+		return domain.CodexReady, nil
 	case turnFailed, turnInterrupted:
-		return CodexError, nil
+		return domain.CodexError, nil
 	default:
-		return CodexPending, nil
+		return domain.CodexPending, nil
 	}
 }
 

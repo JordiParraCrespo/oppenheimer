@@ -70,7 +70,7 @@ type Deps struct {
 	Worktrees  *sessions.Worktrees
 	WorkFolder *sessions.WorkFolder
 	// ClaudeCloud starts a task in Claude Code's cloud with an account's own
-	// `claude` (link_cloud.go).
+	// `claude`.
 	ClaudeCloud func(account string, env []string) sessions.ClaudeCloud
 	// Homes is where each account's agents keep their homes and logins.
 	Homes AgentHomes
@@ -91,8 +91,7 @@ type Deps struct {
 	WriteNote func(session sessionsdomain.Session, device *devdomain.Device)
 
 	// CodexCloud and AntigravityCloud are ones a test hands in; without one,
-	// each start uses the host's own sign-in (link_cloud_codex.go,
-	// link_cloud_antigravity.go).
+	// each start uses the account's own sign-in (link_cloud.go).
 	CodexCloud       sessions.CodexCloud       //exhaustruct:optional
 	AntigravityCloud sessions.AntigravityCloud //exhaustruct:optional
 	// WhatsApp and Telegram are channels a test hands in; without one, each
