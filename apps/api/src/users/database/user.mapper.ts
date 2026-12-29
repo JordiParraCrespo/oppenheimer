@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import type { Mapper } from '@oppenheimer/backend-ddd';
-import type { CredentialOwner } from '../auth/domain/scope-context.types';
-import { UserOrmEntity } from './database/user.orm-entity';
-import { UserEntity } from './domain/user.entity';
-import { Email } from './domain/value-objects/email.value-object';
-import { Username } from './domain/value-objects/username.value-object';
-import { UserResponseDto } from './dtos/user.response.dto';
+import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
+import { UserEntity } from '../domain/user.entity';
+import { Email } from '../domain/value-objects/email.value-object';
+import { Username } from '../domain/value-objects/username.value-object';
+import { UserOrmEntity } from './user.orm-entity';
+
+/** The display name Better Auth (and every screen that reads `user.name`) shows. */
+function displayNameOf(entity: UserEntity): string {
+  return `${entity.firstName} ${entity.lastName}`.trim();
+}
 
 /**
  * `toPersistence` writes only the profile columns the application owns. `name`, Better
@@ -16,7 +19,7 @@ import { UserResponseDto } from './dtos/user.response.dto';
  * racing a ban would write a stale `banned = false` back over it.
  */
 @Injectable()
-export class UserMapper implements Mapper<UserEntity, UserOrmEntity, UserResponseDto> {
+export class UserMapper implements PersistenceMapper<UserEntity, UserOrmEntity> {
   toPersistence(entity: UserEntity): UserOrmEntity {
     const record = new UserOrmEntity();
     record.id = entity.id;
@@ -57,40 +60,4 @@ export class UserMapper implements Mapper<UserEntity, UserOrmEntity, UserRespons
       },
     });
   }
-
-  /**
-   * The shape the auth kernel puts on `request.user` for a scoped credential.
-   * It is the live account, not a copy taken when the credential was issued,
-   * so the roles the policies guard reads are always current.
-   */
-  toCredentialOwner(entity: UserEntity): CredentialOwner {
-    return {
-      id: entity.id,
-      email: entity.email,
-      firstName: entity.firstName,
-      lastName: entity.lastName,
-      role: entity.role,
-      isActive: entity.isActive,
-      emailVerified: entity.emailVerified,
-    };
-  }
-
-  toResponse(entity: UserEntity): UserResponseDto {
-    const dto = new UserResponseDto();
-    dto.id = entity.id;
-    dto.email = entity.email;
-    dto.firstName = entity.firstName;
-    dto.lastName = entity.lastName;
-    dto.role = entity.role;
-    dto.isActive = entity.isActive;
-    dto.emailVerified = entity.emailVerified;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
-    return dto;
-  }
-}
-
-/** The display name Better Auth (and every screen that reads `user.name`) shows. */
-function displayNameOf(entity: UserEntity): string {
-  return `${entity.firstName} ${entity.lastName}`.trim();
 }

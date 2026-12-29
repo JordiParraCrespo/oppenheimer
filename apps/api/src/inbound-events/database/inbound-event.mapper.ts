@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { isExternalTriggerSource, TRIGGER_SUBJECT_KINDS } from '@oppenheimer/shared/automations';
-import type { InboundDeliveryOrmEntity } from './database/inbound-delivery.orm-entity';
-import type { InboundEventOrmEntity } from './database/inbound-event.orm-entity';
 import type {
   ExternalEvent,
   ExternalEventContext,
   InboundDelivery,
   StoredExternalEvent,
-} from './domain/external-event.types';
+} from '../domain/external-event.types';
+import type { InboundDeliveryOrmEntity } from './inbound-delivery.orm-entity';
+import type { InboundEventOrmEntity } from './inbound-event.orm-entity';
 
 /** The `inbound_event` columns a stored event is written with, in order. */
 export const INBOUND_EVENT_INSERT_COLUMNS = [

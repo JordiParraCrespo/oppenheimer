@@ -8,7 +8,7 @@ import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support'
 import { RoleGrantPolicy } from '../../../application/role-grant.policy';
 import type { RoleEntity } from '../../../domain/role.entity';
 import { RoleErrors } from '../../../domain/role.errors';
-import { RoleMapper } from '../../../roles.mapper';
+import { RoleResponseMapper } from '../../../dtos/roles-response.mapper';
 import type { CreateRoleCommand } from '../create-role.command';
 import { CreateRoleCommandHandler } from '../create-role.command-handler';
 import { CreateRoleHttpController } from '../create-role.http.controller';
@@ -46,7 +46,7 @@ describe('CreateRoleHttpController with no active organization', () => {
     const controller = new CreateRoleHttpController(
       commandBusFake(commandBus.execute),
       queryBusFake(queryBus.execute),
-      new RoleMapper(),
+      new RoleResponseMapper(),
     );
     // What the guards leave on the request: the caller's ability, and no tenant.
     const request = { headers: {}, ability, tenant: { organizationId: null } };

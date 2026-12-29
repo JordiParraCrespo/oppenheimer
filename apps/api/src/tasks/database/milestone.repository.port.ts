@@ -2,7 +2,12 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { KeysetCursor } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { MilestoneEntity } from '../domain/milestone.entity';
-import type { MilestoneProgress } from '../milestone.mapper';
+
+/** How far a milestone is: its tasks, and those of them Done. Read by the query, never stored. */
+export interface MilestoneProgress {
+  done: number;
+  total: number;
+}
 
 export interface MilestoneWithProgress {
   milestone: MilestoneEntity;

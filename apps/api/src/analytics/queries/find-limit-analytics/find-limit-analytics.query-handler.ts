@@ -7,8 +7,8 @@ import type {
   SessionAnalyticsReader,
 } from '../../../sessions/database/session-analytics.repository.port';
 import { SESSION_ANALYTICS_READER } from '../../../sessions/sessions.di-tokens';
-import { AnalyticsMapper } from '../../analytics.mapper';
 import { limitBucketMs, planLimits } from '../../domain/plan-limits.policy';
+import { AnalyticsResponseMapper } from '../../dtos/analytics-response.mapper';
 import type { LimitAnalyticsResponseDto } from '../../dtos/limit-analytics.response.dto';
 import { FindLimitAnalyticsQuery } from './find-limit-analytics.query';
 
@@ -24,7 +24,7 @@ export class FindLimitAnalyticsQueryHandler
   constructor(
     @Inject(SESSION_ANALYTICS_READER)
     private readonly sessions: SessionAnalyticsReader,
-    private readonly mapper: AnalyticsMapper,
+    private readonly mapper: AnalyticsResponseMapper,
   ) {}
 
   async execute({ scope, range }: FindLimitAnalyticsQuery): Promise<LimitAnalyticsResponseDto> {

@@ -6,12 +6,9 @@ import type {
   WorkOpenMilestone,
   WorkReport,
   WorkRow,
-} from './domain/work-analytics.policy';
-import type { WorkAnalyticsResponseDto, WorkRowDto } from './dtos/work-analytics.response.dto';
-import {
-  WorkMilestonesMetaDto,
-  WorkMilestonesResponseDto,
-} from './dtos/work-milestones.response.dto';
+} from '../domain/work-analytics.policy';
+import type { WorkAnalyticsResponseDto, WorkRowDto } from './work-analytics.response.dto';
+import { WorkMilestonesMetaDto, WorkMilestonesResponseDto } from './work-milestones.response.dto';
 
 const round = (value: number | null, places = 2) =>
   value === null ? null : Math.round(value * 10 ** places) / 10 ** places;
@@ -25,7 +22,7 @@ const cents = (value: string | null) => (value === null ? null : roundHalfUp(Num
 
 /** The Work tab's report, as the response the tab draws. */
 @Injectable()
-export class WorkAnalyticsMapper {
+export class WorkAnalyticsResponseMapper {
   toResponse(input: {
     from: string;
     to: string;

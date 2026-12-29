@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
-import { UserMapper } from '../../user.mapper';
+import { UserMapper } from '../user.mapper';
 import { UserOrmEntity } from '../user.orm-entity';
 import { UserRepository } from '../user.repository';
 

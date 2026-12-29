@@ -19,7 +19,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { TaskEntity } from '../../domain/task.entity';
 import { TaskResponseDto } from '../../dtos/task.response.dto';
-import { TaskMapper } from '../../task.mapper';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTaskQuery } from './find-task.query';
 
 @ApiTags('Tasks')
@@ -31,7 +31,7 @@ import { FindTaskQuery } from './find-task.query';
 export class FindTaskHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Get(':id')

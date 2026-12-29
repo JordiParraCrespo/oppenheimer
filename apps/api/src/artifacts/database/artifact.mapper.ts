@@ -1,19 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { storableText } from '@oppenheimer/backend-core';
-import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
 import type { ArtifactFormat } from '@oppenheimer/shared';
-import { ArtifactOrmEntity } from './database/artifact.orm-entity';
-import { ArtifactEntity, type ArtifactSummary } from './domain/artifact.entity';
-import {
-  ArtifactResponseDto,
-  ArtifactSummaryResponseDto,
-  SharedArtifactResponseDto,
-} from './dtos/artifact.response.dto';
+import { ArtifactEntity, type ArtifactSummary } from '../domain/artifact.entity';
+import { ArtifactOrmEntity } from './artifact.orm-entity';
 
 @Injectable()
-export class ArtifactMapper
-  implements Mapper<ArtifactEntity, ArtifactOrmEntity, ArtifactResponseDto>
-{
+export class ArtifactMapper implements PersistenceMapper<ArtifactEntity, ArtifactOrmEntity> {
   toPersistence(entity: ArtifactEntity): ArtifactOrmEntity {
     const record = new ArtifactOrmEntity();
     record.id = entity.id;
@@ -60,45 +53,5 @@ export class ArtifactMapper
       createdAt: new Date(String(row.createdAt)),
       updatedAt: new Date(String(row.updatedAt)),
     };
-  }
-
-  toResponse(entity: ArtifactEntity): ArtifactResponseDto {
-    const dto = new ArtifactResponseDto();
-    dto.id = entity.id;
-    dto.botId = entity.botId;
-    dto.title = entity.title;
-    dto.format = entity.format;
-    dto.length = entity.content.length;
-    dto.content = entity.content;
-    dto.shareSlug = entity.shareSlug;
-    dto.sharedAt = entity.sharedAt?.toISOString() ?? null;
-    dto.createdAt = entity.createdAt.toISOString();
-    dto.updatedAt = entity.updatedAt.toISOString();
-    return dto;
-  }
-
-  /** The public link's answer: the page alone, never its workspace, its bot or its id. */
-  toSharedResponse(entity: ArtifactEntity, runsHtml: boolean): SharedArtifactResponseDto {
-    const dto = new SharedArtifactResponseDto();
-    dto.runsHtml = runsHtml;
-    dto.title = entity.title;
-    dto.format = entity.format;
-    dto.content = entity.content;
-    dto.updatedAt = entity.updatedAt.toISOString();
-    return dto;
-  }
-
-  toSummaryResponse(summary: ArtifactSummary): ArtifactSummaryResponseDto {
-    const dto = new ArtifactSummaryResponseDto();
-    dto.id = summary.id;
-    dto.botId = summary.botId;
-    dto.title = summary.title;
-    dto.format = summary.format;
-    dto.length = summary.length;
-    dto.shareSlug = summary.shareSlug;
-    dto.sharedAt = summary.sharedAt?.toISOString() ?? null;
-    dto.createdAt = summary.createdAt.toISOString();
-    dto.updatedAt = summary.updatedAt.toISOString();
-    return dto;
   }
 }

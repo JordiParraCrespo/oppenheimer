@@ -11,7 +11,7 @@ export interface DeploymentSettings {
   unattendedAfterMinutes: number;
 }
 
-export class CapabilitiesMapper {
+export class CapabilitiesResponseMapper {
   /**
    * Each link is gated on its capability, not on the setting it is built
    * from: the GitHub App is only usable when all six of its settings are

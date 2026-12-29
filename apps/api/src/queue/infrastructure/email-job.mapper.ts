@@ -13,7 +13,7 @@ import type {
   InvitationEmailJob,
   LinkEmailJob,
   WelcomeEmailJob,
-} from './infrastructure/email-job.types';
+} from './email-job.types';
 
 /**
  * The processor resolves one recipient locale, binds a formatter to it, and

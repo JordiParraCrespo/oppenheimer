@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
 import { SafeMath } from '@oppenheimer/math';
-import type { AnalyticsBreakdownPage } from './domain/analytics-breakdown.policy';
-import type { FailingToolRow, ToolReport, ToolRow } from './domain/tool-analytics.policy';
-import { ToolAnalyticsResponseDto, ToolAnalyticsToolDto } from './dtos/tool-analytics.response.dto';
-import { ToolAnalyticsBreakdownResponseDto } from './dtos/tool-analytics-breakdown.response.dto';
+import type { AnalyticsBreakdownPage } from '../domain/analytics-breakdown.policy';
+import type { FailingToolRow, ToolReport, ToolRow } from '../domain/tool-analytics.policy';
+import { ToolAnalyticsResponseDto, ToolAnalyticsToolDto } from './tool-analytics.response.dto';
+import { ToolAnalyticsBreakdownResponseDto } from './tool-analytics-breakdown.response.dto';
 
 export interface ToolSourcesForResponse {
   range: { from: string; to: string; timeZone: string; projectId: string | null };
@@ -31,7 +31,7 @@ const failureRate = (row: FailingToolRow): number =>
 
 /** AI's Tools page's report, as the responses the page and its table draw. */
 @Injectable()
-export class ToolAnalyticsMapper {
+export class ToolAnalyticsResponseMapper {
   /** The page's figures and its ranked lists; every tool is the table's, a page at a time. */
   toToolsResponse(sources: ToolSourcesForResponse): ToolAnalyticsResponseDto {
     const { report } = sources;

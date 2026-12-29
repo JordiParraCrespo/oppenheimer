@@ -31,7 +31,7 @@
   "apps/api/src/hosts/infrastructure/seal.util.ts": 3,
   "apps/api/src/inbound-events/application/external-event-source.registry.ts": 1,
   "apps/api/src/inbound-events/application/watched-subjects.registry.ts": 2,
-  "apps/api/src/inbound-events/inbound-event.mapper.ts": 2,
+  "apps/api/src/inbound-events/database/inbound-event.mapper.ts": 2,
   "apps/api/src/openapi-document.ts": 1,
   "apps/api/src/outbox/infrastructure/backlog-metrics.adapter.ts": 1,
   "apps/api/src/outbox/infrastructure/outbox-relay.adapter.ts": 1,

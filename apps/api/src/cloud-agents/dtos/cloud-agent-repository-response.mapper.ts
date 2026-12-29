@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
-import type { CloudAgentRepositoryListing } from './application/cloud-agent-provider.port';
-import type { CloudAgentRepositoryPageResponseDto } from './dtos/cloud-agent-model.response.dto';
+import type { CloudAgentRepositoryListing } from '../application/cloud-agent-provider.port';
+import type { CloudAgentRepositoryPageResponseDto } from './cloud-agent-model.response.dto';
 
 @Injectable()
-export class CloudAgentRepositoryMapper {
+export class CloudAgentRepositoryResponseMapper {
   /**
    * The page `query` asks for of a vendor's whole answer, by URL and each URL
    * once: the vendor promises no order, and an answer asked again between two

@@ -1,9 +1,9 @@
 import type { VoiceStatusDto, VoiceTranscriptionDto } from '@oppenheimer/shared';
-import type { SpeechProvider } from './application/transcription/speech-provider.port';
-import type { HeardClip } from './application/transcription/voice-transcription.resolver';
+import type { SpeechProvider } from '../application/transcription/speech-provider.port';
+import type { HeardClip } from '../application/transcription/voice-transcription.resolver';
 
 /** What dictation answers: a transcription, and whether a workspace can dictate at all. */
-export class VoiceTranscriptionMapper {
+export class VoiceTranscriptionResponseMapper {
   static toResponse(heard: HeardClip, polished: string | null): VoiceTranscriptionDto {
     return {
       text: polished ?? heard.raw,

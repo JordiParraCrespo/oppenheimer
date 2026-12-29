@@ -10,8 +10,8 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { GithubInstallationEntity } from '../../domain/github-installation.entity';
+import { GithubInstallationResponseMapper } from '../../dtos/github-installation-response.mapper';
 import { InstallationResponseDto } from '../../dtos/installation.response.dto';
-import { GithubInstallationMapper } from '../../github-installation.mapper';
 import { FindInstallationsQuery } from './find-installations.query';
 
 @ApiTags('GitHub installations')
@@ -23,7 +23,7 @@ import { FindInstallationsQuery } from './find-installations.query';
 export class FindInstallationsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: GithubInstallationMapper,
+    private readonly mapper: GithubInstallationResponseMapper,
   ) {}
 
   @Get()

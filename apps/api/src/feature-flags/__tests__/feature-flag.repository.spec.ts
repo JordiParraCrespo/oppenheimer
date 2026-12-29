@@ -2,10 +2,10 @@ import type { EntityManager } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
+import { FeatureFlagMapper } from '../database/feature-flag.mapper';
 import { FeatureFlagOrmEntity } from '../database/feature-flag.orm-entity';
 import { FeatureFlagRepository } from '../database/feature-flag.repository';
 import { FeatureFlagEntity } from '../domain/feature-flag.entity';
-import { FeatureFlagMapper } from '../feature-flag.mapper';
 
 /** A repository whose transaction is one fake manager that records what runs on it. */
 function repository() {

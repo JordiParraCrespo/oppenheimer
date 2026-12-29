@@ -1,10 +1,10 @@
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { UserMapper } from '../database/user.mapper';
 import { UserOrmEntity } from '../database/user.orm-entity';
 import { UserRepository } from '../database/user.repository';
 import type { FindUsersParams } from '../database/user.repository.port';
-import { UserMapper } from '../user.mapper';
 
 /**
  * `UserRepository.findUsers` pages a total order: newest first, then the id,

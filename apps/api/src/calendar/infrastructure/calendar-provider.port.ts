@@ -40,6 +40,12 @@ export interface ProviderCalendarEvent {
   dedupeKey: string;
 }
 
+/** A provider's event, and the connection it was read from. */
+export interface ConnectionCalendarEvent {
+  connectionId: string;
+  event: ProviderCalendarEvent;
+}
+
 /** One account's events, and the account the refreshed token says it is, when it says. */
 export interface ProviderEventsRead {
   events: ProviderCalendarEvent[];

@@ -4,9 +4,9 @@ import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-suppor
 import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { RoleEntity } from '../../domain/role.entity';
 import { Permission } from '../../domain/value-objects/permission.value-object';
-import { RoleMapper } from '../../roles.mapper';
 import { RoleOrmEntity } from '../role.orm-entity';
 import { RoleRepository } from '../role.repository';
+import { RoleMapper } from '../roles.mapper';
 
 function roleIn(organizationId: string | null): RoleEntity {
   return RoleEntity.create({

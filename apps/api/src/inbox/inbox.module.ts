@@ -11,17 +11,19 @@ import { PutInboxMarkCommandHandler } from './commands/put-inbox-mark/put-inbox-
 import { PutInboxMarkHttpController } from './commands/put-inbox-mark/put-inbox-mark.http.controller';
 import { PutInboxMarksCommandHandler } from './commands/put-inbox-marks/put-inbox-marks.command-handler';
 import { PutInboxMarksHttpController } from './commands/put-inbox-marks/put-inbox-marks.http.controller';
+import { InboxMarkMapper } from './database/inbox-mark.mapper';
 import { InboxMarkOrmEntity } from './database/inbox-mark.orm-entity';
 import { InboxMarkRepository } from './database/inbox-mark.repository';
+import { InboxReportMapper } from './database/inbox-report.mapper';
 import { InboxReportOrmEntity } from './database/inbox-report.orm-entity';
 import { InboxReportRepository } from './database/inbox-report.repository';
+import { InboxMarkResponseMapper } from './dtos/inbox-mark-response.mapper';
+import { InboxReportResponseMapper } from './dtos/inbox-report-response.mapper';
 import {
   INBOX_MARK_REPOSITORY,
   INBOX_REPORT_FILES,
   INBOX_REPORT_REPOSITORY,
 } from './inbox.di-tokens';
-import { InboxMarkMapper } from './inbox-mark.mapper';
-import { InboxReportMapper } from './inbox-report.mapper';
 import { StorageInboxReportFilesAdapter } from './infrastructure/storage-inbox-report-files.adapter';
 import { FindInboxMarkQueryHandler } from './queries/find-inbox-mark/find-inbox-mark.query-handler';
 import { FindInboxMarksHttpController } from './queries/find-inbox-marks/find-inbox-marks.http.controller';
@@ -68,6 +70,7 @@ import { ReadInboxReportImageQueryHandler } from './queries/read-inbox-report-im
     LookupInboxMarksQueryHandler,
     FindInboxMarkQueryHandler,
     InboxMarkMapper,
+    InboxMarkResponseMapper,
     { provide: INBOX_MARK_REPOSITORY, useClass: InboxMarkRepository },
     PostInboxReportCommandHandler,
     AnswerInboxReportCommandHandler,
@@ -75,6 +78,7 @@ import { ReadInboxReportImageQueryHandler } from './queries/read-inbox-report-im
     FindInboxReportQueryHandler,
     ReadInboxReportImageQueryHandler,
     InboxReportMapper,
+    InboxReportResponseMapper,
     { provide: INBOX_REPORT_REPOSITORY, useClass: InboxReportRepository },
     { provide: INBOX_REPORT_FILES, useClass: StorageInboxReportFilesAdapter },
   ],

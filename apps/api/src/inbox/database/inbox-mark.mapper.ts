@@ -1,18 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
 import type { InboxMark } from '@oppenheimer/shared';
-import type { ListPage } from '../config/list-page';
-import { toListPageResponse } from '../config/list-page.dto';
-import { inboxMarkCursor } from './application/inbox-mark-cursor.policy';
-import { InboxMarkOrmEntity } from './database/inbox-mark.orm-entity';
-import { InboxMarkEntity } from './domain/inbox-mark.entity';
-import type { InboxMarkPageResponseDto } from './dtos/inbox-mark.response.dto';
-import { InboxMarkResponseDto } from './dtos/inbox-mark.response.dto';
+import { InboxMarkEntity } from '../domain/inbox-mark.entity';
+import { InboxMarkOrmEntity } from './inbox-mark.orm-entity';
 
 @Injectable()
-export class InboxMarkMapper
-  implements Mapper<InboxMarkEntity, InboxMarkOrmEntity, InboxMarkResponseDto>
-{
+export class InboxMarkMapper implements PersistenceMapper<InboxMarkEntity, InboxMarkOrmEntity> {
   toPersistence(entity: InboxMarkEntity): InboxMarkOrmEntity {
     const record = new InboxMarkOrmEntity();
     record.id = entity.id;
@@ -37,18 +30,5 @@ export class InboxMarkMapper
         until: record.until,
       },
     });
-  }
-
-  toResponse(entity: InboxMarkEntity): InboxMarkResponseDto {
-    const dto = new InboxMarkResponseDto();
-    dto.itemKey = entity.itemKey;
-    dto.mark = entity.mark;
-    dto.until = entity.until?.toISOString() ?? null;
-    dto.updatedAt = entity.updatedAt.toISOString();
-    return dto;
-  }
-
-  toPageResponse(page: ListPage<InboxMarkEntity>, limit: number): InboxMarkPageResponseDto {
-    return toListPageResponse(page, limit, inboxMarkCursor.encode, (row) => this.toResponse(row));
   }
 }

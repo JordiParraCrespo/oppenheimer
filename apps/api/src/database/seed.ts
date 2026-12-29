@@ -12,9 +12,9 @@ import { AssignDefaultRoleCommand } from '../roles/commands/assign-default-role/
 import { AssignDefaultRoleCommandHandler } from '../roles/commands/assign-default-role/assign-default-role.command-handler';
 import { RoleOrmEntity } from '../roles/database/role.orm-entity';
 import { RoleRepository } from '../roles/database/role.repository';
+import { RoleMapper } from '../roles/database/roles.mapper';
 import { UserRoleOrmEntity } from '../roles/database/user-role.orm-entity';
 import { UserRoleRepository } from '../roles/database/user-role.repository';
-import { RoleMapper } from '../roles/roles.mapper';
 import { UserOrmEntity } from '../users/database/user.orm-entity';
 
 const dataSource = new DataSource(cliDataSourceOptions);

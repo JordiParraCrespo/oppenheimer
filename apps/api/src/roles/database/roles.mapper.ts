@@ -1,16 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { Mapper } from '@oppenheimer/backend-ddd';
-import type { ListPage } from '../config/list-page';
-import { toListPageResponse } from '../config/list-page.dto';
-import { userRoleCursor } from './application/user-role-cursor.policy';
-import { RoleOrmEntity } from './database/role.orm-entity';
-import { RoleEntity } from './domain/role.entity';
-import { Permission } from './domain/value-objects/permission.value-object';
-import type { UserRolePageResponseDto } from './dtos/role.response.dto';
-import { RoleResponseDto } from './dtos/role.response.dto';
+import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
+import { RoleEntity } from '../domain/role.entity';
+import { Permission } from '../domain/value-objects/permission.value-object';
+import { RoleOrmEntity } from './role.orm-entity';
 
 @Injectable()
-export class RoleMapper implements Mapper<RoleEntity, RoleOrmEntity, RoleResponseDto> {
+export class RoleMapper implements PersistenceMapper<RoleEntity, RoleOrmEntity> {
   toPersistence(entity: RoleEntity): RoleOrmEntity {
     const record = new RoleOrmEntity();
     record.id = entity.id;
@@ -37,22 +32,5 @@ export class RoleMapper implements Mapper<RoleEntity, RoleOrmEntity, RoleRespons
         ),
       },
     });
-  }
-
-  toResponse(entity: RoleEntity): RoleResponseDto {
-    const dto = new RoleResponseDto();
-    dto.id = entity.id;
-    dto.name = entity.name;
-    dto.description = entity.description;
-    dto.isSystem = entity.isSystem;
-    dto.organizationId = entity.organizationId;
-    dto.permissions = entity.permissions.map((permission) => permission.toDefinition());
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
-    return dto;
-  }
-
-  toPageResponse(page: ListPage<RoleEntity>, limit: number): UserRolePageResponseDto {
-    return toListPageResponse(page, limit, userRoleCursor.encode, (row) => this.toResponse(row));
   }
 }

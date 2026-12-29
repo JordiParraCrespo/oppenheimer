@@ -13,17 +13,18 @@ import {
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository, type WhereExpressionBuilder } from 'typeorm';
 import type { MilestoneEntity } from '../domain/milestone.entity';
-import { MilestoneMapper, type MilestoneProgress } from '../milestone.mapper';
-import { PlanEventMapper } from '../plan-event.mapper';
 import { TaskResource } from '../tasks.resource';
+import { MilestoneMapper } from './milestone.mapper';
 import { MilestoneOrmEntity } from './milestone.orm-entity';
 import type {
   MilestoneInsertOutcome,
   MilestoneListFilter,
   MilestoneListPage,
+  MilestoneProgress,
   MilestoneRepositoryPort,
   MilestoneWriteOutcome,
 } from './milestone.repository.port';
+import { PlanEventMapper } from './plan-event.mapper';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
 
 const IDEMPOTENCY_CONSTRAINT = 'UQ_milestone_idempotency_key';

@@ -11,7 +11,7 @@ import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import type { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { InboxMarkResponseDto } from '../../dtos/inbox-mark.response.dto';
-import { InboxMarkMapper } from '../../inbox-mark.mapper';
+import { InboxMarkResponseMapper } from '../../dtos/inbox-mark-response.mapper';
 import { LookupInboxMarksQuery } from './lookup-inbox-marks.query';
 import { LookupInboxMarksRequest } from './lookup-inbox-marks.request.dto';
 
@@ -23,7 +23,7 @@ import { LookupInboxMarksRequest } from './lookup-inbox-marks.request.dto';
 export class LookupInboxMarksHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: InboxMarkMapper,
+    private readonly mapper: InboxMarkResponseMapper,
   ) {}
 
   // A POST because the keys are many and long; it reads and changes nothing.

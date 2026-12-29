@@ -1,17 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { Mapper } from '@oppenheimer/backend-ddd';
-import { CalendarConnectionOrmEntity } from './database/calendar-connection.orm-entity';
-import { CalendarConnectionEntity } from './domain/calendar-connection.entity';
-import { GoogleCalendarConnectionResponseDto } from './dtos/google-calendar-connection.response.dto';
+import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
+import { CalendarConnectionEntity } from '../domain/calendar-connection.entity';
+import { CalendarConnectionOrmEntity } from './calendar-connection.orm-entity';
 
 @Injectable()
 export class CalendarConnectionMapper
-  implements
-    Mapper<
-      CalendarConnectionEntity,
-      CalendarConnectionOrmEntity,
-      GoogleCalendarConnectionResponseDto
-    >
+  implements PersistenceMapper<CalendarConnectionEntity, CalendarConnectionOrmEntity>
 {
   toPersistence(entity: CalendarConnectionEntity): CalendarConnectionOrmEntity {
     const record = new CalendarConnectionOrmEntity();
@@ -45,16 +39,5 @@ export class CalendarConnectionMapper
         status: record.status,
       },
     });
-  }
-
-  /** Never the token: the account, its state and its colour. */
-  toResponse(entity: CalendarConnectionEntity): GoogleCalendarConnectionResponseDto {
-    const dto = new GoogleCalendarConnectionResponseDto();
-    dto.id = entity.id;
-    dto.accountEmail = entity.accountEmail;
-    dto.status = entity.status;
-    dto.colorIndex = entity.colorIndex;
-    dto.connectedAt = entity.createdAt.toISOString();
-    return dto;
   }
 }

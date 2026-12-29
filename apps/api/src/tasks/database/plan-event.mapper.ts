@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { PlanEventOrmEntity } from './database/plan-event.orm-entity';
-import type { PlanChange } from './domain/plan-change.types';
+import type { PlanChange } from '../domain/plan-change.types';
+import { PlanEventOrmEntity } from './plan-event.orm-entity';
 
 /** A change an aggregate recorded, as the `plan_event` row that logs it. */
 @Injectable()

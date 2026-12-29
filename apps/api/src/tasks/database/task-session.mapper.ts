@@ -1,4 +1,4 @@
-import type { TaskOfSession } from './database/task-session.repository.port';
+import type { TaskOfSession } from './task-session.repository.port';
 
 /** The task-session read's rows, as `TaskSessionRepository` reads them. */
 export class TaskSessionMapper {

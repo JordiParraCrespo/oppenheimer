@@ -1,16 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { Mapper } from '@oppenheimer/backend-ddd';
-import type { ListPage } from '../config/list-page';
-import { toListPageResponse } from '../config/list-page.dto';
-import { flagSegmentCursor } from './application/flag-segment-cursor.policy';
-import { FlagSegmentOrmEntity } from './database/flag-segment.orm-entity';
-import { FlagSegmentEntity } from './domain/flag-segment.entity';
-import type { FlagSegmentPageResponseDto } from './dtos/flag-segment.response.dto';
-import { FlagSegmentResponseDto } from './dtos/flag-segment.response.dto';
+import type { PersistenceMapper } from '@oppenheimer/backend-ddd';
+import { FlagSegmentEntity } from '../domain/flag-segment.entity';
+import { FlagSegmentOrmEntity } from './flag-segment.orm-entity';
 
 @Injectable()
 export class FlagSegmentMapper
-  implements Mapper<FlagSegmentEntity, FlagSegmentOrmEntity, FlagSegmentResponseDto>
+  implements PersistenceMapper<FlagSegmentEntity, FlagSegmentOrmEntity>
 {
   toPersistence(entity: FlagSegmentEntity): FlagSegmentOrmEntity {
     const record = new FlagSegmentOrmEntity();
@@ -36,27 +31,5 @@ export class FlagSegmentMapper
         updatedBy: record.updatedBy ?? null,
       },
     });
-  }
-
-  /** `usedBy` is the flags whose rules target it — the caller knows, the segment does not. */
-  toResponse(entity: FlagSegmentEntity, usedBy: string[] = []): FlagSegmentResponseDto {
-    const dto = new FlagSegmentResponseDto();
-    dto.key = entity.key;
-    dto.name = entity.name;
-    dto.description = entity.description;
-    dto.conditions = entity.conditions;
-    dto.usedBy = usedBy;
-    dto.updatedBy = entity.updatedBy;
-    dto.updatedAt = entity.updatedAt;
-    return dto;
-  }
-
-  toPageResponse(
-    page: ListPage<{ entity: FlagSegmentEntity; usedBy: string[] }>,
-    limit: number,
-  ): FlagSegmentPageResponseDto {
-    return toListPageResponse(page, limit, flagSegmentCursor.encode, ({ entity, usedBy }) =>
-      this.toResponse(entity, usedBy),
-    );
   }
 }

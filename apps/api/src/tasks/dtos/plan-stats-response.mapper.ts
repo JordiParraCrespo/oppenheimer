@@ -1,25 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { roundHalfUp } from '@oppenheimer/shared/decimal';
-import { sumCosts } from '../sessions/domain/usage/session-cost.policy';
-import type { PlanEventWeeklyCount } from './database/plan-event.repository.port';
+import { sumCosts } from '../../sessions/domain/usage/session-cost.policy';
+import type { PlanEventWeeklyCount } from '../database/plan-event.repository.port';
+import type { PlanUsageWeek } from '../domain/plan-usage.types';
 import {
   PlanStatsModelTokensDto,
   PlanStatsPeriodDto,
   PlanStatsProjectDto,
   PlanStatsResponseDto,
   PlanStatsTotalsDto,
-} from './dtos/plan-stats.response.dto';
-
-/** A week of one model's usage on one project, as the sessions module reports it. */
-export interface PlanUsageWeek {
-  weekStart: string;
-  projectId: string;
-  model: string | null;
-  inputTokens: number;
-  outputTokens: number;
-  /** Exact dollars, as a decimal string. */
-  costUsd: string;
-}
+} from './plan-stats.response.dto';
 
 export interface PlanStatsSources {
   from: string;
@@ -38,6 +28,7 @@ export interface PlanStatsSources {
 }
 
 const tokensOf = (week: PlanUsageWeek) => week.inputTokens + week.outputTokens;
+
 /**
  * What the weeks cost together, summed exactly and sent as the number of cents
  * `v1` carries. It rounds the number, not the string: past 15 digits the two
@@ -49,7 +40,7 @@ const costOfWeeks = (weeks: readonly PlanUsageWeek[]) =>
 
 /** Stats' weekly rows, as the response the Stats screen draws. */
 @Injectable()
-export class PlanStatsMapper {
+export class PlanStatsResponseMapper {
   toResponse(sources: PlanStatsSources): PlanStatsResponseDto {
     const dto = new PlanStatsResponseDto();
     dto.from = sources.from;

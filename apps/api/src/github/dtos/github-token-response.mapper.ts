@@ -1,23 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
-import type { ListPage } from '../config/list-page';
-import { toListPageResponse } from '../config/list-page.dto';
-import { githubTokenCursor } from './application/github-list-cursor.policy';
-import type { GithubTokenCheck, GithubTokenRecord } from './database/github-token.repository.port';
-import type { TokenRepository } from './domain/github-token.types';
-import { listingPageOf } from './domain/listing-page.policy';
+import type { ListPage } from '../../config/list-page';
+import { toListPageResponse } from '../../config/list-page.dto';
+import { githubTokenCursor } from '../application/github-list-cursor.policy';
+import type { GithubTokenRecord } from '../database/github-token.repository.port';
+import type { TokenRepository } from '../domain/github-token.types';
+import { listingPageOf } from '../domain/listing-page.policy';
+import type { GithubListRead } from '../infrastructure/github-app.port';
 import type {
   GithubTokenPageResponseDto,
   GithubTokenReadsPageResponseDto,
   GithubTokenReadsResponseDto,
   GithubTokenResponseDto,
-} from './dtos/github-token.response.dto';
-import type { GithubListRead } from './infrastructure/github-app.port';
-import type { GithubTokenInspection } from './infrastructure/github-tokens.port';
+} from './github-token.response.dto';
 
-/** A person's tokens on the wire (everything but the secret) and as they are kept. Pure: no DI, no I/O. */
+/** A person's tokens on the wire (everything but the secret). */
 @Injectable()
-export class GithubTokenMapper {
+export class GithubTokenResponseMapper {
   toResponse(token: GithubTokenRecord, usable: boolean): GithubTokenResponseDto {
     return {
       id: token.id,
@@ -41,27 +40,6 @@ export class GithubTokenMapper {
     };
   }
 
-  /** What a check of the token found, in the shape it is kept in. */
-  toCheck(inspection: GithubTokenInspection, now: Date): GithubTokenCheck {
-    return {
-      kind: inspection.kind,
-      githubUserId: inspection.githubUserId,
-      login: inspection.login,
-      scopes: inspection.scopes,
-      expiresAt: inspection.expiresAt,
-      repositories: inspection.repositories.map((repository) => ({
-        githubRepoId: repository.githubRepoId,
-        name: repository.name,
-        fullName: repository.fullName,
-        defaultBranch: repository.defaultBranch,
-        private: repository.private,
-        archived: repository.archived,
-      })),
-      stoppedShort: inspection.stoppedShort,
-      checkedAt: now,
-    };
-  }
-
   toReads(repository: TokenRepository): GithubTokenReadsResponseDto {
     return {
       githubRepoId: repository.githubRepoId,
@@ -70,19 +48,6 @@ export class GithubTokenMapper {
       tokenId: repository.tokenId,
       pinned: repository.pinned,
     };
-  }
-
-  /**
-   * The GitHub user ids a person acts as, as strings, each once: the account
-   * they connected (`grantUserId`, absent when none) and the one behind each
-   * of their tokens.
-   */
-  toUserIds(
-    grantUserId: number | null,
-    tokens: readonly Pick<GithubTokenRecord, 'githubUserId'>[],
-  ): string[] {
-    const ids = [grantUserId, ...tokens.map((token) => token.githubUserId)];
-    return [...new Set(ids.filter((id): id is number => id !== null).map(String))];
   }
 
   toPageResponse(

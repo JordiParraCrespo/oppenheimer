@@ -2,40 +2,40 @@ import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
 import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
 import { roundHalfUp } from '@oppenheimer/shared/decimal';
-import type { SessionLabel } from '../sessions/database/session-analytics.repository.port';
-import type { SessionActivityReport } from '../sessions/domain/activity/session-activity.policy';
-import type { AnalyticsBreakdownPage } from './domain/analytics-breakdown.policy';
+import type { SessionLabel } from '../../sessions/database/session-analytics.repository.port';
+import type { SessionActivityReport } from '../../sessions/domain/activity/session-activity.policy';
+import type { AnalyticsBreakdownPage } from '../domain/analytics-breakdown.policy';
 import type {
   AnalyticsPeriod,
   AnalyticsSourceFigures,
   AnalyticsTotals,
-} from './domain/analytics-report.policy';
-import type { PlanLimits } from './domain/plan-limits.policy';
+} from '../domain/analytics-report.policy';
+import type { PlanLimits } from '../domain/plan-limits.policy';
 import type {
   SessionTabBreakdownRow,
   SessionTabGroup,
   sessionsPerTask,
   sessionTabTotals,
-} from './domain/session-tab.policy';
+} from '../domain/session-tab.policy';
 import {
   AnalyticsResponseDto,
   AnalyticsSourceFiguresDto,
   AnalyticsTotalsDto,
-} from './dtos/analytics.response.dto';
+} from './analytics.response.dto';
 import {
   AnalyticsBreakdownResponseDto,
   AnalyticsBreakdownRowDto,
-} from './dtos/analytics-breakdown.response.dto';
-import { LimitAnalyticsResponseDto } from './dtos/limit-analytics.response.dto';
+} from './analytics-breakdown.response.dto';
+import { LimitAnalyticsResponseDto } from './limit-analytics.response.dto';
 import {
   SessionAnalyticsFiguresDto,
   SessionAnalyticsResponseDto,
   SessionAnalyticsTotalsDto,
-} from './dtos/session-analytics.response.dto';
+} from './session-analytics.response.dto';
 import {
   SessionAnalyticsBreakdownResponseDto,
   SessionAnalyticsBreakdownRowDto,
-} from './dtos/session-analytics-breakdown.response.dto';
+} from './session-analytics-breakdown.response.dto';
 
 export interface AnalyticsSourcesForResponse {
   range: { from: string; to: string; timeZone: string; projectId: string | null };
@@ -78,19 +78,23 @@ export interface SessionBreakdownSourcesForResponse {
 
 /** The plan's percents, split and summed as floats, so rounded as floats. */
 const round2 = (value: number) => Math.round(value * 100) / 100;
+
 const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
+
 /**
  * Exact dollars to the number of cents `v1` sends, a half cent up. It rounds
  * the number, not the string: past 15 digits the two can be a cent apart, and
  * the number is what these fields have always been rounded from.
  */
 const toCents = (value: string) => roundHalfUp(Number(value), 2);
+
 const cents = (value: string | null) => (value === null ? null : toCents(value));
+
 const seconds = (value: number | null) => (value === null ? null : Math.round(value));
 
 /** Analytics' measured rows, as the response the Analytics screen draws. */
 @Injectable()
-export class AnalyticsMapper {
+export class AnalyticsResponseMapper {
   toResponse(sources: AnalyticsSourcesForResponse): AnalyticsResponseDto {
     const { period } = sources;
     const dto = new AnalyticsResponseDto();

@@ -3,7 +3,7 @@ import { sessionAnalyticsReaderFake } from '../../../../sessions/__tests__/sessi
 import type { SessionAnalyticsReader } from '../../../../sessions/database/session-analytics.repository.port';
 import { WorkTaskLogResolver } from '../../../application/work-task-log.resolver';
 import type { WorkAnalyticsReader } from '../../../database/work-analytics.repository.port';
-import { WorkAnalyticsMapper } from '../../../work-analytics.mapper';
+import { WorkAnalyticsResponseMapper } from '../../../dtos/work-analytics-response.mapper';
 import { FindWorkAnalyticsQuery } from '../find-work-analytics.query';
 import { FindWorkAnalyticsQueryHandler } from '../find-work-analytics.query-handler';
 
@@ -69,7 +69,7 @@ describe('the Work tab’s attribution of sessions', () => {
       reader,
       sessionAnalyticsReaderFake(sessions),
       new WorkTaskLogResolver(reader),
-      new WorkAnalyticsMapper(),
+      new WorkAnalyticsResponseMapper(),
     );
     const response = await handler.execute(
       new FindWorkAnalyticsQuery({
