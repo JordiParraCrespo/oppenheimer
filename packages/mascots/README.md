@@ -23,7 +23,7 @@ that shows one is `Mascot` in
 | --- | --- | --- |
 | `assets/<name>/face.webp` | 96px, about 3 KB | a list, a tab: anywhere up to 44px |
 | `assets/<name>/still.webp` | 256px, about 8 KB | the whole character before its clip can play, and under reduced motion |
-| `assets/<name>/<mood>.mp4` | 256px, 40 to 75 KB | the whole character, moving: `idle`, `working`, `needs`, `asleep` (they loop) and `waking` (once) |
+| `assets/<name>/<mood>.mp4` | 256px, 30 to 80 KB | the whole character, moving: `idle`, `working`, `needs`, `asleep` (they loop) and `waking` (once) |
 
 A character may lack a clip: `MASCOT_FILES[name].clips[mood]` is then
 undefined, and the component idles, or shows the still.

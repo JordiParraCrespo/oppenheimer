@@ -554,7 +554,7 @@ const positionSchema = z.number().int().min(0).max(10_000);
 
 /**
  * `POST /bots`. Everything is optional: a blank bot takes the next first
- * name the workspace does not have (a physicist's, at random: "Feynman", "Curie"…), on the next avatar colour, ungrouped, with no
+ * name the workspace does not have (a physicist's, at random: "Feynman", "Curie"…), on the colour its name or its turn gives, ungrouped, with no
  * home host until one is chosen.
  */
 export const createBotSchema = z.object({
