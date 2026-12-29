@@ -158,10 +158,10 @@ func TestABlockedAgentReachesThePersonWithinSeconds(t *testing.T) {
 		if got := person.times(); got != 0 {
 			t.Errorf("announced %d times before the block lasted, want 0", got)
 		}
-		time.Sleep(2 * time.Second)
+		time.Sleep(2 * reportedEvery)
 		synctest.Wait()
 		if got := person.times(); got != 2 {
-			t.Errorf("announced %d times 5 s after the block, want 2", got)
+			t.Errorf("announced %d times 4 s after the block, want 2", got)
 		}
 		stop()
 		<-done
