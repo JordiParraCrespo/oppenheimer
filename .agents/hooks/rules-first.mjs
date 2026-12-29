@@ -92,6 +92,7 @@ const GUIDES = [
   ],
   ['apps/web/ARCHITECTURE.md', ['apps/web/src/**/*.{ts,tsx}']],
   ['apps/mobile/ARCHITECTURE.md', ['apps/mobile/**/*.{ts,tsx}']],
+  ['apps/landing/AGENTS.md', ['apps/landing/src/**/*.{astro,ts,css}']],
   ['packages/frontend/ARCHITECTURE.md', ['packages/frontend/{core,consumer}/src/**/*.{ts,tsx}']],
   ['packages/frontend/web/ARCHITECTURE.md', ['packages/frontend/web/src/**/*.{ts,tsx}']],
   ['packages/frontend/mobile/ARCHITECTURE.md', ['packages/frontend/mobile/src/**/*.{ts,tsx}']],
@@ -191,6 +192,7 @@ const RULES = [
     rule('frontend-ui'),
     [
       'apps/{web/src,web-showcase}/**/*.{tsx,css}',
+      'apps/landing/src/**/*.{astro,css}',
       'packages/frontend/{web,design-system/web}/**/*.{tsx,css}',
     ],
   ],

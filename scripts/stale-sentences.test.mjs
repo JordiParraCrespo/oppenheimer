@@ -15,7 +15,7 @@ import { memoryTree } from './practices/support/harness.mjs';
 import { additionsIn } from './stale-sentences/additions.mjs';
 import { byComment } from './stale-sentences/by-comment.mjs';
 import { codeAbout } from './stale-sentences/code.mjs';
-import { blocksIn, sentencesIn } from './stale-sentences/sentences.mjs';
+import { blocksIn, isRead, sentencesIn } from './stale-sentences/sentences.mjs';
 import { listOf, staleSentences } from './stale-sentences.mjs';
 
 /** The rarer a word, the more it counts, so each change stands in a repository that speaks of something else. */
@@ -708,6 +708,13 @@ src/ what is drawn
     assert.deepEqual(listsIn(...three, '# A title', item('four')), [whole]);
     assert.deepEqual(listsIn(...three, '', 'Text.', '', item('four')), [whole]);
     assert.deepEqual(listsIn(item('one'), item('two')), []);
+  });
+
+  it('is the comments of a page of the landing app, whose files are read too', () => {
+    const page =
+      '---\n/** The hosts, each once. */\nconst { hosts } = Astro.props;\n---\n<p>Hosts</p>\n';
+    assert.deepEqual(said('apps/landing/src/Hosts.astro', page), ['2-2 The hosts, each once.']);
+    assert.ok(isRead('apps/landing/src/Hosts.astro'));
   });
 
   it('is the comments of Go, SQL and a configuration', () => {

@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import practice from './press-inside-a-press.mjs';
+import { linesIn, saidIn } from './support/harness.mjs';
+
+const ROW = 'apps/web/src/hosts/screens/hosts-settings/host-row.tsx';
+const drawing = (...lines) => `export const Row = () => (\n${lines.join('\n')}\n);`;
+const at = (...lines) => linesIn(practice, ROW, drawing(...lines));
+
+test('a menu, a switch or a button inside the link of its row is a hit, and says inside what', () => {
+  const menu = '<DropdownMenuTrigger render={<IconButton aria-label={label} />} />';
+  const row = ['<Link to="/hosts/$id">', '<span>{host.name}</span>', menu, '</Link>'];
+  assert.deepEqual(at(...row), [4]);
+  assert.deepEqual(saidIn(practice, { [ROW]: drawing(...row) }), [
+    '`<DropdownMenuTrigger>` inside `<Link>`',
+  ]);
+  assert.deepEqual(at('<button type="button">', '<Switch checked={on} />', '</button>'), [3]);
+  assert.deepEqual(
+    at('<a href={url}>', '<div>{can ? <Button>View</Button> : null}</div>', '</a>'),
+    [3],
+  );
+});
+
+test('so is one handed to a part that draws it inside', () => {
+  assert.deepEqual(at('<Button end={<IconButton />}>Open</Button>'), [2]);
+  assert.deepEqual(at('<Link to="/">', '<Badge end={<IconButton />} />', '</Link>'), [3]);
+});
+
+test('its other actions beside the link that is stretched over the row are no hit', () => {
+  assert.deepEqual(
+    at(
+      '<div className="relative">',
+      '<Link to="/hosts/$id" className="after:absolute after:inset-0">{host.name}</Link>',
+      '<IconButton aria-label={label} className="relative" />',
+      '</div>',
+    ),
+    [],
+  );
+});
+
+test('what a part is made of is one press, not two', () => {
+  assert.deepEqual(at('<Button render={<Link to="/hosts" />}>Hosts</Button>'), []);
+  assert.deepEqual(
+    at('<DropdownMenuTrigger render={<IconButton />}><X /></DropdownMenuTrigger>'),
+    [],
+  );
+  // The way to a tooltip on a button that is disabled.
+  const told =
+    '<TooltipTrigger render={<span />}>\n<Button disabled>Save</Button>\n</TooltipTrigger>';
+  assert.deepEqual(at(told), []);
+});
+
+test('an icon called like a link is an icon', () => {
+  const icon = "import { ExternalLink } from '@oppenheimer/design-system-web/icons';\n";
+  const text = `${icon}export const Open = () => <Button>Open <ExternalLink /></Button>;`;
+  assert.deepEqual(linesIn(practice, ROW, text), []);
+  assert.deepEqual(linesIn(practice, ROW, text.replace('/icons', '')), [2]);
+});
+
+test('a press on the phone goes to the inner one, so it may have one', () => {
+  const phone = 'apps/mobile/features/hosts/components/host-row.tsx';
+  assert.deepEqual(linesIn(practice, phone, drawing('<Button>', '<Switch />', '</Button>')), []);
+});

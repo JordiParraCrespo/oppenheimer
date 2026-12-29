@@ -57,17 +57,26 @@ function sourceFile(path) {
   return EXTENSIONS.map((extension) => bare + extension).find(isFile);
 }
 
-/** The file an `exports` entry names for a subpath, with its `*` filled in. */
+/** The file that an `exports` entry names, behind however many conditions it is written. */
+const pathOf = (target) =>
+  target && typeof target === 'object' ? pathOf(target.import ?? target.default) : target;
+
+/**
+ * The file that `exports` name for a subpath, with a `*` filled in. As in Node, the
+ * entry of that very name goes first, and then the one with the most before its star.
+ */
 function exportedPath(exports, subpath) {
-  for (const [pattern, target] of Object.entries(exports)) {
-    const path = typeof target === 'string' ? target : (target?.import ?? target?.default);
-    if (typeof path !== 'string') continue;
-    if (pattern === subpath) return path;
-    const [before, after] = pattern.split('*');
-    if (after === undefined || !subpath.startsWith(before) || !subpath.endsWith(after)) continue;
-    return path.replaceAll('*', subpath.slice(before.length, subpath.length - after.length));
-  }
-  return undefined;
+  if (subpath in exports) return pathOf(exports[subpath]);
+  const [closest] = Object.entries(exports)
+    .map(([pattern, target]) => ({ ends: pattern.split('*'), target }))
+    .filter(({ ends: [before, after] }) => {
+      return after !== undefined && subpath.startsWith(before) && subpath.endsWith(after);
+    })
+    .sort((a, b) => b.ends[0].length - a.ends[0].length);
+  if (!closest) return undefined;
+  const [before, after] = closest.ends;
+  const starred = subpath.slice(before.length, subpath.length - after.length);
+  return pathOf(closest.target)?.replaceAll('*', starred);
 }
 
 const ofBuild = (path) => path.replace(/^\.\/dist\/(esm\/)?/, './src/');

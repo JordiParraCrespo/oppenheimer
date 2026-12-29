@@ -7,7 +7,7 @@
 import { isGenerated, isSample } from '../../.agents/hooks/file-kinds.mjs';
 import { isCopy, languageOf, messagesIn } from '../practices/support/messages.mjs';
 
-const CODE = /\.(ts|tsx|mts|mjs|cjs|js|go)$/;
+const CODE = /\.(ts|tsx|mts|mjs|cjs|js|go|astro)$/;
 const DOCUMENT = /\.mdx?$/;
 const SCRIPT = /(\.(sh|sql|ya?ml)|(^|\/)(\.env\.example|Makefile))$/;
 
