@@ -87,6 +87,14 @@ test('Go tests run once, in the go job, not again under Turborepo', () => {
   assert.ok(test.includes('--filter=!@oppenheimer/runner'));
 });
 
+test('a change that only selects the runner runs no Go, in its own job or under Turborepo', () => {
+  const steps = plan({ ...affected('@oppenheimer/shared', '@oppenheimer/runner'), go: false });
+  assert.ok(steps.every((s) => s.job !== 'go'));
+  assert.ok(step(steps, 'test/turbo test').args.includes('--filter=!@oppenheimer/runner'));
+  // What tells it apart: the Go files the schemas generate must be the committed ones.
+  assert.ok(step(steps, 'test/Generated files unchanged'));
+});
+
 test('Go tests run under the race detector where there is a compiler for it', () => {
   const { args } = step(plan(affected('@oppenheimer/runner')), 'go/go test');
   assert.match(args.at(-1), /go test \$race/);
