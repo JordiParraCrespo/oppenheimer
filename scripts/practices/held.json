@@ -1479,8 +1479,12 @@
       "in part": "a `*.util.ts` or a `*.config.ts` of `infrastructure/` that reads the disk or calls out itself, and that a handler calls with no port, a type of Express that needs no import (`Express.Multer.File`) in a message, and a statement with no SQL in it on another name for the manager, `const rows = manager`"
     },
     "The module contract": {
-      "check": ["package.json#check:api-structure"],
+      "check": [
+        "package.json#check:api-structure",
+        "apps/api/.dependency-cruiser.cjs#no-cross-module-internals"
+      ],
       "review": [
+        "new-module-owns-something",
         "file-does-what-its-suffix-says",
         "excuse-is-true",
         "row-past-the-last-is-reached"

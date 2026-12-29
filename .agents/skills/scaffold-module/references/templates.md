@@ -753,8 +753,7 @@ export class RenameBookmarkHttpController {
   @RequireScopes('bookmarks:write')
   @ApiOperation({
     summary: 'Rename a bookmark',
-    description:
-      'Answers with the bookmark as it is now. The title it has already is no change, and succeeds.',
+    description: 'Only the title changes: the address stays. Answers with the bookmark as it is now.',
   })
   @ApiResponse({ status: 200, type: BookmarkResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bookmark not found', code: 'BOOKMARK_001' })

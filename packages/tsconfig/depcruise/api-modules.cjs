@@ -24,7 +24,7 @@ const OTHER_MODULE = `(?!$1/(?!${INNER}/))${MODULE}`;
 
 const FILE_IN_A_MODULE = new RegExp(`^(?:apps/api/)?src/(${MODULE})/`);
 
-/** `sessions` or `sessions/modules/hosts`, of a file by its path from the repository or from `apps/api`. */
+/** `sessions` or `sessions/modules/sharing`, of a file by its path from the repository or from `apps/api`. */
 const moduleOf = (path) => FILE_IN_A_MODULE.exec(path)?.[1];
 
 const foldersIn = (dir) =>

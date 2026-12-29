@@ -64,8 +64,9 @@ export const isTool = (file) =>
 
 /**
  * Run or read by the lint job, which runs every time: the repo checks and their
- * tests, the tools above, and the evals' cases. A change here forces no full run,
- * and selects a package only where `OWNED_PATHS` has a row for it too.
+ * tests, the tools above, and the evals' cases. A change here forces no full run.
+ * It selects the package that the file is in, if any, with all that depend on it,
+ * and those that `OWNED_PATHS` has a row for.
  */
 export const LINT_ONLY_PATHS = [
   ...TOOL_PATHS,

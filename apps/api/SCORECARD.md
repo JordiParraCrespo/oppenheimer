@@ -234,6 +234,8 @@ A=apps/api/src
 prod()  { find $A -name '*.ts' -not -name '*.spec.ts' -not -path '*/__tests__/*' \
             -not -name '*.gen.ts' -not -path '*/migrations/*'; }
 specs() { find $A -name '*.spec.ts' -o -path '*/__tests__/*.ts'; }
+# The modules that those files are in, one inside another by its own path
+modules() { sed -E "s#^$A/([^/]+/modules/[^/]+|[^/]+)/.*#\1#" | sort -u; }
 
 # The ledger, by kind
 node scripts/check-api-structure.mjs
@@ -241,7 +243,7 @@ grep -oE "kind: '[a-z-]+'" scripts/check-api-structure.mjs | sort | uniq -c
 
 # Size, and the mappers
 prod | wc -l; prod | xargs cat | wc -l
-find $A -maxdepth 2 -name '*.mapper.ts' | xargs wc -l | sort -rn | head
+prod | grep '\.mapper\.ts$' | xargs wc -l | sort -rn | head
 
 # Edges between modules. The check above fails on a cycle
 node -p "Object.values(require('./apps/api/module-graph.json').modules).flat().length"
@@ -249,14 +251,14 @@ node -p "Object.values(require('./apps/api/module-graph.json').modules).flat().l
 # Adoption
 prod | xargs grep -lE "backend-ddd/domain'" | wc -l
 prod | grep /domain/ | xargs grep -lE "from '@oppenheimer/backend-ddd'" | wc -l
-prod | xargs grep -lE 'namedCatalogErrors\(' | cut -d/ -f4 | sort -u | wc -l
+prod | xargs grep -lE 'namedCatalogErrors\(' | modules | wc -l
 prod | xargs grep -o 'new AppError(' | wc -l
 prod | grep -E -- '-log\.(factory|util)\.ts' | xargs grep -hE '^export (function|const) \w+Log\b' | wc -l
 prod | xargs cat | tr '\n' ' ' | grep -oE "logger\.(log|warn|error|debug)\(\s*[\`']" | wc -l
 prod | xargs grep -l 'fetchUpstream(' | wc -l
 prod | xargs grep -E '(^|[^.A-Za-z_])fetch\(' | grep -v 'signal: AbortSignal' | wc -l
 prod | xargs grep -lE 'cacheKey(<|\()' | wc -l
-ls -d $A/*/queries/*-page | wc -l
+find $A -path '*/queries/*-page' -type d | wc -l
 prod | xargs grep -oE 'logger\.(log|warn|error|debug)\(' | wc -l
 prod | xargs grep -lE '\b(Duration|Time)\.(days|hours|minutes|seconds|milliseconds|now|of|from)' | wc -l
 prod | xargs grep -l 'Date.now()' | wc -l
@@ -266,7 +268,7 @@ prod | xargs grep -hE '^\s*@OnEvent\(' | wc -l
 prod | xargs grep -hA4 -E '^\s*@OnEvent\(' | grep -c 'suppressErrors: false'   # retried
 prod | xargs grep -hA4 -E '^\s*@OnEvent\(' | grep -c 'suppressErrors: true'    # loss accepted
 
-ls $A/*/domain/*.errors.ts | cut -d/ -f4 | sort -u | wc -l
+prod | grep '/domain/[^/]*\.errors\.ts$' | modules | wc -l
 prod | xargs grep -nE 'new (NotFound|Forbidden|Unauthorized|BadRequest|Conflict|Http)Exception\(' | wc -l
 node -p "require('./apps/api/.dependency-cruiser.cjs').forbidden.length"   # needs pnpm install
 

@@ -242,6 +242,9 @@ list of the files that still do it, with how many times. The counts are exact:
 a new use fails, and so does an entry the code has outgrown, so a list only
 gets shorter. A file that moves takes its line along. A fourth habit, logging
 through the package `log`, has no list, because no file does it.
+The same test refuses a goroutine that is not started with `core/crash`: a
+panic in a bare one ends the runner. Its list is of the files that may start
+one by hand, each with the reason.
 
 `internal/arch/siblings_test.go` reads what each Go module imports of
 `packages/go`, and fails on a sibling that its `go.mod` (`require` and

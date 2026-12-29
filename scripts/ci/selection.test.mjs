@@ -71,7 +71,7 @@ test("the frontend's checks and their helpers select nothing", () => {
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
 
-test('the practices, the review step, the hooks and their tests select nothing', () => {
+test('the practices, the review step, the hooks and their tests force no full run', () => {
   const files = [
     '.agents/hooks/verify-guard.mjs',
     '.claude/hooks/oppenheimer-cloud-chat.mjs',

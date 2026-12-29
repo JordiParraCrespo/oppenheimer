@@ -511,6 +511,8 @@ the domain. Manual checklist:
 4. `*.mapper.ts`, `*.di-tokens.ts`, `dtos/*.response.dto.ts`.
 5. `*.module.ts` — import `CqrsModule` + `TypeOrmModule.forFeature([OrmEntity])`,
    register handlers, bind `{ provide: X_REPOSITORY, useClass: XRepository }`.
+   Then name the module in the `imports` of `src/app.module.ts`, one inside
+   another module too: Nest loads none that no other names.
 6. Reuse Zod schemas from `@oppenheimer/shared` for request DTOs.
 7. After endpoint changes: `pnpm generate:api-client`. Add a changeset.
 8. `pnpm check:api-structure`, `pnpm --filter @oppenheimer/api arch` and

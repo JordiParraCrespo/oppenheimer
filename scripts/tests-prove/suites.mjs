@@ -23,8 +23,9 @@ export const isForIntegration = ({ kind, of }) =>
 export const isDomain = ({ of }) => DOMAIN.test(of.path);
 
 /**
- * A spec that boots the whole application imports every file of it. It counts for
- * the files of its own module only: the others would take minutes to say nothing.
+ * A spec that boots the whole application imports every file of it. It counts for the
+ * files of its own module only, with the modules inside it: the others would take
+ * minutes to say nothing.
  */
 export function specsFor(imports, file, lines) {
   const direct = specsReaching(imports, file, lines, APPLICATION);
