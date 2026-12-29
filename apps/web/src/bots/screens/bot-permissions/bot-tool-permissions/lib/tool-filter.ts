@@ -9,13 +9,6 @@ export interface ToolFilter {
   group: string;
 }
 
-export interface ToolGroupSummary {
-  total: number;
-  ask: number;
-  off: number;
-  changed: number;
-}
-
 type ToolGroups = readonly { group: BotToolGroup; tools: BotToolSetting[] }[];
 
 /** What the tools section draws for a filter: the groups left, and each dropdown's counts. */
@@ -87,15 +80,5 @@ export function deriveToolList(all: ToolGroups, filter: ToolFilter): ToolList {
     groupCounts,
     filtering: needle !== '' || filter.view !== 'all' || only !== 'all',
     group: only,
-  };
-}
-
-/** What a folded group says on its right: how many tools, how many ask, are off, were set. */
-export function summarizeToolGroup(tools: readonly BotToolSetting[]): ToolGroupSummary {
-  return {
-    total: tools.length,
-    ask: tools.filter((tool) => tool.decision === 'ask').length,
-    off: tools.filter((tool) => tool.decision === 'off').length,
-    changed: tools.filter((tool) => tool.set !== null).length,
   };
 }

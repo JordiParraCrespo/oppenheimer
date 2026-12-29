@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { UserMapper } from '../database/user.mapper';
 import { UserOrmEntity } from '../database/user.orm-entity';
 import { UserEntity } from '../domain/user.entity';
 import { Email } from '../domain/value-objects/email.value-object';
-import { UserMapper } from '../user.mapper';
 
 function makeUser(
   firstName: string,

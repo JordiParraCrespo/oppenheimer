@@ -1,4 +1,4 @@
-<!-- What the mail tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-mail-accounts.resolver.ts`, `bot-mail-chat-files.resolver.ts`, `bot-mail-tools.factory.ts`, `bot-mail-tool.mapper.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
+<!-- What the mail tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-mail-accounts.resolver.ts`, `bot-mail-chat-files.resolver.ts`, `bot-mail-tools.factory.ts`, `bot-mail-text.policy.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
 
 <!-- fragment: choose -->
 

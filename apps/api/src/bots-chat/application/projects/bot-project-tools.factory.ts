@@ -17,12 +17,6 @@ import type { SessionCommandResult } from '../../../sessions/domain/session-comm
 import type { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
 import { FindSessionsQuery } from '../../../sessions/queries/find-sessions/find-sessions.query';
-import { describeProjectInFull } from '../../bot-plan-tool.mapper';
-import {
-  createProjectBody,
-  type ProjectBody,
-  updateProjectBody,
-} from '../../bot-project-tool.mapper';
 import { namesakeRefusal, namesakesOf } from '../../domain/projects/bot-project.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {
@@ -32,6 +26,8 @@ import {
   BotToolRefusal,
   defineBotTool,
 } from '../tools/bot-tool.factory';
+import { describeProjectInFull } from './bot-plan-text.policy';
+import { createProjectBody, type ProjectBody, updateProjectBody } from './bot-project-body.factory';
 import { projectsByIds, walkProjects } from './bot-project-reads.resolver';
 
 /** How many open sessions of each state `archive_project` names when it refuses. */

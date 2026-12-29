@@ -32,8 +32,8 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { WhatsappChatRoutePage } from '../../domain/whatsapp-chat-route.policy';
+import { WhatsappChatGrantResponseMapper } from '../../dtos/whatsapp-chat-grant-response.mapper';
 import { WhatsappChatRoutesResponseDto } from '../../dtos/whatsapp-chat-route.response.dto';
-import { WhatsappChatGrantMapper } from '../../whatsapp-chat-grant.mapper';
 import { FindWhatsappChatRoutesQuery } from './find-whatsapp-chat-routes.query';
 import { FindWhatsappChatRoutesRequest } from './find-whatsapp-chat-routes.request.dto';
 
@@ -46,7 +46,7 @@ import { FindWhatsappChatRoutesRequest } from './find-whatsapp-chat-routes.reque
 export class FindWhatsappChatRoutesHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: WhatsappChatGrantMapper,
+    private readonly mapper: WhatsappChatGrantResponseMapper,
   ) {}
 
   @Get('accounts/:id/chats')

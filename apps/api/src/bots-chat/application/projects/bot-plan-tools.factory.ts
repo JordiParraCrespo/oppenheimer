@@ -21,6 +21,14 @@ import type { TaskEntity } from '../../../tasks/domain/task.entity';
 import { FindPlanSummaryQuery } from '../../../tasks/queries/find-plan-summary/find-plan-summary.query';
 import { FindTaskQuery } from '../../../tasks/queries/find-task/find-task.query';
 import { FindTasksQuery } from '../../../tasks/queries/find-tasks/find-tasks.query';
+import { promptText } from '../../domain/tools/bot-prompt-text.policy';
+import { formatToolList } from '../../domain/tools/bot-tool-text.policy';
+import {
+  type BotToolArea,
+  type BotToolCallContext,
+  type BotToolDefinition,
+  defineBotTool,
+} from '../tools/bot-tool.factory';
 import {
   botActor,
   COLUMN_NAMES,
@@ -42,15 +50,7 @@ import {
   timeOfDay,
   titleInput,
   todayIn,
-} from '../../bot-plan-tool.mapper';
-import { promptText } from '../../domain/tools/bot-prompt-text.policy';
-import { formatToolList } from '../../domain/tools/bot-tool-text.policy';
-import {
-  type BotToolArea,
-  type BotToolCallContext,
-  type BotToolDefinition,
-  defineBotTool,
-} from '../tools/bot-tool.factory';
+} from './bot-plan-text.policy';
 import { projectsByIds } from './bot-project-reads.resolver';
 
 /** The projects `list_projects` names unless asked for another number. */

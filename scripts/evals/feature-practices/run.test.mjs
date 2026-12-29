@@ -183,7 +183,7 @@ test('a line in the ledger that the check for prompts has is a judge’s to read
 test('the specs of the modules a change touches run, once each', () => {
   assert.deepEqual(
     touchedModules([
-      'apps/api/src/projects/project.mapper.ts',
+      'apps/api/src/projects/database/project.mapper.ts',
       'apps/api/src/projects/domain/project.entity.ts',
       'apps/api/src/automations/automations.module.ts',
       'apps/api/src/__tests__/route-scopes.inventory.json',

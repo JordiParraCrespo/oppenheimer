@@ -45,6 +45,7 @@ import { StartInstallationCommandHandler } from './commands/start-installation/s
 import { StartInstallationHttpController } from './commands/start-installation/start-installation.http.controller';
 import { UnpinGithubTokenCommandHandler } from './commands/unpin-github-token/unpin-github-token.command-handler';
 import { UnpinGithubTokenHttpController } from './commands/unpin-github-token/unpin-github-token.http.controller';
+import { GithubInstallationMapper } from './database/github-installation.mapper';
 import { GithubInstallationOrmEntity } from './database/github-installation.orm-entity';
 import { GithubInstallationRepository } from './database/github-installation.repository';
 import { GithubTokenOrmEntity } from './database/github-token.orm-entity';
@@ -52,6 +53,8 @@ import { GithubTokenRepository } from './database/github-token.repository';
 import { GithubTokenPinOrmEntity } from './database/github-token-pin.orm-entity';
 import { GithubUserGrantOrmEntity } from './database/github-user-grant.orm-entity';
 import { GithubUserGrantRepository } from './database/github-user-grant.repository';
+import { GithubInstallationResponseMapper } from './dtos/github-installation-response.mapper';
+import { GithubTokenResponseMapper } from './dtos/github-token-response.mapper';
 import {
   GITHUB_APP,
   GITHUB_INSTALLATION_REPOSITORY,
@@ -69,8 +72,6 @@ import {
   USER_TOKEN_SEALER,
 } from './github.di-tokens';
 import { InstallationResource } from './github.resource';
-import { GithubInstallationMapper } from './github-installation.mapper';
-import { GithubTokenMapper } from './github-token.mapper';
 
 import { GithubEventSource } from './infrastructure/github-event-source.adapter';
 import { GithubHttp } from './infrastructure/github-http.adapter';
@@ -160,7 +161,11 @@ const queryHandlers: Provider[] = [
   ListRepositoryBranchesQueryHandler,
 ];
 
-const mappers: Provider[] = [GithubInstallationMapper, GithubTokenMapper];
+const mappers: Provider[] = [
+  GithubInstallationMapper,
+  GithubInstallationResponseMapper,
+  GithubTokenResponseMapper,
+];
 
 const adapters: Provider[] = [
   { provide: GITHUB_INSTALLATION_REPOSITORY, useClass: GithubInstallationRepository },

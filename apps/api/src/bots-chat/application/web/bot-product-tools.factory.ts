@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { BotProductOfferMapper } from '../../bot-product-offer.mapper';
 import { WEB_PAGE } from '../../bots-chat.di-tokens';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { fenceUntrusted, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
+import { productListingsOf } from '../../domain/web/bot-product-listing.factory';
 import {
   lookupAnswer,
   marketList,
@@ -110,7 +110,7 @@ export class BotProductToolsFactory implements BotToolArea {
               pages.push({ url, verdict: { failed: `the page answered ${page.status}.` } });
               continue;
             }
-            const listings = BotProductOfferMapper.listingsOf(page.structuredData);
+            const listings = productListingsOf(page.structuredData);
             const retailer = new URL(page.url).hostname.replace(/^www\./, '');
             pages.push({
               url: page.url,

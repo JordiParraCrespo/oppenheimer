@@ -32,7 +32,10 @@ const FILES = filesUnder(SRC);
 const moduleOf = (file: string) => moduleAt(`src/${relative(SRC, file)}`) ?? '';
 
 /** A module that raises another module's catalog as its own: the bots' chat is half of the bots. */
-const ADOPTED: Readonly<Record<string, string>> = { 'bots-chat': 'bots' };
+const ADOPTED: Readonly<Record<string, string>> = {
+  'bots-chat': 'bots',
+  'bots-chat/modules/places': 'bots',
+};
 
 const NAMED_IN = /-(errors\.factory|error\.util)\.ts$/;
 

@@ -1,0 +1,26 @@
+---
+import { BrandGlyph } from '@oppenheimer/design-system-web/brand-glyph';
+import shared from '@oppenheimer/translations/en/browser.json';
+import copy from '@oppenheimer/translations/en/landing.json';
+import ButtonLink from '@/components/common/ButtonLink.astro';
+import { consoleLinks, repository } from '@/config/site';
+import Photo from './Photo.astro';
+import Section from './Section.astro';
+---
+
+<Section class="grid items-center gap-12 min-[900px]:grid-cols-2">
+  <div>
+    <h1 class="font-display text-h1 font-semibold text-pretty sm:text-display-sm">
+      {copy.hero.title}
+    </h1>
+    <p class="mt-5 max-w-md text-lg text-pretty text-fg-muted">{copy.hero.body}</p>
+    <div class="mt-8 flex flex-wrap gap-3">
+      <ButtonLink size="lg" href={consoleLinks.createAccount}>{shared.public.navigation.createAccount}</ButtonLink>
+      <ButtonLink variant="outline" size="lg" href={repository.source}>
+        <BrandGlyph name="github" aria-hidden="true" />
+        {copy.hero.source}
+      </ButtonLink>
+    </div>
+  </div>
+  <Photo photo="portrait" eager />
+</Section>

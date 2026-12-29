@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { type ProjectPlanSummary, summarizePlan } from '@oppenheimer/shared/plan';
 import type { MilestoneRepositoryPort } from '../../database/milestone.repository.port';
 import type { TaskRepositoryPort } from '../../database/task.repository.port';
-import { MilestoneMapper } from '../../milestone.mapper';
+import { milestoneSummaryOf } from '../../domain/milestone-summary.factory';
 import { MILESTONE_REPOSITORY, TASK_REPOSITORY } from '../../tasks.di-tokens';
 import { FindPlanSummaryQuery } from './find-plan-summary.query';
 
@@ -17,7 +17,6 @@ export class FindPlanSummaryQueryHandler
     private readonly tasks: TaskRepositoryPort,
     @Inject(MILESTONE_REPOSITORY)
     private readonly milestones: MilestoneRepositoryPort,
-    private readonly milestoneMapper: MilestoneMapper,
   ) {}
 
   async execute({ scope, projectId, today }: FindPlanSummaryQuery): Promise<ProjectPlanSummary[]> {
@@ -27,7 +26,7 @@ export class FindPlanSummaryQueryHandler
     ]);
     return summarizePlan(
       tasks,
-      milestones.map((milestone) => this.milestoneMapper.toSummaryMilestone(milestone)),
+      milestones.map((milestone) => milestoneSummaryOf(milestone)),
       today,
     );
   }

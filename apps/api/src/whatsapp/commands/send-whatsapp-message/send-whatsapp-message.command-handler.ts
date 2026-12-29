@@ -17,12 +17,12 @@ import { WhatsappSendGuardResolver } from '../../application/whatsapp-send-guard
 import { whatsappSentOrThrow } from '../../application/whatsapp-send-outcome.policy';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
+import { sentDraftOf } from '../../domain/whatsapp-message-draft.factory';
 import {
   WHATSAPP_ACCOUNT_REPOSITORY,
   WHATSAPP_DEVICE,
   WHATSAPP_MESSAGE_REPOSITORY,
 } from '../../whatsapp.di-tokens';
-import { WhatsappMessageMapper } from '../../whatsapp-message.mapper';
 import { SendWhatsappMessageCommand } from './send-whatsapp-message.command';
 
 /**
@@ -48,7 +48,6 @@ export class SendWhatsappMessageCommandHandler
     private readonly messages: WhatsappMessageRepositoryPort,
     @Inject(WHATSAPP_DEVICE)
     private readonly device: WhatsappDevicePort,
-    private readonly mapper: WhatsappMessageMapper,
     private readonly guard: WhatsappSendGuardResolver,
   ) {}
 
@@ -82,7 +81,7 @@ export class SendWhatsappMessageCommandHandler
     }
     const sent = whatsappSentOrThrow(outcome);
     await this.messages.recordBotSend(
-      this.mapper.fromBotSend({
+      sentDraftOf({
         account,
         chat: command.chat,
         text: command.text,

@@ -10,8 +10,8 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { HostPairingTokenEntity } from '../../domain/pairing/host-pairing-token.entity';
+import { HostPairingTokenResponseMapper } from '../../dtos/host-pairing-token-response.mapper';
 import { PairingTokenResponseDto } from '../../dtos/pairing-token.response.dto';
-import { HostPairingTokenMapper } from '../../host-pairing-token.mapper';
 import { FindPairingTokensQuery } from './find-pairing-tokens.query';
 
 @ApiTags('Hosts')
@@ -23,7 +23,7 @@ import { FindPairingTokensQuery } from './find-pairing-tokens.query';
 export class FindPairingTokensHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: HostPairingTokenMapper,
+    private readonly mapper: HostPairingTokenResponseMapper,
   ) {}
 
   @Get('pairing')

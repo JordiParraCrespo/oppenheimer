@@ -10,19 +10,20 @@ import { chatgptCredentialResolverFake } from '../../bots/__tests__/bots-collabo
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
 import { TurnCredentialsResolver } from '../../bots/application/model-access/turn-credentials.resolver';
-import { BotMapper } from '../../bots/bot.mapper';
-import { BotDocumentMapper } from '../../bots/bot-document.mapper';
-import { BotMemoryFactMapper } from '../../bots/bot-memory-fact.mapper';
-import { BotSkillMapper } from '../../bots/bot-skill.mapper';
+import { BotMapper } from '../../bots/database/bot.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
+import { BotDocumentMapper } from '../../bots/database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRepository } from '../../bots/database/bot-document.repository';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
+import { BotMemoryFactMapper } from '../../bots/database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from '../../bots/database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from '../../bots/database/bot-memory-fact.repository';
+import { BotSkillMapper } from '../../bots/database/bot-skill.mapper';
 import { BotSkillOrmEntity } from '../../bots/database/bot-skill.orm-entity';
 import { BotSkillRepository } from '../../bots/database/bot-skill.repository';
+import { ModelProviderCredentialMapper } from '../../bots/database/model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from '../../bots/database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from '../../bots/database/model-provider-credential.repository';
 import type { PersonMemoryRepositoryPort } from '../../bots/database/person-memory.repository.port';
@@ -32,7 +33,6 @@ import { BotMemoryFactEntity } from '../../bots/domain/memory/bot-memory-fact.en
 import { ModelProviderCredentialEntity } from '../../bots/domain/model-access/model-provider-credential.entity';
 import { BotSkillEntity } from '../../bots/domain/skills/bot-skill.entity';
 import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-key-sealer.port';
-import { ModelProviderCredentialMapper } from '../../bots/model-provider-credential.mapper';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { BotApprovalStartedPolicy } from '../application/approvals/bot-approval-started.policy';
 import { BotChannelWakeResolver } from '../application/channels/bot-channel-wake.resolver';
@@ -44,33 +44,29 @@ import { BotTurnHoldPolicy } from '../application/turns/bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from '../application/turns/bot-turn-opening.resolver';
 import { failureKindOf, TurnTranscript } from '../application/turns/turn-transcript.policy';
 import { TurnWriteFactory } from '../application/turns/turn-write.factory';
-import { BotApprovalMapper } from '../bot-approval.mapper';
-import { BotAttachmentMapper } from '../bot-attachment.mapper';
-import { BotConversationMapper } from '../bot-conversation.mapper';
-import { BotConversationSummaryMapper } from '../bot-conversation-summary.mapper';
-import { BotFormMapper } from '../bot-form.mapper';
-import { BotGoalMapper } from '../bot-goal.mapper';
-import { BotLoopMapper } from '../bot-loop.mapper';
-import { BotMessageMapper } from '../bot-message.mapper';
-import { BotQuestionMapper } from '../bot-question.mapper';
-import { BotSubscriptionMapper } from '../bot-subscription.mapper';
-import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
-import { BotTurnMapper } from '../bot-turn.mapper';
 import { WakeOnTelegramCommand } from '../commands/wake-on-telegram/wake-on-telegram.command';
 import { WakeOnTelegramCommandHandler } from '../commands/wake-on-telegram/wake-on-telegram.command-handler';
+import { BotApprovalMapper } from '../database/bot-approval.mapper';
 import { BotApprovalOrmEntity } from '../database/bot-approval.orm-entity';
 import { BotApprovalRepository } from '../database/bot-approval.repository';
+import { BotAttachmentMapper } from '../database/bot-attachment.mapper';
 import { BotAttachmentOrmEntity } from '../database/bot-attachment.orm-entity';
 import { BotAttachmentRepository } from '../database/bot-attachment.repository';
+import { BotConversationMapper } from '../database/bot-conversation.mapper';
 import { BotConversationRepository } from '../database/bot-conversation.repository';
+import { BotConversationSummaryMapper } from '../database/bot-conversation-summary.mapper';
 import { BotConversationSummaryOrmEntity } from '../database/bot-conversation-summary.orm-entity';
 import { BotConversationSummaryRepository } from '../database/bot-conversation-summary.repository';
+import { BotFormMapper } from '../database/bot-form.mapper';
 import { BotFormOrmEntity } from '../database/bot-form.orm-entity';
 import { BotFormRepository } from '../database/bot-form.repository';
+import { BotGoalMapper } from '../database/bot-goal.mapper';
 import { BotGoalOrmEntity } from '../database/bot-goal.orm-entity';
 import { BotGoalRepository } from '../database/bot-goal.repository';
+import { BotLoopMapper } from '../database/bot-loop.mapper';
 import { BotLoopOrmEntity } from '../database/bot-loop.orm-entity';
 import { BotLoopRepository } from '../database/bot-loop.repository';
+import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
 import {
   BotMessageRepository,
@@ -79,10 +75,14 @@ import {
 } from '../database/bot-message.repository';
 import { TurnGoneError } from '../database/bot-message.repository.port';
 import { BotModelCallOrmEntity } from '../database/bot-model-call.orm-entity';
+import { BotQuestionMapper } from '../database/bot-question.mapper';
 import { BotQuestionOrmEntity } from '../database/bot-question.orm-entity';
 import { BotQuestionRepository } from '../database/bot-question.repository';
+import { BotSubscriptionMapper } from '../database/bot-subscription.mapper';
 import { BotSubscriptionOrmEntity } from '../database/bot-subscription.orm-entity';
 import { BotSubscriptionRepository } from '../database/bot-subscription.repository';
+import { BotToolPermissionMapper } from '../database/bot-tool-permission.mapper';
+import { BotTurnMapper } from '../database/bot-turn.mapper';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
 import { BotUsageRepository } from '../database/bot-usage.repository';
@@ -1926,7 +1926,6 @@ describe('bots chat (integration)', () => {
         messages,
         attachments,
         files,
-        new BotAttachmentMapper(),
         new BotOpeningMediaResolver(messages, attachments, files, []),
       ),
       botSubagentRunnerFactoryFake({ create: () => ({ run: async () => [] }) }),

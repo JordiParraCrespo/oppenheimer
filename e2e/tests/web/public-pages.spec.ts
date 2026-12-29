@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 /**
- * The public site: `/about`, `/privacy` and `/terms`, read by someone who is not
+ * The console's public pages, `/privacy` and `/terms`, read by someone who is not
  * signed in — a reviewer checking the OAuth consent screen's links, a person
  * deciding whether to register. None of them may bounce a visitor to `/login`,
  * and each has to be reachable from the others and from the sign-in screen,
@@ -18,30 +18,14 @@ function legalNavigation(page: Page) {
 }
 
 test.describe('Public pages, signed out', () => {
-  test('about introduces the product and leads to sign-in and the privacy policy', async ({
-    page,
-  }) => {
-    await page.goto('/about');
-
-    await expect(page).toHaveURL(/\/about$/);
-    await expect(
-      page.getByRole('heading', {
-        level: 1,
-        name: 'One workspace for your team, with the right access for everyone.',
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'What the workspace gives your team' }),
-    ).toBeVisible();
-    await expect(page.getByRole('article')).toHaveCount(3);
-
-    await page.getByRole('link', { name: 'Sign in to the workspace' }).click();
-    await expect(page).toHaveURL(/\/login/);
-
-    await page.goto('/about');
-    await page.getByRole('link', { name: 'How we protect data' }).click();
-    await expect(page).toHaveURL(/\/privacy$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
+  // `/about` was given out as the product's page. The stack has no landing page
+  // (`VITE_LANDING_URL`), so it has to end where `/` does, never on a blank page.
+  test('the front door and `/about` open the sign-in form', async ({ page }) => {
+    for (const address of ['/', '/about']) {
+      await page.goto(address);
+      await expect(page).toHaveURL(/\/login/);
+      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    }
   });
 
   test('privacy lists what is processed and why, and is dated', async ({ page }) => {
@@ -70,7 +54,7 @@ test.describe('Public pages, signed out', () => {
   });
 
   test('the footer and the header link the pages to each other', async ({ page }) => {
-    await page.goto('/about');
+    await page.goto('/privacy');
 
     await legalNavigation(page).getByRole('link', { name: 'Terms of service' }).click();
     await expect(page).toHaveURL(/\/terms$/);
@@ -81,11 +65,11 @@ test.describe('Public pages, signed out', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Home' }).click();
-    await expect(page).toHaveURL(/\/about$/);
+    await expect(page).toHaveURL(/\/login/);
 
     // And the header's Sign in, from a legal page.
     await page.goto('/terms');
-    await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
   });
 

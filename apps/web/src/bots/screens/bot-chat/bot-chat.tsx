@@ -17,7 +17,16 @@ import { BotChatSkeleton } from './bot-chat-skeleton';
  * With `tabs` (inside Sessions, from the route) every state's bar is the
  * open tabs, the bot's own among them, in place of its face and name.
  */
-export function BotChatScreen({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
+export function BotChatScreen({
+  botId,
+  tabs,
+  session,
+}: {
+  botId: string;
+  tabs?: ReactNode;
+  /** One session beside the chat, from the route: the pane is the sessions module's. */
+  session: (sessionId: string, controlsIn: HTMLElement | null) => ReactNode;
+}) {
   const { t } = useTranslation();
 
   return (
@@ -44,7 +53,7 @@ export function BotChatScreen({ botId, tabs }: { botId: string; tabs?: ReactNode
           )}
         </QueryState.Error>
         <QueryState.Data>
-          <BotChat botId={botId} tabs={tabs} />
+          <BotChat botId={botId} tabs={tabs} session={session} />
         </QueryState.Data>
       </QueryState>
     </div>

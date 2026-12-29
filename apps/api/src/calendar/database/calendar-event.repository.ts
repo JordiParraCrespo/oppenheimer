@@ -6,8 +6,8 @@ import { None, type Option, Some } from 'oxide.ts';
 import { IsNull, Repository } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import { CalendarResource } from '../calendar.resource';
-import { CalendarEventMapper } from '../calendar-event.mapper';
 import type { CalendarEventEdit, CalendarEventEntity } from '../domain/calendar-event.entity';
+import { CalendarEventMapper } from './calendar-event.mapper';
 import { CalendarEventOrmEntity } from './calendar-event.orm-entity';
 import type {
   CalendarEventRepositoryPort,

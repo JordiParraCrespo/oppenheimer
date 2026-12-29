@@ -5,8 +5,8 @@ import type { HostAccessPort } from '../../../hosts/application/access/host-acce
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import { SessionFoldersTimedOutError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
+import { sessionWindowOf } from '../../application/terminal/session-window.factory';
 import type { SessionWindowsPort } from '../../application/terminal/session-windows.port';
-import { SessionWindowMapper } from '../../session-window.mapper';
 import { SESSION_WINDOWS } from '../../sessions.di-tokens';
 import { FindSessionWindowsQuery } from './find-session-windows.query';
 
@@ -38,7 +38,7 @@ export class FindSessionWindowsQueryHandler
     const outcome = await this.windows.list(session.hostId, session.id);
     switch (outcome.kind) {
       case 'listed':
-        return { state: 'listed', windows: outcome.windows.map(SessionWindowMapper.toResponse) };
+        return { state: 'listed', windows: outcome.windows.map(sessionWindowOf) };
       case 'host_offline':
       case 'not_supported':
         return { state: outcome.kind, windows: [] };

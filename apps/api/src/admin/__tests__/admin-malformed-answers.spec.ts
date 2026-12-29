@@ -1,8 +1,8 @@
 import { AllExceptionsFilter } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import { httpContext } from '../../__tests__/http-context.spec-support';
-import { AdminUserMapper } from '../admin-user.mapper';
 import { AdminUpstreamFailedError } from '../infrastructure/admin-error.util';
+import { AdminUserMapper } from '../infrastructure/admin-user.mapper';
 
 const CREATED = '2024-01-01T00:00:00.000Z';
 

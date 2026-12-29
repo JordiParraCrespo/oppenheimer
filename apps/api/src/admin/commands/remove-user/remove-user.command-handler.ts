@@ -8,6 +8,7 @@ import type { AdminSuccessResponseDto } from '../../dtos/admin-user.response.dto
 import type { AdminAuthPort } from '../../infrastructure/admin-auth.port';
 import {
   AdminSelfTargetForbiddenError,
+  AdminSuperadminProtectedError,
   AdminUpstreamFailedError,
   AdminUserNotFoundError,
 } from '../../infrastructure/admin-error.util';
@@ -35,11 +36,14 @@ export class RemoveUserCommandHandler
       throw new AdminSelfTargetForbiddenError();
     try {
       await this.commandBus.execute<DeleteUserCommand, void>(
-        new DeleteUserCommand({ userId: command.userId }),
+        new DeleteUserCommand({ userId: command.userId, actorId: command.actorId }),
       );
     } catch (error) {
       if (error instanceof AppError && error.code === UserErrors.NOT_FOUND.code) {
         throw new AdminUserNotFoundError();
+      }
+      if (error instanceof AppError && error.code === UserErrors.SUPERADMIN_PROTECTED.code) {
+        throw new AdminSuperadminProtectedError();
       }
       if (error instanceof AppError) throw error;
       throw new AdminUpstreamFailedError({ cause: error });

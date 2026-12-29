@@ -1,4 +1,4 @@
-<!-- What the telegram tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-telegram-tools.factory.ts`, `bot-telegram-tool.mapper.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
+<!-- What the telegram tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-telegram-tools.factory.ts`, `bot-telegram-text.policy.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
 
 <!-- fragment: account -->
 

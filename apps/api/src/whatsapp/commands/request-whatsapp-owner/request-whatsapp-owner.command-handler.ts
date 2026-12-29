@@ -11,13 +11,13 @@ import {
 import { whatsappSentOrThrow } from '../../application/whatsapp-send-outcome.policy';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
+import { sentDraftOf } from '../../domain/whatsapp-message-draft.factory';
 import { whatsappOwnerCodeLine } from '../../domain/whatsapp-owner-code.policy';
 import {
   WHATSAPP_ACCOUNT_REPOSITORY,
   WHATSAPP_DEVICE,
   WHATSAPP_MESSAGE_REPOSITORY,
 } from '../../whatsapp.di-tokens';
-import { WhatsappMessageMapper } from '../../whatsapp-message.mapper';
 import { RequestWhatsappOwnerCommand } from './request-whatsapp-owner.command';
 
 /**
@@ -40,7 +40,6 @@ export class RequestWhatsappOwnerCommandHandler
     private readonly messages: WhatsappMessageRepositoryPort,
     @Inject(WHATSAPP_DEVICE)
     private readonly device: WhatsappDevicePort,
-    private readonly mapper: WhatsappMessageMapper,
   ) {}
 
   async execute({ scope, accountId, phone }: RequestWhatsappOwnerCommand): Promise<AggregateID> {
@@ -74,7 +73,7 @@ export class RequestWhatsappOwnerCommandHandler
       throw error;
     }
     await this.messages.recordBotSend(
-      this.mapper.fromBotSend({
+      sentDraftOf({
         account,
         chat: { chatId, chatKind: 'direct', chatName: null },
         text: whatsappOwnerCodeLine(null),

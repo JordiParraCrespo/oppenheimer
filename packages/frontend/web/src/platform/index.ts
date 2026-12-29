@@ -1,4 +1,5 @@
 export { ProjectFacet } from './components/project-facet';
+export { useHiddenIds } from './hooks/use-hidden-ids';
 export { useManageRepositoryAccess } from './hooks/use-manage-repository-access';
 export { type MintAddress, useOpenMinted } from './hooks/use-open-minted';
 export { useSearchPage } from './hooks/use-search-page';
@@ -7,6 +8,8 @@ export { useStoredFold } from './hooks/use-stored-fold';
 export { useStoredList } from './hooks/use-stored-list';
 export { setStoredMark, useAllStoredMarks, useStoredMark } from './hooks/use-stored-mark';
 export { useStoredText } from './hooks/use-stored-text';
+export { inField } from './lib/in-field';
+export { trackPointerFocus } from './lib/pointer-focus';
 export {
   projectIdsOfSlugs,
   projectParamOf,

@@ -22,7 +22,7 @@ Configuration is the root `.env`; `.env.example` documents every variable.
 ## Layout
 
 One Domain-Driven Hexagon module per bounded context under `src/<module>/`:
-`domain/`, `database/`, `commands/`, `queries/`, `dtos/`, a mapper and a
+`domain/`, `database/`, `commands/`, `queries/`, `dtos/` and a
 module file; `/scaffold-module` produces the skeleton.
 
 | Read | For |

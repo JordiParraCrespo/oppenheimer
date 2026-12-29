@@ -6,8 +6,8 @@ import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
+import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
 import { UserSettingsResponseDto } from '../../dtos/user-settings.response.dto';
-import { ProfileMapper } from '../../profile.mapper';
 import { GetUserSettingsQuery } from '../../queries/get-user-settings/get-user-settings.query';
 import { SetClaudeRemoteControlCommand } from './set-claude-remote-control.command';
 import { SetClaudeRemoteControlRequest } from './set-claude-remote-control.request.dto';
@@ -21,7 +21,7 @@ export class SetClaudeRemoteControlHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: ProfileMapper,
+    private readonly mapper: ProfileResponseMapper,
   ) {}
 
   // Its own sensitive scope, not `profile:write` or `hosts:write`: turning it

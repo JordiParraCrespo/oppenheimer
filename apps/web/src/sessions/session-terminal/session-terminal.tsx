@@ -89,10 +89,12 @@ export function SessionTerminal({
   const { shown: chatShown } = useChatReading(reading);
   const takeFiles = chatShown && reading.files ? reading.files.deliver : upload.send;
   const terminal = useTerminal(createStream, {
-    chat,
-    chatClear: clearOf(agent),
-    chatBracketed: bracketedOf(agent),
-    chatPermission: permissionPromptOf(agent),
+    chat: chat && {
+      chat,
+      clear: clearOf(agent),
+      bracketed: bracketedOf(agent),
+      permission: permissionPromptOf(agent),
+    },
     onEnd: refresh,
     agentWindow: true,
     onFiles: upload.send,

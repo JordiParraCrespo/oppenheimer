@@ -13,7 +13,7 @@ import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.
 import { OrganizationInvitationProblemResponses } from '../../decorators/invitation-problem-responses.decorator';
 import type { Invitation } from '../../domain/invitation.types';
 import { InvitationPageResponseDto } from '../../dtos/organization.response.dto';
-import { OrganizationMapper } from '../../organization.mapper';
+import { OrganizationResponseMapper } from '../../dtos/organization-response.mapper';
 import { ListOrganizationInvitationsPageQuery } from './list-organization-invitations-page.query';
 
 @ApiTags('Organization invitations')
@@ -51,6 +51,6 @@ export class ListOrganizationInvitationsPageHttpController {
       ListOrganizationInvitationsPageQuery,
       ListPage<Invitation>
     >(new ListOrganizationInvitationsPageQuery({ organizationId, userId, page: query }));
-    return OrganizationMapper.toInvitationPage(page, query.limit);
+    return OrganizationResponseMapper.toInvitationPage(page, query.limit);
   }
 }

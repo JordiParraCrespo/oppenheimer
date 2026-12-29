@@ -3874,17 +3874,6 @@ export const findBotUsage = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * The workspace's Google Places calls this month
- *
- * Bots' Google Places calls in the current billing month (Pacific time), by the SKU Google bills them as, each beside the free calls a month Oppenheimer keeps the workspace within: a call past them is refused before it reaches Google.
- */
-export const findPlacesUsage = <ThrowOnError extends boolean = false>(options?: Options<FindPlacesUsageData, ThrowOnError>): RequestResult<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError> => (options?.client ?? client).get<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/places-usage',
-    ...options
-});
-
-/**
  * Read a bot's latest dream of its memory
  *
  * `latest` is null before its first; `pending` while one its owner asked for is under way.
@@ -4818,6 +4807,17 @@ export const mergePullRequest = <ThrowOnError extends boolean = false>(options: 
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * The workspace's Google Places calls this month
+ *
+ * Bots' Google Places calls in the current billing month (Pacific time), by the SKU Google bills them as, each beside the free calls a month Oppenheimer keeps the workspace within: a call past them is refused before it reaches Google.
+ */
+export const findPlacesUsage = <ThrowOnError extends boolean = false>(options?: Options<FindPlacesUsageData, ThrowOnError>): RequestResult<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError> => (options?.client ?? client).get<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/places-usage',
+    ...options
 });
 
 /**

@@ -5,7 +5,7 @@ import { BOT_PROVIDERS, type UtilityModelSettingsDto } from '@oppenheimer/shared
 import type { TurnCredentialsPort } from '../../application/model-access/turn-credentials.port';
 import { TURN_CREDENTIALS, UTILITY_MODEL_SETTINGS_REPOSITORY } from '../../bots.di-tokens';
 import type { UtilityModelSettingsRepositoryPort } from '../../database/utility-model-settings.repository.port';
-import { UtilityModelSettingsMapper } from '../../utility-model-settings.mapper';
+import { UtilityModelSettingsResponseMapper } from '../../dtos/utility-model-settings-response.mapper';
 import { FindUtilityModelQuery } from './find-utility-model.query';
 
 /**
@@ -29,6 +29,10 @@ export class FindUtilityModelQueryHandler
       this.settings.find(organizationId),
       Promise.all(BOT_PROVIDERS.map((provider) => this.credentials.has(organizationId, provider))),
     ]);
-    return UtilityModelSettingsMapper.toResponse(settings, held, this.server.isConfigured());
+    return UtilityModelSettingsResponseMapper.toResponse(
+      settings,
+      held,
+      this.server.isConfigured(),
+    );
   }
 }

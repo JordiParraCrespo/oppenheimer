@@ -19,9 +19,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotMessageMapper } from '../../bot-message.mapper';
-import { BotTurnMapper } from '../../bot-turn.mapper';
 import { BotConversationResponseDto } from '../../dtos/bot-message.response.dto';
+import { BotMessageResponseMapper } from '../../dtos/bot-message-response.mapper';
+import { BotTurnResponseMapper } from '../../dtos/bot-turn-response.mapper';
 import { FindBotConversationQuery } from './find-bot-conversation.query';
 import type { BotConversation } from './find-bot-conversation.query-handler';
 import { FindBotConversationRequest } from './find-bot-conversation.request.dto';
@@ -35,8 +35,8 @@ import { FindBotConversationRequest } from './find-bot-conversation.request.dto'
 export class FindBotConversationHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly messages: BotMessageMapper,
-    private readonly turns: BotTurnMapper,
+    private readonly messages: BotMessageResponseMapper,
+    private readonly turns: BotTurnResponseMapper,
   ) {}
 
   @Get(':id/conversation')

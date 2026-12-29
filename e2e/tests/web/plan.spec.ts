@@ -127,12 +127,18 @@ test('a task from the dialog to deletion, across the board', async ({ page }) =>
   await expect(timeline.getByText('of 1 task')).toBeVisible();
   await planNav(page, 'Tasks').click();
 
-  // Delete, behind a confirmation.
+  // Delete, behind a confirmation that takes the form's place; Cancel brings
+  // the form back as it was typed.
   await card(page, 'Ship the wallet list').click();
-  await page
-    .getByRole('dialog', { name: 'Edit task' })
-    .getByRole('button', { name: 'Delete task' })
-    .click();
+  await edit.getByLabel('Title').fill('Ship the wallet list, later');
+  await edit.getByRole('button', { name: 'Delete task' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toBeVisible();
+  await expect(edit).toBeHidden();
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(edit.getByLabel('Title')).toHaveValue('Ship the wallet list, later');
+  await edit.getByRole('button', { name: 'Delete task' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete task' }).click();
   await expect(card(page, 'Ship the wallet list')).toHaveCount(0);
   await owner.api.dispose();

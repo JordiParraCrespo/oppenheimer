@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
+import { InboundEventMapper } from '../database/inbound-event.mapper';
 import { InboundEventOrmEntity } from '../database/inbound-event.orm-entity';
 import { InboundEventRepository } from '../database/inbound-event.repository';
-import { InboundEventMapper } from '../inbound-event.mapper';
 
 /**
  * The same shape trap as the automation sweep: TypeORM answers an

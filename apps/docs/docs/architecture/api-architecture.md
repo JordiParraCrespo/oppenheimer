@@ -37,16 +37,15 @@ once it has something to hold:
 ```
 apps/api/src/<module>/
 ├── domain/              # aggregates, value objects, events, errors — pure
-├── database/            # ORM model, repository port, TypeORM adapter
+├── database/            # ORM model, repository port, TypeORM adapter, the mapper between rows and domain
 ├── infrastructure/      # ports + adapters for everything else outside
 ├── commands/<use-case>/ # a write: command, handler, controller, request DTO
 ├── queries/<use-case>/  # a read: query, handler, controller
 ├── application/         # needs ports, is not a use case
-├── dtos/                # the response contracts it publishes
+├── dtos/                # the response contracts it publishes, and the mapper that builds them
 ├── guards/ decorators/ interceptors/   # inbound adapters
 ├── probes/              # liveness / readiness, for modules that have them
 ├── modules/<part>/      # smaller modules, each cut like this one, in one too large to read
-├── <module>.mapper.ts   # domain ↔ persistence ↔ response
 ├── <module>.di-tokens.ts
 └── <module>.module.ts
 ```
@@ -120,11 +119,12 @@ shape is unclear.
 
 ### Mapper
 
-`UserMapper` implements `Mapper<UserEntity, UserOrmEntity, UserResponseDto>`:
+A mapper is in the layer it serves:
 
-- `toPersistence()` — domain entity → ORM record, writing only app-owned columns
-- `toDomain()` — ORM record → domain entity
-- `toResponse()` — domain entity → response DTO, never leaking sensitive fields
+- `database/user.mapper.ts`: `toPersistence()` turns the domain entity into the ORM
+  record, writing only app-owned columns, and `toDomain()` turns it back
+- `dtos/user-response.mapper.ts`: `toResponse()` turns the domain entity into the
+  response DTO, never leaking sensitive fields
 
 ### Routes
 

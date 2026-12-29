@@ -27,6 +27,7 @@ export function ProjectSelect({
   search,
   disabled,
   variant,
+  className,
 }: {
   projects: ChipSelectOption[];
   value: string | null;
@@ -39,6 +40,7 @@ export function ProjectSelect({
   search?: { onQueryChange: (query: string) => void; more?: ReactNode };
   disabled?: boolean;
   variant?: ChipSelectTriggerVariant;
+  className?: string;
 }) {
   const { t } = useTranslation();
 
@@ -52,6 +54,7 @@ export function ProjectSelect({
       loadingText={t('sessions.new.project.loading')}
       disabled={disabled}
       variant={variant}
+      className={className}
       aria-label={t('sessions.new.project.label')}
       placeholder={t('sessions.new.project.placeholder')}
       searchPlaceholder={t('sessions.new.project.search')}

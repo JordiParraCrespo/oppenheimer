@@ -17,9 +17,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { HostPairingTokenResponseMapper } from '../../dtos/host-pairing-token-response.mapper';
+import { HostResponseMapper } from '../../dtos/host-response.mapper';
 import { PairingTokenStatusResponseDto } from '../../dtos/pairing-token.response.dto';
-import { HostMapper } from '../../host.mapper';
-import { HostPairingTokenMapper } from '../../host-pairing-token.mapper';
 import { FindPairingTokenQuery } from './find-pairing-token.query';
 import type { PairingTokenStatus } from './find-pairing-token.query-handler';
 
@@ -32,8 +32,8 @@ import type { PairingTokenStatus } from './find-pairing-token.query-handler';
 export class FindPairingTokenHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly tokens: HostPairingTokenMapper,
-    private readonly hosts: HostMapper,
+    private readonly tokens: HostPairingTokenResponseMapper,
+    private readonly hosts: HostResponseMapper,
   ) {}
 
   @Get('pairing/:id')

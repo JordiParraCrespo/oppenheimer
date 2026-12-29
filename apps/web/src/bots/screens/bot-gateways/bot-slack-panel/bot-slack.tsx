@@ -5,21 +5,23 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DisconnectSlackDialog } from '../../../dialogs/disconnect-slack';
 import { ReplaceSlackTokenDialog } from '../../../dialogs/replace-slack-token';
+import { slackState } from './lib/slack-state';
 import { SlackOwnerLink } from './slack-owner-link';
 import { SlackSetup } from './slack-setup';
 import { SlackStatus } from './slack-status';
 
 /**
  * The bot's Slack app: with none yet, the steps that create and connect it;
- * once connected, the app as Slack names it, how it stands, and New token and
- * Disconnect, with the owner link under it until the reader's Slack user is
- * recorded. Read under Suspense, in the screen's `QueryState`; a refetch that
+ * once connected, the app as Slack names it, a tag only while it is not
+ * answering, and New token and Disconnect, with the owner link under it until
+ * the reader's Slack user is recorded. Read under Suspense, in the screen's `QueryState`; a refetch that
  * fails keeps the page and says so.
  */
 export function BotSlack({ botId }: { botId: string }) {
   const { t } = useTranslation();
   const { account, setup, error } = useSuspenseBotSlack(botId);
   const [open, setOpen] = useState<'replace' | 'disconnect' | null>(null);
+  const answering = account ? slackState(account).word === 'answering' : false;
 
   return (
     <>
@@ -31,13 +33,14 @@ export function BotSlack({ botId }: { botId: string }) {
             align="center"
             data-testid="slack-app"
             meta={[
+              answering ? t('bots.settings.slack.status.answering') : null,
               t('bots.settings.slack.inWorkspace', { team: account.teamName }),
               t('bots.settings.slack.tokenEnding', { hint: account.tokenHint }),
               account.statusReason,
             ]
               .filter(Boolean)
               .join(' · ')}
-            kind={<SlackStatus account={account} />}
+            kind={answering ? undefined : <SlackStatus account={account} />}
             actions={
               <>
                 <Button size="sm" variant="ghost" onClick={() => setOpen('disconnect')}>

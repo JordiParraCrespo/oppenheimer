@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
+import { MODULE_MOCK } from './vitest.module-mock';
 
 const include = ['src/**/*.spec.ts'];
 // Integration suites need Docker (`pnpm test:integration`); the relay e2e
@@ -14,12 +15,7 @@ const exclude = ['src/**/*.integration.spec.ts', 'src/**/*.e2e.spec.ts'];
  * isolated project by itself. What a shared spec may still leave behind (fake
  * timers, `process.env`, a global assigned by hand) is put back and fails that
  * spec, through `vitest.shared-guard.ts`.
- *
- * Whitespace and line breaks may sit anywhere in the call (`vi\n  .mock(`).
- * `vi.hoisted` replaces nothing on its own; it only feeds a `vi.mock` factory.
  */
-const MODULE_MOCK = /\bvi\s*\.\s*(?:mock|doMock|unmock|doUnmock)\s*\(/;
-
 const mocks = (file: string) => MODULE_MOCK.test(readFileSync(file, 'utf8'));
 
 const isolated = globSync(include, { exclude }).filter(mocks);

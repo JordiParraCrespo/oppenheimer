@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type MailPlan, mailAttachmentKey } from '@oppenheimer/shared';
 import type { MailLocalFiles, MailRequest } from '../../../mail/domain/mail-send.policy';
-import { chatImageAttachment } from '../../bot-mail-tool.mapper';
 import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
 import { type BotToolCallContext, BotToolRefusal } from '../tools/bot-tool.factory';
+import { chatImageAttachment } from './bot-mail-text.policy';
 
 /**
  * The bot's own files a mail carries: images the person sent in this chat,

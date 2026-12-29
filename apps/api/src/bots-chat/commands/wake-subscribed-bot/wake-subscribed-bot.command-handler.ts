@@ -1,8 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BotSessionWakeResolver } from '../../application/sessions/bot-session-wake.resolver';
+import { stateWakeOf } from '../../application/subscriptions/bot-session-wake.factory';
 import { BotSubscriptionSubjectResolver } from '../../application/subscriptions/bot-subscription-subject.resolver';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import { wakeFor } from '../../domain/subscriptions/bot-subscription.policy';
@@ -26,7 +26,6 @@ export class WakeSubscribedBotCommandHandler
     @Inject(BOT_SUBSCRIPTION_REPOSITORY)
     private readonly subscriptions: BotSubscriptionRepositoryPort,
     private readonly subjects: BotSubscriptionSubjectResolver,
-    private readonly mapper: BotSubscriptionMapper,
     private readonly wakes: BotSessionWakeResolver,
   ) {}
 
@@ -41,7 +40,7 @@ export class WakeSubscribedBotCommandHandler
     if (decision.kind === 'end') return this.wakes.end(subscription, decision.reason);
     if (decision.kind === 'skip' || !task) return;
 
-    const wake = this.mapper.toWake(subscription, subject.session, task, decision);
+    const wake = stateWakeOf(subscription, subject.session, task, decision);
     if ((await this.wakes.queue(subscription, subject, wake, metadata.correlationId)) === 'missing')
       return;
     if (decision.ends) return this.wakes.end(subscription, 'delivered');

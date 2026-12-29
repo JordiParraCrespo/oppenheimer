@@ -10,7 +10,6 @@ export { ResetPasswordForm, type ResetPasswordFormProps } from './forms/reset-pa
 export { useDeviceAccountMove } from './hooks/use-device-account-move';
 export { useDeviceAccounts } from './hooks/use-device-accounts';
 export { useSocialSignIn } from './hooks/use-social-sign-in';
-export { type NewPasswordValues, newPasswordSchema } from './lib/new-password-schema';
 export {
   ForgotPasswordScreen,
   type ForgotPasswordScreenProps,

@@ -1,4 +1,4 @@
-<!-- What the watch tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-session-watch.resolver.ts`, `bot-watch-tools.factory.ts`, `bot-watch-tool.mapper.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
+<!-- What the watch tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-session-watch.resolver.ts`, `bot-watch-tools.factory.ts`, `bot-watch-text.policy.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
 
 <!-- fragment: handed-off -->
 

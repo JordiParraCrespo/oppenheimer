@@ -18,7 +18,6 @@ import type {
   GmailSendAs,
   GmailSentRef,
 } from '../infrastructure/gmail-provider.port';
-import { MailPlanMapper } from '../mail-plan.mapper';
 import { GmailCallResolver } from './gmail-call.resolver';
 import {
   MailAliasNotFoundError,
@@ -27,6 +26,7 @@ import {
   MailMessageTooLargeError,
   MailRecipientsRefusedError,
 } from './mail-errors.factory';
+import { draftPlanOf, mailFilesOf, mailPlanOf, outgoingMailOf } from './mail-plan.factory';
 
 /**
  * Turns what a bot asks to write into a {@link MailPlan}, every default
@@ -67,7 +67,7 @@ export class MailComposeResolver {
       if (refusal) throw new MailRecipientsRefusedError({ detail: refusal });
 
       const attachments = [
-        ...(original && request.kind === 'forward' ? MailPlanMapper.attachmentsOf(original) : []),
+        ...(original && request.kind === 'forward' ? mailFilesOf(original) : []),
         ...(await this.namedAttachments(provider, grant, request.attachments)),
         ...request.localFiles,
       ];
@@ -77,7 +77,7 @@ export class MailComposeResolver {
       );
       if (tooLarge) throw new MailMessageTooLargeError({ detail: tooLarge });
 
-      return MailPlanMapper.toPlan({
+      return mailPlanOf({
         request,
         connection,
         from,
@@ -95,7 +95,7 @@ export class MailComposeResolver {
   async planDraft(connection: GmailConnectionEntity, draftId: string): Promise<MailPlan> {
     return this.gmail.call(connection, async (provider, grant) => {
       const draft = await provider.readDraft(grant, draftId);
-      const plan = MailPlanMapper.draftToPlan(connection, draft);
+      const plan = draftPlanOf(connection, draft);
       // A draft written in Gmail is held to the same limit as one a bot writes.
       const refusal = recipientsRefusal(plan.to.length + plan.cc.length + plan.bcc.length);
       if (refusal) throw new MailRecipientsRefusedError({ detail: refusal });
@@ -129,7 +129,7 @@ export class MailComposeResolver {
         bytes: await bytesOf(provider, grant, file, local),
       })),
     );
-    const raw = buildMime(MailPlanMapper.toOutgoing(plan, original, signatureHtml, files));
+    const raw = buildMime(outgoingMailOf(plan, original, signatureHtml, files));
     return { raw, threadId: plan.threadId };
   }
 
@@ -170,9 +170,7 @@ export class MailComposeResolver {
         message = await provider.readMessage(grant, messageId);
         messages.set(messageId, message);
       }
-      const file = MailPlanMapper.attachmentsOf(message).find(
-        (attachment) => attachment.partId === partId,
-      );
+      const file = mailFilesOf(message).find((attachment) => attachment.partId === partId);
       if (!file) {
         throw new MailGmailItemNotFoundError({
           detail: `Message ${messageId} has no attachment in part ${partId}`,

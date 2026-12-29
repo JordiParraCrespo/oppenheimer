@@ -3,15 +3,15 @@ import { splitReplyText } from '@oppenheimer/shared';
 import { WHATSAPP_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
+import { sentDraftOf } from '../domain/whatsapp-message-draft.factory';
 import { WHATSAPP_DEVICE, WHATSAPP_MESSAGE_REPOSITORY } from '../whatsapp.di-tokens';
-import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
 import {
   whatsappReplyNotSentLog,
   whatsappVoiceReplyNotSentLog,
 } from './whatsapp-delivery-log.factory';
 import type { WhatsappDevicePort, WhatsappQuote } from './whatsapp-device.port';
 
-type BotSend = Parameters<WhatsappMessageMapper['fromBotSend']>[0];
+type BotSend = Parameters<typeof sentDraftOf>[0];
 
 /** Where a reply goes: the owner's direct chat with the number, quoting their message. */
 export interface WhatsappReplyTarget {
@@ -40,7 +40,6 @@ export class WhatsappReplyResolver {
     private readonly device: WhatsappDevicePort,
     @Inject(WHATSAPP_MESSAGE_REPOSITORY)
     private readonly messages: WhatsappMessageRepositoryPort,
-    private readonly mapper: WhatsappMessageMapper,
   ) {}
 
   async send(
@@ -103,7 +102,7 @@ export class WhatsappReplyResolver {
     extras: Pick<BotSend, 'quotedId' | 'voiceSeconds'>,
   ): Promise<void> {
     return this.messages.recordBotSend(
-      this.mapper.fromBotSend({
+      sentDraftOf({
         account,
         chat: {
           chatId: target.chatId,

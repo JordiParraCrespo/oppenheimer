@@ -16,8 +16,8 @@ import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
 import { WorkspaceProblemResponses } from '../../decorators/workspace-problem-responses.decorator';
 import type { Workspace } from '../../domain/organization.types';
+import { OrganizationResponseMapper } from '../../dtos/organization-response.mapper';
 import { WorkspacePageResponseDto } from '../../dtos/workspace.response.dto';
-import { OrganizationMapper } from '../../organization.mapper';
 import { ListWorkspacesPageQuery } from './list-workspaces-page.query';
 
 @ApiTags('Workspaces')
@@ -55,6 +55,6 @@ export class ListWorkspacesPageHttpController {
         page: query,
       }),
     );
-    return OrganizationMapper.toWorkspacePage(page, query.limit);
+    return OrganizationResponseMapper.toWorkspacePage(page, query.limit);
   }
 }

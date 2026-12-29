@@ -7,7 +7,7 @@ import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { type Job, type Queue, Worker } from 'bullmq';
 import type { LocaleResolverPort } from '../../profile/application/locale-resolver.port';
 import { LOCALE_RESOLVER } from '../../profile/profile.di-tokens';
-import { EmailJobMapper } from '../email-job.mapper';
+import { EmailJobMapper } from './email-job.mapper';
 import type { EmailRecipient } from './email-job.types';
 import { EmailJobRefusedError, readEmailJob } from './email-job.util';
 import { emailJobRefusedLog, emailQueueHeldLog } from './email-log.util';

@@ -6,8 +6,8 @@ import { TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
 import { SynthesisProviderRegistry } from '../../application/synthesis/synthesis-provider.registry';
 import { SpeechProviderRegistry } from '../../application/transcription/speech-provider.registry';
 import type { VoiceSettingsRepositoryPort } from '../../database/voice-settings.repository.port';
+import { VoiceSettingsResponseMapper } from '../../dtos/voice-settings-response.mapper';
 import { VOICE_SETTINGS_REPOSITORY } from '../../voice.di-tokens';
-import { VoiceSettingsMapper } from '../../voice-settings.mapper';
 import { FindVoiceSettingsQuery } from './find-voice-settings.query';
 
 /**
@@ -34,6 +34,10 @@ export class FindVoiceSettingsQueryHandler
       this.speaking.availableFor(organizationId),
       Promise.all(BOT_PROVIDERS.map((provider) => this.credentials.has(organizationId, provider))),
     ]);
-    return VoiceSettingsMapper.toResponse(settings, { hearing, speaking, botCredentialsHeld });
+    return VoiceSettingsResponseMapper.toResponse(settings, {
+      hearing,
+      speaking,
+      botCredentialsHeld,
+    });
   }
 }

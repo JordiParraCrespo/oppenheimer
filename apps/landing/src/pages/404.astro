@@ -1,0 +1,15 @@
+---
+import shared from '@oppenheimer/translations/en/browser.json';
+import ButtonLink from '@/components/common/ButtonLink.astro';
+import Section from '@/components/sections/Section.astro';
+import { site } from '@/config/site';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout title={`${shared.errors.notFound.title} | ${site.name}`} description={site.description} noindex>
+  <Section class="py-28 lg:py-40">
+    <h1 class="font-display text-h1 font-semibold text-pretty">{shared.errors.notFound.title}</h1>
+    <p class="mt-4 max-w-md text-lg text-pretty text-fg-muted">{shared.errors.notFound.description}</p>
+    <ButtonLink size="lg" href="/" class="mt-8">{shared.errors.notFound.home}</ButtonLink>
+  </Section>
+</BaseLayout>

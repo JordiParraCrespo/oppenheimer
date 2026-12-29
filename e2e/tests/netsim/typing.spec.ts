@@ -22,7 +22,7 @@ import {
   resetLegStats,
 } from '../../support/netsim';
 import { connectInstallation, createSession, mintPairingToken } from '../../support/sessions';
-import { linkLive, signInAs } from '../../support/web';
+import { linkLive, showTerminal, signInAs } from '../../support/web';
 
 /**
  * How typing feels from different places to hosts behind different internet
@@ -132,6 +132,7 @@ function quantile(sorted: number[], q: number): number {
 
 /** Types `KEYS` keys, each once the last one's echo is in. */
 async function typeAndRead(page: Page): Promise<Reading> {
+  await showTerminal(page);
   await page.locator('.xterm').first().click();
   const samples: number[] = [];
   for (let i = 0; i < KEYS; i += 1) {

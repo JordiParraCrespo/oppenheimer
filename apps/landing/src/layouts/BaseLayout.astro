@@ -1,0 +1,57 @@
+---
+import interLatin from '@oppenheimer/design-system-web/assets/fonts/InterVariable-latin.woff2?url';
+import copy from '@oppenheimer/translations/en/landing.json';
+import Footer from '@/components/common/Footer.astro';
+import Header from '@/components/common/Header.astro';
+import JsonLd from '@/components/seo/JsonLd.astro';
+import Seo from '@/components/seo/Seo.astro';
+import { siteSchemas } from '@/lib/json-ld';
+import '@/styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  noindex?: boolean;
+}
+
+const { title, description, noindex = false } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Before the styles, so the page never paints in the other theme first. -->
+    <script is:inline>
+      (() => {
+        let stored = null;
+        try {
+          stored = localStorage.getItem('theme');
+        } catch {}
+        const dark = stored
+          ? stored === 'dark'
+          : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('dark', dark);
+      })();
+    </script>
+    <link rel="preload" as="font" type="font/woff2" href={interLatin} crossorigin />
+    <Seo title={title} description={description} noindex={noindex} />
+    {Astro.site ? <JsonLd schemas={siteSchemas(Astro.site)} /> : null}
+  </head>
+  <body class="min-h-svh bg-canvas text-fg antialiased">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-30 focus:rounded-md focus:bg-fg focus:px-4 focus:py-2 focus:text-fg-inverted"
+    >
+      {copy.navigation.skip}
+    </a>
+    <Header />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+  </body>
+</html>

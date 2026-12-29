@@ -2,10 +2,8 @@
 import type { BotToolSetting } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import { toToolView } from '../lib/tool-search';
-import {
-  deriveToolList,
-  summarizeToolGroup,
-} from '../screens/bot-permissions/bot-tool-permissions/lib/tool-filter';
+import { summarizeToolGroup } from '../lib/tool-summary';
+import { deriveToolList } from '../screens/bot-permissions/bot-tool-permissions/lib/tool-filter';
 
 /**
  * The permissions list's filter: a search over a tool's name, spelled with or

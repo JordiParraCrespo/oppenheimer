@@ -1,9 +1,4 @@
-import {
-  Button,
-  Callout,
-  DialogDescription,
-  FieldDescription,
-} from '@oppenheimer/design-system-web';
+import { Button, DialogDescription, FieldDescription } from '@oppenheimer/design-system-web';
 import { startDefaults } from '@oppenheimer/frontend-consumer';
 import {
   useCloudAgentStatus,
@@ -12,17 +7,11 @@ import {
   useVoiceDictation,
 } from '@oppenheimer/frontend-consumer/react';
 import { AppError } from '@oppenheimer/frontend-core';
-import { ErrorAlert, LoadingStatus, useModelFavourites } from '@oppenheimer/frontend-web';
+import { ErrorAlert, LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { useStartLaunch } from './hooks/use-start-launch';
 import { useStartRepositories } from './hooks/use-start-repositories';
-import { cloudHostOptions, hostOptions } from './lib/host-options';
-import { placeOptions } from './lib/start-session';
-import { StartSessionAccount } from './start-session-account';
-import { StartSessionBranch } from './start-session-branch';
-import { StartSessionFolder } from './start-session-folder';
 import { StartSessionForm } from './start-session-form';
-import { StartSessionOffline } from './start-session-offline';
 
 /**
  * Start session's form, in `StartSessionDialog`'s `QueryState.Data`: it reads
@@ -44,7 +33,6 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
   const read = useProject(inWalk ? undefined : task?.projectId);
   const project = inWalk ?? read.data;
   const { choices, access } = useStartRepositories(project);
-  const [favourites, setFavourites] = useModelFavourites();
   const voice = useVoiceDictation(() => (project ? [project.name] : []));
   const launch = useStartLaunch(onClose);
   if (task && !project && read.isPending) return <LoadingStatus />;
@@ -67,7 +55,9 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
         <FieldDescription>{t('tasks.dialog.gone')}</FieldDescription>
       </>
     );
-  const hostOf = (hostId: string) => hosts.find((row) => row.id === hostId);
+  const vendors = (cloudStatus?.providers ?? [])
+    .filter((row) => row.connected)
+    .map((row) => row.id);
 
   return (
     <div className="flex flex-col gap-4">
@@ -80,36 +70,10 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
       />
       <StartSessionForm
         values={startDefaults(task, project, hosts)}
+        repositories={choices}
+        hosts={hosts}
+        vendors={vendors}
         voice={voice}
-        branch={(repository, value, onValueChange) => (
-          <StartSessionBranch repository={repository} value={value} onValueChange={onValueChange} />
-        )}
-        folder={(hostId, value, onValueChange) => (
-          <StartSessionFolder hostId={hostId} value={value} onValueChange={onValueChange} />
-        )}
-        favourites={favourites}
-        onFavouritesChange={setFavourites}
-        {...choices}
-        hosts={hostOptions(hosts, t)}
-        cloudHosts={cloudHostOptions(hosts, t)}
-        account={(hostId) => {
-          const host = hostOf(hostId);
-          return host ? <StartSessionAccount host={host} /> : null;
-        }}
-        places={placeOptions(t, (provider) =>
-          Boolean(cloudStatus?.providers.some((row) => row.id === provider && row.connected)),
-        )}
-        online={(hostId) => Boolean(hostOf(hostId)?.online)}
-        offline={(hostId) => {
-          const host = hostOf(hostId);
-          return host && !host.online ? <StartSessionOffline host={host} /> : null;
-        }}
-        homeOffline={(hostId) => {
-          const host = hostOf(hostId);
-          return host ? (
-            <Callout tone="warning">{t('tasks.start.homeOffline', { host: host.name })}</Callout>
-          ) : null;
-        }}
         pending={launch.pending}
         error={launch.error}
         onCancel={onClose}

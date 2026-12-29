@@ -1,5 +1,6 @@
 import type { PlanEventWeeklyCount } from '../database/plan-event.repository.port';
-import { PlanStatsMapper, type PlanUsageWeek } from '../plan-stats.mapper';
+import type { PlanUsageWeek } from '../domain/plan-usage.types';
+import { PlanStatsResponseMapper } from '../dtos/plan-stats-response.mapper';
 
 const week = (weekStart: string, projectId: string, costUsd: string): PlanUsageWeek => ({
   weekStart,
@@ -11,7 +12,7 @@ const week = (weekStart: string, projectId: string, costUsd: string): PlanUsageW
 });
 
 const toResponse = (usage: PlanUsageWeek[] | null, counts: PlanEventWeeklyCount[] = []) =>
-  new PlanStatsMapper().toResponse({
+  new PlanStatsResponseMapper().toResponse({
     from: '2026-12-07',
     to: '2026-12-20',
     timeZone: 'UTC',
@@ -21,7 +22,7 @@ const toResponse = (usage: PlanUsageWeek[] | null, counts: PlanEventWeeklyCount[
     previous: null,
   });
 
-describe('PlanStatsMapper, costs', () => {
+describe('PlanStatsResponseMapper, costs', () => {
   // The second week, 0.815 + 0.19, is $1.005: a half cent. Regression: times
   // 100 as a float that is 100.49999999999999, and the week lost a cent.
   it('sums exactly, then rounds once to cents, a half up', () => {
@@ -41,7 +42,7 @@ describe('PlanStatsMapper, costs', () => {
   });
 });
 
-describe('PlanStatsMapper, order', () => {
+describe('PlanStatsResponseMapper, order', () => {
   // The rows come from a GROUP BY without an ORDER BY. Regression: the projects came out as
   // they were first met, so the same period could list them differently on each read.
   it('lists the projects by tasks completed, then by id, however the rows arrive', () => {
