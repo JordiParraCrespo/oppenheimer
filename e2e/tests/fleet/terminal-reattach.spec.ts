@@ -51,7 +51,8 @@ test('a terminal whose client or runner died is attached again', async ({ page }
     kill();
     await attached;
     await expect(linkLive(page)).toBeVisible({ timeout: 45_000 });
-    await page.waitForTimeout(1_000);
+    // Longer than the pause: a key inside it is dropped, and so is what follows it.
+    await page.waitForTimeout(2_500);
   };
 
   const clients = `tmux -L oppenheimer list-clients -t '=opp-${session}' -F '#{client_pid}'`;
