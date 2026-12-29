@@ -316,6 +316,9 @@ func (s *Service) observe(session domain.Session, seen uint64, obs observation) 
 			if cur.State != state && !e.blockHeard.IsZero() {
 				e.blockedSince = e.blockHeard
 			}
+			// One the agent has said for that long is not a passing screen: its
+			// confirmation goes with it, not a look later.
+			confirm = s.confirmDueLocked(e, state)
 		}
 		stateChanged = cur.State != state
 		cur.State = state

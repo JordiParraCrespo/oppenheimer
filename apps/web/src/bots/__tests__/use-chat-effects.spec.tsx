@@ -13,8 +13,7 @@ import { useChatEffects } from '../bot-transcript/hooks/use-chat-effects';
 
 const play = vi.hoisted(() => ({ started: [] as string[], stop: vi.fn() }));
 
-vi.mock('../bot-transcript/lib/chat-effects', async (original) => ({
-  ...(await original<object>()),
+vi.mock('../bot-transcript/lib/effect-canvas', () => ({
   playChatEffect: (effect: string) => {
     play.started.push(effect);
     return play.stop;

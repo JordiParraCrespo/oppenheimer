@@ -41,6 +41,23 @@ export class WorkspaceLookupRepository implements WorkspaceLookupPort {
     return owned.map((member) => member.organizationId);
   }
 
+  async ownedOnlyBy(userId: string): Promise<string[]> {
+    const owned = await this.members
+      .createQueryBuilder('member')
+      .select('member.organizationId', 'organizationId')
+      .where('member.userId = :userId AND member.role = :owner')
+      .andWhere(
+        `NOT EXISTS (
+           SELECT 1 FROM "member" "other"
+            WHERE "other"."organizationId" = "member"."organizationId"
+              AND "other"."userId" <> :userId
+              AND :owner = ANY(string_to_array("other"."role", ',')))`,
+      )
+      .setParameters({ userId, owner: ORGANIZATION_ROLES.OWNER })
+      .getRawMany<{ organizationId: string }>();
+    return owned.map((member) => member.organizationId);
+  }
+
   async ownerOf(organizationId: string): Promise<string | null> {
     const owner = await this.members.findOne({
       where: { organizationId, role: ORGANIZATION_ROLES.OWNER },

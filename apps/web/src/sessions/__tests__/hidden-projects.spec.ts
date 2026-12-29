@@ -4,11 +4,7 @@ import { storedList } from '@oppenheimer/frontend-web';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useHiddenProjects } from '../sessions-sidebar/hooks/use-hidden-projects';
-import {
-  HIDDEN_PROJECTS_KEY,
-  listedProjects,
-  withHidden,
-} from '../sessions-sidebar/lib/hidden-projects';
+import { HIDDEN_PROJECTS_KEY, listedProjects } from '../sessions-sidebar/lib/hidden-projects';
 
 // Device-local state is the tab's account's, kept under `<user id>:<key>`.
 activeAccountStore.setState({ accountId: 'account-1' });
@@ -25,20 +21,16 @@ describe('useHiddenProjects', () => {
     const first = renderHook(() => useHiddenProjects());
     act(() => first.result.current.setShown('p1', false));
     act(() => first.result.current.setShown('p2', false));
+    // Hidden twice is hidden once: showing it again takes one press.
+    act(() => first.result.current.setShown('p1', false));
     first.unmount();
 
     const second = renderHook(() => useHiddenProjects());
-    expect(second.result.current.hidden).toEqual(['p1', 'p2']);
+    expect(second.result.current.hidden).toEqual(['p2', 'p1']);
     act(() => second.result.current.setShown('p1', true));
     expect(storedList(HIDDEN_PROJECTS_KEY)).toEqual(['p2']);
     act(() => second.result.current.showAll());
     expect(storedList(HIDDEN_PROJECTS_KEY)).toEqual([]);
-  });
-});
-
-describe('withHidden', () => {
-  it('hides a project once however often it is hidden', () => {
-    expect(withHidden(withHidden(['a'], 'a', false), 'a', false)).toEqual(['a']);
   });
 });
 

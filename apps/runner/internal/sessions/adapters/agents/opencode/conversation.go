@@ -11,6 +11,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/parts"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 )
 
@@ -129,7 +130,9 @@ func (o *owners) served(ctx context.Context, server domain.AgentServer) string {
 	if !ok {
 		watch = &process{conversation: server.Conversation, heard: map[string]bool{}}
 		o.watches[server.Password] = watch
-		go o.listen(ctx, server, watch)
+		crash.Go("listening to OpenCode", func() {
+			crash.Keep(ctx, "listening to OpenCode", func(ctx context.Context) { o.listen(ctx, server, watch) })
+		})
 	}
 	watch.asked = time.Now()
 	o.mu.Unlock()
@@ -178,7 +181,8 @@ func (o *owners) listen(base context.Context, server domain.AgentServer, watch *
 	api := newAPI(server)
 	for {
 		ctx, cancel := context.WithCancel(base)
-		go func() {
+		crash.Go("listening to OpenCode's events", func() {
+			defer cancel()
 			_ = api.Events(ctx, func(conversation string) {
 				if conversation == "" {
 					return
@@ -187,8 +191,7 @@ func (o *owners) listen(base context.Context, server domain.AgentServer, watch *
 				watch.heard[conversation] = true
 				o.mu.Unlock()
 			})
-			cancel()
-		}()
+		})
 		for alive := true; alive; {
 			select {
 			case <-ctx.Done():
