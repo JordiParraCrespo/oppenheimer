@@ -42,14 +42,14 @@ export function verdictsOf(files, results, { integration }) {
     unrun: never ?? [],
     onlyIntegration: [...Map.groupBy(rules, ({ of }) => of)],
     survivors,
+    overFakes: breaks.filter((broken) => isOverFakes(broken, integration)),
     untried: integration ? [] : reached.flatMap((file) => untriedIn(file, integrationOnly ?? [])),
     open: reached.flatMap((file) => openIn(file, unheard ?? [], open)),
     leftOut: breaks.filter(
       (broken) =>
-        broken.runBy.length > 0 &&
+        broken.runBy.some((spec) => mayJudge(spec, broken)) &&
         broken.by.length === 0 &&
-        !broken.isOpen &&
-        (integration || !isForIntegration(broken)),
+        !broken.isOpen,
     ).length,
     failing: results.flatMap(({ failing }) => [...failing]),
     stopped: results.filter(({ trouble }) => trouble),
@@ -73,12 +73,21 @@ function histories(broken, results) {
 
 /** Whether a break was never tried since its run ended early, or since no sound spec runs its line. */
 function isLeftOpen(broken, runBy, results) {
-  const mayJudge = (spec) => isIntegration(spec) || !isForIntegration(broken);
+  const judges = (specs) => specs.some((spec) => mayJudge(spec, broken));
   return (
     results.some(({ abandoned }) => abandoned.includes(broken)) ||
-    (!runBy.some(mayJudge) && unheardFor(broken.of, results).some(mayJudge))
+    (!judges(runBy) && judges(unheardFor(broken.of, results)))
   );
 }
+
+const mayJudge = (spec, broken) => isIntegration(spec) || !isForIntegration(broken);
+
+/** Whether unit specs run what only a database can judge, and no integration spec does or will. */
+const isOverFakes = ({ runBy, isOpen, ...broken }, integration) =>
+  runBy.length > 0 &&
+  !isOpen &&
+  !runBy.some((spec) => mayJudge(spec, broken)) &&
+  (integration || !broken.of.specs.some(isIntegration));
 
 /** The specs that import a file and did not judge it: an integration spec, one too far away, one that fails. */
 function specsNotRun({ file, specs }, results) {

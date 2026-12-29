@@ -409,7 +409,14 @@ describe('the hook and the reviewers’ questions', () => {
     'scripts/practices/questions/console.json': JSON.stringify([
       { id: 'one-home', rule: 'a.md#A', paths: ['apps/web/src/**/!(*.spec).ts'], ask: '?' },
       { id: 'names', rule: 'a.md#A', paths: ['apps/**/*.spec.ts'], adds: '\\bit\\(', ask: '?' },
-      { id: 'excuse', rule: 'a.md#A', paths: ['scripts/**/*.json'], adds: 'allow', ask: '?' },
+      {
+        id: 'excuse-is-true',
+        rule: 'a.md#A',
+        paths: ['scripts/**/*.json', 'apps/**/*.ts'],
+        adds: 'allow|@public',
+        inComments: true,
+        ask: '?',
+      },
     ]),
     'scripts/practices/faked-by-cast.mjs': '',
     [LEDGER]: '{ "src/a.spec.ts": 2, "src/b.spec.ts": 1 }',
@@ -494,6 +501,27 @@ describe('the hook and the reviewers’ questions', () => {
     assert.equal(pushFromLaptop(), null);
     write(SERVICE, '// the first\nexport const a = 1;\n');
     assert.equal(pushFromLaptop(), null);
+  });
+
+  // Regression: a check asked for a line to be written otherwise, its author wrote why not above it
+  // once the review was recorded, and the push went through with an excuse that nobody had read.
+  it('ask again for an excuse that comes after the record, though it is only a comment', () => {
+    const excuses = [
+      '// allow(one-home): it has two\nexport const a = 1;\n',
+      'export const a = 1; // allow(one-home): the other is in Go\n',
+      '/**\n * The first.\n * @public for the phone\n */\nexport const a = 1;\n',
+    ];
+    for (const excused of excuses) {
+      write(SERVICE, excused);
+      assert.match(pushFromLaptop() ?? '', /has not been checked by a fresh reviewer as it is now/, excused);
+      reviewed('and its excuse is true');
+      assert.equal(pushFromLaptop(), null, excused);
+    }
+    // In another layout it is the same one.
+    write(SERVICE, '/** The first.\n   * @public for the phone\n   */\nexport const a = 1;\n');
+    assert.equal(pushFromLaptop(), null);
+    git('checkout', '-q', 'HEAD', '--', SERVICE);
+    reviewed('nothing broken');
   });
 
   // Regression: with the branch above merged in, it was pushed on the review of that one alone.

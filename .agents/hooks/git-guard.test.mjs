@@ -10,6 +10,21 @@ import { commands, ghInvocation, gitInvocation, located, verdict } from './git-g
 
 const HOOK = fileURLToPath(new URL('./git-guard.mjs', import.meta.url));
 
+/** `run` behind each kind of word that runs the command after it. */
+const behindAWord = (run) => [
+  `timeout 60 ${run}`,
+  `timeout -k 5 -s KILL 1m ${run}`,
+  `sudo -u deploy ${run}`,
+  `nice -n 10 ${run}`,
+  `setsid ${run}`,
+  `if ${run}; then echo done; fi`,
+  `if true; then ${run}; else sleep 1; fi`,
+  `if true; then sleep 1; else ${run}; fi`,
+  `while ! ${run}; do sleep 5; done`,
+  `for i in 1 2 3; do ${run} && break; done`,
+  `{ ${run}; }`,
+];
+
 const blocked = [
   // pushes to main or master
   'git push origin main',
@@ -50,9 +65,13 @@ const blocked = [
     (shell) => `${shell} <<'EOF'\ngit push origin main\nEOF`,
   ),
   "cat <<'EOF' | sudo /bin/sh -s\ngit push origin main\nEOF",
-  ...['./run', 'nohup ./run', 'source run', '. run', 'zsh run', 'dash run'].map(
+  ...['./run', 'nohup ./run', 'source run', '. run', 'zsh run', 'dash run', 'fish run'].map(
     (runs) => `cat > run <<'EOF'\ngit push origin main\nEOF\n${runs}`,
   ),
+  ...['at now', 'parallel'].map((runs) => `${runs} <<'EOF'\ngit push origin main\nEOF`),
+  // behind a word that runs what comes after it: git, and a script that the line wrote
+  ...behindAWord('git push origin main'),
+  ...behindAWord('./run').map((run) => `cat > run <<'EOF'\ngit push origin main\nEOF\n${run}`),
   `eval "$(cat <<'EOF'\ngit push origin main\nEOF\n)"`,
   'cat > notes.md <<EOF\n$(git push origin main)\nEOF',
   // after a here-string, which is one word
@@ -134,6 +153,9 @@ const allowed = [
   'gitk --all',
   'echo git add -A',
   'ls # git add -A',
+  'timeout 60 git push -u origin feature',
+  'for i in 1 2 3; do git push origin feature && break; sleep 5; done',
+  'if git diff --quiet; then echo clean; fi',
   // the text of a here-document that no shell runs
   "git commit -F - <<'EOF'\nEOF ends it.\nNever run `git push origin main`.\nEOF",
   'git commit -F - <<"EOF"\nNever run `git push origin main`.\nEOF',

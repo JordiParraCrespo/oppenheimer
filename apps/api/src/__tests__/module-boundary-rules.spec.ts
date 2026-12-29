@@ -384,6 +384,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/mail/infrastructure/mail-archive.port.ts': {
         type: 'src/mail/database/mail.orm-entity.ts',
       },
+      'src/mail/infrastructure/mail-row.mapper.ts': 'src/mail/database/mail.orm-entity.ts',
       'src/slack/application/__tests__/account.resolver.spec.ts':
         'src/mail/database/mail.orm-entity.ts',
     },

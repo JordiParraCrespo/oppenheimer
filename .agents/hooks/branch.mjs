@@ -9,7 +9,7 @@ import { join } from 'node:path';
 export class NoMainError extends Error {
   constructor() {
     super(
-      'no main to compare against. In a shallow clone, fetch the rest of it: git fetch --unshallow origin main:refs/remotes/origin/main',
+      'no main to compare against. In a shallow clone, fetch the rest of it: git fetch --unshallow',
     );
   }
 }

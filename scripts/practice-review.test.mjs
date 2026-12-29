@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { questionsIn, raisedBy } from '../.agents/hooks/verification.mjs';
-import { ASKS_ABOUT_EXCUSES, filledIn } from './practice-review/briefs.mjs';
+import { ASKS_ABOUT_EXCUSES, questionsIn, raisedBy } from '../.agents/hooks/verification.mjs';
+import { filledIn } from './practice-review/briefs.mjs';
 import { checkout, code, JOBS, lines, ROOT, run } from './practice-review/review-harness.mjs';
 import { reviewersFor } from './practice-review/reviewers.mjs';
 

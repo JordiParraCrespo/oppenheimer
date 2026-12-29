@@ -7,14 +7,14 @@ export function reportOf(verdicts) {
   return {
     text: [findings.join('\n'), ...notesOn(verdicts, findings.length)].filter(Boolean).join('\n\n'),
     found: findings.length,
-    isWhole: verdicts.stopped.length + verdicts.open.length === 0,
+    isWhole: verdicts.stopped.length + verdicts.open.length + verdicts.untried.length === 0,
   };
 }
 
 const CONTROLLER = /\.http\.controller\.ts$/;
 const isController = ({ path }) => CONTROLLER.test(path);
 
-function findingsIn({ unreached, unrun, onlyIntegration, survivors }) {
+function findingsIn({ unreached, unrun, onlyIntegration, overFakes, survivors }) {
   const uncalled = [
     ...unreached.filter(isController).map(firstChange),
     ...unrun.filter(({ of }) => isController(of)),
@@ -24,6 +24,7 @@ function findingsIn({ unreached, unrun, onlyIntegration, survivors }) {
     ...unrunLines(unrun.filter(({ of }) => !isController(of))),
     ...controllersLine(uncalled),
     ...onlyIntegration.map(ruleLine),
+    ...[...Map.groupBy(overFakes, ({ of }) => of).values()].map(fakedLine),
     ...survivorLines(survivors),
   ];
 }
@@ -103,6 +104,9 @@ function controllersLine(blocks) {
 
 const ruleLine = ([{ path }, blocks]) =>
   `${path}:${blocks[0].line}  no unit spec runs ${blocks.map(nameAndLine).join(', ')}: a rule in domain/ has a spec of its own`;
+
+const fakedLine = (breaks) =>
+  `${breaks[0].of.path}:${spanOf(breaks)}  only a fake answers it (${named(breaks[0].runBy)}): no integration spec that was run asks the database`;
 
 const firstChange = (file) =>
   [...file.breaks, ...file.blocks].reduce((first, one) => (one.line < first.line ? one : first));

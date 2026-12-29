@@ -113,6 +113,9 @@ describe('what a change is asked for', () => {
       GO,
     ],
     'packages/shared/src/protocol/messages.ts': ['packages/shared/AGENTS.md', READABLE],
+    // The console's copy introduces nothing, and the landing page's does nothing else.
+    'packages/translations/es/bots.json': ['.agents/rules/interface-design.md'],
+    'packages/translations/en/landing.json': ['apps/landing/AGENTS.md'],
     [GO_SPEC]: [GO],
     'apps/cli/src/commands/hosts.ts': ['apps/cli/AGENTS.md', READABLE],
     'apps/mcp/src/tools/hosts.tools.ts': ['apps/mcp/AGENTS.md', READABLE],

@@ -21,6 +21,30 @@ test('a menu, a switch or a button inside the link of its row is a hit, and says
   );
 });
 
+test('so is a menu, a picker or a field of a module, by the end of its name', () => {
+  const inALink = (part) => at('<Link to="/bots/$id">', part, '</Link>');
+  for (const part of ['<BotActionsMenu bot={bot} />', '<Input value={name} />', '<PlaceSelect />'])
+    assert.deepEqual(inALink(part), [3], part);
+  assert.deepEqual(at('<DisclosureTrigger>', '<FieldSelect />', '</DisclosureTrigger>'), [3]);
+  // Once, and at the trigger, which is what is drawn.
+  const menu = ['<DropdownMenu>', '<DropdownMenuTrigger />', '</DropdownMenu>'];
+  assert.deepEqual(at('<Link to="/">', ...menu, '</Link>'), [4]);
+  assert.deepEqual(inALink('<BotActivity bot={bot} />'), []);
+});
+
+test('the text of a row that opens is a button', () => {
+  const row = [
+    '<SettingsListRowOpen onClick={onOpen}>',
+    '<IconButton />',
+    '</SettingsListRowOpen>',
+  ];
+  assert.deepEqual(at(...row), [3]);
+  assert.deepEqual(
+    at('<SettingsListRow opens actions={<IconButton />}>', row[0], row[2], '</SettingsListRow>'),
+    [],
+  );
+});
+
 test('so is one handed to a part that draws it inside', () => {
   assert.deepEqual(at('<Button end={<IconButton />}>Open</Button>'), [2]);
   assert.deepEqual(at('<Link to="/">', '<Badge end={<IconButton />} />', '</Link>'), [3]);
@@ -48,6 +72,24 @@ test('what a part is made of is one press, not two', () => {
   const told =
     '<TooltipTrigger render={<span />}>\n<Button disabled>Save</Button>\n</TooltipTrigger>';
   assert.deepEqual(at(told), []);
+});
+
+test('nor is what a handler builds for later, or a part that a function makes', () => {
+  assert.deepEqual(at('<Button onClick={() => show(<Button>Undo</Button>)}>Delete</Button>'), []);
+  const made = '<TooltipTrigger render={(props) => <span {...props} />}>';
+  assert.deepEqual(at(made, '<Button disabled>Save</Button>', '</TooltipTrigger>'), []);
+});
+
+// Regression: it threw on an import of the icons that names none of them.
+test('the icons can be imported under one name', () => {
+  const text = (icons) =>
+    `${icons}\nexport const Open = () => <Button><Icons.ExternalLink /></Button>;`;
+  const from = "from '@oppenheimer/design-system-web/icons';";
+  assert.deepEqual(linesIn(practice, ROW, text(`import * as Icons ${from}`)), []);
+  assert.deepEqual(
+    linesIn(practice, ROW, text("import '@oppenheimer/design-system-web/icons';")),
+    [2],
+  );
 });
 
 test('an icon called like a link is an icon', () => {

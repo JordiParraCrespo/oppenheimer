@@ -6,10 +6,14 @@
  */
 import { join } from 'node:path';
 import { textOf } from '../../.agents/hooks/branch.mjs';
-import { hasToBeRead, questionsIn, raisedBy } from '../../.agents/hooks/verification.mjs';
+import {
+  ASKS_ABOUT_EXCUSES,
+  hasToBeRead,
+  questionsIn,
+  raisedBy,
+} from '../../.agents/hooks/verification.mjs';
 import { substance } from '../../.agents/hooks/visual-change.mjs';
 import { bareOf, counted } from '../practices/support/text.mjs';
-import { ASKS_ABOUT_EXCUSES } from './briefs.mjs';
 import {
   changeNow,
   changeOfBranch,

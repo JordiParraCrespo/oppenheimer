@@ -28,7 +28,7 @@ import {
  * of several lines has that object as its `owner`.
  */
 
-/** The most telling first: a line keeps its best two, and a run as many as `--max` says. */
+/** The most telling first. A run tries as many as `--max` says. */
 const RANK = [
   'zone',
   'operand',
@@ -46,7 +46,8 @@ const RANK = [
   'default',
   'result',
 ];
-const BREAKS_PER_LINE = 2;
+/** From the third of its line on, a break waits until every other one had its turn. */
+const FIRST_OF_A_LINE = 2;
 
 export const rankOf = ({ kind }) => RANK.indexOf(kind);
 
@@ -60,8 +61,8 @@ const NEXT_BOUNDARY = { '>': '>=', '>=': '>', '<': '<=', '<=': '<' };
 const LIST_STEPS = new Set(['filter', 'slice', 'sort', 'toSorted', 'reverse', 'toReversed']);
 const QUERY_STEPS = new Set(['where', 'andWhere', 'orWhere', 'having', 'andHaving']);
 const TIME_ZONE = /^(timeZone|timezone|zone|tz)$/;
-const TELLS_NOBODY =
-  /\b(logger|log|console|metrics?|tracer|span|counter|histogram)\b[^(]*\($|Log\($/i;
+/** By what it is called on: a list that is called `log` is no logger. */
+const TELLS_NOBODY = /(^|\.)\s*(logger|console|metrics?)\s*[?!]?\.\s*\w+$/;
 
 /** What a report quotes of a break, in characters. */
 const LONGEST_QUOTE = 60;
@@ -288,8 +289,8 @@ export function breaksOf(path, text, lines) {
     if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return true;
     if (ts.isJsxAttribute(node)) return /^(className|style)$/.test(textOf(node.name));
     if (ts.isCallExpression(node)) {
-      const callee = `${textOf(node.expression)}(`;
-      return TELLS_NOBODY.test(callee) || /^(cn|cva)\($/.test(callee);
+      const callee = textOf(node.expression);
+      return TELLS_NOBODY.test(callee) || /^(cn|cva)$/.test(callee);
     }
     return ts.isObjectLiteralExpression(node) && isAssigned(node);
   }
@@ -353,7 +354,7 @@ export function breaksOf(path, text, lines) {
   }
 
   visit(source);
-  return { breaks: bestOfEachLine(found.filter((candidate) => stillParses(candidate))), blocks };
+  return { breaks: inOrder(found.filter((candidate) => stillParses(candidate))), blocks };
 
   function stillParses(candidate) {
     const broken = applyBreak(text, candidate);
@@ -364,12 +365,15 @@ export function breaksOf(path, text, lines) {
   }
 }
 
-function bestOfEachLine(breaks) {
+/** Those of each line, the most telling first. What is returned counts only where a line has no other. */
+function inOrder(breaks) {
   const byLine = Map.groupBy(breaks, ({ line }) => line);
   return [...byLine.values()].flatMap((candidates) => {
     const telling = candidates.filter(({ kind }) => kind !== 'result');
     const pool = telling.length > 0 ? telling : candidates;
-    return pool.sort((a, b) => rankOf(a) - rankOf(b)).slice(0, BREAKS_PER_LINE);
+    return pool
+      .sort((a, b) => rankOf(a) - rankOf(b))
+      .map((broken, index) => ({ ...broken, isSpare: index >= FIRST_OF_A_LINE }));
   });
 }
 

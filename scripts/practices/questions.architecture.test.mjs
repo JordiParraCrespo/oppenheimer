@@ -232,7 +232,11 @@ const TRIED_THERE = [
 test('every question on architecture has its files, here or there', () => {
   const path = new URL('./questions/architecture.json', import.meta.url);
   const ids = JSON.parse(readFileSync(path, 'utf8')).map(({ id }) => id);
-  assert.deepEqual(ids.toSorted(), [...Object.keys(ASKED), ...TRIED_THERE].toSorted());
+  assert.deepEqual(
+    ids.toSorted(),
+    [...Object.keys(ASKED), ...TRIED_THERE].toSorted(),
+    'a new question gets a row in ASKED above: a line that raises it, and a file of every kind that it names',
+  );
 });
 
 for (const [id, [line, paths]] of Object.entries(ASKED)) {

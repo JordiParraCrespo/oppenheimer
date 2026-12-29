@@ -38,8 +38,6 @@ async function startVitest() {
       reporters: [{ onTestModuleEnd: (module) => ended.push(module) }],
       maxWorkers: 1,
       passWithNoTests: true,
-      // Otherwise an empty snapshot is filled in on disk, with what the broken code gives.
-      update: 'none',
     },
     { clearScreen: false },
   );
@@ -99,12 +97,19 @@ async function run({ texts, specs, bail }) {
   };
 }
 
+/** Nothing for a spec in which no test started. */
 function hitsOf(module) {
-  const { inTests, outsideTests } = module.meta().testsProve;
+  const { inTests = [], outsideTests = [] } = module.meta().testsProve ?? {};
   return { spec: module.moduleId, inTests: [...inTests], outsideTests: [...outsideTests] };
 }
 
-const endAll = () => process.kill(-process.pid, 'SIGKILL');
+/** Vitest leaves its folder of broken modules behind where it is killed, and for a single project. */
+function endAll() {
+  for (const folder of [vitest._tmpDir, ...vitest.projects.map(({ tmpDir }) => tmpDir)]) {
+    if (folder) rmSync(folder, { recursive: true, force: true });
+  }
+  process.kill(-process.pid, 'SIGKILL');
+}
 
 /** A teardown that hears from nobody for this long is waiting for a server that is gone. */
 const SILENCE_MS = 60_000;
@@ -121,10 +126,13 @@ async function leave() {
   if (isLeaving) return;
   isLeaving = true;
   whenQuiet(SILENCE_MS, endAll);
-  await Promise.allSettled([1, 2].map(() => vitest.cancelCurrentRun('leaving')));
+  if (vitest.version.startsWith('3.')) {
+    // Nothing in Vitest 3 stops a test that loops: once its teardown is over, all of it is killed.
+    vitest.onClose(endAll);
+  } else {
+    await Promise.allSettled([1, 2].map(() => vitest.cancelCurrentRun('leaving')));
+  }
   await vitest.close().catch(() => {});
-  // Where a package is a single project, Vitest leaves its folder of broken modules behind.
-  rmSync(vitest._tmpDir, { recursive: true, force: true });
   endAll();
 }
 
@@ -161,6 +169,9 @@ function stackOf(error) {
 
 try {
   vitest = await startVitest();
+  // Otherwise an empty snapshot is filled in on disk, with what the broken code gives. It is
+  // no option above, since Vitest 3 takes `update: 'none'` for a yes and rewrites them all.
+  vitest.config.snapshotOptions.updateSnapshot = 'none';
   serve();
 } catch (error) {
   process.send(crashOf(error), () => process.exit(1));

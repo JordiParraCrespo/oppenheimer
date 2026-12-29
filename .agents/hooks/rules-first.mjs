@@ -83,7 +83,12 @@ const TESTS = ['**/__tests__/**', '**/*.{spec,test}.{ts,tsx,mjs}', '**/*_test.go
 
 const rule = (name) => `${RULE_FILES}/${name}.md`;
 
-/** The main document of an area: where a piece goes there and what to copy. */
+const LANDING_COPY = 'packages/translations/en/landing.json';
+
+/**
+ * The main document of an area: where a piece goes there and what to copy. Each with its files, and
+ * after them the ones among those that another document is about.
+ */
 const GUIDES = [
   ['apps/api/CONTRIBUTING.md', ['apps/api/src/**/*.ts']],
   [
@@ -92,7 +97,10 @@ const GUIDES = [
   ],
   ['apps/web/ARCHITECTURE.md', ['apps/web/src/**/*.{ts,tsx}']],
   ['apps/mobile/ARCHITECTURE.md', ['apps/mobile/**/*.{ts,tsx}']],
-  ['apps/landing/AGENTS.md', ['apps/landing/src/**/*.{astro,ts,css}']],
+  [
+    'apps/landing/AGENTS.md',
+    ['apps/landing/src/**/*.{astro,ts,css}', LANDING_COPY],
+  ],
   ['packages/frontend/ARCHITECTURE.md', ['packages/frontend/{core,consumer}/src/**/*.{ts,tsx}']],
   ['packages/frontend/web/ARCHITECTURE.md', ['packages/frontend/web/src/**/*.{ts,tsx}']],
   ['packages/frontend/mobile/ARCHITECTURE.md', ['packages/frontend/mobile/src/**/*.{ts,tsx}']],
@@ -111,7 +119,8 @@ const GUIDES = [
   ['apps/cli/AGENTS.md', ['apps/cli/src/**/*.ts']],
   ['apps/mcp/AGENTS.md', ['apps/mcp/src/**/*.ts']],
   ['apps/extension/AGENTS.md', ['apps/extension/**/*.{ts,tsx}']],
-  [rule('interface-design'), ['packages/translations/**/*.json']],
+  // The landing page introduces the product, which is what this asks the console's copy not to do.
+  [rule('interface-design'), ['packages/translations/**/*.json'], [LANDING_COPY]],
 ];
 
 /** The rule files, each with the kind of file it decides something about; narrowest first. */
@@ -251,7 +260,9 @@ export function matches(path, globs) {
 export function documentsFor(path, { small = false } = {}) {
   if (isGenerated(path)) return [];
   const covering = (table) =>
-    table.filter(([, files]) => matches(path, files)).map(([document]) => document);
+    table
+      .filter(([, files, but = []]) => matches(path, files) && !matches(path, but))
+      .map(([document]) => document);
   const isTest = matches(path, TESTS);
   const rules = covering(isTest ? TEST_RULES : RULES);
   if (small) return rules.slice(0, 1);

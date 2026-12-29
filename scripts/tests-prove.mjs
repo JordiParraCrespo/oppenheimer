@@ -6,8 +6,9 @@
  * broken text is served to Vitest from memory.
  *
  * Exits 1 when a break went unnoticed, and 2 when it could not run or left something
- * unjudged: a spec fails with nothing broken, or a server is gone. It is for the
- * author of a change, before review; it is not a CI step. `--help` lists its flags.
+ * unjudged: what only `--integration` tries, a spec that fails with nothing broken, a
+ * server that is gone. It is for the author of a change, before review; it is not a CI
+ * step. `--help` lists its flags.
  */
 import { readFileSync, realpathSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -18,16 +19,11 @@ import { isMain } from '../.agents/hooks/is-main.mjs';
 import { breaksOf } from './tests-prove/breaks.mjs';
 import { changedLines, namedLines } from './tests-prove/changed-lines.mjs';
 import { dropUnused } from './tests-prove/module-cache.mjs';
-import { mostTelling, proveIn } from './tests-prove/prove.mjs';
+import { proveIn } from './tests-prove/prove.mjs';
 import { readImports } from './tests-prove/reach.mjs';
 import { reportOf } from './tests-prove/report.mjs';
-import {
-  isDomain,
-  isForIntegration,
-  servedFromSource,
-  specsFor,
-  suitesOf,
-} from './tests-prove/suites.mjs';
+import { servedFromSource, specsFor, suitesOf } from './tests-prove/suites.mjs';
+import { chosenFor } from './tests-prove/turns.mjs';
 import { verdictsOf } from './tests-prove/verdicts.mjs';
 import { readWorkspace } from './tests-prove/workspace.mjs';
 
@@ -49,17 +45,14 @@ export async function testsProve(root, options, say = () => {}) {
   const results = [];
   for (const [index, suite] of suites.entries()) {
     say(`${suite.path}: ${suite.count} specs`);
-    const own = files.filter(({ file }) => suite.specsOf.has(file));
-    const share = shareOf(suites.slice(index), files, options.max - triedIn(results));
-    const result = await proveIn(suite, own, {
+    const reachedBy = (some) =>
+      files.filter(({ file }) => some.some(({ specsOf }) => specsOf.has(file)));
+    const waiting = reachedBy(suites.slice(index + 1)).flatMap(({ breaks }) => breaks);
+    const result = await proveIn(suite, reachedBy([suite]), {
       root,
       lanes: options.lanes,
       fromSource: servedFromSource(workspace, files),
-      choose: (candidates) =>
-        mostTelling(
-          candidates.filter((broken) => isWorthTrying(broken, suite, results)),
-          share,
-        ),
+      choose: (ran) => chosenFor(suite, ran, { results, waiting, max: options.max }),
       onBreak: (broken, by) => say(`  ${broken.of.path}:${broken.line} ${broken.what}${heard(by)}`),
     });
     if (result.trouble) say(`  ${result.trouble.stack}`);
@@ -74,29 +67,10 @@ export async function testsProve(root, options, say = () => {}) {
   });
 }
 
-/** Whether a suite could still say something new about a break, after the suites before it. */
-function isWorthTrying(broken, suite, results) {
-  if (results.some(({ noticed }) => noticed.get(broken))) return false;
-  if (!suite.isIntegration) return !isForIntegration(broken);
-  return !(isDomain(broken) && results.some(({ noticed }) => noticed.has(broken)));
-}
-
 /** Who noticed a break and what it said, so that a timeout is not taken for a proof. */
 function heard(by) {
   if (!by) return ': NOBODY NOTICED';
   return `: noticed by ${by.test ?? 'the run'} (${by.message.split('\n')[0]})`;
-}
-
-const triedIn = (results) => results.reduce((sum, { noticed }) => sum + noticed.size, 0);
-
-/** How many of the `left` breaks the first of `suites` may try, by how many it has to choose from. */
-function shareOf(suites, files, left) {
-  const weights = suites.map(({ specsOf }) =>
-    files
-      .filter(({ file }) => specsOf.has(file))
-      .reduce((sum, { breaks }) => sum + breaks.length, 0),
-  );
-  return Math.ceil((left * weights[0]) / weights.reduce((sum, weight) => sum + weight, 0));
 }
 
 function readFiles(root, lines, imports) {

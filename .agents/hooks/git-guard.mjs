@@ -24,7 +24,8 @@
 // They stay as the first line; this hook is the precise check. It parses the
 // command the way a shell splits it (quotes, escapes, `&&` `||` `;` `|` `&`,
 // newlines, subshells, `$(...)`, here-documents), skips leading `VAR=value`
-// words and wrappers such as `env` or `command`, then git's global options
+// words and what runs the command after it, such as `env`, `timeout 60` or the
+// `do` of a loop, then git's global options
 // (`-C <path>`, `-c <k=v>`, `--git-dir=…`, `--no-pager`, …) to find the
 // subcommand, and honours `--`. The parser is shared: with it
 // `screenshot-guard.mjs` finds the pushes and the `gh pr` commands of a line and
@@ -37,8 +38,19 @@ import { basename, resolve } from 'node:path';
 import { isMain } from './is-main.mjs';
 
 const SEPARATORS = new Set(['&&', '||', ';', '|', '&', '\n', '(', ')', '$(', '`']);
-/** Words that run the command after them (and their own options). */
-const WRAPPERS = new Set(['env', 'command', 'exec', 'time', 'nohup', 'nice', 'builtin']);
+/**
+ * Words that run the command after them, the shell's own among them, each with those of its options
+ * that take the next word as their value.
+ */
+const WRAPPERS = new Map([
+  ...['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{'].map((word) => [word, []]),
+  ...['builtin', 'command', 'nohup', 'setsid', 'time'].map((word) => [word, []]),
+  ['env', ['-u', '-C']],
+  ['exec', ['-a']],
+  ['nice', ['-n']],
+  ['sudo', ['-u', '-g', '-h', '-p', '-C', '-D', '-R', '-T', '-U']],
+  ['timeout', ['-k', '-s']],
+]);
 /** git's global options that take the next word as their value. */
 const GLOBAL_WITH_VALUE = new Set([
   '-C',
@@ -109,12 +121,15 @@ export function tokenize(line) {
 const HERE_DOCUMENT =
   /((?<!<)<<-?[ \t]*(['"\\]?)(?<marker>[\w-]+).*\n)((?:.*\n)*?)\t*\k<marker>(?=\n|$)/g;
 
+/** What has a shell run a text that it reads, or that is one of its words. */
+const GIVES_TO_A_SHELL = ['eval', 'source', '.', 'at', 'batch', 'parallel'];
+
 /** Whether `words` run a shell, or give a text or a file to the one that reads them. */
 function runsShell(words) {
   const program = words[programAt(words)] ?? '';
   // One that is given by its path or a variable can be a shell, or a script that the line wrote.
-  if (/[/$]/.test(program) || ['eval', 'source', '.'].includes(program)) return true;
-  return words.some((word) => /^((ba|da|k|s|z)?sh|su)$/.test(basename(word)));
+  if (/[/$]/.test(program) || GIVES_TO_A_SHELL.includes(program)) return true;
+  return words.some((word) => /^((ba|c|da|fi|k|s|tc|z)?sh|su)$/.test(basename(word)));
 }
 
 /**
@@ -147,9 +162,13 @@ function programAt(words) {
   let i = 0;
   for (;;) {
     while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i])) i += 1;
-    if (!WRAPPERS.has(words[i])) break;
+    const withValue = WRAPPERS.get(words[i]);
+    if (!withValue) break;
+    const isTimed = words[i] === 'timeout';
     i += 1;
-    while (i < words.length && words[i].startsWith('-')) i += 1;
+    while (i < words.length && words[i].startsWith('-')) i += withValue.includes(words[i]) ? 2 : 1;
+    // How long comes before the command.
+    if (isTimed) i += 1;
   }
   return i;
 }
