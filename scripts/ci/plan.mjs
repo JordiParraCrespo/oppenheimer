@@ -57,7 +57,9 @@ const STACK_UP = 'services/stack up';
  * @param {object} selection  `affected.mjs`'s outputs: scope, packages,
  *   filters, lintOnly (the changed files that the lint job reads and that force
  *   no full run), apiSuites (false when nothing that the API's suites check has
- *   changed), auditEval (false when nothing the frontend audit eval runs changed),
+ *   changed), go (false when nothing the Go job reads changed, though a package
+ *   it covers is affected), auditEval (false when nothing the frontend audit
+ *   eval runs changed),
  *   consoleFiles (the changed console sources, when they are all that needs
  *   the console's tests; null runs the whole suite)
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
@@ -72,6 +74,7 @@ export function plan(
     filters,
     lintOnly = [],
     apiSuites = true,
+    go = true,
     auditEval = true,
     consoleFiles = null,
   },
@@ -254,11 +257,13 @@ export function plan(
 
   if (dirty) return steps;
 
-  let goTouched =
-    packages.some((name) => name.startsWith('@oppenheimer/go-')) || touches('@oppenheimer/runner');
-  // e2e/netsim, the network simulator, is a Go module inside the e2e package.
-  goTouched ||= touches('@oppenheimer/e2e');
-  if (goTouched) {
+  // Three ways in: the shared modules, the runner, and the network simulator
+  // (`e2e/netsim`), a Go module inside the e2e package.
+  const goSelected =
+    packages.some((name) => name.startsWith('@oppenheimer/go-')) ||
+    touches('@oppenheimer/runner') ||
+    touches('@oppenheimer/e2e');
+  if (go && goSelected) {
     // After the build and the generated-files check: both have
     // `packages/shared` write the runner's `*.gen.go`, and a Go step reading
     // one mid-write fails to parse it.
@@ -278,7 +283,7 @@ export function plan(
     // (`CGO_ENABLED` is 0 without one); a machine that lacks it says so in the
     // step's log and runs the same tests plain. Always
     // `-count=1`: Go's own cache does not notice a change to a file outside
-    // the module, and tests here read some (the dotenv fixtures, errors.md).
+    // the module, and tests here read some (errors.md, the protocol schema).
     add('go', 'go test', 'sh', [
       '-c',
       `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race -count=1 github.com/jordiparracrespo/oppenheimer/...`,
@@ -339,8 +344,11 @@ export function plan(
         'node scripts/check-api-client.mjs && node --test scripts/check-api-client.test.mjs',
       ]);
     }
-    // The go job runs every Go module's tests once; Turborepo would run them again.
-    const notGo = goTouched ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner'] : [];
+    // The go job runs every Go module's tests once, or has none to run;
+    // Turborepo would run them again.
+    const notGo = goSelected
+      ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner']
+      : [];
     // On GitHub's VM, two packages' tests at a time rather than Turborepo's
     // ten: each runs its own pool of workers, and ten at once starved the VM
     // until a test on the real clock ran past its timeout and the runner was
