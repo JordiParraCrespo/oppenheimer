@@ -73,7 +73,8 @@ load_host_env() {
 compose() {
   local rel="$1"; shift
   (cd / && OPP_CONFIG="$CONFIG" docker compose -p "$PROJECT" --project-directory "$rel" -f "$rel/compose.yml" \
-    --env-file "$CONFIG/host.env" --env-file "$rel/release.env" "$@")
+    --env-file "$CONFIG/host.env" --env-file "$rel/release.env" \
+    ${LANDING_HOSTNAME:+--profile landing} "$@")
 }
 
 current_release() { readlink -e "$CURRENT" 2>/dev/null || true; }
@@ -98,12 +99,15 @@ notify() {
 # ---------------------------------------------------------------- checks ---
 
 render_tunnel_config() {
-  local rel="$1" previews
+  local rel="$1" previews landing
   # Without a preview domain the previews' rule goes: a `*.` hostname with
   # nothing after it would not load.
   if [ -n "${PREVIEW_HOSTNAME:-}" ]; then previews='s|\${PREVIEW_HOSTNAME}|'"$PREVIEW_HOSTNAME"'|g'
   else previews='/# previews:begin/,/# previews:end/d'; fi
-  sed -e "s|\${TUNNEL_ID}|$TUNNEL_ID|g" -e "s|\${DEV_HOSTNAME}|$DEV_HOSTNAME|g" -e "$previews" \
+  # The landing page's rule goes the same way without a hostname for it.
+  if [ -n "${LANDING_HOSTNAME:-}" ]; then landing='s|\${LANDING_HOSTNAME}|'"$LANDING_HOSTNAME"'|g'
+  else landing='/# landing:begin/,/# landing:end/d'; fi
+  sed -e "s|\${TUNNEL_ID}|$TUNNEL_ID|g" -e "s|\${DEV_HOSTNAME}|$DEV_HOSTNAME|g" -e "$previews" -e "$landing" \
     "$rel/cloudflared.yml.tmpl" > "$rel/cloudflared.yml"
 }
 
@@ -226,7 +230,8 @@ roll() {
 }
 
 # The release's services compose starts as they are: every one ROLLED does
-# not name (Postgres, Redis, the releases server, the one-shot uploads-perms).
+# not name (Postgres, Redis, the releases server, the landing page, the one-shot
+# uploads-perms).
 # Compose leaves one already on the release's config alone.
 compose_managed() {
   local svc
@@ -275,7 +280,7 @@ pull_images() {
     || { rm -rf "$dc"; die "${IMAGE_REPO%%/*} refused the workflow's token"; }
   : > "$out"
   printf 'RELEASE_SHA=%s\n' "$sha" >> "$out"
-  for app in "${APPS[@]}"; do
+  for app in "${APPS[@]}" ${LANDING_HOSTNAME:+landing}; do
     ref="$IMAGE_REPO/oppenheimer-$app:$sha"
     log "pulling $ref"
     DOCKER_CONFIG="$dc" docker pull -q "$ref" >/dev/null || { rm -rf "$dc"; die "could not pull $ref"; }
@@ -309,7 +314,7 @@ prune_releases() {
     log "pruning release $name"
     sha="$(sed -n 's/^RELEASE_SHA=//p' "$rel/release.env" 2>/dev/null || true)"
     if [ -n "$sha" ] && ! grep -qxF "$sha" <<< "$keep_shas"; then
-      for app in "${APPS[@]}"; do
+      for app in "${APPS[@]}" landing; do
         docker image rm "$IMAGE_REPO/oppenheimer-$app:$sha" >/dev/null 2>&1 || true
       done
     fi

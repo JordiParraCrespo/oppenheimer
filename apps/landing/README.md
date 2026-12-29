@@ -33,4 +33,6 @@ docker build -f apps/landing/Dockerfile \
   --build-arg VITE_LANDING_URL=https://… --build-arg FRONTEND_URL=https://… .
 ```
 
+`deploy/dev/README.md`, "The landing page", is how the dev server serves it.
+
 `AGENTS.md` says how it is laid out and how to change it.

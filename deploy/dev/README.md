@@ -6,7 +6,7 @@ images for a commit, pins them by digest and runs them.
 
 ```
 push to main ──► Deploy dev workflow
-                  ├─ build api, web, backup images → ghcr.io/<repo>/oppenheimer-*:<sha>
+                  ├─ build api, web, landing, backup images → ghcr.io/<repo>/oppenheimer-*:<sha>
                   └─ join the tailnet (tag:ci) ─ssh─► deploy gate on the server
                                                         └─ oppctl deploy <sha>
                                                              pull + pin by digest
@@ -108,8 +108,9 @@ Make the key CI deploys with, then run setup from a checkout:
 
 ```bash
 ssh-keygen -t ed25519 -N '' -C deploy-dev-ci -f deploy_dev_ci   # private half → DEV_DEPLOY_SSH_KEY
-scp -r deploy/dev admin@oppenheimer-dev:/tmp/oppenheimer-deploy
-ssh admin@oppenheimer-dev sudo /tmp/oppenheimer-deploy/bin/oppctl setup --ci-key "'$(cat deploy_dev_ci.pub)'"
+tar -czf - deploy/dev scripts/runner/sign-release.sh \
+  | ssh admin@oppenheimer-dev 'mkdir -p /tmp/oppenheimer && tar -xzf - -C /tmp/oppenheimer'
+ssh admin@oppenheimer-dev sudo /tmp/oppenheimer/deploy/dev/bin/oppctl setup --ci-key "'$(cat deploy_dev_ci.pub)'"
 ```
 
 Setup does the following:
@@ -218,6 +219,31 @@ The first account you register is an ordinary user. To make it an admin, put
 its id in `BETTER_AUTH_ADMIN_USER_IDS` in `api.env`, then run
 `sudo -u deploy oppctl reload` (see [Changing the
 configuration](#changing-the-configuration)).
+
+## The landing page
+
+`apps/landing` is served on a hostname of its own, by the `landing` container.
+It is off until `LANDING_HOSTNAME` is set, and a deploy never waits for it: a
+landing page that is down does not hold back or roll back the console. The
+pages link to each other by the two addresses at the top of
+`.github/workflows/deploy-dev.yml` (`LANDING_URL`, `CONSOLE_URL`), which are
+baked into the images.
+
+To turn it on, from a checkout of the commit that is deployed:
+
+```bash
+# 1. the installed oppctl has to know the landing page
+tar -czf - deploy/dev scripts/runner/sign-release.sh \
+  | ssh admin@oppenheimer-dev 'mkdir -p /tmp/oppenheimer && tar -xzf - -C /tmp/oppenheimer'
+ssh admin@oppenheimer-dev sudo /tmp/oppenheimer/deploy/dev/bin/oppctl setup
+# 2. LANDING_HOSTNAME=example.com, the host of LANDING_URL
+ssh -t admin@oppenheimer-dev sudo -u deploy nano /srv/oppenheimer/config/host.env
+# 3. the DNS record, through the same tunnel
+cloudflared tunnel route dns oppenheimer-dev example.com
+```
+
+Then run **Deploy dev** again. To turn it off, empty `LANDING_HOSTNAME` and
+deploy.
 
 ## Runner releases
 
@@ -373,18 +399,20 @@ previous one back. A reload that ends healthy keeps a copy as
 and points at that copy.
 
 The tunnel's `cloudflared.yml` is rendered from `host.env` at deploy time, so
-a change to `DEV_HOSTNAME` or `TUNNEL_ID` needs a deploy, not a reload.
+a change to `DEV_HOSTNAME`, `LANDING_HOSTNAME` or `TUNNEL_ID` needs a deploy,
+not a reload.
 
 ### How a deploy works
 
-1. The workflow builds `api`, `web` and `backup` for the commit and pushes
+1. The workflow builds `api`, `web`, `landing` and `backup` for the commit and pushes
    them to GHCR, tagged with the sha.
 2. It joins the tailnet as an ephemeral `tag:ci` node, running `tailscaled`
    in userspace as the job's own user (the runners have no passwordless sudo),
    and reaches the server's SSH through `tailscale nc`. It pipes this
    directory, plus the job's own `GITHUB_TOKEN`, to the deploy gate.
 3. `oppctl deploy` on the server does the following:
-   - pulls the three images with that token, then throws the token away
+   - pulls the images with that token (the landing page's only when
+     `LANDING_HOSTNAME` is set), then throws the token away
    - writes `release.env` with each image pinned by digest
    - renders the tunnel config and checks the compose invariants: no
      published ports, every image pinned by digest, `data` internal, Postgres

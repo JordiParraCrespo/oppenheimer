@@ -41,6 +41,7 @@ test('the pages download no script', () => {
   for (const page of PAGES) {
     const html = read(page);
     assert.deepEqual(matches(html, /<script[^>]* src="([^"]+)"/g), []);
+    assert.doesNotMatch(html, /\.m?js["']/);
     assert.doesNotMatch(html, /<astro-island/);
   }
 });
