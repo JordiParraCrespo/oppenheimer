@@ -10,7 +10,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { RoleEntity } from '../../domain/role.entity';
 import { RoleResponseDto } from '../../dtos/role.response.dto';
-import { RoleMapper } from '../../roles.mapper';
+import { RoleResponseMapper } from '../../dtos/roles-response.mapper';
 import { FindUserRolesQuery } from './find-user-roles.query';
 
 @ApiTags('Roles')
@@ -21,7 +21,7 @@ import { FindUserRolesQuery } from './find-user-roles.query';
 export class FindUserRolesHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: RoleMapper,
+    private readonly mapper: RoleResponseMapper,
   ) {}
 
   @Get(':userId/roles')

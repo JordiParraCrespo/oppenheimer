@@ -304,7 +304,7 @@ split it when you change what it maps, and never add another there.
 
 **Shape-to-shape translation belongs in the mapper, not in handlers.** Any
 "copy these fields from representation A into representation B" logic — including
-turning a vendor's answer into our own shape, as `OrganizationMapper` does with
+turning a vendor's answer into our own shape, as `OrganizationAuthMapper` does with
 Better Auth's — is a mapper method. Handlers orchestrate; they don't
 hand-assemble object literals field by field. A mapper may add methods beyond the interface's for these cross-boundary shapes.
 
@@ -549,5 +549,5 @@ which the console polls; an open chat with a bot has a stream of its own
   ports, mapper interface, domain exceptions) live in `@oppenheimer/backend-ddd`
 - Filters, interceptors, pipes, and shared interfaces go in `@oppenheimer/backend-core`, not in `apps/api`
 - Email layouts go in `packages/backend/email/src/templates/` as React components;
-  a product email's copy is the API's (`queue/email-job.mapper.ts`)
+  a product email's copy is the API's (`queue/infrastructure/email-job.mapper.ts`)
 - Shared types/schemas go in `packages/shared`, not duplicated in apps

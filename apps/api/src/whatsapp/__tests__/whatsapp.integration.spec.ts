@@ -4,12 +4,16 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { WhatsappAccountMapper } from '../database/whatsapp-account.mapper';
 import { WhatsappAccountOrmEntity } from '../database/whatsapp-account.orm-entity';
 import { WhatsappAccountRepository } from '../database/whatsapp-account.repository';
+import { WhatsappChatGrantMapper } from '../database/whatsapp-chat-grant.mapper';
 import { WhatsappChatGrantOrmEntity } from '../database/whatsapp-chat-grant.orm-entity';
 import { WhatsappChatGrantRepository } from '../database/whatsapp-chat-grant.repository';
+import { WhatsappKnownChatMapper } from '../database/whatsapp-known-chat.mapper';
 import { WhatsappKnownChatOrmEntity } from '../database/whatsapp-known-chat.orm-entity';
 import { WhatsappKnownChatRepository } from '../database/whatsapp-known-chat.repository';
+import { WhatsappMessageMapper } from '../database/whatsapp-message.mapper';
 import { WhatsappMessageOrmEntity } from '../database/whatsapp-message.orm-entity';
 import { WhatsappMessageRepository } from '../database/whatsapp-message.repository';
 import type { WhatsappMessagesOwed } from '../database/whatsapp-message.repository.port';
@@ -20,10 +24,6 @@ import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import type { WhatsappMessageDraft } from '../domain/whatsapp-message.types';
 import { hashWhatsappOwnerCode } from '../domain/whatsapp-owner-code.policy';
-import { WhatsappAccountMapper } from '../whatsapp-account.mapper';
-import { WhatsappChatGrantMapper } from '../whatsapp-chat-grant.mapper';
-import { WhatsappKnownChatMapper } from '../whatsapp-known-chat.mapper';
-import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
 
 /**
  * WhatsApp's two tables against a real Postgres, built by the migrations: a

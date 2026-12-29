@@ -9,7 +9,6 @@ import { GithubErrors } from '../../domain/github.errors';
 import type { TokenRepository } from '../../domain/github-token.types';
 import { chooseToken, isUsable, type TokenCandidate } from '../../domain/token-key.policy';
 import { GITHUB_TOKEN_REPOSITORY, GITHUB_TOKENS, USER_TOKEN_SEALER } from '../../github.di-tokens';
-import { GithubTokenMapper } from '../../github-token.mapper';
 import type { GithubListRead } from '../../infrastructure/github-app.port';
 import type { GithubCredential } from '../../infrastructure/github-pulls.port';
 import {
@@ -24,6 +23,7 @@ import {
   GithubTokenNotFoundError,
   GithubTokensNotConfiguredError,
 } from '../github-errors.factory';
+import { tokenCheckOf } from './github-token-check.factory';
 
 /**
  * A person's own GitHub tokens: adding and checking them against GitHub, and
@@ -39,7 +39,6 @@ export class GithubTokenResolver {
     private readonly github: GithubTokensPort,
     @Inject(USER_TOKEN_SEALER)
     private readonly sealer: UserTokenSealerPort,
-    private readonly mapper: GithubTokenMapper,
   ) {}
 
   isConfigured(): boolean {
@@ -62,7 +61,7 @@ export class GithubTokenResolver {
       userId,
       label,
       tokenSealed: this.sealer.seal(secret),
-      ...this.mapper.toCheck(inspection, now),
+      ...tokenCheckOf(inspection, now),
     });
     if (added === 'label_taken') throw labelTaken(label);
     return added.id;
@@ -84,7 +83,7 @@ export class GithubTokenResolver {
       }
       throw error;
     }
-    await this.tokens.recordCheck(userId, id, this.mapper.toCheck(inspection, now));
+    await this.tokens.recordCheck(userId, id, tokenCheckOf(inspection, now));
   }
 
   async relabel(userId: string, id: string, label: string): Promise<void> {

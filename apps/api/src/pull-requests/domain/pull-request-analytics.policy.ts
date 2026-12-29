@@ -278,6 +278,9 @@ export function percentile(values: readonly number[], fraction: number): number 
   return low + ((sorted[above] as number) - low) * (position - below);
 }
 
+/** How many diagnoses and review sessions each newest-first list holds. */
+export const KEPT_LATEST = 10;
+
 /** How many diagnoses one check, flake verdict and relation hold. */
 export interface CiDiagnosisTally {
   check: string;

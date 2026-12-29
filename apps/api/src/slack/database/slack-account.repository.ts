@@ -17,7 +17,7 @@ import {
 } from '../../config/list-page';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
 import { SlackResource } from '../slack.resource';
-import { SlackAccountMapper } from '../slack-account.mapper';
+import { SlackAccountMapper } from './slack-account.mapper';
 import { SlackAccountOrmEntity } from './slack-account.orm-entity';
 import type { SlackAccountRepositoryPort } from './slack-account.repository.port';
 

@@ -3,6 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { CLOUD_PROVIDER_AGENT } from '@oppenheimer/shared';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CLOUD_RUNS } from '../../../cloud-agents/cloud-agents.di-tokens';
+import { cloudLaunchOf, launchedRunOf } from '../../application/cloud/cloud-launch.factory';
 import { throwIfRefused } from '../../application/launch/session-create-refusal.policy';
 import { SessionPlanFactory } from '../../application/launch/session-plan.factory';
 import { SessionNamingResolver } from '../../application/naming/session-naming.resolver';
@@ -20,7 +21,6 @@ import {
   firstPromptKey,
 } from '../../domain/session-log-entry.factory';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import { SessionCloudRunMapper } from '../../session-cloud-run.mapper';
 import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { StartCloudSessionCommand } from './start-cloud-session.command';
 
@@ -69,7 +69,7 @@ export class StartCloudSessionCommandHandler
       command.idempotencyKey,
       command.origin === 'automation' ? null : input,
     );
-    const launch = SessionCloudRunMapper.toLaunch(id, input, source);
+    const launch = cloudLaunchOf(id, input, source);
     const launched = command.recoverOnly
       ? await this.runs.find(owner, input.provider, id)
       : await this.runs.launch(owner, input.provider, launch);
@@ -79,7 +79,7 @@ export class StartCloudSessionCommandHandler
     const agent = CLOUD_PROVIDER_AGENT[input.provider];
     const session = WorkSessionEntity.requestCloud({
       id,
-      cloudRun: SessionCloudRunMapper.toLaunched(
+      cloudRun: launchedRunOf(
         { id, organizationId: scope.organizationId },
         input,
         launched,

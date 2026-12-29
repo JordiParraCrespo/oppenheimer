@@ -5,7 +5,7 @@ import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-f
 import { UserEntity } from '../../domain/user.entity';
 import { UserErrors } from '../../domain/user.errors';
 import { Email } from '../../domain/value-objects/email.value-object';
-import { UserMapper } from '../../user.mapper';
+import { UserMapper } from '../user.mapper';
 import { UserOrmEntity } from '../user.orm-entity';
 import { UserRepository } from '../user.repository';
 

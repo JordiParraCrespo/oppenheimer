@@ -1,13 +1,13 @@
-import { CloudAgentRepositoryMapper } from '../cloud-agent-repository.mapper';
+import { CloudAgentRepositoryResponseMapper } from '../dtos/cloud-agent-repository-response.mapper';
 
 /**
  * A vendor answers its repositories whole, in no promised order, and is asked
  * again once the cached answer goes. Regression: pages cut from two answers in
  * different orders repeat one repository and lose another.
  */
-describe('CloudAgentRepositoryMapper', () => {
+describe('CloudAgentRepositoryResponseMapper', () => {
   const urls = Array.from({ length: 250 }, (_, index) => `https://github.com/acme/repo-${index}`);
-  const mapper = new CloudAgentRepositoryMapper();
+  const mapper = new CloudAgentRepositoryResponseMapper();
 
   it('pages through every repository once, though the vendor answers in another order', () => {
     const answers = [urls, [...urls].reverse(), [...urls, urls[7]]];

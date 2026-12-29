@@ -22,8 +22,8 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import { PlanCaller, type PlanCallerOf } from '../../decorators/plan-caller.decorator';
 import type { TaskEntity } from '../../domain/task.entity';
 import { TaskResponseDto } from '../../dtos/task.response.dto';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTaskQuery } from '../../queries/find-task/find-task.query';
-import { TaskMapper } from '../../task.mapper';
 import { LinkTaskSessionCommand } from './link-task-session.command';
 import { LinkTaskSessionRequest } from './link-task-session.request.dto';
 
@@ -37,7 +37,7 @@ export class LinkTaskSessionHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Put(':id/sessions/:sessionId')

@@ -8,7 +8,7 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import type { UserEntity } from '../../domain/user.entity';
 import { UserResponseDto } from '../../dtos/user.response.dto';
-import { UserMapper } from '../../user.mapper';
+import { UserResponseMapper } from '../../dtos/user-response.mapper';
 import { FindUserByIdQuery } from '../find-user-by-id/find-user-by-id.query';
 
 @ApiTags('Users')
@@ -19,7 +19,7 @@ import { FindUserByIdQuery } from '../find-user-by-id/find-user-by-id.query';
 export class GetMeHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: UserMapper,
+    private readonly mapper: UserResponseMapper,
   ) {}
 
   @Get('me')

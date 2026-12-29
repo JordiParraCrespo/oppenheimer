@@ -11,7 +11,6 @@ import { KeptAnalyticsResolver } from './application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from './application/project-repositories.resolver';
 import { RepositoryWalkResolver } from './application/repository-walk.resolver';
 import { WatchedRepositoriesResolver } from './application/watched-repositories.resolver';
-import { CiFindingMapper } from './ci-finding.mapper';
 import { AddPullRequestCommentCommandHandler } from './commands/add-pull-request-comment/add-pull-request-comment.command-handler';
 import { AddPullRequestConversationCommentCommandHandler } from './commands/add-pull-request-conversation-comment/add-pull-request-conversation-comment.command-handler';
 import { ClaimDueReconcilesCommandHandler } from './commands/claim-due-reconciles/claim-due-reconciles.command-handler';
@@ -24,21 +23,24 @@ import { SetRepositoryWatchCommandHandler } from './commands/set-repository-watc
 import { SetRepositoryWatchHttpController } from './commands/set-repository-watch/set-repository-watch.http.controller';
 import { StartReviewSessionCommandHandler } from './commands/start-review-session/start-review-session.command-handler';
 import { SubmitPullRequestReviewCommandHandler } from './commands/submit-pull-request-review/submit-pull-request-review.command-handler';
+import { CiFindingMapper } from './database/ci-finding.mapper';
 import { CiFindingOrmEntity } from './database/ci-finding.orm-entity';
 import { CiFindingRepository } from './database/ci-finding.repository';
 import { PullRequestOrmEntity } from './database/pull-request.orm-entity';
 import { PullRequestRepository } from './database/pull-request.repository';
+import { PullRequestQueueMapper } from './database/pull-request-queue.mapper';
 import { PullRequestRepositorySyncOrmEntity } from './database/pull-request-repository-sync.orm-entity';
 import { ReviewSessionOrmEntity } from './database/review-session.orm-entity';
 import { ReviewSessionRepository } from './database/review-session.repository';
 import { WatchedRepositoryOrmEntity } from './database/watched-repository.orm-entity';
 import { WatchedRepositoryRepository } from './database/watched-repository.repository';
+import { CiFindingResponseMapper } from './dtos/ci-finding-response.mapper';
+import { PullRequestKeptAnalyticsResponseMapper } from './dtos/pull-request-kept-analytics-response.mapper';
+import { PullRequestLiveAnalyticsResponseMapper } from './dtos/pull-request-live-analytics-response.mapper';
+import { PullRequestQueueResponseMapper } from './dtos/pull-request-queue-response.mapper';
+import { PullRequestResponseMapper } from './dtos/pull-request-response.mapper';
 import { PullRequestSyncProcessor } from './infrastructure/pull-request-sync.processor';
 import { PullRequestSyncJobsAdapter } from './infrastructure/pull-request-sync-jobs.adapter';
-import { PullRequestMapper } from './pull-request.mapper';
-import { PullRequestKeptAnalyticsMapper } from './pull-request-kept-analytics.mapper';
-import { PullRequestLiveAnalyticsMapper } from './pull-request-live-analytics.mapper';
-import { PullRequestQueueMapper } from './pull-request-queue.mapper';
 import {
   CI_FINDING_REPOSITORY,
   PULL_REQUEST_REPOSITORY,
@@ -124,11 +126,13 @@ const queryHandlers: Provider[] = [
   providers: [
     ...commandHandlers,
     ...queryHandlers,
-    PullRequestMapper,
+    PullRequestResponseMapper,
     PullRequestQueueMapper,
-    PullRequestLiveAnalyticsMapper,
-    PullRequestKeptAnalyticsMapper,
+    PullRequestQueueResponseMapper,
+    PullRequestLiveAnalyticsResponseMapper,
+    PullRequestKeptAnalyticsResponseMapper,
     CiFindingMapper,
+    CiFindingResponseMapper,
     WatchedRepositoriesResolver,
     ProjectRepositoriesResolver,
     RepositoryWalkResolver,

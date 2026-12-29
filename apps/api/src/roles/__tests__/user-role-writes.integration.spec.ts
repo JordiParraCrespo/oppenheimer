@@ -3,9 +3,9 @@ import type { DataSource } from 'typeorm';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
 import { AuthzVersionRepository } from '../database/authz-version.repository';
 import { RoleOrmEntity } from '../database/role.orm-entity';
+import { RoleMapper } from '../database/roles.mapper';
 import { UserRoleOrmEntity } from '../database/user-role.orm-entity';
 import { UserRoleRepository } from '../database/user-role.repository';
-import { RoleMapper } from '../roles.mapper';
 
 /**
  * `UserRoleRepository` on Postgres: two replacements of one person's roles at

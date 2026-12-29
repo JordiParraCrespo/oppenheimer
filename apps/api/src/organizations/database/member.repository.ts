@@ -7,9 +7,9 @@ import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
 import { UserRoleOrmEntity } from '../../roles/database/user-role.orm-entity';
 import { UserOrmEntity } from '../../users/database/user.orm-entity';
 import type { Membership, MembershipUser } from '../domain/membership.types';
-import { type MembershipRow, OrganizationMapper } from '../organization.mapper';
 import { MemberOrmEntity } from './member.orm-entity';
 import type { MemberFilters, MemberRepositoryPort } from './member.repository.port';
+import { type MembershipRow, OrganizationMapper } from './organization.mapper';
 
 @Injectable()
 export class MemberRepository implements MemberRepositoryPort {

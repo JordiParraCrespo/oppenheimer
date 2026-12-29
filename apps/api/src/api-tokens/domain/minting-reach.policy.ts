@@ -1,5 +1,6 @@
 import { missingScopes, type Scope } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import type { ScopeContext } from '../../auth/domain/scope-context.types';
 import { allowlistWithin } from './ip-allowlist.policy';
 
 /**
@@ -15,6 +16,22 @@ export interface MintingCredentialReach {
   expiresAt?: Date | null;
   /** The addresses and CIDR blocks it is accepted from; `null` or empty for any. */
   ipAllowlist?: readonly string[] | null;
+}
+
+/**
+ * The reach of the credential presenting a mint; none for a browser
+ * session. Its bounds are what its resolver stamped (`mintingBounds`).
+ */
+export function mintingReachOf(
+  context: ScopeContext | null | undefined,
+): MintingCredentialReach | undefined {
+  if (!context) return undefined;
+  return {
+    scopes: context.scopes,
+    organizationIds: context.resourceScope.organizationIds,
+    expiresAt: context.mintingBounds.expiresAt,
+    ipAllowlist: context.mintingBounds.ipAllowlist,
+  };
 }
 
 export interface MintingReachRequest {

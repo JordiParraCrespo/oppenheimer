@@ -10,9 +10,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery } from '../../../config/list-page.dto';
-import { ApiTokenMapper } from '../../api-tokens.mapper';
 import type { ApiTokenEntity } from '../../domain/api-token.entity';
 import { ApiTokenPageResponseDto } from '../../dtos/api-token.response.dto';
+import { ApiTokenResponseMapper } from '../../dtos/api-tokens-response.mapper';
 import { FindApiTokensPageQuery } from './find-api-tokens-page.query';
 import { FindApiTokensPageRequest } from './find-api-tokens-page.request.dto';
 
@@ -24,7 +24,7 @@ import { FindApiTokensPageRequest } from './find-api-tokens-page.request.dto';
 export class FindApiTokensPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ApiTokenMapper,
+    private readonly mapper: ApiTokenResponseMapper,
   ) {}
 
   @Get('page')

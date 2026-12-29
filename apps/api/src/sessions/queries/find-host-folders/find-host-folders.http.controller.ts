@@ -21,7 +21,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { HostFoldersResponseDto } from '../../dtos/host-folders.response.dto';
-import { HostFoldersMapper } from '../../host-folders.mapper';
+import { HostFoldersResponseMapper } from '../../dtos/host-folders-response.mapper';
 import { FindHostFoldersQuery } from './find-host-folders.query';
 import type { HostFoldersRead } from './find-host-folders.query-handler';
 import { FindHostFoldersRequest } from './find-host-folders.request.dto';
@@ -77,6 +77,6 @@ export class FindHostFoldersHttpController {
     const read = await this.queryBus.execute<FindHostFoldersQuery, HostFoldersRead>(
       new FindHostFoldersQuery({ scope, userId, hostId: id, path: query.path }),
     );
-    return HostFoldersMapper.toResponse(read.listing, read.recent);
+    return HostFoldersResponseMapper.toResponse(read.listing, read.recent);
   }
 }

@@ -4,7 +4,6 @@ import { userRepositoryFake } from '../../__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../database/user.repository.port';
 import { UserEntity, type UserProps } from '../../domain/user.entity';
 import { Email } from '../../domain/value-objects/email.value-object';
-import { UserMapper } from '../../user.mapper';
 import { UserCredentialOwnerAdapter } from '../credential-owner.adapter';
 
 const minute = 60 * 1000;
@@ -36,7 +35,7 @@ describe('UserCredentialOwnerAdapter', () => {
 
   beforeEach(() => {
     users = { findOneById: vi.fn() };
-    adapter = new UserCredentialOwnerAdapter(userRepositoryFake(users), new UserMapper());
+    adapter = new UserCredentialOwnerAdapter(userRepositoryFake(users));
   });
 
   const withOwner = (user: UserEntity) =>

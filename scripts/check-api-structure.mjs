@@ -196,39 +196,7 @@ const ROOT_FILES = [
  * A module leaves the list when its mappers move into the layers they serve, and
  * none joins it: a module that is not here has no mapper at its root.
  */
-const ROOT_MAPPERS = [
-  'admin',
-  'analytics',
-  'api-tokens',
-  'artifacts',
-  'auth',
-  'authz',
-  'automations',
-  'bots',
-  'bots-chat',
-  'bots-chat/modules/places',
-  'calendar',
-  'cloud-agents',
-  'feature-flags',
-  'github',
-  'health',
-  'hosts',
-  'inbound-events',
-  'inbox',
-  'mail',
-  'organizations',
-  'profile',
-  'pull-requests',
-  'queue',
-  'roles',
-  'sessions',
-  'slack',
-  'tasks',
-  'telegram',
-  'users',
-  'voice',
-  'whatsapp',
-];
+const ROOT_MAPPERS = ['bots', 'bots-chat', 'bots-chat/modules/places'];
 
 /**
  * Directory names that used to mean "somewhere to put this", each with the

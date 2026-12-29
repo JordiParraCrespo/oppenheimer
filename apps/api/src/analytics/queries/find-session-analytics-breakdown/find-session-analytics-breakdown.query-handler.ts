@@ -3,10 +3,10 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import type { SessionAnalyticsReader } from '../../../sessions/database/session-analytics.repository.port';
 import { SESSION_ANALYTICS_READER } from '../../../sessions/sessions.di-tokens';
-import { AnalyticsMapper } from '../../analytics.mapper';
 import { SessionTabSourcesResolver } from '../../application/session-tab-sources.resolver';
 import { breakdownPage } from '../../domain/analytics-breakdown.policy';
 import { sessionTabBreakdown } from '../../domain/session-tab.policy';
+import { AnalyticsResponseMapper } from '../../dtos/analytics-response.mapper';
 import type { SessionAnalyticsBreakdownResponseDto } from '../../dtos/session-analytics-breakdown.response.dto';
 import { FindSessionAnalyticsBreakdownQuery } from './find-session-analytics-breakdown.query';
 
@@ -24,7 +24,7 @@ export class FindSessionAnalyticsBreakdownQueryHandler
     private readonly sources: SessionTabSourcesResolver,
     @Inject(SESSION_ANALYTICS_READER)
     private readonly sessions: SessionAnalyticsReader,
-    private readonly mapper: AnalyticsMapper,
+    private readonly mapper: AnalyticsResponseMapper,
   ) {}
 
   async execute({

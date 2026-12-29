@@ -19,7 +19,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { WhatsappChatGrantEntity } from '../../domain/whatsapp-chat-grant.entity';
 import { WhatsappChatGrantResponseDto } from '../../dtos/whatsapp-chat-grant.response.dto';
-import { WhatsappChatGrantMapper } from '../../whatsapp-chat-grant.mapper';
+import { WhatsappChatGrantResponseMapper } from '../../dtos/whatsapp-chat-grant-response.mapper';
 import { FindWhatsappChatGrantsQuery } from './find-whatsapp-chat-grants.query';
 
 @ApiTags('WhatsApp')
@@ -31,7 +31,7 @@ import { FindWhatsappChatGrantsQuery } from './find-whatsapp-chat-grants.query';
 export class FindWhatsappChatGrantsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: WhatsappChatGrantMapper,
+    private readonly mapper: WhatsappChatGrantResponseMapper,
   ) {}
 
   @Get('accounts/:id/grants')

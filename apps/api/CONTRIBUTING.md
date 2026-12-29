@@ -524,15 +524,15 @@ What goes in the mapper and what does not:
 | It | Goes in | Example |
 | --- | --- | --- |
 | copies fields from one shape to another | the mapper of that layer | `ProjectResponseMapper.toResponse` |
-| narrows an `unknown` vendor answer | the mapper, once | [`organization.mapper.ts`](./src/organizations/organization.mapper.ts) |
+| narrows an `unknown` vendor answer | the mapper, once | [`organization-auth.mapper.ts`](./src/organizations/infrastructure/organization-auth.mapper.ts) |
 | parses stored JSON under rules of its own | a domain policy the mapper calls | [`bot-message-step.policy.ts`](./src/bots-chat/domain/messages/bot-message-step.policy.ts) |
 | encodes a cursor | `domain/` or `application/*-cursor.policy.ts` | [`project-list-cursor.policy.ts`](./src/projects/domain/project-list-cursor.policy.ts) |
 | decides what a request owes the log, or raises an event | the entity or a domain factory | [`session-log-entry.factory.ts`](./src/sessions/domain/session-log-entry.factory.ts) |
 
 A mapper that outgrows the cap usually holds rules: move those to the domain
 first. If it is still too long, split it by shape and inject one into the
-other, as [`automation.mapper.ts`](./src/automations/automation.mapper.ts)
-takes `AutomationRunMapper`.
+other, as [`automation-response.mapper.ts`](./src/automations/dtos/automation-response.mapper.ts)
+takes `AutomationRunResponseMapper`.
 
 A nullable enum needs no special care: `withNullInEnums`
 ([`openapi-document.ts`](./src/openapi-document.ts)) adds the `null` the
@@ -722,10 +722,10 @@ one is `sumExact([budget, -spent])`.
 
 | You hold | Use | Copy |
 | --- | --- | --- |
-| a cost that is a `number` on the wire | `sumExact`, `divideExact`, `roundHalfUp` from `@oppenheimer/shared/decimal` | [`analytics.mapper.ts`](./src/analytics/analytics.mapper.ts) |
+| a cost that is a `number` on the wire | `sumExact`, `divideExact`, `roundHalfUp` from `@oppenheimer/shared/decimal` | [`analytics-response.mapper.ts`](./src/analytics/dtos/analytics-response.mapper.ts) |
 | token counts to price | `CostTally` or `costOf` from `@oppenheimer/shared/pricing` | [`bot-tab.policy.ts`](./src/analytics/domain/bot-tab.policy.ts) |
 | an amount in a currency | `Money` from `@oppenheimer/math`: bound to its currency, refuses to mix two | [`formatter.ts`](../../packages/backend/i18n/src/formatter.ts) |
-| a decimal string | `SafeMath`: `divide` and `round` make you name the scale and the rounding | [`tool-analytics.mapper.ts`](./src/analytics/tool-analytics.mapper.ts) |
+| a decimal string | `SafeMath`: `divide` and `round` make you name the scale and the rounding | [`tool-analytics-response.mapper.ts`](./src/analytics/dtos/tool-analytics-response.mapper.ts) |
 
 `domain/` may import `@oppenheimer/shared` but not `math`, which is why the
 bridge lives in `shared`. An exact sum is several times slower than a float:

@@ -508,8 +508,6 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         '@oppenheimer/auth',
       ],
       'src/users/users.module.ts': 'src/auth/infrastructure/better-auth.config.ts',
-      // It reads what the library answers, and calls nothing of it.
-      'src/admin/admin-user.mapper.ts': 'src/auth/infrastructure/better-auth.config.ts',
     },
     allowed: {
       'src/users/infrastructure/account-sessions.gateway.ts': [
@@ -548,12 +546,12 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/users/commands/ban-user/ban-user.command-handler.ts': {
         type: 'src/auth/infrastructure/better-auth.util.ts',
       },
-      'src/users/user.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      'src/users/dtos/user-response.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
       'src/users/guards/users.guard.ts': 'src/auth/infrastructure/better-auth.util.ts',
     },
     allowed: {
-      'src/admin/admin-user.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
-      'src/organizations/organization.mapper.ts': 'src/auth/infrastructure/better-auth.util.ts',
+      'src/admin/infrastructure/admin-user.mapper.ts':
+        'src/auth/infrastructure/better-auth.util.ts',
       'src/users/infrastructure/account-sessions.gateway.ts':
         'src/auth/infrastructure/better-auth.util.ts',
       'src/auth/guards/api-auth.guard.ts': 'src/auth/infrastructure/better-auth.util.ts',

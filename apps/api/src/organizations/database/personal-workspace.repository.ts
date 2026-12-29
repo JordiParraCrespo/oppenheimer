@@ -6,9 +6,9 @@ import type { UserRoleRepositoryPort } from '../../roles/database/user-role.repo
 import { USER_ROLE_REPOSITORY } from '../../roles/roles.di-tokens';
 import { UserOrmEntity } from '../../users/database/user.orm-entity';
 import type { PersonalWorkspaceEntity } from '../domain/personal-workspace.entity';
-import { toPersonalWorkspaceRecords } from '../personal-workspace.mapper';
 import { MemberOrmEntity } from './member.orm-entity';
 import { OrganizationOrmEntity } from './organization.orm-entity';
+import { toPersonalWorkspaceRecords } from './personal-workspace.mapper';
 import type { PersonalWorkspaceRepositoryPort } from './personal-workspace.repository.port';
 
 /**

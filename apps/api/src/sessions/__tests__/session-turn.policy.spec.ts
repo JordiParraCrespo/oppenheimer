@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SessionTurnMapper } from '../database/session-turn.mapper';
 import { SessionTurnOrmEntity } from '../database/session-turn.orm-entity';
 import { SESSION_EVENT_KINDS, type SessionLogEntry } from '../domain/session-state.policy';
 import {
@@ -8,7 +9,6 @@ import {
   sameTurn,
   TURN_EVENT_KINDS,
 } from '../domain/transcript/session-turn.policy';
-import { SessionTurnMapper } from '../session-turn.mapper';
 
 let seq = 0;
 function entry(kind: string, payload: unknown = {}, at = new Date()): SessionLogEntry {
