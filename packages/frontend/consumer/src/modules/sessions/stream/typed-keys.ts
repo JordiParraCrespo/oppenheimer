@@ -65,9 +65,6 @@ export class TypedKeys {
   /** When typing was last let go: as its last key came or, if later, as that was known. */
   private lostAt = Number.NEGATIVE_INFINITY;
 
-  /** What goes on from it was typed with no attachment, so nobody has seen that nothing came. */
-  private lostUnseen = false;
-
   constructor(private readonly now: () => number = Date.now) {}
 
   get stream(): string {
@@ -90,7 +87,6 @@ export class TypedKeys {
       // Ctrl+C ends the line whose end was let go, so new typing starts there.
       const cleared = data === '\x03';
       this.lostAt = cleared ? Number.NEGATIVE_INFINITY : at;
-      if (cleared) this.lostUnseen = false;
       if (!cleared) return [];
     }
     if (bytes.byteLength > PASTE_BYTES) return [{ bytes: new Uint8Array(), at, refused: true }];
@@ -121,7 +117,8 @@ export class TypedKeys {
 
   /** These were typed with nowhere to send them yet. */
   hold(typed: Typed[]): void {
-    if (typed.length === 0) this.lostUnseen = true;
+    // It went on from typing that was let go, so what comes after it does too.
+    if (typed.length === 0) this.broken = true;
     for (const one of typed) {
       if (one.report) continue;
       if (this.broken) {
@@ -164,8 +161,6 @@ export class TypedKeys {
       this.waitingBytes = size(typed);
       this.resuming = true;
     }
-    if (this.lostUnseen) this.lostAt = this.now();
-    this.lostUnseen = false;
     this.log = [];
     this.logBytes = 0;
     this.sent = received?.bytes ?? 0;

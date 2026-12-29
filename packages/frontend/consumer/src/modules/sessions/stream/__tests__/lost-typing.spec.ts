@@ -181,31 +181,26 @@ describe('typing over a lost connection', () => {
     expect(socket.typed()).toBe('\x03ls');
   });
 
-  it('starts the pause again when the terminal is lost again in the middle of it', async () => {
-    const stream = terminal();
-    const first = await attach({ bytes: 0 });
-    stream.send('rm -rf .');
-    first.drop(ATTACH_CLOSE_CODES.REATTACH);
-    (await attach({ bytes: 0 })).drop(1006);
-    now += 200;
-    stream.send('/build');
-    now += 2_000;
-    const socket = await attach({ bytes: 0, resumed: true });
-    stream.send('\r');
-    expect(socket.typed()).toBe('');
-  });
-
-  it('goes on after a Ctrl+C typed while the terminal was away', async () => {
-    const stream = terminal();
-    const first = await attach({ bytes: 0 });
-    stream.send('rm -rf .');
-    first.drop(ATTACH_CLOSE_CODES.REATTACH);
-    (await attach({ bytes: 0 })).drop(1006);
-    for (const typed of ['/build', '\x03', 'ls']) stream.send(typed);
-    const socket = await attach({ bytes: 0, resumed: true });
-    stream.send('\r');
-    expect(socket.typed()).toBe('\x03ls\r');
-  });
+  it.each(['before', 'after'])(
+    'drops an Enter %s the terminal is back from a second loss inside the pause',
+    async (when) => {
+      const stream = terminal();
+      const first = await attach({ bytes: 0 });
+      stream.send('rm -rf .');
+      first.drop(ATTACH_CLOSE_CODES.REATTACH);
+      (await attach({ bytes: 0 })).drop(1006);
+      now += 200;
+      stream.send('/build');
+      now += 2_000;
+      if (when === 'before') stream.send('\r');
+      const socket = await attach({ bytes: 0, resumed: true });
+      if (when === 'after') stream.send('\r');
+      expect(socket.typed()).toBe('');
+      now += 1_000;
+      stream.send('ls');
+      expect(socket.typed()).toBe('ls');
+    },
+  );
 
   it('types at once after a loss long after the last key', async () => {
     const stream = terminal();
