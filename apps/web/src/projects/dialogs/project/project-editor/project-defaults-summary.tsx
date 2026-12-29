@@ -1,8 +1,8 @@
+import type { ProjectFormValues } from '@oppenheimer/frontend-consumer';
 import { useHosts } from '@oppenheimer/frontend-consumer/react';
 import { CODING_AGENTS } from '@oppenheimer/shared/agents';
 import { type Control, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { ProjectFormValues } from './lib/project-draft';
 
 /**
  * What the closed Defaults fold reads: the default host's name, the default

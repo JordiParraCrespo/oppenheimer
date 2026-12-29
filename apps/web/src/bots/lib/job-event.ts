@@ -13,8 +13,3 @@ export function jobEventText(event: BotJobEvent, duration: string, t: TFunction)
   }
   return t(`bots.chat.event.job.${event.state}`, { ...values, code: event.exitCode });
 }
-
-/** Whether the job ended in a way the reader should look at. */
-export function isJobFailure(event: BotJobEvent): boolean {
-  return event.state !== 'succeeded';
-}

@@ -1,5 +1,6 @@
 import { IconButton, StatBar } from '@oppenheimer/design-system-web';
 import { X } from '@oppenheimer/design-system-web/icons';
+import { botUsageTotals, modelShares, uncachedInput } from '@oppenheimer/frontend-consumer';
 import {
   type ChatUsageLimit,
   CopyTextButton,
@@ -10,7 +11,6 @@ import {
 } from '@oppenheimer/frontend-web';
 import { type BotUsage, botModelOf } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
-import { botUsageTotals, modelShares, uncachedInput } from './lib/bot-usage';
 
 /** A share at which a plan bar takes the warning tone, as the composer's meter does. */
 const WARN_AT = 80;

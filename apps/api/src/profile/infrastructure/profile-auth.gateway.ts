@@ -5,8 +5,8 @@ import { DELEGATED_SESSION, SESSION_CACHE } from '../../auth/auth.di-tokens';
 import { auth } from '../../auth/infrastructure/better-auth.config';
 import { betterAuthHeaders } from '../../auth/infrastructure/better-auth.util';
 import type { DelegatedSessionPort } from '../../auth/infrastructure/delegated-session.port';
-import { invokeProfileApi } from '../profile-error.mapper';
 import type { ChangePasswordInput, ProfileAuthPort } from './profile-auth.port';
+import { invokeProfileApi } from './profile-error.util';
 
 /**
  * Façade over the Better Auth operations on the caller's own credentials:

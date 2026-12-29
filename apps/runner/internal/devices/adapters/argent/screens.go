@@ -23,6 +23,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // maxFrameBytes bounds one JPEG frame; anything larger is not a screen.
@@ -146,7 +147,7 @@ func (s *Screens) start(ctx context.Context, device domain.Device) (*server, err
 	}
 	srv := &server{cmd: cmd, stdin: stdin, done: make(chan struct{})}
 	ready := make(chan string, 1)
-	go func() {
+	crash.Go("reading the simulator-server", func() {
 		lines := bufio.NewScanner(stdout)
 		for lines.Scan() {
 			// "stream_ready http://127.0.0.1:NNNN/stream.mjpeg"
@@ -157,11 +158,11 @@ func (s *Screens) start(ctx context.Context, device domain.Device) (*server, err
 				}
 			}
 		}
-	}()
-	go func() {
+	})
+	crash.Go("waiting for the simulator-server", func() {
+		defer close(srv.done)
 		_ = cmd.Wait()
-		close(srv.done)
-	}()
+	})
 	select {
 	case url := <-ready:
 		if !strings.Contains(url, ".mjpeg") {

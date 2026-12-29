@@ -22,15 +22,6 @@ import {
   type WhatsappChatRead,
 } from '../../../whatsapp/queries/read-whatsapp-chat/read-whatsapp-chat.query';
 import { SearchWhatsappMessagesQuery } from '../../../whatsapp/queries/search-whatsapp-messages/search-whatsapp-messages.query';
-import {
-  describeWhatsappAccount,
-  describeWhatsappChat,
-  describeWhatsappMessage,
-  describeWhatsappTarget,
-  fenceWhatsapp,
-  NO_WHATSAPP,
-  WHATSAPP_UNTRUSTED_NOTE,
-} from '../../bot-whatsapp-tool.mapper';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { formatToolList } from '../../domain/tools/bot-tool-text.policy';
 import {
@@ -46,6 +37,15 @@ import {
   BotWhatsappAccountsResolver,
   whatsappChatInput as chat,
 } from './bot-whatsapp-accounts.resolver';
+import {
+  describeWhatsappAccount,
+  describeWhatsappChat,
+  describeWhatsappMessage,
+  describeWhatsappTarget,
+  fenceWhatsapp,
+  NO_WHATSAPP,
+  WHATSAPP_UNTRUSTED_NOTE,
+} from './bot-whatsapp-text.policy';
 
 /** Chats one list shows at most. */
 export const WHATSAPP_CHATS_LIMIT_MAX = 50;

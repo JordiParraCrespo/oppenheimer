@@ -11,8 +11,8 @@ import type {
   InboundDelivery,
   StoredExternalEvent,
 } from '../domain/external-event.types';
-import { INBOUND_EVENT_INSERT_COLUMNS, InboundEventMapper } from '../inbound-event.mapper';
 import { InboundDeliveryOrmEntity } from './inbound-delivery.orm-entity';
+import { INBOUND_EVENT_INSERT_COLUMNS, InboundEventMapper } from './inbound-event.mapper';
 import { InboundEventOrmEntity } from './inbound-event.orm-entity';
 import type { InboundEventRepositoryPort, NewDelivery } from './inbound-event.repository.port';
 

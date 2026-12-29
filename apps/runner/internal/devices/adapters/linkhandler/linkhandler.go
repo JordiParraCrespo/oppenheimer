@@ -14,6 +14,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // Handler routes a session's device commands to the devices service. A nil
@@ -151,7 +152,7 @@ func (h *Handler) startPump(att *deviceAttachment, screen app.Screen) {
 	if previous != nil {
 		close(previous)
 	}
-	go h.pumpScreen(att.life, att, screen, replaced)
+	crash.GoOr("showing a device's screen", func() { h.pumpScreen(att.life, att, screen, replaced) }, func(err error) { h.endScreen(att, err) })
 }
 
 // sendDeviceInfo tells the browser which device the attachment shows, and
@@ -263,7 +264,7 @@ func (h *Handler) pumpScreen(ctx context.Context, att *deviceAttachment, screen 
 	defer func() { _ = screen.Close() }()
 	latest := make(chan []byte, 1)
 	ended := make(chan error, 1)
-	go func() {
+	crash.GoOr("reading a device's screen", func() {
 		for {
 			frame, err := screen.Next(ctx)
 			if err != nil {
@@ -276,7 +277,7 @@ func (h *Handler) pumpScreen(ctx context.Context, att *deviceAttachment, screen 
 			}
 			latest <- frame
 		}
-	}()
+	}, func(err error) { ended <- err })
 
 	unsent := &unsentFrames{logger: h.logger, attachment: att.id}
 	window := link.CreditWindow

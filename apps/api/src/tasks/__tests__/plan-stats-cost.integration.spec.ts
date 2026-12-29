@@ -6,7 +6,7 @@ import { SessionTurnOrmEntity } from '../../sessions/database/session-turn.orm-e
 import { SessionUsageRepository } from '../../sessions/database/session-usage.repository';
 import { PlanEventOrmEntity } from '../database/plan-event.orm-entity';
 import { PlanEventRepository } from '../database/plan-event.repository';
-import { PlanStatsMapper } from '../plan-stats.mapper';
+import { PlanStatsResponseMapper } from '../dtos/plan-stats-response.mapper';
 import { FindPlanStatsQuery } from '../queries/find-plan-stats/find-plan-stats.query';
 import { FindPlanStatsQueryHandler } from '../queries/find-plan-stats/find-plan-stats.query-handler';
 
@@ -91,7 +91,7 @@ describe('tasks: Stats over stored costs (integration)', () => {
     handler = new FindPlanStatsQueryHandler(
       new PlanEventRepository(dataSource.getRepository(PlanEventOrmEntity)),
       new SessionUsageRepository(dataSource.getRepository(SessionTurnOrmEntity)),
-      new PlanStatsMapper(),
+      new PlanStatsResponseMapper(),
     );
 
     await dataSource.query(

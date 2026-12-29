@@ -1,10 +1,11 @@
 import { Button, HostCardProblems } from '@oppenheimer/design-system-web';
+import { problemsOf } from '@oppenheimer/frontend-consumer';
 import { useHostDiagnosis } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { RelativeTime } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { HostProblemFix } from './host-problem-fix';
-import { asSentence, problemsOf } from './lib/host-problems';
+import { asSentence } from './lib/host-problems';
 
 /** What to do about it: in this release's words, else in the runner's own, which are English. */
 function fixOf(ours: string | null, runners: string | null) {

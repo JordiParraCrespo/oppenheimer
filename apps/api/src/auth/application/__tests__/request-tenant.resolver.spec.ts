@@ -4,11 +4,8 @@ import type { ExecutionContextHost } from '@nestjs/core/helpers/execution-contex
 import { toResourceScope } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { httpContext } from '../../../__tests__/http-context.spec-support';
-import {
-  ORGANIZATION_PARAM_KEY,
-  type OrganizationScope,
-} from '../../decorators/organization-scoped.decorator';
 import type { ScopeContext } from '../../domain/scope-context.types';
+import { ORGANIZATION_PARAM_KEY, type OrganizationScope } from '../request-tenant.port';
 import { RequestTenantResolver } from '../request-tenant.resolver';
 
 const ORG_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';

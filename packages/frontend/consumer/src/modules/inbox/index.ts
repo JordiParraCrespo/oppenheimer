@@ -11,3 +11,4 @@ export type {
 export { inboxSubject, sessionItemKey } from './inbox-item';
 export type { InboxMark, InboxMarkEntity } from './inbox-mark.entity';
 export type { InboxReportEntity, InboxReportImage, InboxReportWalk } from './inbox-report.entity';
+export { waitsOnAnswer } from './waits-on-answer';

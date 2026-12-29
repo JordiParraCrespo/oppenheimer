@@ -28,7 +28,6 @@ import {
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
-import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import type { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
 import {
   BotSubscriptionEntity,
@@ -138,12 +137,10 @@ function setup(
   const handler = new WakeOnAgentNoticeCommandHandler(
     subscriptions,
     subjects,
-    new BotSubscriptionMapper(),
     new BotSessionWakeResolver(
       subscriptions,
       turns,
       stream,
-      new BotSubscriptionMapper(),
       botSessionWatchResolverFake({
         release: vi.fn(async () => undefined),
       }),

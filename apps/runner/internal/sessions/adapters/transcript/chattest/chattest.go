@@ -5,9 +5,13 @@ package chattest
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"flag"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"os"
 	"strings"
 	"sync"
@@ -169,6 +173,44 @@ func Block(entry map[string]any) map[string]any {
 	}
 	block, _ := blocks[0].(map[string]any)
 	return block
+}
+
+// Picture is a PNG w pixels wide and h high, in base64: an image a person
+// sends, told from another by its size.
+func Picture(t *testing.T, w, h int) string {
+	t.Helper()
+	var out bytes.Buffer
+	if err := png.Encode(&out, image.NewRGBA(image.Rect(0, 0, w, h))); err != nil {
+		t.Fatal(err)
+	}
+	return base64.StdEncoding.EncodeToString(out.Bytes())
+}
+
+// Previews is the size of the preview each image of an entry carries, a zero
+// point for an image with none.
+func Previews(t *testing.T, entry map[string]any) []image.Point {
+	t.Helper()
+	var sizes []image.Point
+	for _, block := range Blocks(entry) {
+		if block["type"] != "image" {
+			continue
+		}
+		source, ok := block["source"].(map[string]any)
+		if !ok {
+			sizes = append(sizes, image.Point{})
+			continue
+		}
+		data, err := base64.StdEncoding.DecodeString(source["data"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		config, err := jpeg.DecodeConfig(bytes.NewReader(data))
+		if err != nil {
+			t.Fatalf("the preview is not a JPEG: %v", err)
+		}
+		sizes = append(sizes, image.Pt(config.Width, config.Height))
+	}
+	return sizes
 }
 
 // Saved fails the test when the chat's entries are not the ones saved in the

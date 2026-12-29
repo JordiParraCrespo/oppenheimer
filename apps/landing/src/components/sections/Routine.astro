@@ -1,0 +1,20 @@
+---
+import copy from '@oppenheimer/translations/en/landing.json';
+import Section from './Section.astro';
+import Shot from './Shot.astro';
+
+const PARTS = ['automations', 'analytics'] as const;
+---
+
+<!-- The two screens about work nobody is watching: what starts it, and what it costs. -->
+<Section id="automations" class="grid gap-14 lg:grid-cols-2 lg:gap-8">
+  {
+    PARTS.map((part) => (
+      <article>
+        <Shot shot={part} widths={[804, 1608]} sizes="(min-width: 1024px) 528px, 100vw" />
+        <h2 class="mt-7 font-display text-h2 font-semibold text-pretty">{copy[part].title}</h2>
+        <p class="mt-3 max-w-md text-body text-pretty text-fg-muted">{copy[part].body}</p>
+      </article>
+    ))
+  }
+</Section>

@@ -10,8 +10,8 @@ import {
   readListPage,
 } from '../../config/list-page';
 import type { HostPairingTokenEntity } from '../domain/pairing/host-pairing-token.entity';
-import { HostPairingTokenMapper } from '../host-pairing-token.mapper';
 import { HostResource } from '../hosts.resource';
+import { HostPairingTokenMapper } from './host-pairing-token.mapper';
 import { HostPairingTokenOrmEntity } from './host-pairing-token.orm-entity';
 import type {
   HostPairingTokenRepositoryPort,

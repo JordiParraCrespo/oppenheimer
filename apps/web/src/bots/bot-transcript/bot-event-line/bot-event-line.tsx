@@ -1,8 +1,11 @@
 import { TranscriptDivider } from '@oppenheimer/design-system-web';
-import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
+import {
+  type BotMessageEntity,
+  type DrawnEventKind,
+  isDrawnEvent,
+} from '@oppenheimer/frontend-consumer';
 import type { BotMessageEvent } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
-import { type DrawnEventKind, isDrawnEvent } from '../../lib/chat-turns';
 import { ApprovalEventLine } from '../approval-event-line';
 import { CheckBackEventLine } from './check-back-event-line';
 import { DreamEventLine } from './dream-event-line';

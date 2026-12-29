@@ -1,4 +1,5 @@
 import type { HostCloudAgentId } from '@oppenheimer/shared/agents';
+import type { HostFindingStatus } from '@oppenheimer/shared/protocol';
 
 /**
  * One word for the row, derived by the API on every read: `running` (online,
@@ -96,7 +97,7 @@ export class HostEntity {
 export interface HostFinding {
   check: string;
   /** `fail` keeps the host from being used or loses something; `warn` does not yet. */
-  status: 'ok' | 'warn' | 'fail';
+  status: HostFindingStatus;
   code: string | null;
   says: string;
   fix: string | null;

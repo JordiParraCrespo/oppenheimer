@@ -24,13 +24,12 @@ import {
 import type { AutomationEntity } from '../../../automations/domain/automation.entity';
 import type { AutomationListing } from '../../../automations/domain/automation-read.types';
 import { FindEveryBotRoutineQuery } from '../../../automations/queries/find-every-bot-routine/find-every-bot-routine.query';
-import { describeAccount } from '../../bot-mail-tool.mapper';
-import { GMAIL_TRACK_RECONCILE_DAYS_DEFAULT, routineTriggers } from '../../bot-routine-tool.mapper';
 import { ROUTINE_ACTIONS, routineCallAsks } from '../../domain/follow-ups/bot-routine.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../domain/tools/bot-tool-idempotency.policy';
 import { cut, formatToolList, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
 import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { describeAccount } from '../mail/bot-mail-text.policy';
 import {
   type BotToolArea,
   type BotToolCallContext,
@@ -39,6 +38,10 @@ import {
   defineBotTool,
 } from '../tools/bot-tool.factory';
 import { describeTrigger } from './bot-automation-tools.factory';
+import {
+  GMAIL_TRACK_RECONCILE_DAYS_DEFAULT,
+  routineTriggers,
+} from './bot-routine-triggers.factory';
 
 const PROMPT_MAX = 8_000;
 const NAME_MAX = 200;

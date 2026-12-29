@@ -5,7 +5,7 @@ import type { Option } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import type { FlagSegmentEntity } from '../domain/flag-segment.entity';
-import { FlagSegmentMapper } from '../flag-segment.mapper';
+import { FlagSegmentMapper } from './flag-segment.mapper';
 import { FlagSegmentOrmEntity } from './flag-segment.orm-entity';
 import type { FlagSegmentRepositoryPort } from './flag-segment.repository.port';
 

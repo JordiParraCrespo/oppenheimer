@@ -19,9 +19,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
-import { AdminUserMapper } from '../../admin-user.mapper';
 import type { AccountSession } from '../../database/account-session.repository.port';
 import { AdminProblemResponses } from '../../decorators/admin-problem-responses.decorator';
+import { AdminSessionResponseMapper } from '../../dtos/admin-session-response.mapper';
 import { AdminSessionPageResponseDto } from '../../dtos/admin-user.response.dto';
 import { ListUserSessionsPageQuery } from './list-user-sessions-page.query';
 
@@ -54,6 +54,6 @@ export class ListUserSessionsPageHttpController {
     const page = await this.queryBus.execute<ListUserSessionsPageQuery, ListPage<AccountSession>>(
       new ListUserSessionsPageQuery({ headers: req.headers, userId: id, page: query }),
     );
-    return AdminUserMapper.toSessionPageResponse(page, query.limit);
+    return AdminSessionResponseMapper.toPageResponse(page, query.limit);
   }
 }

@@ -16,7 +16,7 @@ import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.
 import { OrganizationProblemResponses } from '../../decorators/organization-problem-responses.decorator';
 import type { Organization } from '../../domain/organization.types';
 import { OrganizationPageResponseDto } from '../../dtos/organization.response.dto';
-import { OrganizationMapper } from '../../organization.mapper';
+import { OrganizationResponseMapper } from '../../dtos/organization-response.mapper';
 import { ListOrganizationsPageQuery } from './list-organizations-page.query';
 
 @ApiTags('Organizations')
@@ -48,7 +48,7 @@ export class ListOrganizationsPageHttpController {
     const page = await this.queryBus.execute<ListOrganizationsPageQuery, ListPage<Organization>>(
       new ListOrganizationsPageQuery({ userId, resourceScope: scope?.resourceScope, page: query }),
     );
-    return OrganizationMapper.toOrganizationPage(
+    return OrganizationResponseMapper.toOrganizationPage(
       page,
       query.limit,
       activeOrganizationId && isOrganizationAllowed(scope?.resourceScope, activeOrganizationId)

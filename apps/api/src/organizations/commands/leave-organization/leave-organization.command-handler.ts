@@ -3,8 +3,8 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { MembershipAccessPolicy } from '../../application/membership-access.policy';
 import type { MemberRepositoryPort } from '../../database/member.repository.port';
 import type { MemberResponseDto } from '../../dtos/organization.response.dto';
+import { OrganizationResponseMapper } from '../../dtos/organization-response.mapper';
 import type { OrganizationAuthPort } from '../../infrastructure/organization-auth.port';
-import { OrganizationMapper } from '../../organization.mapper';
 import { MEMBER_REPOSITORY, ORGANIZATION_AUTH } from '../../organizations.di-tokens';
 import { LeaveOrganizationCommand } from './leave-organization.command';
 
@@ -31,7 +31,7 @@ export class LeaveOrganizationCommandHandler
   async execute(command: LeaveOrganizationCommand): Promise<MemberResponseDto> {
     const member = await this.organizations.leave(command.headers, command.organizationId);
     await this.membershipAccess.revoke(member.userId, command.organizationId);
-    const [withAccount] = OrganizationMapper.withAccounts(
+    const [withAccount] = OrganizationResponseMapper.withAccounts(
       [member],
       await this.members.findAccounts([member.userId]),
     );

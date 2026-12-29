@@ -1,6 +1,5 @@
 import type { SessionTerminalWindow } from '@oppenheimer/shared';
 import { SessionErrors } from '../../domain/sessions.errors';
-import { SessionWindowMapper } from '../../session-window.mapper';
 import {
   SessionFoldersTimedOutError,
   SessionHostOfflineError,
@@ -8,6 +7,7 @@ import {
   SessionWindowsUnsupportedByRunnerError,
   sessionErrorOf,
 } from '../session-errors.factory';
+import { sessionWindowOf } from './session-window.factory';
 import type { SessionWindowOpenOutcome } from './session-windows.port';
 
 /** The runner's `SESS_001`: no such session or window on the host. */
@@ -29,7 +29,7 @@ export function changedOrThrow(
   switch (outcome.kind) {
     case 'listed':
       return {
-        windows: outcome.windows.map(SessionWindowMapper.toResponse),
+        windows: outcome.windows.map(sessionWindowOf),
         ...(outcome.opened !== undefined ? { opened: outcome.opened } : {}),
       };
     case 'host_offline':

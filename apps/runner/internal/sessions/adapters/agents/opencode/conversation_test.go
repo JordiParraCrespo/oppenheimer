@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,9 +28,12 @@ const password = "the-session-password"
 // password. It answers `limit` with the newest messages, as OpenCode does.
 type server struct {
 	mu       sync.Mutex
+	password string
 	sessions []map[string]any
 	messages map[string][]map[string]any
 	reads    int
+	// refuses is the read of messages that fails, 0 for none.
+	refuses int
 	// asked is the directory the last session list was asked for.
 	asked string
 	// listed is how many times the conversations were listed: one per check.
@@ -45,7 +50,7 @@ type server struct {
 
 func newServer(t *testing.T) *server {
 	t.Helper()
-	oc := &server{messages: map[string][]map[string]any{}, done: make(chan struct{})}
+	oc := &server{password: password, messages: map[string][]map[string]any{}, done: make(chan struct{})}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /session", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("roots") != "true" {
@@ -71,16 +76,47 @@ func newServer(t *testing.T) *server {
 		oc.mu.Lock()
 		defer oc.mu.Unlock()
 		oc.reads++
+		if oc.reads == oc.refuses {
+			http.Error(w, "busy", http.StatusServiceUnavailable)
+			return
+		}
 		// A conversation OpenCode deleted: it answers for it no more.
 		if strings.HasPrefix(r.PathValue("id"), "ses_gone") {
 			http.NotFound(w, r)
 			return
 		}
 		list := oc.messages[r.PathValue("id")]
+		// The cursor is opaque to the reader; here, how many come before.
+		if before, err := strconv.Atoi(r.URL.Query().Get("before")); err == nil {
+			list = list[:before]
+		}
 		if limit, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && limit < len(list) {
+			w.Header().Set("X-Next-Cursor", strconv.Itoa(len(list)-limit))
 			list = list[len(list)-limit:]
 		}
 		_ = json.NewEncoder(w).Encode(list)
+	})
+	mux.HandleFunc("GET /session/{id}", func(w http.ResponseWriter, r *http.Request) {
+		oc.mu.Lock()
+		defer oc.mu.Unlock()
+		for _, session := range oc.sessions {
+			if session["id"] == r.PathValue("id") {
+				_ = json.NewEncoder(w).Encode(session)
+				return
+			}
+		}
+		http.NotFound(w, r)
+	})
+	mux.HandleFunc("GET /session/{id}/children", func(w http.ResponseWriter, r *http.Request) {
+		oc.mu.Lock()
+		defer oc.mu.Unlock()
+		children := []map[string]any{}
+		for _, session := range oc.sessions {
+			if session["parentID"] == r.PathValue("id") {
+				children = append(children, session)
+			}
+		}
+		_ = json.NewEncoder(w).Encode(children)
 	})
 	mux.HandleFunc("GET /event", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -110,7 +146,7 @@ func newServer(t *testing.T) *server {
 	})
 	oc.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, given, ok := r.BasicAuth()
-		if !ok || user != domain.AgentServerUser || given != password {
+		if !ok || user != domain.AgentServerUser || given != oc.password {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
@@ -688,4 +724,25 @@ func TestASavedOpenCodeConversationReadsAsItsSavedChat(t *testing.T) {
 	follow(t, domain.AgentServer{Port: oc.port(t), Password: password, Directory: "/home/dev/src/app"}, sink)
 	oc.checked(t)
 	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
+}
+
+// An image sent to OpenCode, which its API answers as a data URL, reaches the
+// chat as a picture; one at another address is never fetched. Regression: "1
+// file attached" in place of the image.
+func TestAnImageSentToOpenCodeReachesTheChatAsAPreview(t *testing.T) {
+	oc := newServer(t)
+	oc.conversation("ses_1", 1)
+	message := userMessage("msg_1", "Match this")
+	parts, _ := message["parts"].([]any)
+	message["parts"] = append(parts,
+		map[string]any{"id": "prt_a", "type": "file", "mime": "image/png", "url": "data:image/png;base64," + chattest.Picture(t, 40, 10)},
+		map[string]any{"id": "prt_b", "type": "file", "mime": "image/png", "url": "https://example.com/a.png"})
+	oc.say("ses_1", message)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+
+	chattest.Eventually(t, "the message", func() bool { return len(sink.Entries()) == 1 })
+	if previews := chattest.Previews(t, sink.Entries()[0]); !slices.Equal(previews, []image.Point{{X: 40, Y: 10}, {}}) {
+		t.Fatalf("previews = %v, want the pasted image's and none for the other", previews)
+	}
 }

@@ -38,7 +38,7 @@ export function useHosts<TData = HostEntity[]>(options?: HostListOptions<TData>)
 }
 
 /**
- * {@link useHosts} for a section under a Suspense `QueryState`: no poll, and
+ * {@link useHosts} for a component under a Suspense `QueryState`: no poll, and
  * `select` reads less than the whole list, as there.
  */
 export function useSuspenseHosts<TData = HostEntity[]>(select?: (hosts: HostEntity[]) => TData) {
@@ -70,7 +70,7 @@ export function useHostPresence<TData = HostEntity[]>({
 }
 
 /**
- * {@link useHostPresence} for a section under `<Suspense>`: the same list, the
+ * {@link useHostPresence} for a component under `<Suspense>`: the same list, the
  * same poll, but it suspends until the first answer and throws a first
  * failure to the nearest error boundary, so `data` is always the hosts. A poll
  * that fails over hosts already drawn does not throw; it is `error` on the
@@ -105,7 +105,7 @@ type HostListOptions<TData> = Omit<
 
 /**
  * The one read of `GET /v1/hosts`, polling as `poll` says. Not in the barrel:
- * a feature reads `useHosts`, which never polls, or `useHostPresence`, and the
+ * an app reads `useHosts`, which never polls, or `useHostPresence`, and the
  * pairing flow polls it on `LIVE_POLL.pairing`.
  */
 export function useHostList<TData = HostEntity[]>(

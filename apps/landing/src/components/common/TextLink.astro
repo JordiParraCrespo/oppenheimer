@@ -1,0 +1,17 @@
+---
+interface Props {
+  href: string;
+  /** In the text's own ink, where a blue one would shout. */
+  muted?: boolean;
+}
+
+const { href, muted = false } = Astro.props;
+---
+
+<a
+  href={href}
+  class:list={[
+    'rounded-xs underline-offset-2 transition-colors duration-fast hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
+    muted ? 'text-fg-muted hover:text-fg' : 'text-link',
+  ]}><slot /></a
+>

@@ -1,5 +1,5 @@
+import { type TodoOptions, todoCounts } from '@oppenheimer/frontend-consumer';
 import { useSessions, useTodoTasks } from '@oppenheimer/frontend-consumer/react';
-import { type TodoOptions, todoCounts } from '../lib/todo';
 
 /**
  * A day's TODO counts for the header and the sidebar (`todoCounts`): what is

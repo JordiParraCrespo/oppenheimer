@@ -10,6 +10,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // Lanes. A command runs off the read loop on the lane its kind needs.
@@ -44,7 +45,7 @@ const shotsRemembered = 4
 // Preferences is where a host's preferences are kept and applied
 // (idle stop, agent updates, the bots' channels, the device screen width,
 // the release channel): the pairing identity and the service manager, which
-// the composition root owns. Nil on a runner that keeps none.
+// the daemon holds. Nil on a runner that keeps none.
 type Preferences interface {
 	// Save writes the preferences a change gives, after checking every one,
 	// so a value that does not read changes nothing. It reports whether
@@ -104,8 +105,10 @@ func (h *Handler) Capabilities() []string { return nil }
 // takes it.
 func (h *Handler) LinkUp() {
 	h.turns.stopAll()
-	h.jobsWatched.Do(func() { go h.watchJobs(h.port.Life()) })
-	go h.retellJobs()
+	h.jobsWatched.Do(func() {
+		crash.Go("watching the bots' jobs", func() { crash.Keep(h.port.Life(), "watching the bots' jobs", h.watchJobs) })
+	})
+	crash.Go("telling a new link of the bots' jobs", h.retellJobs)
 }
 
 // Takes is the host's commands, each run on the daemon's context, not the

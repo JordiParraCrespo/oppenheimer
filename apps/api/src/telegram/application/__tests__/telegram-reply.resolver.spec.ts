@@ -6,7 +6,6 @@ import {
 } from '../../__tests__/telegram-ports.spec-support';
 import type { TelegramMessageRepositoryPort } from '../../database/telegram-message.repository.port';
 import { TelegramAccountEntity } from '../../domain/telegram-account.entity';
-import { TelegramMessageMapper } from '../../telegram-message.mapper';
 import type { TelegramSendOutcome } from '../telegram-device.port';
 import { TelegramReplyResolver } from '../telegram-reply.resolver';
 
@@ -67,7 +66,7 @@ describe('what a Telegram reply logs', () => {
     const linked = account();
     const host = device([{ kind: 'failed', code: 'TG_004', detail: 'Forbidden: bot was blocked' }]);
     const store = messages();
-    const replies = new TelegramReplyResolver(host, store, new TelegramMessageMapper());
+    const replies = new TelegramReplyResolver(host, store);
 
     await expect(replies.send(linked, TARGET, TWO_PARTS, 'bot-1')).resolves.toBe(0);
 
@@ -95,7 +94,7 @@ describe('what a Telegram reply logs', () => {
       { kind: 'host_offline' },
     ]);
     const store = messages();
-    const replies = new TelegramReplyResolver(host, store, new TelegramMessageMapper());
+    const replies = new TelegramReplyResolver(host, store);
 
     await expect(replies.send(linked, TARGET, TWO_PARTS, null)).resolves.toBe(1);
 
@@ -113,7 +112,7 @@ describe('what a Telegram reply logs', () => {
       { kind: 'sent', id: '44', sentAt: new Date('2026-12-21T10:00:01Z') },
     ]);
     const store = messages();
-    const replies = new TelegramReplyResolver(host, store, new TelegramMessageMapper());
+    const replies = new TelegramReplyResolver(host, store);
 
     await expect(replies.send(account(), TARGET, TWO_PARTS, 'bot-1')).resolves.toBe(2);
 

@@ -38,8 +38,9 @@ type Deps struct {
 type ReleaseLine struct {
 	BaseURL string
 	Channel string
-	// Pinned is the one version the host stays on, when it is held to one.
-	Pinned string
+	// Pinned is the one version the host stays on now, empty when it is held
+	// to none.
+	Pinned func() string
 }
 
 // Binaries is the versions of the runner on this host's disk.

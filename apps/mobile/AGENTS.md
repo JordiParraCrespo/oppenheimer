@@ -27,7 +27,7 @@
 
 ```bash
 pnpm --filter @oppenheimer/mobile lint && pnpm --filter @oppenheimer/mobile test
-pnpm --filter @oppenheimer/mobile arch && pnpm check:structure
+pnpm --filter @oppenheimer/mobile arch && pnpm check:structure && pnpm check:practices
 ```
 
 ## Patterns agents get wrong

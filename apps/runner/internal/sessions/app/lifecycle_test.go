@@ -375,7 +375,7 @@ func TestCloseAnswersAgainForASessionAlreadyClosed(t *testing.T) {
 }
 
 // Attach opens a live session's window. That detaching leaves the session
-// running is tmux's to prove (tmux_test.go).
+// running is tmux's to prove (adapters/tmux/tmux_test.go).
 func TestAttachOpensALiveWindow(t *testing.T) {
 	h := newFakeHarness(t)
 	session := h.open(t)

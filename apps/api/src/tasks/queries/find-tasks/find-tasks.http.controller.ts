@@ -9,10 +9,11 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { taskListFilterOf } from '../../application/task-list-filter.factory';
 import type { TaskListPage } from '../../database/task.repository.port';
 import { ApiTaskListQueries } from '../../decorators/api-task-list-queries.decorator';
 import { TaskListPageResponseDto } from '../../dtos/task.response.dto';
-import { TaskMapper } from '../../task.mapper';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTasksQuery } from './find-tasks.query';
 import { FindTasksRequest } from './find-tasks.request.dto';
 
@@ -25,7 +26,7 @@ import { FindTasksRequest } from './find-tasks.request.dto';
 export class FindTasksHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Get()
@@ -44,7 +45,7 @@ export class FindTasksHttpController {
     @Query() query: FindTasksRequest,
   ): Promise<TaskListPageResponseDto> {
     const { limit, cursor, ...narrowing } = query;
-    const filter = this.mapper.toListFilter(narrowing);
+    const filter = taskListFilterOf(narrowing);
     const page = await this.queryBus.execute<FindTasksQuery, TaskListPage>(
       new FindTasksQuery({ scope, filter, limit, cursor }),
     );

@@ -1,32 +1,29 @@
 import {
   attentionFor,
+  type SessionDotTone,
   type SessionEntity,
-  type SessionGroup,
+  sessionDotOf,
 } from '@oppenheimer/frontend-consumer';
 
 type SessionDot = 'running' | 'idle' | 'failed' | 'pending' | 'completed';
 
 /**
- * How a session's **group** reads as a dot. The sidebar shows the group
- * because it is organised by what needs you, not what a process is doing. A
- * session the host has not built yet is `idle` by group, but the artboard
- * draws it with a pulsing grey glyph: that is the **lifecycle**, and {@link
- * dotFor} combines the two. A delete its host has not carried out pulses the
- * same way, and one its host refused is red: both say so in the row's status
- * word, since the row is not what it was.
+ * The console's colour for each tone of a session's dot (`sessionDotOf`): a
+ * session waiting on the reader is red in its header, and one ready for
+ * review is green like one at work.
  */
-const DOT: Record<SessionGroup, SessionDot> = {
-  working: 'running',
-  'waiting-on-you': 'failed',
-  'ready-for-review': 'running',
-  landing: 'pending',
+const DOT: Record<SessionDotTone, SessionDot> = {
+  pending: 'pending',
+  waiting: 'failed',
+  running: 'running',
+  ready: 'running',
+  failed: 'failed',
   idle: 'idle',
-  resolved: 'completed',
+  done: 'completed',
 };
 
 export function dotFor(session: SessionEntity): SessionDot {
-  if (session.closeRefusal) return 'failed';
-  return session.isProvisioning || session.isClosing ? 'pending' : DOT[session.state];
+  return DOT[sessionDotOf(session)];
 }
 
 /**

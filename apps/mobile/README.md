@@ -19,7 +19,7 @@ console on the computer.
 - NativeWind with `@oppenheimer/design-system-mobile`
 - TanStack Query, its cache persisted to MMKV
 - i18next over `@oppenheimer/translations`
-- React Hook Form with `zodResolver` over schemas from `@oppenheimer/shared`
+- React Hook Form with the kit's `useZodResolver` over schemas from `@oppenheimer/shared`
 - Better Auth Expo client, session stored in expo-secure-store
 
 ## Run it
@@ -99,9 +99,9 @@ metro.config.js, tailwind.config.js, global.css
   `@oppenheimer/frontend-mobile` (`packages/frontend/mobile`).
 - Primitives are in `@oppenheimer/design-system-mobile`.
 - Domain logic is in `@oppenheimer/frontend-core` (session, users, user settings,
-  capabilities, analytics) and `@oppenheimer/frontend-consumer` (api-tokens,
-  organizations, profile). This app loads the consumer product and never the
-  admin one.
+  capabilities, analytics) and `@oppenheimer/frontend-consumer` (sessions, bots,
+  tasks, automations, organizations, profile). This app loads the consumer
+  product and never the admin one.
 
 ## More
 

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
@@ -103,7 +104,8 @@ func (i *instance) handOff(ctx context.Context, b *Browsers) (domain.BrowserPage
 	i.held = held
 	i.personHas.Store(true)
 	i.listed = nil
-	go watch(i.conn, i.session, held) //nolint:gosec // lives as long as the window, not the call that opened it
+	conn, session := i.conn, i.session
+	crash.Go("watching a browser window handed over", func() { watch(conn, session, held) })
 	return domain.BrowserPage{URL: wiretext.Fit(address, urlMax), HandedOff: true}, nil
 }
 

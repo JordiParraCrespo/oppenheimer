@@ -10,10 +10,10 @@ import { SessionScreen } from '@/sessions/screens/session';
  * because a terminal sizes itself from the pane and the overview's page body
  * would box it in.
  *
- * The route is where the two features meet, which is the only place they may:
+ * The route is where the two modules meet, which is the only place they may:
  * the terminal is `sessions`, and what a *run* says when its terminal is gone
  * is `automations`. The session screen draws the pane and hands this one the
- * closed state to fill, so neither feature imports the other. The session's
+ * closed state to fill, so neither module imports the other. The session's
  * bar is the screen's (`bar: 'own'`), as on the sessions route.
  */
 export const Route = createFileRoute(

@@ -17,8 +17,8 @@ import (
 // MCP is `runner mcp`: the commands an agent types in its session
 // (`runner sessions run|send|children|wait|report|notify|send-file|show|
 // watch-pr|wake-in`) as the tools of an MCP server on stdin and stdout, which the
-// runner registers with each agent it launches (domain/briefing.go). Each
-// tool is the command: the same Delegation call, its printed answer the
+// runner registers with each agent it launches (sessions/domain/briefing.go).
+// Each tool is the command: the same Delegation call, its printed answer the
 // tool's text, a problem the daemon answers an error result. It serves
 // until stdin closes and the calls it started have answered.
 //

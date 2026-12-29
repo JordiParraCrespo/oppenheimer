@@ -9,7 +9,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/coder/websocket"
@@ -30,10 +32,14 @@ type controlPlane struct {
 	// strangerGone answers a bare 410, as a proxy in front of the control
 	// plane might: not the control plane's verdict.
 	strangerGone bool
-	mu           sync.Mutex
-	bearers      []string
-	conns        chan *websocket.Conn
-	hellos       chan link.Hello
+	// drops is the code every link is closed with as soon as it is up.
+	drops websocket.StatusCode
+	// unreadable refuses every hello as one it cannot read.
+	unreadable bool
+	mu         sync.Mutex
+	bearers    []string
+	conns      chan *websocket.Conn
+	hellos     chan link.Hello
 }
 
 func newControlPlane(t *testing.T) *controlPlane {
@@ -73,7 +79,7 @@ func newControlPlane(t *testing.T) *controlPlane {
 			return
 		}
 		var hello link.Hello
-		if err := json.Unmarshal(data, &hello); err != nil || hello.Type != "hello" {
+		if err := json.Unmarshal(data, &hello); err != nil || hello.Type != "hello" || cp.unreadable {
 			conn.Close(4400, "hello expected")
 			return
 		}
@@ -87,6 +93,10 @@ func newControlPlane(t *testing.T) *controlPlane {
 		epochs++
 		body, _ := json.Marshal(link.Welcome{Type: "welcome", Protocol: link.ProtocolVersion, KeyFingerprint: cp.fingerprint, HostID: "host-1", Epoch: epochs})
 		_ = conn.Write(ctx, websocket.MessageText, body)
+		if cp.drops != 0 {
+			conn.Close(cp.drops, "dropped")
+			return
+		}
 		cp.conns <- conn
 	}))
 	t.Cleanup(cp.server.Close)
@@ -293,7 +303,7 @@ func TestRefusesAControlPlaneWithAnotherKey(t *testing.T) {
 
 func TestSurfacesAnUpdateRequiredHintAtHello(t *testing.T) {
 	cp := newControlPlane(t)
-	cp.refuse = &link.Hint{Type: "hint", Kind: "update_required", Detail: "below min_supported"}
+	cp.refuse = &link.Hint{Type: "hint", Kind: link.HintUpdateRequired, Detail: "below min_supported"}
 	rec := &recorder{}
 	c := client(t, cp, rec, "token")
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
@@ -303,6 +313,46 @@ func TestSurfacesAnUpdateRequiredHintAtHello(t *testing.T) {
 	defer rec.mu.Unlock()
 	if len(rec.messages) == 0 || rec.messages[0].Type != "hint" {
 		t.Fatalf("hint not surfaced: %+v", rec.messages)
+	}
+}
+
+// The update loop goes back a version on these, so only a try this version
+// fails itself may count: not a control plane that cannot be reached, and not
+// one that asks for a newer version.
+func TestCountsTheTriesThisVersionFailsItself(t *testing.T) {
+	good := func(context.Context) (string, error) { return "token", nil }
+	for name, tc := range map[string]struct {
+		set    func(*controlPlane)
+		token  func(context.Context) (string, error)
+		counts bool
+	}{
+		"a hello it cannot read":   {func(cp *controlPlane) { cp.unreadable = true }, good, true},
+		"a protocol too new":       {func(cp *controlPlane) { cp.refuse = &link.Hint{Type: "hint", Kind: link.HintBlocked} }, good, true},
+		"a token it does not take": {func(*controlPlane) {}, func(context.Context) (string, error) { return "bad", nil }, true},
+		"a bug on the way":         {func(*controlPlane) {}, func(context.Context) (string, error) { panic("no key") }, true},
+		"a protocol too old":       {func(cp *controlPlane) { cp.refuse = &link.Hint{Type: "hint", Kind: link.HintUpdateRequired} }, good, false},
+		"a link it drops as wrong": {func(cp *controlPlane) { cp.drops = link.CloseHelloExpected }, good, true},
+		"a link it drops, leaving": {func(cp *controlPlane) { cp.drops = websocket.StatusGoingAway }, good, false},
+		"a proxy with nobody home": {func(cp *controlPlane) { cp.strangerGone = true }, good, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cp := newControlPlane(t)
+			tc.set(cp)
+			c, err := link.New(link.Options{
+				ControlPlaneURL: cp.server.URL, Token: tc.token, Fingerprint: cp.fingerprint, Handler: &recorder{},
+				Logger: slog.New(slog.DiscardHandler), Ladder: []time.Duration{5 * time.Millisecond},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			go c.Run(ctx)
+			eventually(t, "three tries", func() bool { steps, _ := c.Progress(); return steps > 6 })
+			if n := c.State().Faults; tc.counts != (n >= 3) || !tc.counts && n != 0 {
+				t.Fatalf("%d counted", n)
+			}
+		})
 	}
 }
 
@@ -668,4 +718,123 @@ func TestKeepsDiallingThroughAProxysBare410(t *testing.T) {
 	if unpaired != 0 {
 		t.Fatalf("OnUnpaired ran %d times for a proxy's 410", unpaired)
 	}
+}
+
+// brokenOnce is a handler whose first heartbeat meets a bug.
+type brokenOnce struct {
+	recorder
+	broken atomic.Bool
+}
+
+func (b *brokenOnce) Heartbeat(ctx context.Context) (link.Heartbeat, error) {
+	if b.broken.CompareAndSwap(false, true) {
+		panic("a session with no screen")
+	}
+	return b.recorder.Heartbeat(ctx)
+}
+
+// A bug met while a heartbeat was built ended the runner. It ends the link,
+// which is dialled again.
+func TestABugWhileALinkIsUpDropsTheLinkAndDialsAgain(t *testing.T) {
+	cp := newControlPlane(t)
+	rec := &brokenOnce{}
+	c := client(t, cp, rec, "token")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go c.Run(ctx)
+	eventually(t, "a second link", func() bool { return c.Live() && c.Epoch() == 2 })
+	// It may be met again each time, so the new link alone does not clear it.
+	if state := c.State(); state.Faults != 1 {
+		t.Fatalf("%d faults counted, want the bug", state.Faults)
+	}
+}
+
+// An update was called healthy on a link that lasted three seconds, and on
+// every next one too: a version the control plane drops each time stayed.
+func TestALinkHoldsOnlyOnceItLasted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, err := link.New(link.Options{
+			ControlPlaneURL: "http://localhost", Handler: &recorder{},
+			Token: func(context.Context) (string, error) { return "", nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dropped := errors.New("closed")
+		for range 5 {
+			c.Note(true, nil)
+			time.Sleep(30 * time.Second)
+			if c.State().Held {
+				t.Fatal("held while it had been up for 30 seconds")
+			}
+			c.Note(false, dropped)
+		}
+		if c.State().Held {
+			t.Fatal("held after five links of 30 seconds")
+		}
+		c.Note(true, nil)
+		time.Sleep(time.Minute)
+		if !c.State().Held {
+			t.Fatal("not held after a minute up")
+		}
+		c.Note(false, dropped)
+		if !c.State().Held {
+			t.Fatal("a link that held was forgotten once it ended")
+		}
+	})
+}
+
+// hangsConnected is a handler that never gets past its link coming up.
+type hangsConnected struct{ recorder }
+
+func (*hangsConnected) Connected(ctx context.Context, _ uint64) { <-ctx.Done() }
+
+// Such a link was up for a minute without being read once, and closed an
+// update as healthy that the watch on a stuck runner was about to end.
+func TestALinkIsUpOnlyOnceItIsRead(t *testing.T) {
+	cp := newControlPlane(t)
+	c := client(t, cp, &hangsConnected{}, "token")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go c.Run(ctx)
+	eventually(t, "the link", func() bool { return c.Epoch() == 1 && c.Live() })
+	if state := c.State(); state.Up {
+		t.Fatal("up while its handler hangs")
+	}
+	if _, serving := c.Progress(); serving {
+		t.Fatal("serving while its handler hangs")
+	}
+}
+
+// A try that hangs after one the network failed left the network's error in
+// place, which reads as a control plane that is away.
+func TestATryThatHangsIsStalled(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tries := 0
+		c, err := link.New(link.Options{
+			ControlPlaneURL: "http://localhost", Handler: &recorder{}, Logger: slog.New(slog.DiscardHandler),
+			Token: func(ctx context.Context) (string, error) {
+				if tries++; tries == 1 {
+					return "", errors.New("no network")
+				}
+				<-ctx.Done()
+				return "", ctx.Err()
+			},
+			Ladder: []time.Duration{time.Second},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go c.Run(ctx)
+		time.Sleep(10 * time.Second)
+		if c.State().Stalled {
+			t.Fatal("stalled after a few seconds")
+		}
+		time.Sleep(2 * time.Minute)
+		if state := c.State(); !state.Stalled || state.Err == nil {
+			t.Fatalf("a try two minutes old: %+v", state)
+		}
+	})
 }

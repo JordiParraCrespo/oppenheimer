@@ -105,4 +105,9 @@ export interface GithubInstallationRepositoryPort {
    * up. Ordered by `occurredAt` (see {@link InstallationStatusChange}).
    */
   applyStatusChange(change: InstallationStatusChange): Promise<InstallationStatusChangeResult>;
+  /**
+   * Whether a row names `userId` as who connected it, in any workspace but
+   * `organizationIds`. Unscoped: it is asked for deleting the account.
+   */
+  namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean>;
 }

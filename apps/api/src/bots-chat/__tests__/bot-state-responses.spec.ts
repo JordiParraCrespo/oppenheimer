@@ -3,13 +3,13 @@ import { ModuleRef, NestContainer } from '@nestjs/core';
 import { type IQuery, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
-import { BotGoalMapper } from '../bot-goal.mapper';
-import { BotLoopMapper } from '../bot-loop.mapper';
-import { BotQuestionMapper } from '../bot-question.mapper';
-import { BotSuggestionMapper } from '../bot-suggestion.mapper';
 import { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
 import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
+import { BotGoalResponseMapper } from '../dtos/bot-goal-response.mapper';
+import { BotLoopResponseMapper } from '../dtos/bot-loop-response.mapper';
+import { BotQuestionResponseMapper } from '../dtos/bot-question-response.mapper';
+import { BotSuggestionResponseMapper } from '../dtos/bot-suggestion-response.mapper';
 import { FindBotGoalHttpController } from '../queries/find-bot-goal/find-bot-goal.http.controller';
 import { FindBotGoalQuery } from '../queries/find-bot-goal/find-bot-goal.query';
 import { FindBotLoopHttpController } from '../queries/find-bot-loop/find-bot-loop.http.controller';
@@ -87,10 +87,10 @@ function goal(overrides: Partial<Parameters<typeof BotGoalEntity.create>[0]['pro
 
 describe('GET /bots/:id/goal', () => {
   const find = (answer: BotGoalEntity | null) =>
-    new FindBotGoalHttpController(answering(FindBotGoalQuery, answer), new BotGoalMapper()).find(
-      scope,
-      BOT,
-    );
+    new FindBotGoalHttpController(
+      answering(FindBotGoalQuery, answer),
+      new BotGoalResponseMapper(),
+    ).find(scope, BOT);
 
   it('answers the goal, why it is paused and what it waits on', async () => {
     const at = new Date('2026-12-01T09:00:00.000Z');
@@ -113,10 +113,10 @@ describe('GET /bots/:id/goal', () => {
 
 describe('GET /bots/:id/loop', () => {
   const find = (answer: BotLoopEntity | null) =>
-    new FindBotLoopHttpController(answering(FindBotLoopQuery, answer), new BotLoopMapper()).find(
-      scope,
-      BOT,
-    );
+    new FindBotLoopHttpController(
+      answering(FindBotLoopQuery, answer),
+      new BotLoopResponseMapper(),
+    ).find(scope, BOT);
 
   it('answers the loop, the message that set it counted as its first run', async () => {
     const loop = BotLoopEntity.create({
@@ -150,7 +150,7 @@ describe('GET /bots/:id/suggestion', () => {
   const find = (answer: string | null) =>
     new FindBotSuggestionHttpController(
       answering(FindBotSuggestionQuery, answer),
-      new BotSuggestionMapper(),
+      new BotSuggestionResponseMapper(),
     ).find(scope, BOT);
 
   it('answers the guess, or null under its key when there is none', async () => {
@@ -163,7 +163,7 @@ describe('GET /bots/:id/question', () => {
   const find = (answer: BotQuestionEntity | null) =>
     new FindPendingBotQuestionHttpController(
       answering(FindPendingBotQuestionQuery, answer),
-      new BotQuestionMapper(),
+      new BotQuestionResponseMapper(),
     ).find(scope, BOT);
 
   it('answers the card that waits, with its questions and options', async () => {

@@ -41,6 +41,8 @@ func (h *harness) wantCurrent(t *testing.T, want string) {
 	}
 }
 
+func pinnedTo(version string) func() string { return func() string { return version } }
+
 func wantBlocked(t *testing.T, err error) {
 	t.Helper()
 	var prob *problem.Error
@@ -176,7 +178,7 @@ func TestARefusedRunnerUpdatesPastTheWindowAndThePin(t *testing.T) {
 	pinnedAndBusy := func() *app.Service {
 		return app.New(app.Options{
 			Releases: h.releases, Binaries: h.store, Restarter: h.restarts, State: h.state,
-			Version: "1.0.0", Channel: "stable", Pinned: "1.0.0", Activities: busyHost{},
+			Version: "1.0.0", Channel: "stable", Pinned: pinnedTo("1.0.0"), Activities: busyHost{},
 		})
 	}
 	if _, err := pinnedAndBusy().Apply(context.Background(), app.ApplyOptions{Refused: true}); err != nil {
@@ -220,4 +222,91 @@ func TestTheWaitForAQuietMomentIsNotStartedAgain(t *testing.T) {
 	if after, _ := h.state.Load(); !after.WaitingSince.Equal(waiting.WaitingSince) {
 		t.Fatalf("waiting since %v, want %v", after.WaitingSince, waiting.WaitingSince)
 	}
+}
+
+// A pin is set from another process, often right after a rollback. A daemon
+// that had read it at its start would install what was just rolled back.
+func TestAPinSetWhileTheRunnerRunsHoldsTheNextCheck(t *testing.T) {
+	rs := newReleaseServer(t, "1.1.0")
+	h := newHarness(t, rs, "1.0.0")
+	pin := ""
+	running := app.New(app.Options{
+		Releases: h.releases, Binaries: h.store, Restarter: h.restarts, State: h.state,
+		Version: "1.0.0", Channel: "stable", Pinned: func() string { return pin },
+	})
+	pin = "1.0.0"
+	_, err := running.Apply(context.Background(), app.ApplyOptions{})
+	wantBlocked(t, err)
+	h.wantCurrent(t, "1.0.0")
+}
+
+// An update that never reached the control plane is replaced by the next one.
+// If that one fails too, the host needs the last version that worked, not the
+// one that could not connect.
+func TestAnUpdateOverAnUnprovenOneRollsBackToTheLastGoodVersion(t *testing.T) {
+	rs := newReleaseServer(t, "1.1.0")
+	h := newHarness(t, rs, "1.0.0")
+	if _, err := h.svc.Apply(context.Background(), app.ApplyOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	unproven := h.boot("1.1.0")
+	if _, err := unproven.NoteBoot(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	rs.version = "1.2.0"
+	if _, err := unproven.Apply(context.Background(), app.ApplyOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	h.wantCurrent(t, "1.2.0")
+	if err := h.boot("1.2.0").RollBackUnlinked(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	h.wantCurrent(t, "1.0.0")
+}
+
+// A host that is offline for days still reboots. Counted as crashes, its
+// reboots would undo a release nothing is wrong with.
+func TestAVersionThatStayedUpStartsItsAttemptsOver(t *testing.T) {
+	rs := newReleaseServer(t, "1.1.0")
+	h := newHarness(t, rs, "1.0.0")
+	if _, err := h.svc.Apply(context.Background(), app.ApplyOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	for range domain.MaxAttempts + 1 {
+		booted := h.boot("1.1.0")
+		if _, err := booted.NoteBoot(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if err := booted.NoteStayedUp(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.wantCurrent(t, "1.1.0")
+	if !h.boot("1.1.0").Pending() {
+		t.Fatal("the update was closed though nothing reached the control plane")
+	}
+}
+
+// killedByItsOwnRestart is the service manager restarting the runner that
+// asked: the runner is told to stop, which ends the command it asked with.
+type killedByItsOwnRestart struct{ stop context.CancelFunc }
+
+func (r killedByItsOwnRestart) Restart(ctx context.Context) error {
+	r.stop()
+	return ctx.Err()
+}
+
+func TestARestartThatEndsTheRunnerAskingIsNotAFailedUpdate(t *testing.T) {
+	rs := newReleaseServer(t, "1.1.0")
+	h := newHarness(t, rs, "1.0.0")
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	asking := app.New(app.Options{
+		Releases: h.releases, Binaries: h.store, Restarter: killedByItsOwnRestart{stop}, State: h.state,
+		Version: "1.0.0", Channel: "stable",
+	})
+	if _, err := asking.Apply(ctx, app.ApplyOptions{}); err != nil {
+		t.Fatalf("the update that restarted the runner was reported as failed: %v", err)
+	}
+	h.wantCurrent(t, "1.1.0")
 }

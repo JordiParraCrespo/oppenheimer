@@ -252,7 +252,7 @@ export const getMyPermissions = <ThrowOnError extends boolean = false>(options?:
 /**
  * Delete user
  *
- * Deletes the account and what it holds elsewhere: its sessions’ work, hosts, projects, automations and workspace. The account itself goes last, so a delete that failed part way can be asked for again. It cannot be undone.
+ * Deletes the account and what it holds elsewhere: its sessions’ work, hosts, projects, automations and workspace, unless somebody else owns that workspace too. The account itself goes last, so a delete that failed part way can be asked for again. It cannot be undone.
  */
 export const deleteUser = <ThrowOnError extends boolean = false>(options: Options<DeleteUserData, ThrowOnError>): RequestResult<DeleteUserResponses, DeleteUserErrors, ThrowOnError> => (options.client ?? client).delete<DeleteUserResponses, DeleteUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1425,7 +1425,7 @@ export const revokeUserSession = <ThrowOnError extends boolean = false>(options:
 /**
  * Delete a user
  *
- * Deletes the account through the identity provider alone, which fails for one that has started a session or connected GitHub. `DELETE /v1/users/{id}` clears what the account holds first: use it instead. It cannot be undone.
+ * The same deletion as `DELETE /v1/users/{id}`: the account and what it holds elsewhere, its sessions’ work, hosts, projects, automations and workspace, unless somebody else owns that workspace too. The account itself goes last, so a delete that failed part way can be asked for again. An administrator cannot delete their own account here. It cannot be undone.
  */
 export const removeUser = <ThrowOnError extends boolean = false>(options: Options<RemoveUserData, ThrowOnError>): RequestResult<RemoveUserResponses, RemoveUserErrors, ThrowOnError> => (options.client ?? client).delete<RemoveUserResponses, RemoveUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3874,17 +3874,6 @@ export const findBotUsage = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * The workspace's Google Places calls this month
- *
- * Bots' Google Places calls in the current billing month (Pacific time), by the SKU Google bills them as, each beside the free calls a month Oppenheimer keeps the workspace within: a call past them is refused before it reaches Google.
- */
-export const findPlacesUsage = <ThrowOnError extends boolean = false>(options?: Options<FindPlacesUsageData, ThrowOnError>): RequestResult<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError> => (options?.client ?? client).get<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/places-usage',
-    ...options
-});
-
-/**
  * Read a bot's latest dream of its memory
  *
  * `latest` is null before its first; `pending` while one its owner asked for is under way.
@@ -4818,6 +4807,17 @@ export const mergePullRequest = <ThrowOnError extends boolean = false>(options: 
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * The workspace's Google Places calls this month
+ *
+ * Bots' Google Places calls in the current billing month (Pacific time), by the SKU Google bills them as, each beside the free calls a month Oppenheimer keeps the workspace within: a call past them is refused before it reaches Google.
+ */
+export const findPlacesUsage = <ThrowOnError extends boolean = false>(options?: Options<FindPlacesUsageData, ThrowOnError>): RequestResult<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError> => (options?.client ?? client).get<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/places-usage',
+    ...options
 });
 
 /**

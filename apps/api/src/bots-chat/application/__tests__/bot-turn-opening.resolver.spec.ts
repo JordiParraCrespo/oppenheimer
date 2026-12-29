@@ -4,7 +4,6 @@ import {
   botAttachmentRepositoryFake,
   botMessageRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
-import { BotAttachmentMapper } from '../../bot-attachment.mapper';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
@@ -76,7 +75,6 @@ function setup(message: BotMessageEntity, stored: BotAttachmentEntity[], unreada
     botMessageRepositoryFake(messages),
     botAttachmentRepositoryFake(attachments),
     files,
-    new BotAttachmentMapper(),
     // None of these messages has media pending: no reader is asked.
     new BotOpeningMediaResolver(
       botMessageRepositoryFake(messages),

@@ -3,9 +3,9 @@ import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource } from 'typeorm';
 import { Session } from '../../auth/database/session.orm-entity';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
+import { RoleMapper } from '../../roles/database/roles.mapper';
 import { UserRoleOrmEntity } from '../../roles/database/user-role.orm-entity';
 import { UserRoleRepository } from '../../roles/database/user-role.repository';
-import { RoleMapper } from '../../roles/roles.mapper';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
 import { UserOrmEntity } from '../../users/database/user.orm-entity';
 import { WorkspaceAccountErasure } from '../application/workspace-account-erasure.resolver';
@@ -185,5 +185,24 @@ describe('the personal workspace (integration)', () => {
     expect(await grantsOf(ownerId)).toEqual([]);
     expect(await lookup().ownedBy(host)).toEqual([visited.id]);
     expect(await lookup().isMember(visited.id, ownerId)).toBe(true);
+  });
+
+  // Regression: deleting one of two owners took the workspace, and the other
+  // owner's work with it.
+  it('leaves a workspace that somebody else owns too', async () => {
+    const workspaces = repositoryOn(writes.rival);
+    const shared = workspaceFor(ownerId);
+    await workspaces.provision(shared);
+    const coOwner = await seedUser();
+    await writes.rival.query(
+      `INSERT INTO "member" ("id", "organizationId", "userId", "role", "createdAt")
+       VALUES ($1, $2, $3, 'owner', now())`,
+      [randomUUID(), shared.id, coOwner],
+    );
+
+    await new WorkspaceAccountErasure(lookup(), workspaces).eraseFor(ownerId);
+
+    expect(await exists(shared.id)).toBe(true);
+    expect(await lookup().ownedBy(coOwner)).toEqual([shared.id]);
   });
 });

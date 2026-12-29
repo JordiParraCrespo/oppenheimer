@@ -16,5 +16,6 @@ export function useScopeProject(): { slugs: string[]; projectIds?: readonly stri
   const { data: projectIds } = useProjectsBySlugs(slugs, {
     select: (rows) => projectIdsOfSlugs(slugs, rows),
   });
+  // allow(failure-drawn-as-empty): PlanFilters says when this read fails, with Retry.
   return { slugs, projectIds: slugs.length ? (projectIds ?? []) : undefined };
 }

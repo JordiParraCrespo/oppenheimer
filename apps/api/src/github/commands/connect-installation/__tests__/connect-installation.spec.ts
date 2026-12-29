@@ -14,7 +14,6 @@ import { InstallationClaimResolver } from '../../../application/installations/in
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubErrors } from '../../../domain/github.errors';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';
-import { GithubInstallationMapper } from '../../../github-installation.mapper';
 import type {
   GithubAppPort,
   GithubInstallationClaim,
@@ -130,7 +129,6 @@ function build(rows: Rows = {}) {
 
   const handler = new ConnectInstallationCommandHandler(
     githubInstallationRepositoryFake(installations),
-    new GithubInstallationMapper(),
     installState,
     new InstallationClaimResolver(githubAppFake(github), githubUserGrantResolverFake(userGrants)),
   );

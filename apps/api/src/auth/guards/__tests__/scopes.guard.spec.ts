@@ -7,8 +7,8 @@ import {
   type CredentialScopeFake,
   credentialScopeFake,
 } from '../../__tests__/auth-ports.spec-support';
+import { ORGANIZATION_PARAM_KEY } from '../../application/request-tenant.port';
 import { RequestTenantResolver } from '../../application/request-tenant.resolver';
-import { ORGANIZATION_PARAM_KEY } from '../../decorators/organization-scoped.decorator';
 import { ALLOW_ANY_SCOPE_KEY, REQUIRE_SCOPES_KEY } from '../../decorators/require-scopes.decorator';
 import type { ScopeContext } from '../../domain/scope-context.types';
 import { ScopesGuard } from '../scopes.guard';

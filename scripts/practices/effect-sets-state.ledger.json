@@ -1,0 +1,7 @@
+{
+  "apps/mobile/features/sessions/hooks/use-session-link.ts": 1,
+  "packages/frontend/design-system/mobile/src/components/ui/overlay.tsx": 2,
+  "packages/frontend/design-system/web/src/components/drag.tsx": 1,
+  "packages/frontend/design-system/web/src/hooks/use-file-drag.ts": 1,
+  "packages/frontend/design-system/web/src/hooks/use-mobile.ts": 1
+}

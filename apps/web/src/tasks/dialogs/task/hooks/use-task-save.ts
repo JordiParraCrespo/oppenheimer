@@ -1,10 +1,14 @@
-import type { TaskEntity } from '@oppenheimer/frontend-consumer';
+import {
+  type TaskEntity,
+  type TaskFormOutput,
+  taskChangesOf,
+  taskInputOf,
+} from '@oppenheimer/frontend-consumer';
 import { useCreateTask, useUpdateTask } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { notifySuccess } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type TaskFormOutput, taskChangesOf, taskInputOf } from '../../../lib/task-form';
 
 /**
  * Saving the form: a new task is added, one that exists sent only the fields

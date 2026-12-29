@@ -10,7 +10,7 @@ import { ProjectStatsSkeleton } from './project-stats-skeleton';
  * The view a project's page shows under its switch, in one Suspense
  * boundary keyed by the view, so switching starts the other view's read
  * rather than showing this one's failure. Each view brings its placeholder,
- * its failure line and its section.
+ * its failure line and its content.
  */
 export function ProjectViewBody({ projectId, view }: { projectId: string; view: ProjectView }) {
   const { t } = useTranslation();

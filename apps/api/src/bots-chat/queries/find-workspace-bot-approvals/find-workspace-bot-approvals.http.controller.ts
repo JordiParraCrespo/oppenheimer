@@ -10,7 +10,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotApprovalMapper } from '../../bot-approval.mapper';
+import { BotApprovalResponseMapper } from '../../dtos/bot-approval-response.mapper';
 import { WorkspaceBotApprovalResponseDto } from '../../dtos/workspace-bot-approval.response.dto';
 import {
   FindWorkspaceBotApprovalsQuery,
@@ -27,7 +27,7 @@ import { FindWorkspaceBotApprovalsRequest } from './find-workspace-bot-approvals
 export class FindWorkspaceBotApprovalsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotApprovalMapper,
+    private readonly mapper: BotApprovalResponseMapper,
   ) {}
 
   @Get()

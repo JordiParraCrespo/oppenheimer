@@ -56,11 +56,20 @@ a service fronts it, its repository stay inside the package.
   chats), and the per-kind builder the two adapters
   (`sessions/chat/session-chat-items.ts`, `bots/bot-chat-items.ts`) use to
   read their source into `@oppenheimer/shared/schemas/chat-item`.
-- **The other modules** (`analytics`, `artifacts`, `bots`, `calendar`,
+- **modules/bots** — beside the entities, how a bot's chat reads, in
+  `chat/`: the conversation as turns and which of them are drawn
+  (`chatTurns`, `visibleTurns`), which events a chat shows
+  (`bot-events.ts`), what a tool call did (`toolAction`) and what came of
+  each wake (`wakeActivityOf`).
+- **The other modules** (`analytics`, `artifacts`, `calendar`,
   `cloud-agents`, `inbox`, `mail`, `pull-requests`, `slack`, `tasks`,
   `telegram`, `voice`, `whatsapp`) — the same shape: entities or plain
   types, a repository, a `ContainerModule`. A rule of the product that needs no React is a plain
-  function beside them (`tasks/board.ts`, `bots/bot-group-sections.ts`).
+  function beside them: To do's day (`tasks/todo-day.ts`), what Start session
+  sends (`tasks/start-session.ts`), the automation editor's draft
+  (`automations/automation-draft.ts`), a host's preferences
+  (`hosts/host-preferences.ts`), what waits on you in a project
+  (`projects/project-work.ts`).
 - **modules/organizations** — `OrganizationEntity`, `OrganizationsService`,
   `OrganizationsModule`, `isProvisionalSlug`.
 - **modules/profile** — `ProfileEntity`, `UserSessionEntity`,

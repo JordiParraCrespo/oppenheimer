@@ -1,9 +1,9 @@
 // @vitest-environment node
-import type { HostEntity } from '@oppenheimer/frontend-consumer';
+import { emptyAutomationDraft, type HostEntity } from '@oppenheimer/frontend-consumer';
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { hostRowsOf } from '../dialogs/automation-editor-dialog/editor-where-step/lib/host-rows';
-import { firstGap } from '../dialogs/automation-editor-dialog/lib/automation-draft';
+import { firstGap, whereGap } from '../dialogs/automation-editor-dialog/lib/automation-draft';
 
 const t = ((key: string) => key) as unknown as TFunction;
 
@@ -14,6 +14,19 @@ describe('firstGap', () => {
     expect(firstGap(null, { trigger: false, where: false })).toBe('trigger');
     expect(firstGap(null, { trigger: true, where: false })).toBe('where');
     expect(firstGap(null, { trigger: true, where: true })).toBeNull();
+  });
+});
+
+describe('whereGap', () => {
+  it('asks a host run for its host, and a vendor run for none', () => {
+    const draft = {
+      ...emptyAutomationDraft([], [], undefined),
+      projectId: 'p-1',
+      repositoryKeys: ['i-1:101'],
+    };
+    expect(whereGap(draft)).toBe('where');
+    expect(whereGap({ ...draft, hostId: 'h-1' })).toBeNull();
+    expect(whereGap({ ...draft, place: 'cursor' })).toBeNull();
   });
 });
 

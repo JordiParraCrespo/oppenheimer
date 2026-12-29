@@ -8,8 +8,8 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { FlagChangeRecord } from '../../database/flag-change.repository.port';
+import { FeatureFlagResponseMapper } from '../../dtos/feature-flag-response.mapper';
 import { PaginatedFlagChangesResponseDto } from '../../dtos/flag-change.response.dto';
-import { FeatureFlagMapper } from '../../feature-flag.mapper';
 import { FindFlagChangesQuery } from './find-flag-changes.query';
 import { FindFlagChangesRequest } from './find-flag-changes.request.dto';
 
@@ -21,7 +21,7 @@ import { FindFlagChangesRequest } from './find-flag-changes.request.dto';
 export class FindFlagChangesHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: FeatureFlagMapper,
+    private readonly mapper: FeatureFlagResponseMapper,
   ) {}
 
   @Get('changes')

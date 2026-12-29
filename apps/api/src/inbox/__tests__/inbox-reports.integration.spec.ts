@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { InboxReportMapper } from '../database/inbox-report.mapper';
 import { InboxReportOrmEntity } from '../database/inbox-report.orm-entity';
 import { InboxReportRepository } from '../database/inbox-report.repository';
 import { InboxReportEntity, type PostInboxReportProps } from '../domain/inbox-report.entity';
-import { InboxReportMapper } from '../inbox-report.mapper';
 
 /**
  * A workspace's Inbox reports against a real Postgres: a report read back

@@ -113,7 +113,7 @@ export function OAuthConsentScreen({ search }: { search: ConsentSearch }) {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{group.label}</span>
-                          <Badge variant="neutral">{group.levels[level].label}</Badge>
+                          <span className="text-sm text-fg-muted">{group.levels[level].label}</span>
                           {group.sensitive && (
                             <Badge variant="paused">{t('consent.sensitiveScope')}</Badge>
                           )}

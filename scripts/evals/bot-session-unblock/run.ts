@@ -99,6 +99,7 @@ function logOf(c: Case): LogSpec[] {
     { at: '2026-11-10T09:30:30Z', started: true },
     { at: '2026-11-10T09:31:00Z', observed: 'working' },
     { at: '2026-11-10T09:58:00Z', observed: 'blocked' },
+    { at: '2026-11-10T09:58:03Z', observed: 'blocked' },
   ];
   if (c.decision) {
     log.push({

@@ -16,8 +16,8 @@ import (
 // What the runner knows of one coding agent lives in that agent's folder,
 // `sessions/adapters/agents/<agent>`, and everything else asks it. Without a
 // check it spreads: one agent was once a dozen files, and adding one meant
-// knowing all of them. The first of these two tests counts down the names still
-// outside the folders, and the second keeps every file inside.
+// knowing all of them. The first of these two tests counts the names outside
+// the folders, and the second keeps every file inside.
 
 // agentsDeclaredIn is where the agents are declared, which names them all.
 const agentsDeclaredIn = "sessions/domain/session.go"
@@ -30,9 +30,11 @@ var agentLists = []string{
 	"sessions/adapters/transcript/agents.go",
 }
 
-// agentNamesLeft is how often each file outside an agent's folder still
-// names one: a `domain.Agent<Name>` constant or the agent's id as a string.
-// It only gets shorter: a new name belongs in the agent's folder.
+// agentNamesLeft is how often each file outside an agent's folder names one:
+// a `domain.Agent<Name>` constant or the agent's id as a string. A new agent
+// raises at most two of the counts, its tool's in `host/domain/facts.go` and
+// its home's in `cli/agent_homes.go`. No other goes up: any other new name
+// belongs in the agent's folder.
 var agentNamesLeft = map[string]int{
 	"cli/agent_homes.go":                  5,
 	"daemon/link_hello.go":                1,

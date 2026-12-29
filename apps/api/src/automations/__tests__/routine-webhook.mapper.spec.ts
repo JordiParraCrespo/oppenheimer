@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RoutineWebhookMapper } from '../routine-webhook.mapper';
+import { RoutineWebhookResponseMapper } from '../dtos/routine-webhook-response.mapper';
 import { webhookView } from './automation-rows.spec-support';
 
 /**
@@ -11,7 +11,7 @@ const wire = (value: unknown) => JSON.stringify(value, null, 2);
 
 describe('what a routine’s webhook answers', () => {
   it('shows an issued URL and its secret once, whatever slashes the origin ends in', () => {
-    const issued = RoutineWebhookMapper.issuedToResponse(
+    const issued = RoutineWebhookResponseMapper.issuedToResponse(
       webhookView(),
       'https://api.example.com//',
       'owh_token',
@@ -28,7 +28,12 @@ describe('what a routine’s webhook answers', () => {
       }"
     `);
     expect(
-      RoutineWebhookMapper.issuedToResponse(webhookView(), 'http://localhost:3001', 'owh_t', null),
+      RoutineWebhookResponseMapper.issuedToResponse(
+        webhookView(),
+        'http://localhost:3001',
+        'owh_t',
+        null,
+      ),
     ).toMatchObject({
       url: 'http://localhost:3001/api/v1/routine-webhooks/owh_t',
       signingSecret: null,
@@ -36,7 +41,7 @@ describe('what a routine’s webhook answers', () => {
   });
 
   it('shows the URL later by its prefix only', () => {
-    expect(wire(RoutineWebhookMapper.toResponse(webhookView()))).toBe(
+    expect(wire(RoutineWebhookResponseMapper.toResponse(webhookView()))).toBe(
       '{\n  "tokenPrefix": "owh_ab12cd",\n  "signed": true,\n  "issuedAt": "2026-12-01T08:00:00.000Z",\n  "lastReceivedAt": null\n}',
     );
   });
@@ -44,7 +49,7 @@ describe('what a routine’s webhook answers', () => {
   it('says what a POST made, and why it was skipped', () => {
     expect(
       JSON.stringify(
-        RoutineWebhookMapper.receivedToResponse({
+        RoutineWebhookResponseMapper.receivedToResponse({
           runId: 'run-1',
           status: 'skipped',
           skipReason: 'automation_rate_limited',

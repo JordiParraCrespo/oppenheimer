@@ -16,6 +16,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
@@ -90,7 +91,7 @@ func (h *Handler) LinkUp() {
 	if h.device == nil {
 		return
 	}
-	go h.device.LinkUp(h.port.Life())
+	crash.Go("telling a new link of WhatsApp", func() { h.device.LinkUp(h.port.Life()) })
 }
 
 func (h *Handler) Takes() []link.Take {

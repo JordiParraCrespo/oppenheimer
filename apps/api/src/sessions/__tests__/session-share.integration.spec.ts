@@ -6,8 +6,10 @@ import { SessionLoaderResolver } from '../application/session-loader.resolver';
 import { SetSessionSharePeopleCommand } from '../commands/set-session-share-people/set-session-share-people.command';
 import { SetSessionSharePeopleCommandHandler } from '../commands/set-session-share-people/set-session-share-people.command-handler';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
+import { SessionShareMapper } from '../database/session-share.mapper';
 import { SessionShareOrmEntity } from '../database/session-share.orm-entity';
 import { SessionShareRepository } from '../database/session-share.repository';
+import { WorkSessionMapper } from '../database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
@@ -17,8 +19,6 @@ import {
   type SessionShareSettings,
 } from '../domain/sharing/session-share.entity';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { SessionShareMapper } from '../session-share.mapper';
-import { WorkSessionMapper } from '../work-session.mapper';
 
 /**
  * The share repository's own SQL, against the migrations: one share per

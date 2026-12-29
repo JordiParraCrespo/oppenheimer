@@ -19,16 +19,6 @@ import {
   type TelegramChatRead,
 } from '../../../telegram/queries/read-telegram-chat/read-telegram-chat.query';
 import { SearchTelegramMessagesQuery } from '../../../telegram/queries/search-telegram-messages/search-telegram-messages.query';
-import {
-  describeTelegramAccount,
-  describeTelegramChat,
-  describeTelegramMessage,
-  describeTelegramTarget,
-  fenceTelegram,
-  NO_TELEGRAM,
-  plannedTelegramSend,
-  TELEGRAM_UNTRUSTED_NOTE,
-} from '../../bot-telegram-tool.mapper';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { formatToolList } from '../../domain/tools/bot-tool-text.policy';
 import {
@@ -38,6 +28,16 @@ import {
   defineBotTool,
   toolLimit,
 } from '../tools/bot-tool.factory';
+import {
+  describeTelegramAccount,
+  describeTelegramChat,
+  describeTelegramMessage,
+  describeTelegramTarget,
+  fenceTelegram,
+  NO_TELEGRAM,
+  plannedTelegramSend,
+  TELEGRAM_UNTRUSTED_NOTE,
+} from './bot-telegram-text.policy';
 
 /** Chats one list shows at most. */
 export const TELEGRAM_CHATS_LIMIT_MAX = 50;

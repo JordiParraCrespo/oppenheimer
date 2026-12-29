@@ -18,6 +18,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { useChatState } from '../hooks/use-session-chat';
 import { createFileHandOff } from '../lib/file-hand-off';
+import { createKnownWaits } from '../lib/known-waits';
+import { createUnsentMessage } from '../lib/unsent-message';
 import { SessionChat } from '../session-chat/session-chat';
 
 /**
@@ -502,20 +504,25 @@ describe('files on a message', () => {
     URL.revokeObjectURL = vi.fn();
   });
 
-  function renderAttaching() {
+  function renderAttaching(unsent = createUnsentMessage()) {
     const chat = new Chat();
     const typed: string[] = [];
     chat.connect((data) => typed.push(data));
     const files = createFileHandOff();
-    render(
+    const view = render(
       <SessionChat
         chat={chat}
         agent="claude-code"
         readOnly={false}
-        attach={{ sessionId: 's1', files }}
+        attach={{
+          sessionId: 's1',
+          files,
+          unsent,
+          waits: createKnownWaits(),
+        }}
       />,
     );
-    return { files, typed };
+    return { files, typed, view };
   }
 
   it('holds what the paperclip picks, then puts the files in the prompt before the words and Enter', async () => {
@@ -577,6 +584,62 @@ describe('files on a message', () => {
     expect(screen.getByRole('img', { name: 'trace.png' })).toBeTruthy();
     expect((field as HTMLTextAreaElement).value).toBe('Look at this');
     expect(typed).toEqual([]);
+  });
+
+  // What breaks this: a send that fails while the reader is on the terminal
+  // leaves an empty composer, with nothing said.
+  it('gives back a message whose file did not arrive while the terminal was shown', async () => {
+    let refuse: (error: Error) => void = () => {};
+    pasteFile.mockReset().mockReturnValue(
+      new Promise<void>((_, reject) => {
+        refuse = reject;
+      }),
+    );
+    const unsent = createUnsentMessage();
+    const { files, view } = renderAttaching(unsent);
+    act(() => files.deliver([png('trace.png')]));
+    const field = screen.getByRole('textbox');
+    fireEvent.change(field, { target: { value: 'Look at this' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(pasteFile).toHaveBeenCalled());
+    view.unmount();
+    expect(unsent.read()).toEqual({ text: '', files: [] });
+
+    await act(async () => refuse(new Error('The host is offline')));
+    renderAttaching(unsent);
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Look at this');
+    expect(screen.getByRole('img', { name: 'trace.png' })).toBeTruthy();
+  });
+
+  // What breaks this: a reader back on the chat before the upload fails finds
+  // the message gone, or the words they wrote since overwritten by it.
+  it.each([
+    { when: 'the chat is back on screen', awayAgain: false },
+    { when: 'the terminal is shown again', awayAgain: true },
+  ])('gives the message back ahead of a newer draft when $when', async ({ awayAgain }) => {
+    let refuse: (error: Error) => void = () => {};
+    pasteFile.mockReset().mockReturnValue(
+      new Promise<void>((_, reject) => {
+        refuse = reject;
+      }),
+    );
+    const unsent = createUnsentMessage();
+    const first = renderAttaching(unsent);
+    act(() => first.files.deliver([png('trace.png')]));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Look at this' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    await waitFor(() => expect(pasteFile).toHaveBeenCalled());
+    first.view.unmount();
+
+    const second = renderAttaching(unsent);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Then the log' } });
+    if (awayAgain) second.view.unmount();
+    await act(async () => refuse(new Error('The host is offline')));
+    if (awayAgain) renderAttaching(unsent);
+
+    const field = screen.getByRole('textbox') as HTMLTextAreaElement;
+    expect(field.value).toBe('Look at this\nThen the log');
+    expect(screen.getByRole('img', { name: 'trace.png' })).toBeTruthy();
   });
 
   it('keeps what was written while the files uploaded, which the message did not carry', async () => {
@@ -1503,7 +1566,12 @@ describe('the / menu', () => {
         chat={chat}
         agent="claude-code"
         readOnly={false}
-        attach={{ sessionId: 's1', files: createFileHandOff() }}
+        attach={{
+          sessionId: 's1',
+          files: createFileHandOff(),
+          unsent: createUnsentMessage(),
+          waits: createKnownWaits(),
+        }}
       />,
     );
     const field = screen.getByPlaceholderText(
@@ -1637,7 +1705,12 @@ describe("the agent's suggestion", () => {
         chat={chat}
         agent="claude-code"
         readOnly={false}
-        attach={{ sessionId: 's1', files }}
+        attach={{
+          sessionId: 's1',
+          files,
+          unsent: createUnsentMessage(),
+          waits: createKnownWaits(),
+        }}
       />,
     );
     act(() => chat.setSuggestion('save it to a file'));
@@ -1719,7 +1792,12 @@ describe('feedback the agent drafted', () => {
         chat={chat}
         agent="claude-code"
         readOnly={false}
-        attach={{ sessionId: 's1', files: createFileHandOff() }}
+        attach={{
+          sessionId: 's1',
+          files: createFileHandOff(),
+          unsent: createUnsentMessage(),
+          waits: createKnownWaits(),
+        }}
         onOpenTerminal={openTerminal}
       />,
     );

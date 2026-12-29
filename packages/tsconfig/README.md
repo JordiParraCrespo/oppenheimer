@@ -17,8 +17,9 @@ Three build/test-time helpers ride along, for the same reason the tsconfigs do
 — one copy, extended rather than pasted: `vite-chunks.mjs` (the Rollup
 `manualChunks` for the Vite SPA), `vitest-frontend.mjs` (the shared Vitest
 project config `apps/web` and `packages/frontend/web` use),
-and `depcruise/*.cjs` (the dependency-cruiser rule factories the frontend apps
-and kits extend).
+and `depcruise/*.cjs` (the dependency-cruiser rule factories that the apps, the
+kits and the packages extend). Beside those, `depcruise/api-modules.cjs` says what a module of
+the API is, for its import rules and the repo's checks alike.
 
 ## Usage
 

@@ -5,16 +5,15 @@ import {
   type ChatEffect,
 } from '@oppenheimer/shared/schemas/chat-effect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { playChatEffect } from '../bot-transcript/lib/effect-canvas';
+import { stepParticles } from '../bot-transcript/lib/effect-motion';
+import { createEffectQueue, EFFECT_GAP_MS } from '../bot-transcript/lib/effect-queue';
+import { startEffect } from '../bot-transcript/lib/effect-scenes';
 import {
-  createEffectQueue,
   EFFECT_FRESH_MS,
-  EFFECT_GAP_MS,
   type EffectWatch,
   effectsToPlay,
-  playChatEffect,
-  startEffect,
-  stepParticles,
-} from '../bot-transcript/lib/chat-effects';
+} from '../bot-transcript/lib/effects-to-play';
 
 /**
  * Which `play_effect` calls the chat plays, and that an effect ends. What

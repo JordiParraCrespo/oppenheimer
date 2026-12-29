@@ -1,12 +1,11 @@
 import { BotAvatar, Button } from '@oppenheimer/design-system-web';
 import { MessageCircle } from '@oppenheimer/design-system-web/icons';
-import type { TaskEntity } from '@oppenheimer/frontend-consumer';
+import { botsWorking, type TaskEntity } from '@oppenheimer/frontend-consumer';
 import { useBots, useSessionsById } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { botChatDestination } from '@/lib/nav';
-import { botsWorking } from './lib/worked-by';
 import { TASK_DIALOG_CHIP, TaskDialogListRow } from './task-dialog-list-row';
 
 /**

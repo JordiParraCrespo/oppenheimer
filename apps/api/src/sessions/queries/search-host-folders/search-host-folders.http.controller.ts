@@ -21,7 +21,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { HostFolderSearch } from '../../application/hosts/host-folders.port';
 import { HostFolderSearchResponseDto } from '../../dtos/host-folder-search.response.dto';
-import { HostFolderSearchMapper } from '../../host-folder-search.mapper';
+import { HostFolderSearchResponseMapper } from '../../dtos/host-folder-search-response.mapper';
 import { SearchHostFoldersQuery } from './search-host-folders.query';
 import { SearchHostFoldersRequest } from './search-host-folders.request.dto';
 
@@ -65,6 +65,6 @@ export class SearchHostFoldersHttpController {
     const found = await this.queryBus.execute<SearchHostFoldersQuery, HostFolderSearch>(
       new SearchHostFoldersQuery({ scope, hostId: id, text: query.q }),
     );
-    return HostFolderSearchMapper.toResponse(found);
+    return HostFolderSearchResponseMapper.toResponse(found);
   }
 }

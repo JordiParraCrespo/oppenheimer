@@ -8,3 +8,6 @@ var Lock = (*Client).lock
 
 // LockClaiming lets a test leave what a killed claim leaves.
 const LockClaiming = lockClaiming
+
+// MarkedGroups lets a test read a process table of its own.
+var MarkedGroups = markedGroups

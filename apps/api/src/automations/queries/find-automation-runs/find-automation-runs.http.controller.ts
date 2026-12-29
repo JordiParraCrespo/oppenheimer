@@ -11,9 +11,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { AutomationRunMapper } from '../../automation-run.mapper';
 import type { RunPage } from '../../domain/automation-read.types';
 import { AutomationRunPageResponseDto } from '../../dtos/automation-page.response.dto';
+import { AutomationRunResponseMapper } from '../../dtos/automation-run-response.mapper';
 import { FindAutomationRunsQuery } from './find-automation-runs.query';
 import { FindAutomationRunsRequest } from './find-automation-runs.request.dto';
 
@@ -26,7 +26,7 @@ import { FindAutomationRunsRequest } from './find-automation-runs.request.dto';
 export class FindAutomationRunsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: AutomationRunMapper,
+    private readonly mapper: AutomationRunResponseMapper,
   ) {}
 
   @Get()

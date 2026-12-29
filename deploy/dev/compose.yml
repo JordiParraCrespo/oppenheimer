@@ -185,6 +185,21 @@ services:
       timeout: 5s
       retries: 3
 
+  # The landing page: static files behind nginx. A deploy with LANDING_HOSTNAME
+  # set pulls its image, and `oppctl` turns the profile on for a release that
+  # has one. Its health is not waited for: one that is unhealthy never rolls
+  # back the console.
+  landing:
+    image: ${LANDING_IMAGE:-}
+    restart: unless-stopped
+    profiles: [landing]
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   # The runner's releases, for hosts to install and update from: the signed
   # manifest, the binaries and the installer. Built and signed off this server
   # and put into /srv/oppenheimer/public by `oppctl publish-release`; served

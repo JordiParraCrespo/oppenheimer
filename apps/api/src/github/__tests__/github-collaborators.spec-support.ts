@@ -6,7 +6,6 @@ import { GithubTokenResolver } from '../application/credentials/github-token.res
 import { GithubUserGrantResolver } from '../application/credentials/github-user-grant.resolver';
 import { InstallStateResolver } from '../application/installations/install-state.resolver';
 import { PullRequestSnapshotResolver } from '../application/pull-requests/pull-request-snapshot.resolver';
-import { GithubTokenMapper } from '../github-token.mapper';
 import {
   githubAppFake,
   githubInstallationRepositoryFake,
@@ -42,20 +41,6 @@ export function githubUserGrantResolverFake(answers: Partial<GithubUserGrantReso
   );
 }
 
-export function githubTokenMapperFake(answers: Partial<GithubTokenMapper> = {}) {
-  const fake = fakeOf<GithubTokenMapper>('GithubTokenMapper');
-  return fake.track(
-    Object.assign(new GithubTokenMapper(), {
-      toResponse: vi.fn(answers.toResponse ?? fake.unexpected('toResponse')),
-      toCheck: vi.fn(answers.toCheck ?? fake.unexpected('toCheck')),
-      toReads: vi.fn(answers.toReads ?? fake.unexpected('toReads')),
-      toUserIds: vi.fn(answers.toUserIds ?? fake.unexpected('toUserIds')),
-      toPageResponse: vi.fn(answers.toPageResponse ?? fake.unexpected('toPageResponse')),
-      toReadsPage: vi.fn(answers.toReadsPage ?? fake.unexpected('toReadsPage')),
-    }),
-  );
-}
-
 export function githubTokenResolverFake(answers: Partial<GithubTokenResolver> = {}) {
   const fake = fakeOf<GithubTokenResolver>('GithubTokenResolver');
   return fake.track(
@@ -64,7 +49,6 @@ export function githubTokenResolverFake(answers: Partial<GithubTokenResolver> = 
         githubTokenRepositoryFake(),
         githubTokensFake(),
         userTokenSealerFake(),
-        githubTokenMapperFake(),
       ),
       {
         isConfigured: vi.fn(answers.isConfigured ?? fake.unexpected('isConfigured')),
