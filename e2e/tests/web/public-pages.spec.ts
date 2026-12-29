@@ -127,7 +127,7 @@ test.describe('Public pages, signed out', () => {
 });
 
 test.describe('Public pages, for a reader whose language is Spanish', () => {
-  test.use({ locale: 'es' });
+  test.use({ locale: 'es-ES' });
 
   // What breaks this: the page wording itself through the console's translator,
   // or its English instance writing the reader's saved language.

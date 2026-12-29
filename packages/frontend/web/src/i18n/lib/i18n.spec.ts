@@ -38,3 +38,8 @@ it('keeps the language picked on this device over the browser’s', async () => 
   localStorage.setItem('oppenheimer-locale', 'en');
   expect(await languageFor(['es-ES'])).toBe('en');
 });
+
+it('opens in the default language when what this device stored is not a language', async () => {
+  localStorage.setItem('oppenheimer-locale', '--');
+  expect(await languageFor(['fr-FR'])).toBe('en');
+});
