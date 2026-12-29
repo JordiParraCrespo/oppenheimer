@@ -13,4 +13,15 @@ function isProviderLogin(from, to) {
   );
 }
 
-module.exports = { destination, isProviderLogin };
+// What a page inside the console may do: copying and going full screen, as in a
+// browser. Reading the clipboard, the microphone and the rest stay out of reach:
+// a session's preview is whatever code that session wrote.
+const EMBEDDED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen']);
+
+/** Whether a page gets a web permission. Electron grants every one unless told otherwise. */
+function isPermitted(permission, { isMainFrame, requestingUrl }, origin) {
+  if (isMainFrame && destination(requestingUrl ?? '', origin) === 'console') return true;
+  return EMBEDDED_PERMISSIONS.has(permission);
+}
+
+module.exports = { destination, isPermitted, isProviderLogin };

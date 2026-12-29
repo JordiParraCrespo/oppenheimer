@@ -159,3 +159,26 @@ test('New Console Window opens another independent view of the same console', as
   await second.close();
   assert.equal(await page.title(), 'Console');
 });
+
+test('a page previewed inside the console cannot read the clipboard, and the console can', async (t) => {
+  const { app, page } = await desktop(t);
+  const preview = createServer((_, res) => res.end('<button>Read</button>'));
+  t.after(() => preview.close());
+  await once(preview.listen(0, '127.0.0.1'), 'listening');
+  await app.evaluate(({ clipboard }) => clipboard.writeText('a password'));
+
+  // The frame session-browser-frame.tsx draws, with what it delegates.
+  await page.evaluate((src) => {
+    const frame = document.createElement('iframe');
+    frame.allow = 'clipboard-read; clipboard-write; fullscreen';
+    frame.src = src;
+    document.body.append(frame);
+  }, `http://127.0.0.1:${preview.address().port}/`);
+  const frame = await (await page.waitForSelector('iframe')).contentFrame();
+  await frame.click('button');
+  const read = () => navigator.clipboard.readText().catch((error) => error.name);
+  assert.equal(await frame.evaluate(read), 'NotAllowedError');
+
+  await page.evaluate(() => window.focus());
+  assert.equal(await page.evaluate(read), 'a password');
+});

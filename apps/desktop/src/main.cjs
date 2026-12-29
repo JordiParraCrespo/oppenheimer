@@ -1,12 +1,22 @@
 // Oppenheimer desktop: the hosted console in a window, plus one bridge
 // to the runner on this machine (its 0600 Unix socket), so a session whose host
 // is this machine is attached with no network in between.
-const { app, BrowserWindow, ipcMain, shell, Menu, dialog, nativeTheme, net } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  shell,
+  Menu,
+  dialog,
+  nativeTheme,
+  net,
+  session,
+} = require('electron');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const WebSocket = require('ws');
-const { destination, isProviderLogin } = require('./navigation.cjs');
+const { destination, isPermitted, isProviderLogin } = require('./navigation.cjs');
 
 // Written into the package by release.cjs; a local build has none of it.
 const release = app.isPackaged ? require('../package.json').release : undefined;
@@ -233,6 +243,12 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer, details) =>
+    answer(isPermitted(permission, details, origin)),
+  );
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, _origin, details) =>
+    isPermitted(permission, details, origin),
+  );
   const locale = app.getLocale().split('-')[0] === 'es' ? 'es' : 'en';
   const catalogs = app.isPackaged
     ? path.join(process.resourcesPath, 'translations')

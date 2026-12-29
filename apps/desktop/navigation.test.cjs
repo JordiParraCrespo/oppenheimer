@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { destination, isProviderLogin } = require('./src/navigation.cjs');
+const { destination, isPermitted, isProviderLogin } = require('./src/navigation.cjs');
 
 const origin = 'http://localhost:3000';
 
@@ -30,4 +30,17 @@ test('provider redirects explain desktop sign-in without intercepting project li
   );
   assert.equal(isProviderLogin(`${origin}/login`, 'https://github.com/org/repo'), false);
   assert.equal(isProviderLogin(`${origin}/settings`, 'https://accounts.google.com/'), false);
+});
+
+test('only the console’s own page gets the microphone, the clipboard and the rest', () => {
+  const consolePage = { isMainFrame: true, requestingUrl: `${origin}/sessions/one` };
+  const preview = { isMainFrame: false, requestingUrl: 'https://preview.example/' };
+  for (const permission of ['media', 'clipboard-read', 'notifications']) {
+    assert.equal(isPermitted(permission, consolePage, origin), true);
+    assert.equal(isPermitted(permission, preview, origin), false);
+    assert.equal(isPermitted(permission, { ...consolePage, isMainFrame: false }, origin), false);
+  }
+  assert.equal(isPermitted('clipboard-sanitized-write', preview, origin), true);
+  // A service worker has no page to name.
+  assert.equal(isPermitted('media', { isMainFrame: false }, origin), false);
 });
