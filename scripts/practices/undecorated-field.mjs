@@ -2,9 +2,13 @@
  * The document of the API holds only the fields that a decorator names. One with none is answered
  * all the same, and no client that is generated from the document knows of it.
  */
+import ts from 'typescript';
 import { decoratorCalls } from './support/decorators.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
 import { calledName } from './support/statements.mjs';
+
+/** `static readonly kind = 'user'` is the class's own, and no part of an answer. */
+const isStatic = (node) => (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
 
 export default {
   rule: '.agents/rules/api-config.md#Swagger decorators required',
@@ -12,7 +16,8 @@ export default {
   reads: (path) => isApi(path) && isProduction(path) && path.endsWith('.dto.ts'),
   on: {
     PropertyDeclaration(node, file) {
-      if (decoratorCalls(node).some((call) => calledName(call).startsWith('Api'))) return;
+      const isNamed = decoratorCalls(node).some((call) => calledName(call).startsWith('Api'));
+      if (isNamed || isStatic(node)) return;
       file.hit(node.name, `${node.name.getText()} has no \`@ApiProperty\``);
     },
   },

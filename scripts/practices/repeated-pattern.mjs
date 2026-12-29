@@ -44,7 +44,7 @@ function isTheOriginal(node, file, others) {
 
 export default {
   rule: '.agents/rules/readable-code.md#Reuse',
-  fix: 'Name it once where both files can import it, as `packages/shared/src/schemas/scalars.ts` does for a day and an id, and import it in both. If they are two rules that only look alike today, say how they may part on the line above: `// allow(repeated-pattern): <why>`.',
+  fix: 'Name it once where both files can import it, as `packages/shared/src/schemas/scalars.ts` does for a day and an id, and import it in both. If they are two rules that only look alike today, say above each of the two how they may part: `// allow(repeated-pattern): <why>`.',
   excusable: true,
   reads: (path) => isCompiled(path) && packageOf(path) !== '',
   prepare: patternsOf,

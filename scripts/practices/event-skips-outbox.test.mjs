@@ -9,6 +9,8 @@ const at = (text, path = HANDLER) => linesIn(practice, path, text);
 test('an emitter given to anything but the outbox', () => {
   assert.deepEqual(at('class H { constructor(private readonly events: EventEmitter2) {} }'), [1]);
   assert.deepEqual(at('class H {\n  @Inject() private readonly events: EventEmitter2;\n}'), [2]);
+  assert.deepEqual(at('class H { constructor(private readonly events: EventBus) {} }'), [1]);
+  assert.deepEqual(at('class H { constructor(private readonly commands: CommandBus) {} }'), []);
 });
 
 test('the relay emits what was staged, and a listener only listens', () => {

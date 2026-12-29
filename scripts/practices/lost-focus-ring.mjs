@@ -20,6 +20,8 @@ const SHOWS_FOCUS = /focus-visible:(ring-[1-9[]|shadow-|outline-(solid|dashed))/
 const IS_PRESSED = /(^|\s)(hover|active|data-checked):/;
 /** What Tab reaches whatever it looks like: `<a>`, `<button>`, `<SessionLink>`, `<Menu.Trigger>`. */
 const IS_REACHED = /^(a|button|summary)$|(Link|Button|Trigger)$/;
+/** What it reaches because the author said so. */
+const IS_A_TAB_STOP = /\btabIndex=\{0\}/;
 /** A menu's row, which the arrow keys light. */
 const IS_LIT_BY_ITS_MENU = /data-(highlighted|\[selected=true\]):/;
 
@@ -43,7 +45,8 @@ function isOnAControl(node) {
     node,
     (outer) => ts.isJsxOpeningElement(outer) || ts.isJsxSelfClosingElement(outer),
   );
-  if (!tag || !IS_REACHED.test(tag.tagName.getText())) return false;
+  if (!tag) return false;
+  if (!IS_REACHED.test(tag.tagName.getText()) && !IS_A_TAB_STOP.test(tag.getText())) return false;
   const element = ts.isJsxOpeningElement(tag) ? tag.parent : tag;
   return !/tabIndex=\{-1\}/.test(tag.getText()) && !element.getText().includes('group-focus');
 }
