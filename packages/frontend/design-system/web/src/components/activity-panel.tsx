@@ -77,7 +77,7 @@ function ActivityPanelSection({
 }: Omit<React.ComponentProps<typeof Disclosure>, 'title'> & { label: React.ReactNode }) {
   return (
     <Disclosure defaultOpen data-slot="activity-panel-section" className={className} {...props}>
-      <DisclosureTrigger className="min-h-8 px-1">
+      <DisclosureTrigger className="min-h-(--control-h-sm) px-1">
         <span className="text-[15px]">{label}</span>
       </DisclosureTrigger>
       <DisclosurePanel className="mt-1 gap-0.5">{children}</DisclosurePanel>

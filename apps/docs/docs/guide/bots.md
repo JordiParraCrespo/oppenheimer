@@ -19,6 +19,8 @@ The Employees sidebar holds your bots in groups (New group, Move to group) in an
 - Each message starts a **turn**; one runs at a time per bot, and closing the tab does not stop it. **Stop** cancels it. While it runs, **Enter steers** it and **Alt+Enter queues** your message for after.
 - After an answer, the empty box suggests your next message; **Tab** writes it in.
 - The chat shows the bot's text, an activity line per run of tool calls, cards for what needs you, and a line for every change it makes to itself.
+- When a session is behind an answer, a small line over it names the session and says its state; several fold into one line. Press it and the session opens beside the chat, where you read it, write to its agent or switch to its terminal; on a narrow window it covers the chat. **Open on its own page** is in its header.
+- The panel at the right (the button beside the wrench) shows the bot: whether its home host is connected, then a tab each for **Activity** (its sessions, routines, latest activity and what it watches), **Permissions**, **Memory** and **Skills**. The last three are for reading, with a link to the settings page that changes them.
 - You can send images (PNG, JPEG, GIF, WebP; up to 5 MB, four a message), not to GLM or DeepSeek; a bot can look at one again later. No other file types.
 - The composer picks the provider, model and effort, and its meter shows context use and, on a ChatGPT sign-in, the plan's limits.
 

@@ -97,9 +97,7 @@ export {
 export {
   type WakeActivity,
   type WakeOutcome,
-  type WakeSummary,
   wakeActivityOf,
-  wakeSummaryOf,
   wakesNow,
 } from './chat/wake-activity';
 export { type BotSending, isSendingBotTurn } from './sending';
