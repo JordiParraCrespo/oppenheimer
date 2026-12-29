@@ -13,9 +13,10 @@ building blocks live in `@oppenheimer/backend-ddd`.
 
 ## Module layout: one shape, enforced
 
-Every module under `apps/api/src/` is cut the same way. A directory appears
-only when it has something to hold — there are no placeholder layers — but the
-set of directories is closed, and so is the set of file names each admits.
+Every module under `apps/api/src/`, one in the `modules/` of another included, is
+cut the same way. A directory appears only when it has something to hold — there
+are no placeholder layers — but the set of directories is closed, and so is the
+set of file names each admits.
 
 **That table lives in one place:
 [`apps/api/ARCHITECTURE.md`](../../apps/api/ARCHITECTURE.md), and is executable
@@ -54,19 +55,31 @@ This is the part that is local to writing code, rather than to laying it out:
 
 - `domain/` imports **only** `@oppenheimer/backend-ddd/domain` and, in a cursor
   policy, `@oppenheimer/backend-ddd/paging` (the package root for types alone:
-  it loads TypeORM), `@oppenheimer/backend-authz`,
-  `@oppenheimer/shared`, another module's `domain/` and node core. No
-  `@nestjs/*`, no `typeorm`, no `oxide.ts`, no `express`.
-- Handlers (`commands/`, `queries/`, `application/`) inject the **port** via
-  its DI token — never a `*.repository.ts`, `*.adapter.ts` or `*.gateway.ts`.
-- Only `database/` and `infrastructure/` name TypeORM; only `infrastructure/`
-  (and the auth module's own guards) name Better Auth.
-- A controller dispatches on the bus and maps; it never touches `database/` at
-  runtime. It is capped at 110 lines, a handler at 120.
+  it loads TypeORM), `@oppenheimer/backend-authz`, `@oppenheimer/shared`,
+  another module's `domain/` and the part of node core that does no input or
+  output, which the import rule `domain-does-no-io` lists (`node:crypto`,
+  `node:util` and a few more). No `@nestjs/*`, `typeorm`, `oxide.ts` or
+  `express`.
+- Handlers (`commands/`, `queries/`, `application/`), guards, decorators and
+  interceptors inject the **port** via its DI token — never a `*.repository.ts`,
+  `*.adapter.ts` or `*.gateway.ts`.
+- A command, a query and their handlers name no controller, request DTO, guard,
+  decorator or interceptor and nothing of Express, not even with `import type`.
+  Neither does `application/`, which names no response DTO and imports no handler
+  either. `database/` and `infrastructure/` import no handler, and name no
+  controller or request DTO either.
+- In a module, only `database/`, `infrastructure/`, `probes/` and its wiring
+  name TypeORM or run a statement: a use case hands the `manager` of its
+  transaction on to its ports. Only `infrastructure/` (and the auth module's own
+  guards) name Better Auth.
+- A controller dispatches on the bus and maps; it calls no handler, injects no
+  port and never touches `database/` at runtime. It is capped at 110 lines, a
+  handler at 120.
 - Slices do not import each other's internals. Reusing another slice's
   `*.command.ts` / `*.query.ts` to dispatch is fine.
-- A module publishes its `domain/`, `dtos/`, ports, DI tokens, bus messages and
-  inbound adapters. Everything else is its own.
+- A module publishes its `domain/`, `dtos/`, ports, DI tokens, bus messages,
+  inbound adapters, resources and ORM entities. Everything else is its own, and
+  no module imports a file at the root of `src/`.
 
 ## CQRS command/query handlers
 
@@ -94,7 +107,7 @@ single-responsibility is enforced (no god-services).
   base constructor set. The base owns `_id`.
 - State changes go through domain methods (e.g. `user.updateProfile(...)`),
   which raise domain events via `addEvent(...)`.
-- No TypeORM, NestJS or HTTP imports in `domain/`.
+- No TypeORM, no NestJS and nothing that does input or output in `domain/`.
 
 ## Repository ports & adapters
 
@@ -102,7 +115,8 @@ single-responsibility is enforced (no god-services).
   `RepositoryPort<Aggregate>` from `@oppenheimer/backend-ddd` (`insert`, `save`,
   `findOneById`, `delete`). Lookups return `Option<T>` (from `oxide.ts`), not
   `T | null`. A list is declared on the port that needs it, bounded; the base
-  port has none.
+  port has none. A port, in `infrastructure/` too, hands out the domain entity
+  or a record that it declares itself, never an `*.orm-entity.ts`.
 - The TypeORM adapter implements the port, maps domain ↔ ORM via the mapper, and
   stages the aggregate's domain events on the **transactional outbox** inside
   the same transaction as the write (see "Event-driven async processing").
@@ -345,7 +359,8 @@ original as an `upstreamCode` extension member so debugging loses nothing:
 
 ```typescript
 // organizations/infrastructure/organization-error.util.ts
-export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError);
+const { raise } = namedCatalogErrors('Organization', OrganizationErrors);
+export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError, raise);
 ```
 
 Group upstream codes by **what a client would do about them**, not one-to-one:
