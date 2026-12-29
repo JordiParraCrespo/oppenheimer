@@ -1,7 +1,6 @@
-import { globSync, readFileSync } from 'node:fs';
+import { splitByModuleMock } from '@oppenheimer/tsconfig/vitest-module-mock.mjs';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
-import { MODULE_MOCK } from './vitest.module-mock';
 
 const include = ['src/**/*.spec.ts'];
 // Integration suites need Docker (`pnpm test:integration`); the relay e2e
@@ -16,20 +15,7 @@ const exclude = ['src/**/*.integration.spec.ts', 'src/**/*.e2e.spec.ts'];
  * timers, `process.env`, a global assigned by hand) is put back and fails that
  * spec, through `vitest.shared-guard.ts`.
  */
-const mocks = (file: string) => MODULE_MOCK.test(readFileSync(file, 'utf8'));
-
-const isolated = globSync(include, { exclude }).filter(mocks);
-
-// The scan reads specs only, so a module mock written anywhere else (a helper
-// a spec imports) would leave that spec in the shared project with the mock
-// leaking out of it. Refuse to run instead.
-const hidden = globSync('src/**/*.ts', { exclude: ['src/**/*.spec.ts'] }).filter(mocks);
-if (hidden.length > 0) {
-  throw new Error(
-    `vi.mock outside a spec is invisible to the isolation scan: ${hidden.join(', ')}. ` +
-      'Call it in each spec that needs the mock.',
-  );
-}
+const { mocking: isolated } = splitByModuleMock({ root: __dirname, include, exclude });
 
 export default defineConfig({
   // The SWC plugin emits the decorator metadata NestJS relies on for

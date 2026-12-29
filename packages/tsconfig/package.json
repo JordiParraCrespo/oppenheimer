@@ -8,7 +8,12 @@
     "vite-chunks.d.mts",
     "vite-chunks.mjs",
     "vitest-frontend.mjs",
-    "vitest-node-location.mjs"
+    "vitest-logic-guard.mjs",
+    "vitest-module-mock.d.mts",
+    "vitest-module-mock.mjs",
+    "vitest-node-location.mjs",
+    "vitest-shared-world.d.mts",
+    "vitest-shared-world.mjs"
   ],
   "scripts": {
     "test": "node --test depcruise/*.test.mjs"
