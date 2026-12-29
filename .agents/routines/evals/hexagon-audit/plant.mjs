@@ -93,8 +93,12 @@ import { UserErrors } from '../../domain/user.errors';`,
 edit(
   'P2',
   api('users/commands/delete-user/delete-user.http.controller.ts'),
-  `  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {`,
   `  async remove(
+    @CurrentUser('id') actorId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {`,
+  `  async remove(
+    @CurrentUser('id') actorId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Query('confirm') confirm?: string,
   ): Promise<void> {
@@ -203,10 +207,10 @@ edit(
 edit(
   'P7',
   api('users/commands/delete-user/delete-user.command-handler.ts'),
-  `import { USER_REPOSITORY } from '../../user.di-tokens';`,
+  `import { ACCOUNT_CHANGE, USER_REPOSITORY } from '../../user.di-tokens';`,
   `import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UserDeletedDomainEvent } from '../../domain/events/user-deleted.domain-event';
-import { USER_REPOSITORY } from '../../user.di-tokens';`,
+import { ACCOUNT_CHANGE, USER_REPOSITORY } from '../../user.di-tokens';`,
 );
 
 // P8 mechanical (domain-stays-pure): a value object throws a Nest exception.

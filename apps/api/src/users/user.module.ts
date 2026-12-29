@@ -2,6 +2,7 @@ import { Global, Module, type Provider, type Type } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CREDENTIAL_OWNER } from '../auth/auth.di-tokens';
+import { AccountChangePolicy } from './application/account-change.policy';
 import type { AccountErasurePort, AccountHoldPort } from './application/account-erasure.port';
 import { AccountErasureRegistry } from './application/account-erasure.registry';
 import { UserDeactivatedDomainEventHandler } from './application/event-handlers/user-deactivated.domain-event-handler';
@@ -22,7 +23,7 @@ import { FindUsersQueryHandler } from './queries/find-users/find-users.query-han
 import { GetMeHttpController } from './queries/get-me/get-me.http.controller';
 import { GetMyPermissionsHttpController } from './queries/get-my-permissions/get-my-permissions.http.controller';
 import { GetMyPermissionsQueryHandler } from './queries/get-my-permissions/get-my-permissions.query-handler';
-import { ACCOUNT_SESSIONS, USER_LOOKUP, USER_REPOSITORY } from './user.di-tokens';
+import { ACCOUNT_CHANGE, ACCOUNT_SESSIONS, USER_LOOKUP, USER_REPOSITORY } from './user.di-tokens';
 import { UserMapper } from './user.mapper';
 
 // Controller registration order matters: `me` must be matched before `:id`.
@@ -59,6 +60,7 @@ const repositories: Provider[] = [
 const ports: Provider[] = [
   { provide: CREDENTIAL_OWNER, useClass: UserCredentialOwnerAdapter },
   { provide: ACCOUNT_SESSIONS, useClass: AccountSessionsGateway },
+  { provide: ACCOUNT_CHANGE, useClass: AccountChangePolicy },
 ];
 
 /**
@@ -80,7 +82,14 @@ const ports: Provider[] = [
     ...ports,
     AccountErasureRegistry,
   ],
-  exports: [USER_REPOSITORY, USER_LOOKUP, CREDENTIAL_OWNER, TypeOrmModule, AccountErasureRegistry],
+  exports: [
+    USER_REPOSITORY,
+    USER_LOOKUP,
+    CREDENTIAL_OWNER,
+    TypeOrmModule,
+    AccountErasureRegistry,
+    ACCOUNT_CHANGE,
+  ],
 })
 export class UsersModule {
   /**
