@@ -2,33 +2,40 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
-import { moduleCache } from './vitest.module-cache';
 
 const include = ['src/**/*.integration.spec.ts'];
 
-/**
- * What a file cannot share a module graph with. The auth config reads `DB_*` and
- * `REDIS_*` once, when it is imported, and the app imports it: a second file in
- * the same graph would sign in against the first one's database. A module mock
- * changes what every later file imports.
- */
-const NEEDS_ITS_OWN_GRAPH =
-  /\/(?:app\.module|better-auth\.config)'|\bvi\s*\.\s*(?:mock|doMock|unmock|doUnmock)\s*\(/;
+/** A module mock changes what every later file in the same graph imports. */
+const MODULE_MOCK = /\bvi\s*\.\s*(?:mock|doMock|unmock|doUnmock)\s*\(/;
 
-/** The helpers beside the specs that a file imports, by path. */
-function helpersOf(file: string, source: string): string[] {
-  return [...source.matchAll(/from '(\.[^']+)'/g)]
-    .map(([, path = '']) => `${join(dirname(file), path)}.ts`)
-    .filter((path) => path.includes('__tests__') && existsSync(path));
+/**
+ * The auth config reads `DB_*` and `REDIS_*` once, when it is imported, so a second
+ * file in the same graph would sign in against the first one's database.
+ */
+const AUTH_CONFIG = join('src', 'auth', 'infrastructure', 'better-auth.config.ts');
+
+const IMPORT = /(?:\bfrom|\bimport\(|^import)\s*'(\.[^']+)'/gm;
+
+/** The source files that one imports by a relative path. */
+function importsOf(file: string): string[] {
+  return [...readFileSync(file, 'utf8').matchAll(IMPORT)].flatMap(([, path = '']) => {
+    const target = join(dirname(file), path);
+    return [`${target}.ts`, join(target, 'index.ts')].filter((each) => existsSync(each));
+  });
 }
 
-/** Whether a spec, or a helper that it imports, needs a module graph of its own. */
-function needsItsOwnGraph(file: string): boolean {
-  const source = readFileSync(file, 'utf8');
-  return NEEDS_ITS_OWN_GRAPH.test(source) || helpersOf(file, source).some(needsItsOwnGraph);
+/** Whether a spec needs a module graph of its own: it mocks a module, or leads to the auth config. */
+function needsItsOwnGraph(spec: string): boolean {
+  if (MODULE_MOCK.test(readFileSync(spec, 'utf8'))) return true;
+  const reached = new Set([spec]);
+  // The set grows while it is read.
+  for (const file of reached) for (const each of importsOf(file)) reached.add(each);
+  return reached.has(AUTH_CONFIG);
 }
 
 const isolated = globSync(include).filter(needsItsOwnGraph);
+// A moved auth config would leave every file sharing, and signing in to another's database.
+if (!existsSync(AUTH_CONFIG)) throw new Error(`${AUTH_CONFIG} has moved: name its new path here.`);
 
 export default defineConfig({
   // The SWC plugin emits the decorator metadata NestJS relies on for
@@ -38,7 +45,6 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    ...moduleCache('integration'),
     setupFiles: ['./vitest.setup.ts'],
     // One Postgres and one Redis for the run; each file gets a database and a
     // Redis db of its own from `src/__tests__/integration-services.ts`.

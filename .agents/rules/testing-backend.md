@@ -117,9 +117,9 @@ infrastructure started by **testcontainers** (`postgres:16-alpine`,
   `session-cache.integration.spec.ts` does;
 - the files share one module graph per worker, as the unit specs do, and
   `vitest.integration.shared-guard.ts` fails one that leaves something behind.
-  A spec that boots the app or imports the auth config, itself or through a helper
-  in `__tests__/`, gets a graph of its own from `vitest.integration.config.ts`:
-  that config reads `DB_*` once, when it is imported. So does one with a module mock;
+  A spec whose imports lead to the auth config, as the app's do, gets a graph of
+  its own from `vitest.integration.config.ts`: that config reads `DB_*` once, when
+  it is imported. So does one with a module mock;
 - prefer a bare `DataSource` over the entities under test, with a real
   `OutboxService`, to booting the application: the app adds Redis and Better
   Auth to what can make the suite red. Boot the app only when the wiring is
