@@ -34,12 +34,12 @@ import { type PickedPlace, PlaceRowItem } from './place-row-item';
  * host: that host starts the task in the cloud with its own `claude` or
  * `codex`. The place is offered twice: in each host's pane, where it takes
  * the engine picked (`engineForPlace`), and as a row per agent first under
- * Cloud (`hostClouds`), which names the host the section above chose for it
- * and opens a Start from pane of every host as the section above judged it,
+ * Cloud (`hostClouds`), which names the host that the caller chose for it
+ * and opens a Start from pane of every host as the caller judged it,
  * the ones that cannot start it disabled with the reason; with no host to
  * start from it is greyed out. A connected vendor is picked outright, and
  * one with no key yet goes to connect it. Add host… is the foot. Props in,
- * choices out: the section above fetches.
+ * choices out: the caller fetches.
  *
  * Codex's cloud runs in one of the ChatGPT account's environments, so a host
  * picked in its Start from pane opens that host's Environments pane, as the

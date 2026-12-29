@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 /**
  * The public site's chrome: header with sign-in, footer with the legal links.
- * A section rather than a component because its navigation is the router's.
+ * A unit rather than a shared component, because its navigation is the router's.
  */
 export function PublicSiteLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();

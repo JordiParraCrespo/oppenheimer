@@ -5,9 +5,9 @@ import { useTranslation } from 'react-i18next';
 /**
  * The sidebar's New session button, blue wherever the sidebar shows. On New
  * session itself the composer's send is the view's primary action, so the
- * button steps back to secondary there. Its own section, so a navigation
- * redraws this button and not the list. It draws no focus ring: the user asked
- * for none on this button.
+ * button steps back to secondary there. A component of its own, so a
+ * navigation redraws this button and not the list. It draws no focus ring: the
+ * user asked for none on this button.
  */
 export function NewSessionButton() {
   const { t } = useTranslation();
