@@ -678,6 +678,12 @@
       "dismissed": "Descartaste las preguntas",
       "noAnswer": "No se pudo leer la respuesta"
     },
+    "terminalWait": {
+      "title": "{{agent}} te está esperando",
+      "description": "El chat no puede mostrar lo que pide. Léelo y responde en el terminal.",
+      "open": "Abrir Terminal",
+      "dismiss": "Seguir escribiendo aquí"
+    },
     "permission": {
       "command": "¿Ejecutar este comando?",
       "edit": "¿Hacer este cambio?",

@@ -1,4 +1,5 @@
 export type { ChatAnswer } from '@oppenheimer/shared/sessions';
+export { lastMovedAt, sessionsOfBot } from './bot-sessions';
 export {
   type ChatActivity,
   type ChatCommandTail,

@@ -3,6 +3,8 @@ export {
   ActivityFeed,
   ActivityFeedRow,
   ActivityPanel,
+  ActivityPanelHead,
+  ActivityPanelMore,
   ActivityPanelRow,
   ActivityPanelSection,
   ActivityPanelText,

@@ -2,7 +2,7 @@ import { SegmentedControl, SegmentedControlItem } from '@oppenheimer/design-syst
 import { useTranslation } from 'react-i18next';
 import type { SessionView } from '../lib/chat-view';
 
-/** Terminal / Chat, Terminal first as the view a session opens on, first in a session terminal's status bar once the chat is offered. */
+/** Terminal / Chat, first in a session terminal's status bar once the chat is offered. */
 export function ChatViewToggle({
   view,
   onViewChange,
