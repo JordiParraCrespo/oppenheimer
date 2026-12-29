@@ -1,0 +1,125 @@
+{
+  "navigation": {
+    "label": "On this page",
+    "agents": "Agents",
+    "plan": "Plan",
+    "bots": "Bots",
+    "automations": "Automations",
+    "yourCode": "Your code",
+    "questions": "Questions"
+  },
+  "hero": {
+    "title": "Run coding agents on your own machines",
+    "body": "Oppenheimer gives Claude Code, Codex, OpenCode and others a place to work, on a Mac or Linux machine you own. Start them, answer them and read their work from any browser.",
+    "source": "View source on GitHub"
+  },
+  "sessions": {
+    "title": "All your agents in one place",
+    "body": "Each session has its own copy of the code and its own terminal. Read it as a chat, see the files it changed, and see which sessions are waiting for you."
+  },
+  "agents": {
+    "title": "Use the agents you already have",
+    "body": "Pick the agent, the model and the machine for each task. The agent runs with the sign-in it already has there.",
+    "list": "Agents a session can run"
+  },
+  "plan": {
+    "title": "Plan the work and start it from the board",
+    "body": "Write a task, start a session from its card, and the card shows whether the agent is working or needs you."
+  },
+  "inbox": {
+    "title": "Answer what needs you",
+    "body": "Questions from agents, commands to allow and bot approvals arrive in one Inbox. You answer there and the agent goes on."
+  },
+  "phone": {
+    "title": "Leave your desk. The work goes on.",
+    "body": "Sessions keep running on your machine when you close the laptop you started them from. Open the console in your phone's browser to answer them."
+  },
+  "bots": {
+    "title": "Give routine work to a bot",
+    "body": "A bot knows your tasks and sessions. Ask it what is left before a release, or have it write the notes. You decide what it may do without asking you."
+  },
+  "automations": {
+    "title": "Start work without you",
+    "body": "An automation starts a session on a schedule, or when something happens on GitHub: a pull request opens, a check fails, a release goes out."
+  },
+  "analytics": {
+    "title": "See what it costs",
+    "body": "The time you spent, the tokens and the cost at API prices, for one project or all of them, and how much of your plan's limits you used."
+  },
+  "cli": {
+    "title": "Start work from a script",
+    "body": "The opp command line and the MCP server use the same sessions as the console. An agent on one machine can hand a job to an agent on another and wait for the answer.",
+    "guide": "Read the CLI and MCP guide"
+  },
+  "privacy": {
+    "title": "Your code stays on your machines",
+    "items": {
+      "checkout": {
+        "title": "Checkouts live on the host",
+        "body": "Worktrees and agent transcripts stay on the machine that runs the session. Oppenheimer keeps the session's log: its tasks, prompts and states."
+      },
+      "ports": {
+        "title": "No port to open",
+        "body": "The runner holds one outbound connection to Oppenheimer. Nothing on your machine is reachable from the internet."
+      },
+      "logins": {
+        "title": "Agents keep their own sign-in",
+        "body": "You sign in to each agent on your machine, and its login stays in the agent's own config there."
+      },
+      "tokens": {
+        "title": "GitHub access that expires",
+        "body": "A session gets a one-hour token for its repositories only. Git receives it when it needs it, and it is never written to disk."
+      }
+    },
+    "policy": "Read the privacy policy",
+    "source": "Read the source"
+  },
+  "questions": {
+    "title": "Questions",
+    "items": {
+      "machines": {
+        "question": "Which machines can I connect?",
+        "answer": "Machines you own that run macOS, Debian or Ubuntu. Virtual machines and containers cannot be hosts yet."
+      },
+      "subscription": {
+        "question": "Do I need another subscription for the agents?",
+        "answer": "No. Each agent uses the account you signed it in with on that machine. Bots are separate: they run on a model provider you connect in Settings."
+      },
+      "offline": {
+        "question": "What happens if my machine goes offline or restarts?",
+        "answer": "If it only loses its connection, sessions keep running and the terminal reconnects on its own. After a restart, sessions come back stopped with their files intact, and Restart reopens the agent where it left off."
+      },
+      "team": {
+        "question": "Can my team share a workspace?",
+        "answer": "Not yet. A workspace has one person. You can share a single session, for others to watch or, for up to 24 hours, to type in."
+      },
+      "selfHost": {
+        "question": "Can I run Oppenheimer on my own server?",
+        "answer": "Yes. The API, the console and the runner are all in the repository, with a guide to deploying them."
+      },
+      "google": {
+        "question": "What does signing in with Google share?",
+        "answer": "Your name, email address and profile picture, used to sign you in and to create or match your account. It does not read Gmail, Google Drive or any other Google data. Optional Google integrations ask for their own permission."
+      },
+      "ready": {
+        "question": "Is it finished?",
+        "answer": "No. Oppenheimer is pre-release and changes often. The roadmap in the repository says what comes next."
+      }
+    }
+  },
+  "closing": {
+    "title": "Connect your first machine",
+    "body": "Create an account, run one command on the machine, and start a session."
+  },
+  "shots": {
+    "sessions": "The console's list of sessions, with a chat in which Claude Code adds a CSV export and opens a pull request",
+    "agents": "Starting a session: the task, the machine, the repository and the list of models",
+    "plan": "The board, with tasks not started, in progress, in review and done",
+    "inbox": "The Inbox, with an agent's question and its two answers",
+    "bots": "A chat with a bot that drafts release notes and asks to start a session",
+    "automations": "The list of automations, with a chart of their runs in the last 30 days",
+    "analytics": "Analytics for the last 7 days: time, tokens, cost and plan limits",
+    "phone-session": "A session on a phone, asking to run a command",
+    "phone-inbox": "The Inbox on a phone, with four items waiting"
+  }
+}

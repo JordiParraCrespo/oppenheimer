@@ -23,7 +23,8 @@ const details = (extra: Partial<BotApprovalDetails> = {}): BotApprovalDetails =>
  * note; a key typed in a field deciding the card.
  */
 
-vi.mock('react-i18next', () => ({
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
@@ -48,7 +49,8 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useVoiceDictation: () => ({ available: false, transcribe: vi.fn() }),
 }));
 
-vi.mock('@oppenheimer/frontend-web', () => ({
+vi.mock('@oppenheimer/frontend-web', async (importOriginal) => ({
+  inField: (await importOriginal<typeof import('@oppenheimer/frontend-web')>()).inField,
   ErrorAlert: () => null,
   useZodResolver: () => undefined,
   DictationField: ({ children }: { children: ReactNode }) => children,

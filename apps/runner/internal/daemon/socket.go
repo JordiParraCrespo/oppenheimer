@@ -112,7 +112,7 @@ func (d *Daemon) LocalRouter(errorTypeBaseURL string, logger *slog.Logger) http.
 			return problem.ErrNotFound.WithDetail("this runner has no credential for %s", request["host"])
 		}
 		// path is the repository, `owner/name.git`, which git sends only
-		// where it is told to (sessionEnv, the git adapter): what picks
+		// where it is told to (cli/environ.go, the git adapter): what picks
 		// the checkout in a session over several repositories. The token
 		// is asked for on the session's own account's link.
 		token, err := d.links.credentials(r.Context(), request["session"], request["path"])

@@ -2,9 +2,9 @@ package claude_test
 
 import (
 	"encoding/json"
+	"runtime"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
@@ -183,15 +183,20 @@ func TestAPageOfEscapesFitsTheLinksFrame(t *testing.T) {
 // A reply of megabytes costs a page about what one of a megabyte does: the
 // split never encodes more than an entry's worth per try, and stops at what a
 // page could keep. Regression: each piece encoded the whole rest of the text,
-// so a 21 MB line took 75 s of the host's CPU for a 256 KB page. The bound
-// is far from both: about 3 s now, under 30 s with the race detector on, 45 s allowed.
+// so a 21 MB line took 75 s of the host's CPU for a 256 KB page. The work is
+// counted in bytes allocated, since every try encodes into new memory: a clock
+// also counts the time this test waits for a busy machine. A page allocates
+// some 70 times the reply, most of it reading the line; a split that does not
+// stop at what a page keeps takes 160, and the regression thousands.
 func TestAReplyOfMegabytesIsSplitInBoundedTime(t *testing.T) {
 	text := strings.Repeat("ñandú 🧪 informe ", 1_000_000)
 	projects := write(t, longReply("a0", text))
-	began := time.Now()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
 	page := pageOf(t, projects, app.TranscriptPageRequest{})
-	if took := time.Since(began); took > 45*time.Second {
-		t.Fatalf("a %d-byte reply took %v to page", len(text), took)
+	runtime.ReadMemStats(&after)
+	if times := (after.TotalAlloc - before.TotalAlloc) / uint64(len(text)); times > 110 {
+		t.Fatalf("paging a %d-byte reply allocated %d times its size", len(text), times)
 	}
 	joined, pieces := joinPieces(t, page.Entries)
 	last := pieces[len(pieces)-1].Message.Content[0]

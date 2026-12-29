@@ -1,0 +1,58 @@
+import type { SessionChat, SessionStream } from '@oppenheimer/frontend-consumer';
+import type { CodingAgentClear } from '@oppenheimer/shared/agents';
+import type { PermissionPromptSpec } from '@oppenheimer/shared/sessions';
+import type { SessionTerminalOptions } from './terminal-runtime';
+
+/** The chat view a terminal feeds and types for (0.7), and how its agent is typed to. */
+export interface TerminalChat {
+  chat: SessionChat;
+  /** How the agent's prompt is emptied before the chat types into it (`clearOf`). */
+  clear?: CodingAgentClear;
+  /** Whether the chat types every message to the agent as a paste (`bracketedOf`). */
+  bracketed?: boolean;
+  /** How the agent's permission dialog reads, for the chat to answer it (`permissionPromptOf`). */
+  permission?: PermissionPromptSpec;
+}
+
+/**
+ * What the chat over the grid hears from the screen: what the agent's
+ * spinner says, what it suggests sending next, the feedback it drafted,
+ * whose keys the chat offers, and the permission dialog it waits on.
+ */
+export function chatWatchers({
+  chat,
+  permission,
+}: TerminalChat): Pick<
+  SessionTerminalOptions,
+  'onActivity' | 'onSuggestion' | 'onFeedback' | 'permission'
+> {
+  return {
+    onActivity: (activity) => chat.setActivity(activity),
+    onSuggestion: (suggestion) => chat.setSuggestion(suggestion),
+    onFeedback: (feedback) => chat.setFeedback(feedback),
+    permission: permission
+      ? { spec: permission, onPermission: (prompt) => chat.setPermission(prompt) }
+      : undefined,
+  };
+}
+
+/**
+ * Feeds the chat the agent's transcript as `stream` brings it and lends it the
+ * stream's input, so the chat types into the same PTY the grid does. Answers
+ * how to let go.
+ */
+export function connectChat(
+  { chat, clear, bracketed = false }: TerminalChat,
+  stream: SessionStream,
+): () => void {
+  const offBatches = stream.onChat?.((batch) => chat.apply(batch));
+  const release = chat.connect(
+    (data) => stream.send(data),
+    stream.askOlderChat ? (before) => stream.askOlderChat?.(before) : undefined,
+    { clear, bracketed },
+  );
+  return () => {
+    offBatches?.();
+    release();
+  };
+}

@@ -3,11 +3,11 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { SessionReaderPort } from '../../database/session.repository.port';
 import type { ProfileAuthPort } from '../../infrastructure/profile-auth.port';
-import { PROFILE_AUTH, SESSION_READER } from '../../profile.di-tokens';
 import {
   ProfileCannotRevokeCurrentSessionError,
   ProfileSessionNotFoundError,
-} from '../../profile-error.mapper';
+} from '../../infrastructure/profile-error.util';
+import { PROFILE_AUTH, SESSION_READER } from '../../profile.di-tokens';
 import { RevokeSessionCommand } from './revoke-session.command';
 
 /**

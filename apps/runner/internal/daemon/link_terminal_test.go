@@ -48,7 +48,7 @@ func (p *placesHarness) drive(t *testing.T, body map[string]any) {
 // A shell runs anything, so a host that only allows listed programs does not
 // let a bot drive one; nothing is typed. The drive itself is the session
 // route's (sessions/adapters/linkhandler); this is the host's exec policy as
-// the composition root hands it that route.
+// the daemon hands it to that route.
 func TestATerminalIsDrivenOnlyOnAFullHost(t *testing.T) {
 	p := terminalHarness(t, "shell", hostdomain.ExecAllowlist)
 	p.drive(t, map[string]any{"text": "rm -rf ~", "keys": []any{"Enter"}, "waitSeconds": 0})

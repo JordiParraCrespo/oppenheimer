@@ -11,8 +11,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
-// RequestIDHeader is read from the caller when present (so the NestJS API
-// can propagate its own correlation id) and always echoed back.
+// RequestIDHeader is read from the caller when present and always echoed back.
 const RequestIDHeader = "X-Request-Id"
 
 // RequestID assigns each request a correlation id, available through

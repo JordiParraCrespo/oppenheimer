@@ -85,6 +85,7 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
     'scripts/check-api-structure.mjs',
     'scripts/duplication-budget.json',
     'apps/api/.dependency-cruiser.cjs',
+    'packages/tsconfig/depcruise/api-modules.cjs',
     'biome.json',
     'apps/web/bundle-budget.json',
     'scripts/skeleton-slab-debt.mjs',

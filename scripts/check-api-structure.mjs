@@ -10,10 +10,12 @@
  *
  *  - a module's root carries its wiring and nothing else: the module, its
  *    mappers, its DI tokens, its CASL resource
+ *  - a module too large to read holds smaller ones in its `modules/`, each cut
+ *    like any other and holding none itself
  *  - every other file lives in one of the layer directories below, and its
  *    name says which layer it is in
  *  - a use case is a directory under commands/ or queries/, and every file in
- *    it is named after it
+ *    it is named after it, and so is its controller's class
  *  - there is no services/ bucket: a thing is domain logic, a port, an
  *    adapter, or a use case
  *  - an HTTP route is declared in a use-case controller, never anywhere else
@@ -30,8 +32,9 @@
  * Run: pnpm check:api-structure
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { INNER, modulesIn } from '../packages/tsconfig/depcruise/api-modules.cjs';
 
 // `fileURLToPath`, not `new URL(...).pathname`: a pathname is URL-encoded, so a
 // checkout under a directory with a space in it resolves to `/Macintosh%20SSD/...`
@@ -55,12 +58,6 @@ let reportRoot = root;
 let errors = [];
 const fail = (path, kind, message) => errors.push({ path, kind, message });
 
-/**
- * Directories under `apps/api/src` that are not modules: configuration, the
- * seed, the schema history, and the test suites that span modules.
- */
-const NON_MODULES = new Set(['config', 'database', '__tests__']);
-
 const CONTROLLER_LINE_CAP = 110;
 const HANDLER_LINE_CAP = 120;
 const MAPPER_LINE_CAP = 300;
@@ -80,9 +77,10 @@ const DOMAIN_EVENT_IMPORT = /^\s*import\s[^;]*?from\s+['"][^'"]*\.domain-event['
  * The layer directories a module may have, each with the file names it may
  * hold and the sub-directories it may nest. `files` are matched against the
  * basename; a directory with no entry here does not exist as far as the
- * contract is concerned, except in a `grouped` layer: that one may also sort
- * its files into folders named for a capability, one level deep, each holding
- * what the layer itself may hold.
+ * contract is concerned (but `modules/`, which holds modules and no layer:
+ * `checkInner`), except in a `grouped` layer: that one may also sort its files
+ * into folders named for a capability, one level deep, each holding what the
+ * layer itself may hold.
  */
 const LAYERS = {
   domain: {
@@ -217,6 +215,15 @@ const DISSOLVED_DIRS = {
 };
 
 const HTTP_METHOD = /^\s*@(Get|Post|Put|Patch|Delete|All|Head|Options)\s*\(/m;
+
+const CONTROLLER_CLASS = /^@Controller\([\s\S]*?^export class (\w+)/m;
+
+/**
+ * Whether a controller has the words of its slice in their order. Where another module took that
+ * name, it has its own module's in it: `FindAuthzCatalogHttpController` in `find-catalog`.
+ */
+const isNamedAfterSlice = (name, slice) =>
+  new RegExp(`^${slice.replaceAll('-', '.*')}.*HttpController$`, 'i').test(name);
 
 /** A response declared as a bare array: `type: [FooResponseDto]`. */
 const RESPONSE_DECORATOR = /@Api(?:Ok)?Response\s*\(/g;
@@ -469,10 +476,11 @@ const subDirs = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) =>
 const lineCount = (path) => readFileSync(path, 'utf8').split('\n').length;
 const rel = (path) => relative(reportRoot, path);
 
-function* walk(dir) {
+function* walk(dir, leftOut) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(path);
+    if (path === leftOut) continue;
+    if (entry.isDirectory()) yield* walk(path, leftOut);
     else yield path;
   }
 }
@@ -691,9 +699,34 @@ function checkMapper(file) {
   }
 }
 
+/** Whether the module of this name is inside another one, and so holds none itself. */
+const isInner = (name) => name.includes(`/${INNER}/`);
+
+/** The `modules/` of a module: what is in it is a module, and is checked as one. */
+function checkInner(dir, label, holder) {
+  if (isInner(holder)) {
+    fail(
+      label,
+      'module-too-deep',
+      `${label}: a module inside another holds none itself. Put it beside this one, in the ${INNER}/ around both`,
+    );
+    return;
+  }
+  if (!requireNonEmpty(dir, label)) return;
+  for (const { name } of tsFiles(dir)) {
+    fail(
+      `${label}/${name}`,
+      'loose-file-among-modules',
+      `${label}/${name}: ${INNER}/ holds modules, one directory each, and no files`,
+    );
+  }
+}
+
+/** Checks one module, by its path under `src/`. What another module inside it holds is that one's. */
 function checkModule(name) {
   const moduleDir = join(srcDir, name);
   const label = `${relative(reportRoot, srcDir)}/${name}`;
+  const inner = join(moduleDir, INNER);
 
   // Root: the module's wiring, and nothing that belongs to a layer.
   const rootFiles = tsFiles(moduleDir).map((e) => e.name);
@@ -702,7 +735,7 @@ function checkModule(name) {
     fail(
       label,
       'no-module-file',
-      `${label}: no *.module.ts — a directory under src/ is a module or it is not a directory`,
+      `${label}: no *.module.ts — a directory under src/ or in a module's ${INNER}/ is a module or it is not a directory`,
     );
   } else if (moduleFiles.length > 1) {
     fail(
@@ -743,6 +776,10 @@ function checkModule(name) {
 
   for (const sub of subDirs(moduleDir)) {
     const subLabel = `${label}/${sub.name}`;
+    if (sub.name === INNER) {
+      checkInner(inner, subLabel, name);
+      continue;
+    }
     const dissolved = DISSOLVED_DIRS[sub.name];
     if (dissolved) {
       fail(subLabel, 'dissolved-directory', `${subLabel}: ${dissolved}`);
@@ -753,7 +790,7 @@ function checkModule(name) {
       fail(
         subLabel,
         'not-a-layer',
-        `${subLabel}: not a layer. A module holds ${Object.keys(LAYERS).join(', ')}`,
+        `${subLabel}: not a layer. A module holds ${Object.keys(LAYERS).join(', ')}${isInner(name) ? '' : `, and smaller modules in ${INNER}/`}`,
       );
       continue;
     }
@@ -763,7 +800,7 @@ function checkModule(name) {
   }
 
   // Routes, and the caps that keep a controller a controller.
-  for (const file of walk(moduleDir)) {
+  for (const file of walk(moduleDir, inner)) {
     if (!file.endsWith('.ts')) continue;
     const source = readFileSync(file, 'utf8');
     if (!MAY_BUILD_RESPONSE.test(file) && RESPONSE_DTO_BUILT.test(source)) {
@@ -775,6 +812,14 @@ function checkModule(name) {
     }
     const inSlice = /\/(commands|queries)\/[^/]+\/[^/]+\.http\.controller\.ts$/.test(file);
     if (inSlice) {
+      const name = source.match(CONTROLLER_CLASS)?.[1];
+      if (name && !isNamedAfterSlice(name, basename(file, '.http.controller.ts'))) {
+        fail(
+          rel(file),
+          'controller-not-named-after-slice',
+          `${rel(file)}: its class is called ${name}. The generated client names the operation after the class, so it has the words of its slice: FindHostsHttpController in find-hosts`,
+        );
+      }
       for (const route of unboundedListRoutes(source)) {
         fail(
           rel(file),
@@ -868,10 +913,7 @@ export function checkApiStructure(dir, options = {}) {
   reportRoot = options.root ?? root;
   errors = [];
 
-  const modules = readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && !NON_MODULES.has(e.name))
-    .map((e) => e.name)
-    .sort();
+  const modules = modulesIn(dir);
   for (const name of modules) checkModule(name);
   checkClock(dir, options.clockReads ?? CLOCK_READS);
 

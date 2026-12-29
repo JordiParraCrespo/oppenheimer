@@ -381,3 +381,35 @@ describe('a turn recorded while it ran, replayed', () => {
     expect(chat.strays).toEqual([]);
   });
 });
+
+// What breaks this: the room under a sent message given back while the bot
+// answers (a reader who scrolled up is then pulled down), kept once it is done
+// (a gap over the composer), or given back after the pane looked, which leaves
+// the way down on offer with nothing below.
+it('gives back the room under the last message once the answer is over, with no way down left on offer', async () => {
+  const chat = await replayBotChat(incidentLive);
+  const transcript = chat.container.querySelector('[data-newest-sent]')?.parentElement;
+  const room = transcript?.nextElementSibling as HTMLElement;
+  const box = room.parentElement as HTMLElement;
+  room.style.height = '300px';
+  Object.defineProperty(box, 'clientHeight', { value: 300 });
+  Object.defineProperty(box, 'scrollHeight', {
+    get: () => 700 + Number.parseFloat(room.style.height),
+  });
+  const scrollTo = (top: number) => {
+    fireEvent.wheel(box, { deltaY: top - box.scrollTop });
+    box.scrollTop = top;
+    fireEvent.scroll(box);
+  };
+  scrollTo(700);
+
+  scrollTo(550);
+  expect(room.style.height).toBe('300px');
+  expect(screen.getByRole('button', { name: 'bots.chat.toLatest' })).toBeTruthy();
+
+  await chat.playAll();
+  scrollTo(700);
+  scrollTo(550);
+  expect(room.style.height).toBe('150px');
+  expect(screen.queryByRole('button', { name: 'bots.chat.toLatest' })).toBeNull();
+});
