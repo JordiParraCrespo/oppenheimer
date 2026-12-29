@@ -72,7 +72,7 @@ export function AnalyticsEfficiency({
               value={percent(hit)}
               label={t('analytics.ai.efficiency.cacheHits')}
             />
-            <p className="m-0 text-xs text-fg-muted">
+            <p className="m-0 text-xs text-balance text-fg-muted">
               {sessionsHit !== null && botsHit !== null
                 ? t('analytics.ai.split', {
                     sessions: percent(sessionsHit),

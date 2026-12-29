@@ -1,6 +1,7 @@
 ---
 "@oppenheimer/web": minor
 "@oppenheimer/frontend-consumer": minor
+"@oppenheimer/shared": minor
 "@oppenheimer/translations": minor
 ---
 
