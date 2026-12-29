@@ -26,10 +26,7 @@ export class MilestoneResponseMapper
     return dto;
   }
 
-  /**
-   * One page of the list, with the cursor of the page after it. The page is
-   * typed here, not imported from the repository port, which imports this file.
-   */
+  /** One page of the list, with the cursor of the page after it. */
   toPageResponse(
     page: {
       items: readonly { milestone: MilestoneEntity; progress: MilestoneProgress }[];
