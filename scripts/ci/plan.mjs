@@ -24,6 +24,8 @@ export const JOBS = ['lint', 'evals', 'go', 'test', 'services', 'integration', '
 export const SKIPPABLE = ['lint', 'evals', 'go', 'test', 'integration', 'e2e'];
 
 const BUILD = 'test/turbo build';
+/** What builds the stack's API when the job above is skipped. */
+const BUILD_API = 'services/build the API';
 const REACHED = 'Console tests the change reaches';
 /** The step that runs the unit tests: the console's reached ones, or every selected package's. */
 const unitTests = (consoleFiles) => `test/${consoleFiles ? REACHED : 'turbo test'}`;
@@ -94,7 +96,11 @@ export function plan(
     steps.push({ id: `${job}/${name}`, job, name, command, args, ...extra });
   };
   /** Waits for the build, when this run has one. */
-  const afterBuild = () => (any && !dirty && !skip.has('test') ? { after: [BUILD] } : {});
+  const afterBuild = () => {
+    if (dirty || !any) return {};
+    if (!skip.has('test')) return { after: [BUILD] };
+    return needsStack ? { after: [BUILD_API] } : {};
+  };
 
   const apiChanged = touches('@oppenheimer/api') && apiSuites;
   const needsIntegration = !dirty && apiChanged && !skip.has('integration');
@@ -426,7 +432,7 @@ export function plan(
       ]);
     }
     add('services', 'stack up', 'node', ['scripts/stack/stack.mjs', 'up', '--no-build'], {
-      after: [skip.has('test') ? 'services/build the API' : BUILD],
+      after: [skip.has('test') ? BUILD_API : BUILD],
     });
     if (needsIntegration) {
       // Ryuk is one more image to pull from Docker Hub; every suite stops its
