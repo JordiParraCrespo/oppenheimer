@@ -225,6 +225,15 @@ describe('the other agents’ working lines', () => {
       verb: why,
       detail: 'retrying in 1s',
     });
+    const phone = [
+      '   ⬝You⬝exceeded your current quota, pleas',
+      '    your plan and billing details. [retryi',
+      '    1s attempt #1]',
+    ];
+    expect(readActivity(phone, 'opencode')).toEqual({
+      verb: 'You exceeded your current quota, pleas',
+      detail: 'retrying in 1s',
+    });
     expect(readActivity(['   ⬝⬝⬝■■■⬝⬝  esc interrupt'], 'opencode')).toBeNull();
   });
 
