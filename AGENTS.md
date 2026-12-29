@@ -56,8 +56,8 @@ packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on 
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
              evals-sdk (runs an eval: cases, checks, judges, one version against another)
-             translations (i18n JSON)
-             backend/  agents authz cache core ddd email error-reporting i18n llm queue storage
+             translations (i18n JSON) · math (exact numbers and money; depends on nothing)
+             backend/  agents authz cache core ddd email error-reporting i18n llm storage
              frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
                        api-client (generated) · design-system/web (shadcn/ui + Base UI + Tailwind v4)
                        design-system/mobile (NativeWind + rn-primitives)
@@ -68,7 +68,7 @@ deploy/dev/  the dev deployment (README is the runbook) · docker/ Compose · .g
 Who uses whom:
 
 ```
-tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/*
+tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/* · math → api, shared, backend/i18n
 agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
 translations → web, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, frontend/web

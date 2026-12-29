@@ -26,13 +26,14 @@ docs/
 sidebars.ts              # the navigation
 ```
 
-`docs/errors.md` is a contract: a new API error code needs a row here, and
-the API's tests read it.
+`docs/errors.md` is a contract: a new error code of the API or the runner needs
+a row here.
 
 ## Depends on / used by
 
 Depends on nothing in the workspace. `apps/api`'s
-`error-catalog-coverage.spec.ts` reads `docs/errors.md` and fails if a code is
-undocumented.
+`error-catalog-coverage.spec.ts` and `apps/runner`'s
+`internal/arch/catalog_test.go` read `docs/errors.md` and fail if a code of
+theirs is undocumented.
 
 See [`AGENTS.md`](./AGENTS.md) for the conventions.

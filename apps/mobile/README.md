@@ -99,9 +99,9 @@ metro.config.js, tailwind.config.js, global.css
   `@oppenheimer/frontend-mobile` (`packages/frontend/mobile`).
 - Primitives are in `@oppenheimer/design-system-mobile`.
 - Domain logic is in `@oppenheimer/frontend-core` (session, users, user settings,
-  capabilities, analytics) and `@oppenheimer/frontend-consumer` (api-tokens,
-  organizations, profile). This app loads the consumer product and never the
-  admin one.
+  capabilities, analytics) and `@oppenheimer/frontend-consumer` (sessions, bots,
+  tasks, automations, organizations, profile). This app loads the consumer
+  product and never the admin one.
 
 ## More
 
