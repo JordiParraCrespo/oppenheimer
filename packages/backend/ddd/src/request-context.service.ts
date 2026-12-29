@@ -21,11 +21,4 @@ export class RequestContextService {
   static getCorrelationId(): string | undefined {
     return RequestContextService.storage.getStore()?.correlationId;
   }
-
-  static setCorrelationId(id: string) {
-    const store = RequestContextService.storage.getStore();
-    if (store) {
-      store.correlationId = id;
-    }
-  }
 }
