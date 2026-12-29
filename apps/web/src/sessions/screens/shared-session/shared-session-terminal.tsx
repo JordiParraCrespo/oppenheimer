@@ -47,7 +47,7 @@ export function SharedSessionTerminal({
   const { chat, cover } = reading;
   const { shown: chatShown } = useChatReading(reading);
   const { containerRef, history, status, hasOutput, ended, retryNow } = useTerminal(createStream, {
-    chat,
+    chat: chat && { chat },
     agentWindow: true,
     readOnly,
     onEnd,

@@ -1,6 +1,8 @@
+import { useDebouncedValue } from '@oppenheimer/design-system-web';
 import { slugify } from '@oppenheimer/frontend-consumer';
+import { CONSUMER_CONFIG } from '@oppenheimer/frontend-consumer/config';
+import { useAddressCheck } from '@oppenheimer/frontend-consumer/react';
 import { useState } from 'react';
-import { useAddressCheck } from './use-address-check';
 
 /**
  * The name and the address being written, and whether the address can be had.
@@ -21,7 +23,9 @@ export function useWorkspaceDraft(
 
   const name = draft?.name ?? provisionedName ?? '';
   const address = draft?.address ?? claimedAddress ?? slugify(provisionedName ?? '');
-  const { status, error } = useAddressCheck(claimedAddress ? '' : address);
+  const asked = claimedAddress ? '' : address;
+  const debounceMs = CONSUMER_CONFIG.organizations.addressCheckDebounceMs;
+  const { status, error } = useAddressCheck(asked, useDebouncedValue(asked, debounceMs));
 
   return {
     name,
