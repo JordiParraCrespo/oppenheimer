@@ -80,6 +80,9 @@ makes the request fail, arrive late or arrive from elsewhere.
   next column, and nothing sits behind the mobile bottom rail.
 - **A component that removes the outline draws its own `focus-visible`
   ring**, and so does every button built on it.
+- **The focus outline is for moving with the keys.** After a click it stays
+  hidden until Tab or an arrow (`trackPointerFocus`), so a menu opened with
+  the mouse never leaves one on its button.
 - **A press inside a draggable row does not start the drag** when it lands
   on a control of its own.
 - **A list of options exposes the active one to screen readers**
