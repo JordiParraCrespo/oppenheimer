@@ -98,6 +98,16 @@ test('the API client check selects the client it reads, not everything', () => {
   }
 });
 
+test('a repo check that a spec of a package reads selects that package too', () => {
+  // Otherwise the branch that breaks the spec is green, and `main` is the first to fail.
+  const file = 'scripts/check-api-structure.test.mjs';
+  assert.deepEqual(classify([file]), {
+    global: [],
+    lintOnly: [file],
+    owners: ['@oppenheimer/api'],
+  });
+});
+
 test('a check the test job runs is not taken for a lint-only one', () => {
   // `check:public-api` runs in the test job, so its edit must still run it.
   assert.deepEqual(classify(['scripts/check-backend-public-api.mjs']).global, [
