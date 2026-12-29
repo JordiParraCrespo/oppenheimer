@@ -3,9 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
 import { whatsappKnownChatsUnderCap } from '../domain/whatsapp-chat-route.policy';
 import type { WhatsappKnownChat } from '../domain/whatsapp-message.types';
-import { WhatsappKnownChatMapper } from '../whatsapp-known-chat.mapper';
 import { WhatsappAccountOrmEntity } from './whatsapp-account.orm-entity';
 import type { WhatsappGrantsOf } from './whatsapp-chat-grant.repository.port';
+import { WhatsappKnownChatMapper } from './whatsapp-known-chat.mapper';
 import { WhatsappKnownChatOrmEntity } from './whatsapp-known-chat.orm-entity';
 import type { WhatsappKnownChatRepositoryPort } from './whatsapp-known-chat.repository.port';
 

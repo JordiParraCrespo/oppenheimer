@@ -7,6 +7,7 @@ import { BotPlacesToolsFactory } from './application/bot-places-tools.factory';
 import { BotWeatherToolsFactory } from './application/bot-weather-tools.factory';
 import { PlacesUsageOrmEntity } from './database/places-usage.orm-entity';
 import { PlacesUsageRepository } from './database/places-usage.repository';
+import { PlacesUsageResponseMapper } from './dtos/places-usage-response.mapper';
 import { AemetWeatherGateway } from './infrastructure/aemet-weather.gateway';
 import { GooglePlacesGateway } from './infrastructure/google-places.gateway';
 import { WorldWeatherGateway } from './infrastructure/world-weather.gateway';
@@ -17,7 +18,6 @@ import {
   WEATHER_LOCATOR,
   WORLD_WEATHER_FORECAST,
 } from './places.di-tokens';
-import { PlacesUsageMapper } from './places-usage.mapper';
 import { FindPlacesUsageHttpController } from './queries/find-places-usage/find-places-usage.http.controller';
 import { FindPlacesUsageQueryHandler } from './queries/find-places-usage/find-places-usage.query-handler';
 
@@ -34,7 +34,7 @@ import { FindPlacesUsageQueryHandler } from './queries/find-places-usage/find-pl
   controllers: [FindPlacesUsageHttpController],
   providers: [
     FindPlacesUsageQueryHandler,
-    PlacesUsageMapper,
+    PlacesUsageResponseMapper,
     ...BotsChatModule.contributeTools({
       weather: BotWeatherToolsFactory,
       places: BotPlacesToolsFactory,

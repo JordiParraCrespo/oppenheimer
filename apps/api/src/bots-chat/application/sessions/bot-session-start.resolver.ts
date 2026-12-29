@@ -11,11 +11,10 @@ import type { WorkSessionEntity } from '../../../sessions/domain/work-session.en
 import { LinkTaskSessionCommand } from '../../../tasks/commands/link-task-session/link-task-session.command';
 import type { TaskEntity } from '../../../tasks/domain/task.entity';
 import { FindTaskQuery } from '../../../tasks/queries/find-task/find-task.query';
-import { botActor } from '../../bot-plan-tool.mapper';
-import { sessionSummary } from '../../bot-session-tool.mapper';
 import { BOT_APPROVAL_SUMMARY_MAX } from '../../domain/approvals/bot-approval.entity';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../domain/tools/bot-tool-idempotency.policy';
+import { botActor } from '../projects/bot-plan-text.policy';
 import {
   type BotToolCallContext,
   BotToolRefusal,
@@ -47,6 +46,7 @@ import {
   sessionLaunchRefusal,
   sessionPlaceRefusal,
 } from './bot-session-plan.policy';
+import { sessionSummary } from './bot-session-text.policy';
 import { BotSessionWaitResolver } from './bot-session-wait.resolver';
 import { BotSessionWatchResolver } from './bot-session-watch.resolver';
 

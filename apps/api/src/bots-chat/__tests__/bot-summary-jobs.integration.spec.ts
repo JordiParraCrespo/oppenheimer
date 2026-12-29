@@ -9,7 +9,7 @@ import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
 import { DURABLE_JOB_OPTIONS } from '../../config/queue-options.config';
 import { OutboxRelayService } from '../../outbox/infrastructure/outbox-relay.adapter';
-import { BotConversationSummaryMapper } from '../bot-conversation-summary.mapper';
+import { BotConversationSummaryMapper } from '../database/bot-conversation-summary.mapper';
 import { BotConversationSummaryOrmEntity } from '../database/bot-conversation-summary.orm-entity';
 import { BotConversationSummaryRepository } from '../database/bot-conversation-summary.repository';
 import { BotSummariesProcessor } from '../infrastructure/bot-summaries.processor';

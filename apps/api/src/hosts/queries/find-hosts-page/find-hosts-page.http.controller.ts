@@ -13,7 +13,7 @@ import type { ListPage } from '../../../config/list-page';
 import { ApiListPageQuery } from '../../../config/list-page.dto';
 import type { HostRead } from '../../application/overview/host-read.resolver';
 import { HostPageResponseDto } from '../../dtos/host.response.dto';
-import { HostMapper } from '../../host.mapper';
+import { HostResponseMapper } from '../../dtos/host-response.mapper';
 import { FindHostsPageQuery } from './find-hosts-page.query';
 import { FindHostsPageRequest } from './find-hosts-page.request.dto';
 
@@ -26,7 +26,7 @@ import { FindHostsPageRequest } from './find-hosts-page.request.dto';
 export class FindHostsPageHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: HostMapper,
+    private readonly mapper: HostResponseMapper,
   ) {}
 
   @Get('page')

@@ -516,23 +516,20 @@ lines, importing no domain event:
   (`toResponse`, `toPageResponse`);
 - what a vendor answers, in `infrastructure/`.
 
-The modules in `ROOT_MAPPERS` (`scripts/check-api-structure.mjs`) still have theirs
-at the root, both halves in one class: do not copy that.
-
 What goes in the mapper and what does not:
 
 | It | Goes in | Example |
 | --- | --- | --- |
 | copies fields from one shape to another | the mapper of that layer | `ProjectResponseMapper.toResponse` |
-| narrows an `unknown` vendor answer | the mapper, once | [`organization.mapper.ts`](./src/organizations/organization.mapper.ts) |
+| narrows an `unknown` vendor answer | the mapper, once | [`organization-auth.mapper.ts`](./src/organizations/infrastructure/organization-auth.mapper.ts) |
 | parses stored JSON under rules of its own | a domain policy the mapper calls | [`bot-message-step.policy.ts`](./src/bots-chat/domain/messages/bot-message-step.policy.ts) |
 | encodes a cursor | `domain/` or `application/*-cursor.policy.ts` | [`project-list-cursor.policy.ts`](./src/projects/domain/project-list-cursor.policy.ts) |
 | decides what a request owes the log, or raises an event | the entity or a domain factory | [`session-log-entry.factory.ts`](./src/sessions/domain/session-log-entry.factory.ts) |
 
 A mapper that outgrows the cap usually holds rules: move those to the domain
 first. If it is still too long, split it by shape and inject one into the
-other, as [`automation.mapper.ts`](./src/automations/automation.mapper.ts)
-takes `AutomationRunMapper`.
+other, as [`automation-response.mapper.ts`](./src/automations/dtos/automation-response.mapper.ts)
+takes `AutomationRunResponseMapper`.
 
 A nullable enum needs no special care: `withNullInEnums`
 ([`openapi-document.ts`](./src/openapi-document.ts)) adds the `null` the

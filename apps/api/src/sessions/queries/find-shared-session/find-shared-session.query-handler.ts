@@ -4,7 +4,7 @@ import type { CredentialOwnerPort } from '../../../auth/application/credential-o
 import { CREDENTIAL_OWNER } from '../../../auth/auth.di-tokens';
 import { SessionShareAccessResolver } from '../../application/sharing/session-share-access.resolver';
 import type { SharedSessionResponseDto } from '../../dtos/session-share.response.dto';
-import { SessionShareMapper } from '../../session-share.mapper';
+import { SessionShareResponseMapper } from '../../dtos/session-share-response.mapper';
 import { FindSharedSessionQuery } from './find-shared-session.query';
 
 /**
@@ -20,7 +20,7 @@ export class FindSharedSessionQueryHandler
     private readonly access: SessionShareAccessResolver,
     @Inject(CREDENTIAL_OWNER)
     private readonly owners: CredentialOwnerPort,
-    private readonly mapper: SessionShareMapper,
+    private readonly mapper: SessionShareResponseMapper,
   ) {}
 
   async execute(query: FindSharedSessionQuery): Promise<SharedSessionResponseDto> {

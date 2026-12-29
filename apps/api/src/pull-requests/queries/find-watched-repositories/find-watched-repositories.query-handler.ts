@@ -1,7 +1,7 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { WatchedRepositoriesResolver } from '../../application/watched-repositories.resolver';
 import type { WatchedRepositoryDto } from '../../dtos/pull-request.response.dto';
-import { PullRequestMapper } from '../../pull-request.mapper';
+import { PullRequestResponseMapper } from '../../dtos/pull-request-response.mapper';
 import { FindWatchedRepositoriesQuery } from './find-watched-repositories.query';
 
 /** A page of repositories, and how many the filter keeps across every page. */
@@ -22,7 +22,7 @@ export class FindWatchedRepositoriesQueryHandler
 {
   constructor(
     private readonly watched: WatchedRepositoriesResolver,
-    private readonly mapper: PullRequestMapper,
+    private readonly mapper: PullRequestResponseMapper,
   ) {}
 
   async execute({ scope, filter }: FindWatchedRepositoriesQuery): Promise<WatchedRepositoriesPage> {

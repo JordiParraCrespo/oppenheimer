@@ -1,6 +1,6 @@
 import type { KeysetCursor } from '@oppenheimer/backend-ddd';
 import type { BotFollowUpStatus } from '@oppenheimer/shared';
-import { BotFollowUpMapper } from '../bot-follow-up.mapper';
+import { BotFollowUpMapper } from '../database/bot-follow-up.mapper';
 import type { BotFollowUpOrmEntity } from '../database/bot-follow-up.orm-entity';
 import type {
   BotFollowUpPage,

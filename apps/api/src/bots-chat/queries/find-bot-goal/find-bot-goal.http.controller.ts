@@ -17,9 +17,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotGoalMapper } from '../../bot-goal.mapper';
 import type { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
 import { BotGoalStateResponseDto } from '../../dtos/bot-goal.response.dto';
+import { BotGoalResponseMapper } from '../../dtos/bot-goal-response.mapper';
 import { FindBotGoalQuery } from './find-bot-goal.query';
 
 @ApiTags('Bots')
@@ -31,7 +31,7 @@ import { FindBotGoalQuery } from './find-bot-goal.query';
 export class FindBotGoalHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotGoalMapper,
+    private readonly mapper: BotGoalResponseMapper,
   ) {}
 
   @Get(':id/goal')

@@ -257,7 +257,7 @@ The gateway adapter centralizes Better Auth failures. YOU_CANNOT_IMPERSONATE_ADM
 
 **Acceptance.** A distinct admin target gets the correct documented reason. Unknown code with each supported HTTP class produces a stable problem. Missing ID cannot serialize as the word undefined.
 
-[admin-error.util.ts](../../../../apps/api/src/admin/infrastructure/admin-error.util.ts) · [admin-user.mapper.ts](../../../../apps/api/src/admin/admin-user.mapper.ts)
+[admin-error.util.ts](../../../../apps/api/src/admin/infrastructure/admin-error.util.ts) · [admin-user.mapper.ts](../../../../apps/api/src/admin/infrastructure/admin-user.mapper.ts)
 
 ### 2. Analytics · Standardize
 
@@ -297,7 +297,7 @@ Two over-cap mappers include trigger subjects, workspace limits, a launch plan a
 
 **Acceptance.** Two workers racing one run produce one claim. Retried delivery is idempotent. Verify early, exactly due and late execution with a fixed clock. Both mapper exceptions disappear.
 
-[automation.mapper.ts](../../../../apps/api/src/automations/automation.mapper.ts) · [automation-run.mapper.ts](../../../../apps/api/src/automations/automation-run.mapper.ts) · [automation-run.repository.ts](../../../../apps/api/src/automations/database/automation-run.repository.ts)
+[automation.mapper.ts](../../../../apps/api/src/automations/database/automation.mapper.ts) · [automation-run.mapper.ts](../../../../apps/api/src/automations/database/automation-run.mapper.ts) · [automation-run.repository.ts](../../../../apps/api/src/automations/database/automation-run.repository.ts)
 
 ### 6. Bots · Separate
 
@@ -407,7 +407,7 @@ The host mapper translates inventory, vitals, network and timeline, decodes curs
 
 **Acceptance.** A newly raised event appears once in the immediate response and after reread. Tied timeline entries traverse consistently. Historical volume does not enlarge a registration response.
 
-[host.mapper.ts](../../../../apps/api/src/hosts/host.mapper.ts) · [host-metadata.repository.ts](../../../../apps/api/src/hosts/database/host-metadata.repository.ts) · [host-pairing-token.repository.ts](../../../../apps/api/src/hosts/database/host-pairing-token.repository.ts)
+[host.mapper.ts](../../../../apps/api/src/hosts/database/host.mapper.ts) · [host-metadata.repository.ts](../../../../apps/api/src/hosts/database/host-metadata.repository.ts) · [host-pairing-token.repository.ts](../../../../apps/api/src/hosts/database/host-pairing-token.repository.ts)
 
 ### 17. Inbound Events · Measure
 
@@ -457,7 +457,7 @@ Mapping dates from unknown values uses an assertion. Five legacy organization, w
 
 **Acceptance.** A malformed upstream timestamp yields a classified failure. Full list traversal preserves IDs. Snapshot the personal workspace response before touching legacy flows.
 
-[organization.mapper.ts](../../../../apps/api/src/organizations/organization.mapper.ts) · [membership-access.policy.ts](../../../../apps/api/src/organizations/application/membership-access.policy.ts) · [organization-auth.gateway.ts](../../../../apps/api/src/organizations/infrastructure/organization-auth.gateway.ts)
+[organization-auth.mapper.ts](../../../../apps/api/src/organizations/infrastructure/organization-auth.mapper.ts) · [membership-access.policy.ts](../../../../apps/api/src/organizations/application/membership-access.policy.ts) · [organization-auth.gateway.ts](../../../../apps/api/src/organizations/infrastructure/organization-auth.gateway.ts)
 
 ### 22. Outbox · Keep
 
@@ -497,7 +497,7 @@ The queue uses an ordered offset page plus total, tallies and gaps in parallel. 
 
 **Acceptance.** Fixture two repositories with the same pull number and timestamp, multiple lanes and empty sets. Compare counts and page membership. Exercise 199, 200 and 201 upserts including conflicts.
 
-[pull-request.repository.ts](../../../../apps/api/src/pull-requests/database/pull-request.repository.ts) · [pull-request.mapper.ts](../../../../apps/api/src/pull-requests/pull-request.mapper.ts) · [pull-request-analytics.policy.ts](../../../../apps/api/src/pull-requests/domain/pull-request-analytics.policy.ts)
+[pull-request.repository.ts](../../../../apps/api/src/pull-requests/database/pull-request.repository.ts) · [pull-request-response.mapper.ts](../../../../apps/api/src/pull-requests/dtos/pull-request-response.mapper.ts) · [pull-request-analytics.policy.ts](../../../../apps/api/src/pull-requests/domain/pull-request-analytics.policy.ts)
 
 ### 26. Queue · Correct
 
@@ -788,19 +788,19 @@ Derived from the current structure checker. The descriptions summarize the exist
 
 | Owner | File | Reason and proposed resolution |
 | --- | --- | --- |
-| pull-requests | [pull-request.mapper.ts](../../../../apps/api/src/pull-requests/pull-request.mapper.ts) | Move staleness and review-request decisions into the pull request policy. |
-| hosts | [host.mapper.ts](../../../../apps/api/src/hosts/host.mapper.ts) | Separate inventory, presence and network mapping from cursor encoding and capability decisions. |
-| automations | [automation.mapper.ts](../../../../apps/api/src/automations/automation.mapper.ts) | Let domain policies own trigger subjects and workspace limits. |
+| pull-requests | [pull-request-response.mapper.ts](../../../../apps/api/src/pull-requests/dtos/pull-request-response.mapper.ts) | Move staleness and review-request decisions into the pull request policy. |
+| hosts | [host.mapper.ts](../../../../apps/api/src/hosts/database/host.mapper.ts) | Separate inventory, presence and network mapping from cursor encoding and capability decisions. |
+| automations | [automation.mapper.ts](../../../../apps/api/src/automations/database/automation.mapper.ts) | Let domain policies own trigger subjects and workspace limits. |
 | bots-chat | [bot-github-tool.mapper.ts](https://github.com/JordiParraCrespo/oppenheimer/blob/04cacce0732ab90f091681d6e2d97af0de90b712/apps/api/src/bots-chat/bot-github-tool.mapper.ts) | Give GitHub tool rendering and output budgets a dedicated renderer. |
-| bots-chat | [bot-message.mapper.ts](../../../../apps/api/src/bots-chat/bot-message.mapper.ts) | Decode persisted message variants with typed readers at the persistence boundary. |
-| automations | [automation-run.mapper.ts](../../../../apps/api/src/automations/automation-run.mapper.ts) | Move launch planning and cause selection to their business owners. |
-| bots-chat | [bot-session-tool.mapper.ts](../../../../apps/api/src/bots-chat/bot-session-tool.mapper.ts) | Separate session planning policy from text rendering. |
+| bots-chat | [bot-message.mapper.ts](../../../../apps/api/src/bots-chat/database/bot-message.mapper.ts) | Decode persisted message variants with typed readers at the persistence boundary. |
+| automations | [automation-run.mapper.ts](../../../../apps/api/src/automations/database/automation-run.mapper.ts) | Move launch planning and cause selection to their business owners. |
+| bots-chat | [bot-session-text.policy.ts](../../../../apps/api/src/bots-chat/application/sessions/bot-session-text.policy.ts) | Separate session planning policy from text rendering. |
 
 ### Mapper reads domain events (1)
 
 | Owner | File | Reason and proposed resolution |
 | --- | --- | --- |
-| hosts | [host.mapper.ts](../../../../apps/api/src/hosts/host.mapper.ts) | Have Hosts project raised facts into timeline entries outside the mapper. |
+| hosts | [host.mapper.ts](../../../../apps/api/src/hosts/database/host.mapper.ts) | Have Hosts project raised facts into timeline entries outside the mapper. |
 
 ### Response outside mapper (8)
 

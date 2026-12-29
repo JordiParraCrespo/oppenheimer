@@ -13,12 +13,6 @@ import type { SessionTerminalOutcome } from '../../../sessions/application/termi
 import { CreateSessionCommand } from '../../../sessions/commands/create-session/create-session.command';
 import { DriveSessionTerminalCommand } from '../../../sessions/commands/drive-session-terminal/drive-session-terminal.command';
 import type { SessionCommandResult } from '../../../sessions/domain/session-command.types';
-import {
-  DEFAULT_TERMINAL_WAIT_SECONDS,
-  type TerminalToolInput,
-  terminalCommandIdOf,
-  toTerminalDriveRequest,
-} from '../../bot-terminal-tool.mapper';
 import { BOT_SESSION_PERMISSION } from '../../domain/sessions/bot-session-launch.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../domain/tools/bot-tool-idempotency.policy';
@@ -34,6 +28,12 @@ import {
 } from '../tools/bot-tool.factory';
 import { invalidBodyRefusal } from './bot-session-plan.policy';
 import { describeTerminal, terminalTypeSummary } from './bot-terminal.policy';
+import {
+  DEFAULT_TERMINAL_WAIT_SECONDS,
+  type TerminalToolInput,
+  terminalCommandIdOf,
+  toTerminalDriveRequest,
+} from './bot-terminal-request.factory';
 
 const sessionId = z.uuid().describe(promptText('sessions/tools-terminal.session-id'));
 

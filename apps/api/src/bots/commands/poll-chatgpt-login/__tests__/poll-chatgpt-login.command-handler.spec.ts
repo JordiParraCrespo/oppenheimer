@@ -5,8 +5,8 @@ import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
 import { chatgptCredentialResolverFake } from '../../../__tests__/bots-collaborators.spec-support';
 import { chatgptAuthFake } from '../../../__tests__/bots-ports.spec-support';
 import type { ChatgptCredentialResolver } from '../../../application/model-access/chatgpt-credential.resolver';
+import { loginFlowText } from '../../../application/model-access/chatgpt-sign-in.factory';
 import { ModelProviderResolver } from '../../../application/model-access/model-provider.resolver';
-import { ChatgptSignInMapper } from '../../../chatgpt-sign-in.mapper';
 import type {
   ChatgptAuthPort,
   ChatgptDevicePoll,
@@ -51,10 +51,9 @@ const sealer: ProviderKeySealerPort = {
     return text.slice('sealed:'.length);
   },
 };
-const mapper = new ChatgptSignInMapper();
 
 function flowId(overrides: { organizationId?: string; expiresAt?: Date } = {}): string {
-  const flow = mapper.toLoginFlow({
+  const flow = loginFlowText({
     deviceAuthId: 'device-placeholder',
     userCode: 'ABCD-1234',
     organizationId: overrides.organizationId ?? organizationId,
@@ -72,7 +71,6 @@ function setup(poll: () => Promise<ChatgptDevicePoll>) {
     new ModelProviderResolver(sealer),
     chatgptAuthFake(auth),
     sealer,
-    mapper,
     chatgptCredentialResolverFake(chatgpt),
     cache,
   );

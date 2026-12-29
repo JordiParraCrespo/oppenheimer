@@ -19,7 +19,6 @@ import {
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/turns/bot-owner-scope.resolver';
-import { BotTurnMapper } from '../../../bot-turn.mapper';
 import type { CheckBack } from '../../../infrastructure/bot-check-backs.port';
 import { WakeOnCheckBackCommand } from '../wake-on-check-back.command';
 import { WakeOnCheckBackCommandHandler } from '../wake-on-check-back.command-handler';
@@ -64,7 +63,6 @@ function setup(options: {
     stream,
     botModelAccessResolverFake(access),
     botOwnerScopeResolverFake(owners),
-    new BotTurnMapper(),
   );
   const run = () => handler.execute(new WakeOnCheckBackCommand({ look: LOOK }));
   return { turns, stream, owners, run };

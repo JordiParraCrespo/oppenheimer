@@ -11,9 +11,9 @@ import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { type BotFollowUpStatus, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
-import { BotFollowUpMapper } from '../bot-follow-up.mapper';
 import type { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
 import { FOLLOW_UP_JOB, type FollowUpJob } from '../domain/follow-ups/bot-follow-up.policy';
+import { BotFollowUpMapper } from './bot-follow-up.mapper';
 import { BotFollowUpOrmEntity } from './bot-follow-up.orm-entity';
 import type { BotFollowUpPage, BotFollowUpRepositoryPort } from './bot-follow-up.repository.port';
 

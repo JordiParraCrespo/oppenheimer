@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
 import type { SessionShareEntity } from '../domain/sharing/session-share.entity';
-import { SessionShareMapper } from '../session-share.mapper';
+import { SessionShareMapper } from './session-share.mapper';
 import { SessionShareOrmEntity } from './session-share.orm-entity';
 import type { SessionShareRepositoryPort } from './session-share.repository.port';
 
