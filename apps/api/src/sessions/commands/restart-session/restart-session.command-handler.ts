@@ -10,7 +10,8 @@ import type {
   SessionDispatchPort,
 } from '../../application/launch/session-dispatch.port';
 import { SessionLaunchSpecFactory } from '../../application/launch/session-launch.factory';
-import { type HostSession, SessionLoaderResolver } from '../../application/session-loader.resolver';
+import type { HostSession } from '../../application/session-loader.port';
+import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';

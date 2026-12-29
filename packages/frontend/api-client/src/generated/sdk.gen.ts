@@ -1900,21 +1900,6 @@ export const issueAttachTicket = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * Open one of a session's ports in a preview
- *
- * A URL on the port's own preview origin carrying a single-use ticket (60 seconds). The origin redeems it, keeps the reader in a cookie of its own, and serves the session's dev server through its host's runner, as if from `localhost:<port>`. Judged again at redemption and every minute after, as a terminal is.
- */
-export const issueSessionPreview = <ThrowOnError extends boolean = false>(options: Options<IssueSessionPreviewData, ThrowOnError>): RequestResult<IssueSessionPreviewResponses, IssueSessionPreviewErrors, ThrowOnError> => (options.client ?? client).post<IssueSessionPreviewResponses, IssueSessionPreviewErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/previews',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * Set who a session is shared with
  *
  * The people a share for specific people names, nothing else changed. To remove the last one, stop sharing.
@@ -2366,17 +2351,6 @@ export const updateHostPreferences = <ThrowOnError extends boolean = false>(opti
 export const searchHostFolders = <ThrowOnError extends boolean = false>(options: Options<SearchHostFoldersData, ThrowOnError>): RequestResult<SearchHostFoldersResponses, SearchHostFoldersErrors, ThrowOnError> => (options.client ?? client).get<SearchHostFoldersResponses, SearchHostFoldersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/hosts/{id}/folders/search',
-    ...options
-});
-
-/**
- * List the ports a session listens on
- *
- * The TCP ports the session's own processes listen on, from 1024 up, asked of its host's runner now: what its Browser tab can open. Nothing is cached.
- */
-export const findSessionPorts = <ThrowOnError extends boolean = false>(options: Options<FindSessionPortsData, ThrowOnError>): RequestResult<FindSessionPortsResponses, FindSessionPortsErrors, ThrowOnError> => (options.client ?? client).get<FindSessionPortsResponses, FindSessionPortsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sessions/{id}/ports',
     ...options
 });
 
@@ -3040,6 +3014,32 @@ export const findCloudAgentRepositoriesPage = <ThrowOnError extends boolean = fa
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/cloud-agents/providers/{provider}/repositories/page',
     ...options
+});
+
+/**
+ * List the ports a session listens on
+ *
+ * The TCP ports the session's own processes listen on, from 1024 up, asked of its host's runner now: what its Browser tab can open. Nothing is cached.
+ */
+export const findSessionPorts = <ThrowOnError extends boolean = false>(options: Options<FindSessionPortsData, ThrowOnError>): RequestResult<FindSessionPortsResponses, FindSessionPortsErrors, ThrowOnError> => (options.client ?? client).get<FindSessionPortsResponses, FindSessionPortsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/ports',
+    ...options
+});
+
+/**
+ * Open one of a session's ports in a preview
+ *
+ * A URL on the port's own preview origin carrying a single-use ticket (60 seconds). The origin redeems it, keeps the reader in a cookie of its own, and serves the session's dev server through its host's runner, as if from `localhost:<port>`. Judged again at redemption and every minute after, as a terminal is.
+ */
+export const issueSessionPreview = <ThrowOnError extends boolean = false>(options: Options<IssueSessionPreviewData, ThrowOnError>): RequestResult<IssueSessionPreviewResponses, IssueSessionPreviewErrors, ThrowOnError> => (options.client ?? client).post<IssueSessionPreviewResponses, IssueSessionPreviewErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sessions/{id}/previews',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

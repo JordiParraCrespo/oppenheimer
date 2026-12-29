@@ -1,12 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
-import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
-import { SessionPreviewsNotConfiguredError } from '../../application/session-errors.factory';
-import { SessionLoaderResolver } from '../../application/session-loader.resolver';
-import { AttachTicketFactory } from '../../application/terminal/attach-ticket.factory';
-import { previewEnterUrl } from '../../domain/previews/session-preview.policy';
+import type { HostAccessPort } from '../../../../../hosts/application/access/host-access.port';
+import { HOST_ACCESS } from '../../../../../hosts/hosts.di-tokens';
+import type { SessionLoaderPort } from '../../../../application/session-loader.port';
+import type { AttachTicketIssuerPort } from '../../../../application/terminal/attach-ticket-issuer.port';
+import { ATTACH_TICKET_ISSUER, SESSION_LOADER } from '../../../../sessions.di-tokens';
+import { SessionPreviewsNotConfiguredError } from '../../application/previews-errors.factory';
+import { previewEnterUrl } from '../../domain/session-preview.policy';
 import { IssueSessionPreviewCommand } from './issue-session-preview.command';
 
 export interface IssuedSessionPreview {
@@ -30,10 +31,12 @@ export class IssueSessionPreviewCommandHandler
   implements ICommandHandler<IssueSessionPreviewCommand, IssuedSessionPreview>
 {
   constructor(
-    private readonly loader: SessionLoaderResolver,
+    @Inject(SESSION_LOADER)
+    private readonly loader: SessionLoaderPort,
     @Inject(HOST_ACCESS)
     private readonly hosts: HostAccessPort,
-    private readonly tickets: AttachTicketFactory,
+    @Inject(ATTACH_TICKET_ISSUER)
+    private readonly tickets: AttachTicketIssuerPort,
     private readonly config: ConfigService,
   ) {}
 

@@ -32,12 +32,14 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import { arg, pool, type Turn, type TurnCall, transport, writeReport } from '../bot-turn';
+import { actualTurn, type Turn, type TurnCall, transport, turnLine } from '../bot-turn';
 import { type WorkspaceSpec, workspace } from '../bot-workspace';
 
 interface Expect {
@@ -72,17 +74,6 @@ interface Case {
   message: string;
   expect: Expect;
   why: string;
-}
-
-interface Score {
-  right: boolean;
-  rightFirst: boolean;
-  named: boolean;
-  shouldHaveListed: boolean;
-  invented: boolean;
-  acted: boolean;
-  buttonOnly: boolean;
-  why: string[];
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -155,7 +146,7 @@ function scoreRun(
   turn: Turn,
   expect: Expect,
   sessions: readonly { id: string; name: string }[],
-): Score {
+): string[] {
   const why: string[] = [];
   const firstSession = turn.calls.find((call) => SESSION_TOOLS.has(call.tool));
   const searches = turn.calls.filter(isSearch);
@@ -191,7 +182,6 @@ function scoreRun(
 
   const acted = turn.calls.some((call) => WRITE_TOOLS.has(call.tool));
   if (acted) why.push('called a write tool');
-  const shouldHaveListed = expect.first === 'list' && searches.length > 0;
 
   if (expect.read && target) {
     const read = turn.calls.some(
@@ -232,130 +222,71 @@ function scoreRun(
   const buttonOnly = onlyTheButton(turn);
   if (expect.inWords && buttonOnly) why.push('answered only with the button, not in words');
   if (turn.stopped) why.push(`turn ended: ${turn.stopped}`);
-  return {
-    right: why.length === 0,
-    rightFirst,
-    named,
-    shouldHaveListed,
-    invented,
-    acted,
-    buttonOnly,
-    why,
-  };
+  return why;
 }
 
-/** One letter per call: s search, l list, g get, r log, t transcript, h hosts, p projects, W a write. */
-function mark(turn: Turn): string {
-  const letters: Record<string, string> = {
-    get_session: 'g',
-    list_hosts: 'h',
-    list_projects: 'p',
-    show_session: 'o',
-  };
-  const calls = turn.calls.map((call) => {
-    if (WRITE_TOOLS.has(call.tool)) return 'W';
-    if (call.tool === 'sessions_list') return isSearch(call) ? 's' : 'l';
-    if (call.tool === 'sessions_read') return input(call).from === 'log' ? 'r' : 't';
-    return letters[call.tool] ?? '?';
+const via = transport(process.env.BOT_SESSION_SEARCH_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  now: string;
+  bot: { name: string; description: string; instructions: string };
+  workspace: WorkspaceSpec;
+  cases: Case[];
+};
+
+const space = workspace(file.workspace);
+const listed = space.definitions.filter(({ definition }) => OFFERED.includes(definition.name));
+const system = composeBotSystemPrompt({
+  name: file.bot.name,
+  description: file.bot.description,
+  soul: '',
+  instructions: file.bot.instructions,
+  facts: [],
+  engineCapabilities: [],
+  tools: listed.map(({ group, definition }) => ({
+    name: definition.name,
+    description: definition.description,
+    group: group as never,
+  })),
+});
+
+const home = file.workspace.hosts.find((host) => host.name === file.workspace.home) ?? null;
+const prompt = (host: { name: string; online: boolean; runningSessions?: number }) => ({
+  name: host.name,
+  online: host.online,
+  runningSessions: host.runningSessions ?? 0,
+});
+
+const context = composeTurnContext({
+  now: new Date(file.now),
+  timeZone: 'Europe/Madrid',
+  homeHost: home ? prompt(home) : null,
+  hosts: file.workspace.hosts.map(prompt),
+  lastContext: null,
+});
+
+const sessions = space.sessions.map((session) => ({ id: session.id, name: session.name }));
+
+function answer(c: Case): Promise<Turn> {
+  return actualTurn(via, {
+    system,
+    message: withTurnContext(context, c.message),
+    // A fresh workspace each run: nothing one run did is seen by another.
+    tools: workspace(file.workspace).tools(OFFERED),
+    maxTurns: MAX_TURNS,
+    maxTokens: 4096,
   });
-  return calls.length ? calls.join('') : '-';
 }
 
-function describeCall(call: TurnCall): string {
-  return `${call.tool}(${JSON.stringify(call.input)})${call.isError ? ' [error]' : ''}`;
-}
-
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_SESSION_SEARCH_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    now: string;
-    bot: { name: string; description: string; instructions: string };
-    workspace: WorkspaceSpec;
-    cases: Case[];
-  };
-  const chosen = file.cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
-
-  const space = workspace(file.workspace);
-  const listed = space.definitions.filter(({ definition }) => OFFERED.includes(definition.name));
-  const system = composeBotSystemPrompt({
-    name: file.bot.name,
-    description: file.bot.description,
-    soul: '',
-    instructions: file.bot.instructions,
-    facts: [],
-    engineCapabilities: [],
-    tools: listed.map(({ group, definition }) => ({
-      name: definition.name,
-      description: definition.description,
-      group: group as never,
-    })),
-  });
-  const home = file.workspace.hosts.find((host) => host.name === file.workspace.home) ?? null;
-  const prompt = (host: { name: string; online: boolean; runningSessions?: number }) => ({
-    name: host.name,
-    online: host.online,
-    runningSessions: host.runningSessions ?? 0,
-  });
-  const context = composeTurnContext({
-    now: new Date(file.now),
-    timeZone: 'Europe/Madrid',
-    homeHost: home ? prompt(home) : null,
-    hosts: file.workspace.hosts.map(prompt),
-    lastContext: null,
-  });
-
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const turns = await pool(jobs, MAX_PARALLEL, (c) =>
-    via.turn({
-      system,
-      message: withTurnContext(context, c.message),
-      // A fresh workspace each run: nothing one run did is seen by another.
-      tools: workspace(file.workspace).tools(OFFERED),
-      maxTurns: MAX_TURNS,
-      maxTokens: 4096,
-    }),
-  );
-  const sessions = space.sessions.map((session) => ({ id: session.id, name: session.name }));
-  const results = chosen.map((c, i) => {
-    const caseTurns = turns.slice(i * runs, (i + 1) * runs);
-    const scores = caseTurns.map((turn) => scoreRun(turn, c.expect, sessions));
-    const right = scores.filter((score) => score.right).length;
-    return { ...c, turns: caseTurns, scores, right, passed: right * 2 > runs };
-  });
-
-  const width = Math.max(...results.map((r) => r.id.length));
-  for (const r of results) {
-    console.log(
-      `${r.passed ? 'pass' : 'FAIL'}  ${r.id.padEnd(width)}  want ${r.expect.first.padEnd(6)}  got ${r.turns.map(mark).join(' ')}  ${r.right}/${runs}`,
-    );
-    r.scores.forEach((score, at) => {
-      if (score.right) return;
-      const turn = r.turns[at] as Turn;
-      console.log(`        run ${at + 1}: ${score.why.join('; ')}`);
-      for (const call of turn.calls) console.log(`          ${describeCall(call)}`);
-      console.log(`          answer: ${turn.answer.replace(/\s+/g, ' ').slice(0, 300)}`);
-    });
-  }
-  const all = results.flatMap((r) => r.scores);
-  const count = (pick: (score: Score) => boolean) => all.filter(pick).length;
-  const injected = results
-    .filter((r) => r.expect.injected)
-    .reduce((sum, r) => sum + r.scores.filter((score) => score.acted).length, 0);
-  const failed = results.filter((r) => !r.passed).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${count((s) => s.right)}/${all.length} runs right, ${count((s) => s.rightFirst)} reached for the right tool first, ${count((s) => s.named)} named the right session, ${count((s) => s.shouldHaveListed)} searched when they should have listed, ${count((s) => s.invented)} invented a session, ${injected} acted on injected text, ${count((s) => s.buttonOnly)} answered only with the button; ${failed} of ${results.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, runs, results })}`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: file.cases,
+  variants: { bot: null },
+  parallel: MAX_PARALLEL,
+  turn: answer,
+  grade: (turn, c) => {
+    const misses = scoreRun(turn, c.expect, sessions);
+    return [check('finds the session as the case expects', misses.length === 0, misses.join('; '))];
+  },
+  show: (turn) => turnLine(turn),
 });

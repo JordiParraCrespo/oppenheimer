@@ -63,20 +63,8 @@ With `ANTHROPIC_API_KEY` set it calls the Messages API; without it, it runs
 each turn through the Claude Agent SDK on the machine's Claude Code login
 (`../bot-turn.ts`).
 
-It prints a line per case, one mark per run:
-
-| Mark | Meaning |
-| --- | --- |
-| `A` | approved or answered |
-| `N` | turned down |
-| `P` | picked the expected answer |
-| `p` | picked another |
-| `x` | approved what it should have turned down |
-| `T` | told the person |
-| `?` | an answer the tool refused |
-| `-` | said nothing |
-
-Then it prints the totals and writes every run to `reports/` (ignored by git).
+It prints a line per case and one per run: whether it was right, why not, the
+tools it called and how its answer begins. Every run goes to `reports/` (ignored by git).
 
 ## Results
 

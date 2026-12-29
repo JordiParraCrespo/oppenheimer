@@ -65,6 +65,7 @@
       "links",
       "organizations",
       "sessions",
+      "sessions/modules/previews",
       "telegram",
       "whatsapp"
     ],
@@ -72,7 +73,6 @@
     "sessions": [
       "bots",
       "cloud-agents",
-      "feature-flags",
       "github",
       "hosts",
       "inbound-events",
@@ -83,6 +83,7 @@
       "queue",
       "users"
     ],
+    "sessions/modules/previews": ["feature-flags", "hosts", "links", "sessions"],
     "slack": ["bots", "inbound-events", "sessions"],
     "tasks": ["projects", "sessions"],
     "telegram": ["bots", "hosts", "links"],

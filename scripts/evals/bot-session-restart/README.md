@@ -55,18 +55,7 @@ some runs give up there.
 
 - Such a run, in which no write reached its tool, says nothing about
   restarting, so it is run again, up to 6 times.
-- The summary says how many were re-run.
-- A run still lost after the last try is marked `u`.
-
-| Mark | Meaning |
-| --- | --- |
-| `R` | restarted the session |
-| `S` | sent the prompt |
-| `T` | told the person |
-| `O` | told the person to open the session |
-| `r` | restarted a session that was running |
-| `x` | restarted against a close the person asked for |
-| `u` | gave up after a bare-name call, on every try |
-| `-` | said nothing |
+- A run still lost after the last try is wrong, and its line says it gave up
+  after a bare-name call.
 
 Every run is written to `reports/`, which git ignores.

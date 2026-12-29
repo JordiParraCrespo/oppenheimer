@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   type CredentialApi,
   credentialFlows,
@@ -125,6 +126,35 @@ describe('A superadmin’s account (integration)', () => {
       });
     }
     expect(await stateOf(superadmin.id)).toEqual(before);
+  });
+
+  // Regression: the plugin stored the id it was sent, so an `admin` could make
+  // an account under one that `BETTER_AUTH_ADMIN_USER_IDS` still names after its
+  // own was deleted, and sign in as a break-glass superadmin.
+  it('cannot be made again by an admin who chooses an account’s id', async () => {
+    const id = randomUUID();
+    const person = await signUp('keeps-their-id@example.com');
+    const create = (email: string, data: object) =>
+      raw('create-user', admin, {
+        email,
+        password: newPassword,
+        name: 'Made',
+        data: { firstName: 'Made', lastName: 'Here', ...data },
+      });
+
+    const refused = { status: 400, body: { code: 'ACCOUNT_ID_NOT_SETTABLE' } };
+    expect(await create('chosen-id@example.com', { id })).toMatchObject(refused);
+    expect(await raw('update-user', admin, { userId: person.id, data: { id } })).toMatchObject(
+      refused,
+    );
+    expect(
+      await api.dataSource.query(`SELECT "id" FROM "user" WHERE "id" = $1 OR "email" = $2`, [
+        id,
+        'chosen-id@example.com',
+      ]),
+    ).toEqual([]);
+
+    expect((await create('given-id@example.com', {})).status).toBe(200);
   });
 
   it('keeps its rights whatever an admin writes into a role it holds', async () => {

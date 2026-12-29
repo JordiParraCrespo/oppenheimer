@@ -26,17 +26,24 @@ export function permissionChoices(prompt: ChatPermissionPrompt): PermissionChoic
     always: 1,
     decline: 2,
     deny: 3,
-    mode: 4,
+    back: 4,
+    mode: 5,
   };
   return prompt.options
     .filter((option) => option.kind !== null && option.kind !== 'mode')
     .map((option) => {
       const kind = option.kind ?? 'mode';
-      const rest = option.label.replace(/^(?:Yes|No),?\s*(?:and\s+)?/i, '').trim();
+      // The row says "Always allow" itself, so the agent's words go on from there.
+      const rest = option.label
+        .replace(/^(?:Yes|No),?\s*(?:and\s+)?/i, '')
+        .replace(/^(?:always allow|allow always)\b\s*/i, '')
+        .trim();
       return {
         option: option.index,
         kind,
-        words: kind === 'always' || kind === 'decline' ? capital(rest) || null : null,
+        // A step's "always" confirms the one picked before it, whose rule it says itself.
+        words:
+          (kind === 'always' && !prompt.step) || kind === 'decline' ? capital(rest) || null : null,
       };
     })
     .sort((a, b) => rank[a.kind] - rank[b.kind] || a.option - b.option);
