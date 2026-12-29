@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // What answers the verification guard's eval check (`.agents/hooks/verification.mjs`)
-// besides a green eval, which records itself (`recordEvalOnSuccess`):
+// besides a green eval, which records itself:
 //
 //   node scripts/evals/record.mjs --skip "<why no eval can see this change>"
 //   node scripts/evals/record.mjs --status

@@ -63,7 +63,7 @@ export class BotFollowUpEntity extends VersionedAggregateRoot<BotFollowUpProps> 
     return followUp;
   }
 
-  /** A bot promises to follow something up, with its first look due at `firstLookAt`. */
+  /** A bot promises to follow something up. Nothing is due until its first look is scheduled. */
   static start(props: {
     organizationId: string;
     botId: string;
