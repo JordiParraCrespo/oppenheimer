@@ -46,6 +46,17 @@ const FUNCTIONS = [UNIT, `${UNIT}/host-problems`, CONSOLE].map((at) => `${at}/li
 /** A path or a line for each of these words. */
 const forEachOf = (words, said) => words.split(' ').map(said);
 
+/** The kinds of file, beside a handler and a repository, in which a write or a list can be. */
+const APPLICATION = forEachOf(
+  'domain-event-handler resolver policy factory',
+  (kind) => `${HOSTS}/application/host-usage.${kind}.ts`,
+);
+const REACHES_OUT = forEachOf(
+  'adapter gateway',
+  (kind) => `${HOSTS}/infrastructure/host-facts.${kind}.ts`,
+);
+const PROCESSOR = `${HOSTS}/infrastructure/host-usage.processor.ts`;
+
 const PRODUCT_NOTES = forEachOf('decisions roadmap', (note) => `product/${note}.md`);
 
 /** The questions on a decision, each with the kinds of file that it has to be asked about. */
@@ -230,8 +241,10 @@ const RAISES = {
     ],
   ],
   'two-edits-both-hold': [
-    [GUARD, ['    await this.hosts.touch(host);']],
-    [`${HOSTS}/application/host-pairing.factory.ts`, ['    await this.hosts.touch(host);']],
+    ...[GUARD, PROCESSOR, ...APPLICATION, ...REACHES_OUT].map((path) => [
+      path,
+      ['    await this.hosts.touch(host);'],
+    ]),
     [
       HANDLER,
       forEachOf(
@@ -254,6 +267,13 @@ const RAISES = {
     [REQUEST, ['  limit: number;']],
     [RESPONSE, ["    additionalProperties: { type: 'string' },"]],
     [REPOSITORY, ['    if (page.nextCursor === null) return rows;', '    return { rows, meta };']],
+    ...[
+      `${HOSTS}/queries/find-hosts/find-hosts.query-handler.ts`,
+      `${HOSTS}/queries/find-hosts/find-hosts.http.controller.ts`,
+      `${HOSTS}/application/host-usage.resolver.ts`,
+      `${HOSTS}/host.mapper.ts`,
+      ...REACHES_OUT,
+    ].map((path) => [path, ['    return { rows, meta };']]),
     [
       'packages/frontend/consumer/src/react/hosts/use-host.ts',
       [
@@ -684,28 +704,6 @@ for (const [id, paths] of Object.entries(ASKED_OF_ANY_CHANGE)) {
 }
 
 // Regression: a question named the folders of a module, and what was one folder deeper went by.
-// Regression: a question about `apps/api/src/*/` left out the modules that are inside another one.
-test('a question on the API is asked in a module inside another as well', () => {
-  const listed = [
-    ...Object.values(ASKED_OF_ANY_CHANGE).flat(),
-    ...Object.values(RAISES).flatMap((gains) => gains.map(([path]) => path)),
-    `${HOSTS}/hosts.module.ts`,
-  ];
-  const own = [...new Set(listed)].filter((path) => path.startsWith(`${HOSTS}/`));
-  const missed = QUESTIONS.flatMap(({ id, paths }) =>
-    own
-      .filter((path) => isIn(paths, path))
-      .filter((path) => !isIn(paths, path.replace(HOSTS, 'apps/api/src/fleet/modules/hosts')))
-      .map((path) => ({ id, path })),
-  );
-  // These two are about some modules, by their names.
-  const named = ['host-stays-the-record', 'nobody-gives-more-than-they-hold'];
-  assert.deepEqual(
-    missed.filter(({ id }) => !named.includes(id)),
-    [],
-  );
-});
-
 test('a question on the console is asked in every place where a module can have such a file', () => {
   const missed = QUESTIONS.flatMap(({ id, paths }) =>
     [DRAWN, HOOKS, FUNCTIONS]

@@ -261,7 +261,7 @@
     "rule": "AGENTS.md#Hard rules",
     "paths": [
       "apps/api/src/**/prompts/**/*.md",
-      "apps/api/src/bots-chat/application/**/*tool*.factory.ts",
+      "apps/api/src/bots-chat/**/application/**/*tool*.factory.ts",
       "packages/agents-sdk/src/**/!(*.spec).ts",
       "packages/backend/{agents,llm}/src/**/!(*.spec).ts",
       "apps/mcp/src/tools/!(*.spec).ts"

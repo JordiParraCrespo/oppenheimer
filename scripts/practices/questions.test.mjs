@@ -54,6 +54,23 @@ test('each question is about files that are there, by every glob it names and ea
   );
 });
 
+/** The folders of `apps/api/src` that are no module. */
+const NO_MODULE = '(?:config|database|__tests__)/';
+/** Files of a module by a pattern that looks in its own folders alone: `src/hosts/domain/*.ts`. */
+const IN_ITS_OWN_FOLDERS = new RegExp(
+  `^apps/api/src/(?!\\*\\*/|${NO_MODULE})[^/]+/(?!\\*\\*/).*\\*`,
+);
+
+// Regression: tools of the bots moved into a module inside theirs, and nine questions about tools were
+// no longer asked. The one before it still found the others, so nothing said so.
+test('a question on files of a module is about the modules inside it as well', () => {
+  const globs = QUESTIONS.flatMap(({ id, paths }) => paths.map((glob) => ({ id, glob })));
+  assert.deepEqual(
+    globs.filter(({ glob }) => IN_ITS_OWN_FOLDERS.test(glob)),
+    [],
+  );
+});
+
 /**
  * As much as one theme needs. What a pattern leaves out, `(?!…)`, is not counted: a list of
  * patterns finds what any of them does, so only the rest can be split.

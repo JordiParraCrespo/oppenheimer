@@ -11,8 +11,8 @@ is run through the evals that cover it before the branch is pushed. The
 paths are `CHECKS.evals` in `.agents/hooks/verification.mjs`: the bots
 (`apps/api/src/bots-chat/`, `apps/api/src/bots/domain/`), the agent engines
 (`packages/backend/agents/`, `packages/agents-sdk/`), the LLM package (`packages/backend/llm/`), every
-`domain/prompts/` folder, the guide bots read (`packages/shared/src/guide/`), session titles, the voice polish and pull request
-briefs. The verification guard (`.agents/hooks/verify-guard.mjs`) refuses
+`domain/prompts/` folder, the guide bots read (`packages/shared/src/guide/`), session titles and the voice
+polish. The verification guard (`.agents/hooks/verify-guard.mjs`) refuses
 the push until one of these answers the change as it is now:
 
 - **an eval that exits green.** It records itself in `.evals/passed.json`

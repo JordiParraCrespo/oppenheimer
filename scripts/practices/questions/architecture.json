@@ -199,7 +199,7 @@
     "paths": [
       "apps/mcp/src/tools/!(*.spec).ts",
       "apps/cli/src/commands/!(*.spec).ts",
-      "apps/api/src/bots-chat/application/**/*tool*.factory.ts"
+      "apps/api/src/bots-chat/**/application/**/*tool*.factory.ts"
     ],
     "ask": "For each new or changed MCP tool, bot tool and `opp` command: does it run the same command or query as the route behind the console's button, need that route's scope, and hold no rule, limit or default of its own?"
   },
@@ -208,7 +208,7 @@
     "rule": ".agents/rules/scopes-and-credentials.md#A scope grants no more than its name",
     "paths": [
       "apps/api/src/**/*.http.controller.ts",
-      "apps/api/src/bots-chat/application/**/*tool*.factory.ts",
+      "apps/api/src/bots-chat/**/application/**/*tool*.factory.ts",
       "apps/mcp/src/tools/!(*.spec).ts",
       "packages/shared/src/scopes/!(*.spec).ts"
     ],
@@ -219,7 +219,7 @@
     "id": "guest-gets-only-their-own",
     "rule": ".agents/rules/scopes-and-credentials.md#A scope grants no more than its name",
     "paths": [
-      "apps/api/src/bots-chat/application/{turns,channels,messages,memory,tools}/**/!(*.spec|*.spec-support).ts",
+      "apps/api/src/bots-chat/**/{turns,channels,messages,memory,tools}/**/!(*.spec|*.spec-support).ts",
       "apps/api/src/{slack,telegram,whatsapp,artifacts}/**/!(*.spec|*.spec-support|*.gen).ts"
     ],
     "ask": "When the one who speaks or reads is not the owner (a contact, a guest of a channel, a shared link), is every message, memory, file and tool that reaches that turn or page theirs, or granted to them? Can you name the line that leaves out the owner's?"
@@ -266,7 +266,7 @@
       "apps/api/src/config/!(*.spec|list-page*).ts",
       "apps/api/src/main.ts",
       "docker/docker-compose.prod.yml",
-      "apps/api/src/{auth,hosts}/infrastructure/*.config.ts",
+      "apps/api/src/{auth,hosts}/**/infrastructure/*.config.ts",
       "apps/{cli/src/lib,mcp/src}/config.ts"
     ],
     "ask": "Leave each new or changed setting out, blank, and set to one letter. Does the app do what the comment beside it says: either stop at boot with a message that names it, because nothing works without it, or run with only that feature gone, its routes answering their own catalogued error, `resolveCapabilities()` naming it and its clients told, with no empty or made-up value sent to a service? Does the root `.env.example` list it, with a note?"
@@ -349,7 +349,7 @@
     "rule": ".agents/rules/nestjs-architecture.md#Event-driven async processing (transactional outbox)",
     "paths": [
       "apps/api/src/**/*.{entity,repository,command-handler}.ts",
-      "apps/api/src/workspace-events/application/event-handlers/*.ts"
+      "apps/api/src/workspace-events/**/application/event-handlers/*.ts"
     ],
     "adds": [
       "INSERT INTO|DELETE FROM|(?<!(FOR|KEY) )UPDATE [\"a-z$]|\\.(insert|save|update|delete|edit)\\w*\\(",
@@ -380,8 +380,8 @@
     "paths": [
       "packages/agents-sdk/src/**/!(*.spec|*.spec-support).ts",
       "packages/backend/agents/src/**/!(*.spec|*.spec-support).ts",
-      "apps/api/src/bots-chat/{application,domain}/**/!(*.spec|*.spec-support).ts",
-      "apps/api/src/bots-chat/infrastructure/*engine*.ts"
+      "apps/api/src/bots-chat/**/{application,domain}/**/!(*.spec|*.spec-support).ts",
+      "apps/api/src/bots-chat/**/infrastructure/*engine*.ts"
     ],
     "ask": "Sort what this change decides. Is what a turn does (call, go on, stop, compact, retry) in `packages/agents-sdk`, where a plain Node script could run it; who the bot is and what it may do in `bots/`; its conversation, storage, tools and delivery in `bots-chat/`; the words a model reads in `domain/prompts/`?"
   },

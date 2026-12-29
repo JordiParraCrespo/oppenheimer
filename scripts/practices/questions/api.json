@@ -91,7 +91,7 @@
     "rule": "apps/api/CONTRIBUTING.md#3. Query boundaries",
     "paths": [
       "apps/api/src/**/*.{http.controller,query-handler,command-handler,repository}.ts",
-      "apps/api/src/bots-chat/application/**/*tool*.factory.ts"
+      "apps/api/src/bots-chat/**/application/**/*tool*.factory.ts"
     ],
     "adds": [
       "@Param\\(|\\bscope, \\w|scope: AccessScope|scopedQuery|applyAccessScope|[tT]enantPredicate",
@@ -105,7 +105,7 @@
     "id": "row-past-the-last-is-reached",
     "rule": ".agents/rules/edge-cases.md#A list is read past its cap",
     "paths": [
-      "apps/api/src/bots-chat/application/**/*tool*.factory.ts",
+      "apps/api/src/bots-chat/**/application/**/*tool*.factory.ts",
       "apps/api/src/**/*-cursor.policy.ts",
       "packages/shared/src/schemas/!(*.spec).ts",
       "apps/{mcp,cli}/src/**/!(*.spec).ts",
@@ -255,7 +255,7 @@
     "id": "description-is-true",
     "rule": ".agents/rules/api-config.md#Swagger decorators required",
     "paths": [
-      "apps/api/src/bots-chat/application/**/*tool*.factory.ts",
+      "apps/api/src/bots-chat/**/application/**/*tool*.factory.ts",
       "apps/mcp/src/tools/!(*.spec).ts",
       "apps/api/src/**/*.{http.controller,probe.controller,dto,decorator}.ts",
       "packages/backend/core/src/{decorators,dtos,responses}/*.ts"
@@ -449,7 +449,7 @@
   {
     "id": "outward-tool-asks",
     "rule": "apps/api/CONTRIBUTING.md#13. The bot engine and SDK",
-    "paths": ["apps/api/src/bots-chat/application/**/*tool*.factory.ts"],
+    "paths": ["apps/api/src/bots-chat/**/application/**/*tool*.factory.ts"],
     "adds": "defineBotTool|\\basks\\b|readOnly|\\brun\\b",
     "ask": "Does each new or changed bot tool that sends, posts, starts or changes something outside Oppenheimer declare `asks`, with a card that says what the call will do and to whom? Is each one declared `readOnly` really without effect?"
   },

@@ -94,8 +94,8 @@ const AREAS = {
 /** Every tool area of the bots, each `bot-*-tools.factory.ts`, as the toolbox holds them. */
 const everyArea: { group: string; definitions(): BotToolDefinition[] }[] = [];
 async function loadEveryArea() {
-  const dir = join(HERE, '../../../apps/api/src/bots-chat/application');
-  // In whichever capability folder each sits, ordered by its own name.
+  const dir = join(HERE, '../../../apps/api/src/bots-chat');
+  // In whichever folder each sits, of a module inside this one too, ordered by its own name.
   const files = readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((path) => /^bot-.*-tools\.factory\.ts$/.test(basename(path)))
     .sort((a, b) => (basename(a) < basename(b) ? -1 : 1));
