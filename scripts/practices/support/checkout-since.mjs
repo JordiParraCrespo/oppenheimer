@@ -1,9 +1,9 @@
-/** A checkout as it is and as it was at a commit, for `readChange`. */
+/** A checkout as it is and as it was at a commit, for the practices and for `stale-sentences.mjs`. */
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LARGEST_ANSWER } from '../../.agents/hooks/branch.mjs';
-import { changeSince } from '../../.agents/hooks/change-since.mjs';
+import { LARGEST_ANSWER } from '../../../.agents/hooks/branch.mjs';
+import { changeSince } from '../../../.agents/hooks/change-since.mjs';
 
 const NEWLINE = 10;
 

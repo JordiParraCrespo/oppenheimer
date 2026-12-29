@@ -5,8 +5,8 @@
 // `pnpm check:practices` runs this file on every branch.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { matchesGlob } from 'node:path';
 import { test } from 'node:test';
-import { isIn } from '../../.agents/hooks/verification.mjs';
 import {
   apiSuitesNeeded,
   auditEvalNeeded,
@@ -228,7 +228,10 @@ test('a task whose result Turborepo saves has in its inputs what it reads outsid
     const outside = inputs.filter((input) => input.startsWith(FROM_ROOT));
     const named = [...globalDependencies, ...outside.map((each) => each.slice(FROM_ROOT.length))];
     const those = `the inputs of ${folder}#${task}`;
-    assert.ok(isIn(named, file), `${those} do not name ${file}`);
+    assert.ok(
+      named.some((glob) => matchesGlob(file, glob)),
+      `${those} do not name ${file}`,
+    );
     // The inputs that a task names replace its package's own files.
     assert.ok(inputs.includes(OWN_FILES), `${those} leave out its own files`);
   }

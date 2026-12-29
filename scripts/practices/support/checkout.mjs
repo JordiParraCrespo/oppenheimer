@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { branchBase, LARGEST_ANSWER } from '../../../.agents/hooks/branch.mjs';
 import { movesSince, PLAIN_DIFF } from '../../../.agents/hooks/change-since.mjs';
-import { checkoutSince } from '../../stale-sentences/checkout.mjs';
+import { checkoutSince } from './checkout-since.mjs';
 
 /**
  * Committed or not, a file counts as it is on the disk:
