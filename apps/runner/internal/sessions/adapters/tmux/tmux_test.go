@@ -125,7 +125,7 @@ func TestWindowsAreTheSessionsTabs(t *testing.T) {
 
 // A session killed by hand while its shell is watched leaves the view behind,
 // and a terminal that asks whether its window still runs must hear no.
-func TestTheWindowsOfASessionThatIsGoneAreNotItsViews(t *testing.T) {
+func TestAViewIsNotTakenForTheSessionItOutlived(t *testing.T) {
 	s := server(t)
 	ctx := context.Background()
 	if err := s.Create(ctx, "opp-gone~view~1", t.TempDir(), "", nil); err != nil {
@@ -133,6 +133,12 @@ func TestTheWindowsOfASessionThatIsGoneAreNotItsViews(t *testing.T) {
 	}
 	if windows, err := s.Windows(ctx, "opp-gone"); err == nil {
 		t.Fatalf("a session that is gone has windows: %+v", windows)
+	}
+	if exists, err := s.Has(ctx, "opp-gone"); err != nil || exists {
+		t.Fatalf("a session that is gone exists = %v, err = %v", exists, err)
+	}
+	if index, err := s.NewWindow(ctx, "opp-gone", t.TempDir(), ""); err == nil {
+		t.Fatalf("a tab opened in a session that is gone, as window %d", index)
 	}
 }
 

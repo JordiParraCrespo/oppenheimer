@@ -2,4 +2,4 @@
 "@oppenheimer/runner": patch
 ---
 
-A watched shell whose session was killed by hand is no longer taken for the session, so its terminal says it ended instead of attaching again.
+A session killed by hand while one of its shells was being watched no longer counts as running: the view left behind is not taken for it.
