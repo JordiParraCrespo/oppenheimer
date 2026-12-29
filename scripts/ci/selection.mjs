@@ -114,7 +114,7 @@ export const OWNED_PATHS = [
   [/^apps\/web-showcase\/src\//, '@oppenheimer/design-system-web'],
   // The test of the packages' import rules puts these manifests around its fixtures.
   [
-    /^packages\/(backend\/(core|ddd)|frontend\/[\w-]+|agents-sdk|shared)\/package\.json$/,
+    /^(apps\/mobile|packages\/(backend\/(core|ddd)|frontend\/[\w-]+|agents-sdk|shared))\/package\.json$/,
     '@oppenheimer/tsconfig',
   ],
   // A spec of the API's asks this test whether it still tries a rule that has no case there.

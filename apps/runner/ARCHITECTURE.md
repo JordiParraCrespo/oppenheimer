@@ -208,8 +208,8 @@ on a different `net.Listener`.
 | `packages/go` | other `packages/go` modules                                      | any app                          |
 
 `internal/arch/arch_test.go` enforces the table. It reads what every
-file imports, tests included, and what a `domain` uses of `net/http` and
-`path/filepath`, and fails with the offending file and rule. A
+file of `internal/` imports, tests included, and what a `domain` uses of
+`net/http` and `path/filepath`, and fails with the offending file and rule. A
 test is held to its package's row, except that it may import anything in its
 own context (the fakes, the adapters it drives) and any shared module, and one
 of `cli` or `daemon` any adapter. From

@@ -64,7 +64,7 @@ module.exports = function frontendDomain({ role }) {
       {
         name: 'repositories-call-the-api',
         comment:
-          'The API is called from a repository in modules/, where an answer becomes an entity and an error gets its name. A hook in react/ asks the module’s service through the container, as react/hosts.queries.ts does.',
+          'The API is called from a repository in modules/, where an answer becomes an entity and an error gets its name. A hook in react/ asks the module’s service through the container, as react/hosts.queries.ts does, and names no type of the client either: it has the entity’s.',
         severity: 'error',
         from: { path: '^src/react/', pathNot: '\\.(spec|test)\\.tsx?$|/__tests__/' },
         to: { path: '(^|/)api-client(/|$)' },

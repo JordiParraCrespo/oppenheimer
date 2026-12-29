@@ -9,13 +9,14 @@
  * is deleted.
  *
  * It reads what each `package.json` declares, not the imports: pnpm links a
- * package only what it declares, so an import cannot get ahead of the map.
+ * package only what it declares, so an import by name cannot get ahead of the
+ * map. One by path can: two files of `e2e` read `shared` and the console so.
  * `@oppenheimer/tsconfig` is everybody's and needs no entry.
  *
  *   node scripts/check-dependency-map.mjs
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain } from '../.agents/hooks/is-main.mjs';
@@ -85,7 +86,7 @@ export function manifestIn(directory, file) {
   }
 }
 
-/** Every workspace package's `package.json`, a new one that is not committed yet included. */
+/** Every workspace package's `package.json` that is on disk: a new one before it is committed too. */
 function manifests() {
   const files = execFileSync(
     'git',
@@ -95,6 +96,7 @@ function manifests() {
   return files
     .split('\n')
     .filter((file) => file !== '' && !file.includes('__fixtures__'))
+    .filter((file) => existsSync(join(root, file)))
     .map((file) => manifestIn(root, file));
 }
 
@@ -104,5 +106,5 @@ if (isMain(import.meta.url)) {
   for (const error of errors) console.error(`✗ ${error}`);
   if (errors.length > 0) process.exit(1);
   const edges = Object.values(packages).flat().length;
-  console.log(`Dependency map: ${edges} dependencies between packages, each listed and in use.`);
+  console.log(`Dependency map: ${edges} dependencies between packages, each declared and listed.`);
 }

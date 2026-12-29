@@ -197,7 +197,7 @@ test('step ids are unique, and every wait names a step of the plan', () => {
   for (const s of steps) for (const id of s.after ?? []) assert.ok(ids.includes(id), id);
 });
 
-test('an API reached only through copy it never reads runs no suite, but its unit tests', () => {
+test('an API reached only by files that its suites never read runs its unit tests alone', () => {
   const steps = plan({
     ...affected('@oppenheimer/api', '@oppenheimer/translations'),
     apiSuites: false,

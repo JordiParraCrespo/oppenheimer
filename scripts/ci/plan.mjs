@@ -167,8 +167,7 @@ export function plan(
   add('lint', 'Comment standard', 'pnpm', ['check:comments'], { lane: 'lint repo' });
   // The written rules a script can see (`scripts/practices/`), against ledgers of
   // the old breaches; and that every rule says what holds it (`rules-held.mjs`).
-  // With them, the check of `.env.example` and the tests of our tools that read the
-  // repository: any branch can break one.
+  // With them, the tests of our tools that read the repository: any branch can break one.
   add('lint', 'Practices', 'pnpm', ['check:practices'], { lane: 'lint practices' });
   if (toolsChanged) {
     // The practices one by one, the review step and the list of sentences that may be out of date.
@@ -178,7 +177,9 @@ export function plan(
     // What the hooks of an agent's session (`.agents/hooks/`) refuse and let through, case by case.
     add('lint', 'Agent hooks', 'pnpm', ['check:hooks'], { lane: 'lint repo' });
   }
-  // Which workspace package may depend on which: a new edge joins the list or fails.
+  // Which workspace package may depend on which: a new edge joins the list or fails. With it,
+  // two tests that read files of several packages, so any branch can break one: of `.env.example`,
+  // and of the two copies of the cloud chat hook.
   add('lint', 'Dependency map', 'pnpm', ['check:dependency-map'], { lane: 'lint repo' });
   add('lint', 'Feature flags', 'pnpm', ['check:flags']);
   add('lint', 'Dev bootstrap', 'pnpm', ['check:bootstrap'], { lane: 'lint repo' });

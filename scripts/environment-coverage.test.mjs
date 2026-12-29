@@ -10,7 +10,7 @@
  * `seedPassword('X')`. The example is shared with other apps, so a variable
  * the API does not read must be claimed by one of them in `OTHER_READERS`,
  * and the claim is checked against that reader's source. Any of them can take
- * out the last read of one, so `pnpm check:practices` runs this on every branch.
+ * out the last read of one, so `pnpm check:dependency-map` runs this on every branch.
  */
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

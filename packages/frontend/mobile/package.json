@@ -2,7 +2,7 @@
   "name": "@oppenheimer/frontend-mobile",
   "version": "0.1.0",
   "private": true,
-  "description": "What both Expo apps share below their routes: analytics, auth chrome, forms, i18n, layout, platform glue, theme.",
+  "description": "The phone app's kit, what its routes and features build on: analytics, auth chrome, forms, i18n, layout, platform glue, theme.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {

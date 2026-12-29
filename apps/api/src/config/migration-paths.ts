@@ -15,7 +15,9 @@ import { basename, dirname, join } from 'node:path';
 
 /**
  * Where a module is, under the source (or compiled) root: in it, or in the `modules/` of another.
- * `entity-paths.ts` finds the tables by the same.
+ * `entity-paths.ts` finds the tables by the same. The checks ask
+ * `packages/tsconfig/depcruise/api-modules.cjs`, which the build has not: `migration-paths.spec.ts`
+ * holds the two together.
  */
 export const MODULE_FOLDERS = ['*', '*/modules/*'];
 

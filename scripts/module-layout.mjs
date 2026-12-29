@@ -52,7 +52,7 @@ function placeProblem(path) {
   if (/[A-Z_]/.test(file)) return 'a file name is kebab-case (thing-row.tsx, not ThingRow.tsx)';
   if (path.startsWith('__tests__/')) return null;
   if (/\.(?:spec|test)\.tsx?$/.test(file)) {
-    return "a module's specs are in its __tests__/ (apps/web/src/sessions/__tests__/agent-note.spec.ts)";
+    return "a module's specs are in its __tests__/ (apps/web/src/sessions/__tests__/cloud-chat-setup.spec.ts)";
   }
   if (file.startsWith('use-') !== (dir === 'hooks')) {
     return dir === 'hooks'

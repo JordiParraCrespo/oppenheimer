@@ -400,9 +400,10 @@ name the jobs and split *those*.
   its failure included. An empty `PageBar` on a route the shell draws for is
   never the answer.
 - **`full` is only a box that is the pane** and must not scroll outside
-  itself: the session terminal, a bot's chat. A state of it that is not a route
-  (a session still being prepared) renders the kit's `PageFrame`, and so does a
-  page outside the console's shell (a shared artifact).
+  itself: the session terminal, a bot's chat, the Inbox, an artifact in Plan. A
+  state of it that is not a route (a session still being prepared) renders the
+  kit's `PageFrame`, and so does a page outside the console's shell (a shared
+  artifact).
 - **The pane owns its edge.** A screen takes drops with `usePaneDrop`; the
   pane listens and draws the outline. A child that reaches the frame's edge
   opts in with `data-bleed`; the frame cancels its gutter for it.

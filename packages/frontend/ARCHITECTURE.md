@@ -286,11 +286,11 @@ shapes the cruiser cannot: module names against the domain packages' lists, that
 an app has its code in its routes, its modules and what starts them, the layout
 of the console's modules and the kind directories of the phone app's features and
 of a kit's concern, what a file of a kind is (a `use-*` name in `hooks/`, no
-markup in `lib/`, specs in `__tests__/`, dialogs in `dialogs/`), the `index.ts`
-of a concern with no other file beside it, the route line cap, app files the kit
-already ships, a query a screen holds for one child, a form or a component that calls a hook which
-reads, two components in one app file, a component that never says its Suspense
-read failed later, TanStack's own
+markup in `lib/`; in the apps also specs in `__tests__/` and dialogs in
+`dialogs/`), the `index.ts` of a concern with no other file beside it, the route
+line cap, app files the kit already ships, a query a screen holds for one child, a
+form or a component that calls a hook which reads, two components in one app file, a
+component that never says its Suspense read failed later, TanStack's own
 `useQuery` in a package's React layer (the core's shares entities), a
 `refetchInterval` anywhere but the product package's `live-poll.ts`, a call to an effect in the console or the packages below it (the
 design system and the phone app are exempt), and that

@@ -28,7 +28,7 @@ From the root and from the matching subpath (`./analytics`, `./auth`,
 - **i18n** — the i18next instance, `LOCALE_STORAGE_KEY`, `setLocale`,
   `LanguageSwitcher`.
 - **theme** — `THEME`, `NAV_THEME`.
-- **auth** — the sign-in chrome both apps wear, mirroring
+- **auth** — the sign-in chrome of the phone app, mirroring
   `@oppenheimer/frontend-web`'s concern of the same name: `AuthLayout`, the
   `Auth*` primitives (title, subtitle, divider, note, form error, …),
   `PasswordInput`, `SocialLoginButtons`, the sign-in and password forms, and the

@@ -19,7 +19,7 @@ console on the computer.
 - NativeWind with `@oppenheimer/design-system-mobile`
 - TanStack Query, its cache persisted to MMKV
 - i18next over `@oppenheimer/translations`
-- React Hook Form with `zodResolver` over schemas from `@oppenheimer/shared`
+- React Hook Form with the kit's `useZodResolver` over schemas from `@oppenheimer/shared`
 - Better Auth Expo client, session stored in expo-secure-store
 
 ## Run it

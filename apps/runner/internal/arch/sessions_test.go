@@ -53,6 +53,8 @@ func TestAChangeThatIsNotHeldIsSeen(t *testing.T) {
 			func (a *App) listed() { a.changeHere(func() error { a.Sessions.RefreshAll(ctx); return nil }) }
 			func (a *App) ListSessions() { a.Sessions.RefreshAll(ctx) }`,
 		"cli/mcp.go": `package cli; var tools = []tool{{run: func(a *App) { a.Sessions.Stop(ctx, id) }}}`,
+		"cli/pause.go": `package cli
+			func (a *App) PauseSession(id string) { var sessions = a.Sessions; sessions.Pause(ctx, id) }`,
 		"cli/restart.go": `package cli
 			func wipe(view *sessionsapp.AccountSessions) { view.WipeAll(ctx) }
 			func restart(sessions *sessionsapp.Service) {
@@ -71,6 +73,7 @@ func TestAChangeThatIsNotHeldIsSeen(t *testing.T) {
 		"cli/accounts.go calls EndAll",
 		"cli/list.go calls RefreshAll",
 		"cli/mcp.go calls Stop",
+		"cli/pause.go calls Pause",
 		"cli/restart.go calls WipeAll",
 		"cli/restart.go calls Restart",
 		"cli/stop.go calls Stop",
@@ -167,6 +170,10 @@ func changesIn(decl ast.Decl) []string {
 				if name, ok := n.Lhs[i].(*ast.Ident); ok {
 					services[name.Name] = isService(value)
 				}
+			}
+		case *ast.ValueSpec:
+			for i, value := range n.Values {
+				services[n.Names[i].Name] = isService(value)
 			}
 		case *ast.SelectorExpr:
 			if isService(n.X) && !slices.Contains(readsOfSessions, n.Sel.Name) {

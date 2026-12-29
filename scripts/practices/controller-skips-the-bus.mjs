@@ -20,7 +20,7 @@ const isInjected = (node, file) =>
 
 export default {
   rule: '.agents/rules/api-config.md#Controllers',
-  fix: 'Move the call into the handler of the command or query: it is handed the port, the cache, the policy or the setting, and answers what the mapper needs. A controller is handed the buses and what builds its answer, a mapper or a `*ResponseFactory`, as `projects/queries/find-project/find-project.http.controller.ts` is.',
+  fix: 'Move the call into the handler of the command or query: it is handed the port, the cache, the policy or the setting, and answers what the mapper needs. A controller is handed the buses and the mapper that builds its answer, as `projects/queries/find-project/find-project.http.controller.ts` is.',
   reads: (path) => isApi(path) && isProduction(path) && path.endsWith('.http.controller.ts'),
   on: {
     Constructor({ parameters }, file) {

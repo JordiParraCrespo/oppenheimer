@@ -1,6 +1,6 @@
 // The hook that a cloud session of this repository runs is a copy of the one that the
 // console hands out. A change to this copy alone runs no test of the console's, so
-// `pnpm check:practices` runs this file on every branch.
+// `pnpm check:dependency-map` runs this file on every branch.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
