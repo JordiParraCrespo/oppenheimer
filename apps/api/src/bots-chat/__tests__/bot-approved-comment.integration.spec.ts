@@ -49,6 +49,7 @@ import {
 } from './bot-rows.spec-support';
 import { botToolboxOver } from './bot-toolbox.spec-support';
 import {
+  botApprovalRequestFactoryFake,
   botOwnerPermissionsResolverFake,
   botOwnerScopeResolverFake,
   botPermissionsResolverFake,
@@ -227,6 +228,7 @@ describe('an approved GitHub comment (integration)', () => {
         }),
         botPermissionsResolverFake({ forBot: async () => NO_PERMISSIONS }),
         store,
+        botApprovalRequestFactoryFake(),
       ),
     );
     return (approvalId: string) =>

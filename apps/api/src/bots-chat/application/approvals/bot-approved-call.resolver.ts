@@ -7,9 +7,10 @@ import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.enti
 import { callSettlesAt } from '../../domain/approvals/bot-approval.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
-import type { BotToolResult } from '../tools/bot-tool.factory';
+import type { BotToolCallContext, BotToolResult } from '../tools/bot-tool.factory';
 import { BotToolboxFactory } from '../tools/bot-toolbox.factory';
 import { BotOwnerScopeResolver } from '../turns/bot-owner-scope.resolver';
+import { BotApprovalRequestFactory } from './bot-approval-request.factory';
 import { BotOwnerPermissionsResolver } from './bot-owner-permissions.resolver';
 import { BotPermissionsResolver } from './bot-permissions.resolver';
 
@@ -22,7 +23,9 @@ const APPROVED_CALL_TIMEOUT_MS = 60_000;
  * the card was raised; an owner who left the workspace runs nothing.
  * `granted` is what both the asking turn's and the deciding credential's
  * scopes cover (null: a browser session on both sides). The context it runs
- * with has no requester, so the call cannot raise another card.
+ * with has no requester, so the call cannot put itself on another card; a call
+ * the host refused over a switch has that switch asked for afterwards
+ * (`BotToolboxFactory.requestFix`), so a yes is never a dead end.
  *
  * A write that takes no key (a GitHub comment) is claimed on the approval and
  * committed before it is sent, so it is sent at most once. A later attempt
@@ -40,6 +43,7 @@ export class BotApprovedCallResolver {
     private readonly permissions: BotOwnerPermissionsResolver,
     private readonly settings: BotPermissionsResolver,
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
+    private readonly cards: BotApprovalRequestFactory,
   ) {}
 
   async resolve(
@@ -74,34 +78,38 @@ export class BotApprovedCallResolver {
       claim.comeBackAt = callSettlesAt(at);
       throw new Error('Another worker began this call');
     };
-    const answer = await this.toolbox.runApproved(
-      {
-        owner,
-        organizationId: bot.organizationId,
-        botId: bot.id,
-        // Decided in the console, where its result is reported.
-        conversationId: bot.id,
-        turnId: approval.turnId,
-        homeHostId: bot.homeHostId,
-        timeZone: timeZone ?? 'UTC',
-        permission: bot.permission,
-        budget: new BotTurnBudget(),
-        credentialScopes: granted,
-        approvalId: approval.id,
-        startWrite,
-      },
+    const context: BotToolCallContext = {
+      owner,
+      organizationId: bot.organizationId,
+      botId: bot.id,
+      // Decided in the console, where its result is reported.
+      conversationId: bot.id,
+      turnId: approval.turnId,
+      homeHostId: bot.homeHostId,
+      timeZone: timeZone ?? 'UTC',
+      permission: bot.permission,
+      budget: new BotTurnBudget(),
+      credentialScopes: granted,
+    };
+    const held = () => this.permissions.heldScopes(owner);
+    const permissions = await this.settings.forBot(bot.organizationId, bot.id);
+    const { fix, ...answer } = await this.toolbox.runApproved(
+      { ...context, approvalId: approval.id, startWrite },
       granted,
-      () => this.permissions.heldScopes(owner),
+      held,
       { tool: approval.tool, input: approval.input },
       AbortSignal.timeout(APPROVED_CALL_TIMEOUT_MS),
-      {
-        preset: bot.permission,
-        permissions: await this.settings.forBot(bot.organizationId, bot.id),
-      },
+      { preset: bot.permission, permissions },
     );
     if (claim.comeBackAt) return { comeBackAt: claim.comeBackAt };
     // Nothing was sent: the queue's next attempt claims it again.
     if (claim.failure) throw claim.failure.error;
-    return answer;
+    if (!fix) return answer;
+    const asked = await this.toolbox.requestFix(
+      fix,
+      { ...context, permissions, approvals: this.cards },
+      held,
+    );
+    return asked ? { ...answer, content: `${answer.content}\n\n${asked}` } : answer;
   }
 }

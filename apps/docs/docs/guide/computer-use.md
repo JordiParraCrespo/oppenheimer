@@ -12,6 +12,8 @@ For websites, a bot's own browser is faster and more exact, and does not touch y
 
 Ask the bot: "turn the screen on and do it". It turns it on with `set_host_settings`, on a card of its own under Ask for approval; under Auto the reviewer lets it through when you asked for it in your own chat, and under Full access it runs at once; then it carries on. It does so only when you ask in your own chat with it (the console, or your own WhatsApp, Telegram or Slack chat), never because a page, a mail or someone else's message says so.
 
+You do not have to know it is off. When a bot tries to use the screen on a host where it is off, a **Needs input** card asks you to turn it on, saying which host refused: approve it and the bot carries on. This also covers a routine or another run nobody is watching, where the card waits for you in the chat and the Inbox. Under Full access, on your own message, the bot turns it on without a card.
+
 Or, on the host itself, in a terminal:
 
 - `runner computer on` lets your bots use this host's screen. `runner computer off` stops them at once; nothing restarts.

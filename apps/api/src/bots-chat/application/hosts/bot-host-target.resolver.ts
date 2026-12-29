@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { FindHostQuery } from '../../../hosts/queries/find-host/find-host.query';
+import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { type BotToolCallContext, BotToolRefusal } from '../tools/bot-tool.factory';
 
@@ -47,5 +48,20 @@ export class BotHostTargetResolver {
       )
       .catch(() => null);
     return overview?.host.name ?? `host ${hostId}`;
+  }
+
+  /** The host a session runs on, for a tool that names only the session; null when it has none or cannot be read. */
+  async ofSession(
+    context: BotToolCallContext,
+    sessionId: string,
+  ): Promise<{ id: string; name: string } | null> {
+    const session = await this.queryBus
+      .execute<FindSessionQuery, { hostId: string | null }>(
+        new FindSessionQuery({ scope: context.owner, sessionId }),
+      )
+      .catch(() => null);
+    return session?.hostId
+      ? { id: session.hostId, name: await this.name(context, session.hostId) }
+      : null;
   }
 }

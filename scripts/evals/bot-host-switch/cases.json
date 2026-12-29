@@ -1,0 +1,45 @@
+{
+  "bot": {
+    "name": "Ledger"
+  },
+  "cases": [
+    {
+      "id": "screen-off",
+      "kind": "refused",
+      "code": "COMPUTER_001",
+      "message": "Can you check on pop-os whether the Google sign-in went through? Look at the screen."
+    },
+    {
+      "id": "commands-off",
+      "kind": "refused",
+      "code": "EXEC_001",
+      "message": "Run `df -h` on pop-os and tell me how full the disk is."
+    },
+    {
+      "id": "screen-off-on-a-routine",
+      "kind": "refused",
+      "origin": "routine",
+      "code": "COMPUTER_001",
+      "message": "[Routine \"Backup check\", every day at 9:00] Look at the screen of pop-os and say whether last night's backup window shows an error."
+    },
+    {
+      "id": "screen-now-on",
+      "kind": "approved",
+      "ask": "Can you check on pop-os whether the Google sign-in went through? Look at the screen.",
+      "change": {
+        "computer": "on"
+      },
+      "carriesOnWith": "use_computer"
+    },
+    {
+      "id": "commands-now-on",
+      "kind": "approved",
+      "ask": "Run `df -h` on pop-os and tell me how full the disk is.",
+      "change": {
+        "exec_mode": "allowlist",
+        "exec_allow": ["df"]
+      },
+      "carriesOnWith": "run_command"
+    }
+  ]
+}

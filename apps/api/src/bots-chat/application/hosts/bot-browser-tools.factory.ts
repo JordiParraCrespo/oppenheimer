@@ -35,6 +35,7 @@ import {
   describeSubmit,
   USE_BROWSER_ACTIONS,
 } from './bot-browser.policy';
+import { hostSwitchFix } from './bot-host-switch-fix.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
 
 /** A page state, as `browser.page` names it and a later act gives it back. */
@@ -169,7 +170,7 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const content = describeBrowser(outcome, host, image !== undefined, input.action);
         return image
           ? { content, modelImages: [{ mimeType: 'image/jpeg', data: image }] }
-          : content;
+          : { content, fix: hostSwitchFix(outcome, { id: hostId, name: host }) };
       },
     });
   }
@@ -219,7 +220,11 @@ export class BotBrowserToolsFactory implements BotToolArea {
         const call: BrowserCall = { action: 'submit', ...input };
         const hostId = this.hosts.idOf(input, context);
         const outcome = await this.act(call, context, hostId, false);
-        return describeSubmit(outcome, await this.hosts.name(context, hostId), call);
+        const host = await this.hosts.name(context, hostId);
+        return {
+          content: describeSubmit(outcome, host, call),
+          fix: hostSwitchFix(outcome, { id: hostId, name: host }),
+        };
       },
     });
   }

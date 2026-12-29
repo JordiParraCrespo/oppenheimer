@@ -35,7 +35,7 @@ export interface BotApprovalProps {
   sharesOutside: boolean;
   /** The tool is decided call by call: the card offers this call only. */
   perCallOnly: boolean;
-  /** Why a rule paused the call, when one did. */
+  /** Why the card is up, when the call alone does not say: a rule that paused it, or what a host refused. */
   reviewNote: string | null;
   /** How far the yes went; null while pending and on any other outcome. */
   reach: BotApprovalReach | null;

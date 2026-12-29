@@ -150,9 +150,28 @@ export function inChannel(context: BotToolCallContext): boolean {
   return context.conversationId !== context.botId;
 }
 
+/**
+ * A call of another tool that would let through what a call was refused: the
+ * host's screen switched on, a program added to its allowlist.
+ */
+export interface BotToolFix {
+  tool: string;
+  input: Record<string, unknown>;
+  /** What stands in the way, in words for the person; the fix's card says it. */
+  why: string;
+}
+
+/** Puts a fix to the owner on a card: what the model reads then, or null when no card was raised. */
+export type BotFixRequester = (fix: BotToolFix) => Promise<string | null>;
+
 /** A turn's context: a call's, and where an asking tool's call goes under Auto. */
 export interface BotToolContext extends BotToolCallContext {
   approvals: BotApprovalRequesterPort;
+  /**
+   * Asks the owner for the fix a refused call names. Absent where no card may
+   * be raised (a child's tools): the refusal's own words stand.
+   */
+  requestFix?: BotFixRequester;
   /**
    * What the owner set for the bot's tools, read when the
    * turn started: each tool's decision, the standing grants, the rules.
@@ -223,6 +242,8 @@ export interface BotToolAnswer {
    * turn whose `seesImages` is true.
    */
   modelImages?: readonly BotTurnImage[];
+  /** Nothing was done, and this other call would let it through: the owner is asked for it. */
+  fix?: BotToolFix | null;
 }
 
 /** What a call ended with: the words the model reads, and the session it started, if any. */
@@ -240,6 +261,8 @@ export interface BotToolResult {
   quiet?: boolean;
   /** Images for the model alone (`BotToolAnswer.modelImages`). */
   modelImages?: readonly BotTurnImage[];
+  /** What would let a refused call through (`BotToolAnswer.fix`). */
+  fix?: BotToolFix;
 }
 
 /** One tool as an area declares it: a name, what it does, its input, and what it runs. */
@@ -387,6 +410,17 @@ export interface BotToolDefinition {
   /** The tool for one turn; an asking tool asks first under Auto. */
   bind(context: BotToolContext): BotEngineTool;
   /**
+   * Raises the card for a call no model made, a fix for one that was
+   * refused: checked and normalized as the model's would be. Throws, raising
+   * none, for an input the tool does not take. Answers what the card says, or
+   * the line of the one already waiting.
+   */
+  ask(
+    input: Record<string, unknown>,
+    context: BotToolContext,
+    note: string,
+  ): Promise<{ status: 'requested' | 'waiting'; summary: string }>;
+  /**
    * Carries out an approved call: the stored input, already validated when
    * the card was raised, straight to the tool's run, with no asking.
    */
@@ -490,6 +524,7 @@ export function defineBotTool<Input extends z.ZodType>(
         ...(answer.rateLimit ? { rateLimit: answer.rateLimit } : {}),
         ...(answer.quiet ? { quiet: true } : {}),
         ...(answer.modelImages?.length ? { modelImages: answer.modelImages } : {}),
+        ...(answer.fix ? { fix: answer.fix } : {}),
       };
     } catch (error) {
       return failureOf(error);
@@ -518,15 +553,16 @@ export function defineBotTool<Input extends z.ZodType>(
           if (!parsed.success) {
             return { content: `Invalid input: ${describeIssues(parsed.error)}`, isError: true };
           }
-          return toEngineResult(
+          return settled(
             await call(parsed.data, callId ? { ...context, callId } : context, signal),
+            context,
           );
         },
       };
       // What the checks decided on is what runs: the call as normalized (a
       // merge pinned to the head the reviewer saw), never the model's input again.
       const runDecided: DecidedRun<Input> = async (normalized, { signal, callId }) =>
-        toEngineResult(await call(normalized, callId ? { ...context, callId } : context, signal));
+        settled(await call(normalized, callId ? { ...context, callId } : context, signal), context);
       if (placed) return decidedFirst(tool, spec, traitsFor, context, runDecided);
       // Off never reaches here: the toolbox does not offer it.
       const asks = toolDecision(context.permissions, traits, context.permission) === 'ask';
@@ -539,6 +575,17 @@ export function defineBotTool<Input extends z.ZodType>(
       return asks || reviews || escalates || traits.pinned
         ? decidedFirst(tool, spec, () => traits, context, runDecided)
         : tool;
+    },
+    ask: async (input, context, note) => {
+      const parsed = spec.input.parse(input);
+      const normalized = spec.normalize ? await spec.normalize(parsed, context) : parsed;
+      return requestCard(
+        spec,
+        context,
+        normalized,
+        await subjectOf(spec, normalized, context),
+        note,
+      );
     },
     runApproved: (input, context, signal) => call(input as z.output<Input>, context, signal),
   };
@@ -613,9 +660,13 @@ function decidedFirst<Input extends z.ZodType>(
               );
         if (outcome.kind === 'run') {
           const result = await runDecided(call, options);
-          return outcome.line
-            ? { ...result, data: { ...result.data, [ALLOWED_BY_DATA_KEY]: outcome.line } }
-            : result;
+          if (!outcome.line) return result;
+          const lined = {
+            ...result,
+            data: { ...result.data, [ALLOWED_BY_DATA_KEY]: outcome.line },
+          };
+          if (raisedCard(result)) CARDED.add(lined);
+          return lined;
         }
         const cardSubject = subject === undefined ? await subjectOf(spec, call, context) : subject;
         return carded(await askOwner(spec, context, call, cardSubject, outcome.note));
@@ -713,9 +764,9 @@ function carded(content: string): BotEngineToolResult {
 }
 
 /**
- * Whether a bound tool's result put the call on a card, by either route (the
- * tool asks, or a rule made an allowed call ask): nothing ran, and the bot
- * was told to end its turn.
+ * Whether a bound tool's result put a card up, by any route (the tool asks, a
+ * rule made an allowed call ask, or the fix of a refused call was asked for):
+ * nothing was done, and the bot was told to end its turn.
  */
 export function raisedCard(result: BotEngineToolResult): boolean {
   return CARDED.has(result);
@@ -729,6 +780,19 @@ async function askOwner<Input extends z.ZodType>(
   subject: BotToolSubject | null,
   reviewNote: string | null = null,
 ): Promise<string> {
+  const card = await requestCard(spec, context, input, subject, reviewNote);
+  return card.status === 'requested'
+    ? askedForApproval(card.summary)
+    : waitingForApproval(card.summary);
+}
+
+async function requestCard<Input extends z.ZodType>(
+  spec: BotToolSpec<Input>,
+  context: BotToolContext,
+  input: z.output<Input>,
+  subject: BotToolSubject | null,
+  reviewNote: string | null,
+): Promise<{ status: 'requested' | 'waiting'; summary: string }> {
   const stored = asStoredInput(input);
   const summary = await summaryOf(spec, context, input, stored);
   const outcome = await context.approvals.request({
@@ -744,8 +808,8 @@ async function askOwner<Input extends z.ZodType>(
     reviewNote,
   });
   return outcome.status === 'requested'
-    ? askedForApproval(summary)
-    : waitingForApproval(outcome.summary);
+    ? { status: 'requested', summary }
+    : { status: 'waiting', summary: outcome.summary };
 }
 
 async function summaryOf<Input extends z.ZodType>(
@@ -799,7 +863,9 @@ export class BotToolUnconfirmed extends Error {}
  * the draft, the limit) as the call's data. Every path a call ends on, run,
  * refused or failed, goes through here.
  */
-function toEngineResult(result: BotToolResult): Awaited<ReturnType<BotEngineTool['run']>> {
+function toEngineResult(
+  result: Omit<BotToolResult, 'fix'>,
+): Awaited<ReturnType<BotEngineTool['run']>> {
   const {
     sessionId,
     subagents,
@@ -825,6 +891,22 @@ function toEngineResult(result: BotToolResult): Awaited<ReturnType<BotEngineTool
     ...(Object.keys(data).length > 0 ? { data } : {}),
     ...(modelImages?.length ? { images: modelImages } : {}),
   };
+}
+
+/**
+ * A call that ran, as the engine takes it. One refused for want of a fix asks
+ * the owner for it at once, so whether they are asked never rests on the
+ * model making a second call; the card's words follow the refusal's.
+ */
+async function settled(
+  { fix, ...result }: BotToolResult,
+  context: BotToolContext,
+): Promise<BotEngineToolResult> {
+  const asked = fix ? await context.requestFix?.(fix) : null;
+  if (!asked) return toEngineResult(result);
+  const engineResult = toEngineResult({ ...result, content: `${result.content}\n\n${asked}` });
+  CARDED.add(engineResult);
+  return engineResult;
 }
 
 /** A failed call: its words, and the limit it met when a system was limiting our requests. */

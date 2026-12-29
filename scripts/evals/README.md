@@ -70,6 +70,7 @@ green exit), and add a `pnpm eval:<name>` script.
 | Weather: `weather_forecast`, `weather/tools` | `pnpm eval:bot-weather` |
 | Auto's reviewer: `bot-auto-review.policy.ts`, `core/job-auto-review.md` | `pnpm eval:bot-auto-review` |
 | Using a host's screen: `use_computer`'s `commits` (a step that sends, buys, deletes or publishes), `computer/tools`, `computer/system` | `pnpm eval:bot-computer-commit` |
+| A host's switch that refuses a call: the card raised for it, and carrying on after the yes (`core/tools-approval.asked-for-fix`, `bot-host-switch-fix.policy.ts`) | `pnpm eval:bot-host-switch` |
 | The core system prompt, the toolbox, the agent engines | the bot evals nearest the change, `--runs 1` each; the whole set before a large change |
 | Session titles: `session-name.policy.ts`, `prompts/system/title.md` | `pnpm eval:session-title` |
 | The voice polish | `node scripts/evals/voice/run.mjs` (needs recorded clips; its README) |
