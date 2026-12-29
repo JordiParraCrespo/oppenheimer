@@ -7,6 +7,7 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
     still: new URL('../assets/meitner/still.webp', import.meta.url).href,
     clips: {
       idle: new URL('../assets/meitner/idle.mp4', import.meta.url).href,
+      working: new URL('../assets/meitner/working.mp4', import.meta.url).href,
     },
   },
   oppie: {
@@ -33,6 +34,7 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
     still: new URL('../assets/bohr/still.webp', import.meta.url).href,
     clips: {
       idle: new URL('../assets/bohr/idle.mp4', import.meta.url).href,
+      working: new URL('../assets/bohr/working.mp4', import.meta.url).href,
     },
   },
   curie: {
@@ -51,6 +53,7 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
     still: new URL('../assets/noether/still.webp', import.meta.url).href,
     clips: {
       idle: new URL('../assets/noether/idle.mp4', import.meta.url).href,
+      working: new URL('../assets/noether/working.mp4', import.meta.url).href,
     },
   },
   feynman: {
@@ -66,6 +69,7 @@ export const MASCOT_FILES: Record<Mascot, MascotFiles> = {
     still: new URL('../assets/wu/still.webp', import.meta.url).href,
     clips: {
       idle: new URL('../assets/wu/idle.mp4', import.meta.url).href,
+      working: new URL('../assets/wu/working.mp4', import.meta.url).href,
     },
   },
 };
