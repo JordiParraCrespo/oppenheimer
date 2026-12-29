@@ -34,8 +34,15 @@ test('the practices hold in a checkout without the evals, and nothing of the eva
     'scripts/practices/everywhere.ledger.json': JSON.stringify({ [ANSWERS]: 1, 'src/a.mjs': 1 }),
     'scripts/practices/in-evals.mjs': noDebuggerIn(/^scripts\/evals\//),
     'scripts/practices/in-evals.ledger.json': JSON.stringify({ [ANSWERS]: 1 }),
+    'apps/one/src/a.ts': '',
     'scripts/practices/questions/code.json': JSON.stringify([
-      { id: 'why', rule: 'README.md#Rules', paths: ['{src,scripts/evals/*}/*.mjs'], ask: 'Why?' },
+      {
+        // The one that every app has to be asked.
+        id: 'change-does-what-was-asked',
+        rule: 'README.md#Rules',
+        paths: ['{src,scripts/evals/*}/*.mjs', 'apps/one/src/*.ts'],
+        ask: 'Why?',
+      },
     ]),
     [QUESTIONS_TEST]: readFileSync(join(ROOT, QUESTIONS_TEST), 'utf8'),
   });
