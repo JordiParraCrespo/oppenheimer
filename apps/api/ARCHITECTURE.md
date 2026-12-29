@@ -52,8 +52,10 @@ what is described here. When they disagree, fix the code or update both together
 
 `.dependency-cruiser.cjs` is the enforced statement of this, but for two things that
 no import shows, which a reviewer looks for: that a use case runs no statement, and
-that a controller is handed the buses and what builds its answer, a mapper or a
-`*ResponseFactory`, and nothing else of `application/`.
+that a controller is handed the buses and what builds its answer, and nothing else of
+`application/`. A mapper builds it. Only the answers of `sessions` need a port, which a
+mapper has not, so a `SessionResponseFactory` in `application/` builds those: the rule
+lets that file through by name.
 
 ## The module contract
 
