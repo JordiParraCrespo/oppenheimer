@@ -39,12 +39,14 @@ func TestABreachInTheErrorCatalogIsSeen(t *testing.T) {
 		"sessions/domain/errors.go":      `package domain; var a, b = problem.New("SESS_001", 404, "Gone"), problem.New("SESS_002", 409, "Closed")`,
 		"sessions/domain/errors_test.go": `package domain; var c = problem.New("TEST_001", 400, "Wrong")`,
 	})
+	// The page speaks of SESS_002, and has no row for it.
+	page := "| `PAIR_001` <a id=\"pair_001\" /> | 409 |\n| `SESS_001` <a id=\"sess_001\" /> | not `SESS_002` |"
 	want := []string{
 		"error code PAIR_001 is made in pairing/app/service.go",
 		"error code SESS_001 is registered twice: pairing/domain/errors.go and sessions/domain/errors.go",
 		"error code SESS_002 (sessions/domain/errors.go) has no row",
 	}
-	got := catalogViolations(catalogCodes(t, root), "| `PAIR_001` | | `SESS_001` |")
+	got := catalogViolations(catalogCodes(t, root), page)
 	if !slices.EqualFunc(got, want, strings.HasPrefix) {
 		t.Fatalf("saw %q, want %q", got, want)
 	}
@@ -81,8 +83,10 @@ func catalogViolations(codes map[string][]string, page string) []string {
 				violations = append(violations, "error code "+code+" is made in "+file+": list it in the domain of its context, as sessions/domain/errors.go does, and return that value")
 			}
 		}
-		if !strings.Contains(page, "`"+code+"`") {
-			violations = append(violations, "error code "+code+" ("+files[0]+") has no row in docs/docs/errors.md; a `type` URI that resolves to nothing is worse than none")
+		// The anchor of its row is where the `type` URI leads.
+		row := "`" + code + "` <a id=\"" + strings.ToLower(code) + "\" />"
+		if !strings.Contains(page, row) {
+			violations = append(violations, "error code "+code+" ("+files[0]+") has no row in docs/docs/errors.md, which starts with | "+row+" |; a `type` URI that resolves to nothing is worse than none")
 		}
 	}
 	return violations
