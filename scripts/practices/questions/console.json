@@ -468,7 +468,8 @@
     "adds": [
       "<\\w*(Dialog|Sheet)\\b",
       "\\buseConsoleDialog\\(|\\bdialogs\\.open\\(|\\brequest\\w*Dialog\\(",
-      "\\bset(Adding|Confirming|Deleting|Dialog|Editing|Removing)\\((?!null|false)"
+      "\\bset(Adding|Confirming|Deleting|Dialog|Editing|Removing)\\((?!null|false)",
+      "\\.\\.\\.\\w+(\\(\\w+\\))?, (event|google|start|task)\\b(?!: undefined)|\\bstartingSession\\("
     ],
     "ask": "Open each dialog that this change adds, or gives another way in, from every place that opens it. Is another one still open under it then: through a part drawn in that one, a hook, or an address? Does a pick or a small addition stay inside the first, in a popover, chips or a second step? Does a delete close the form into its confirm, and does Cancel bring the form back with everything typed, as in `ProjectEditorDialog`?"
   },
@@ -564,7 +565,8 @@
     ],
     "adds": [
       "toLocale\\w*\\(|new Intl\\.|i18n\\.(language|resolvedLanguage)|toFixed\\(|\\bdateFormatter\\(|toISOString\\(",
-      "new Date\\(\\)|Date\\.now\\(|[tT]imeZone|startOf|endOf|\\b(set|get)(UTC)?(Date|Day|Month|Hours)\\("
+      "new Date\\(\\)|Date\\.now\\(|[tT]imeZone|startOf|endOf|\\b(set|get)(UTC)?(Date|Day|Month|Hours)\\(",
+      "\\.(slice|substring)\\(0, (10|16)\\)|\\.split\\('T'\\)|\\bformat\\(.*'[dMyHhms]+\\W|[$€]\\$\\{"
     ],
     "ask": "Read each new date, age and amount with the console in Spanish, at 23:30 on the last day of a month. Does it go through the kit's formatters with the locale of `useLocale()`? Is the day cut in the zone the screen means, and the present taken from `useNow`, so that an age moves? Is what a field shows in Spanish read back as the same amount or day?"
   },

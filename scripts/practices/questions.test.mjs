@@ -55,19 +55,34 @@ test('each question is about files that are there, by every glob it names and ea
   );
 });
 
-/** What the pages and the code of an app are written in. The gallery only shows what others drew. */
-const OF_AN_APP = /^apps\/(?!web-showcase\/)[^/]+\/src\/.*\.(ts|tsx|astro|vue|svelte)$/;
-const NOT_READ = /\.(spec|spec-support|gen)\.\w+$/;
+/** What an app is written in, in whichever folder. The gallery and the docs site show what others wrote. */
+const OF_AN_APP = /^apps\/(?!(docs|web-showcase)\/)[^/]+\/.+\.(ts|tsx|astro|vue|svelte|go)$/;
+/** Its tests, what a tool wrote, types alone, and at the top of its folder the settings of its tools. */
+const NOT_READ =
+  /\.(spec|spec-support|gen|d)\.\w+$|_test\.go$|\/(__tests__|playwright)\/|^apps\/[^/]+\/[^/]+$/;
+/** What every change to code is asked, in whichever app. */
+const ASKED_OF_ALL_CODE = [
+  'change-does-what-was-asked',
+  'decision-is-in-its-note',
+  'each-line-has-a-spec-that-needs-it',
+  'file-reads-once',
+  'helper-was-searched-for',
+  'line-that-went-is-not-missed',
+  'nothing-still-says-the-old-thing',
+];
 
 // Regression: `apps/landing` came with thirty files, and a change to one of them was asked nothing.
 test('a change in an app that is new is asked what every change is asked', () => {
-  const { paths } = QUESTIONS.find(({ id }) => id === 'change-does-what-was-asked');
   const written = FILES.filter((path) => OF_AN_APP.test(path) && !NOT_READ.test(path));
   assert.ok(written.length > 0);
-  assert.deepEqual(
-    written.filter((path) => !isIn(paths, path)),
-    [],
-  );
+  for (const id of ASKED_OF_ALL_CODE) {
+    const { paths } = QUESTIONS.find((question) => question.id === id);
+    assert.deepEqual(
+      written.filter((path) => !isIn(paths, path)),
+      [],
+      `${id} is not asked about these. A new app, or a new folder in one, goes into the \`paths\` of all ${ASKED_OF_ALL_CODE.length} in scripts/practices/questions/change.json`,
+    );
+  }
 });
 
 /** Files of a module by a pattern that looks in its own folders alone: `src/hosts/domain/*.ts`. */

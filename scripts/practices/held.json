@@ -773,10 +773,10 @@
   },
   ".agents/rules/interface-design.md": {
     "One modal at a time": {
-      "in part": "a part that opens a dialog of its own, added to a dialog in a line that names none, `<HostLabelField />`"
+      "in part": "a part that opens a dialog of its own, added to a dialog in a line that names none, `<HostLabelField />`, and a dialog that opens by a name in the address which no other has yet"
     },
     "A row that opens something is the target": {
-      "in part": "a row drawn by hand under another name, with neither a wash nor a chevron, whose way in is a word or an icon that the question does not name"
+      "in part": "a row drawn by hand under another name, with neither a wash nor a chevron, whose way in is a word or an icon that the question does not name, and a part with a button of its own under a name that does not say so, `<HostState />`, inside the link of its row"
     },
     "Nothing moves under the pointer": {
       "review": ["placeholder-is-the-shape-that-lands"],
@@ -949,6 +949,7 @@
     "Mapper": {
       "check": [
         "scripts/check-api-structure.mjs#mapper-at-module-root",
+        "scripts/check-api-structure.mjs#file-name-not-admitted",
         "scripts/check-api-structure.mjs#mapper-over-cap",
         "scripts/check-api-structure.mjs#mapper-imports-domain-event",
         "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
@@ -956,7 +957,7 @@
         "scripts/practices/hand-built-response.mjs"
       ],
       "review": ["file-does-what-its-suffix-says", "secret-stays-inside", "description-is-true"],
-      "in part": "a mapper that implements neither `PersistenceMapper` nor `ResponseMapper`, and a column that is not ours in `toPersistence`"
+      "in part": "a mapper that implements neither `PersistenceMapper` nor `ResponseMapper`, one in `infrastructure/` that builds an answer under a name that does not say so, and a column that is not ours in `toPersistence`"
     },
     "Pluggable service pattern (backend packages)": {
       "text": "The kinds of email, storage and cache are settled, and a new one is a decision somebody asks for. Not built: a rule against importing a concrete class of a package from `apps/api`."
@@ -1048,7 +1049,7 @@
   ".agents/rules/provider-integrations.md": {
     "The shape": {
       "review": ["provider-falls-back-by-the-rule"],
-      "in part": "a capability with no status route, a registry that takes two providers with one id, and a branch on a vendor’s name in the console, or in the API through a list, `['groq'].includes(provider.id)`"
+      "in part": "a capability with no status route, a registry that takes two providers with one id, and a branch on a vendor’s name in the console, or in the API through a list, `['groq'].includes(provider.id)`, or under another word than `provider`, `channel === 'slack'`"
     },
     "The fallback rule, written once": {
       "in part": "a walk written again in a factory or a processor, or one whose lines name neither a provider nor a vendor"
@@ -1411,7 +1412,9 @@
       "check": [
         "scripts/practices/mapper-decides.mjs",
         "scripts/practices/hand-built-response.mjs",
+        "scripts/practices/whole-entity-in-an-answer.mjs",
         "scripts/check-api-structure.mjs#mapper-at-module-root",
+        "scripts/check-api-structure.mjs#file-name-not-admitted",
         "scripts/check-api-structure.mjs#mapper-imports-domain-event",
         "scripts/check-api-structure.mjs#mapper-over-cap"
       ],
@@ -1600,7 +1603,9 @@
       "check": [
         "scripts/practices/mapper-decides.mjs",
         "scripts/practices/hand-built-response.mjs",
+        "scripts/practices/whole-entity-in-an-answer.mjs",
         "scripts/check-api-structure.mjs#mapper-at-module-root",
+        "scripts/check-api-structure.mjs#file-name-not-admitted",
         "scripts/check-api-structure.mjs#mapper-over-cap",
         "scripts/check-api-structure.mjs#mapper-imports-domain-event",
         "apps/api/.dependency-cruiser.cjs#database-knows-no-response",
@@ -1608,7 +1613,7 @@
         "apps/api/.dependency-cruiser.cjs#member-tables-have-one-writer"
       ],
       "review": ["file-does-what-its-suffix-says", "secret-stays-inside", "description-is-true"],
-      "in part": "a mapper that implements neither `PersistenceMapper` nor `ResponseMapper`, a column that is not ours in `toPersistence`, and a member table that another repository writes itself, through the entity manager or in SQL"
+      "in part": "a mapper that implements neither `PersistenceMapper` nor `ResponseMapper`, one in `infrastructure/` that builds an answer under a name that does not say so, a column that is not ours in `toPersistence`, and a member table that another repository writes itself, through the entity manager or in SQL"
     },
     "Request flow": {
       "background": true
@@ -1810,11 +1815,13 @@
         "scripts/practices/undecorated-field.mjs",
         "scripts/practices/unparsed-body.mjs",
         "scripts/practices/mapper-decides.mjs",
+        "scripts/practices/whole-entity-in-an-answer.mjs",
         "scripts/check-api-client.mjs",
         "scripts/practices/command-returns-entity.mjs",
         "scripts/practices/zod-own-format.mjs",
         "apps/api/src/__tests__/openapi-document.spec.ts",
         "scripts/check-api-structure.mjs#mapper-at-module-root",
+        "scripts/check-api-structure.mjs#file-name-not-admitted",
         "scripts/check-api-structure.mjs#mapper-over-cap",
         "scripts/check-api-structure.mjs#mapper-imports-domain-event",
         "apps/api/.dependency-cruiser.cjs#database-knows-no-response",

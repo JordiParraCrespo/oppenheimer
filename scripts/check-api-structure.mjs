@@ -64,6 +64,8 @@ const fail = (path, kind, message) => errors.push({ path, kind, message });
 const CONTROLLER_LINE_CAP = 110;
 const HANDLER_LINE_CAP = 120;
 const MAPPER_LINE_CAP = 300;
+/** The mapper of a layer that sends no answer. Its name says so: an answer's is in dtos/. */
+const OWN_MAPPER = /(?<!-response)\.mapper\.ts$/;
 
 /**
  * A response DTO assembled where it is not mapped: `new FooResponseDto()`, or a
@@ -115,7 +117,7 @@ const LAYERS = {
   },
   database: {
     what: 'persistence: the ORM model, the repository port, its TypeORM adapter, and the *.mapper.ts between rows and the domain',
-    files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/, /\.mapper\.ts$/],
+    files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/, OWN_MAPPER],
     dirs: {
       __tests__: { files: [/\.spec\.ts$/] },
       // The module's own migrations (apps/api/src/config/migration-paths.ts).
@@ -131,7 +133,7 @@ const LAYERS = {
       /\.port\.ts$/,
       /\.adapter\.ts$/,
       /\.gateway\.ts$/,
-      /\.mapper\.ts$/,
+      OWN_MAPPER,
       /\.processor\.ts$/,
       /\.config\.ts$/,
       /\.util\.ts$/,

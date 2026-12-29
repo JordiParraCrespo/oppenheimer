@@ -667,6 +667,27 @@ const RAISES = {
     ],
     [`${RUNNER}/sessions/adapters/state/file.go`, ['\trecordVersion = 2']],
   ],
+  'dates-and-money-follow-the-reader': [
+    [
+      `${UNIT}/host-row.tsx`,
+      [
+        '      <span>{host.seenAt.slice(0, 10)}</span>',
+        "  const [day] = host.seenAt.split('T');",
+        "      <span>{format(host.seenAt, 'dd/MM/yyyy')}</span>",
+        '      <span>{`$${host.spentUsd}`}</span>',
+      ],
+    ],
+  ],
+  'dialog-makes-way-for-the-next': [
+    [
+      'apps/web/src/tasks/screens/todo/todo.tsx',
+      [
+        '    navigate({ search: (previous) => ({ ...previous, start: id }) });',
+        '    navigate({ search: (previous) => ({ ...closingTask(previous), task: next }) });',
+        '    navigate({ search: startingSession(id) });',
+      ],
+    ],
+  ],
   'go-beat-never-waits': forEachOf('link_hello load', (file) => [
     `${RUNNER}/daemon/${file}.go`,
     ['\traw, err := os.ReadFile(path)'],
@@ -792,6 +813,7 @@ test('each question on the console is asked about what a module draws, or about 
       hooks: ASKED_OF_ALL_ITS_CODE.toSorted(),
       functions: ASKED_OF_ALL_ITS_CODE.toSorted(),
     },
+    'the id of a new question goes into ASKED_OF_ALL_ITS_CODE or ASKED_OF_WHAT_IT_DRAWS above. One that is in a list and not found any more has lost a glob of its paths',
   );
 });
 
@@ -857,6 +879,10 @@ const RAISES_NOTHING = {
       '\t// session keeps the name that it was given.',
       '\t\t// Nobody holds it: the daemon is not running.',
     ],
+  ],
+  'dialog-makes-way-for-the-next': [
+    'apps/web/src/tasks/screens/todo/todo.tsx',
+    ['    navigate({ search: (previous) => ({ ...previous, start: undefined }) });'],
   ],
   'host-stays-the-record': [
     `${HOSTS}/application/presence/host-presence.resolver.ts`,

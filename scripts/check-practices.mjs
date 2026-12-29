@@ -224,6 +224,8 @@ function writeLedger(id, counts) {
 
 /** The one script in the folder that is no practice: it tries them all on a breach. */
 const TRIAL = 'try.mjs';
+/** What no practice goes without: why it stops somebody, what to write instead, and where it looks. */
+const EACH_HAS = ['rule', 'fix', 'reads'];
 
 /** Every practice, or the one named. */
 export async function loadPractices(only) {
@@ -234,6 +236,12 @@ export async function loadPractices(only) {
   return Promise.all(
     ids.sort().map(async (id) => {
       const { default: practice } = await import(pathToFileURL(join(PRACTICES, `${id}.mjs`)).href);
+      const missing = EACH_HAS.find((field) => !practice?.[field]);
+      if (missing) {
+        throw new Error(
+          `${FOLDER}/${id}.mjs has no \`${missing}\`. The comment at the top of scripts/check-practices.mjs says what a practice has`,
+        );
+      }
       return { ...practice, id };
     }),
   );

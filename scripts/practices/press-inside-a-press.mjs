@@ -10,18 +10,26 @@ import { nodesUnder } from './support/statements.mjs';
 
 /** What a browser draws. On the phone, a press goes to the inner one alone. */
 const WEB = /^(apps\/(web|extension)|packages\/frontend\/(web|design-system\/web))\/src\/.*\.tsx$/;
-const PRESSED = /^(a|button|input|select|textarea)$|(Button|Link|Trigger|Switch|Checkbox)$/;
+const PRESSED = /^(a|button)$|(Button|Link|Trigger|RowOpen)$/;
+/** What takes a press as well, and has none inside it: a field, a switch, what a module calls its menu. */
+const CONTROL =
+  /^(input|select|textarea)$|(Checkbox|Field|Input|Menu|Picker|Search|Select|Slider|Switch|Toggle)$/;
+/** The part around a trigger, which is the one that is drawn. */
+const AROUND_A_TRIGGER = /^(Context|Dropdown)Menu$/;
 const ICONS = /(^lucide-react|\/icons)$/;
 
 /**
- * `<TooltipTrigger render={<span />}>` is a span, and so is one that is given
+ * What a part is. `<TooltipTrigger render={<span />}>` is a span, and so is one that is given
  * `(props) => <span {...props} />`: the part is only what it is made of.
  */
-function takesAPress(tag) {
+function madeOf(tag) {
   const render = attributeOf(tag, 'render');
   const [material] = render ? nodesUnder(render, isElement) : [];
-  return PRESSED.test(nameOf(material ? tagOf(material) : tag));
+  return nameOf(material ? tagOf(material) : tag);
 }
+
+const takesAPress = (tag) => PRESSED.test(madeOf(tag));
+const isControl = (tag) => CONTROL.test(madeOf(tag)) && !AROUND_A_TRIGGER.test(nameOf(tag));
 
 /** What a part is made of, and what a handler builds for later, is not drawn inside it. */
 const isNotInside = (node) =>
@@ -35,7 +43,7 @@ const isIcon = (tag, { statements }) =>
     .some(({ text }) => text === nameOf(tag).split('.')[0]);
 
 function hitInside(tag, file) {
-  if (!takesAPress(tag) || isIcon(tag, file.source)) return;
+  if (!(takesAPress(tag) || isControl(tag)) || isIcon(tag, file.source)) return;
   let around = (ts.isJsxOpeningElement(tag) ? tag.parent : tag).parent;
   while (around && !isNotInside(around)) {
     if (ts.isJsxElement(around) && takesAPress(around.openingElement)) {

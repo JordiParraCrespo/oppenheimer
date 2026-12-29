@@ -21,6 +21,30 @@ test('a menu, a switch or a button inside the link of its row is a hit, and says
   );
 });
 
+test('so is a menu, a picker or a field of a module, by the end of its name', () => {
+  const inALink = (part) => at('<Link to="/bots/$id">', part, '</Link>');
+  for (const part of ['<BotActionsMenu bot={bot} />', '<Input value={name} />', '<PlaceSelect />'])
+    assert.deepEqual(inALink(part), [3], part);
+  assert.deepEqual(at('<DisclosureTrigger>', '<FieldSelect />', '</DisclosureTrigger>'), [3]);
+  // Once, and at the trigger, which is what is drawn.
+  const menu = ['<DropdownMenu>', '<DropdownMenuTrigger />', '</DropdownMenu>'];
+  assert.deepEqual(at('<Link to="/">', ...menu, '</Link>'), [4]);
+  assert.deepEqual(inALink('<BotActivity bot={bot} />'), []);
+});
+
+test('the text of a row that opens is a button', () => {
+  const row = [
+    '<SettingsListRowOpen onClick={onOpen}>',
+    '<IconButton />',
+    '</SettingsListRowOpen>',
+  ];
+  assert.deepEqual(at(...row), [3]);
+  assert.deepEqual(
+    at('<SettingsListRow opens actions={<IconButton />}>', row[0], row[2], '</SettingsListRow>'),
+    [],
+  );
+});
+
 test('so is one handed to a part that draws it inside', () => {
   assert.deepEqual(at('<Button end={<IconButton />}>Open</Button>'), [2]);
   assert.deepEqual(at('<Link to="/">', '<Badge end={<IconButton />} />', '</Link>'), [3]);
