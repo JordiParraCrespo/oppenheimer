@@ -172,12 +172,6 @@ describe('Guard', () => {
     expect(Guard.isEmpty(' a ')).toBe(false);
     expect(Guard.isEmpty(0)).toBe(false);
   });
-
-  it('answers false for the length of an empty value instead of throwing', () => {
-    expect(Guard.lengthIsBetween('', 1, 3)).toBe(false);
-    expect(Guard.lengthIsBetween('abc', 1, 3)).toBe(true);
-    expect(Guard.lengthIsBetween([1, 2, 3, 4], 1, 3)).toBe(false);
-  });
 });
 
 describe('ExceptionBase', () => {

@@ -17,7 +17,8 @@ describe('the admin plugin’s endpoints', () => {
       .map(([name]) => name);
 
     expect(unseen.sort()).toEqual([
-      // Makes an account; `set-role` decides whether it may be a superadmin.
+      // Makes an account; `set-role` decides whether it may be a superadmin,
+      // and the guard refuses an id chosen for it.
       'createUser',
       // Reads, which hand out no credential.
       'getUser',

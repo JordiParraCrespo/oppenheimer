@@ -36,7 +36,7 @@
   "apps/api/src/relay/infrastructure/credentials.processor.ts": 1,
   "apps/api/src/relay/infrastructure/desktop-attachment.util.ts": 1,
   "apps/api/src/relay/infrastructure/session-spawn.processor.ts": 1,
-  "apps/api/src/sessions/domain/previews/session-preview.policy.ts": 1,
+  "apps/api/src/sessions/modules/previews/domain/session-preview.policy.ts": 1,
   "apps/api/src/slack/application/slack-channel-watch.resolver.ts": 1,
   "apps/api/src/slack/domain/slack-account.entity.ts": 1,
   "apps/api/src/slack/domain/slack-inbound.policy.ts": 1,

@@ -47,6 +47,23 @@ describe('runEval', () => {
     expect(overallVerdict(caseVerdicts(result, 'loud'))).toBe('pass');
   });
 
+  it('tells the turn and its grade which of the runs they are', async () => {
+    const result = await runEval({
+      cases: [{ id: 'a' }],
+      variants: { only: null },
+      runs: 3,
+      turn: async (_item, _variant, index) => index,
+      grade: (turn, _item, _variant, index) => [
+        { name: 'the same run', answer: turn === index ? 'right' : 'wrong' },
+      ],
+    });
+    expect(result.runs.map((run) => [run.turn, run.index, run.answer])).toEqual([
+      [0, 0, 'right'],
+      [1, 1, 'right'],
+      [2, 2, 'right'],
+    ]);
+  });
+
   it('never counts a turn or a check that failed as right, and lets the others run', async () => {
     const result = await runEval({
       cases: [{ id: 'signed-out' }, { id: 'judge-down' }, { id: 'fine' }],

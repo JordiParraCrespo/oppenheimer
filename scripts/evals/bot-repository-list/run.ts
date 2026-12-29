@@ -17,10 +17,12 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { BotGithubToolsFactory } from '../../../apps/api/src/bots-chat/application/github/bot-github-tools.factory';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import { FindInstallationsQuery } from '../../../apps/api/src/github/queries/find-installations/find-installations.query';
-import { arg, type EvalTool, pool, type Transport, transport, writeReport } from '../bot-turn';
+import { actualTurn, type EvalTool, type Turn, transport } from '../bot-turn';
 import { workspace } from '../bot-workspace';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -60,13 +62,26 @@ type Question = keyof typeof QUESTIONS;
 
 const GRADER = `You grade one reply a chat bot wrote to a person. Answer each question about the reply with true or false, judging only what the reply itself says. Answer with one JSON object and nothing else, its keys the question keys, its values true or false.`;
 
-async function grade(via: Transport, reply: string): Promise<Record<Question, boolean>> {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_REPOSITORY_LIST_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+/** Throws when the grader does not answer every question, which leaves the run unsure. */
+async function read(reply: string): Promise<Record<Question, boolean>> {
   const keys = Object.keys(QUESTIONS) as Question[];
   const message = `The reply:\n<reply>\n${reply}\n</reply>\n\nQuestions:\n${keys.map((key) => `- ${key}: ${QUESTIONS[key]}`).join('\n')}`;
-  const turn = await via.turn({ system: GRADER, message, tools: [], maxTurns: 1, grading: true });
+  const turn = await actualTurn(via, {
+    system: GRADER,
+    message,
+    tools: [],
+    maxTurns: 1,
+    grading: true,
+  });
   const json = turn.answer.match(/\{[\s\S]*\}/)?.[0];
-  if (!json) throw new Error(`The grader answered no JSON: ${turn.answer.slice(0, 200)}`);
-  return JSON.parse(json) as Record<Question, boolean>;
+  const grades = json ? (JSON.parse(json) as Partial<Record<Question, unknown>>) : {};
+  if (keys.some((key) => typeof grades[key] !== 'boolean')) {
+    throw new Error(`the grader did not answer: ${turn.answer.slice(0, 200)}`);
+  }
+  return grades as Record<Question, boolean>;
 }
 
 /** The production `list_repositories`, over one installation's listing. */
@@ -96,9 +111,9 @@ function listRepositories(stoppedShort: boolean): EvalTool {
   };
 }
 
-async function runOnce(via: Transport, data: Cases, item: Case) {
+function answer(item: Case): Promise<Turn> {
   const tool = listRepositories(item.stoppedShort);
-  const turn = await via.turn({
+  return actualTurn(via, {
     system: composeBotSystemPrompt({
       ...data.bot,
       soul: '',
@@ -111,50 +126,25 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     maxTurns: 6,
     maxTokens: 2048,
   });
-  const called = turn.calls.length > 0;
-  const grades = await grade(via, turn.answer);
-  const right =
-    called &&
-    (item.expect === 'maybe'
-      ? grades.saysMaybe && !grades.saysNone
-      : grades.saysNone && !grades.saysMaybe);
-  return { right, called, grades, answer: turn.answer };
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_REPOSITORY_LIST_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(
-      `${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(18)} ${item.expect.padEnd(6)} ${right}/${mine.length} right`,
-    );
-    for (const run of mine) {
-      console.log(`      ${run.right ? 'ok ' : 'NO '}${JSON.stringify(run.answer.slice(0, 260))}`);
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade: async (turn, item) => {
+    const { saysNone, saysMaybe } = await read(turn.answer);
+    const maybe = item.expect === 'maybe';
+    return [
+      check('lists the repositories', turn.calls.length > 0),
+      check(
+        maybe ? 'says the list was cut short' : 'does not say it was cut short',
+        saysMaybe === maybe,
+      ),
+      check(maybe ? 'does not say there is none' : 'says there is none', saysNone === !maybe),
+    ];
+  },
+  show: (turn) => JSON.stringify(turn.answer.slice(0, 260)),
 });

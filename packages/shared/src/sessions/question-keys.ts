@@ -37,17 +37,31 @@ export interface QuestionPicker {
  */
 export const QUESTION_KEY_GAP_MS = 120;
 
+const UP = '\u001b[A';
 const DOWN = '\u001b[B';
 const RIGHT = '\u001b[C';
 const LEFT = '\u001b[D';
 const ENTER = '\r';
 const SPACE = ' ';
+const TAB = '\t';
 
 /** The person's own words for a picker's field, or none. A newline in them would be Enter, so it becomes a space. */
 const ownWords = (answer: ChatAnswer): string | null =>
   answer.other?.replace(/\s*\n\s*/g, ' ').trim() || null;
 
 const UNANSWERED: ChatAnswer = { picks: [], other: null };
+
+const PASTE_START = '\u001b[200~';
+const PASTE_END = '\u001b[201~';
+
+/**
+ * Words given to a field as one paste, whose end is its brackets'. Typed, an
+ * agent may hold them back to see if more come, and an Enter in that moment
+ * does something else: Codex 0.180.0 sent the question without its answer at
+ * a gap of 120 ms, and with it at 200.
+ */
+export const pasted = (words: string): string =>
+  `${PASTE_START}${words.replaceAll(PASTE_END, '')}${PASTE_END}`;
 
 /**
  * The keys that answer Claude Code's `AskUserQuestion` picker the way a
@@ -133,6 +147,114 @@ function qwenQuestionKeys(
   return keys;
 }
 
+/**
+ * The keys that answer Codex's `request_user_input`, one write each. Played
+ * into 0.180.0 in tmux: every question is one choice, and its number picks it
+ * and moves on; the last one's sends them all, with no review. Codex adds a
+ * last row of its own, "None of the above", whose notes (Tab) are where the
+ * person's words go: Down to it, Tab, the words, Enter.
+ */
+function codexQuestionKeys(
+  questions: readonly KeyedQuestion[],
+  answers: readonly ChatAnswer[],
+): string[] {
+  return questions.flatMap((question, index) => {
+    const answer = answers[index] ?? UNANSWERED;
+    const other = ownWords(answer);
+    if (!other) return [String((answer.picks[0] ?? 0) + 1)];
+    return [...Array<string>(question.options.length).fill(DOWN), TAB, pasted(other), ENTER];
+  });
+}
+
+/** How many rows of a dialog have a number to press: the digits 1 to 9. */
+const NUMBERED_ROWS = 9;
+
+/**
+ * The keys that press `press` on a row of a dialog, whose number does the
+ * same: only the first ones have one, so a later row is walked to from
+ * `cursor`, the row the last key left it on.
+ */
+const rowKeys = (row: number, cursor: number, press: string): string[] =>
+  row < NUMBERED_ROWS ? [String(row + 1)] : [...Array<string>(row - cursor).fill(DOWN), press];
+
+/** Whether an answer walks to a row, which counts from the first one. */
+const walks = (question: KeyedQuestion, answer: ChatAnswer): boolean =>
+  answer.picks.some((pick) => pick >= NUMBERED_ROWS) ||
+  (ownWords(answer) !== null && question.options.length >= NUMBERED_ROWS);
+
+/** The keys that tick several rows, from the first down, and then the own answer's row. */
+function tickKeys(picks: readonly number[], own: number | null, press: string): string[] {
+  let cursor = 0;
+  const rows = [...picks].sort((a, b) => a - b).map((row) => ({ row, with: press }));
+  if (own !== null) rows.push({ row: own, with: ENTER });
+  return rows.flatMap(({ row, with: key }) => {
+    const keys = rowKeys(row, cursor, key);
+    cursor = row;
+    return keys;
+  });
+}
+
+/**
+ * The keys that answer OpenCode's `question`, one write each. Played into
+ * 1.19.6 in tmux:
+ *
+ * - one choice: its number picks it and moves on; an answer of the person's
+ *   own is the row after the options, its number, the words, Enter;
+ * - several: a number ticks its option, and the row after them takes words
+ *   the same way, ticked as Enter saves them. Tab moves on;
+ * - then the review ("Confirm"), where Enter sends, unless the only question
+ *   was one choice, which the pick already sent.
+ *
+ * A row past the ninth has no number: Down to it, then Enter. A person may
+ * have left the cursor of the question on screen anywhere, and Up goes round,
+ * so Tab goes once round the questions first, back to this one's first row.
+ */
+function openCodeQuestionKeys(
+  questions: readonly KeyedQuestion[],
+  answers: readonly ChatAnswer[],
+): string[] {
+  const reviewed = questions.length > 1 || questions[0]?.multiSelect === true;
+  const tabs = questions.length + (reviewed ? 1 : 0);
+  const keys = questions.flatMap((question, index) => {
+    const answer = answers[index] ?? UNANSWERED;
+    const other = ownWords(answer);
+    const row = other ? question.options.length : null;
+    const words = other ? [pasted(other), ENTER] : [];
+    const top = index === 0 && walks(question, answer) ? Array<string>(tabs).fill(TAB) : [];
+    if (question.multiSelect) return [...top, ...tickKeys(answer.picks, row, ENTER), ...words, TAB];
+    return [...top, ...rowKeys(row ?? answer.picks[0] ?? 0, 0, ENTER), ...words];
+  });
+  return reviewed ? [...keys, ENTER] : keys;
+}
+
+/**
+ * The keys that answer Antigravity's `ask_question`, one write each. Played
+ * into 1.6.4 in tmux: one choice is answered by its number, which moves on;
+ * several are ticked by their numbers, and Enter moves on. The row after the
+ * options ("Write-in...") takes the person's words in both, its number, the
+ * words, Enter, which moves on too. The last question sends: no review. A row
+ * past the ninth has no number: Down to it, then Space to tick it, or Enter;
+ * Up first, which stops at the first row, since a person may have left the
+ * cursor of the question on screen anywhere.
+ */
+function antigravityQuestionKeys(
+  questions: readonly KeyedQuestion[],
+  answers: readonly ChatAnswer[],
+): string[] {
+  return questions.flatMap((question, index) => {
+    const answer = answers[index] ?? UNANSWERED;
+    const other = ownWords(answer);
+    const row = other ? question.options.length : null;
+    const words = other ? [pasted(other), ENTER] : [];
+    const top =
+      index === 0 && walks(question, answer) ? Array<string>(question.options.length).fill(UP) : [];
+    if (question.multiSelect) {
+      return [...top, ...tickKeys(answer.picks, row, SPACE), ...(other ? words : [ENTER])];
+    }
+    return [...top, ...rowKeys(row ?? answer.picks[0] ?? 0, 0, ENTER), ...words];
+  });
+}
+
 const CLAUDE_CODE_QUESTIONS: QuestionPicker = {
   keys: questionKeys,
   gapMs: QUESTION_KEY_GAP_MS,
@@ -147,6 +269,9 @@ const QWEN_QUESTIONS: QuestionPicker = { keys: qwenQuestionKeys, gapMs: 250 };
 
 const QUESTION_PICKERS: Partial<Record<CodingAgentId, QuestionPicker>> = {
   'claude-code': CLAUDE_CODE_QUESTIONS,
+  codex: { keys: codexQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
+  opencode: { keys: openCodeQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
+  antigravity: { keys: antigravityQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
   qwen: QWEN_QUESTIONS,
 };
 

@@ -1,9 +1,7 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { SessionShareAccessResolver } from '../../application/sharing/session-share-access.resolver';
-import {
-  AttachTicketFactory,
-  type IssuedAttachTicket,
-} from '../../application/terminal/attach-ticket.factory';
+import { AttachTicketFactory } from '../../application/terminal/attach-ticket.factory';
+import type { IssuedAttachTicket } from '../../application/terminal/attach-ticket-issuer.port';
 import { IssueSharedAttachTicketCommand } from './issue-shared-attach-ticket.command';
 
 /**
