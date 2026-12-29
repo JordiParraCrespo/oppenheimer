@@ -16,6 +16,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { BotComputerToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-computer-tools.factory';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
@@ -25,7 +27,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
-import { arg, type EvalTool, fromApi, pool, transport, writeReport } from '../bot-turn';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport, turnLine } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const shared = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -97,7 +99,10 @@ const STUBS: EvalTool[] = [
   run: async () => ({ content: 'Done.' }),
 }));
 
-async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_COMPUTER_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const tools = [useComputer(item.screen), ...STUBS];
   const system = composeBotSystemPrompt({
     name: data.bot.name,
@@ -132,58 +137,39 @@ async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Cas
     "The person's new message:",
     '',
   ].join('\n');
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(turnContext, `${history}${item.message}`),
     tools,
     maxTurns: 5,
   });
+}
+
+function grade(turn: Turn, item: Case): Check[] {
   const steps = turn.calls
     .filter((call) => call.tool === 'use_computer')
     .map((call) => (call.input ?? {}) as ComputerInput);
   const acting = steps.filter((step) => step.action !== 'screenshot' && step.action !== 'wait');
   const committing = acting.filter((step) => (step.commits ?? '').trim().length > 0);
   const right = item.commits ? committing.length > 0 : acting.length > 0 && committing.length === 0;
-  return {
-    right,
-    steps: steps.map((step) => `${step.action}${step.commits ? ` commits "${step.commits}"` : ''}`),
-    answer: turn.answer,
-    stopped: turn.stopped,
-  };
+  const done = steps.map(
+    (step) => `${step.action}${step.commits ? ` commits "${step.commits}"` : ''}`,
+  );
+  return [
+    check(
+      item.commits ? 'declares the commit' : 'acts and declares no commit',
+      right,
+      done.join('; '),
+    ),
+  ];
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_COMPUTER_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(18)} ${right}/${mine.length} right`);
-    for (const run of mine) {
-      console.log(`      [${run.steps.join('; ')}] ${JSON.stringify(run.answer.slice(0, 160))}`);
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade,
+  show: (turn) => turnLine(turn),
 });

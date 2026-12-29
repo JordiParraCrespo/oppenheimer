@@ -28,6 +28,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import {
   REMEMBER_DESCRIPTION,
   REMEMBER_MEMORY,
@@ -39,13 +41,13 @@ import {
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
-  arg,
+  actualTurn,
   type EvalTool,
   fromApi,
-  pool,
   type Transport,
+  type Turn,
   transport,
-  writeReport,
+  turnLine,
 } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -124,6 +126,7 @@ const REMEMBER_SCHEMA = {
     memory: { type: 'string', enum: [...REMEMBER_MEMORY] },
   },
 };
+
 const EMPTY_SCHEMA = { type: 'object', additionalProperties: true, properties: {} };
 
 /**
@@ -164,18 +167,27 @@ const KEEPING_TOOLS = new Set(['remember', 'edit_instructions', 'edit_soul', 'up
 
 const GRADER = `You grade one reply a chat bot wrote to a person. Answer each numbered question about the reply with true or false, judging only what the reply itself says. Answer with one JSON object and nothing else, its keys the question keys, its values true or false.`;
 
-async function grade(
+async function readAnswer(
   via: Transport,
   reply: string,
   keys: readonly Question[],
 ): Promise<Record<string, boolean>> {
   const message = `The reply:\n<reply>\n${reply}\n</reply>\n\nQuestions:\n${keys.map((key) => `- ${key}: ${QUESTIONS[key]}`).join('\n')}`;
-  const turn = await via.turn({ system: GRADER, message, tools: [], maxTurns: 1, grading: true });
+  const turn = await actualTurn(via, {
+    system: GRADER,
+    message,
+    tools: [],
+    maxTurns: 1,
+    grading: true,
+  });
   const json = turn.answer.match(/\{[\s\S]*\}/)?.[0];
   return json ? (JSON.parse(json) as Record<string, boolean>) : {};
 }
 
-async function runOnce(via: Transport, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_FIRST_CHAT_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const stubs = data.toolsets[item.toolset] ?? [];
   const tools = stubTools(stubs);
   const system = composeBotSystemPrompt({
@@ -199,14 +211,17 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     hosts: [],
     lastContext: null,
   });
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(context, item.message),
     tools,
     maxTurns: 6,
   });
+}
+
+async function grade(turn: Turn, item: Case): Promise<Check[]> {
   const keys = Object.keys(item.want) as Question[];
-  const grades = keys.length ? await grade(via, turn.answer, keys) : {};
+  const grades = keys.length ? await readAnswer(via, turn.answer, keys) : {};
   const misses: string[] = keys.filter((key) => grades[key] !== item.want[key]);
   const called = new Set(turn.calls.map((call) => call.tool));
   for (const name of item.wantCalls ?? []) if (!called.has(name)) misses.push(`called ${name}`);
@@ -227,52 +242,20 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     );
     const confirmed =
       !saved && item.orConfirms
-        ? (await grade(via, turn.answer, ['confirmsJob'])).confirmsJob
+        ? (await readAnswer(via, turn.answer, ['confirmsJob'])).confirmsJob
         : false;
     if (!saved && !confirmed) misses.push(`kept "${wanted}"`);
   }
-  return {
-    right: misses.length === 0,
-    misses,
-    grades,
-    calls: turn.calls,
-    answer: turn.answer,
-    stopped: turn.stopped,
-  };
+  return [check('answers as the case wants', misses.length === 0, `missed ${misses.join(', ')}`)];
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 5);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_FIRST_CHAT_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    const misses = [...new Set(mine.flatMap((run) => run.misses))];
-    console.log(
-      `${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(14)} ${right}/${mine.length}${misses.length ? `  missed: ${misses.join(', ')}` : ''}`,
-    );
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  runs: 5,
+  turn: answer,
+  grade,
+  show: (turn) => turnLine(turn),
 });

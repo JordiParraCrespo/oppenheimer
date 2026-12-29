@@ -28,9 +28,9 @@ export interface EvalSpec<C extends { id: string }, V, T, N extends string = str
   /** How many turns at once; 4 unless said. */
   parallel?: number;
   /** Has the model act on the case. Throw when the turn did not happen: that run proves nothing. */
-  turn(item: C, variant: V): Promise<T>;
-  /** Reads what it did. */
-  grade(turn: T, item: C, variant: V): Check[] | Promise<Check[]>;
+  turn(item: C, variant: V, index: number): Promise<T>;
+  /** Reads what it did. `index` is which of the case's runs it was, from 0, for a grade that needs its siblings' runs. */
+  grade(turn: T, item: C, variant: V, index: number): Check[] | Promise<Check[]>;
 }
 
 const unsure = (name: string, error: unknown): Check => ({
@@ -64,14 +64,14 @@ export async function runEval<C extends { id: string }, V, T, N extends string>(
     const about = { caseId: item.id, variant, index };
     let turn: T;
     try {
-      turn = await spec.turn(item, spec.variants[variant]);
+      turn = await spec.turn(item, spec.variants[variant], index);
     } catch (error) {
       const checks = [unsure('turn', error)];
       return { ...about, checks, answer: answerOf(checks) };
     }
     let checks: Check[];
     try {
-      checks = await spec.grade(turn, item, spec.variants[variant]);
+      checks = await spec.grade(turn, item, spec.variants[variant], index);
     } catch (error) {
       checks = [unsure('grade', error)];
     }
