@@ -12,7 +12,7 @@ import type { InboxReportStatus } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { InboxReportEntity } from '../domain/inbox-report.entity';
-import { InboxReportMapper } from '../inbox-report.mapper';
+import { InboxReportMapper } from './inbox-report.mapper';
 import { InboxReportOrmEntity } from './inbox-report.orm-entity';
 import type { InboxReportRepositoryPort } from './inbox-report.repository.port';
 

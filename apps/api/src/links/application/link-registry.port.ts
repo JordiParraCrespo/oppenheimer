@@ -3,6 +3,7 @@ import type {
   AttachmentDirectAnswerMessage,
   AttachmentDirectRefusedMessage,
   AttachmentHistoryPageMessage,
+  AttachmentInputReceivedMessage,
   AttachmentPathMessage,
   DesktopPointerMessage,
   DeviceInfoMessage,
@@ -34,6 +35,13 @@ export interface AttachmentSink {
    */
   history?(message: AttachmentHistoryPageMessage): void;
   /**
+   * How much of the browser's typing reached the terminal
+   * (`attachment.input.received`), so it can send again what a lost
+   * connection swallowed. Relayed, never read here. Only a terminal
+   * implements it.
+   */
+  inputReceived?(message: AttachmentInputReceivedMessage): void;
+  /**
    * Which device a device attachment shows (`device.info`), before its
    * frames. Only a device attachment implements it; a terminal never hears one.
    */
@@ -62,7 +70,8 @@ export type AttachmentSignal =
   | AttachmentDirectRefusedMessage
   | AttachmentPathMessage;
 
-export type AttachmentClosedReason = 'link_lost' | 'runner_closed';
+/** `reattach`: the runner closed this attachment and what it showed is still there. */
+export type AttachmentClosedReason = 'link_lost' | 'runner_closed' | 'reattach';
 
 /** A session command this link sent, remembered so a refusal of it can be recorded. */
 export interface SentSessionCommand {

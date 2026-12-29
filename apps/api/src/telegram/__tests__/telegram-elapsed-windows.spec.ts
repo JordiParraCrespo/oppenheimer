@@ -17,7 +17,6 @@ import { SendTelegramMessageCommandHandler } from '../commands/send-telegram-mes
 import type { TelegramAccountRepositoryPort } from '../database/telegram-account.repository.port';
 import type { TelegramMessageRepositoryPort } from '../database/telegram-message.repository.port';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
-import { TelegramMessageMapper } from '../telegram-message.mapper';
 
 /**
  * The two elapsed windows the Telegram handlers draw from the clock: a bot's
@@ -133,7 +132,6 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
       accountsHolding(account),
       messages.port,
       device,
-      new TelegramMessageMapper(),
     );
     const run = handler.execute(
       new SendTelegramMessageCommand({
@@ -210,7 +208,6 @@ describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
     await new ReceiveTelegramMessagesCommandHandler(
       accountsHolding(connectedAccount()),
       messages.port,
-      new TelegramMessageMapper(),
       answers,
     ).execute(new ReceiveTelegramMessagesCommand({ hostId: HOST, messages: [] }));
     return messages;

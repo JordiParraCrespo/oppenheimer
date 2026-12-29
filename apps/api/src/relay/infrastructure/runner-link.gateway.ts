@@ -513,6 +513,10 @@ export class RunnerLinkGateway {
         // A watcher's scrollback is its attachment's browser's.
         link.attachment(message.attachmentId)?.history?.(message);
         return;
+      case 'attachment.input.received':
+        // What was typed so far is the browser's, which sends the rest again.
+        link.attachment(message.attachmentId)?.inputReceived?.(message);
+        return;
       case 'device.info':
         // Which device a device attachment shows; its frames follow.
         link.attachment(message.attachmentId)?.device?.(message);
@@ -532,7 +536,9 @@ export class RunnerLinkGateway {
         link.attachment(message.attachmentId)?.credit?.(message.bytes);
         return;
       case 'attachment.closed':
-        link.attachment(message.attachmentId)?.closed('runner_closed', message.reason);
+        link
+          .attachment(message.attachmentId)
+          ?.closed(message.reattach ? 'reattach' : 'runner_closed', message.reason);
         link.closeAttachment(message.attachmentId);
         return;
       case 'credentials.token':

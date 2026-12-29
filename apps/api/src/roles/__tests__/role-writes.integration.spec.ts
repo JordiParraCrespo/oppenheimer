@@ -14,7 +14,7 @@ import { UpdateRolePermissionsCommandHandler } from '../commands/update-role-per
 import { AuthzVersionRepository } from '../database/authz-version.repository';
 import { RoleOrmEntity } from '../database/role.orm-entity';
 import { RoleRepository } from '../database/role.repository';
-import { RoleMapper } from '../roles.mapper';
+import { RoleMapper } from '../database/roles.mapper';
 import { roleGrantPolicyFake } from './roles-collaborators.spec-support';
 
 /**

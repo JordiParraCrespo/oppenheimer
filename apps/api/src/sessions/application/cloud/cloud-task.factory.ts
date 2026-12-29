@@ -2,9 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { fitsPromptBound } from '@oppenheimer/shared';
 import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
 import { cloudTaskWithFiles } from '../../domain/cloud/cloud-task.policy';
+import { cloudTaskFilesOf } from '../../domain/cloud/cloud-task-files.factory';
 import type { SessionLaunchFile } from '../../domain/launch/session-launch-file.types';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
-import { SessionAttachmentMapper } from '../../session-attachment.mapper';
 import { CLOUD_FILES } from '../../sessions.di-tokens';
 import type { CloudFilesPort } from './cloud-files.port';
 
@@ -32,9 +32,7 @@ export class CloudTaskFactory {
    */
   fits(prompt: string, files: readonly { mediaType: SessionFileMediaType }[]): boolean {
     const sample = files.map(() => this.files.sampleLink());
-    return fitsPromptBound(
-      cloudTaskWithFiles(prompt, SessionAttachmentMapper.toCloudTaskFiles(files, sample)),
-    );
+    return fitsPromptBound(cloudTaskWithFiles(prompt, cloudTaskFilesOf(files, sample)));
   }
 
   /**
@@ -47,10 +45,7 @@ export class CloudTaskFactory {
     const owner = { organizationId: session.organizationId, sessionId: session.id };
     const urls = await Promise.all(task.images.map((file) => this.files.link(owner, file)));
     return {
-      prompt: cloudTaskWithFiles(
-        task.prompt,
-        SessionAttachmentMapper.toCloudTaskFiles(task.images, urls),
-      ),
+      prompt: cloudTaskWithFiles(task.prompt, cloudTaskFilesOf(task.images, urls)),
     };
   }
 }

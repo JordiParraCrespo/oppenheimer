@@ -4,12 +4,12 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { GithubInstallationEntity } from '../../../github/domain/github-installation.entity';
 import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
 import { FindPullRequestQuery } from '../../../pull-requests/queries/find-pull-request/find-pull-request.query';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
 import { BOT_SUBSCRIPTIONS_PER_BOT } from '../../domain/subscriptions/bot-subscription.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
+import { pullRequestSubscribePropsOf } from '../subscriptions/bot-subscription-props.factory';
 import { type BotToolCallContext, BotToolRefusal } from '../tools/bot-tool.factory';
 import type { RepositoryView } from './bot-github-text.policy';
 import type { PullRequestDetailView } from './bot-pull-request-text.policy';
@@ -38,7 +38,6 @@ export class BotPullRequestWatchResolver {
     @Inject(BOT_SUBSCRIPTION_REPOSITORY)
     private readonly subscriptions: BotSubscriptionRepositoryPort,
     private readonly queries: QueryBus,
-    private readonly mapper: BotSubscriptionMapper,
     private readonly repositories: BotRepositoryLookupResolver,
   ) {}
 
@@ -77,7 +76,7 @@ export class BotPullRequestWatchResolver {
     await this.assertRoom(context, ref);
     const subscription = await this.subscriptions.subscribe(
       BotSubscriptionEntity.subscribeToPullRequest(
-        this.mapper.toPullRequestSubscribeProps(context, ref, purpose),
+        pullRequestSubscribePropsOf(context, ref, purpose),
       ),
     );
     return { subscription, pull };

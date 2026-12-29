@@ -10,7 +10,7 @@
     "start:prod": "node dist/main",
     "lint": "biome check src/",
     "typecheck": "tsc -p tsconfig.spec.json",
-    "arch": "depcruise src --config .dependency-cruiser.cjs",
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
     "generate:prompts": "node scripts/emit-prompts.mjs",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",

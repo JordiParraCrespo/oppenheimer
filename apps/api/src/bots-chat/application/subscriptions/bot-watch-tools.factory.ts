@@ -1,11 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TERMINAL_WATCH_PATTERN_MAX } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
-import {
-  describePatternWatch,
-  describeWatch,
-  describeWatchStarted,
-} from '../../bot-watch-tool.mapper';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import {
@@ -30,6 +25,7 @@ import {
   BotToolRefusal,
   defineBotTool,
 } from '../tools/bot-tool.factory';
+import { describePatternWatch, describeWatch, describeWatchStarted } from './bot-watch-text.policy';
 
 /**
  * Following sessions: watch one, stop watching it, list what is watched, or

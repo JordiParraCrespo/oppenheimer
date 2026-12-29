@@ -11,6 +11,7 @@ oppenheimer/
 │   ├── cli/              # `opp`, the command line over the API
 │   ├── docs/             # Docusaurus documentation
 │   ├── extension/        # Chrome extension for Claude Code cloud sessions
+│   ├── landing/          # The landing page: a static Astro site
 │   ├── mcp/              # MCP server over the API
 │   ├── mobile/           # Expo app
 │   ├── runner/           # Go host agent
@@ -41,6 +42,7 @@ oppenheimer/
 │   │   └── design-system/ # Tokens + components, web/ and mobile/ (@oppenheimer/design-system-*)
 │   ├── go/               # Shared Go modules (@oppenheimer/go-*)
 │   ├── http-client/      # The transport cli and mcp call the API through (@oppenheimer/http-client)
+│   ├── mascots/          # The bots' plush characters: clips, stills, Blender scripts (@oppenheimer/mascots)
 │   ├── math/             # Exact decimals and money (@oppenheimer/math)
 │   ├── shared/           # Zod schemas, types, permissions
 │   ├── translations/     # Shared i18n JSON files
@@ -59,6 +61,7 @@ packages/shared           → every app but docs, auth, http-client, backend/cor
 packages/backend/ddd      → api, backend/core, backend/error-reporting
 packages/backend/authz    → api
 packages/agents-sdk       → backend/agents
+packages/mascots          → frontend/design-system/web
 packages/math             → api, shared, backend/i18n
 packages/http-client      → cli, mcp
 packages/evals-sdk        → scripts/evals
@@ -68,8 +71,8 @@ packages/backend/cache    → api
 packages/backend/llm      → api, backend/agents
 packages/backend/agents   → api
 packages/backend/storage  → api
-packages/translations     → api (email copy), web, mobile, extension, frontend/{web,mobile}
-packages/frontend/design-system/web    → web, web-showcase, extension, frontend/web
+packages/translations     → api (email copy), web, landing, mobile, extension, frontend/{web,mobile}
+packages/frontend/design-system/web    → web, web-showcase, landing, extension, frontend/web
 packages/frontend/api-client  → frontend/core, frontend/consumer
 packages/frontend/core        → every frontend package and app
 packages/frontend/consumer    → web, mobile

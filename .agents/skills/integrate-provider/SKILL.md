@@ -51,7 +51,8 @@ catalog ("not configured", "provider unavailable", a `429`), the gateways,
 the port and providers, the registry and the walk, the module's list, then
 the slices (the command and, from step 1, the status query). Use
 `/scaffold-module` for a new module and keep to its contract
-(`pnpm check:api-structure`, `pnpm --filter @oppenheimer/api arch`).
+(`pnpm check:api-structure`, `pnpm --filter @oppenheimer/api arch`,
+`pnpm check:practices`).
 
 For one more provider on an existing capability: the rule's "Adding a
 provider", and stop if it asks for more.

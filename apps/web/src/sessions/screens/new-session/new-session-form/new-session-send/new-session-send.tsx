@@ -27,7 +27,7 @@ import { NewSessionComposer } from './new-session-composer';
  * between them (`useSendAttempt`). During render it reads only the gate and
  * the requests' state; the rest of the draft and the projects are read once,
  * on send, so an effort pick or a projects refetch never reaches it. The chips
- * arrive as elements so a host pick, which re-renders this section, does not
+ * arrive as elements so a host pick, which re-renders this component, does not
  * re-render them.
  */
 export function NewSessionSend({

@@ -20,8 +20,6 @@ import { RefreshPullRequestCommand } from '../commands/refresh-pull-request/refr
 import { RefreshPullRequestCommandHandler } from '../commands/refresh-pull-request/refresh-pull-request.command-handler';
 import type { StoredPullRequest } from '../database/pull-request.repository.port';
 import { IDLE_WALK, READ_FRESH_MS, type RepositoryWalk } from '../domain/pull-request-sync.policy';
-import { PullRequestMapper } from '../pull-request.mapper';
-import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
 import {
   pullRequestRepositoryFake,
   watchedRepositoryRepositoryFake,
@@ -181,7 +179,6 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
       repository: vi.fn().mockResolvedValue(repositoryOf()),
     }),
     new RepositoryWalkResolver(listings),
-    new PullRequestQueueMapper(new PullRequestMapper()),
   );
   const pass = async () => {
     const outcome = await handler.execute(
@@ -201,7 +198,6 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
       watches,
       pullRequestRepositoryFake(table.port),
       pullRequestReadFake({ pullRequest: vi.fn().mockResolvedValue(snapshot) }),
-      new PullRequestQueueMapper(new PullRequestMapper()),
     ).execute(
       new RefreshPullRequestCommand({
         organizationId: ORG,

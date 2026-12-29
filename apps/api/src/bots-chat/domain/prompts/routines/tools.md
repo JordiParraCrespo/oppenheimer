@@ -1,4 +1,4 @@
-<!-- What the routine tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-routine-tools.factory.ts`, `bot-routine-tool.mapper.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
+<!-- What the routine tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-routine-tools.factory.ts`, `bot-routine-triggers.factory.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
 
 <!-- fragment: schedule-trigger-frequency -->
 

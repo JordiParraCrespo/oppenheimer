@@ -8,8 +8,8 @@ import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import type { OwnedSession } from '../../database/session.repository.port';
+import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
 import { UserSessionResponseDto } from '../../dtos/user-session.response.dto';
-import { ProfileMapper } from '../../profile.mapper';
 import { FindSessionsQuery } from './find-sessions.query';
 
 @ApiTags('Profile')
@@ -20,7 +20,7 @@ import { FindSessionsQuery } from './find-sessions.query';
 export class FindProfileSessionsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ProfileMapper,
+    private readonly mapper: ProfileResponseMapper,
   ) {}
 
   @Get('sessions')

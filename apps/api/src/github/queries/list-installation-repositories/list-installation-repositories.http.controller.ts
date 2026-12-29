@@ -18,8 +18,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { GithubInstallationResponseMapper } from '../../dtos/github-installation-response.mapper';
 import { RepositoryPageResponseDto } from '../../dtos/repository.response.dto';
-import { GithubInstallationMapper } from '../../github-installation.mapper';
 import type { GithubListRead, GithubRepository } from '../../infrastructure/github-app.port';
 import { ListInstallationRepositoriesQuery } from './list-installation-repositories.query';
 import {
@@ -36,7 +36,7 @@ import {
 export class ListInstallationRepositoriesHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: GithubInstallationMapper,
+    private readonly mapper: GithubInstallationResponseMapper,
   ) {}
 
   /**

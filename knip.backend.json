@@ -22,6 +22,7 @@
         "src/generate-openapi.ts",
         "src/config/data-source.ts",
         "src/*/database/migrations/*.ts",
+        "src/*/modules/*/database/migrations/*.ts",
         "src/database/migrations/*.ts"
       ],
       "project": ["src/**/*.ts"]

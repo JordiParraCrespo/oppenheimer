@@ -1,6 +1,7 @@
 import {
   type AutomationEntity,
   type AutomationRunEntity,
+  type AutomationStatus,
   automationAgentText,
   type BotRoutineEntity,
   nextInstantText,
@@ -37,14 +38,13 @@ export function runTitle(run: AutomationRunEntity, t: TFunction): string {
 }
 
 /** The status dot's state for an automation: the design system's routine vocabulary. */
-export function automationDot(automation: AutomationEntity): 'running' | 'active' | 'paused' {
+export function automationDot(automation: AutomationEntity): AutomationStatus {
   return automation.status;
 }
 
-/** The same for a bot's routine: a run under way first, though its triggers may be paused. */
-export function routineDot(routine: BotRoutineEntity): 'running' | 'active' | 'paused' {
-  if (routine.isRunning) return 'running';
-  return routine.isPaused ? 'paused' : 'active';
+/** The same for a bot's routine. */
+export function routineDot(routine: BotRoutineEntity): AutomationStatus {
+  return routine.status;
 }
 
 /** A bot routine's next run, as `nextRunText` says an automation's. */
@@ -55,7 +55,7 @@ export function routineNextText(
   t: TFunction,
 ): string {
   if (routine.isPaused) return t('automations.next.none');
-  if (routine.nextRunAt) return nextInstantText(routine.nextRunAt, now, locale, t);
+  if (routine.comingRunAt) return nextInstantText(routine.comingRunAt, now, locale, t);
   return routine.triggers.some((trigger) => trigger.source === 'github')
     ? t('automations.next.onEvent')
     : t('automations.next.none');

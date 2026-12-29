@@ -9,8 +9,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { CalendarConnectionMapper } from '../../calendar-connection.mapper';
 import type { CalendarConnectionEntity } from '../../domain/calendar-connection.entity';
+import { CalendarConnectionResponseMapper } from '../../dtos/calendar-connection-response.mapper';
 import { GoogleCalendarConnectionResponseDto } from '../../dtos/google-calendar-connection.response.dto';
 import { FindGoogleCalendarConnectionsQuery } from './find-google-calendar-connections.query';
 
@@ -23,7 +23,7 @@ import { FindGoogleCalendarConnectionsQuery } from './find-google-calendar-conne
 export class FindGoogleCalendarConnectionsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: CalendarConnectionMapper,
+    private readonly mapper: CalendarConnectionResponseMapper,
   ) {}
 
   @Get('google/connections')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AutomationTriggerMapper, storedTrack } from '../automation-trigger.mapper';
+import { AutomationTriggerMapper, storedTrack } from '../database/automation-trigger.mapper';
 import { NEXT, sessionAutomation, triggerRow, triggers } from './automation-rows.spec-support';
 
 /**

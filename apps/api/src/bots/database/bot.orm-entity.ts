@@ -78,7 +78,7 @@ export class BotOrmEntity {
   @Column({ type: 'varchar', length: 16, default: 'mint' })
   avatarColor!: string;
 
-  /** The face its owner picked; null draws the one its id picks (`1794077408785-AddBotAvatarFace`). */
+  /** The drawn face picked before bots were characters; the console no longer shows it (`1794077408785-AddBotAvatarFace`). */
   @Column({ type: 'jsonb', nullable: true })
   avatarFace!: { hat: string; eyes: string; mouth: string } | null;
 

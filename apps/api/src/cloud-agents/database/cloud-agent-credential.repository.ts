@@ -4,9 +4,9 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import type { CloudAgentProviderId } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
-import { CloudAgentCredentialMapper } from '../cloud-agent-credential.mapper';
 import { CloudAgentResource } from '../cloud-agents.resource';
 import type { CloudAgentCredentialEntity } from '../domain/cloud-agent-credential.entity';
+import { CloudAgentCredentialMapper } from './cloud-agent-credential.mapper';
 import { CloudAgentCredentialOrmEntity } from './cloud-agent-credential.orm-entity';
 import type { CloudAgentCredentialRepositoryPort } from './cloud-agent-credential.repository.port';
 

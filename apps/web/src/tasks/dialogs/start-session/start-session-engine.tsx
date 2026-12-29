@@ -1,5 +1,5 @@
 import type { StartSessionValues } from '@oppenheimer/frontend-consumer';
-import { AgentSelect, effortChoiceFor } from '@oppenheimer/frontend-web';
+import { AgentSelect, effortChoiceFor, useModelFavourites } from '@oppenheimer/frontend-web';
 import type { AutomationPlace } from '@oppenheimer/shared/automations';
 import { AUTOMATION_PLACE_RULES } from '@oppenheimer/shared/automations';
 import { type Control, useController } from 'react-hook-form';
@@ -18,17 +18,15 @@ import { asAgent } from './lib/start-session';
 export function StartSessionEngine({
   control,
   place,
-  favourites,
-  onFavouritesChange,
 }: {
   control: Control<StartSessionValues>;
   place: AutomationPlace;
-  favourites: readonly string[];
-  onFavouritesChange: (favourites: string[]) => void;
 }) {
   const { field: agent } = useController({ control, name: 'agent' });
   const { field: model } = useController({ control, name: 'model' });
   const { field: effort } = useController({ control, name: 'effort' });
+  // The picker's starred models, New session's.
+  const [favourites, setFavourites] = useModelFavourites();
   const rule = AUTOMATION_PLACE_RULES[place];
 
   return (
@@ -42,7 +40,7 @@ export function StartSessionEngine({
         model.onChange(next.model);
       }}
       favourites={favourites}
-      onFavouritesChange={onFavouritesChange}
+      onFavouritesChange={setFavourites}
       effort={
         rule.host === 'runs'
           ? effortChoiceFor(agent.value, model.value, effort.value ?? undefined)

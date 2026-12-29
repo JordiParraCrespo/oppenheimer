@@ -41,8 +41,10 @@ test('a connected account is renamed and disconnected, and one Google dropped of
     label: 'ana',
     status: 'active',
     connectedAt: '2026-10-01T09:00:00Z',
+    watch: { state: 'off', checkedAt: null, failedAt: null, failure: null, historyResetAt: null },
   };
   const personal = {
+    ...work,
     id: '33333333-3333-4333-8333-333333333333',
     accountEmail: 'ana@gmail.test',
     label: 'Personal',
@@ -71,6 +73,7 @@ test('a connected account is renamed and disconnected, and one Google dropped of
   await expect(
     accounts.filter({ hasText: 'ana@acme.test' }).getByRole('button', { name: 'Reconnect' }),
   ).toHaveCount(0);
+  await expect(accounts.filter({ hasText: 'ana@acme.test' })).toContainText('Connected');
 
   await accounts
     .filter({ hasText: 'ana@acme.test' })

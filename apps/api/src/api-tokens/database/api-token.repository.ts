@@ -17,7 +17,6 @@ import {
   type ListPageRequest,
   readListPage,
 } from '../../config/list-page';
-import { ApiTokenMapper } from '../api-tokens.mapper';
 import { type ApiTokenEntity, LAST_USED_GRANULARITY_MS } from '../domain/api-token.entity';
 import { ApiTokenOrmEntity } from './api-token.orm-entity';
 import type {
@@ -25,6 +24,7 @@ import type {
   ApiTokenRepositoryPort,
   InsertOutcome,
 } from './api-token.repository.port';
+import { ApiTokenMapper } from './api-tokens.mapper';
 
 /** How many revoked or expired tokens the list keeps, the latest first. */
 export const INACTIVE_TOKENS_LISTED = 50;

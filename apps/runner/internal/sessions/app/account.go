@@ -15,8 +15,8 @@ import (
 //
 // A session of another account that reaches the view anyway (a writer
 // handed one from elsewhere) is the bug this type exists to catch: Admit
-// refuses it and calls Foreign, which the composition root logs as an error
-// and a test fails on.
+// refuses it and calls foreign, which the daemon logs as an error and a test
+// fails on.
 type AccountSessions struct {
 	svc     *Service
 	account string
@@ -193,6 +193,11 @@ func (v *AccountSessions) Attach(ctx context.Context, id string, window int, siz
 		return nil, err
 	}
 	return v.svc.Attach(ctx, id, window, size, readOnly)
+}
+
+// WindowOpen is Service.WindowOpen on one of the account's sessions.
+func (v *AccountSessions) WindowOpen(ctx context.Context, id string, window int) bool {
+	return v.check(id) == nil && v.svc.WindowOpen(ctx, id, window)
 }
 
 // Send is Service.Send on one of the account's sessions.

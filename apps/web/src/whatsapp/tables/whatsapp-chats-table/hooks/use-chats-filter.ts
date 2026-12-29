@@ -13,7 +13,7 @@ const numberRoute = getRouteApi('/_authenticated/settings/whatsapp_/$accountId')
  * The tab, words, answerer and page a number's chats are narrowed to, read
  * from the page's search and written back to it in place: a filter is not a
  * page to go Back to. Narrowing again goes back to the first page. `query`
- * is the page the API is asked for, one identity per narrowing, so a section
+ * is the page the API is asked for, one identity per narrowing, so the table
  * can defer it and keep the page on screen while the next one loads.
  */
 export function useChatsFilter() {

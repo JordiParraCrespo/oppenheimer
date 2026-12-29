@@ -20,7 +20,7 @@ import { RANGE_DAYS, rangeLabel } from './lib/analytics-view';
  * stays until it answers, rather than dropping back to the placeholder. The
  * project is not deferred: the screen keys its `QueryState` by it. A refetch
  * that fails keeps the numbers and says so above them. `projectMeta` heads the
- * meta line: "In <project>" from the Analytics feature, which owns the
+ * meta line: "In <project>" from the Analytics module, which owns the
  * picker; the route hands it over.
  */
 export function AnalyticsOverview({ projectMeta }: { projectMeta?: ReactNode }) {

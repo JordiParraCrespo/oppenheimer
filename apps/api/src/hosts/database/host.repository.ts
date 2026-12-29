@@ -12,8 +12,8 @@ import {
   readListPage,
 } from '../../config/list-page';
 import type { HostEntity } from '../domain/host.entity';
-import { HostMapper } from '../host.mapper';
 import { HostResource } from '../hosts.resource';
+import { HostMapper } from './host.mapper';
 import { HostOrmEntity } from './host.orm-entity';
 import {
   type HostPresence,

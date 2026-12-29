@@ -17,11 +17,11 @@ import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSentGlide } from '../hooks/use-sent-glide';
 import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
 import { leadingCommand } from '../lib/slash-menu';
 import { ApprovalEventLine } from './approval-event-line';
 import { ApprovedCallLive } from './approved-call-live';
+import { BotChatNavigator } from './bot-chat-navigator/bot-chat-navigator';
 import { BotEventLine } from './bot-event-line/bot-event-line';
 import { BotMessageImages } from './bot-message-images';
 import { BotTurn } from './bot-turn';
@@ -44,9 +44,11 @@ import { useRetryLast } from './hooks/use-retry-last';
  * is held under the turn its yes opened. Once the newest turn has ended,
  * Retry sends your last message again. While the tool calls are hidden, a
  * routine run that did nothing else is left out (`isQuietRoutineRun`). What
- * you send glides to the top of the pane, the answer beneath it. Scrolled to
+ * you send stays at the foot of the pane, the answer beneath it. Scrolled to
  * the top, the history older than the chat's window is read a page at a time
  * and laid above, your place kept (`useOlderOnScrollUp`).
+ * In a pane with a margin to spare, your messages stand there as marks to
+ * jump by (`BotChatNavigator`).
  * An effect the bot plays (`play_effect`, or a sequence with `play_effects`)
  * runs over the screen as it lands, one at a time (`useChatEffects`).
  */
@@ -95,7 +97,6 @@ export function BotTranscript({
     conversation.messages.slice(0, conversation.windowStart).map((message) => message.id),
   );
   const sentId = newestSentId(blocks, older);
-  useSentGlide(sentId);
   const {
     top,
     loading,
@@ -104,6 +105,7 @@ export function BotTranscript({
 
   return (
     <>
+      <BotChatNavigator blocks={blocks} />
       <ErrorAlert error={error} fallback={t('bots.chat.loadFailed')} className="mb-4" />
       {greets(blocks, conversation.hasOlder) ? (
         hello

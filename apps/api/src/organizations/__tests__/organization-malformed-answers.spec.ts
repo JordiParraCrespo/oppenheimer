@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { OrganizationAuthMapper } from '../infrastructure/organization-auth.mapper';
 import { OrganizationUpstreamFailedError } from '../infrastructure/organization-error.util';
-import { OrganizationMapper } from '../organization.mapper';
 
 const CREATED = '2024-01-01T00:00:00.000Z';
 const LATER = '2024-02-01T00:00:00.000Z';
@@ -52,12 +52,12 @@ const workspace = {
 const workspaceMember = { id: 'tm1', teamId: 'team1', userId: 'u1', createdAt: CREATED };
 
 const shapes = {
-  organization: { valid: organization, read: OrganizationMapper.toOrganization },
-  member: { valid: member, read: OrganizationMapper.toMember },
-  memberUser: { valid: memberUser, read: OrganizationMapper.toMemberUser },
-  invitation: { valid: invitation, read: OrganizationMapper.toInvitation },
-  workspace: { valid: workspace, read: OrganizationMapper.toWorkspace },
-  workspaceMember: { valid: workspaceMember, read: OrganizationMapper.toWorkspaceMember },
+  organization: { valid: organization, read: OrganizationAuthMapper.toOrganization },
+  member: { valid: member, read: OrganizationAuthMapper.toMember },
+  memberUser: { valid: memberUser, read: OrganizationAuthMapper.toMemberUser },
+  invitation: { valid: invitation, read: OrganizationAuthMapper.toInvitation },
+  workspace: { valid: workspace, read: OrganizationAuthMapper.toWorkspace },
+  workspaceMember: { valid: workspaceMember, read: OrganizationAuthMapper.toWorkspaceMember },
 };
 
 function failureOf(read: () => unknown): unknown {
@@ -106,14 +106,14 @@ describe('a Better Auth answer missing what its shape needs', () => {
 
   // Better Auth answers null for an organization or team its write did not find.
   it('refuses no record at all', () => {
-    expect(failureOf(() => OrganizationMapper.toOrganization(null))).toBeInstanceOf(
+    expect(failureOf(() => OrganizationAuthMapper.toOrganization(null))).toBeInstanceOf(
       OrganizationUpstreamFailedError,
     );
   });
 
   it('refuses a full organization for one malformed member', () => {
     const answer = { ...organization, members: [member, { ...member, userId: undefined }] };
-    expect(failureOf(() => OrganizationMapper.toFullOrganization(answer))).toBeInstanceOf(
+    expect(failureOf(() => OrganizationAuthMapper.toFullOrganization(answer))).toBeInstanceOf(
       OrganizationUpstreamFailedError,
     );
   });
@@ -121,7 +121,7 @@ describe('a Better Auth answer missing what its shape needs', () => {
   // The account id goes on to grant roles: "undefined" would be who is granted.
   it('refuses an accepted invitation that names no account', () => {
     expect(
-      failureOf(() => OrganizationMapper.toAcceptedInvitation({ invitation, member: null })),
+      failureOf(() => OrganizationAuthMapper.toAcceptedInvitation({ invitation, member: null })),
     ).toBeInstanceOf(OrganizationUpstreamFailedError);
   });
 });

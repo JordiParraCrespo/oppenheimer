@@ -12,7 +12,6 @@ import {
 import type { ChatAttach } from '../lib/chat-view';
 import { useChatFind } from './hooks/use-chat-find';
 import { useDrawnTurns } from './hooks/use-drawn-turns';
-import { useJumpToTurn } from './hooks/use-jump-to-turn';
 import { SessionChatAttachingSend } from './session-chat-attaching-send';
 import { SessionChatConversation } from './session-chat-conversation';
 import { SessionChatFind } from './session-chat-find';
@@ -46,6 +45,7 @@ export function SessionChat({
   agent,
   readOnly,
   attach,
+  waitingSince,
   onOpenTerminal,
 }: {
   chat: Chat;
@@ -53,6 +53,8 @@ export function SessionChat({
   agent: SessionAgent | null;
   readOnly: boolean;
   attach?: ChatAttach;
+  /** Since when the host says the agent waits on the person; null while it does not. */
+  waitingSince?: Date | null;
   /** Shows the session's terminal, where Claude Code's review of a drafted report opens. */
   onOpenTerminal?: () => void;
 }) {
@@ -65,8 +67,6 @@ export function SessionChat({
   const sending = useChatSending(chat).length > 0;
   const { scroller, content, leave, jump, atLatest, toLatest } = useStickToBottom();
   const turns = useDrawnTurns({ chat, ids, atLatest, scroller });
-
-  const jumpTo = useJumpToTurn({ scroller, draw: turns.drawFrom, jump });
 
   const root = useRef<HTMLDivElement>(null);
   const { find, found, input, onFind, close } = useChatFind({
@@ -101,7 +101,8 @@ export function SessionChat({
             chat={chat}
             scroller={scroller}
             atLatest={atLatest}
-            onJump={jumpTo}
+            draw={turns.drawFrom}
+            jump={jump}
           />
           <TerminalColumn ref={content} className="flex min-h-full flex-col">
             <SessionChatConversation
@@ -126,6 +127,7 @@ export function SessionChat({
               chat={chat}
               agent={agent}
               attach={attach}
+              waitingSince={waitingSince}
               onOpenTerminal={onOpenTerminal}
               onSent={toLatest}
             />

@@ -4,17 +4,19 @@ import {
   type BotMessageEntity,
   BotRoutineEntity,
   type ListPageOf,
+  type SessionEntity,
 } from '@oppenheimer/frontend-consumer';
+import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import type { OppenheimerApp } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BotActivityPanel } from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-activity-panel';
+import { BotPanelActivity } from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-panel-activity';
 
 /**
  * The activity panel draws each read as it lands and says nothing happened
- * only once all three (the chat, the follow-ups, the routines) have answered
+ * only once all four (the chat, the sessions, the follow-ups, the routines) have answered
  * with nothing. What breaks this: a read still on its way counted as an empty
  * one, so the panel says the bot has done nothing and then takes it back. The
  * reads run through the real queries; only the repository under them is given.
@@ -23,6 +25,12 @@ import { BotActivityPanel } from '../screens/bot-chat/bot-chat-pane/bot-activity
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'en' } }),
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, params, ...props }: { to: string; params: { botId: string } }) => (
+    <a href={to.replace('$botId', params.botId)} {...props} />
+  ),
 }));
 
 const EMPTY = 'bots.chat.panel.feed.empty';
@@ -90,16 +98,20 @@ function held<T>(): Held<T> {
   return { promise, resolve, reject };
 }
 
-/** The three reads, each held open until a spec answers it. */
+/** The four reads, each held open until a spec answers it. */
 let chat: Held<BotConversationEntity>;
 let followUps: Held<BotFollowUpPage>;
 let routines: Held<ListPageOf<BotRoutineEntity>>;
+let sessions: Held<SessionEntity[]>;
 let queryClient: QueryClient;
+const onOpenSession = vi.fn();
 
 const findFollowUps = vi.fn(() => followUps.promise);
 const findRoutines = vi.fn(() => routines.promise);
 const repository = { findConversation: () => chat.promise, findFollowUps, findRoutines };
-const app = { container: { get: () => repository } } as unknown as OppenheimerApp;
+const app = {
+  container: { get: () => ({ ...repository, findAll: () => sessions.promise }) },
+} as unknown as OppenheimerApp;
 
 /** Lets what was just settled reach the panel: the query client tells its readers on a timer. */
 const settle = (answer: () => void) =>
@@ -113,11 +125,16 @@ beforeEach(() => {
   chat = held();
   followUps = held();
   routines = held();
+  sessions = held();
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <OppenheimerProvider app={app}>
-        <BotActivityPanel botId="bot-1" onOpenFeed={() => undefined} />
+        <BotPanelActivity
+          botId="bot-1"
+          onOpenFeed={() => undefined}
+          onOpenSession={onOpenSession}
+        />
       </OppenheimerProvider>
     </QueryClientProvider>,
   );
@@ -130,29 +147,33 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('BotActivityPanel', () => {
+describe('BotPanelActivity', () => {
   it('draws nothing while its reads are on their way', async () => {
     await settle(() => undefined);
-    expect(screen.getByLabelText('bots.chat.panel.label').textContent).toBe('');
+    expect(document.body.textContent).toBe('');
   });
 
   const lands = {
     chat: () => chat.resolve(NO_CHAT),
     followUps: () => followUps.resolve(NO_FOLLOW_UPS),
     routines: () => routines.resolve(NO_ROUTINES),
+    sessions: () => sessions.resolve([]),
   };
   it.each([
-    ['chat', 'followUps', 'routines'],
-    ['chat', 'routines', 'followUps'],
-    ['followUps', 'routines', 'chat'],
+    ['chat', 'sessions', 'followUps', 'routines'],
+    ['chat', 'sessions', 'routines', 'followUps'],
+    ['followUps', 'routines', 'chat', 'sessions'],
+    ['sessions', 'followUps', 'routines', 'chat'],
   ] as const)(
-    'says nothing happened only once %s, %s and %s answered with nothing',
-    async (a, b, c) => {
+    'says nothing happened only once %s, %s, %s and %s answered with nothing',
+    async (a, b, c, d) => {
       await settle(lands[a]);
       expect(screen.queryByText(EMPTY)).toBeNull();
       await settle(lands[b]);
       expect(screen.queryByText(EMPTY)).toBeNull();
       await settle(lands[c]);
+      expect(screen.queryByText(EMPTY)).toBeNull();
+      await settle(lands[d]);
       expect(screen.getByText(EMPTY)).toBeTruthy();
     },
   );
@@ -179,7 +200,7 @@ describe('BotActivityPanel', () => {
 
   it('draws the activity the chat holds while the other two are on their way', async () => {
     await settle(() => chat.resolve(CHAT));
-    expect(screen.getByText('bots.chat.panel.activity')).toBeTruthy();
+    expect(screen.getByText('bots.chat.panel.latest')).toBeTruthy();
     expect(screen.queryByText(EMPTY)).toBeNull();
   });
 
@@ -201,6 +222,7 @@ describe('BotActivityPanel', () => {
 
   it('says the routines failed, and nothing of an empty bot while they are read again', async () => {
     await settle(lands.chat);
+    await settle(lands.sessions);
     await settle(lands.followUps);
     await settle(() => routines.reject(refused()));
     expect(screen.getByRole('alert').textContent).toContain(FAILED);
@@ -218,6 +240,35 @@ describe('BotActivityPanel', () => {
     await settle(() => chat.reject(refused()));
     await settle(lands.followUps);
     await settle(lands.routines);
+    expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+
+  // What breaks this: another bot's sessions listed as this one's, the one that
+  // waits on the reader under the ones that do not, or a row that opens nothing.
+  it('lists the bot’s own sessions, the one that needs you first, each opening beside', async () => {
+    await settle(() =>
+      sessions.resolve([
+        sessionEntity({ id: 'at-work', botId: 'bot-1', state: 'working' }),
+        sessionEntity({ id: 'another-bot', botId: 'bot-2', state: 'working' }),
+        sessionEntity({ id: 'waits', botId: 'bot-1', state: 'waiting-on-you' }),
+      ]),
+    );
+    expect(screen.queryByText('another-bot')).toBeNull();
+    const rows = screen.getAllByRole('button').filter((row) => row.querySelector('[title]'));
+    expect(rows.map((row) => row.querySelector('[title]')?.textContent)).toEqual([
+      'waits',
+      'at-work',
+    ]);
+    fireEvent.click(rows[0] as HTMLElement);
+    expect(onOpenSession).toHaveBeenCalledWith('waits');
+  });
+
+  it('says the sessions failed, never that the bot did nothing', async () => {
+    await settle(lands.chat);
+    await settle(lands.followUps);
+    await settle(lands.routines);
+    await settle(() => sessions.reject(refused()));
+    expect(screen.getByRole('alert').textContent).toContain(FAILED);
     expect(screen.queryByText(EMPTY)).toBeNull();
   });
 });

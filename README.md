@@ -70,6 +70,7 @@ with the agent already running.
 | API | http://localhost:3001 · [Swagger](http://localhost:3001/api/docs) |
 | Docs (`pnpm dev`) | http://localhost:3003 |
 | Design system (`pnpm dev`) | http://localhost:3002 |
+| Landing page (`pnpm dev`) | http://localhost:3004 |
 
 ## How it works
 
@@ -159,6 +160,7 @@ A Turborepo + pnpm monorepo. `pnpm dev:mvp` starts the API and the console;
 | [`apps/cli`](apps/cli) · [`apps/mcp`](apps/mcp) | `opp` and the MCP server |
 | [`apps/extension`](apps/extension) | A Chrome extension that tells you which of your Claude Code cloud sessions need you |
 | [`apps/web-showcase`](apps/web-showcase) | The gallery of the web design system |
+| [`apps/landing`](apps/landing) | The public landing page, a static Astro site |
 | [`packages/`](packages) | Shared schemas and the link protocol, the backend and frontend kits, the design systems, the Go modules |
 | [`e2e`](e2e) | Playwright suites against the real stack |
 

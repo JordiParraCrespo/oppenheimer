@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { AllExceptionsFilter, AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -17,32 +18,38 @@ const SRC = resolve(__dirname, '..');
 const REPO_ROOT = resolve(__dirname, '../../../..');
 const ERRORS_DOC = join(REPO_ROOT, 'apps/docs/docs/errors.md');
 const TRANSLATIONS = join(REPO_ROOT, 'packages/translations');
-/** A package whose catalog the API raises: `TENANT_001` is the authz kernel's. */
-const PACKAGE_CATALOGS = [join(REPO_ROOT, 'packages/backend/authz/src/scope/tenant-scope.ts')];
+const PACKAGES = join(REPO_ROOT, 'packages/backend');
 
-/** Every code declared in an `*.errors.ts` catalog, and in the packages' catalogs. */
-function catalogCodes(): string[] {
-  const files: string[] = [];
-  const walk = (directory: string) => {
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      const path = join(directory, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.name.endsWith('.errors.ts')) files.push(path);
-    }
-  };
-  walk(SRC);
-  files.push(...PACKAGE_CATALOGS);
+/** An entry of a catalog, or a problem document written out: `code: 'TENANT_001'`. */
+const ENTRY = /code:\s*'([A-Z][A-Z0-9_]*)'/g;
+/** The building blocks list their codes without an entry. */
+const GENERIC = /'(GENERIC\.[A-Z0-9_]+)'/g;
 
-  return files.flatMap((file) =>
-    [...readFileSync(file, 'utf8').matchAll(/code:\s*'([A-Z][A-Z0-9_]*)'/g)].map(
-      (match) => match[1],
-    ),
-  );
+/** The codes in the files. The lines of a comment are left out: its example may name any code. */
+function codesIn(files: string[], pattern: RegExp): string[] {
+  return files.flatMap((file) => {
+    const code = readFileSync(file, 'utf8').replace(/^\s*[/*].*$/gm, '');
+    return [...code.matchAll(pattern)].map((match) => match[1]);
+  });
 }
 
-function documentedCodes(): Set<string> {
-  const doc = readFileSync(ERRORS_DOC, 'utf8');
-  return new Set([...doc.matchAll(/`([A-Z][A-Z0-9_]*)`\s*<a id=/g)].map((match) => match[1]));
+const packageFiles = globSync(`${PACKAGES}/*/src/**/*.ts`).filter(
+  (file) => !/__tests__|\.spec\./.test(file),
+);
+/** The codes of the modules' catalogs, and those that a package refuses with by itself. */
+const codes = [
+  ...codesIn(globSync(`${SRC}/**/*.errors.ts`), ENTRY),
+  ...codesIn(packageFiles, ENTRY),
+];
+/** Kept apart from the others, because no locale has a message for one. */
+const genericCodes = codesIn(packageFiles, GENERIC);
+
+const filter = new AllExceptionsFilter();
+
+/** Where the problem `type` of a code points on the page. */
+function anchorOf(code: string): string {
+  const refusal = new AppError({ code, message: code, httpStatus: 400 });
+  return new URL(filter.toProblemDetails(refusal).type).hash.slice(1);
 }
 
 function localeCodes(locale: string): Set<string> {
@@ -50,7 +57,6 @@ function localeCodes(locale: string): Set<string> {
   return new Set(Object.keys(bundle.errors?.byCode ?? {}));
 }
 
-const codes = catalogCodes();
 const locales = readdirSync(TRANSLATIONS, { withFileTypes: true })
   // Locale directories contain a compiled index bundle. Other package folders,
   // such as scripts and caches, can live beside them.
@@ -62,7 +68,8 @@ const locales = readdirSync(TRANSLATIONS, { withFileTypes: true })
 describe('error catalog coverage', () => {
   it('finds the catalogs and locales to check', () => {
     expect(codes.length).toBeGreaterThan(20);
-    expect(codes).toContain('TENANT_001');
+    expect(codes).toEqual(expect.arrayContaining(['TENANT_001', 'VALIDATION_FAILED']));
+    expect(genericCodes).toContain('GENERIC.VERSION_CONFLICT');
     expect(locales.length).toBeGreaterThan(1);
   });
 
@@ -72,8 +79,13 @@ describe('error catalog coverage', () => {
   });
 
   it('documents every code in errors.md', () => {
-    const documented = documentedCodes();
-    expect(codes.filter((code) => !documented.has(code))).toEqual([]);
+    const page = readFileSync(ERRORS_DOC, 'utf8');
+    const missing = [...codes, ...genericCodes].flatMap((code) => {
+      const anchor = anchorOf(code);
+      const row = `\`${code}\` <a id="${anchor}" />`;
+      return page.includes(row) || page.includes(`{#${anchor}}`) ? [] : [row];
+    });
+    expect(missing).toEqual([]);
   });
 
   it('translates every code in every locale', () => {

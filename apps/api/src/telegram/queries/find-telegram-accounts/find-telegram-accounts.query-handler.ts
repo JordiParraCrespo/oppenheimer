@@ -3,7 +3,6 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { TelegramDevicePort } from '../../application/telegram-device.port';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
 import { TELEGRAM_ACCOUNT_REPOSITORY, TELEGRAM_DEVICE } from '../../telegram.di-tokens';
-import { TelegramAccountMapper } from '../../telegram-account.mapper';
 import {
   FindTelegramAccountsQuery,
   type TelegramAccountView,
@@ -23,15 +22,15 @@ export class FindTelegramAccountsQueryHandler
     private readonly accounts: TelegramAccountRepositoryPort,
     @Inject(TELEGRAM_DEVICE)
     private readonly device: TelegramDevicePort,
-    private readonly mapper: TelegramAccountMapper,
   ) {}
 
   async execute({ scope, id }: FindTelegramAccountsQuery): Promise<TelegramAccountView[]> {
     const accounts = id
       ? (await this.accounts.findOwnById(scope, id)).mapOr([], (account) => [account])
       : await this.accounts.findAllOwn(scope);
-    return accounts.map((account) =>
-      this.mapper.toView(account, this.device.reach(account.hostId) === 'online'),
-    );
+    return accounts.map((account) => ({
+      account,
+      hostOnline: this.device.reach(account.hostId) === 'online',
+    }));
   }
 }

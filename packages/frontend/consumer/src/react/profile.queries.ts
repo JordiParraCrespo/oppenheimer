@@ -29,7 +29,7 @@ export function useMyProfile(
   return useQuery({ ...useMyProfileQuery(), ...options });
 }
 
-/** {@link useMyProfile} for a section under a Suspense `QueryState`: `data` is always the profile. */
+/** {@link useMyProfile} under a Suspense `QueryState`: `data` is always the profile. */
 export function useSuspenseMyProfile() {
   return useSuspenseQuery<ProfileEntity, Error>(useMyProfileQuery());
 }

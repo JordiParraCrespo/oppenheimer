@@ -11,7 +11,7 @@ import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import type { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { InboxMarkResponseDto } from '../../dtos/inbox-mark.response.dto';
-import { InboxMarkMapper } from '../../inbox-mark.mapper';
+import { InboxMarkResponseMapper } from '../../dtos/inbox-mark-response.mapper';
 import { FindInboxMarksQuery } from './find-inbox-marks.query';
 
 @ApiTags('Inbox')
@@ -22,7 +22,7 @@ import { FindInboxMarksQuery } from './find-inbox-marks.query';
 export class FindInboxMarksHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: InboxMarkMapper,
+    private readonly mapper: InboxMarkResponseMapper,
   ) {}
 
   @Get('marks')

@@ -14,7 +14,7 @@ import {
 import { GithubInstallationAlreadyConnectedError } from '../application/github-errors.factory';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { InstallationResource } from '../github.resource';
-import { GithubInstallationMapper } from '../github-installation.mapper';
+import { GithubInstallationMapper } from './github-installation.mapper';
 import { GithubInstallationOrmEntity } from './github-installation.orm-entity';
 import type {
   GithubInstallationRepositoryPort,

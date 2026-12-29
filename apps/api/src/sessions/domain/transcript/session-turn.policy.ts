@@ -198,11 +198,16 @@ function end(turn: SessionTurnFold, state: TurnState, at: Date): SessionTurnFold
  * Returns the turn as it now stands — the same object when nothing changed, a
  * new one when it moved, and a turn with the next `seq` when the entry opened
  * one. The repository writes it back when it is not the one it passed in.
+ *
+ * `blockConfirmed` says whether a `blocked` observation is the one that counts:
+ * the first may be a screen seen in passing, and a turn that waits on a person
+ * wakes the bots that follow it.
  */
 export function foldTurnEvent(
   latest: SessionTurnFold | null,
   event: SessionLogEntry,
   sessionOrigin: SessionOrigin,
+  blockConfirmed: boolean,
 ): SessionTurnFold | null {
   const at = event.occurredAt;
   const live = isLiveTurn(latest);
@@ -275,9 +280,10 @@ export function foldTurnEvent(
       }
       if (observed === 'blocked') {
         if (latest.state === 'requires_action') return latest;
+        if (!blockConfirmed && latest.observedWorking) return latest;
         return {
           ...latest,
-          state: 'requires_action',
+          state: blockConfirmed ? 'requires_action' : 'in_progress',
           observedWorking: true,
           startedAt: latest.startedAt ?? at,
         };

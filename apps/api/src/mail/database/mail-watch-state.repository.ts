@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import type { MailWatchState } from '../domain/mail-track.types';
-import { MailWatchStateMapper } from '../mail-watch-state.mapper';
+import { MailWatchStateMapper } from './mail-watch-state.mapper';
 import { MailWatchStateOrmEntity } from './mail-watch-state.orm-entity';
 import type { MailWatchStateRepositoryPort } from './mail-watch-state.repository.port';
 

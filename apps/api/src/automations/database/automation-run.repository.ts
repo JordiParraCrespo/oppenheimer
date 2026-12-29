@@ -12,7 +12,6 @@ import {
 } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
-import { AutomationRunMapper } from '../automation-run.mapper';
 import { AutomationResource } from '../automations.resource';
 import type {
   AutomationRunDigest,
@@ -21,6 +20,7 @@ import type {
   RunReadModel,
 } from '../domain/automation-read.types';
 import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { AutomationRunMapper } from './automation-run.mapper';
 import { AutomationRunOrmEntity } from './automation-run.orm-entity';
 import type {
   AutomationRunDayCount,

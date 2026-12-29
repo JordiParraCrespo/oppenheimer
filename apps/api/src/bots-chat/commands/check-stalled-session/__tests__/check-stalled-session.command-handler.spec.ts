@@ -31,7 +31,6 @@ import {
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
 import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
-import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import { activityMarkOf, type LookState } from '../../../domain/sessions/bot-session-look.policy';
 import { BotSubscriptionEntity } from '../../../domain/subscriptions/bot-subscription.entity';
 import type { BotStallChecksPort } from '../../../infrastructure/bot-stall-checks.port';
@@ -128,7 +127,6 @@ function setup(options: {
       botOwnerScopeResolverFake(owners),
       queryBusFake(queries.execute),
     ),
-    new BotSubscriptionMapper(),
     checks,
   );
   const run = () =>

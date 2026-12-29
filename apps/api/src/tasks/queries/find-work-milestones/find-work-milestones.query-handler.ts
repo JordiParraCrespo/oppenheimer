@@ -3,9 +3,9 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import type { WorkAnalyticsReader } from '../../database/work-analytics.repository.port';
 import { openMilestonesOf } from '../../domain/work-analytics.policy';
+import { WorkAnalyticsResponseMapper } from '../../dtos/work-analytics-response.mapper';
 import type { WorkMilestonesResponseDto } from '../../dtos/work-milestones.response.dto';
 import { WORK_ANALYTICS_READER } from '../../tasks.di-tokens';
-import { WorkAnalyticsMapper } from '../../work-analytics.mapper';
 import { FindWorkMilestonesQuery } from './find-work-milestones.query';
 
 /**
@@ -20,7 +20,7 @@ export class FindWorkMilestonesQueryHandler
   constructor(
     @Inject(WORK_ANALYTICS_READER)
     private readonly work: WorkAnalyticsReader,
-    private readonly mapper: WorkAnalyticsMapper,
+    private readonly mapper: WorkAnalyticsResponseMapper,
   ) {}
 
   async execute({ scope, request }: FindWorkMilestonesQuery): Promise<WorkMilestonesResponseDto> {

@@ -23,8 +23,8 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import { userActor } from '../../domain/plan-change.types';
 import type { TaskEntity } from '../../domain/task.entity';
 import { TaskResponseDto } from '../../dtos/task.response.dto';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTaskQuery } from '../../queries/find-task/find-task.query';
-import { TaskMapper } from '../../task.mapper';
 import { MoveTaskCommand } from './move-task.command';
 import { MoveTaskRequest } from './move-task.request.dto';
 
@@ -38,7 +38,7 @@ export class MoveTaskHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Post(':id/move')

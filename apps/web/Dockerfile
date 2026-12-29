@@ -9,6 +9,7 @@ COPY patches ./patches
 COPY apps/web/package.json ./apps/web/
 COPY packages/auth/package.json ./packages/auth/
 COPY packages/shared/package.json ./packages/shared/
+COPY packages/mascots/package.json ./packages/mascots/
 COPY packages/math/package.json ./packages/math/
 COPY packages/tsconfig/package.json ./packages/tsconfig/
 COPY packages/frontend/design-system/web/package.json ./packages/frontend/design-system/web/
@@ -23,6 +24,10 @@ FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app ./
 COPY . .
+# Where /about sends people: the landing page's address (apps/landing). Empty,
+# it opens the console.
+ARG VITE_LANDING_URL=""
+ENV VITE_LANDING_URL=$VITE_LANDING_URL
 # Error reporting (Sentry), baked into the bundle at build time like every
 # VITE_ value: public by nature. All empty, the console reports nothing and
 # never downloads the SDK. The release is the commit the deploy builds, the

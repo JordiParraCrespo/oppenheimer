@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
-import { BotTurnMapper } from '../../bot-turn.mapper';
 import { TurnGoneError } from '../../database/bot-message.repository.port';
 import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { turnErrorReportOf } from './bot-turn-error-report.factory';
 
 /**
  * Which failed turns are reported (`ErrorReporter`): the ones that are ours to
@@ -22,14 +22,14 @@ export class BotTurnFailureReportPolicy {
     if (turn.status !== 'failed' || turn.failure !== 'other') return;
     this.reporter.capture(
       new BotTurnFailedError(turn.error ?? 'The turn ended without saying why'),
-      BotTurnMapper.toErrorReport(turn, 'warning'),
+      turnErrorReportOf(turn, 'warning'),
     );
   }
 
   /** After the turn threw; whether it was reported. */
   thrown(turn: BotTurnEntity, error: unknown): boolean {
     if (error instanceof AppError || error instanceof TurnGoneError) return false;
-    this.reporter.capture(error, BotTurnMapper.toErrorReport(turn, 'error'));
+    this.reporter.capture(error, turnErrorReportOf(turn, 'error'));
     return true;
   }
 }

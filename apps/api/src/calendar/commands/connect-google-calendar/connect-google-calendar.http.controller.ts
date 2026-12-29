@@ -10,8 +10,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { CalendarConnectionMapper } from '../../calendar-connection.mapper';
 import type { CalendarConnectionEntity } from '../../domain/calendar-connection.entity';
+import { CalendarConnectionResponseMapper } from '../../dtos/calendar-connection-response.mapper';
 import { GoogleCalendarConnectionResponseDto } from '../../dtos/google-calendar-connection.response.dto';
 import { FindGoogleCalendarConnectionQuery } from '../../queries/find-google-calendar-connection/find-google-calendar-connection.query';
 import { ConnectGoogleCalendarCommand } from './connect-google-calendar.command';
@@ -27,7 +27,7 @@ export class ConnectGoogleCalendarHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: CalendarConnectionMapper,
+    private readonly mapper: CalendarConnectionResponseMapper,
   ) {}
 
   @Post('google/connection')

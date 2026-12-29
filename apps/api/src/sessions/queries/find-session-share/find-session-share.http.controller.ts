@@ -18,7 +18,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { SessionShareStateResponseDto } from '../../dtos/session-share.response.dto';
-import { SessionShareMapper } from '../../session-share.mapper';
+import { SessionShareResponseMapper } from '../../dtos/session-share-response.mapper';
 import { FindSessionShareQuery, type FoundSessionShare } from './find-session-share.query';
 
 @ApiTags('Sessions')
@@ -30,7 +30,7 @@ import { FindSessionShareQuery, type FoundSessionShare } from './find-session-sh
 export class FindSessionShareHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: SessionShareMapper,
+    private readonly mapper: SessionShareResponseMapper,
   ) {}
 
   @Get(':id/share')

@@ -19,7 +19,7 @@ import (
 // and takes a while, so the link may be gone by the time it is open: an id
 // belongs to the link that allocated it — the next may give it to another
 // browser — so a PTY opened for a link that is gone is closed, not streamed.
-func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch uint64) {
+func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch, arrival uint64) {
 	readOnly := m.ReadOnly
 	pty, err := h.opts.Sessions.Attach(ctx, m.SessionID, m.Window, Size(m.Cols, m.Rows), readOnly)
 	if err != nil {
@@ -36,6 +36,9 @@ func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch uint64
 		// The console can ask for older turns, so the chat goes tail first.
 		att.chatOlder = make(chan int64, 1)
 	}
+	if m.InputStream != "" && !readOnly {
+		att.typed = newTyping()
+	}
 	previous, held, ok := h.port.Streams().Add(m.AttachmentID, epoch, att)
 	if !ok {
 		cancel()
@@ -48,6 +51,9 @@ func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch uint64
 	}
 	if previous != nil {
 		previous.Stop()
+	}
+	if att.typed != nil && !h.countInput(att, m.InputStream, arrival) {
+		return
 	}
 	h.run(readCtx, att, "sending a terminal's output", h.pump)
 	h.run(readCtx, att, "typing into a terminal", h.inputPump)
@@ -253,8 +259,8 @@ func (h *Handler) noteInteraction(sessionID string, frame []byte) {
 }
 
 // inputPump is the one goroutine writing an attachment's keystrokes to its
-// PTY. Closing the PTY — detach, the link going, a stalled queue — unblocks
-// a write stuck on it, and the attachment's context ends the loop.
+// PTY. The attachment's context ends the loop; a write stuck on a PTY whose
+// client stopped reading may outlive it, so nothing else waits for one.
 func (h *Handler) inputPump(ctx context.Context, att *attachment) {
 	for {
 		select {
@@ -262,7 +268,7 @@ func (h *Handler) inputPump(ctx context.Context, att *attachment) {
 			return
 		case frame := <-att.input:
 			// A PTY that failed a write has ended; its read pump reports it.
-			if n, err := att.pty.Write(frame); err == nil && n > 0 {
+			if n, err := att.typed.write(att.pty, frame); err == nil && n > 0 {
 				h.noteInteraction(att.sessionID, frame)
 			}
 		}
@@ -294,6 +300,9 @@ func (h *Handler) pump(ctx context.Context, att *attachment) {
 			}
 		}
 		if err != nil {
+			if ctx.Err() == nil {
+				att.typed.unread()
+			}
 			break
 		}
 		if ctx.Err() != nil {
@@ -308,7 +317,15 @@ func (h *Handler) pump(ctx context.Context, att *attachment) {
 	h.port.Streams().Release(att.id, att)
 	// Its context ends with it, or inputPump, waiting on it, never returns.
 	att.stop()
-	_ = h.port.Send(link.AttachmentClosed{Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: "pty closed"})
+	// Usually its window went. When it did not, only this client of tmux ended.
+	open := h.opts.Sessions.WindowOpen(h.port.Life(), att.sessionID, att.window)
+	// Asking tmux may outlast the link, and the next one gives the id to another.
+	if !h.port.Streams().Live(att.epoch) {
+		return
+	}
+	_ = h.port.Send(link.AttachmentClosed{
+		Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: "pty closed", Reattach: open,
+	})
 }
 
 // input is the control plane's own path for a window nobody is watching: the
@@ -348,10 +365,13 @@ func (h *Handler) release(att *attachment) bool {
 }
 
 // closeAttachment ends an attachment the host gave up on and tells the
-// control plane, which frees the id.
+// control plane, which frees the id. The terminal is still there, so its
+// browser attaches again.
 func (h *Handler) closeAttachment(att *attachment, reason string) {
 	att.stop()
-	_ = h.port.Send(link.AttachmentClosed{Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: reason})
+	_ = h.port.Send(link.AttachmentClosed{
+		Type: link.TypeAttachmentClosed, AttachmentID: att.id, Reason: reason, Reattach: true,
+	})
 }
 
 func (h *Handler) detach(id uint32) {

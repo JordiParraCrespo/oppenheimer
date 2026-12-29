@@ -3,11 +3,11 @@ import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { InboundDeliveryOrmEntity } from '../database/inbound-delivery.orm-entity';
+import { InboundEventMapper } from '../database/inbound-event.mapper';
 import { InboundEventOrmEntity } from '../database/inbound-event.orm-entity';
 import { InboundEventRepository } from '../database/inbound-event.repository';
 import type { NewDelivery } from '../database/inbound-event.repository.port';
 import type { ExternalEvent, InboundDelivery } from '../domain/external-event.types';
-import { InboundEventMapper } from '../inbound-event.mapper';
 
 /**
  * The inbound-events store against a real Postgres, through the repository the

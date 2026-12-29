@@ -112,7 +112,7 @@ implementation, and do not turn uncertain candidates into deletions.
    root `package.json` script that runs the `*.test.mjs`.
 2. For a removed source grep, run the check that owns the real contract
    (`pnpm arch`, `pnpm check:structure`, `pnpm check:api-structure`,
-   `go test ./internal/arch/...`).
+   `pnpm check:practices`, `go test ./internal/arch/...`).
 3. Typecheck the package, since a deleted export can leave a dangling import
    in a file the tests never load. Most packages have no `typecheck` script,
    and their `build` is the type-check: `pnpm turbo run build --filter=<pkg>`

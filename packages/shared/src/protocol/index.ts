@@ -25,6 +25,7 @@ export * from './session-file.js';
 export * from './session-step.js';
 export * from './shared-files.js';
 export * from './telegram.js';
+export * from './terminal-input.js';
 export * from './transcript.js';
 export * from './turn-event.js';
 export * from './usage-report.js';

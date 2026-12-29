@@ -2,10 +2,10 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { analyticsDays, previousPlanStatsPeriod } from '@oppenheimer/shared';
 import type { SessionAnalyticsRange } from '../../../sessions/database/session-analytics.repository.port';
-import { AnalyticsMapper } from '../../analytics.mapper';
 import { AnalyticsSourcesResolver } from '../../application/analytics-sources.resolver';
 import { analyticsPeriod } from '../../domain/analytics-report.policy';
 import type { AnalyticsResponseDto } from '../../dtos/analytics.response.dto';
+import { AnalyticsResponseMapper } from '../../dtos/analytics-response.mapper';
 import { FindAnalyticsQuery } from './find-analytics.query';
 
 /**
@@ -21,7 +21,7 @@ export class FindAnalyticsQueryHandler
 {
   constructor(
     private readonly sources: AnalyticsSourcesResolver,
-    private readonly mapper: AnalyticsMapper,
+    private readonly mapper: AnalyticsResponseMapper,
   ) {}
 
   async execute({ scope, range }: FindAnalyticsQuery): Promise<AnalyticsResponseDto> {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -70,5 +71,26 @@ func TestAnAddAfterAKilledRunnerIsNotDisturbedByItsGit(t *testing.T) {
 	}
 	if out := git(t, path, "status", "--porcelain"); out != "" {
 		t.Fatalf("the worktree is not whole:\n%s", out)
+	}
+}
+
+// A git at a path with a space reads as another program in the process table,
+// so the one a killed runner left was never ended.
+func TestALeftoverGitIsKnownByAPathWithSpaces(t *testing.T) {
+	const mark = "oppenheimer.checkout=0a1b"
+	spaced := filepath.Join(t.TempDir(), "Xcode 16.app", "git")
+	if err := os.MkdirAll(filepath.Dir(spaced), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(spaced, nil, 0o755); err != nil { //nolint:gosec // a program
+		t.Fatal(err)
+	}
+	table := "  41    41 " + spaced + " -c advice.detachedHead=false -c " + mark + " checkout\n" +
+		"  42    42 git -c " + mark + " checkout\n" +
+		"  43    41 " + spaced + " -c " + mark + " checkout\n" +
+		"  44    44 claude why does " + spaced + " -c " + mark + " hang\n" +
+		"  45    45 /usr/bin/claude why does " + spaced + " -c " + mark + " hang\n"
+	if got := gitadapter.MarkedGroups(table, mark); !slices.Equal(got, []int{41, 42}) {
+		t.Fatalf("ends %v, want the two gits that lead their groups", got)
 	}
 }

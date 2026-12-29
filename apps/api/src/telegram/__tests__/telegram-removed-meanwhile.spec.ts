@@ -4,7 +4,7 @@ import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-su
 import { LinkTelegramHttpController } from '../commands/link-telegram/link-telegram.http.controller';
 import { UpdateTelegramAccountHttpController } from '../commands/update-telegram-account/update-telegram-account.http.controller';
 import { TelegramErrors } from '../domain/telegram.errors';
-import { TelegramAccountMapper } from '../telegram-account.mapper';
+import { TelegramAccountResponseMapper } from '../dtos/telegram-account-response.mapper';
 
 /**
  * Both Telegram routes that write and then read their answer back, when the
@@ -23,7 +23,7 @@ describe('a Telegram bot disconnected between the write and its answer', () => {
   };
   const command = commandBusFake(async () => ID);
   const gone = queryBusFake(async () => []);
-  const accounts = new TelegramAccountMapper();
+  const accounts = new TelegramAccountResponseMapper();
 
   it.each([
     [

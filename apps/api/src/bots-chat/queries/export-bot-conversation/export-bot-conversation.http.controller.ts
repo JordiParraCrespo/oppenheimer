@@ -24,8 +24,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotMessageMapper } from '../../bot-message.mapper';
 import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import { BotMessageResponseMapper } from '../../dtos/bot-message-response.mapper';
 import { ExportBotConversationQuery } from './export-bot-conversation.query';
 
 @ApiTags('Bots')
@@ -37,7 +37,7 @@ import { ExportBotConversationQuery } from './export-bot-conversation.query';
 export class ExportBotConversationHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotMessageMapper,
+    private readonly mapper: BotMessageResponseMapper,
   ) {}
 
   @Get(':id/conversation/export')

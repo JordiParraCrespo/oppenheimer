@@ -79,7 +79,7 @@ func (o Conversations) ServedConversation(ctx context.Context, session domain.Se
 	if session.Launch.Server == nil {
 		return ""
 	}
-	return o.owners.served(ctx, *session.Launch.Server)
+	return o.owners.served(ctx, session)
 }
 
 func newAPI(server domain.AgentServer) api {
@@ -98,17 +98,34 @@ func newAPI(server domain.AgentServer) api {
 type owners struct {
 	mu      sync.Mutex
 	watches map[string]*process
+	// held is what each conversation counts in. It outlives the processes: a
+	// session launched again still has what it worked in before, and one
+	// another session took over is not taken for its own again.
+	held map[string]holding
 	// idle is watchIdle, shorter in tests.
 	idle time.Duration
 }
 
 // process is one OpenCode process listened to.
 type process struct {
+	// session is the one it was launched for.
+	session string
 	// conversation is the one it was last heard working in.
 	conversation string
-	// heard is what its event stream has named since the last resolve.
-	heard map[string]bool
+	// heard is what its event stream has named since the last resolve, and
+	// when first (in OpenCode's milliseconds).
+	heard map[string]int64
 	asked time.Time
+}
+
+// holding is the session a conversation's work counts in, and from when: 0
+// for all of it, or when that session's OpenCode was first heard in it after
+// another's.
+type holding struct {
+	session string
+	from    int64
+	// heard is when that session's OpenCode was last heard in it.
+	heard int64
 }
 
 // watchIdle is how long a process is listened to after the poll loop
@@ -116,7 +133,7 @@ type process struct {
 const watchIdle = time.Minute
 
 func newOwners() *owners {
-	return &owners{watches: map[string]*process{}, idle: watchIdle}
+	return &owners{watches: map[string]*process{}, held: map[string]holding{}, idle: watchIdle}
 }
 
 // served is the conversation server's process was last heard working in,
@@ -124,11 +141,12 @@ func newOwners() *owners {
 // process not heard from yet is taken to be in the one the session kept
 // (server.Conversation). It is the poll loop's ask, and the only one that
 // starts a listener.
-func (o *owners) served(ctx context.Context, server domain.AgentServer) string {
+func (o *owners) served(ctx context.Context, session domain.Session) string {
+	server := *session.Launch.Server
 	o.mu.Lock()
 	watch, ok := o.watches[server.Password]
 	if !ok {
-		watch = &process{conversation: server.Conversation, heard: map[string]bool{}}
+		watch = &process{session: session.ID, conversation: server.Conversation, heard: map[string]int64{}}
 		o.watches[server.Password] = watch
 		crash.Go("listening to OpenCode", func() {
 			crash.Keep(ctx, "listening to OpenCode", func(ctx context.Context) { o.listen(ctx, server, watch) })
@@ -136,6 +154,9 @@ func (o *owners) served(ctx context.Context, server domain.AgentServer) string {
 	}
 	watch.asked = time.Now()
 	o.mu.Unlock()
+	if server.Conversation != "" {
+		o.holdFree(server.Conversation, session.ID)
+	}
 	return o.current(ctx, server)
 }
 
@@ -151,7 +172,7 @@ func (o *owners) current(ctx context.Context, server domain.AgentServer) string 
 		return ""
 	}
 	heard := watch.heard
-	watch.heard = map[string]bool{}
+	watch.heard = map[string]int64{}
 	o.mu.Unlock()
 	if len(heard) == 0 {
 		return o.mine(server.Password)
@@ -163,13 +184,18 @@ func (o *owners) current(ctx context.Context, server domain.AgentServer) string 
 	if err != nil {
 		// Asked again on the next tick.
 		o.mu.Lock()
-		for id := range heard {
-			watch.heard[id] = true
+		for id, at := range heard {
+			watch.heard[id] = at
 		}
 		o.mu.Unlock()
 		return o.mine(server.Password)
 	}
-	if named := parts.Newest(sessions, func(s parts.Session) bool { return heard[s.ID] }); named != "" {
+	for _, s := range sessions {
+		if at, ok := heard[s.ID]; ok {
+			o.hold(s.ID, watch.session, at)
+		}
+	}
+	if named := parts.Newest(sessions, func(s parts.Session) bool { return heard[s.ID] != 0 }); named != "" {
 		o.claim(server.Password, named)
 	}
 	return o.mine(server.Password)
@@ -188,7 +214,9 @@ func (o *owners) listen(base context.Context, server domain.AgentServer, watch *
 					return
 				}
 				o.mu.Lock()
-				watch.heard[conversation] = true
+				if _, ok := watch.heard[conversation]; !ok {
+					watch.heard[conversation] = time.Now().UnixMilli()
+				}
 				o.mu.Unlock()
 			})
 		})
@@ -231,6 +259,52 @@ func (o *owners) claim(server, conversation string) {
 	if watch, ok := o.watches[server]; ok {
 		watch.conversation = conversation
 	}
+}
+
+// hold counts conversation in session from at on, when its OpenCode was heard
+// working in it: whole when no session had it, and no longer in the one that
+// did. Two sessions' hearings can be told out of order, and the later one has it.
+func (o *owners) hold(conversation, session string, at int64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	now, held := o.held[conversation]
+	switch {
+	case !held:
+		now = holding{session: session, heard: at}
+	case at <= now.heard:
+		return
+	case now.session == session:
+		now.heard = at
+	default:
+		now = holding{session: session, from: at, heard: at}
+	}
+	o.held[conversation] = now
+}
+
+// holdFree counts conversation in session when no session has it.
+func (o *owners) holdFree(conversation, session string) {
+	o.hold(conversation, session, 0)
+}
+
+// holds is what counts in session, by when its part of each begins.
+func (o *owners) holds(session string) map[string]int64 {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	own := map[string]int64{}
+	for id, held := range o.held {
+		if held.session == session {
+			own[id] = held.from
+		}
+	}
+	return own
+}
+
+// free reports whether no session has conversation.
+func (o *owners) free(conversation string) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	_, held := o.held[conversation]
+	return !held
 }
 
 // mine is the conversation server was last heard working in, or "".
@@ -279,5 +353,38 @@ func pickConversation(roots []parts.Session, mine, kept, shown string, taken fun
 	case listed(shown) && !taken(shown):
 		return shown
 	}
+	return newestFree(roots, taken)
+}
+
+// newestFree is the newest of roots no other OpenCode works in, or "".
+func newestFree(roots []parts.Session, taken func(string) bool) string {
 	return parts.Newest(roots, func(s parts.Session) bool { return !taken(s.ID) })
+}
+
+// workedIn is the conversations that count in session, for a meter, by when
+// its part of each begins: every one its OpenCode was heard in, however soon
+// `/new` left it, until another session's is. With none known, the newest
+// one no session has counts where the folder is a worktree of the session's
+// own, for a first turn that was over before anyone listened. In a folder of
+// the person's the newest may be another OpenCode's: a chat can show it and
+// move on, but what is counted stays counted.
+func (o *owners) workedIn(ctx context.Context, api api, session domain.Session) map[string]int64 {
+	server := *session.Launch.Server
+	o.current(ctx, server)
+	if server.Conversation != "" {
+		o.holdFree(server.Conversation, session.ID)
+	}
+	own := o.holds(session.ID)
+	if len(own) > 0 || server.Conversation != "" || session.Folder != "" {
+		return own
+	}
+	roots, err := parts.Roots(ctx, api, server.Since, parts.Directory(server.Directory))
+	if err != nil {
+		return own
+	}
+	taken := func(id string) bool { return !o.free(id) || o.others(server.Password, id) }
+	if id := newestFree(roots, taken); id != "" {
+		o.holdFree(id, session.ID)
+	}
+	return o.holds(session.ID)
 }

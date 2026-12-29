@@ -6,8 +6,8 @@ import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
-import { BotConversationSummaryMapper } from '../bot-conversation-summary.mapper';
 import type { BotConversationSummaryEntity } from '../domain/memory/bot-conversation-summary.entity';
+import { BotConversationSummaryMapper } from './bot-conversation-summary.mapper';
 import { BotConversationSummaryOrmEntity } from './bot-conversation-summary.orm-entity';
 import type { BotConversationSummaryRepositoryPort } from './bot-conversation-summary.repository.port';
 

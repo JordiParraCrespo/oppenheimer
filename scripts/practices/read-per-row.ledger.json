@@ -1,0 +1,13 @@
+{
+  "apps/api/src/automations/application/automation-plan.factory.ts": 1,
+  "apps/api/src/automations/commands/enforce-run-limits/enforce-run-limits.command-handler.ts": 1,
+  "apps/api/src/bots-chat/application/peers/bot-bots-tools.factory.ts": 1,
+  "apps/api/src/bots-chat/application/sessions/bot-session-start.resolver.ts": 1,
+  "apps/api/src/bots-chat/database/bot-turn.repository.ts": 1,
+  "apps/api/src/bots/database/bot.repository.ts": 2,
+  "apps/api/src/hosts/database/host-metadata.repository.ts": 1,
+  "apps/api/src/roles/database/role.repository.ts": 2,
+  "apps/api/src/sessions/database/session-turn.repository.ts": 1,
+  "apps/api/src/sessions/database/work-session.repository.ts": 1,
+  "apps/api/src/telegram/application/telegram-answer.resolver.ts": 2
+}

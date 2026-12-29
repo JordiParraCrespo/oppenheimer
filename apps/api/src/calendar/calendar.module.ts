@@ -12,8 +12,6 @@ import {
   TOKEN_SEALER,
 } from './calendar.di-tokens';
 import { CalendarResource } from './calendar.resource';
-import { CalendarConnectionMapper } from './calendar-connection.mapper';
-import { CalendarEventMapper } from './calendar-event.mapper';
 import { ConnectGoogleCalendarCommandHandler } from './commands/connect-google-calendar/connect-google-calendar.command-handler';
 import { ConnectGoogleCalendarHttpController } from './commands/connect-google-calendar/connect-google-calendar.http.controller';
 import { CreateCalendarEventCommandHandler } from './commands/create-calendar-event/create-calendar-event.command-handler';
@@ -26,10 +24,14 @@ import { StartGoogleCalendarConnectionCommandHandler } from './commands/start-go
 import { StartGoogleCalendarConnectionHttpController } from './commands/start-google-calendar-connection/start-google-calendar-connection.http.controller';
 import { UpdateCalendarEventCommandHandler } from './commands/update-calendar-event/update-calendar-event.command-handler';
 import { UpdateCalendarEventHttpController } from './commands/update-calendar-event/update-calendar-event.http.controller';
+import { CalendarConnectionMapper } from './database/calendar-connection.mapper';
 import { CalendarConnectionOrmEntity } from './database/calendar-connection.orm-entity';
 import { CalendarConnectionRepository } from './database/calendar-connection.repository';
+import { CalendarEventMapper } from './database/calendar-event.mapper';
 import { CalendarEventOrmEntity } from './database/calendar-event.orm-entity';
 import { CalendarEventRepository } from './database/calendar-event.repository';
+import { CalendarConnectionResponseMapper } from './dtos/calendar-connection-response.mapper';
+import { CalendarEventResponseMapper } from './dtos/calendar-event-response.mapper';
 
 import { GoogleCalendarGateway } from './infrastructure/google-calendar.gateway';
 import { FindCalendarEventQueryHandler } from './queries/find-calendar-event/find-calendar-event.query-handler';
@@ -90,7 +92,9 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     CalendarEventMapper,
+    CalendarEventResponseMapper,
     CalendarConnectionMapper,
+    CalendarConnectionResponseMapper,
     GoogleConnectStateResolver,
     { provide: CALENDAR_EVENT_REPOSITORY, useClass: CalendarEventRepository },
     { provide: CALENDAR_CONNECTION_REPOSITORY, useClass: CalendarConnectionRepository },

@@ -12,6 +12,7 @@ import {
   DEVICE_INPUT_KINDS,
   DEVICE_KEYS,
 } from './link.js';
+import { catalogCodeSchema } from './primitives.js';
 
 /**
  * The browser attach socket's control vocabulary — the second of the two
@@ -35,6 +36,12 @@ export const attachResizeSchema = z.object({
    * to a console that predates it.
    */
   chatTail: z.boolean().optional(),
+  /**
+   * This browser's name for everything this terminal types, the same on every
+   * reconnect. Read off the resize that starts the attach, and relayed as
+   * `session.attach`'s `inputStream`.
+   */
+  inputStream: z.uuid().optional(),
 });
 
 /** Bytes the terminal consumed, relayed to the runner as `attachment.credit`. */
@@ -169,6 +176,12 @@ export const attachAttachedSchema = z.object({
    * console does not make one and says nothing failed.
    */
   history: z.literal(true).optional(),
+  /**
+   * Present when the host will say how much of this browser's `inputStream`
+   * it has typed (`input.received`): keystrokes wait for that, so what a lost
+   * connection swallowed goes first. Absent, they are sent at once.
+   */
+  input: z.literal(true).optional(),
 });
 
 /** The runner's answer to `direct.offer`. */
@@ -194,7 +207,7 @@ export const attachHintSchema = attachTicketHintSchema.extend({
 /** The runner refused the attach (`command.failed`), with its catalog code. */
 export const attachRefusedSchema = z.object({
   type: z.literal('refused'),
-  code: z.string().min(1).max(32),
+  code: catalogCodeSchema,
   detail: z.string().max(500).optional(),
 });
 
@@ -239,6 +252,16 @@ export const attachHistorySchema = z.object({
   text: z.string().max(ATTACHMENT_HISTORY_MAX_BYTES),
   truncated: z.boolean().optional(),
   failed: z.boolean().optional(),
+});
+
+/**
+ * The runner's `attachment.input.received`, relayed as it came: how many
+ * bytes of this browser's `inputStream` were typed into the terminal.
+ */
+export const attachInputReceivedSchema = z.object({
+  type: z.literal('input.received'),
+  bytes: z.number().int().nonnegative(),
+  resumed: z.boolean().optional(),
 });
 
 /**
@@ -292,6 +315,7 @@ export const attachServerMessageSchema = z.discriminatedUnion('type', [
   attachDirectPathSchema,
   attachChatSchema,
   attachHistorySchema,
+  attachInputReceivedSchema,
   attachDeviceSchema,
   attachDesktopSchema,
   attachPointerSchema,
@@ -319,4 +343,6 @@ export const ATTACH_CLOSE_CODES = Object.freeze({
   REFUSED: 4409,
   /** The runner's link dropped while attached. */
   LINK_LOST: 4504,
+  /** The host closed this attachment and the terminal is still there: attach again. */
+  REATTACH: 4505,
 });

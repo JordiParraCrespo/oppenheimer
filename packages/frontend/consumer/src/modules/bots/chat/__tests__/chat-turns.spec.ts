@@ -212,7 +212,7 @@ describe('chatTurns', () => {
 describe('newestSentId', () => {
   // What breaks this: a page of older history laid above a window that holds
   // none of your messages counts your last message there as just sent, so the
-  // chat glides it to the top and pins to the end while you scroll up.
+  // chat pins to the end while you scroll up.
   it('is your newest message in the live window, never one in an older page', () => {
     const blocks = chatTurns(
       conversation(
@@ -450,6 +450,27 @@ describe('a wake of any kind while the tool calls are hidden', () => {
     expect(hidden.some((block) => block.key === 't1' || block.key === 't2')).toBe(false);
     expect(t3?.asked).toEqual([]);
     expect(t3?.answer.map((row) => row.id)).toEqual(['r3']);
+  });
+
+  // What breaks this: the bot reporting on a session with nothing in the quiet
+  // chat saying which, or the shown lines naming it a second time.
+  it('keeps which sessions woke a turn the bot answered, once each', () => {
+    const woke = chatTurns(
+      conversation(
+        [
+          event('w1', 't4', sessionEvent({ sessionId: 's-1', sessionName: 'Old name' })),
+          event('w2', 't4', sessionEvent({ sessionId: 's-1', sessionName: 'Invoices' })),
+          event('w3', 't4', sessionEvent({ sessionId: 's-2', sessionName: 'Inbox check' })),
+          message('w4', 't4', 'assistant'),
+        ],
+        [turn('t4')],
+      ),
+    );
+    expect(visibleTurns(woke, false)[0]?.about).toEqual([
+      { sessionId: 's-1', name: 'Invoices' },
+      { sessionId: 's-2', name: 'Inbox check' },
+    ]);
+    expect(visibleTurns(woke, true)[0]?.about).toBeUndefined();
   });
 
   it('leaves out a dream outside any turn whole, so the next turn keeps its day', () => {

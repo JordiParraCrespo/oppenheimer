@@ -2,7 +2,7 @@ import { I18nService } from '@oppenheimer/backend-i18n';
 import en from '@oppenheimer/translations/en/index.json';
 import es from '@oppenheimer/translations/es/index.json';
 import { describe, expect, it } from 'vitest';
-import { EmailJobMapper } from '../email-job.mapper';
+import { EmailJobMapper } from '../infrastructure/email-job.mapper';
 
 const i18n = new I18nService({
   bundles: { en, es },

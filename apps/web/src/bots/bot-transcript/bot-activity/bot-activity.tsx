@@ -1,7 +1,7 @@
 import { type BotToolStep, sessionsOf } from '@oppenheimer/frontend-consumer';
 import { VisualCard } from '@oppenheimer/frontend-web';
-import { OpenSessionButton } from '../../components/open-session-button';
 import { useToolCallsShownInChat } from '../../hooks/use-tool-calls-shown';
+import { SessionLine } from '../../session-line/session-line';
 import { BotMailDraftCard } from './bot-mail-draft-card';
 import { BotTrace } from './bot-trace';
 
@@ -11,19 +11,22 @@ import { BotTrace } from './bot-trace';
  * a visual).
  * What a step made is drawn here, so the turn maps messages and nothing else.
  * With the tool calls hidden (the wrench in the chat's bar), the trace goes
- * and what the calls made stays: a session one started keeps its Open
- * session, a draft its card, a visual its card.
+ * and what the calls made stays: a session one started keeps its
+ * line, a draft its card, a visual its card.
  */
 export function BotActivity({
   steps,
   live = false,
+  named = [],
 }: {
   steps: readonly BotToolStep[];
   /** The turn is still running. */
   live?: boolean;
+  /** The sessions the turn's own line already names, not named again here. */
+  named?: readonly string[];
 }) {
   const shown = useToolCallsShownInChat();
-  const sessions = shown ? [] : sessionsOf(steps);
+  const sessions = shown ? [] : sessionsOf(steps).filter((id) => !named.includes(id));
   const cards = steps.flatMap((step) => [
     ...(step.mailDraft
       ? [<BotMailDraftCard key={`${step.callId}-draft`} draft={step.mailDraft} />]
@@ -35,11 +38,7 @@ export function BotActivity({
     <div className="flex flex-col gap-3">
       {shown ? <BotTrace steps={steps} live={live} /> : null}
       {sessions.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {sessions.map((sessionId) => (
-            <OpenSessionButton key={sessionId} sessionId={sessionId} />
-          ))}
-        </div>
+        <SessionLine sessions={sessions.map((sessionId) => ({ sessionId }))} />
       ) : null}
       {cards}
     </div>

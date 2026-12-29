@@ -15,17 +15,17 @@ import { workspaceLookupFake } from '../../organizations/__tests__/organizations
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { PasswordResetRevokesWebhooksDomainEventHandler } from '../application/event-handlers/password-reset.domain-event-handler';
 import { BranchSessionBotsResolver } from '../application/triggers/branch-session-bots.resolver';
-import { AutomationMapper } from '../automation.mapper';
-import { AutomationRunMapper } from '../automation-run.mapper';
 import { FireDueSchedulesCommand } from '../commands/fire-due-schedules/fire-due-schedules.command';
 import { FireDueSchedulesCommandHandler } from '../commands/fire-due-schedules/fire-due-schedules.command-handler';
 import { FireEventTriggersCommand } from '../commands/fire-event-triggers/fire-event-triggers.command';
 import { FireEventTriggersCommandHandler } from '../commands/fire-event-triggers/fire-event-triggers.command-handler';
 import { UpdateAutomationSettingsCommand } from '../commands/update-automation-settings/update-automation-settings.command';
 import { UpdateAutomationSettingsCommandHandler } from '../commands/update-automation-settings/update-automation-settings.command-handler';
+import { AutomationMapper } from '../database/automation.mapper';
 import { AutomationOrmEntity } from '../database/automation.orm-entity';
 import { AutomationRepository } from '../database/automation.repository';
 import { AutomationRevisionOrmEntity } from '../database/automation-revision.orm-entity';
+import { AutomationRunMapper } from '../database/automation-run.mapper';
 import { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import { AutomationRunRepository } from '../database/automation-run.repository';
 import { AutomationSettingsOrmEntity } from '../database/automation-settings.orm-entity';
@@ -40,6 +40,7 @@ import { DEFAULT_PLATFORM_LIMITS } from '../domain/automation-limits.policy';
 import { routineRunReportOf } from '../domain/routines/routine-run-report.policy';
 import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
 import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
+import { AutomationRunResponseMapper } from '../dtos/automation-run-response.mapper';
 import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
 import { FindAutomationRunQuery } from '../queries/find-automation-run/find-automation-run.query';
 import { FindAutomationRunQueryHandler } from '../queries/find-automation-run/find-automation-run.query-handler';
@@ -110,7 +111,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       dataSource.getRepository(AutomationOrmEntity),
       dataSource,
       outbox,
-      new AutomationMapper(runMapper),
+      new AutomationMapper(),
       runMapper,
     );
     runs = new AutomationRunRepository(
@@ -573,7 +574,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       const since = new Date(Date.now() - 2 * DAY);
       const { items } = await runs.page(scope(), { since }, 1, 10);
       const sent = items.map((item) =>
-        JSON.stringify(new AutomationRunMapper().toResponse(item).turn),
+        JSON.stringify(new AutomationRunResponseMapper().toResponse(item).turn),
       );
       const turn = (costUsd: string) =>
         `{"state":"completed","exitCode":null,"result":null,"failureDetail":null,"costUsd":${costUsd},"permissionDenials":0,"prompt":null}`;

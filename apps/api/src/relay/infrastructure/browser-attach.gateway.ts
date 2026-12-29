@@ -10,6 +10,7 @@ import {
   ATTACH_CLOSE_CODES,
   type AttachmentChatMessage,
   type AttachmentHistoryPageMessage,
+  type AttachmentInputReceivedMessage,
   type AttachServerMessage,
   attachClientMessageSchema,
 } from '@oppenheimer/shared/protocol';
@@ -504,7 +505,10 @@ class BrowserAttachment implements AttachmentSink {
       this.ws.close(ATTACH_CLOSE_CODES.LINK_LOST, 'link lost');
       return;
     }
-    this.ws.close(ATTACH_CLOSE_CODES.SESSION_UNAVAILABLE, detail ?? 'attachment closed');
+    this.ws.close(
+      reason === 'reattach' ? ATTACH_CLOSE_CODES.REATTACH : ATTACH_CLOSE_CODES.SESSION_UNAVAILABLE,
+      detail ?? 'attachment closed',
+    );
   }
 
   signal(message: AttachmentSignal): void {
@@ -532,6 +536,15 @@ class BrowserAttachment implements AttachmentSink {
       text: message.text,
       ...(message.truncated ? { truncated: true } : {}),
       ...(message.failed ? { failed: true } : {}),
+    });
+  }
+
+  inputReceived(message: AttachmentInputReceivedMessage): void {
+    if (this.finished) return;
+    this.tell({
+      type: 'input.received',
+      bytes: message.bytes,
+      ...(message.resumed ? { resumed: true } : {}),
     });
   }
 
@@ -656,10 +669,25 @@ class BrowserAttachment implements AttachmentSink {
     this.onInput?.(bytes);
   }
 
-  private attach(viewport: { cols: number; rows: number; chatTail?: boolean }): void {
+  /**
+   * The browser's `inputStream`, for a runner that says how much of one it
+   * typed. A watcher types nothing, so there is nothing to say.
+   */
+  private countedInput(inputStream: string | undefined): string | undefined {
+    if (this.readOnly || !this.link.capabilities.includes('attachment.input.received')) return;
+    return inputStream;
+  }
+
+  private attach(viewport: {
+    cols: number;
+    rows: number;
+    chatTail?: boolean;
+    inputStream?: string;
+  }): void {
     if (this.attached || this.finished || this.attachmentId === null) return;
     if (this.viewportTimer) clearTimeout(this.viewportTimer);
     this.attached = true;
+    const inputStream = this.countedInput(viewport.inputStream);
     const sent = this.link.send({
       type: 'session.attach',
       commandId: this.commandId,
@@ -670,6 +698,7 @@ class BrowserAttachment implements AttachmentSink {
       rows: viewport.rows,
       ...(this.readOnly ? { readOnly: true } : {}),
       ...(viewport.chatTail && this.chatAsksOlder() ? { chatTail: true } : {}),
+      ...(inputStream ? { inputStream } : {}),
     });
     if (!sent) {
       this.closed('link_lost');
@@ -680,6 +709,7 @@ class BrowserAttachment implements AttachmentSink {
       window: this.claim.window,
       ...this.directPath.invitation(),
       ...(this.answersHistory() ? { history: true as const } : {}),
+      ...(inputStream ? { input: true as const } : {}),
     });
   }
 

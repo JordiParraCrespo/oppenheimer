@@ -19,6 +19,8 @@ module.exports = function portablePackage() {
       },
       {
         name: 'resolves',
+        comment:
+          'An import that resolves to nothing: a file that is not there, or a package that this one may not have.',
         severity: 'error',
         from: {},
         to: { couldNotResolve: true },

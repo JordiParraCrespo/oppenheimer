@@ -8,9 +8,9 @@ import { SetClaudeRemoteControlCommand } from '../commands/set-claude-remote-con
 import { SetClaudeRemoteControlCommandHandler } from '../commands/set-claude-remote-control/set-claude-remote-control.command-handler';
 import { UpdateUserSettingsCommand } from '../commands/update-user-settings/update-user-settings.command';
 import { UpdateUserSettingsCommandHandler } from '../commands/update-user-settings/update-user-settings.command-handler';
+import { ProfileMapper } from '../database/profile.mapper';
 import { UserSettingsOrmEntity } from '../database/user-settings.orm-entity';
 import { UserSettingsRepository } from '../database/user-settings.repository';
-import { ProfileMapper } from '../profile.mapper';
 
 /**
  * The three commands that write one settings row, two at a time, on the real

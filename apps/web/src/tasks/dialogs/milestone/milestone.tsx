@@ -5,18 +5,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@oppenheimer/design-system-web';
-import {
-  useCreateMilestone,
-  useDeleteMilestone,
-  useUpdateMilestone,
-} from '@oppenheimer/frontend-consumer/react';
+import { useCreateMilestone, useUpdateMilestone } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
-import { ConfirmDialog, changedFields, notifySuccess } from '@oppenheimer/frontend-web';
+import { changedFields, notifySuccess } from '@oppenheimer/frontend-web';
 import type { CreateMilestoneDto } from '@oppenheimer/shared/schemas/task';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectFieldSearch } from '../../hooks/use-project-field-search';
 import { useToday } from '../../hooks/use-today';
+import { DeleteMilestoneDialog } from '../delete-milestone';
 import { useMilestoneReads } from './hooks/use-milestone-reads';
 import { MilestoneBody } from './milestone-body';
 import type { MilestoneFormValues } from './milestone-form';
@@ -24,8 +21,8 @@ import type { MilestoneFormValues } from './milestone-form';
 /**
  * New milestone and Edit milestone, which sends only the fields it
  * changed. Moving a milestone to another project moves its tasks with it;
- * deleting one keeps its tasks and clears their milestone, which the
- * confirmation says.
+ * Delete closes the form into the confirm, one modal at a time, and
+ * keeps it mounted, so Cancel brings back everything typed.
  */
 export function MilestoneDialog({
   milestoneId,
@@ -52,7 +49,6 @@ export function MilestoneDialog({
     },
   });
   const update = useUpdateMilestone({ onSuccess: onClose });
-  const remove = useDeleteMilestone({ onSuccess: (_data, id) => onDeleted(id) });
   const failure = create.error ?? update.error;
   const values: MilestoneFormValues = milestone
     ? {
@@ -78,44 +74,40 @@ export function MilestoneDialog({
   };
 
   return (
-    <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent size="form" closeLabel={t('common.close')}>
-        <DialogHeader>
-          <DialogTitle>
-            {t(milestone ? 'tasks.milestone.editTitle' : 'tasks.milestone.newTitle')}
-          </DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <div className="flex flex-col gap-4 pb-6">
-            <MilestoneBody
-              {...gate}
-              values={values}
-              projects={projects ?? []}
-              projectSearch={projectSearch}
-              today={today}
-              pending={create.isPending || update.isPending}
-              error={failure ? resolveError(failure, t('tasks.milestone.saveFailed')) : null}
-              submitLabel={t(milestone ? 'tasks.dialog.save' : 'tasks.milestone.add')}
-              onSubmit={save}
-              onCancel={onClose}
-              onDelete={milestone ? () => setDeleting(true) : undefined}
-            />
-          </div>
-        </DialogBody>
-      </DialogContent>
+    <>
+      <Dialog open={!deleting} onOpenChange={(next) => !next && onClose()}>
+        <DialogContent keepMounted size="form" closeLabel={t('common.close')}>
+          <DialogHeader>
+            <DialogTitle>
+              {t(milestone ? 'tasks.milestone.editTitle' : 'tasks.milestone.newTitle')}
+            </DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <div className="flex flex-col gap-4 pb-6">
+              <MilestoneBody
+                {...gate}
+                values={values}
+                projects={projects ?? []}
+                projectSearch={projectSearch}
+                today={today}
+                pending={create.isPending || update.isPending}
+                error={failure ? resolveError(failure, t('tasks.milestone.saveFailed')) : null}
+                submitLabel={t(milestone ? 'tasks.dialog.save' : 'tasks.milestone.add')}
+                onSubmit={save}
+                onCancel={onClose}
+                onDelete={milestone ? () => setDeleting(true) : undefined}
+              />
+            </div>
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
       {deleting && milestone ? (
-        <ConfirmDialog
-          title={t('tasks.milestone.deleteTitle', { name: milestone.name })}
-          description={t('tasks.milestone.deleteDescription')}
-          confirmLabel={t('tasks.milestone.delete')}
-          pendingLabel={t('tasks.milestone.deleting')}
-          pending={remove.isPending}
-          error={remove.error}
-          errorFallback={t('tasks.milestone.deleteFailed')}
+        <DeleteMilestoneDialog
+          milestone={milestone}
           onClose={() => setDeleting(false)}
-          onConfirm={() => remove.mutate(milestone.id)}
+          onDeleted={() => onDeleted(milestone.id)}
         />
       ) : null}
-    </Dialog>
+    </>
   );
 }

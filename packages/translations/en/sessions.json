@@ -452,7 +452,6 @@
     "inviteSubmit": "Invite",
     "inviting": "Inviting…",
     "inviteNarrows": "Inviting someone limits the link to the people you invite.",
-    "live": "Shared",
     "generalAccess": "General access",
     "audiencesShort": {
       "people": "Invited only",
@@ -657,6 +656,12 @@
       "dismissed": "You dismissed the questions",
       "noAnswer": "No answer read"
     },
+    "terminalWait": {
+      "title": "{{agent}} is waiting for you",
+      "description": "The chat can't show what it asks. Read it and answer in the terminal.",
+      "open": "Open Terminal",
+      "dismiss": "Keep writing here"
+    },
     "permission": {
       "command": "Run this command?",
       "edit": "Make this edit?",
@@ -711,10 +716,6 @@
       "previous": "Previous match",
       "next": "Next match",
       "close": "Close find"
-    },
-    "navigator": {
-      "label": "Messages in this chat",
-      "working": "Working on it"
     },
     "feedback": {
       "label": "Drafted feedback",

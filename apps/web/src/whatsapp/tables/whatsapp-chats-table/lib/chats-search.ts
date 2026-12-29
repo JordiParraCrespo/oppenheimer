@@ -26,8 +26,8 @@ export type WhatsappChatsSearch = z.infer<typeof whatsappChatsSearchSchema>;
 
 /**
  * The words as the API takes them: at most `WHATSAPP_CHATS_QUERY_MAX` UTF-16
- * units, cut between characters, so a pasted essay searches its start rather
- * than failing the list.
+ * units, which are never fewer than the code points it counts, cut between
+ * characters, so a pasted essay searches its start rather than failing the list.
  */
 export function chatsQueryWords(query: string): string {
   let words = '';

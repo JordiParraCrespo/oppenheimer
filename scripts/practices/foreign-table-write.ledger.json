@@ -1,0 +1,9 @@
+{
+  "apps/api/src/bots-chat/database/bot-conversation.repository.ts": 1,
+  "apps/api/src/bots-chat/database/bot-memory-dream.repository.ts": 6,
+  "apps/api/src/bots-chat/database/bot-message.repository.ts": 2,
+  "apps/api/src/bots/database/bot-memory-fact.repository.ts": 1,
+  "apps/api/src/organizations/database/organization-access.repository.ts": 2,
+  "apps/api/src/organizations/database/personal-workspace.repository.ts": 1,
+  "apps/api/src/roles/database/authz-version.repository.ts": 1
+}

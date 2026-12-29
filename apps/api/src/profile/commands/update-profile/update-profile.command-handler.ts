@@ -6,7 +6,7 @@ import type { SessionCachePort } from '../../../auth/application/session-cache.p
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import { USER_REPOSITORY } from '../../../users/user.di-tokens';
-import { ProfileNotFoundError } from '../../profile-error.mapper';
+import { ProfileNotFoundError } from '../../infrastructure/profile-error.util';
 import { UpdateProfileCommand } from './update-profile.command';
 
 /**

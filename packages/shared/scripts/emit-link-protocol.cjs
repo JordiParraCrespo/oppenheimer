@@ -59,6 +59,7 @@ const INTEGER_TYPES = {
   'attachment.credit.bytes': 'int',
   'device.input.durationMs': 'int',
   'attachment.path.offset': 'uint64',
+  'attachment.input.received.bytes': 'int64',
   // A byte offset into a transcript file, as Go's `os` reads one.
   'attachment.chat.before': 'int64',
   'attachment.chat.older.before': 'int64',
