@@ -16,7 +16,9 @@ import (
 // A rule names functions of a package the runner's code does not use, and
 // the files that still do, each with how many times. The counts are exact: a
 // new use fails, and so does a list that says more than the code does, so a
-// list only ever gets shorter. A file that moves takes its line with it.
+// list only ever gets shorter. A file that moves takes its line with it. The
+// same thing done through another function passes: a file made with
+// `os.OpenFile`, a line written through `slog.Default()`.
 type rule struct {
 	pkg       string
 	functions []string

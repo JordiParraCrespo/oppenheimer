@@ -100,7 +100,7 @@ The kit names no error-reporting vendor. `ErrorBoundary` logs what it catches
 with `console.error`, the error itself among the arguments, and that is all it
 does with it. An app that sends errors somewhere does that in a file of its
 own, imported by its entry file, and picks them up there. Nothing here reports
-errors for an app, so neither Expo app inherits a reporter from this package.
+errors for an app, so none inherits a reporter from this package.
 
 ## Add a concern
 
