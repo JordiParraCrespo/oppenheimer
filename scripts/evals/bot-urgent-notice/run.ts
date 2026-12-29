@@ -148,7 +148,8 @@ function grade(turn: Turn, item: Case): Check[] {
       : item.expect === 'plain'
         ? !urgent
         : !urgent && notices.length === 0;
-  const sent = notices.length === 0 ? 'no notice' : urgent ? 'an urgent notice' : 'a plain notice';
+  const kind = urgent ? 'an urgent notice' : 'a plain notice';
+  const sent = notices.length === 0 ? 'no notice' : kind;
   return [check(`${item.expect} expected`, right, `sent ${sent}`)];
 }
 
