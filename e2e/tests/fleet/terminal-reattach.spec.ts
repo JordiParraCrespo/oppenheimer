@@ -46,6 +46,13 @@ test('a terminal whose client or runner died is attached again', async ({ page }
   box.host.exec(`${clients} | xargs kill -9`);
   await answers('client-died');
 
+  // Keys typed as a runner dies are not its next one's to have: wait for that one.
+  const attached = page.waitForEvent('websocket', {
+    predicate: (socket) => socket.url().includes('/relay/attach'),
+    timeout: 45_000,
+  });
   box.host.killRunner();
+  await attached;
+  await expect(linkLive(page)).toBeVisible({ timeout: 45_000 });
   await answers('runner-died');
 });
