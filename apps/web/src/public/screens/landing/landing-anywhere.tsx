@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useLandingCopy } from './hooks/use-landing-copy';
 import { LandingBots } from './landing-bots';
 import { LandingFeature } from './landing-feature';
 import { LandingInbox } from './landing-inbox';
@@ -7,31 +7,18 @@ import { LandingScripts } from './landing-scripts';
 import { LandingSection } from './landing-section';
 
 export function LandingAnywhere() {
-  const { t } = useTranslation();
+  const { t } = useLandingCopy();
 
   return (
-    <LandingSection
-      id="anywhere"
-      title={t('public.landing.anywhere.title')}
-      titleRest={t('public.landing.anywhere.titleRest')}
-    >
+    <LandingSection id="anywhere" title={t('anywhere.title')} titleRest={t('anywhere.titleRest')}>
       <div className="mt-14 grid gap-12 md:grid-cols-3 md:gap-6">
-        <LandingFeature
-          title={t('public.landing.anywhere.approve.title')}
-          body={t('public.landing.anywhere.approve.body')}
-        >
+        <LandingFeature title={t('anywhere.approve.title')} body={t('anywhere.approve.body')}>
           <LandingPhone />
         </LandingFeature>
-        <LandingFeature
-          title={t('public.landing.anywhere.inbox.title')}
-          body={t('public.landing.anywhere.inbox.body')}
-        >
+        <LandingFeature title={t('anywhere.inbox.title')} body={t('anywhere.inbox.body')}>
           <LandingInbox />
         </LandingFeature>
-        <LandingFeature
-          title={t('public.landing.anywhere.bots.title')}
-          body={t('public.landing.anywhere.bots.body')}
-        >
+        <LandingFeature title={t('anywhere.bots.title')} body={t('anywhere.bots.body')}>
           <LandingBots />
         </LandingFeature>
       </div>

@@ -1,19 +1,19 @@
 import { AgentMark, cn } from '@oppenheimer/design-system-web';
 import { Check, Monitor } from '@oppenheimer/design-system-web/icons';
 import { CODING_AGENTS } from '@oppenheimer/shared/agents';
-import { useTranslation } from 'react-i18next';
+import { useLandingCopy } from './hooks/use-landing-copy';
 
 const OFFERED = ['claude-code', 'codex', 'antigravity'] as const;
 
 /** New session's pickers: the host it runs on, and the agent list open. */
 export function LandingAgentPicker() {
-  const { t } = useTranslation();
+  const { t } = useLandingCopy();
 
   return (
     <div className="w-full max-w-sm rounded-lg bg-card p-2 shadow-modal">
       <div className="flex items-center gap-3 px-2.5 py-2 text-operate">
         <Monitor className="size-4 text-fg-subtle" />
-        <span className="text-fg-muted">{t('public.landing.example.picker.host')}</span>
+        <span className="text-fg-muted">{t('example.picker.host')}</span>
         <span className="ml-auto font-medium">mac-studio</span>
       </div>
       <div className="mt-2 border-t border-border-subtle pt-2">

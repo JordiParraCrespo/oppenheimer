@@ -29,6 +29,8 @@ So:
 - the default locale, bundled, in a browser → `@oppenheimer/translations/en/browser.json`
   (generated; `NOT_IN_BROWSER` in `scripts/assemble.mjs` lists what it leaves
   out — a screen that starts reading one of those takes it off the list)
+- the landing page's copy → `@oppenheimer/translations/{locale}/landing.json`,
+  imported by the landing page alone and left out of `browser.json`
 - every catalog at once → `@oppenheimer/translations`
 
 Adding a locale means a directory, an entry in `locales.ts`, and a line in

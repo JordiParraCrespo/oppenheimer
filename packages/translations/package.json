@@ -15,6 +15,8 @@
     "./en/index.json": "./en/index.json",
     "./es/index.json": "./es/index.json",
     "./namespaces": "./namespaces.ts",
+    "./en/landing.json": "./en/landing.json",
+    "./es/landing.json": "./es/landing.json",
     "./en/extension.json": "./en/extension.json",
     "./es/extension.json": "./es/extension.json"
   },

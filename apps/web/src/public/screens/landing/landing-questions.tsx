@@ -1,5 +1,5 @@
 import { Disclosure, DisclosurePanel, DisclosureTrigger } from '@oppenheimer/design-system-web';
-import { useTranslation } from 'react-i18next';
+import { useLandingCopy } from './hooks/use-landing-copy';
 import { LandingSection } from './landing-section';
 
 const QUESTIONS = [
@@ -13,12 +13,12 @@ const QUESTIONS = [
 ] as const;
 
 export function LandingQuestions() {
-  const { t } = useTranslation();
+  const { t } = useLandingCopy();
 
   return (
     <LandingSection
       id="questions"
-      title={t('public.landing.questions.title')}
+      title={t('questions.title')}
       className="grid gap-10 md:grid-cols-2 md:gap-6"
     >
       <div className="divide-y divide-border-subtle border-y border-border-subtle">
@@ -26,14 +26,10 @@ export function LandingQuestions() {
           <div key={key} className="py-4">
             <Disclosure>
               <DisclosureTrigger>
-                <span className="text-body">
-                  {t(`public.landing.questions.items.${key}.question`)}
-                </span>
+                <span className="text-body">{t(`questions.items.${key}.question`)}</span>
               </DisclosureTrigger>
               <DisclosurePanel>
-                <p className="text-body text-fg-muted">
-                  {t(`public.landing.questions.items.${key}.answer`)}
-                </p>
+                <p className="text-body text-fg-muted">{t(`questions.items.${key}.answer`)}</p>
               </DisclosurePanel>
             </Disclosure>
           </div>

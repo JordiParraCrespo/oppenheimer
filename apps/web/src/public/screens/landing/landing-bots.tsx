@@ -1,5 +1,5 @@
 import { BotAvatar } from '@oppenheimer/design-system-web';
-import { useTranslation } from 'react-i18next';
+import { useLandingCopy } from './hooks/use-landing-copy';
 
 const BOTS = [
   { key: 'release', color: 'lemon' },
@@ -9,7 +9,7 @@ const BOTS = [
 
 /** Three bots, by the faces the console draws for them. */
 export function LandingBots() {
-  const { t } = useTranslation();
+  const { t } = useLandingCopy();
 
   return (
     <div
@@ -19,7 +19,7 @@ export function LandingBots() {
       {BOTS.map(({ key, color }) => (
         <div key={key} className="flex w-52 items-center gap-4">
           <BotAvatar option={{ initials: '' }} size={64} face={{ color, seed: key }} />
-          <p className="text-body font-medium">{t(`public.landing.example.bots.${key}`)}</p>
+          <p className="text-body font-medium">{t(`example.bots.${key}`)}</p>
         </div>
       ))}
     </div>

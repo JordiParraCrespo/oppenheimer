@@ -1,6 +1,6 @@
 import { AgentMark } from '@oppenheimer/design-system-web';
 import { CODING_AGENT_IDS, CODING_AGENTS } from '@oppenheimer/shared/agents';
-import { useTranslation } from 'react-i18next';
+import { useLandingCopy } from './hooks/use-landing-copy';
 import { LandingAgentPicker } from './landing-agent-picker';
 import { LandingFeature } from './landing-feature';
 import { LandingPhoto } from './landing-photo';
@@ -10,16 +10,12 @@ import { LandingSessions } from './landing-sessions';
 const AGENTS = CODING_AGENT_IDS.filter((id) => id !== 'shell');
 
 export function LandingAgents() {
-  const { t } = useTranslation();
+  const { t } = useLandingCopy();
 
   return (
-    <LandingSection
-      id="agents"
-      title={t('public.landing.agents.title')}
-      titleRest={t('public.landing.agents.titleRest')}
-    >
+    <LandingSection id="agents" title={t('agents.title')} titleRest={t('agents.titleRest')}>
       <ul
-        aria-label={t('public.landing.agents.list')}
+        aria-label={t('agents.list')}
         className="mt-12 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6"
       >
         {AGENTS.map((id) => (
@@ -30,10 +26,7 @@ export function LandingAgents() {
         ))}
       </ul>
       <div className="mt-14 grid gap-12 md:grid-cols-2 md:gap-6">
-        <LandingFeature
-          title={t('public.landing.agents.parallel.title')}
-          body={t('public.landing.agents.parallel.body')}
-        >
+        <LandingFeature title={t('agents.parallel.title')} body={t('agents.parallel.body')}>
           <LandingPhoto
             file="oppenheimer-groves"
             imageClassName="object-center"
@@ -42,10 +35,7 @@ export function LandingAgents() {
             <LandingSessions />
           </LandingPhoto>
         </LandingFeature>
-        <LandingFeature
-          title={t('public.landing.agents.pick.title')}
-          body={t('public.landing.agents.pick.body')}
-        >
+        <LandingFeature title={t('agents.pick.title')} body={t('agents.pick.body')}>
           <LandingPhoto
             file="oppenheimer-einstein"
             imageClassName="object-bottom"

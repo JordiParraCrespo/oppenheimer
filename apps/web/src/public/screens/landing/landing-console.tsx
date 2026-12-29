@@ -6,14 +6,14 @@ import {
   SessionList,
   Wordmark,
 } from '@oppenheimer/design-system-web';
-import { useTranslation } from 'react-i18next';
+import { useLandingCopy } from './hooks/use-landing-copy';
 import { LandingBrowser } from './landing-browser';
 import { LandingTerminal } from './landing-terminal';
 import { EXAMPLE_SESSIONS, EXAMPLE_STATE } from './lib/example-sessions';
 
 /** The console with one session open: the list, the agent's terminal, and the app it is changing. */
 export function LandingConsole() {
-  const { t } = useTranslation();
+  const { t } = useLandingCopy();
 
   return (
     <div className="flex h-110 w-full overflow-hidden rounded-t-lg bg-canvas shadow-modal">
@@ -22,12 +22,12 @@ export function LandingConsole() {
           <BrandMark size={20} />
           <Wordmark size={15} />
         </div>
-        <Button block>{t('nav.newSession')}</Button>
+        <Button block>{t('translation:nav.newSession')}</Button>
         <SessionList>
           {EXAMPLE_SESSIONS.map(({ key, status }, index) => (
             <SessionItem
               key={key}
-              name={t(`public.landing.example.sessions.${key}`)}
+              name={t(`example.sessions.${key}`)}
               state={EXAMPLE_STATE[status]}
               attention={status === 'needsYou' ? 'needs-you' : undefined}
               active={index === 0}
@@ -38,9 +38,7 @@ export function LandingConsole() {
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border-subtle px-4">
           <AgentMark agent="claude-code" />
-          <span className="truncate text-operate font-medium">
-            {t('public.landing.example.sessions.export')}
-          </span>
+          <span className="truncate text-operate font-medium">{t('example.sessions.export')}</span>
         </div>
         <LandingTerminal />
       </div>
