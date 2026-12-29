@@ -13,11 +13,28 @@ describe('splitQuestion', () => {
     });
   });
 
-  // What breaks this: words dropped, or the last remark drawn as the question.
-  it('leaves whole a lone question, and a text that does not end on one', () => {
-    for (const text of ['Which branch?', 'Which branch? Main is frozen.', 'Pick a branch.', '']) {
-      expect(splitQuestion(text)).toEqual({ context: null, question: text });
-    }
+  // What breaks this: a fragment ("Redis?") drawn as the question, the rest in quiet ink.
+  it.each([
+    'Which branch?',
+    'Which branch? Main is frozen.',
+    'Keep the old one? Or drop it for good?',
+    'Pick a branch.',
+    'Should we use a store, e.g. Redis?',
+    'Which cache fits: Redis vs. Postgres with a table?',
+    'Should I email Dr. Smith about the new release?',
+    'Which fix (see No. 5) goes in?',
+    'Which of these\nfiles should I delete?',
+    'Which one?\n- A. Foo\n- B. Bar?',
+    '',
+  ])('leaves whole what it cannot tell apart: %j', (text) => {
+    expect(splitQuestion(text)).toEqual({ context: null, question: text });
+  });
+
+  it('starts the question at its own first word, past an abbreviation inside it', () => {
+    expect(splitQuestion('The release is ready. Should I email Dr. Smith about it?')).toEqual({
+      context: 'The release is ready.',
+      question: 'Should I email Dr. Smith about it?',
+    });
   });
 });
 

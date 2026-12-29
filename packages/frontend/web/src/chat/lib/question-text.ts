@@ -1,17 +1,19 @@
 /**
+ * A remark that ends on a full stop, then one question of three words or more.
+ * The word before the stop has four letters or more, so "e.g.", "vs." and
+ * "Dr." end nothing.
+ */
+const REMARK_THEN_QUESTION =
+  /^([^?]*[\p{L}\p{N}]{4}[.!])\s+([¿\p{Lu}][^?\s]*(?:\s+[^?\s]+){2,}\?)$/u;
+
+/**
  * What an agent wrote before the question it ends on, apart from the question,
- * so the card can say the two in different ink. A text that does not end on a
- * question, or is one alone, is the question whole.
+ * so the card can say the two in different ink. Where it is not plain where
+ * the question starts, the text is the question whole.
  */
 export function splitQuestion(text: string): { context: string | null; question: string } {
-  const sentences = Array.from(
-    new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(text.trim()),
-    ({ segment }) => segment,
-  );
-  const question = sentences.at(-1)?.trim() ?? '';
-  const context = sentences.slice(0, -1).join('').trim();
-  if (!context || !/[?？]$/.test(question)) return { context: null, question: text };
-  return { context, question };
+  const [, context, question] = REMARK_THEN_QUESTION.exec(text.trim()) ?? [];
+  return context && question ? { context, question } : { context: null, question: text };
 }
 
 /** How Claude Code marks the option it would take, at the end of its label. */
