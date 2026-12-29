@@ -5289,7 +5289,7 @@
       "split": "Sesiones {{sessions}} · Bots {{bots}}",
       "botsLeftOut": "Los bots no tienen proyecto: quedan fuera.",
       "leftOut": "Fuera",
-      "percent": "{{value}} %",
+      "percent": "{{value}} %",
       "botTool": "{{tool}} · bot",
       "botMessages_one": "Bots: {{formatted}} mensaje en sus chats",
       "botMessages_other": "Bots: {{formatted}} mensajes en sus chats",
