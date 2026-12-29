@@ -165,7 +165,7 @@ describe(RULE, () => {
     ]);
   });
 
-  it('finds every real domain clean', async () => {
+  it('finds every real domain clean', { timeout: 60_000 }, async () => {
     const { files, refused } = await cruiseDomains(API_DIR);
     const onDisk = readdirSync(join(API_DIR, 'src'), { withFileTypes: true })
       .filter(

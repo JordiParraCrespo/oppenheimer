@@ -10,17 +10,13 @@ import { useUpdateVoiceSettings } from '../voice.queries';
 import { fakeKernel } from './fake-kernel';
 
 /**
- * The API replaces the voice settings whole. A regression built that whole
- * from the cached copy, so picking who hears dictation put back a polish
- * choice another tab had changed.
+ * The API keeps the choices it is not sent. A regression sent every one from
+ * the cached copy, so picking who hears dictation put back a polish choice
+ * another tab had changed.
  */
-it('lays a voice choice over what is stored now, not over the cached copy', async () => {
+it('sends the voice choice made, and none of the others the cached copy holds', async () => {
   const available = { transcription: [], synthesis: [], polish: [] };
-  const stored = { ...DEFAULT_VOICE_SETTINGS, polishProvider: 'off' as const };
-  const voice = {
-    settings: vi.fn().mockResolvedValue({ ...stored, available }),
-    updateSettings: vi.fn().mockResolvedValue(undefined),
-  };
+  const voice = { updateSettings: vi.fn().mockResolvedValue(undefined) };
   const app = fakeKernel({ [TOKENS.VoiceRepository]: voice });
   const queryClient = new QueryClient();
   queryClient.setQueryData(voiceKeys.settings(), { ...DEFAULT_VOICE_SETTINGS, available });
@@ -32,11 +28,13 @@ it('lays a voice choice over what is stored now, not over the cached copy', asyn
     ),
   });
 
-  await act(() =>
-    result.current.mutateAsync({ transcriptionProvider: 'groq', transcriptionModel: null }),
-  );
+  const change = { transcriptionProvider: 'groq' as const, transcriptionModel: null };
+  await act(() => result.current.mutateAsync(change));
 
-  const saved = { ...stored, transcriptionProvider: 'groq', transcriptionModel: null };
-  expect(voice.updateSettings).toHaveBeenCalledWith(saved);
-  expect(queryClient.getQueryData(voiceKeys.settings())).toEqual({ ...saved, available });
+  expect(voice.updateSettings).toHaveBeenCalledWith(change);
+  expect(queryClient.getQueryData(voiceKeys.settings())).toEqual({
+    ...DEFAULT_VOICE_SETTINGS,
+    ...change,
+    available,
+  });
 });

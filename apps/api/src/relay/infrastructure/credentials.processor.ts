@@ -2,9 +2,9 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { CredentialsTokenMessage } from '@oppenheimer/shared/protocol';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
-import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
+import type { RepositoryAccessPort } from '../../github/application/repositories/repository-access.port';
 import { REPOSITORY_ACCESS } from '../../github/github.di-tokens';
-import type { HostKeyPort } from '../../hosts/application/host-key.port';
+import type { HostKeyPort } from '../../hosts/application/credentials/host-key.port';
 import { HOST_KEY } from '../../hosts/hosts.di-tokens';
 import type { RunnerLink } from '../../links/application/link-registry.port';
 import type { SessionLookupPort } from '../../sessions/application/session-lookup.port';
@@ -13,7 +13,7 @@ import { SESSION_LOOKUP } from '../../sessions/sessions.di-tokens';
 /**
  * `credentials.token` → `credentials.grant`: the runner asks on the link for one
  * session repository's installation token, because the link is the only channel
- * already authenticated per host (`product/design/foundations/protocol.md`).
+ * already authenticated per host.
  *
  * Before minting: the session and checkout exist and are live, the session runs on
  * **this** link's host, the named repository is the checkout's, and the session's

@@ -26,7 +26,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { composeRunPrompt } from '../../../apps/api/src/automations/domain/run-launch.policy';
+import { composeRunPrompt } from '../../../apps/api/src/automations/domain/runs/run-launch.policy';
 import { FindEveryBotRoutineQuery } from '../../../apps/api/src/automations/queries/find-every-bot-routine/find-every-bot-routine.query';
 import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
 import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
@@ -79,7 +79,7 @@ function toolsOf(): EvalTool[] {
     },
   } as unknown as CommandBus;
   const routines = new BotRoutineToolsFactory(commandBus, queryBus, {} as never).definitions();
-  const notices = new BotNoticeToolsFactory({} as never)
+  const notices = new BotNoticeToolsFactory({} as never, {} as never)
     .definitions()
     .filter((definition) => ['notify', 'nothing_to_report'].includes(definition.name));
   return [...routines, ...notices].map((definition) => {

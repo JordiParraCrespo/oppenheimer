@@ -193,6 +193,12 @@ export const RUNNER_CAPABILITIES = [
    */
   'attachment.history',
   /**
+   * Answers a `session.attach` that names an `inputStream` with
+   * `attachment.input.received`: how much of that stream reached the
+   * terminal, so a browser that lost its connection sends the rest again.
+   */
+  'attachment.input.received',
+  /**
    * Answers `device.attach`: the session has a simulator or emulator of its
    * own on this host, whose screen streams as JPEG frames and which takes
    * `device.input`.
@@ -414,17 +420,21 @@ export const RUNNER_CAPABILITIES = [
    * Takes the preference fields on `host.settings.set` and answers
    * `host.settings` with `preferences`: what idle stop, agent updates,
    * WhatsApp, Telegram, the device screen width and the release channel are
-   * on this host, set from the console (`product/design/runner/runner.md`,
-   * "A host's preferences"). A runner without it is sent none of them.
+   * on this host, set from the console.
+   * A runner without it is sent none of them.
    */
   'host.preferences',
   /**
    * Takes `remoteControl` on `host.settings.set`: the account's "Show sessions
-   * in the Claude app" switch, sent at each hello and whenever it changes
-   * (`product/design/sessions/cloud-agents.md`, "Remote Control for host
-   * sessions"). A runner without it is never sent the field.
+   * in the Claude app" switch, sent at each hello and whenever it changes.
+   * A runner without it is never sent the field.
    */
   'host.remote-control',
+  /**
+   * Answers `host.diagnose` with `host.diagnosis`: what the runner finds wrong
+   * with its host, for the host's card in the console.
+   */
+  'host.diagnose',
 ] as const;
 export type RunnerCapability = (typeof RUNNER_CAPABILITIES)[number];
 
@@ -813,6 +823,14 @@ export const sessionAttachSchema = z.object({
    * cuts a conversation nobody can scroll back through.
    */
   chatTail: z.boolean().optional(),
+  /**
+   * The browser's own name for everything one terminal of its types, kept
+   * across its reconnects. The runner counts what it typed into the pane under
+   * it and answers with `attachment.input.received`; a later attach of the
+   * same stream ends the earlier one, whose late keystrokes would otherwise
+   * be typed twice. Set only for a runner that named that capability.
+   */
+  inputStream: z.uuid().optional(),
 });
 
 export type SessionAttachMessage = z.infer<typeof sessionAttachSchema>;
@@ -1071,6 +1089,56 @@ export const hostPreflightSchema = z.object({
 });
 
 export type HostPreflightMessage = z.infer<typeof hostPreflightSchema>;
+
+/**
+ * Ask the runner what is wrong with its host: the checks `runner doctor` makes.
+ * Changes nothing. Sent only
+ * to a runner whose `hello` named `host.diagnose`; answered by `host.diagnosis`
+ * with the same `commandId`.
+ */
+export const hostDiagnoseSchema = z.object({
+  type: z.literal('host.diagnose'),
+  commandId: commandIdSchema,
+});
+
+export type HostDiagnoseMessage = z.infer<typeof hostDiagnoseSchema>;
+
+/** How much a finding matters: `fail` keeps the host from being used or loses something. */
+export const HOST_FINDING_STATUSES = ['ok', 'warn', 'fail'] as const;
+export type HostFindingStatus = (typeof HOST_FINDING_STATUSES)[number];
+
+/** How many findings one `host.diagnosis` carries at most. */
+export const HOST_DIAGNOSIS_MAX_FINDINGS = 100;
+
+/** The longest sentence of a finding, in UTF-16 units; the runner cuts to it. */
+export const HOST_FINDING_MAX_TEXT = 2_000;
+
+/** What each check found, the ones with nothing to say against the host included. */
+export const hostDiagnosisSchema = z.object({
+  type: z.literal('host.diagnosis'),
+  commandId: commandIdSchema,
+  findings: z
+    .array(
+      z.object({
+        /** What was looked at, in a word or two. */
+        check: z.string().min(1).max(64),
+        status: z.enum(HOST_FINDING_STATUSES),
+        /**
+         * Names the problem for good (`DOCTOR_033`), whatever its words; absent
+         * when `ok`. Open: a newer runner finds what this release does not know.
+         */
+        code: z.string().min(1).max(32).optional(),
+        /** One sentence: the state when `ok`, the problem otherwise. */
+        says: z.string().max(HOST_FINDING_MAX_TEXT),
+        /** What to do about it. */
+        fix: z.string().max(HOST_FINDING_MAX_TEXT).optional(),
+        since: wireInstant().optional(),
+      }),
+    )
+    .max(HOST_DIAGNOSIS_MAX_FINDINGS),
+});
+
+export type HostDiagnosisMessage = z.infer<typeof hostDiagnosisSchema>;
 
 /**
  * Get a repository ready for a session that has not been asked for yet: clone
@@ -2098,6 +2166,22 @@ export const attachmentHistoryPageSchema = z.object({
 
 export type AttachmentHistoryPageMessage = z.infer<typeof attachmentHistoryPageSchema>;
 
+/**
+ * How many bytes of an attach's `inputStream` the runner has typed into the
+ * pane, over every attachment that carried it: sent once, when the attachment
+ * opens. `resumed` is absent when the runner does not know the stream (its
+ * first attach, or the runner restarted), and `bytes` is then 0: nobody can
+ * say which of the keystrokes sent before arrived.
+ */
+export const attachmentInputReceivedSchema = z.object({
+  type: z.literal('attachment.input.received'),
+  attachmentId: attachmentIdSchema,
+  bytes: z.number().int().nonnegative(),
+  resumed: z.boolean().optional(),
+});
+
+export type AttachmentInputReceivedMessage = z.infer<typeof attachmentInputReceivedSchema>;
+
 // the union
 
 /**
@@ -2133,6 +2217,8 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   sessionStopSchema,
   sessionRestartSchema,
   hostPreflightSchema,
+  hostDiagnoseSchema,
+  hostDiagnosisSchema,
   hostUpdateSchema,
   credentialsTokenSchema,
   credentialsGrantSchema,
@@ -2162,6 +2248,7 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   attachmentChatOlderSchema,
   attachmentHistorySchema,
   attachmentHistoryPageSchema,
+  attachmentInputReceivedSchema,
   deviceAttachSchema,
   deviceInfoSchema,
   deviceInputSchema,

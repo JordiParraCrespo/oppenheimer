@@ -15,7 +15,6 @@ owner's own chat:
 - its delivery sends the held answer first, as it was, unless it was
   replaced, then its own (`releasedHeldReplies`), the mark off.
 
-The design is `product/design/channels/answering-on-telegram-and-whatsapp.md` §4.
 The unit specs (`deliver-channel-reply.command-handler.spec.ts`) and the
 integration cases in `bot-whatsapp-wake.integration.spec.ts` prove the
 plumbing: which answer is held, for which turn, and what the phone gets for
@@ -48,7 +47,7 @@ lost), `-` the turn failed.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-held-reply                               # every case, 3 runs each
 pnpm eval:bot-held-reply --case corrected-entrance     # one case
 pnpm eval:bot-held-reply --control                     # without the held-reply line

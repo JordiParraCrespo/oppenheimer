@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramChat, TelegramMessage } from '../domain/telegram-message.types';
-import { pickTelegramChat, telegramSendRefusal } from '../domain/telegram-send.policy';
+import { pickTelegramChat } from '../domain/telegram-send.policy';
 
 const account = () =>
   TelegramAccountEntity.link({
@@ -54,14 +54,6 @@ describe('TelegramAccountEntity', () => {
     linked.report({ state: 'revoked', reason: 'Telegram refused that token' });
     linked.reconnect('Shop');
     expect(linked).toMatchObject({ status: 'connecting', statusReason: null, label: 'Shop' });
-  });
-});
-
-describe('telegramSendRefusal', () => {
-  it('sends only while connected and under the day’s share', () => {
-    expect(telegramSendRefusal('connected', 199, 200)).toBeNull();
-    expect(telegramSendRefusal('connected', 200, 200)).toBe('limit_reached');
-    expect(telegramSendRefusal('revoked', 0, 200)).toBe('not_connected');
   });
 });
 

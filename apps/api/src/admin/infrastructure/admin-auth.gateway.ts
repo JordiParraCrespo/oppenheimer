@@ -1,9 +1,15 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Inject, Injectable } from '@nestjs/common';
-import type { AdminCreateUserDto, AdminUpdateUserDto, ListUsersQuery } from '@oppenheimer/shared';
+import { ConfigService } from '@nestjs/config';
+import type {
+  AdminCreateUserDto,
+  AdminUpdateUserDto,
+  ListUsersQuery,
+  PlatformRole,
+} from '@oppenheimer/shared';
 import { DELEGATED_SESSION } from '../../auth/auth.di-tokens';
 import { auth } from '../../auth/infrastructure/better-auth.config';
-import { asRecord, betterAuthHeaders } from '../../auth/infrastructure/better-auth.util';
+import { asRecord, betterAuthHeaders, splitName } from '../../auth/infrastructure/better-auth.util';
 import type { DelegatedSessionPort } from '../../auth/infrastructure/delegated-session.port';
 import { AdminUserMapper } from '../admin-user.mapper';
 import type {
@@ -19,19 +25,8 @@ import {
   invokeAdminApi,
 } from './admin-error.util';
 
-/**
- * Better Auth infers the admin `role` type from the configured `adminRoles`.
- * The REST layer accepts free-form role strings, so we cast at the boundary.
- */
-type AdminRole = 'user' | 'admin' | 'superadmin';
-function asAdminRole(role: string | string[]): AdminRole | AdminRole[] {
-  return role as AdminRole | AdminRole[];
-}
-
-/** How many session rows are read at a time; the list reads every page. */
-const SESSION_PAGE = 500;
-
-type SessionAction = 'list' | 'revoke';
+/** What the admin plugin is asked about, in its own resource and action names. */
+type AdminPermission = { session: ['list' | 'revoke'] } | { user: ['delete'] };
 
 /**
  * The admin port, over the Better Auth **admin** plugin (`auth.api.*`). Every
@@ -42,6 +37,7 @@ export class AdminAuthGateway implements AdminAuthPort {
   constructor(
     @Inject(DELEGATED_SESSION)
     private readonly delegatedSessions: DelegatedSessionPort,
+    private readonly configService: ConfigService,
   ) {}
 
   async listUsers(
@@ -78,7 +74,8 @@ export class AdminAuthGateway implements AdminAuthPort {
           email: input.email,
           name: input.name,
           password: input.password,
-          role: input.role ? asAdminRole(input.role) : undefined,
+          role: input.role,
+          data: splitName(input.name),
         },
         headers: betterAuthHeaders(headers),
       }),
@@ -102,11 +99,11 @@ export class AdminAuthGateway implements AdminAuthPort {
   async setRole(
     headers: IncomingHttpHeaders,
     userId: string,
-    role: string | string[],
+    role: PlatformRole | PlatformRole[],
   ): Promise<void> {
     await invokeAdminApi(() =>
       auth.api.setRole({
-        body: { userId, role: asAdminRole(role) },
+        body: { userId, role },
         headers: betterAuthHeaders(headers),
       }),
     );
@@ -134,11 +131,13 @@ export class AdminAuthGateway implements AdminAuthPort {
     await this.delegatedSessions.invalidateForUser(userId);
   }
 
-  async remove(headers: IncomingHttpHeaders, userId: string): Promise<AdminSuccessResponseDto> {
-    const result = await invokeAdminApi(() =>
-      auth.api.removeUser({ body: { userId }, headers: betterAuthHeaders(headers) }),
-    );
-    return AdminUserMapper.toSuccess(result);
+  /**
+   * The question alone, never the plugin's `removeUser`: that one deletes the
+   * sign-ins and then the row in separate writes, so a row another table still
+   * holds is left with nobody able to sign in to it.
+   */
+  assertMayDeleteUsers(headers: IncomingHttpHeaders): Promise<void> {
+    return this.assertMay(headers, { user: ['delete'] });
   }
 
   async setPassword(
@@ -166,10 +165,11 @@ export class AdminAuthGateway implements AdminAuthPort {
     headers: IncomingHttpHeaders,
     userId: string,
   ): Promise<AdminSessionResponseDto[]> {
-    await this.assertMay(headers, 'list');
+    await this.assertMay(headers, { session: ['list'] });
     const context = await auth.$context;
     const rows: Record<string, unknown>[] = [];
-    for (let offset = 0; ; offset += SESSION_PAGE) {
+    const pageSize = this.sessionPageSize;
+    for (let offset = 0; ; offset += pageSize) {
       const page = await context.adapter.findMany<Record<string, unknown>>({
         model: 'session',
         where: [
@@ -178,17 +178,17 @@ export class AdminAuthGateway implements AdminAuthPort {
         ],
         sortBy: { field: 'createdAt', direction: 'desc' },
         // Better Auth caps `findMany` at 100 unless told otherwise.
-        limit: SESSION_PAGE,
+        limit: pageSize,
         offset,
       });
       rows.push(...page);
-      if (page.length < SESSION_PAGE) break;
+      if (page.length < pageSize) break;
     }
     return AdminUserMapper.toSessionsResponse(rows);
   }
 
   assertMayListSessions(headers: IncomingHttpHeaders): Promise<void> {
-    return this.assertMay(headers, 'list');
+    return this.assertMay(headers, { session: ['list'] });
   }
 
   /**
@@ -202,7 +202,7 @@ export class AdminAuthGateway implements AdminAuthPort {
     userId: string,
     sessionId: string,
   ): Promise<AdminSuccessResponseDto> {
-    await this.assertMay(headers, 'revoke');
+    await this.assertMay(headers, { session: ['revoke'] });
     const context = await auth.$context;
     const row = await context.adapter.findOne<Record<string, unknown>>({
       model: 'session',
@@ -263,15 +263,21 @@ export class AdminAuthGateway implements AdminAuthPort {
     return { user: AdminUserMapper.fromEnvelope(response), cookies: outHeaders.getSetCookie() };
   }
 
+  private get sessionPageSize(): number {
+    return this.configService.getOrThrow<number>('admin.sessionPageSize');
+  }
+
   /**
-   * The admin plugin's own answer to whether the caller may do this to
-   * sessions, asked as a question rather than inferred from a list call whose
-   * rows would be thrown away.
+   * The admin plugin's own answer to whether the caller may do this, asked as a
+   * question rather than inferred from a call made for its refusal.
    */
-  private async assertMay(headers: IncomingHttpHeaders, action: SessionAction): Promise<void> {
+  private async assertMay(
+    headers: IncomingHttpHeaders,
+    permissions: AdminPermission,
+  ): Promise<void> {
     const result = await invokeAdminApi(() =>
       auth.api.userHasPermission({
-        body: { permissions: { session: [action] } },
+        body: { permissions },
         headers: betterAuthHeaders(headers),
       }),
     );

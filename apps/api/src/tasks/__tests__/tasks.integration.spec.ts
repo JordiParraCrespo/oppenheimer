@@ -6,6 +6,7 @@ import {
   OutboxService,
 } from '@oppenheimer/backend-ddd';
 import type { UpdateMilestoneDto, UpdateTaskDto } from '@oppenheimer/shared';
+import { createTaskSchema } from '@oppenheimer/shared';
 import { summarizePlan, type TodoDayTask, todoReasonsOf } from '@oppenheimer/shared/plan';
 import { Some } from 'oxide.ts';
 import { DataSource, type Logger } from 'typeorm';
@@ -13,6 +14,8 @@ import { useTestDatabase } from '../../__tests__/integration-services';
 import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
 import { TaskVersionConflictError } from '../application/task-errors.factory';
 import { TaskFilingResolver } from '../application/task-filing.resolver';
+import { CreateTaskCommand } from '../commands/create-task/create-task.command';
+import { CreateTaskCommandHandler } from '../commands/create-task/create-task.command-handler';
 import { UpdateMilestoneCommand } from '../commands/update-milestone/update-milestone.command';
 import { UpdateMilestoneCommandHandler } from '../commands/update-milestone/update-milestone.command-handler';
 import { UpdateTaskCommand } from '../commands/update-task/update-task.command';
@@ -710,7 +713,7 @@ describe('tasks: the board (integration)', () => {
 
     // A task in another project cannot name this milestone: the composite key refuses it.
     task.actingAs(userActor(userId)).file(otherProjectId, milestone.id);
-    await expect(tasks.saveFields(task)).rejects.toThrow(/FK_task_milestone/);
+    expect(await tasks.saveFields(task)).toBe('milestone-changed');
 
     milestone.actingAs(userActor(userId)).edit({ projectId: otherProjectId });
     await milestones.save(milestone);
@@ -1129,15 +1132,20 @@ describe('tasks: the board (integration)', () => {
       });
     }
 
-    const filing = () =>
+    const filing = (read = milestones) =>
       new TaskFilingResolver(
         {
           findOneById: async (_scope: AccessScope, id: string) => Some({ id }),
         } as unknown as ProjectLookupPort,
-        milestones,
+        read,
       );
-    const editTask = (taskId: string, changes: UpdateTaskDto, repository = tasks) =>
-      new UpdateTaskCommandHandler(repository, filing()).execute(
+    const editTask = (
+      taskId: string,
+      changes: UpdateTaskDto,
+      repository = tasks,
+      readMilestones = milestones,
+    ) =>
+      new UpdateTaskCommandHandler(repository, filing(readMilestones)).execute(
         new UpdateTaskCommand({
           scope: scope(),
           actor: userActor(userId),
@@ -1172,6 +1180,60 @@ describe('tasks: the board (integration)', () => {
       expect(await milestones.insert(milestone)).toBe('inserted');
       return milestone;
     }
+
+    // Regression: the milestone read a moment before was no longer in that
+    // project when the task was written, and the refused write answered a 500.
+    it('files a task into a milestone moved at that moment, in the project it moved to', async () => {
+      const { id } = await add('a');
+      const milestone = await addMilestone();
+      const moving = overtaken(milestones, () =>
+        editMilestone(milestone.id, { projectId: otherProjectId }),
+      );
+      await editTask(id, { milestoneId: milestone.id }, tasks, moving);
+      expect(await reload(id)).toMatchObject({
+        milestoneId: milestone.id,
+        projectId: otherProjectId,
+      });
+    });
+
+    // Naming the version read guards the task, which nobody else wrote here.
+    it('files a task at the version the person named when only its milestone moved', async () => {
+      const { id } = await add('a');
+      const milestone = await addMilestone();
+      const moving = overtaken(milestones, () =>
+        editMilestone(milestone.id, { projectId: otherProjectId }),
+      );
+      await editTask(id, { milestoneId: milestone.id, expectedVersion: 1 }, tasks, moving);
+      expect(await reload(id)).toMatchObject({
+        milestoneId: milestone.id,
+        projectId: otherProjectId,
+      });
+    });
+
+    it('answers no such milestone when it is deleted as a task is filed or made in it', async () => {
+      const { id } = await add('a');
+      const into = [
+        (milestoneId: string, read: MilestoneRepository) =>
+          editTask(id, { milestoneId }, tasks, read),
+        (milestoneId: string, read: MilestoneRepository) =>
+          new CreateTaskCommandHandler(tasks, filing(read)).execute(
+            new CreateTaskCommand({
+              scope: scope(),
+              userId,
+              actor: userActor(userId),
+              origin: 'person',
+              idempotencyKey: null,
+              input: createTaskSchema.parse({ title: 'b', milestoneId }),
+            }),
+          ),
+      ];
+      for (const file of into) {
+        const milestone = await addMilestone();
+        const going = overtaken(milestones, () => milestones.delete(milestone));
+        await expect(file(milestone.id, going)).rejects.toMatchObject({ code: 'TASKS_002' });
+      }
+      expect((await reload(id)).milestoneId).toBeNull();
+    });
 
     it('keeps a task’s rename and the priority set from the same copy', async () => {
       const { id } = await add('a');

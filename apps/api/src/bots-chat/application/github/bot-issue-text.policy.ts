@@ -1,9 +1,11 @@
+import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
 import { type BotToolCallContext, describeToolFailure } from '../tools/bot-tool.factory';
 import {
   BODY_MAX,
   COMMENT_MAX,
+  latestOf,
   TITLE_MAX,
   UNTRUSTED_NOTE,
   untrusted,
@@ -76,7 +78,7 @@ export function describeIssue(
 }
 
 export function describeIssueComments(
-  comments: PromiseSettledResult<IssueCommentView[]>,
+  comments: PromiseSettledResult<GithubListRead<IssueCommentView>>,
   context: BotToolCallContext,
 ): string[] {
   if (comments.status === 'rejected') {
@@ -86,20 +88,11 @@ export function describeIssueComments(
       }),
     ];
   }
-  if (comments.value.length === 0) return ['Comments: none yet.'];
-  const latest = comments.value.slice(-ISSUE_COMMENTS_SHOWN);
+  if (comments.value.items.length === 0) return ['Comments: none yet.'];
+  const { latest, notes } = latestOf(comments.value, ISSUE_COMMENTS_SHOWN, 'issueComments');
   const entries = latest.map(
     (comment) =>
       `[${formatToolTime(comment.createdAt, context.timeZone)}] ${comment.login}: ${cut(comment.body, COMMENT_MAX)}`,
   );
-  const more =
-    comments.value.length > latest.length
-      ? [
-          promptText('github/tools.issue-comments-latest-shown', {
-            latestCount: String(latest.length),
-            valueCount: String(comments.value.length),
-          }),
-        ]
-      : [];
-  return [`Comments (${UNTRUSTED_NOTE}):\n${untrusted(entries.join('\n'))}`, ...more];
+  return [`Comments (${UNTRUSTED_NOTE}):\n${untrusted(entries.join('\n'))}`, ...notes];
 }

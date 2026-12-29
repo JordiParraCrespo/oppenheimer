@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import { BotGroupOrmEntity } from './database/bot-group.orm-entity';
-import { BotGroupEntity } from './domain/bot-group.entity';
+import { BotGroupEntity } from './domain/sidebar/bot-group.entity';
 import { BotGroupResponseDto } from './dtos/bot-group.response.dto';
 import { BotGroupPageResponseDto, botListMetaOf } from './dtos/bot-page.response.dto';
 

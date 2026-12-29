@@ -7,15 +7,15 @@ import type {
   HelloMessage,
 } from '@oppenheimer/shared/protocol';
 import { RUNNER_LINK_CLOSE_CODES } from '@oppenheimer/shared/protocol';
-import type { HostPresencePort } from '../../hosts/application/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
+import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HOST_PRESENCE, HOST_REMOTE_CONTROL } from '../../hosts/hosts.di-tokens';
 import type { RunnerLink } from '../../links/application/link-registry.port';
 import type {
   RecordSessionEventsPort,
   RunnerEventAck,
-} from '../../sessions/application/record-session-events.port';
-import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
+} from '../../sessions/application/runner-events/record-session-events.port';
+import type { SessionReconciliationPort } from '../../sessions/application/runner-events/session-reconciliation.port';
 import { RECORD_SESSION_EVENTS, SESSION_RECONCILIATION } from '../../sessions/sessions.di-tokens';
 
 /** RFC 6455's generic "policy violation": not one of the link's own codes, so the runner redials. */
@@ -99,6 +99,7 @@ export class RelayEventsProcessor {
       redispatched: outcome.redispatched.length,
       stopped: outcome.stopped.length,
       reclosed: outcome.reclosed.length,
+      restopped: outcome.restopped.length,
     });
   }
 
@@ -119,7 +120,12 @@ export class RelayEventsProcessor {
       // on every other one, within a heartbeat. The same goes for an owner
       // banned or deactivated while it was open, which raises no event here.
       this.closeRefused(link, observed);
+      return;
     }
+    await this.reconciliation.settleStops(
+      link.hostId,
+      heartbeat.sessions.map((session) => session.sessionId),
+    );
   }
 
   private closeRefused(link: RunnerLink, why: 'unpaired' | 'owner_refused'): void {

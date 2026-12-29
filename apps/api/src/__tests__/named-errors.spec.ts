@@ -6,8 +6,8 @@ import {
   type ErrorDefinition,
   type NamedAppErrorClass,
 } from '@oppenheimer/backend-core';
-import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { mayRaisePlainly, plainlyRaised, walkSource } from './raised-errors.spec-support';
 
 /**
  * A module names each catalog entry it raises as a class (`*-errors.factory.ts`, or the
@@ -125,52 +125,17 @@ describe('named errors', () => {
 
   it('raises a plain AppError only for a code another module owns', () => {
     const plain: string[] = [];
-    // Parsing every file of the API outlasts the test's time on a busy machine.
-    const raisers = ['AppError', ...Object.keys(RAISES_FOR_ITS_CALLER), ...UPLOAD_REFUSALS];
     for (const file of FILES) {
       const text = readFileSync(file, 'utf8');
-      if (!raisers.some((name) => text.includes(name))) continue;
-      const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+      // Parsing every file of the API outlasts the test's time on a busy machine.
+      if (!mayRaisePlainly(text)) continue;
       const own = ADOPTED[moduleOf(file)] ?? moduleOf(file);
-      const visit = (node: ts.Node): void => {
+      walkSource(text, (node) => {
         const raised = plainlyRaised(node);
         const owner = raised && catalogs.get(raised.split('.')[0])?.module;
         if (raised && (!owner || owner === own)) plain.push(`${relative(SRC, file)} ${raised}`);
-        ts.forEachChild(node, visit);
-      };
-      visit(source);
+      });
     }
     expect(plain.sort()).toEqual(PLAIN_BY_DESIGN);
   });
 });
-
-/** Where a helper that raises for its caller takes the class, by argument position. */
-const RAISES_FOR_ITS_CALLER: Record<string, number> = {
-  requireFound: 1,
-  UpstreamLimiter: 1,
-  upstreamRateLimited: 0,
-  appErrorOf: 0,
-};
-
-/** The options of the shared upload interceptor that take one. */
-const UPLOAD_REFUSALS = new Set(['tooLarge', 'missing']);
-
-/**
- * What a plain raise names: `XErrors.KEY`, or the expression that chose it. A helper
- * handed a class, or anything but a catalog entry, is not one.
- */
-function plainlyRaised(node: ts.Node): string | null {
-  if (ts.isPropertyAssignment(node) && UPLOAD_REFUSALS.has(node.name.getText())) {
-    return entryIn(node.initializer);
-  }
-  if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return null;
-  const raiser = node.expression.getText();
-  if (raiser === 'AppError') return node.arguments?.[0]?.getText() ?? null;
-  const position = RAISES_FOR_ITS_CALLER[raiser];
-  return position === undefined ? null : entryIn(node.arguments?.[position]);
-}
-
-function entryIn(node: ts.Expression | undefined): string | null {
-  const text = node?.getText() ?? '';
-  return /^\w+Errors\.\w+$/.test(text) ? text : null;
-}

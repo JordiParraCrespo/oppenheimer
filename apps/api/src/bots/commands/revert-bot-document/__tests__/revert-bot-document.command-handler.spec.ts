@@ -5,13 +5,13 @@ import {
   botDocumentRepositoryFake,
   botRepositoryFake,
 } from '../../../__tests__/bots-ports.spec-support';
-import { BotHomeDocumentPolicy } from '../../../application/bot-home-document.policy';
-import type { BotHomeFilesPort } from '../../../application/bot-home-files.port';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
+import { BotHomeDocumentPolicy } from '../../../application/home/bot-home-document.policy';
+import type { BotHomeFilesPort } from '../../../application/home/bot-home-files.port';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotDocumentRepositoryPort } from '../../../database/bot-document.repository.port';
 import { BotEntity } from '../../../domain/bot.entity';
-import { BotDocumentEntity } from '../../../domain/bot-document.entity';
+import { BotDocumentEntity } from '../../../domain/documents/bot-document.entity';
 import { RevertBotDocumentCommand } from '../revert-bot-document.command';
 import { RevertBotDocumentCommandHandler } from '../revert-bot-document.command-handler';
 

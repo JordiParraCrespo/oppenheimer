@@ -11,9 +11,9 @@ The shape, the fallback rule and the tests it owes are
 writing anything, read both rules and the worked example, and copy the
 example's shape:
 
-- `apps/api/src/voice/application/speech-provider.port.ts`
-- `apps/api/src/voice/application/speech-provider.registry.ts`
-- `apps/api/src/voice/application/voice-transcription.resolver.ts`
+- `apps/api/src/voice/application/transcription/speech-provider.port.ts`
+- `apps/api/src/voice/application/transcription/speech-provider.registry.ts`
+- `apps/api/src/voice/application/transcription/voice-transcription.resolver.ts`
 - `apps/api/src/voice/voice.module.ts`
 
 The aim: after this change, the **next** vendor for the same capability is
@@ -75,7 +75,7 @@ console shows it. `pnpm ci:local` before the push (`/steward`).
 
 ## 6. Write it down
 
-A product note (or a section of the capability's note) naming every vendor,
+A section in the README of the capability's module or package naming every vendor,
 what each receives and keeps, the order and why, and what the first real
 call still has to prove.
 

@@ -25,6 +25,8 @@ type rule struct {
 	// home is the package the functions belong in.
 	home string
 	uses map[string]int
+	// statements counts something other than uses of a package.
+	statements func(*ast.File) int
 }
 
 var rules = map[string]rule{
@@ -35,15 +37,16 @@ var rules = map[string]rule{
 		home:      "config",
 		uses: map[string]int{
 			"cli/agent_ready_unix.go":             1,
-			"cli/app.go":                          24,
+			"cli/agent_files.go":                  4,
+			"cli/app.go":                          18,
 			"cli/app_devices.go":                  5,
 			"cli/bot_jobs.go":                     3,
-			"cli/commands.go":                     1,
 			"cli/credentials.go":                  1,
 			"cli/delegate.go":                     2,
 			"cli/look.go":                         5,
-			"cli/paths.go":                        2,
-			"cli/preferences.go":                  2,
+			"cli/register.go":                     1,
+			"layout/paths.go":                     2,
+			"layout/preferences.go":               2,
 			"cli/statusline.go":                   2,
 			"command/register.go":                 2,
 			"command/run.go":                      1,
@@ -58,7 +61,25 @@ var rules = map[string]rule{
 		instead:   "take a *slog.Logger in Options, so a line carries what its caller bound to it",
 		uses: map[string]int{
 			"host/app/bot_home_vault.go":      3,
-			"sessions/adapters/state/file.go": 3,
+			"sessions/adapters/state/file.go": 1,
+		},
+	},
+	"jobs that end the runner with a bug": {
+		statements: goStatements,
+		instead:    "start it with packages/go/core/crash (Go, GoOr, GoIn, Keep): a panic in a bare goroutine ends the process, and every session on the host is served by it",
+		uses: map[string]int{
+			// Commands a person or an agent runs, each a process of its own.
+			"cli/doctor.go": 1,
+			"cli/mcp.go":    1,
+			// Each answers for its own panic: as a finding, as the error.
+			"doctor/doctor.go":       2,
+			"sessions/app/places.go": 1,
+			// Its panic is meant to end the runner.
+			"daemon/hang_watch.go": 2,
+			// The process around one agent: it has nothing else to keep alive.
+			"sessions/adapters/statuspty/wrapper.go": 3,
+			// For tests.
+			"sessions/adapters/fake/pty.go": 1,
 		},
 	},
 	"files written by hand": {
@@ -67,9 +88,9 @@ var rules = map[string]rule{
 		instead:   "write it with packages/go/core/atomicfile: a crash halfway leaves the old file, not half of the new one",
 		uses: map[string]int{
 			"cli/app_devices.go":                         1,
-			"cli/link_routes.go":                         1,
+			"daemon/link_routes.go":                      1,
 			"cli/pty.go":                                 1,
-			"host/adapters/chrome/chrome.go":             1,
+			"host/adapters/chrome/instance.go":           1,
 			"host/adapters/system/bot_home_git.go":       1,
 			"host/app/bot_home.go":                       1,
 			"host/app/bot_home_vault.go":                 3,
@@ -77,8 +98,7 @@ var rules = map[string]rule{
 			"service/adapters/launchd/manager.go":        1,
 			"service/adapters/systemd/manager.go":        1,
 			"sessions/adapters/files/files.go":           1,
-			"sessions/adapters/git/git.go":               1,
-			"sessions/adapters/state/file.go":            1,
+			"sessions/adapters/git/stores.go":            1,
 			"sessions/adapters/tmux/tmux.go":             1,
 			"sessions/adapters/workfolder/workfolder.go": 1,
 			"updates/adapters/binaries/bundle.go":        3,
@@ -116,7 +136,11 @@ func TestExceptionsOnlyGetFewer(t *testing.T) {
 			if r.home != "" && strings.HasPrefix(rel, r.home+"/") {
 				continue
 			}
-			if n := usesOf(f, r.pkg, r.functions); n > 0 {
+			count := r.statements
+			if count == nil {
+				count = func(f *ast.File) int { return usesOf(f, r.pkg, r.functions) }
+			}
+			if n := count(f); n > 0 {
 				found[name][rel] = n
 			}
 		}
@@ -146,6 +170,25 @@ func TestExceptionsOnlyGetFewer(t *testing.T) {
 
 func imports(f *ast.File, pkg string) bool {
 	return slices.ContainsFunc(f.Imports, func(imp *ast.ImportSpec) bool { return imp.Path.Value == strconv.Quote(pkg) })
+}
+
+// goStatements counts what starts a goroutine: the statement and a wait or
+// error group's Go.
+func goStatements(f *ast.File) int {
+	n := 0
+	ast.Inspect(f, func(node ast.Node) bool {
+		switch node := node.(type) {
+		case *ast.GoStmt:
+			n++
+		case *ast.CallExpr:
+			// A group's own Go, which takes the function and nothing else.
+			if sel, ok := node.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Go" && len(node.Args) == 1 {
+				n++
+			}
+		}
+		return true
+	})
+	return n
 }
 
 // usesOf counts the mentions of functions of package pkg in f, called or

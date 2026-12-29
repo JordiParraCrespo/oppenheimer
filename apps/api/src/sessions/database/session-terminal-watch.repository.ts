@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, type Repository } from 'typeorm';
-import type { SessionTerminalWatchEntity } from '../domain/session-terminal-watch.entity';
+import type { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 import { SessionTerminalWatchMapper } from '../session-terminal-watch.mapper';
 import { SessionTerminalWatchOrmEntity } from './session-terminal-watch.orm-entity';
 import type { SessionTerminalWatchRepositoryPort } from './session-terminal-watch.repository.port';

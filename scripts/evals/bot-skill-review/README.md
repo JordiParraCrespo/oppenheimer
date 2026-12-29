@@ -1,8 +1,7 @@
 # The skill review
 
 After a turn with real work, a bot's own model rereads the conversation and
-answers one change to its skills or none (`product/design/bots/bots.md`,
-Skills, "Reviewed after a turn"; issue #1342). This eval sends the real
+answers one change to its skills or none (issue #1342). This eval sends the real
 prompt (`domain/prompts/skills/job-review.md`) and the real message
 (`composeSkillReviewRequest`) for each case in `cases.json`, reads the
 answer with the real `readSkillReview`, and checks it:
@@ -23,7 +22,7 @@ must hold (or not hold) the case's words. A case passes on a majority of
 runs.
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once
 pnpm eval:bot-skill-review                              # every case, 3 runs
 pnpm eval:bot-skill-review --case extend-not-create --runs 5
 ```

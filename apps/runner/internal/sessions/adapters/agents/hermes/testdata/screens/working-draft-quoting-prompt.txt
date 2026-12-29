@@ -1,0 +1,40 @@
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word
+────────────────────────────────────────
+╭───────────────────────────────────╮
+
+⚠ Approval: rm -rf build → allowed once
+
+💻 $ rm -rf build  5.0s
+
+────────────────────────────────────────
+☤ Hermes
+Done with that.
+────────────────────────────────────────
+
+─ 10.5s · ran 1 command · 1:18 AM
+
+
+────────────────────────────────────────
+❯ later clean
+────────────────────────────────────────
+
+────────────────────────────────────────
+The total has no start value.
+∴ Thought for 0s
+────────────────────────────────────────
+
+────────────────────────────────────────
+☤ Hermes
+── ⠙ … word word word word word word word word word word word word · 2s ────────────────── Fix the wallet #3 ─
+☤ ❯ why does this fail?
+it is in the readme
+❯ npm test
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☤ hermes-stand-in · ~7.64K/200K pinned · [░░░░░░░░░░] ~4% · ◷ 3.3s · ↑ 12 t/s · 2m · ⏱ 1s

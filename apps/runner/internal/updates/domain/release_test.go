@@ -20,6 +20,9 @@ func TestCompareOrdersReleases(t *testing.T) {
 		{"v1.2.3", "1.2.3", 0},
 		{"1.2.3", "1.2.3-beta.1", 1}, // a release is newer than its prerelease
 		{"1.2.3-beta.2", "1.2.3-beta.1", 1},
+		{"1.2.3-beta.10", "1.2.3-beta.9", 1}, // a host on beta.9 would never leave it
+		{"1.2.3-beta", "1.2.3-beta.1", -1},
+		{"1.2.3-1", "1.2.3-beta", -1},
 		{"dev", "1.0.0", -1}, // a development build is never newer
 		{"1.0.0", "dev", 1},
 	} {

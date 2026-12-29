@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { OnboardingGithubScreen } from '@/features/installations/screens/onboarding-github';
-import { installUrlCarryingWalk } from '@/features/organizations/lib/first-run';
-import { githubStepSearchSchema } from '@/features/organizations/lib/onboarding-search';
+import { OnboardingGithubScreen } from '@/installations/screens/onboarding-github/onboarding-github';
+import { installUrlCarryingWalk } from '@/organizations/lib/first-run';
+import { githubStepSearchSchema } from '@/organizations/lib/onboarding-search';
 
 /**
  * Step 3. GitHub returns here after an install with `installation_id`, `code`

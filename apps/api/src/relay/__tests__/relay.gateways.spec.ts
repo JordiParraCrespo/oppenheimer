@@ -30,11 +30,11 @@ import { credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-suppor
 import type { AbilityPort } from '../../auth/application/ability.port';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type { DesktopTicket } from '../../hosts/application/desktop-ticket.port';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
-import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
-import type { HostPresencePort } from '../../hosts/application/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
+import type { HostAssertionPort } from '../../hosts/application/credentials/host-assertion.port';
+import type { DesktopTicket } from '../../hosts/application/desktop/desktop-ticket.port';
+import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
 import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
@@ -43,12 +43,12 @@ import type { WorkspaceLookupPort } from '../../organizations/application/worksp
 import type {
   RecordSessionEventsPort,
   RunnerEventBatch,
-} from '../../sessions/application/record-session-events.port';
+} from '../../sessions/application/runner-events/record-session-events.port';
+import type { SessionReconciliationPort } from '../../sessions/application/runner-events/session-reconciliation.port';
 import type {
   AttachTicket,
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
-import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import {
@@ -94,6 +94,7 @@ const remoteControl: HostRemoteControlPort = {
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const SESSION = 'c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4';
 const ORG = 'b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+const INPUT_STREAM = '0b3f8d52-6c1e-4f7a-9a55-2d8e4c7b1f60';
 const USER = 'a7a3b1cf-0d1e-4f2a-9b3c-4d5e6f7a8b9c';
 const FINGERPRINT = 'f'.repeat(64);
 
@@ -194,6 +195,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     slugOf: vi.fn().mockResolvedValue('jordi'),
     isMember: vi.fn().mockResolvedValue(true),
     ownedBy: vi.fn().mockResolvedValue([]),
+    ownedOnlyBy: vi.fn().mockResolvedValue([]),
     ownerOf: vi.fn().mockResolvedValue(null),
   };
   const config = new ConfigService({
@@ -205,7 +207,10 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
 
   const registry = new InProcessLinkRegistry(() => 0);
   const reconciliation: SessionReconciliationPort = {
-    reconcile: vi.fn().mockResolvedValue({ redispatched: [], stopped: [], reclosed: [] }),
+    reconcile: vi
+      .fn()
+      .mockResolvedValue({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
+    settleStops: vi.fn().mockResolvedValue(undefined),
   };
   const scopes: ScopeResolverPort = {
     resolve: vi.fn(async ({ userId, organizationId }) => ({
@@ -1730,7 +1735,7 @@ describe('browser attach socket', () => {
   });
 
   describe('the direct path', () => {
-    /** A runner that answers offers and proves itself on every channel (`product/design/runner/peer-to-peer-and-the-host-proof.md`). */
+    /** A runner that answers offers and proves itself on every channel. */
     const DIRECT = ['attachment.direct', 'attachment.direct.proof'];
     const OFFER = 'v=0\r\no=- 1 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n';
 
@@ -2015,7 +2020,11 @@ describe('browser attach socket', () => {
       vi.mocked(h.lookup.shareAdmits).mockResolvedValue(admits);
     }
 
-    async function attachedThrough(ticket: string, capabilities?: string[]) {
+    async function attachedThrough(
+      ticket: string,
+      capabilities?: string[],
+      viewport: { inputStream?: string } = {},
+    ) {
       const runner = await runnerUp(h, capabilities ? { capabilities } : undefined);
       sockets.push(runner);
       const browser = ws(h.origin, '/api/v1/relay/attach', {}, [ticket]);
@@ -2023,7 +2032,7 @@ describe('browser attach socket', () => {
       await opened(browser);
       const attach = nextMessage(runner);
       const attached = nextMessage(browser);
-      browser.send(JSON.stringify({ type: 'resize', cols: 80, rows: 24 }));
+      browser.send(JSON.stringify({ type: 'resize', cols: 80, rows: 24, ...viewport }));
       const message = (await attach).text;
       const said = (await attached).text;
       expect(said).toMatchObject({ type: 'attached', window: 0 });
@@ -2102,6 +2111,43 @@ describe('browser attach socket', () => {
         text: '\u001b[32mok\u001b[0m\n',
         truncated: true,
       });
+    });
+
+    it('relays how much of a browser’s typing reached the terminal', async () => {
+      // What breaks this: keys on their way when a connection dropped are lost,
+      // since only the host knows how many arrived.
+      shareIs(true);
+      const { runner, browser, attach, attached } = await attachedThrough(
+        shareTicket(false),
+        ['attachment.input.received'],
+        { inputStream: INPUT_STREAM },
+      );
+      expect(attach).toMatchObject({ inputStream: INPUT_STREAM });
+      expect(attached).toEqual({ type: 'attached', window: 0, input: true });
+      const received = nextMessage(browser);
+      runner.send(
+        JSON.stringify({
+          type: 'attachment.input.received',
+          attachmentId: 1,
+          bytes: 12,
+          resumed: true,
+        }),
+      );
+      expect((await received).text).toEqual({ type: 'input.received', bytes: 12, resumed: true });
+    });
+
+    it.each([
+      ['a runner that does not count typing', false, []],
+      ['a watcher, who types nothing', true, ['attachment.input.received']],
+    ])('promises no count of the typing for %s', async (_who, readOnly, capabilities) => {
+      // What breaks this: a browser that holds every key for a count that
+      // never comes.
+      shareIs(true);
+      const { attach, attached } = await attachedThrough(shareTicket(readOnly), capabilities, {
+        inputStream: INPUT_STREAM,
+      });
+      expect(attach).not.toHaveProperty('inputStream');
+      expect(attached).not.toHaveProperty('input');
     });
 
     it('holds a watcher to one scrollback ask in flight', async () => {

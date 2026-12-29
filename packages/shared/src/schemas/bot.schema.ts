@@ -569,7 +569,7 @@ export const BOT_URGENT_CHANNELS = ['telegram', 'whatsapp', 'slack'] as const;
 export type BotUrgentChannel = (typeof BOT_URGENT_CHANNELS)[number];
 
 /**
- * Where a bot's owner turns run (`product/design/bots/bot-homes.md`):
+ * Where a bot's owner turns run:
  * `oppenheimer`, the engine in the API, or `host`, one headless Claude Code
  * run in the bot's home folder on its home host. A contact's turn runs in
  * the API whichever it is.

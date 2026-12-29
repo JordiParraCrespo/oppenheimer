@@ -7,9 +7,9 @@ you own (later: a VM), get sessions on it, each a git worktree with a tmux
 terminal running Claude Code or Codex, streamed to the browser through a
 control plane. The codebase is a Turborepo + pnpm monorepo started from the
 Flama full-stack starter. The MVP is `apps/api` (control plane), `apps/web`
-(the console), `apps/runner` (the host agent), `apps/docs` and `e2e`; that is
-what `pnpm dev:mvp` starts. Beyond the MVP are `apps/web-showcase`, the
-gallery of the web design system, `apps/extension`, a Chrome extension
+(the console), `apps/runner` (the host agent), `apps/docs` and `e2e`;
+`pnpm dev:mvp` starts the API and the console. Beyond the MVP are
+`apps/web-showcase`, the gallery of the web design system, `apps/extension`, a Chrome extension
 that tracks your Claude Code cloud sessions and tells you which need you,
 `apps/mobile`, the Expo app for 0.5 (a shell so far: sign-in and the tabs), and
 `apps/cli` and `apps/mcp`: `opp` and the MCP server, through which people,
@@ -24,26 +24,25 @@ lifecycle from the host. `apps/runner/README.md` says what works today.
 
 ## Product notes
 
-All research and decisions live in `product/`; start with `product/README.md`.
+`product/` holds decisions and research; start with `product/README.md`.
 
-- How the product works is `product/design/`, one folder per area (its
-  README is the index); the MVP's scope is
-  `product/design/foundations/scope.md`. What comes next is
-  `product/roadmap.md`. `product/archive/` holds the pre-MVP planning notes,
-  superseded and kept for history; `product/research/` decides nothing.
+- How the product works is in the code, and in the `README.md`,
+  `ARCHITECTURE.md` and `AGENTS.md` beside it. The design notes that were in
+  `product/design/` were removed on 2026-12-28; read them in git history at
+  `5c71d9427`. What comes next is `product/roadmap.md`. `product/archive/`
+  holds the pre-MVP planning notes, superseded and kept for history;
+  `product/research/` decides nothing.
 - Workspaces are personal: the Better Auth `organization` row is the one
   workspace, created at sign-up with the account as its single owner. No
-  roster, invitations or teams in the console (`product/design/foundations/auth.md`;
-  `AUTHORIZATION.md` is the starter's kernel design, kept as history).
-- When a decision changes, update the note that made it and add a dated
-  line to `product/decisions.md`. Do not silently
-  rewrite history in earlier notes. `product/brief.html` is regenerated from
-  the notes; keep it in sync when a note changes. `scripts/check-product-sync.mjs`
-  fails a branch whose notes changed without both; an edit that changes no
-  decision says so in a commit trailer, `Product-Sync: <why>`.
-- The runner is `product/design/runner/runner.md` and
-  `…/runner-install-and-update.md`; the wire is
-  `product/design/foundations/protocol.md`.
+  roster, invitations or teams in the console (`AUTHORIZATION.md` is the
+  starter's kernel design, kept as history).
+- When a decision changes, add a dated line to `product/decisions.md`; never
+  rewrite an earlier line. Keep `product/brief.html` in sync.
+  `scripts/check-product-sync.mjs` fails a branch that changes the roadmap or
+  the archive without both; an edit that changes no decision says so in a
+  commit trailer, `Product-Sync: <why>`.
+- The runner is `apps/runner/README.md` and `apps/runner/ARCHITECTURE.md`; the
+  wire is `packages/shared/src/protocol/`.
 
 ## Monorepo map
 
@@ -56,12 +55,13 @@ packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on 
              shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
+             evals-sdk (runs an eval: cases, checks, judges, one version against another)
              translations (i18n JSON)
              backend/  agents authz cache core ddd email error-reporting i18n llm queue storage
              frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
                        api-client (generated) · design-system/web (shadcn/ui + Base UI + Tailwind v4)
                        design-system/mobile (NativeWind + rn-primitives)
-             go/       core config httpx auth health ws postgres selfupdate execx
+             go/       core httpx ws selfupdate execx
 deploy/dev/  the dev deployment (README is the runbook) · docker/ Compose · .github/
 ```
 
@@ -73,8 +73,8 @@ agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agen
 translations → web, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web
-frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → every go module · go/* → runner
-http-client → cli, mcp
+frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → go/httpx · go/* → runner
+http-client → cli, mcp · evals-sdk → scripts/evals
 ```
 
 Each app and package has a `README.md` (purpose, exports, usage) and an
@@ -153,6 +153,7 @@ frontmatter; this is the index.
 | writing anything in `apps/api` | `apps/api/ARCHITECTURE.md` (Domain-Driven Hexagon), `nestjs-architecture.md` (slices, CQRS, errors as RFC 7807, events), `nestjs-di.md`, `api-config.md` (config, controllers, Swagger, rate limits); a new module is `/scaffold-module` |
 | touching a table, an entity or a migration | `database-design.md`, `typeorm.md`; a new table is `/design-database` |
 | writing or pruning a backend test | `testing-backend.md`; the value bar is `/test-audit` |
+| writing a console test, or a console change that needs one | `testing-frontend.md` |
 | building a `packages/backend/*` package | `backend-packages.md` (exports, pluggable vs library) |
 | guarding a route | `rbac-roles.md` (roles), `scopes-and-credentials.md` (API tokens, OAuth clients, a scope grants no more than its name) |
 | handling text, input, limits, ids, schedules, or removing anything | `edge-cases.md` (where most review-found bugs came from) |
@@ -192,7 +193,7 @@ rule with a cited line:
 ## Commands
 
 ```bash
-pnpm dev | pnpm dev:mvp   # Start all apps | the MVP
+pnpm dev | pnpm dev:mvp   # Start all apps | the API and the console
 pnpm build                # Build everything
 pnpm test                 # Unit tests
 pnpm test:integration     # Integration tests (needs Docker)

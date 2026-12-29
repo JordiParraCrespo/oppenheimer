@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { botGatewaysSearchSchema } from '@/features/bots/lib/bot-gateways-search';
-import { BotGatewaysScreen } from '@/features/bots/screens/bot-gateways';
+import { botGatewaysSearchSchema } from '@/bots/lib/bot-gateways-search';
+import { BotGatewaysScreen } from '@/bots/screens/bot-gateways/bot-gateways';
 
 export const Route = createFileRoute('/_authenticated/bots_/$botId/settings/gateways')({
   validateSearch: botGatewaysSearchSchema,

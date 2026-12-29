@@ -1,5 +1,5 @@
 import type { CreateSessionDto } from '@oppenheimer/shared';
-import { CODING_AGENTS } from '@oppenheimer/shared/agents';
+import { defaultModelFor } from '@oppenheimer/shared/agents';
 
 /** The agent a review session runs. */
 const REVIEW_AGENT = 'claude-code' as const;
@@ -40,8 +40,6 @@ export function reviewPrompt(pull: ReviewedPullRequest): string {
  * request's own text reaches the agent.
  */
 export function reviewSessionInput(pull: ReviewedPullRequest, hostId: string): CreateSessionDto {
-  const models = CODING_AGENTS[REVIEW_AGENT].models;
-  const model = (models.find((row) => row.default) ?? models[0])?.id ?? null;
   return {
     hostId,
     agent: REVIEW_AGENT,
@@ -54,7 +52,7 @@ export function reviewSessionInput(pull: ReviewedPullRequest, hostId: string): C
       },
     ],
     cwdGithubRepoId: pull.githubRepoId,
-    launch: { model, permission: 'auto' },
+    launch: { model: defaultModelFor(REVIEW_AGENT) ?? undefined, permission: 'auto' },
     prompt: reviewPrompt(pull),
   };
 }

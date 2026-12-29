@@ -35,7 +35,11 @@ export class DeleteWorkspaceHttpController {
   @RequireScopes('workspaces:write')
   @HttpCode(204)
   @CheckPolicies({ action: 'delete', subject: 'Workspace' })
-  @ApiOperation({ summary: 'Delete a workspace' })
+  @ApiOperation({
+    summary: 'Delete a workspace',
+    description:
+      'Its members stay in the organization. The last workspace of an organization cannot be deleted.',
+  })
   @ApiResponse({ status: 204 })
   remove(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.commandBus.execute<DeleteWorkspaceCommand, void>(

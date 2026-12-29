@@ -28,7 +28,8 @@ function setup() {
   const app = testKernel();
   app.auth.store.setState({ isAuthenticated: true });
   const auth = { expireSession: vi.spyOn(app.auth, 'expireSession').mockReturnValue(true) };
-  vi.spyOn(app.activeAccount, 'listen').mockReturnValue(() => {});
+  const stopListening = vi.fn();
+  const listen = vi.spyOn(app.activeAccount, 'listen').mockReturnValue(stopListening);
   const activeAccount = {
     recover: vi.spyOn(app.activeAccount, 'recover').mockRejectedValue(new Error('not planned')),
   };
@@ -38,7 +39,7 @@ function setup() {
       <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
     </QueryClientProvider>
   );
-  return { queryClient, wrapper, activeAccount, auth };
+  return { queryClient, wrapper, activeAccount, auth, listen, stopListening };
 }
 
 beforeEach(() => {
@@ -57,6 +58,23 @@ describe('switching the tab’s account', () => {
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(queryClient.getQueryData(KEY)).toBeUndefined();
+  });
+
+  it('listens to the device’s other tabs once while mounted, and follows neither after', () => {
+    const { queryClient, wrapper, auth, listen, stopListening } = setup();
+    const { rerender, unmount } = renderHook(() => useActiveAccountSync(), { wrapper });
+    rerender();
+    expect(listen).toHaveBeenCalledTimes(1);
+    expect(stopListening).not.toHaveBeenCalled();
+    act(() => listen.mock.calls[0]?.[0]());
+    expect(auth.expireSession).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(stopListening).toHaveBeenCalledTimes(1);
+    queryClient.setQueryData(KEY, ['a-session']);
+    const clear = vi.spyOn(queryClient, 'clear');
+    activeAccountStore.setState({ accountId: B });
+    expect(clear).not.toHaveBeenCalled();
   });
 
   it('drops an answer to a request made as the previous account', async () => {

@@ -46,8 +46,7 @@ are still there.
 
 > [!NOTE]
 > Oppenheimer is pre-release and moves fast. What is built, and what is not
-> yet, is written down in [`product/design/`](product/design/README.md); the
-> order of what comes next is the [roadmap](product/roadmap.md).
+> yet, is in the README of each app; the order of what comes next is the [roadmap](product/roadmap.md).
 
 ## Quick start
 
@@ -58,7 +57,7 @@ installs what needs no root and tells you what is left:
 scripts/dev/bootstrap.sh     # check and install the toolchain (mise.toml pins it)
 cp .env.example .env         # one .env, at the repo root
 pnpm docker:dev              # PostgreSQL and Redis
-pnpm dev:mvp                 # the API, the console and a runner
+pnpm dev:mvp                 # the API and the console
 ```
 
 Open **http://localhost:3000**, create an account, and add this machine as a
@@ -147,8 +146,8 @@ opp sessions wait <id>    # until it is through, or needs you
 
 ## Repository
 
-A Turborepo + pnpm monorepo. `pnpm dev:mvp` starts the API, the console and
-the runner; `pnpm dev` starts every app.
+A Turborepo + pnpm monorepo. `pnpm dev:mvp` starts the API and the console;
+`pnpm dev` starts every app.
 
 | Path | What it is |
 | --- | --- |
@@ -178,7 +177,7 @@ the runner; `pnpm dev` starts every app.
 <summary><strong>Commands</strong></summary>
 
 ```bash
-pnpm dev:mvp              # the API, the console and a runner
+pnpm dev:mvp              # the API and the console
 pnpm dev                  # every app
 pnpm build                # build everything
 pnpm test                 # unit tests

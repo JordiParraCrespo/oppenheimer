@@ -2,7 +2,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
 import { type HostAccessFake, hostAccessFake } from '../../../__tests__/hosts-ports.spec-support';
-import { DesktopTicketFactory } from '../../../application/desktop-ticket.factory';
+import { DesktopTicketFactory } from '../../../application/desktop/desktop-ticket.factory';
 import { HostErrors } from '../../../domain/hosts.errors';
 import { IssueDesktopTicketCommand } from '../issue-desktop-ticket.command';
 import { IssueDesktopTicketCommandHandler } from '../issue-desktop-ticket.command-handler';

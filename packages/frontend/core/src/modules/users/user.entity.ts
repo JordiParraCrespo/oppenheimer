@@ -1,4 +1,4 @@
-import type { Role } from '@oppenheimer/shared';
+import { PLATFORM_ROLES, type Role } from '@oppenheimer/shared';
 
 export class UserEntity {
   constructor(
@@ -13,15 +13,15 @@ export class UserEntity {
   ) {}
 
   get fullName(): string {
-    return `${this.firstName} ${this.lastName}`;
+    return `${this.firstName} ${this.lastName}`.trim();
   }
 
   get isAdmin(): boolean {
-    return this.platformRoles.includes('admin');
+    return this.platformRoles.includes(PLATFORM_ROLES.ADMIN);
   }
 
   get isSuperAdmin(): boolean {
-    return this.platformRoles.includes('superadmin');
+    return this.platformRoles.includes(PLATFORM_ROLES.SUPERADMIN);
   }
 
   get canAccessControlPlane(): boolean {

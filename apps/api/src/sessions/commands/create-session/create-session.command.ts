@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 import type { CreateSessionDto } from '@oppenheimer/shared';
-import type { SessionOrigin } from '../../domain/session-turn.policy';
+import type { SessionOrigin } from '../../domain/transcript/session-turn.policy';
 import type { SessionChild } from '../../domain/work-session.entity';
 
 export class CreateSessionCommand extends CommandBase {

@@ -49,7 +49,7 @@ export class StartCloudSessionHttpController {
   @ApiOperation({
     summary: 'Start a session in the cloud',
     description:
-      'The vendor’s own agent (Cursor’s, today) on one repository, from its base branch, on the caller’s key for the vendor (`PUT /cloud-agents/providers/{provider}/credential`), listed with every session in the place `cloud`: no host, terminal or checkout. Its row opens the agent’s page at the vendor, where it is followed up and stopped; its state follows what the vendor says about its run (`product/design/sessions/cloud-agents.md`).',
+      'The vendor’s own agent (Cursor’s, today) on one repository, from its base branch, on the caller’s key for the vendor (`PUT /cloud-agents/providers/{provider}/credential`), listed with every session in the place `cloud`: no host, terminal or checkout. Its row opens the agent’s page at the vendor, where it is followed up and stopped; its state follows what the vendor says about its run.',
   })
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -59,8 +59,8 @@ export class StartCloudSessionHttpController {
   @ApiResponse({ status: 201, type: SessionResponseDto })
   @ApiProblemResponse({
     status: 404,
-    description: 'That repository is not one this GitHub installation covers',
-    code: 'GITHUB_010',
+    description: 'The installation covers no such repository, or the vendor has no such agent',
+    code: ['GITHUB_010', 'SESSIONS_001'],
   })
   @ApiProblemResponse({
     status: 409,
@@ -77,6 +77,7 @@ export class StartCloudSessionHttpController {
     description: 'Rate limit',
     code: ['RATE_001', 'GITHUB_015', 'CLOUD_AGENTS_007'],
   })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
   @ApiProblemResponse({
     status: 502,
     description: 'The provider did not answer',

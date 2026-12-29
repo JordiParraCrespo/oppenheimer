@@ -5,7 +5,7 @@ import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { BotGroupNameTakenError } from '../../application/bot-errors.factory';
 import { BOT_GROUP_REPOSITORY } from '../../bots.di-tokens';
 import type { BotGroupRepositoryPort } from '../../database/bot-group.repository.port';
-import { BotGroupEntity } from '../../domain/bot-group.entity';
+import { BotGroupEntity } from '../../domain/sidebar/bot-group.entity';
 import { CreateBotGroupCommand } from './create-bot-group.command';
 
 /** A new sidebar group, last, under a name no other group of the workspace has. */

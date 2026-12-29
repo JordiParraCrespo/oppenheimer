@@ -29,7 +29,7 @@ import {
   previewCookieName,
   previewOrigin,
   safePreviewPath,
-} from '../../sessions/domain/session-preview.policy';
+} from '../../sessions/domain/previews/session-preview.policy';
 import { BoundedMap } from './bounded-map.util';
 import { BrowserAttachGateway, REAUTHORIZE_INTERVAL_MS } from './browser-attach.gateway';
 import { LinkPortStream, PortRefusedError } from './link-port-stream.util';

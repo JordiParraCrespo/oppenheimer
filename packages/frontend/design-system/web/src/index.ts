@@ -27,14 +27,10 @@ export {
   AlertTitle,
 } from './components/alert';
 export { ArtifactCard, ArtifactCardGrid, ArtifactCardSkeleton } from './components/artifact-card';
-export type { AvatarGradient, AvatarRadius } from './components/avatar';
+export type { AvatarRadius } from './components/avatar';
 export {
-  AVATAR_GRADIENTS,
   Avatar,
-  AvatarBadge,
   AvatarFallback,
-  AvatarGroup,
-  AvatarGroupCount,
   AvatarImage,
 } from './components/avatar';
 export type {
@@ -65,7 +61,6 @@ export type { CalloutTone } from './components/callout';
 export { Callout } from './components/callout';
 export {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -168,6 +163,8 @@ export {
   ChatImageViewer,
   ChatImageViewerImage,
 } from './components/chat-image';
+export type { ChatNavigatorItem } from './components/chat-navigator';
+export { ChatNavigator, ChatNavigatorPreview } from './components/chat-navigator';
 export type { ChatErrorLabels } from './components/chat-status';
 export {
   ChatErrorAction,
@@ -250,7 +247,6 @@ export {
   CommandItem,
   CommandItemIcon,
   CommandList,
-  CommandSeparator,
   CommandShortcut,
 } from './components/command';
 export type { CommandRowSurface } from './components/command-row';
@@ -278,8 +274,6 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogHero,
-  DialogHeroPlate,
   DialogOverlay,
   DialogPortal,
   DialogTitle,
@@ -298,7 +292,6 @@ export type {
 } from './components/drag';
 export {
   DragProvider,
-  DropSlot,
   dragIgnore,
   SortableGroup,
   SortableItem,
@@ -319,7 +312,6 @@ export {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuPaneItem,
-  DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -372,8 +364,8 @@ export {
   FigureTableRowSkeleton,
 } from './components/figure-table';
 export { FileIcon } from './components/file-icon';
-export type { HostCardOffline, HostCardStatus } from './components/host-card';
-export { HostCard, HostCardSkeleton } from './components/host-card';
+export type { HostCardOffline, HostCardProblem, HostCardStatus } from './components/host-card';
+export { HostCard, HostCardProblems, HostCardSkeleton } from './components/host-card';
 export type { HostLinkForm, HostLinkLabels, HostLinkPhase } from './components/host-link';
 export { HostLinkChrome } from './components/host-link';
 export type { IconButtonProps } from './components/icon-button';
@@ -561,22 +553,14 @@ export {
   SidebarEmptyRow,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
-  SidebarGroupCount,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInput,
   SidebarInset,
   SidebarListHead,
   SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarProjectGroup,
   SidebarProjectHeader,
   SidebarProvider,
@@ -647,7 +631,9 @@ export { useControlled } from './hooks/use-controlled';
 export { useCopy } from './hooks/use-copy';
 export { useDebouncedCallback } from './hooks/use-debounced-callback';
 export { useDebouncedValue } from './hooks/use-debounced-value';
+export { useElement } from './hooks/use-element';
 export { useFileDrag } from './hooks/use-file-drag';
+export { useGlobalEvent } from './hooks/use-global-event';
 export { useIsMobile } from './hooks/use-mobile';
 export { useNow } from './hooks/use-now';
 export { useRowMenu } from './hooks/use-row-menu';

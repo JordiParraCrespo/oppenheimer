@@ -456,14 +456,26 @@ export class SessionEntity {
     return this.lifecycle === 'open' && this.stoppedAt === null;
   }
 
+  /**
+   * Whether the agent is at work right now: the `working` group of a session
+   * that is up and not being deleted. `ready-for-review` draws green too, and
+   * is done.
+   */
+  get isWorking(): boolean {
+    return this.state === 'working' && this.isLive && !this.isClosing;
+  }
+
   /** Whether the host closed it: pushed, removed its worktrees, done for good. */
   get isResolved(): boolean {
     return this.lifecycle === 'resolved';
   }
 
-  /** Whether the host has not picked this session up yet. */
+  /**
+   * Whether the host has not picked this session up yet. One stopped before it
+   * did is not on its way: it is stopped, and waits for a restart.
+   */
   get isProvisioning(): boolean {
-    return this.lifecycle === 'starting';
+    return this.lifecycle === 'starting' && this.stoppedAt === null;
   }
 
   /** The checkout the agent was launched in, or the first one, or none. */

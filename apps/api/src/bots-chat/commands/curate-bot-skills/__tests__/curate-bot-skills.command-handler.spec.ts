@@ -8,11 +8,10 @@
  */
 import { Logger } from '@nestjs/common';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
-import { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
-import { BotErrors } from '../../../../bots/domain/bots.errors';
+import { BotSkillEntity } from '../../../../bots/domain/skills/bot-skill.entity';
 import { botSkillCurationResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type {
   BotSkillCurationResolver,
@@ -51,7 +50,7 @@ function setup(curation: Omit<SkillCuration, 'owner'>, refuse: string[] = []) {
   const sent: UpdateBotSkillCommand[] = [];
   const bus = {
     execute: vi.fn(async (sentCommand: UpdateBotSkillCommand) => {
-      if (refuse.includes(sentCommand.skillId)) throw new AppError(BotErrors.SKILL_NOT_FOUND);
+      if (refuse.includes(sentCommand.skillId)) throw new VersionConflictException('changed');
       sent.push(sentCommand);
     }),
   };

@@ -1,0 +1,94 @@
+import {
+  type ChatToolCall,
+  type ChatToolKind,
+  type ChatTurn,
+  type SessionChat,
+} from '@oppenheimer/frontend-consumer';
+import type { TFunction } from 'i18next';
+import type { ReactNode } from 'react';
+import type { FileHandOff } from './file-hand-off';
+
+/** How a session pane reads its session: the grid, or the chat (0.7). */
+export type SessionView = 'terminal' | 'chat';
+
+/**
+ * The view every session pane opens on, a member's and a guest's: the
+ * terminal, which draws at once from the grid this tab kept of the session
+ * (`terminal-snapshots.ts`), where the chat waits for the host to resend the
+ * whole transcript each time the pane mounts, moving between sessions too.
+ * Chat is a press away once that transcript has come (`useChatReading`).
+ */
+export const DEFAULT_SESSION_VIEW: SessionView = 'terminal';
+
+/**
+ * What a session pane hands its terminal about the chat: the chat its stream
+ * feeds, the view the reader picked, and the chat view itself, which the
+ * terminal draws over its grid without knowing what it is.
+ */
+export interface PaneReading {
+  chat: SessionChat;
+  view: SessionView;
+  onViewChange: (view: SessionView) => void;
+  cover: ReactNode;
+  /**
+   * Where the files the pane catches go while the chat shows, when its
+   * composer takes files: a drop on the pane or a paste on the chat becomes
+   * a chip on the next message rather than a path in the agent's prompt.
+   */
+  files?: FileHandOff;
+}
+
+/** What the chat's composer needs to carry files: the session they go to, and the pane's hand-off. */
+export interface ChatAttach {
+  sessionId: string;
+  files: FileHandOff;
+}
+
+/** A tool's kind as the chat names it: a plan or a task list is never in a group. */
+export type GroupKind = Exclude<ChatToolKind, 'todo' | 'plan'>;
+
+export function groupKindOf(kind: ChatToolKind): GroupKind {
+  return kind === 'todo' || kind === 'plan' ? 'other' : kind;
+}
+
+/** The order a summary names the kinds in: what was looked at, then what was changed, then the rest. */
+const SUMMARY_ORDER: GroupKind[] = [
+  'read',
+  'search',
+  'web',
+  'edit',
+  'write',
+  'command',
+  'agent',
+  'mcp',
+  'question',
+  'other',
+];
+
+/** "Read 3 files, searched 2 patterns, ran 2 commands"; the failures are the group's `failed`. */
+export function summaryOf(calls: readonly ChatToolCall[], t: TFunction): string {
+  const counts = new Map<GroupKind, number>();
+  for (const call of calls) {
+    const kind = groupKindOf(call.kind);
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  const parts = SUMMARY_ORDER.flatMap((kind) => {
+    const count = counts.get(kind);
+    return count ? [t(`sessions.chat.summary.${kind}`, { count })] : [];
+  });
+  const sentence = parts.join(', ');
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
+
+/** A span of the chat's work as its header says it, live or settled: "48s", "1m 13s". */
+export function formatChatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+/** How long a settled turn ran. */
+export function elapsedOf(turn: ChatTurn): string | null {
+  if (!turn.startedAt || !turn.lastAt) return null;
+  return formatChatElapsed(turn.lastAt.getTime() - turn.startedAt.getTime() - (turn.idleMs ?? 0));
+}

@@ -2,7 +2,7 @@
 
 Can a bot build a program once, check it, and run it again tomorrow in a
 fresh conversation without rebuilding anything? This is the first slice of
-`product/design/bots/bot-homes.md`: if the answer were no, the bot-homes work
+bots that live on a host: if the answer were no, the bot-homes work
 would stop here.
 
 ```bash

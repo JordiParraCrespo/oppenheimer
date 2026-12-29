@@ -74,6 +74,11 @@ type FieldSelectProps = {
   | { multiple: true; value: string[]; onValueChange: (value: string[]) => void }
 );
 
+function pickedValues(value: FieldSelectProps['value']): string[] {
+  if (Array.isArray(value)) return value;
+  return value ? [value] : [];
+}
+
 /**
  * FieldSelect — the routine editor's picker: a labelled field on the control
  * ramp (34px by default, the same field as an `Input` beside it) on a 10px radius whose value and a muted mono `meta` ("1 repo", "+1",
@@ -110,7 +115,7 @@ function FieldSelect(props: FieldSelectProps) {
   // in render, where a ref read makes the React Compiler skip the component.
   const [triggerWidth, setTriggerWidth] = React.useState<number | null>(null);
   const term = query.trim().toLowerCase();
-  const picked = new Set(props.multiple ? props.value : props.value ? [props.value] : []);
+  const picked = new Set(pickedValues(props.value));
   const shown = search
     ? options
     : options.filter((option) =>
@@ -136,6 +141,47 @@ function FieldSelect(props: FieldSelectProps) {
   }
 
   let lastGroup: string | undefined;
+  let list: React.ReactNode;
+  if (search?.loading) {
+    list = (
+      <ChipSelectEmpty live className="text-left text-fg-muted">
+        {search.loadingText}
+      </ChipSelectEmpty>
+    );
+  } else if (shown.length === 0) {
+    list = <ChipSelectEmpty className="text-left text-fg-muted">{emptyText(query)}</ChipSelectEmpty>;
+  } else {
+    list = shown.map((option) => {
+      const eyebrow = option.group && option.group !== lastGroup ? option.group : null;
+      lastGroup = option.group;
+      const on = picked.has(option.value);
+      return (
+        <React.Fragment key={option.value}>
+          {eyebrow ? <div className="eyebrow px-2.5 pt-2 pb-1">{eyebrow}</div> : null}
+          <ChipSelectItem
+            selected={on}
+            description={option.description}
+            disabled={option.disabled}
+            leading={
+              props.multiple ? (
+                <Checkbox checked={on} tabIndex={-1} aria-hidden className="pointer-events-none size-4" />
+              ) : undefined
+            }
+            onClick={() => pick(option.value)}
+            className={props.multiple ? '[&>span:last-child]:hidden' : undefined}
+          >
+            <span className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate">{option.label}</span>
+              {props.multiple && on ? (
+                <CheckIcon className="size-3.5 shrink-0 text-link" strokeWidth={2.5} aria-hidden />
+              ) : null}
+            </span>
+          </ChipSelectItem>
+        </React.Fragment>
+      );
+    });
+  }
+
   return (
     <Popover
       open={open}
@@ -186,43 +232,7 @@ function FieldSelect(props: FieldSelectProps) {
           aria-label={searchPlaceholder}
         />
         <ChipSelectList aria-multiselectable={props.multiple || undefined} className="max-h-[220px]">
-          {search?.loading ? (
-            <ChipSelectEmpty live className="text-left text-fg-muted">
-              {search.loadingText}
-            </ChipSelectEmpty>
-          ) : shown.length === 0 ? (
-            <ChipSelectEmpty className="text-left text-fg-muted">{emptyText(query)}</ChipSelectEmpty>
-          ) : (
-            shown.map((option) => {
-              const eyebrow = option.group && option.group !== lastGroup ? option.group : null;
-              lastGroup = option.group;
-              const on = picked.has(option.value);
-              return (
-                <React.Fragment key={option.value}>
-                  {eyebrow ? <div className="eyebrow px-2.5 pt-2 pb-1">{eyebrow}</div> : null}
-                  <ChipSelectItem
-                    selected={on}
-                    description={option.description}
-                    disabled={option.disabled}
-                    leading={
-                      props.multiple ? (
-                        <Checkbox checked={on} tabIndex={-1} aria-hidden className="pointer-events-none size-4" />
-                      ) : undefined
-                    }
-                    onClick={() => pick(option.value)}
-                    className={props.multiple ? '[&>span:last-child]:hidden' : undefined}
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                      {props.multiple && on ? (
-                        <CheckIcon className="size-3.5 shrink-0 text-link" strokeWidth={2.5} aria-hidden />
-                      ) : null}
-                    </span>
-                  </ChipSelectItem>
-                </React.Fragment>
-              );
-            })
-          )}
+          {list}
           {search?.more && shown.length && !search.loading ? (
             <ChipSelectEmpty className="text-left text-fg-muted">{search.more}</ChipSelectEmpty>
           ) : null}

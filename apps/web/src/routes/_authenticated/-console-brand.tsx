@@ -5,7 +5,7 @@ import type { ConsoleList } from '@/lib/console';
 
 /** New bot loads with the Employees list, like its sidebar. */
 const NewBotButton = lazy(() =>
-  import('@/features/bots/sections/new-bot-button').then((module) => ({
+  import('@/bots/new-bot-button/new-bot-button').then((module) => ({
     default: module.NewBotButton,
   })),
 );
@@ -22,10 +22,7 @@ const NewBotButton = lazy(() =>
 export function ConsoleBrand({ list }: { list: ConsoleList }) {
   return (
     <>
-      <Link
-        to="/"
-        className="rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-primary"
-      >
+      <Link to="/" className="rounded-sm focus-visible:outline-2 focus-visible:outline-primary">
         <Wordmark size={18} />
       </Link>
       {list === 'bots' ? (

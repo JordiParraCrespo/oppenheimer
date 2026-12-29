@@ -1,6 +1,5 @@
 ---
 "@oppenheimer/runner": patch
-"@oppenheimer/go-postgres": patch
 ---
 
 The runner no longer links libraries with known security holes (`pion/dtls`,

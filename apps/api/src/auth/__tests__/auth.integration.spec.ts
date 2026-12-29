@@ -100,6 +100,27 @@ describe('Auth (integration)', () => {
     });
   });
 
+  describe('a name made only of spaces', () => {
+    it('is refused by the sign-up route itself, and makes no account', async () => {
+      const email = `blank-${randomUUID()}@example.com`;
+      const response = await fetch(`${baseUrl}/api/auth/sign-up/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password: 'Integration-test-password-1',
+          name: '   ',
+          firstName: '   ',
+          lastName: '   ',
+        }),
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: 'BLANK_NAME' });
+      const rows = await dataSource.query(`SELECT 1 FROM "user" WHERE "email" = $1`, [email]);
+      expect(rows).toEqual([]);
+    });
+  });
+
   describe('a session’s own update', () => {
     /**
      * `delegated` marks a credential bridge, which "Active sessions" leaves

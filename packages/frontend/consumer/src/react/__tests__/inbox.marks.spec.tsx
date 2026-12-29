@@ -60,6 +60,8 @@ function harness(
     [TOKENS.ProjectsRepository]: {
       findEvery: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
     },
+    [TOKENS.WhatsappRepository]: { findAccounts: vi.fn().mockResolvedValue([]) },
+    [TOKENS.MailRepository]: { findConnections: vi.fn().mockResolvedValue([]) },
     [TOKENS.TasksRepository]: { findEvery },
     [TOKENS.PullRequestsRepository]: { queue: vi.fn() },
   });
@@ -213,6 +215,31 @@ describe('the Inbox and its marks', () => {
 
     await waitFor(() => expect(result.current?.error).toBe(failure));
     expect(result.current?.open).toHaveLength(1);
+  });
+
+  // A key is unasked until a lookup answers for it, so one that left and came
+  // back after a failed lookup is asked again, or its item stays hidden.
+  it('asks again for a key that comes back after the lookup for it failed', async () => {
+    let pending = [approval('ap-1')];
+    const { result, lookupMarks, queryClient } = setupInbox(() => pending);
+    // The query cache tells its readers on the next tick: each read is drawn before the next.
+    const read = () =>
+      act(async () => {
+        await queryClient.refetchQueries({ queryKey: botsKeys.pendingApprovals() });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    await waitFor(() => expect(result.current?.open).toHaveLength(1));
+
+    lookupMarks.mockRejectedValueOnce(new Error('lookup failed'));
+    pending = [approval('ap-1'), approval('ap-2')];
+    await read();
+    await waitFor(() => expect(result.current?.error).toBeTruthy());
+
+    pending = [approval('ap-1')];
+    await read();
+    pending = [approval('ap-1'), approval('ap-2')];
+    await read();
+    await waitFor(() => expect(result.current?.open).toHaveLength(2));
   });
 
   it('lists the agents’ tasks it asked the API for, and says when their walk stopped short', async () => {

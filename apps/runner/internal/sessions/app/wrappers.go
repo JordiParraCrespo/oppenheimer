@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // endTerminal ends a session's tmux session and makes sure the agent in it
@@ -77,10 +78,8 @@ func (s *Service) endEach(ctx context.Context, wrappers []Wrapper) ([]Wrapper, e
 		errs  []error
 	)
 	for _, w := range wrappers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			err := s.wrappers.End(ctx, w)
+		crash.GoIn(&wg, "ending an agent", func() {
+			err := crash.Try("ending an agent", func() error { return s.wrappers.End(ctx, w) })
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {
@@ -88,7 +87,7 @@ func (s *Service) endEach(ctx context.Context, wrappers []Wrapper) ([]Wrapper, e
 				return
 			}
 			ended = append(ended, w)
-		}()
+		})
 	}
 	wg.Wait()
 	return ended, errors.Join(errs...)
@@ -137,12 +136,12 @@ func (s *Service) EndStrayWrappers(ctx context.Context) ([]Wrapper, error) {
 // strayLocked reports whether a wrapper's session is over. A session a
 // command is working on, or still being created, is that command's. Past
 // that, the tmux session is the one witness to trust; a closed or stopped
-// record alone is not: `runner sessions restart` runs in a process of its
-// own and gives the session a new tmux session and wrapper while this
-// one's map still says stopped. Closing or stopping kills the tmux
-// session, so a session that is over has none. s.mu is held.
+// record alone is not: a runner of an earlier version restarted a session in a
+// process of its own, and this one's map still said stopped. Closing or
+// stopping kills the tmux session, so a session that is over has none. s.mu
+// is held.
 func (s *Service) strayLocked(w Wrapper, live map[string]bool) bool {
-	if _, creating := s.creating[w.SessionID]; creating || s.busy[w.SessionID] > 0 {
+	if s.creationLocked(w.SessionID) != nil || s.workingLocked(w.SessionID) {
 		return false
 	}
 	return !live[w.SessionID]

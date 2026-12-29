@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { AutomationRunChangedDomainEvent } from '../domain/events/automation-run-changed.domain-event';
+import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
 
 const props: Parameters<typeof AutomationRunEntity.fire>[0] = {
   organizationId: 'org-1',

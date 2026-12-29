@@ -48,6 +48,7 @@ export class StartGoogleCalendarConnectionHttpController {
       'Five accounts already connected, or no such connection of the caller’s to reconnect',
     code: ['CALENDAR_011', 'CALENDAR_007'],
   })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({ status: 503, description: 'Not configured', code: 'CALENDAR_004' })
   async start(
     @CurrentAccessScope() scope: AccessScope,

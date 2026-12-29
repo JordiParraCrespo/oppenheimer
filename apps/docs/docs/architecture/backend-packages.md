@@ -137,8 +137,7 @@ re-exports it under the names it had before.
 `createBotEngine().run(request)` streams the turn as plain events
 (text, tool steps, usage, one `done`); the key is passed per call and never
 read from the environment. `FakeBotEngine` replays scripted turns for tests.
-See the package README (`packages/backend/agents/README.md`) and
-`product/design/bots/bots.md` §2.
+See the package README (`packages/backend/agents/README.md`).
 
 ## `@oppenheimer/backend-storage`
 

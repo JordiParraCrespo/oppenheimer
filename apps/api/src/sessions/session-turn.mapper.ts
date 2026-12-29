@@ -8,7 +8,7 @@ import {
   type TurnDrive,
   type TurnOrigin,
   type TurnState,
-} from './domain/session-turn.policy';
+} from './domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from './domain/work-session.entity';
 
 /**

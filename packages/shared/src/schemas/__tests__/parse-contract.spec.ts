@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adminCreateUserSchema,
+  adminUpdateUserSchema,
   createAccessGrantSchema,
   createAutomationSchema,
   createUserSchema,
   putInboxMarkSchema,
+  registerSchema,
   updateAutomationSchema,
   updateOrganizationSchema,
   updateProfileSchema,
@@ -53,11 +56,31 @@ describe('a PATCH body', () => {
   });
 });
 
+// What breaks this: a name taken as sent, so an account signs up as "   " and lists blank.
+describe('the names an account is created or renamed with', () => {
+  it.each([
+    ['sign-up', registerSchema.shape.firstName],
+    ['sign-up, last name', registerSchema.shape.lastName],
+    ['a user', updateUserSchema.shape.firstName],
+    ['a user, last name', updateUserSchema.shape.lastName],
+    ['an admin creating one', adminCreateUserSchema.shape.name],
+    ['an admin renaming one', adminUpdateUserSchema.shape.name],
+    ['an admin, first name', adminUpdateUserSchema.shape.firstName],
+    ['an admin, last name', adminUpdateUserSchema.shape.lastName],
+  ])('are never spaces alone, and lose the ones around them: %s', (_label, name) => {
+    expect(name.safeParse('   ').success).toBe(false);
+    expect(name.parse(' Ada ')).toBe('Ada');
+  });
+});
+
 describe('a profile’s names', () => {
   it('are never spaces alone, and lose the ones around them', () => {
     expect(updateProfileSchema.safeParse({ firstName: '   ' }).success).toBe(false);
-    expect(updateProfileSchema.safeParse({ lastName: '   ' }).success).toBe(false);
     expect(updateProfileSchema.parse({ firstName: ' Ada ' })).toEqual({ firstName: 'Ada' });
+  });
+
+  it('may have no last name, as an account signed up under one word has none', () => {
+    expect(updateProfileSchema.parse({ lastName: '   ' })).toEqual({ lastName: '' });
   });
 });
 

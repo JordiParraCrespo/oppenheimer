@@ -2,6 +2,7 @@
 
 import {
   type Announcements,
+  type ClientRect,
   type CollisionDetection,
   closestCorners,
   DndContext,
@@ -189,6 +190,18 @@ const acceptingCollisions: CollisionDetection = (args) => {
   return under.length > 0 ? under : closestCorners(scoped);
 };
 
+/** Whether the pointer is past an item's middle along its group; a grid reads by row, then across. */
+function isPastMiddle(
+  pointer: { x: number; y: number },
+  rect: ClientRect,
+  orientation: SortableOrientation | undefined,
+): boolean {
+  const pastX = pointer.x > rect.left + rect.width / 2;
+  if (orientation === 'horizontal') return pastX;
+  if (orientation === 'grid') return pointer.y > rect.bottom || (pointer.y >= rect.top && pastX);
+  return pointer.y > rect.top + rect.height / 2;
+}
+
 /**
  * A `live` provider's answer: not the target under the item but its slot,
  * named by what it goes before — an item, or the group itself for its end.
@@ -241,16 +254,8 @@ const slotCollisions: CollisionDetection = (args) => {
   }
   const rect = hit ? scoped.droppableRects.get(hit.id) : undefined;
   if (!hit || !rect) return answer(hit);
-  const orientation = containerOf(sortedOf(hit)?.containerId)?.data.current?.orientation as SortableOrientation;
-  const pastX = pointer.x > rect.left + rect.width / 2;
-  const pastY = pointer.y > rect.top + rect.height / 2;
-  const after =
-    orientation === 'horizontal'
-      ? pastX
-      : orientation === 'grid'
-        ? pointer.y > rect.bottom || (pointer.y >= rect.top && pastX)
-        : pastY;
-  return slot(hit, after);
+  const orientation = containerOf(sortedOf(hit)?.containerId)?.data.current?.orientation as SortableOrientation | undefined;
+  return slot(hit, isPastMiddle(pointer, rect, orientation));
 };
 
 /** Settles the lift while the copy glides home, so it lands flat. */
@@ -419,22 +424,6 @@ function DragLift({ children }: { children: React.ReactNode }) {
   );
 }
 
-/**
- * Where a dragged item will land: the selected wash with a hairline ring.
- * `SortableItem` draws it in the item's own place; a surface that keeps a
- * separate placeholder draws it at the size it needs.
- */
-function DropSlot({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      aria-hidden
-      data-slot="drop-slot"
-      className={cn('rounded-md bg-selected-surface shadow-[inset_0_0_0_1px_var(--ring)]', className)}
-      {...props}
-    />
-  );
-}
-
 /** A drag source. Spread `handleProps` on what is pressed to pick it up. */
 function useDraggable({ id, data, disabled }: { id: string; data?: DragData; disabled?: boolean }) {
   const { setNodeRef, attributes, listeners, isDragging } = useDndDraggable({ id, data, disabled });
@@ -574,7 +563,7 @@ function SortableItem({
       data-dragging={isDragging || undefined}
       style={{ ...style, ...slide }}
       className={cn(
-        'relative outline-none select-none focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-ring data-dragging:rounded-md',
+        'relative select-none focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-ring data-dragging:rounded-md',
         SORTABLE_SLOT,
         className,
       )}
@@ -779,7 +768,6 @@ function useSortableGroups(
 export {
   DragProvider,
   dragIgnore,
-  DropSlot,
   SortableGroup,
   SortableItem,
   useDraggable,

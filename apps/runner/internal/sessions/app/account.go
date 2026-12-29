@@ -113,10 +113,20 @@ func (v *AccountSessions) Refresh(ctx context.Context, id string) (domain.Sessio
 	return v.svc.Refresh(ctx, id)
 }
 
-// Stop is Service.Stop on one of the account's sessions.
+// Ending is Service.Ending for one of the account's sessions, or for one this
+// host does not hold yet: its create may still be on its way here.
+func (v *AccountSessions) Ending(id string) (done func()) {
+	if owner, held := v.svc.ownerOf(id); held && owner != v.account {
+		return func() {}
+	}
+	return v.svc.Ending(id)
+}
+
+// Stop is Service.Stop on one of the account's sessions, one whose create was
+// not finished included.
 func (v *AccountSessions) Stop(ctx context.Context, id string) (domain.Session, error) {
-	if err := v.check(id); err != nil {
-		return domain.Session{}, err
+	if owner, held := v.svc.ownerOf(id); !held || owner != v.account {
+		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
 	}
 	return v.svc.Stop(ctx, id)
 }
@@ -314,3 +324,6 @@ func (s *Service) Claim(owner func(domain.Session) string) []string {
 	}
 	return claimed
 }
+
+// UsageLinkUp is Service.UsageLinkUp: a new link, of whichever account.
+func (v *AccountSessions) UsageLinkUp() { v.svc.UsageLinkUp() }

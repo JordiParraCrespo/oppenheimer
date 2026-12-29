@@ -17,7 +17,7 @@ import {
   type SessionAgent,
   type SessionFold,
 } from './domain/session-state.policy';
-import { SESSION_ORIGINS } from './domain/session-turn.policy';
+import { SESSION_ORIGINS } from './domain/transcript/session-turn.policy';
 import { WorkSessionEntity } from './domain/work-session.entity';
 import { SessionPageMetaDto, SessionResponseDto } from './dtos/session.response.dto';
 import type { SessionDecisionResponseDto } from './dtos/session-decision.response.dto';
@@ -63,6 +63,7 @@ export class WorkSessionMapper
     record.agentSessionId = fold.agentSessionId;
     record.lastEventAt = fold.lastEventAt;
     record.stoppedAt = fold.stoppedAt;
+    record.stopOwedSince = fold.stopOwedSince;
     record.cwdCheckoutId = fold.cwdCheckoutId;
     record.lastObservedState = fold.lastObservedState;
     record.observedSince = fold.observedSince;
@@ -141,6 +142,7 @@ export class WorkSessionMapper
       agentSessionId: record.agentSessionId,
       lastEventAt: record.lastEventAt,
       stoppedAt: record.stoppedAt,
+      stopOwedSince: record.stopOwedSince,
       name: record.name,
       nameSource: record.nameSource,
       cwdCheckoutId: record.cwdCheckoutId,

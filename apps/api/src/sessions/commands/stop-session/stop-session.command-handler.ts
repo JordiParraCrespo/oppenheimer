@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
@@ -19,7 +19,10 @@ import { StopSessionCommand } from './stop-session.command';
  * **One append.** Stopping is a control-plane decision, not a reported outcome: the
  * session will not be dispatched again, listening or not. The host is told after the
  * entry, and what could not be delivered is a hint on the response rather than a
- * second entry in a second transaction.
+ * second entry in a second transaction. The entry says the stop is **owed**, whether
+ * or not it was queued on a link: a link can be dead for half a minute before anybody
+ * notices, so only the host's own list of what it runs settles it
+ * (`SessionReconciliationResolver`), and until then it is sent again.
  */
 @CommandHandler(StopSessionCommand)
 export class StopSessionCommandHandler
@@ -44,7 +47,7 @@ export class StopSessionCommandHandler
         ),
         source: 'api',
         kind: SESSION_EVENT_KINDS.STOPPED,
-        payload: { requestedBy: 'api' },
+        payload: { requestedBy: 'api', owed: true },
       },
     ]);
     const { hints } = await this.dispatch.stop(session);

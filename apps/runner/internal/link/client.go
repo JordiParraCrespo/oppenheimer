@@ -16,6 +16,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/ws"
 )
@@ -104,7 +105,55 @@ type Client struct {
 	out   *outbox
 	epoch atomic.Uint64
 	live  atomic.Bool
+	state State
+	// trying is when the try under way began, zero between two and on a link
+	// that is up.
+	trying time.Time
+	// steps and serving are what Progress answers.
+	steps   atomic.Uint64
+	serving atomic.Bool
 }
+
+// State is how the link stands, for a person asking why the host is quiet.
+type State struct {
+	Up bool
+	// Since is when it came up, or when it went down: a try that fails does
+	// not move it.
+	Since time.Time
+	// Err is how the last try or link ended, nil while it is up and before
+	// the first try ended.
+	Err error
+	// Held is whether a link ever lasted long enough (held) to say that this
+	// version can link. One that comes up and is dropped again each time is not.
+	Held bool
+	// Faults is how many tries and links in a row ended on this version's own
+	// account (errFault). One that ended for another reason does not count,
+	// and a link that held starts it over.
+	Faults int
+	// Stalled is whether the try under way takes longer than one ever should.
+	// Err is then about a try before it, and says nothing of this one.
+	Stalled bool
+}
+
+// held is how long a link lasts before it says that this version can link: a
+// bug may be met only once the link is up.
+const held = time.Minute
+
+// The kinds of Hint that refuse a hello.
+const (
+	// HintUpdateRequired asks a runner too old for the control plane to update.
+	HintUpdateRequired = "update_required"
+	// HintBlocked tells one too new for the control plane to wait.
+	HintBlocked = "blocked"
+)
+
+// errFault is a try or a link that ended on this version's own account: a bug,
+// or a control plane that was reached and does not take what it says (a hello
+// it cannot read, a token it does not accept, a protocol newer than its own).
+// One that asks for an update instead (HintUpdateRequired) is not this error.
+var errFault = errors.New("this runner failed to link")
+
+func fault(err error) error { return fmt.Errorf("%w: %w", errFault, err) }
 
 // New builds a client; Run dials.
 func New(opts Options) (*Client, error) {
@@ -129,7 +178,7 @@ func New(opts Options) (*Client, error) {
 	if _, err := dialURL(opts.ControlPlaneURL); err != nil {
 		return nil, err
 	}
-	return &Client{opts: opts, logger: opts.Logger}, nil
+	return &Client{opts: opts, logger: opts.Logger, state: State{Up: false, Since: time.Now(), Err: nil, Held: false, Faults: 0, Stalled: false}}, nil
 }
 
 // dialURL turns the paired origin into the link's WebSocket URL.
@@ -157,6 +206,47 @@ func dialURL(origin string) (string, error) {
 // number. Zero before the first welcome.
 func (c *Client) Epoch() uint64 { return c.epoch.Load() }
 
+// State is how the link stands now.
+func (c *Client) State() State {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	state := c.state
+	if state.Up && time.Since(state.Since) >= held {
+		state.Held, state.Faults = true, 0
+	}
+	state.Stalled = !c.trying.IsZero() && time.Since(c.trying) >= held
+	return state
+}
+
+// begin notes that a try is under way.
+func (c *Client) begin() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.trying = time.Now()
+}
+
+// note keeps how the link stands.
+func (c *Client) note(up bool, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.trying = time.Time{}
+	if c.state.Up && !up && time.Since(c.state.Since) >= held {
+		c.state.Held, c.state.Faults = true, 0
+	}
+	if c.state.Up != up {
+		c.state.Up, c.state.Since = up, time.Now()
+	}
+	c.state.Err = err
+	if errors.Is(err, errFault) {
+		c.state.Faults++
+	}
+}
+
+// Progress is for whoever watches that the client is not stuck: steps grows
+// with every try and every wait between two, each of which is bounded, and
+// serving says that a link is up and being read.
+func (c *Client) Progress() (steps uint64, serving bool) { return c.steps.Load(), c.serving.Load() }
+
 // Live reports whether a link is up right now.
 func (c *Client) Live() bool { return c.live.Load() }
 
@@ -169,10 +259,17 @@ func (c *Client) Run(ctx context.Context) error {
 	backoff := retry.Backoff{Steps: c.opts.Ladder, Jitter: 0.1}
 	for {
 		start := time.Now()
-		err := c.dialOnce(ctx)
+		c.steps.Add(1)
+		c.begin()
+		var err error
+		if bug := crash.Contain("linking to the control plane", func() { err = c.dialOnce(ctx) }); bug != nil {
+			err = fault(bug)
+		}
+		c.steps.Add(1)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		c.note(false, err)
 		if errors.Is(err, ErrUnpaired) {
 			c.logger.Error("the control plane unpaired this host; the link will not redial",
 				slog.Any("error", err))
@@ -213,7 +310,7 @@ func (c *Client) dialOnce(ctx context.Context) error {
 func (c *Client) dialAndServe(ctx context.Context) error {
 	token, err := c.opts.Token(ctx)
 	if err != nil {
-		return fmt.Errorf("mint boot token: %w", err)
+		return fault(fmt.Errorf("mint boot token: %w", err))
 	}
 	target, _ := dialURL(c.opts.ControlPlaneURL)
 	header := http.Header{}
@@ -236,6 +333,9 @@ func (c *Client) dialAndServe(ctx context.Context) error {
 			resp.Header.Get(RefusalHeader) == RefusalUnpaired {
 			return fmt.Errorf("%w: dial refused with HTTP 410", ErrUnpaired)
 		}
+		if resp != nil && resp.StatusCode == http.StatusUnauthorized {
+			return fault(errors.New("dial refused: HTTP 401"))
+		}
 		if resp != nil {
 			return fmt.Errorf("dial refused: HTTP %d", resp.StatusCode)
 		}
@@ -251,7 +351,7 @@ func (c *Client) dialAndServe(ctx context.Context) error {
 
 	hello, err := c.opts.Handler.Hello(linkCtx)
 	if err != nil {
-		return fmt.Errorf("build hello: %w", err)
+		return fault(fmt.Errorf("build hello: %w", err))
 	}
 	hello.Type = "hello"
 	hello.Protocol = Range{Min: ProtocolVersion, Max: ProtocolVersion}
@@ -286,6 +386,7 @@ func (c *Client) dialAndServe(ctx context.Context) error {
 	c.mu.Unlock()
 	c.live.Store(true)
 	defer func() {
+		c.serving.Store(false)
 		c.live.Store(false)
 		c.mu.Lock()
 		if c.conn == conn {
@@ -299,11 +400,20 @@ func (c *Client) dialAndServe(ctx context.Context) error {
 
 	c.logger.Info("control-plane link up", slog.String("host", welcome.HostID), slog.Uint64("epoch", epoch))
 	c.opts.Handler.Connected(linkCtx, epoch)
+	// Up only from here: a handler that hangs above leaves a link nobody reads,
+	// which must not count as one that held.
+	c.serving.Store(true)
+	c.note(true, nil)
 
 	errc := make(chan error, 3)
-	go func() { errc <- c.writeLoop(linkCtx, conn, out) }()
-	go func() { errc <- c.heartbeatLoop(linkCtx) }()
-	go func() { errc <- c.readLoop(linkCtx, conn) }()
+	// A bug in one ends this link, as any error does, and the next dial starts
+	// afresh.
+	loop := func(doing string, run func() error) {
+		crash.GoOr(doing, func() { errc <- run() }, func(err error) { errc <- fault(err) })
+	}
+	loop("writing to the link", func() error { return c.writeLoop(linkCtx, conn, out) })
+	loop("sending heartbeats", func() error { return c.heartbeatLoop(linkCtx) })
+	loop("reading the link", func() error { return c.readLoop(linkCtx, conn) })
 	err = <-errc
 	stop()
 	return err
@@ -313,6 +423,9 @@ func (c *Client) readWelcome(ctx context.Context, conn *websocket.Conn) (Welcome
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	kind, data, err := conn.Read(ctx)
+	if websocket.CloseStatus(err) == CloseHelloExpected {
+		return Welcome{}, fault(fmt.Errorf("the control plane could not read the hello: %w", err))
+	}
 	if err != nil {
 		return Welcome{}, fmt.Errorf("read welcome: %w", err)
 	}
@@ -336,7 +449,11 @@ func (c *Client) readWelcome(ctx context.Context, conn *websocket.Conn) (Welcome
 		c.opts.Handler.Message(ctx, Message{Type: env.Type, Raw: data})
 		var hint Hint
 		_ = json.Unmarshal(data, &hint)
-		return Welcome{}, fmt.Errorf("refused at hello: %s %s", hint.Kind, hint.Detail)
+		err := fmt.Errorf("refused at hello: %s %s", hint.Kind, hint.Detail)
+		if hint.Kind == HintBlocked {
+			err = fault(err)
+		}
+		return Welcome{}, err
 	default:
 		return Welcome{}, fmt.Errorf("welcome expected, got %q", env.Type)
 	}
@@ -345,6 +462,9 @@ func (c *Client) readWelcome(ctx context.Context, conn *websocket.Conn) (Welcome
 func (c *Client) readLoop(ctx context.Context, conn *websocket.Conn) error {
 	for {
 		kind, data, err := conn.Read(ctx)
+		if websocket.CloseStatus(err) == CloseHelloExpected {
+			return fault(fmt.Errorf("the control plane did not take what this runner sent: %w", err))
+		}
 		if err != nil {
 			return fmt.Errorf("read: %w", err)
 		}
@@ -367,7 +487,7 @@ func (c *Client) readLoop(ctx context.Context, conn *websocket.Conn) error {
 // writeLoop writes everything the link sends: every send is queued, so a PTY
 // reader and a heartbeat never interleave a frame, and the outbox decides the
 // order (control first, then attachments in turn). Pings go out between two
-// frames, by the same pump as `packages/go/ws/conn.go`'s.
+// frames.
 //
 // A ping waits for its pong without holding the frames up; on a link that has
 // died it waits until the timeout, which is what ends the link. The read loop

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useSyncExternalStore } from 'react';
 import type { Theme, ThemePreference } from '../components/theme-provider';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
@@ -12,32 +13,27 @@ function readSystemTheme(): Theme {
   }
 }
 
+function subscribeSystemTheme(onChange: () => void): () => void {
+  const media = window.matchMedia(DARK_QUERY);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
 /**
  * Resolves the account menu's choice (light, dark or "Match system") and keeps
- * `<html>` wearing the answer.
- *
- * Two systems outside React, one effect each: the `prefers-color-scheme` media
- * query, which "Match system" follows and which flips under us at sunset, and
- * `document.documentElement`, where Tailwind's `dark` variant and portalled
- * dialogs and toasts read the theme. `public/theme-init.js` already applied
- * the answer before first paint, so mount is a no-op.
+ * `<html>` wearing the answer, where Tailwind's `dark` variant and portalled
+ * dialogs and toasts read it. "Match system" follows the OS, which flips
+ * under us at sunset. `public/theme-init.js` already applied the answer before
+ * first paint, so mount is a no-op.
  */
 export function useAppliedTheme(preference: ThemePreference): Theme {
-  const [system, setSystem] = useState<Theme>(readSystemTheme);
-
-  useEffect(() => {
-    const media = window.matchMedia(DARK_QUERY);
-    const sync = (event: MediaQueryListEvent) => setSystem(event.matches ? 'dark' : 'light');
-    media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
-  }, []);
-
+  const system = useSyncExternalStore(subscribeSystemTheme, readSystemTheme);
   const resolved = preference === 'system' ? system : preference;
 
-  useEffect(() => {
+  useOncePer(resolved, () => {
     document.documentElement.classList.toggle('dark', resolved === 'dark');
     document.documentElement.classList.toggle('light', resolved === 'light');
-  }, [resolved]);
+  });
 
   return resolved;
 }

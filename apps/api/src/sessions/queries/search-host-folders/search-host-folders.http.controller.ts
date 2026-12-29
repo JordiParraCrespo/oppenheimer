@@ -19,7 +19,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import type { HostFolderSearch } from '../../application/host-folders.port';
+import type { HostFolderSearch } from '../../application/hosts/host-folders.port';
 import { HostFolderSearchResponseDto } from '../../dtos/host-folder-search.response.dto';
 import { HostFolderSearchMapper } from '../../host-folder-search.mapper';
 import { SearchHostFoldersQuery } from './search-host-folders.query';
@@ -44,7 +44,7 @@ export class SearchHostFoldersHttpController {
   @ApiOperation({
     summary: 'Search the folders on a host',
     description:
-      'The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more (`product/design/sessions/session-places.md`).',
+      'The folders under the host’s home whose name holds `q`, found by its runner now: a walk a few levels deep that skips hidden folders and dependency trees and does not look inside git repositories. Best match first, at most fifty; `truncated` says there may be more.',
   })
   @ApiQuery({ name: 'q', required: true, type: String, description: 'Part of a folder’s name.' })
   @ApiResponse({ status: 200, type: HostFolderSearchResponseDto })

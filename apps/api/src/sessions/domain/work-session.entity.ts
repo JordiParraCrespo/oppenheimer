@@ -17,6 +17,13 @@ import type {
   SessionWatchedPull,
 } from '@oppenheimer/shared';
 import { agentNotifiedPayloadSchema, wakeRequestedPayloadSchema } from '@oppenheimer/shared';
+import {
+  type SessionUnattended,
+  sessionQuietPeriod,
+  sessionUnattended,
+} from './activity/session-unattended.policy';
+import type { SessionCheckoutEntity } from './checkouts/session-checkout.entity';
+import type { SessionCloudRunEntity } from './cloud/session-cloud-run.entity';
 import { SessionAgentNotifiedDomainEvent } from './events/session-agent-notified.domain-event';
 import { SessionCreatedDomainEvent } from './events/session-created.domain-event';
 import { SessionIdleCheckScheduledDomainEvent } from './events/session-idle-check-scheduled.domain-event';
@@ -25,10 +32,8 @@ import { SessionTerminalMatchedDomainEvent } from './events/session-terminal-mat
 import { SessionTurnChangedDomainEvent } from './events/session-turn-changed.domain-event';
 import { SessionUpdatedDomainEvent } from './events/session-updated.domain-event';
 import { SessionWakeRequestedDomainEvent } from './events/session-wake-requested.domain-event';
-import type { SessionCheckoutEntity } from './session-checkout.entity';
-import type { SessionCloudRunEntity } from './session-cloud-run.entity';
+import { SESSION_SLUG_PATTERN } from './naming/session-slug.policy';
 import { sessionGroup } from './session-group.policy';
-import { SESSION_SLUG_PATTERN } from './session-slug.policy';
 import {
   type AgentObservedState,
   foldSessionEvent,
@@ -43,18 +48,13 @@ import {
   type SessionLogEntry,
   type SessionNameSource,
 } from './session-state.policy';
+import { SessionErrors } from './sessions.errors';
 import {
   foldTurnEvent,
   type SessionOrigin,
   type SessionTurnFold,
   sameTurn,
-} from './session-turn.policy';
-import {
-  type SessionUnattended,
-  sessionQuietPeriod,
-  sessionUnattended,
-} from './session-unattended.policy';
-import { SessionErrors } from './sessions.errors';
+} from './transcript/session-turn.policy';
 import type { WorkSessionEventEntity } from './work-session-event.entity';
 
 export interface WorkSessionProps extends SessionFold {
@@ -489,6 +489,11 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.props.stoppedAt;
   }
 
+  /** Since when a stop is owed to the host, which the reconciliation sends again. */
+  get stopOwedSince(): Date | null {
+    return this.props.stopOwedSince;
+  }
+
   get isResolved(): boolean {
     return this.props.state === 'resolved';
   }
@@ -615,6 +620,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
       agentSessionId: this.props.agentSessionId,
       lastEventAt: this.props.lastEventAt,
       stoppedAt: this.props.stoppedAt,
+      stopOwedSince: this.props.stopOwedSince,
       name: this.props.name,
       nameSource: this.props.nameSource,
       cwdCheckoutId: this.props.cwdCheckoutId,
@@ -653,6 +659,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     this.props.agentSessionId = fold.agentSessionId;
     this.props.lastEventAt = fold.lastEventAt;
     this.props.stoppedAt = fold.stoppedAt;
+    this.props.stopOwedSince = fold.stopOwedSince;
     this.props.name = fold.name;
     this.props.nameSource = fold.nameSource;
     this.props.cwdCheckoutId = fold.cwdCheckoutId;
@@ -829,7 +836,10 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
 
   private foldTurn(entry: SessionLogEntry): void {
     const before = this.props.latestTurn;
-    const after = foldTurnEvent(before, entry, this.props.origin);
+    // The same second report the sidebar waits for. What a cloud vendor says of
+    // its own session is no guess from a screen, and it says so once a minute.
+    const blockConfirmed = this.props.observedSince !== null || this.props.place === 'cloud';
+    const after = foldTurnEvent(before, entry, this.props.origin, blockConfirmed);
     if (!after || sameTurn(before, after)) return;
     this.props.latestTurn = after;
     this.changedTurns.set(after.seq, after);

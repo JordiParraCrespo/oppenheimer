@@ -1,8 +1,7 @@
 # @oppenheimer/agents-sdk — Agent Instructions
 
 One turn of an agent for any host, in a browser or in Node: the loop, the model
-providers, the tool and event contracts, retries. The engine's design is
-`product/design/bots/engine.md`; what a host relies on is
+providers, the tool and event contracts, retries. What a host relies on is
 [`CONTRACT.md`](./CONTRACT.md).
 
 > Read the root [`CLAUDE.md`](../../CLAUDE.md),

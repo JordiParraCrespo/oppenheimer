@@ -24,6 +24,8 @@ jobs:
       issues: write
     outputs:
       images: ${{ steps.images.outputs.images }}
+      # `success` once the main-red step ran; anything else and nobody was told.
+      reported: ${{ steps.main-red.outcome }}
     # The Postgres and Redis `stack.mjs up` would start with Docker Compose,
     # which this runner lacks (it has the daemon, not the plugin); the stack
     # uses a pair that is already listening. Same ports and credentials as
@@ -90,11 +92,34 @@ jobs:
         if: ${{ !cancelled() }}
         run: cat .ci-local/report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
       - name: Open or close the main-red issue
+        id: main-red
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # The job's status so far: failure once any step above failed.
           OUTCOME: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/ci/report-main.mjs
+
+  # A lost runner takes the step above with it: GitHub skips the job's
+  # remaining steps, and the run fails without a word. This job runs on
+  # another VM and speaks for it. A run a person cancels stays quiet.
+  report-unheard:
+    name: Report a run that could not
+    runs-on: gha-vm
+    needs: ci
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.ci.outputs.reported != 'success' }}
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUTCOME: unheard
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/ci/report-main.mjs
 
@@ -139,10 +164,6 @@ jobs:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
           push: ${{ github.ref == 'refs/heads/main' }}
-          # Consumed by the Go runner image (embedded as the reported
-          # version); the Node images ignore it.
-          build-args: |
-            VERSION=${{ github.sha }}
           tags: |
             ghcr.io/${{ env.REPO_LC }}/oppenheimer-${{ matrix.app }}:latest
             ghcr.io/${{ env.REPO_LC }}/oppenheimer-${{ matrix.app }}:${{ github.sha }}

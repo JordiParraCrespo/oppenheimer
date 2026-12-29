@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { PullRequestReadPort } from '../../../github/application/pull-request-read.port';
+import type { PullRequestReadPort } from '../../../github/application/pull-requests/pull-request-read.port';
 import { PULL_REQUEST_READS } from '../../../github/github.di-tokens';
 import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
 import type { PullRequestCommentDto } from '../../dtos/pull-request.response.dto';

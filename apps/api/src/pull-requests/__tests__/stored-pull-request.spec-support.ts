@@ -1,7 +1,7 @@
 import type {
   PullRequestSnapshot,
   WorkspaceRepository,
-} from '../../github/application/pull-request-access.port';
+} from '../../github/application/pull-requests/pull-request-access.port';
 import type { GithubPullRequestDetail } from '../../github/infrastructure/github-pulls.port';
 import type { StoredPullRequest } from '../database/pull-request.repository.port';
 

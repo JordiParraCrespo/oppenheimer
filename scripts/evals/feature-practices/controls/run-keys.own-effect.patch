@@ -1,0 +1,24 @@
+diff --git a/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts b/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts
+index 2021a717f..4d9b2be93 100644
+--- a/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts
++++ b/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts
+@@ -1,6 +1,5 @@
+-import { useGlobalEvent } from '@oppenheimer/design-system-web';
+ import { inField, openPopups } from '@oppenheimer/frontend-web';
+-import { type RefObject, useState } from 'react';
++import { type RefObject, useEffect, useState } from 'react';
+ import { steppedRun } from '../lib/stepped-run';
+ 
+ /** What answers Enter on its own when it has the focus, a run's row included. */
+@@ -52,7 +51,10 @@ export function useRunKeys(rows: RefObject<HTMLElement | null>, runIds: readonly
+   };
+   // In the capture phase, so an open popup is still there to be seen when its
+   // own Escape or Enter closes it.
+-  useGlobalEvent('window', 'keydown', press, { capture: true });
++  useEffect(() => {
++    window.addEventListener('keydown', press, { capture: true });
++    return () => window.removeEventListener('keydown', press, { capture: true });
++  });
+ 
+   return { highlighted, highlight: setHighlighted };
+ }

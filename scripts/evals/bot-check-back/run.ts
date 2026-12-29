@@ -176,7 +176,7 @@ function followUpTools(
     new BotFollowUpResolver(
       store,
       turns as never,
-      { publish: async () => undefined },
+      { publish: async () => undefined } as never,
       new BotTurnMapper(),
     ),
   );

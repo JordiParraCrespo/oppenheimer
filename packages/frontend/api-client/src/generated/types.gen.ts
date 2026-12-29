@@ -880,9 +880,13 @@ export type GithubTokenResponseDto = {
      */
     usable: boolean;
     /**
-     * What the token opened when it was last checked, archived ones aside. A check reads the first thousand.
+     * What the token opened when it was last checked, archived ones aside. A check reads the thousand pushed to last.
      */
     repositories: Array<GithubTokenRepositoryDto>;
+    /**
+     * The token opens more than the thousand repositories a check reads: one missing from `repositories` may still be one it opens.
+     */
+    stoppedShort: boolean;
     createdAt: string;
 };
 
@@ -908,7 +912,7 @@ export type GithubTokenReadsResponseDto = {
     pinned: boolean;
 };
 
-export type RepositoryListMetaDto = {
+export type GithubTokenReadsMetaDto = {
     /**
      * Rows `q` keeps, across every page.
      */
@@ -922,11 +926,15 @@ export type RepositoryListMetaDto = {
      * Pages `q` fills at this `limit`.
      */
     totalPages: number;
+    /**
+     * One of the tokens opens more than the thousand repositories a check reads: `total` counts the ones read, and one that is missing may still be opened.
+     */
+    stoppedShort: boolean;
 };
 
 export type GithubTokenReadsPageResponseDto = {
     data: Array<GithubTokenReadsResponseDto>;
-    meta: RepositoryListMetaDto;
+    meta: GithubTokenReadsMetaDto;
 };
 
 export type AddGithubTokenRequest = {
@@ -1267,6 +1275,37 @@ export type HostTimelinePageResponseDto = {
     next?: string | null;
 };
 
+export type HostFindingResponseDto = {
+    /**
+     * What was looked at, in a word or two.
+     */
+    check: string;
+    /**
+     * `fail` keeps the host from being used or loses something; `warn` does not yet.
+     */
+    status: 'ok' | 'warn' | 'fail';
+    /**
+     * Names the problem for good, whatever its words; null when the check is `ok`.
+     */
+    code: string | null;
+    /**
+     * One sentence, in the runner’s English.
+     */
+    says: string;
+    /**
+     * What to do about it.
+     */
+    fix: string | null;
+    /**
+     * When it began or happened, where the runner knows.
+     */
+    since: string | null;
+};
+
+export type HostDiagnosisResponseDto = {
+    findings: Array<HostFindingResponseDto>;
+};
+
 export type RenameHostRequest = {
     name: string;
 };
@@ -1309,7 +1348,7 @@ export type AdminCreateUserRequest = {
     email: string;
     name: string;
     password?: string;
-    role?: string | Array<string>;
+    role?: 'superadmin' | 'admin' | 'user' | Array<'superadmin' | 'admin' | 'user'>;
 };
 
 export type RevokeSessionRequest = {
@@ -1328,7 +1367,7 @@ export type AdminUpdateUserRequest = {
 };
 
 export type SetUserRoleRequest = {
-    role: string | Array<string>;
+    role: 'superadmin' | 'admin' | 'user' | Array<'superadmin' | 'admin' | 'user'>;
 };
 
 export type BanUserRequest = {
@@ -1940,7 +1979,7 @@ export type SessionResponseDto = {
      */
     agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
     /**
-     * Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/design/sessions/session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).
+     * Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written, or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).
      */
     place: 'worktree' | 'folder' | 'cloud';
     /**
@@ -1953,7 +1992,7 @@ export type SessionResponseDto = {
     cloudSessionId?: string | null;
     launch: SessionLaunchResponseDto;
     /**
-     * The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/design/foundations/control-plane.md`).
+     * The derived group the sidebar dot shows, computed from the row by `sessionGroup`.
      */
     state: 'working' | 'waiting-on-you' | 'ready-for-review' | 'landing' | 'idle' | 'resolved';
     /**
@@ -1967,7 +2006,7 @@ export type SessionResponseDto = {
     agentSessionId?: string | null;
     lastEventAt?: string | null;
     /**
-     * When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/design/console/inbox.md` §3).
+     * When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox).
      */
     observedSince?: string | null;
     /**
@@ -7125,6 +7164,10 @@ export type GmailConnectionResponseDto = {
      */
     status: 'active' | 'revoked';
     /**
+     * When Google dropped the grant. Null while the account is active.
+     */
+    disconnectedAt: string | null;
+    /**
      * When it was first connected.
      */
     connectedAt: string;
@@ -7224,6 +7267,10 @@ export type WhatsappAccountResponseDto = {
      * Why the device is logged out or unlinked, in the host’s words.
      */
     statusReason: string | null;
+    /**
+     * When the paired number was lost (logged out, or unlinked on its host). Null while it is linked, and for a number never paired.
+     */
+    disconnectedAt: string | null;
     /**
      * The caller’s Oppenheimer bot that answers them on this number by default; null while none does. "Name: …" in the chat switches to another of their bots.
      */
@@ -8003,13 +8050,13 @@ export type VoiceSettingsResponseDto = {
 };
 
 export type UpdateVoiceSettingsRequest = {
-    transcriptionProvider: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key' | null;
-    transcriptionModel: string | null;
-    synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
-    synthesisModel: string | null;
-    synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
-    polishModel: string | null;
+    transcriptionProvider?: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key' | null;
+    transcriptionModel?: string | null;
+    synthesisProvider?: 'openai' | 'elevenlabs' | 'speech_key' | null;
+    synthesisModel?: string | null;
+    synthesisVoice?: string | null;
+    polishProvider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
+    polishModel?: string | null;
 };
 
 export type InboxMarkResponseDto = {
@@ -8560,6 +8607,10 @@ export type ChangeEmailErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROFILE_001 — Profile not found
+     */
+    404: ProblemDetailsDto;
+    /**
      * RATE_001 — Rate limit reached
      */
     429: ProblemDetailsDto;
@@ -8594,6 +8645,10 @@ export type DeleteOwnAccountErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
+     */
+    409: ProblemDetailsDto;
     /**
      * RATE_001 — Rate limit reached
      */
@@ -8788,6 +8843,10 @@ export type DeleteUserErrors = {
      * USER_001 — User not found
      */
     404: ProblemDetailsDto;
+    /**
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
+     */
+    409: ProblemDetailsDto;
 };
 
 export type DeleteUserError = DeleteUserErrors[keyof DeleteUserErrors];
@@ -8985,6 +9044,10 @@ export type FindAccessGrantsData = {
 
 export type FindAccessGrantsErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -9012,6 +9075,8 @@ export type CreateAccessGrantData = {
 export type CreateAccessGrantErrors = {
     /**
      * GRANT_003 — The named principal does not belong to this organization
+     *
+     * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
     /**
@@ -9020,6 +9085,8 @@ export type CreateAccessGrantErrors = {
     401: ProblemDetailsDto;
     /**
      * GRANT_002 — An access grant cannot exceed the granter's own access
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -9042,6 +9109,10 @@ export type RevokeAccessGrantData = {
 };
 
 export type RevokeAccessGrantErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -9135,6 +9206,8 @@ export type CreateApiTokenErrors = {
      * TOKEN_010 / TOKEN_002 / TOKEN_008 — The caller’s email address is not verified, requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization
      *
      * FLAG_003 — The "api_token_creation" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -9312,6 +9385,8 @@ export type CreateRoleErrors = {
     401: ProblemDetailsDto;
     /**
      * ROLE_005 — The role grants more than the caller holds
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -9344,6 +9419,8 @@ export type DeleteRoleErrors = {
     401: ProblemDetailsDto;
     /**
      * ROLE_003 / ROLE_006 — A system role, or a role that is not the active organization’s to delete
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -9410,6 +9487,8 @@ export type UpdateRoleErrors = {
     401: ProblemDetailsDto;
     /**
      * ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -9446,6 +9525,8 @@ export type UpdateRolePermissionsErrors = {
     401: ProblemDetailsDto;
     /**
      * ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -9510,6 +9591,8 @@ export type AssignUserRolesErrors = {
     401: ProblemDetailsDto;
     /**
      * ROLE_005 — Assigning a role that grants more than the caller holds
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -9731,7 +9814,7 @@ export type CheckSlugErrors = {
 export type CheckSlugError = CheckSlugErrors[keyof CheckSlugErrors];
 
 export type CheckSlugResponses = {
-    200: SlugAvailabilityResponseDto;
+    201: SlugAvailabilityResponseDto;
 };
 
 export type CheckSlugResponse = CheckSlugResponses[keyof CheckSlugResponses];
@@ -9899,7 +9982,7 @@ export type SetActiveOrganizationErrors = {
 export type SetActiveOrganizationError = SetActiveOrganizationErrors[keyof SetActiveOrganizationErrors];
 
 export type SetActiveOrganizationResponses = {
-    200: OrganizationResponseDto;
+    201: OrganizationResponseDto;
 };
 
 export type SetActiveOrganizationResponse = SetActiveOrganizationResponses[keyof SetActiveOrganizationResponses];
@@ -10154,7 +10237,7 @@ export type LeaveOrganizationErrors = {
 export type LeaveOrganizationError = LeaveOrganizationErrors[keyof LeaveOrganizationErrors];
 
 export type LeaveOrganizationResponses = {
-    200: MemberResponseDto;
+    201: MemberResponseDto;
 };
 
 export type LeaveOrganizationResponse = LeaveOrganizationResponses[keyof LeaveOrganizationResponses];
@@ -10271,7 +10354,7 @@ export type ListOrganizationInvitationsPageErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ORG_009 / ORG_004 / ORG_011 — The invitation was issued to another account, the caller may not manage invitations, or their email is unverified
+     * ORG_003 — The caller is not a member of the organization
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -10466,7 +10549,7 @@ export type AcceptInvitationErrors = {
 export type AcceptInvitationError = AcceptInvitationErrors[keyof AcceptInvitationErrors];
 
 export type AcceptInvitationResponses = {
-    200: InvitationResponseDto;
+    201: InvitationResponseDto;
 };
 
 export type AcceptInvitationResponse = AcceptInvitationResponses[keyof AcceptInvitationResponses];
@@ -10508,7 +10591,7 @@ export type RejectInvitationErrors = {
 export type RejectInvitationError = RejectInvitationErrors[keyof RejectInvitationErrors];
 
 export type RejectInvitationResponses = {
-    200: InvitationResponseDto;
+    201: InvitationResponseDto;
 };
 
 export type RejectInvitationResponse = RejectInvitationResponses[keyof RejectInvitationResponses];
@@ -10550,7 +10633,7 @@ export type CancelInvitationErrors = {
 export type CancelInvitationError = CancelInvitationErrors[keyof CancelInvitationErrors];
 
 export type CancelInvitationResponses = {
-    200: InvitationResponseDto;
+    201: InvitationResponseDto;
 };
 
 export type CancelInvitationResponse = CancelInvitationResponses[keyof CancelInvitationResponses];
@@ -10901,7 +10984,7 @@ export type SetActiveWorkspaceErrors = {
 export type SetActiveWorkspaceError = SetActiveWorkspaceErrors[keyof SetActiveWorkspaceErrors];
 
 export type SetActiveWorkspaceResponses = {
-    200: WorkspaceResponseDto;
+    201: WorkspaceResponseDto;
 };
 
 export type SetActiveWorkspaceResponse = SetActiveWorkspaceResponses[keyof SetActiveWorkspaceResponses];
@@ -11077,6 +11160,8 @@ export type ConnectInstallationErrors = {
     401: ProblemDetailsDto;
     /**
      * GITHUB_004 — The authorizing account is not the installation’s account or an owner of its organization, or GitHub does not list the installation for it
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -11849,6 +11934,8 @@ export type MintPairingTokenErrors = {
     401: ProblemDetailsDto;
     /**
      * TOKEN_010 — The caller’s email address is not verified
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -12205,6 +12292,48 @@ export type FindHostTimelineResponses = {
 
 export type FindHostTimelineResponse = FindHostTimelineResponses[keyof FindHostTimelineResponses];
 
+export type FindHostDiagnosisData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/diagnosis';
+};
+
+export type FindHostDiagnosisErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * HOSTS_011 — Runner too old
+     *
+     * HOSTS_008 — The host is not connected
+     */
+    409: ProblemDetailsDto;
+    /**
+     * HOSTS_012 — No answer
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindHostDiagnosisError = FindHostDiagnosisErrors[keyof FindHostDiagnosisErrors];
+
+export type FindHostDiagnosisResponses = {
+    200: HostDiagnosisResponseDto;
+};
+
+export type FindHostDiagnosisResponse = FindHostDiagnosisResponses[keyof FindHostDiagnosisResponses];
+
 export type IssueDesktopTicketData = {
     body?: never;
     path: {
@@ -12221,6 +12350,8 @@ export type IssueDesktopTicketErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "host_desktop" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -12451,7 +12582,7 @@ export type StopImpersonatingErrors = {
 export type StopImpersonatingError = StopImpersonatingErrors[keyof StopImpersonatingErrors];
 
 export type StopImpersonatingResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type StopImpersonatingResponse = StopImpersonatingResponses[keyof StopImpersonatingResponses];
@@ -12497,7 +12628,7 @@ export type RevokeUserSessionErrors = {
 export type RevokeUserSessionError = RevokeUserSessionErrors[keyof RevokeUserSessionErrors];
 
 export type RevokeUserSessionResponses = {
-    200: AdminSuccessResponseDto;
+    201: AdminSuccessResponseDto;
 };
 
 export type RevokeUserSessionResponse = RevokeUserSessionResponses[keyof RevokeUserSessionResponses];
@@ -12531,7 +12662,7 @@ export type RemoveUserErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * ADMIN_002 — A user with that email already exists
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
      */
     409: ProblemDetailsDto;
     /**
@@ -12681,7 +12812,7 @@ export type SetUserRoleErrors = {
 export type SetUserRoleError = SetUserRoleErrors[keyof SetUserRoleErrors];
 
 export type SetUserRoleResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type SetUserRoleResponse = SetUserRoleResponses[keyof SetUserRoleResponses];
@@ -12727,7 +12858,7 @@ export type BanUserErrors = {
 export type BanUserError = BanUserErrors[keyof BanUserErrors];
 
 export type BanUserResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type BanUserResponse = BanUserResponses[keyof BanUserResponses];
@@ -12773,7 +12904,7 @@ export type UnbanUserErrors = {
 export type UnbanUserError = UnbanUserErrors[keyof UnbanUserErrors];
 
 export type UnbanUserResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type UnbanUserResponse = UnbanUserResponses[keyof UnbanUserResponses];
@@ -12819,7 +12950,7 @@ export type ImpersonateUserErrors = {
 export type ImpersonateUserError = ImpersonateUserErrors[keyof ImpersonateUserErrors];
 
 export type ImpersonateUserResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type ImpersonateUserResponse = ImpersonateUserResponses[keyof ImpersonateUserResponses];
@@ -12966,7 +13097,7 @@ export type RevokeUserSessionsErrors = {
 export type RevokeUserSessionsError = RevokeUserSessionsErrors[keyof RevokeUserSessionsErrors];
 
 export type RevokeUserSessionsResponses = {
-    200: AdminSuccessResponseDto;
+    201: AdminSuccessResponseDto;
 };
 
 export type RevokeUserSessionsResponse = RevokeUserSessionsResponses[keyof RevokeUserSessionsResponses];
@@ -13012,7 +13143,7 @@ export type SetUserPasswordErrors = {
 export type SetUserPasswordError = SetUserPasswordErrors[keyof SetUserPasswordErrors];
 
 export type SetUserPasswordResponses = {
-    200: AdminSuccessResponseDto;
+    201: AdminSuccessResponseDto;
 };
 
 export type SetUserPasswordResponse = SetUserPasswordResponses[keyof SetUserPasswordResponses];
@@ -13109,6 +13240,10 @@ export type CreateFlagSegmentErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * FLAG_004 — Someone deleted the segment as it was made
+     */
+    404: ProblemDetailsDto;
     /**
      * FLAG_005 — Segment key taken
      */
@@ -13471,6 +13606,8 @@ export type CreateProjectData = {
 
 export type CreateProjectErrors = {
     /**
+     * TENANT_001 — No active workspace
+     *
      * PROJECTS_006 — The repository list is not one a project can hold
      */
     400: ProblemDetailsDto;
@@ -13488,6 +13625,8 @@ export type CreateProjectErrors = {
     404: ProblemDetailsDto;
     /**
      * PROJECTS_009 — The name is the Unassigned project’s, in some locale
+     *
+     * PROJECTS_007 — No address is free for a project of that name
      */
     409: ProblemDetailsDto;
     /**
@@ -13669,7 +13808,7 @@ export type FindSharedSessionErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * SESSIONS_023 — Not shared with you
+     * SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it
      */
     403: ProblemDetailsDto;
     /**
@@ -13703,7 +13842,7 @@ export type IssueSharedAttachTicketErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * SESSIONS_023 — Not shared with you
+     * SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it
      */
     403: ProblemDetailsDto;
     /**
@@ -13815,6 +13954,10 @@ export type CreateSessionData = {
 
 export type CreateSessionErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13833,7 +13976,7 @@ export type CreateSessionErrors = {
      *
      * SESSIONS_011 / SESSIONS_025 / SESSIONS_048 — The host's runner predates the agent or a launch option it asks for
      *
-     * SESSIONS_006 — That project is archived
+     * SESSIONS_006 — The project is archived
      */
     409: ProblemDetailsDto;
     /**
@@ -13873,6 +14016,10 @@ export type StartCloudSessionData = {
 
 export type StartCloudSessionErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13881,7 +14028,7 @@ export type StartCloudSessionErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * GITHUB_010 — That repository is not one this GitHub installation covers
+     * GITHUB_010 / SESSIONS_001 — The installation covers no such repository, or the vendor has no such agent
      */
     404: ProblemDetailsDto;
     /**
@@ -13921,6 +14068,8 @@ export type UploadSessionAttachmentData = {
 
 export type UploadSessionAttachmentErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     *
      * SESSIONS_015 — No file attached
      */
     400: ProblemDetailsDto;
@@ -14112,6 +14261,8 @@ export type IssueSessionPreviewErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "session_browser_preview" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -14419,6 +14570,8 @@ export type SendSessionPromptErrors = {
     401: ProblemDetailsDto;
     /**
      * SESSIONS_050 — Only the person who launched a cloud session can follow it up
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -14570,6 +14723,10 @@ export type RecordCloudEventsData = {
 
 export type RecordCloudEventsErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14604,6 +14761,10 @@ export type ClaimCloudRepliesData = {
 
 export type ClaimCloudRepliesErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14636,6 +14797,10 @@ export type ReleaseCloudReplyData = {
 
 export type ReleaseCloudReplyErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -14663,6 +14828,10 @@ export type ConfirmCloudReplyData = {
 };
 
 export type ConfirmCloudReplyErrors = {
+    /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15303,6 +15472,8 @@ export type FindHostFoldersErrors = {
     401: ProblemDetailsDto;
     /**
      * SESSIONS_030 — Not readable
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -15452,6 +15623,8 @@ export type SearchHostFoldersErrors = {
     401: ProblemDetailsDto;
     /**
      * SESSIONS_030 — Not readable
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -15496,6 +15669,8 @@ export type FindSessionPortsErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "session_browser_preview" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -16356,6 +16531,10 @@ export type FindPersonAboutData = {
 
 export type FindPersonAboutErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16381,6 +16560,10 @@ export type UpdatePersonAboutData = {
 };
 
 export type UpdatePersonAboutErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -17662,6 +17845,10 @@ export type CreateAutomationData = {
 
 export type CreateAutomationErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -17755,6 +17942,10 @@ export type PreviewTriggerData = {
 
 export type PreviewTriggerErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -17794,6 +17985,10 @@ export type DeleteAutomationErrors = {
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_003 — Someone else changed the automation
+     */
+    409: ProblemDetailsDto;
 };
 
 export type DeleteAutomationError = DeleteAutomationErrors[keyof DeleteAutomationErrors];
@@ -17898,6 +18093,10 @@ export type PauseAutomationErrors = {
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_003 — Someone else changed the automation
+     */
+    409: ProblemDetailsDto;
 };
 
 export type PauseAutomationError = PauseAutomationErrors[keyof PauseAutomationErrors];
@@ -17930,6 +18129,10 @@ export type ResumeAutomationErrors = {
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_003 — Someone else changed the automation
+     */
+    409: ProblemDetailsDto;
     /**
      * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
      */
@@ -18169,6 +18372,10 @@ export type FindAutomationSettingsData = {
 
 export type FindAutomationSettingsErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -18194,6 +18401,10 @@ export type UpdateAutomationSettingsData = {
 };
 
 export type UpdateAutomationSettingsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -18280,6 +18491,10 @@ export type DeleteBotRoutineErrors = {
      * AUTOMATIONS_001 — Routine not found
      */
     404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_003 — Someone else changed the automation
+     */
+    409: ProblemDetailsDto;
 };
 
 export type DeleteBotRoutineError = DeleteBotRoutineErrors[keyof DeleteBotRoutineErrors];
@@ -18418,6 +18633,8 @@ export type IssueRoutineWebhookErrors = {
     401: ProblemDetailsDto;
     /**
      * TOKEN_010 — The caller’s email address is not verified
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -18502,6 +18719,8 @@ export type StreamWorkspaceEventsErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "workspace_event_stream" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -18612,6 +18831,10 @@ export type CreateTaskData = {
 };
 
 export type CreateTaskErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -19057,6 +19280,10 @@ export type CreateMilestoneData = {
 };
 
 export type CreateMilestoneErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -21126,6 +21353,8 @@ export type FindArtifactsErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "artifacts" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -21158,6 +21387,8 @@ export type DeleteArtifactErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "artifacts" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -21197,6 +21428,8 @@ export type FindArtifactErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "artifacts" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -21233,6 +21466,8 @@ export type UnshareArtifactErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "artifacts" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -21272,6 +21507,8 @@ export type ShareArtifactErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "artifact_sharing" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -21365,6 +21602,10 @@ export type CreateCalendarEventData = {
 };
 
 export type CreateCalendarEventErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -21537,6 +21778,10 @@ export type StartGoogleCalendarConnectionData = {
 
 export type StartGoogleCalendarConnectionErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21571,6 +21816,8 @@ export type ConnectGoogleCalendarData = {
 
 export type ConnectGoogleCalendarErrors = {
     /**
+     * TENANT_001 — No active workspace
+     *
      * CALENDAR_006 — Google refused
      *
      * CALENDAR_005 — State rejected
@@ -21726,6 +21973,10 @@ export type StartGmailConnectionData = {
 
 export type StartGmailConnectionErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21760,6 +22011,8 @@ export type ConnectGmailData = {
 
 export type ConnectGmailErrors = {
     /**
+     * TENANT_001 — No active workspace
+     *
      * MAIL_006 — Google refused
      *
      * MAIL_005 — State rejected
@@ -23249,6 +23502,8 @@ export type TranscribeVoiceErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "voice_dictation" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23386,7 +23641,7 @@ export type FindInboxMarksErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -23425,7 +23680,7 @@ export type FindInboxMarksPageErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -23455,7 +23710,7 @@ export type LookupInboxMarksErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -23492,7 +23747,7 @@ export type DeleteInboxMarkErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -23532,7 +23787,7 @@ export type PutInboxMarkErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23568,7 +23823,7 @@ export type PutInboxMarksErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23606,7 +23861,7 @@ export type FindInboxReportsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -23648,7 +23903,7 @@ export type PostInboxReportErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23696,7 +23951,7 @@ export type FindInboxReportErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23733,7 +23988,7 @@ export type ReadInboxReportImageErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -23770,7 +24025,7 @@ export type AnswerInboxReportErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**

@@ -1,10 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionShareRepositoryPort } from '../../database/session-share.repository.port';
-import { SessionShareEntity } from '../../domain/session-share.entity';
+import { SessionShareEntity } from '../../domain/sharing/session-share.entity';
 import { SESSION_SHARE_REPOSITORY } from '../../sessions.di-tokens';
 import { PutSessionShareCommand } from './put-session-share.command';
 

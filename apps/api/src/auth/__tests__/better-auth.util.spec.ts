@@ -113,7 +113,8 @@ describe('betterAuthInvoker', () => {
     expect(err.code).toBe('ORG_002');
     expect(err.title).toBe('That organization slug is already taken');
     expect(err.getStatus()).toBe(409);
-    expect(err.detail).toBe('Organization slug already taken');
+    expect(err.detail).toBeUndefined();
+    expect(err.upstreamMessage).toBe('Organization slug already taken');
     expect(err.extensions).toEqual({ upstreamCode: 'ORGANIZATION_SLUG_ALREADY_TAKEN' });
   });
 

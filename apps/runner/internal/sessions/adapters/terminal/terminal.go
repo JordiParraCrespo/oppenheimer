@@ -21,6 +21,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // ReadBuffer is the PTY read buffer, 32 KB: one read is one frame.
@@ -75,6 +76,8 @@ type Handler struct {
 	// interacted is the last time a keystroke was reported for each session,
 	// throttling Interacted across every attachment on it, relay and direct.
 	interacted map[string]time.Time
+	// typed is how much of each browser's typing reached its pane.
+	typed typedStreams
 }
 
 var _ link.Route = (*Handler)(nil)
@@ -87,20 +90,12 @@ func New(opts Options, port link.Port) *Handler {
 	return &Handler{opts: opts, port: port, logger: logger}
 }
 
-func (h *Handler) Types() []string {
-	return []string{
-		link.TypeSessionAttach, link.TypeSessionInput, link.TypeSessionResize, link.TypeSessionDetach,
-		link.TypeAttachmentDirectOffer, link.TypeAttachmentPath, link.TypeAttachmentChatOlder,
-		link.TypeAttachmentHistory,
-	}
-}
-
 // Capabilities names what an attachment can carry beside its bytes (the
 // chat, its older turns, the scrollback), and the direct path, with its
 // proof, when the host can answer: the relay invites only a runner naming
 // both, since the console refuses an unproved channel.
 func (h *Handler) Capabilities() []string {
-	named := []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory}
+	named := []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory, link.CapabilityAttachmentInputReceived}
 	if h.opts.Answerer == nil {
 		return named
 	}
@@ -109,13 +104,12 @@ func (h *Handler) Capabilities() []string {
 
 func (h *Handler) LinkUp() {}
 
-// Handle runs on the link's read loop and never waits: opening a PTY and
-// answering an offer go off it, a session's commands to its lane.
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypeSessionAttach:
-		var m link.SessionAttach
-		if msg.Decode(&m) == nil {
+// Takes is the attachments' messages. None waits on the link's read loop:
+// opening a PTY and answering an offer go off it, a session's commands to its
+// lane.
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.SessionAttach) {
 			// An attachment id belongs to the link that allocated it; one
 			// queued past that link's end is dropped, and the browser
 			// reattaches through the next. attach checks again once its PTY
@@ -126,20 +120,17 @@ func (h *Handler) Handle(msg link.Message) {
 			// whole of what building the terminal first was meant to avoid.
 			streams := h.port.Streams()
 			epoch := streams.Epoch()
-			go func() {
+			arrival := h.typed.arrive()
+			h.port.Go(m, func() {
 				if streams.Live(epoch) {
-					h.attach(h.port.Life(), m, epoch)
+					h.attach(h.port.Life(), m, epoch, arrival)
 				}
-			}()
-		}
-	case link.TypeSessionInput:
-		var m link.SessionInput
-		if msg.Decode(&m) == nil {
-			h.port.Run(m.SessionID, func() { h.input(h.port.Life(), m) })
-		}
-	case link.TypeSessionResize:
-		var m link.SessionResize
-		if msg.Decode(&m) == nil {
+			})
+		}),
+		link.On(func(m link.SessionInput) {
+			h.port.Run(m.SessionID, m, func() { h.input(h.port.Life(), m) })
+		}),
+		link.On(func(m link.SessionResize) {
 			// An ioctl on an open PTY, done here like a credit, so a resize
 			// never waits behind a file paste in the session's lane. One
 			// for an attachment still being opened is kept for it: the attach
@@ -147,28 +138,20 @@ func (h *Handler) Handle(msg link.Message) {
 			if !h.resize(m) {
 				h.holdResize(m)
 			}
-		}
-	case link.TypeSessionDetach:
-		var m link.SessionDetach
-		if msg.Decode(&m) == nil {
-			h.port.Run(m.SessionID, func() { h.detach(m.AttachmentID) })
-		}
-	case link.TypeAttachmentDirectOffer:
-		var m link.AttachmentDirectOffer
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.SessionDetach) {
+			h.port.Run(m.SessionID, m, func() { h.detach(m.AttachmentID) })
+		}),
+		link.On(func(m link.AttachmentDirectOffer) {
 			// Gathering candidates takes up to seconds, and the attachment
 			// may still be opening: never on the read loop.
 			epoch := h.port.Streams().Epoch()
-			go h.directOffer(m, epoch)
-		}
-	case link.TypeAttachmentPath:
-		var m link.AttachmentPath
-		if msg.Decode(&m) == nil {
+			h.port.Go(m, func() { h.directOffer(m, epoch) })
+		}),
+		link.On(func(m link.AttachmentPath) {
 			h.directInputOffset(m)
-		}
-	case link.TypeAttachmentChatOlder:
-		var m link.AttachmentChatOlder
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.AttachmentChatOlder) {
 			// The reader scrolled to the top of the chat: its follower reads
 			// the page, never the read loop.
 			if att := h.attachmentByID(m.AttachmentID); att != nil && att.chatOlder != nil {
@@ -177,10 +160,8 @@ func (h *Handler) Handle(msg link.Message) {
 				default:
 				}
 			}
-		}
-	case link.TypeAttachmentHistory:
-		var m link.AttachmentHistory
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.AttachmentHistory) {
 			// A watcher scrolled back: its history reader asks tmux, never
 			// the read loop.
 			if att := h.attachmentByID(m.AttachmentID); att != nil {
@@ -189,7 +170,7 @@ func (h *Handler) Handle(msg link.Message) {
 				default:
 				}
 			}
-		}
+		}),
 	}
 }
 
@@ -220,6 +201,11 @@ type attachment struct {
 	// the attachment's history reader (`attachment.history`); one at a
 	// time, a second dropped while one is read.
 	history chan int
+	// typed counts what this attachment types, for a browser that asked
+	// (`inputStream`); nil for one that did not.
+	typed *typing
+	// closing ends the PTY once.
+	closing sync.Once
 }
 
 var _ link.FrameSink = (*attachment)(nil)
@@ -243,11 +229,24 @@ func (att *attachment) Frame(bytes []byte) {
 
 // stop ends an attachment's PTY, its reads and its direct path. The caller
 // has already taken it out of the table (or is replacing the table).
+//
+// It never waits: a counted attachment whose last keys may still be on their
+// way into the pane has its PTY closed a moment later.
 func (att *attachment) stop() {
 	att.flow.Close()
 	att.cancel()
-	_ = att.pty.Close()
 	att.path.Close()
+	if att.typed == nil {
+		_ = att.pty.Close()
+		return
+	}
+	att.closing.Do(func() {
+		crash.Go("closing a terminal", func() {
+			defer close(att.typed.ended)
+			att.typed.settle()
+			_ = att.pty.Close()
+		})
+	})
 }
 
 // Attachment ids are printed in logs as hex, for a person matching them to
@@ -268,7 +267,7 @@ func (h *Handler) queueInput(att *attachment, frame []byte) bool {
 		if h.release(att) {
 			h.logger.Warn("attachment input stalled; closing it",
 				slog.String("attachment", att.String()), slog.Uint64("epoch", att.epoch))
-			go h.closeAttachment(att, "input stalled")
+			crash.Go("closing a terminal", func() { h.closeAttachment(att, "input stalled") })
 		}
 		return false
 	}

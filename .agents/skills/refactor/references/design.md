@@ -307,7 +307,7 @@ The bot list already uses group, position, time and ID tie breakers. Memory incl
 
 **Acceptance.** Race two moves and a group deletion. Assert each remaining bot appears once in deterministic order. Two simultaneous revision updates cannot silently replace a newer document. Traverse memory beyond one page.
 
-[bot.repository.ts](../../../../apps/api/src/bots/database/bot.repository.ts) · [bot-document.repository.ts](../../../../apps/api/src/bots/database/bot-document.repository.ts) · [bot-skill-scan.policy.ts](../../../../apps/api/src/bots/domain/bot-skill-scan.policy.ts)
+[bot.repository.ts](../../../../apps/api/src/bots/database/bot.repository.ts) · [bot-document.repository.ts](../../../../apps/api/src/bots/database/bot-document.repository.ts) · [bot-skill-scan.policy.ts](../../../../apps/api/src/bots/domain/skills/bot-skill-scan.policy.ts)
 
 ### 7. Bots Chat · Correct
 
@@ -696,7 +696,7 @@ Each row is a workstream that can be split into small reviews. The sequence expr
 - State the compatibility impact for JSON, database rows, jobs, events, prompts and generated clients. Include only relevant surfaces.
 - Attach the focused tests and relevant integration result. Run architecture, structure and duplication checks for moves. Use the existing local CI plan for final verification. Record the tested commit, environment and excluded checks.
 - Define rollback before destructive cleanup. A schema expansion remains readable by a previous binary. A queue event version remains consumable during a mixed deployment. A changed public list retains a supported migration path.
-- Update the owner README, applicable agent instructions, examples and architecture rule in the same increment. If the product decision changes, update the owning design note, decision log and generated brief per repository policy.
+- Update the owner README, applicable agent instructions, examples and architecture rule in the same increment. If the product decision changes, update the decision log and the brief per repository policy.
 
 ### Documentation after the refactor
 

@@ -1,4 +1,4 @@
-import { routineRunReportOf } from '../domain/routine-run-report.policy';
+import { routineRunReportOf } from '../domain/routines/routine-run-report.policy';
 
 /**
  * How a routine run's turn ended for the person, and what became of its

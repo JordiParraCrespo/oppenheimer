@@ -147,6 +147,11 @@ type rolloutHead struct {
 	Cwd            string `json:"cwd"`
 	ID             string `json:"id"`
 	ParentThreadID string `json:"parent_thread_id"`
+	// ForkedFromID is the thread whose history this one started with; ""
+	// for one that started empty.
+	ForkedFromID string `json:"forked_from_id"`
+	// CLIVersion is the Codex that started the thread.
+	CLIVersion string `json:"cli_version"`
 	// Source is a string for a conversation of its own (`"cli"`, `"exec"`)
 	// and an object for a subagent's (`{"subagent": {"thread_spawn": …}}`),
 	// so it is read apart (spawn), and a string never fails the line.
@@ -248,6 +253,8 @@ type rolloutLine struct {
 type textPart struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
+	// ImageURL is an image's bytes, as a data URL.
+	ImageURL string `json:"image_url"`
 }
 
 type rolloutPayload struct {
@@ -269,13 +276,14 @@ type rolloutPayload struct {
 	} `json:"action"`
 	Message string   `json:"message"`
 	Images  []string `json:"images"`
+	// LocalImages are the paths of the images attached by path, which is how
+	// Codex takes one pasted into its prompt.
+	LocalImages []string `json:"local_images"`
 	// Item is what an `item_completed` finished.
-	Item *struct {
-		Type    string     `json:"type"`
-		Content []textPart `json:"content"`
-	} `json:"item"`
-	Model string `json:"model"`
-	Info  *struct {
+	Item *completedItem `json:"item"`
+	// StartedAt is when that began, in milliseconds.
+	StartedAt int64 `json:"started_at_ms"`
+	Info      *struct {
 		LastTokenUsage *struct {
 			InputTokens  int64 `json:"input_tokens"`
 			OutputTokens int64 `json:"output_tokens"`
@@ -303,20 +311,31 @@ type chatReader struct {
 	model string
 	lines int
 	calls map[string][]string
+	// scripts are the `exec` calls still running, and those whose command
+	// still is (`script.go`).
+	scripts []*script
 	// typed is the last thing the person typed, while nothing has followed
 	// it in its turn, so a version that writes the message both ways shows it
 	// once.
 	typed string
+	// sent are the images of the last user message written for the model, one
+	// source each. Codex writes that line, with the images' bytes, just before
+	// the one the chat shows, which has only their paths.
+	sent []json.RawMessage
 }
 
 func (c *chatReader) Quiet(time.Duration, int) [][]byte { return nil }
 
 func (c *chatReader) Holds() bool { return false }
 
-func (c *chatReader) Line(raw []byte, _ int) [][]byte {
+func (c *chatReader) Line(raw []byte, max int) [][]byte {
 	c.lines++
 	var line rolloutLine
 	if json.Unmarshal(raw, &line) != nil {
+		return nil
+	}
+	if line.Type == "turn_context" {
+		c.turn(line.Payload)
 		return nil
 	}
 	var p rolloutPayload
@@ -325,8 +344,12 @@ func (c *chatReader) Line(raw []byte, _ int) [][]byte {
 	}
 	id := "codex-" + strconv.Itoa(c.lines)
 	at := line.Timestamp
-	if line.Type == "event_msg" && (p.Type == "user_message" || p.Type == "item_completed") {
-		return c.event(id, at, p)
+	if line.Type == "event_msg" && (p.Type == "user_message" || p.Type == "item_completed" && p.Item.typed()) {
+		return c.typedIn(id, at, p, max)
+	}
+	if line.Type == "response_item" && p.Type == "message" && p.Role == "user" {
+		c.sent = imagesOf(p.Content)
+		return nil
 	}
 	entries := c.entries(id, at, line.Type, p)
 	// A turn's start or end, or anything the chat shows bar the status, means
@@ -340,13 +363,19 @@ func (c *chatReader) Line(raw []byte, _ int) [][]byte {
 	return entries
 }
 
+// turn keeps the model a turn runs. Only that is read: `summary` is a word
+// here and a list on a reasoning item, so rolloutPayload refuses the line.
+func (c *chatReader) turn(payload json.RawMessage) {
+	var turn struct {
+		Model string `json:"model"`
+	}
+	if json.Unmarshal(payload, &turn) == nil && turn.Model != "" {
+		c.model = turn.Model
+	}
+}
+
 func (c *chatReader) entries(id, at, kind string, p rolloutPayload) [][]byte {
 	switch kind {
-	case "turn_context":
-		if p.Model != "" {
-			c.model = p.Model
-		}
-		return nil
 	case "compacted":
 		return chat.Encode(chat.Entry{
 			Type: "user", UUID: id, Timestamp: at, IsCompactSummary: true,
@@ -362,23 +391,8 @@ func (c *chatReader) entries(id, at, kind string, p rolloutPayload) [][]byte {
 
 func (c *chatReader) event(id, at string, p rolloutPayload) [][]byte {
 	switch p.Type {
-	case "user_message":
-		return c.typedBy(id, at, p.Message, len(p.Images))
 	case "item_completed":
-		if p.Item == nil || p.Item.Type != "UserMessage" {
-			return nil
-		}
-		var parts []string
-		images := 0
-		for _, part := range p.Item.Content {
-			switch part.Type {
-			case "text":
-				parts = append(parts, part.Text)
-			case "image", "local_image":
-				images++
-			}
-		}
-		return c.typedBy(id, at, strings.Join(parts, ""), images)
+		return c.ran(id, at, p.StartedAt, p.Item)
 	case "turn_aborted":
 		return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
 	case "token_count":
@@ -421,6 +435,9 @@ func (c *chatReader) item(id, at string, p rolloutPayload) [][]byte {
 		_ = json.Unmarshal([]byte(p.Arguments), &args)
 		return c.call(id, at, p.CallID, p.Name, args)
 	case "custom_tool_call":
+		if p.Name == scriptTool {
+			return c.startScript(id, at, p.CallID, p.Input)
+		}
 		return c.call(id, at, p.CallID, p.Name, map[string]any{"input": p.Input})
 	case "local_shell_call":
 		var command []string
@@ -430,6 +447,9 @@ func (c *chatReader) item(id, at string, p rolloutPayload) [][]byte {
 		return c.call(id, at, p.CallID, "Bash", map[string]any{"command": commandText(command)})
 	case "function_call_output", "custom_tool_call_output":
 		text, failed := callOutput(p.Output)
+		if script := c.script(p.CallID); script != nil {
+			return c.endScript(at, script, text, failed)
+		}
 		return c.result(at, p.CallID, text, failed)
 	case "web_search_call":
 		if p.Action == nil || (p.Action.Query == "" && p.Action.URL == "") {
@@ -449,9 +469,40 @@ func (c *chatReader) item(id, at string, p rolloutPayload) [][]byte {
 	return nil
 }
 
+// imagesOf is the source of each image in a message for the model, nil for
+// one it names some other way than by its bytes.
+func imagesOf(content []textPart) []json.RawMessage {
+	var images []json.RawMessage
+	for _, part := range content {
+		if part.Type == "input_image" {
+			images = append(images, chat.DataURLImage(part.ImageURL))
+		}
+	}
+	return images
+}
+
+// typedIn is the message the person typed, off either line Codex writes it as.
+func (c *chatReader) typedIn(id, at string, p rolloutPayload, max int) [][]byte {
+	if p.Type == "user_message" {
+		return c.typedBy(id, at, p.Message, len(p.Images)+len(p.LocalImages), max)
+	}
+	var parts []string
+	images := 0
+	for _, part := range p.Item.Content {
+		switch part.Type {
+		case "text":
+			parts = append(parts, part.Text)
+		case "image", "local_image":
+			images++
+		}
+	}
+	return c.typedBy(id, at, strings.Join(parts, ""), images, max)
+}
+
 // typedBy is a message the person typed, with the images they attached; ""
-// for the one just shown.
-func (c *chatReader) typedBy(id, at, message string, images int) [][]byte {
+// for the one just shown. The images are drawn only when the line for the
+// model had as many, so one is never drawn as another.
+func (c *chatReader) typedBy(id, at, message string, images, max int) [][]byte {
 	if strings.TrimSpace(message) == "" && images == 0 {
 		return nil
 	}
@@ -460,15 +511,20 @@ func (c *chatReader) typedBy(id, at, message string, images int) [][]byte {
 		return nil
 	}
 	c.typed = key
+	sent := c.sent
+	if len(sent) != images {
+		sent = make([]json.RawMessage, images)
+	}
+	c.sent = nil
 	blocks := []chat.Block{}
 	if message != "" {
 		text, cut := chat.Truncate(message, chat.TextMax)
 		blocks = append(blocks, chat.Block{Type: "text", Text: text, Truncated: cut})
 	}
-	for range images {
-		blocks = append(blocks, chat.Block{Type: "image"})
+	for _, source := range sent {
+		blocks = append(blocks, chat.ImageBlock(source))
 	}
-	return chat.UserEntry(id, at, blocks)
+	return chat.PromptEntry(id, at, blocks, max)
 }
 
 // say is one assistant entry.
@@ -485,7 +541,11 @@ func (c *chatReader) call(id, at, callID, name string, args map[string]any) [][]
 	if callID == "" {
 		callID = id
 	}
-	uses := toolUses(name, args)
+	return c.use(id, at, callID, toolUses(name, args))
+}
+
+// use is a call as the `tool_use` blocks it becomes.
+func (c *chatReader) use(id, at, callID string, uses []chat.ToolUse) [][]byte {
 	blocks := make([]chat.Block, 0, len(uses))
 	ids := make([]string, 0, len(uses))
 	for n, use := range uses {
@@ -504,6 +564,10 @@ func (c *chatReader) call(id, at, callID, name string, args map[string]any) [][]
 // result is a call's output on each entry the call became, as `tool_result`
 // on a user line, which is where the chat pairs it.
 func (c *chatReader) result(at, callID, text string, failed bool) [][]byte {
+	return c.resultAs(callID+":result", at, callID, text, failed)
+}
+
+func (c *chatReader) resultAs(id, at, callID, text string, failed bool) [][]byte {
 	ids := c.calls[callID]
 	if len(ids) == 0 {
 		ids = []string{callID}
@@ -514,7 +578,7 @@ func (c *chatReader) result(at, callID, text string, failed bool) [][]byte {
 	for n, useID := range ids {
 		blocks[n] = chat.Block{Type: "tool_result", ToolUseID: useID, IsError: failed, Content: content, Truncated: cut}
 	}
-	return chat.UserEntry(callID+":result", at, blocks)
+	return chat.UserEntry(id, at, blocks)
 }
 
 // statusEntry is a token count as the chat's status entry (`status.go`'s
@@ -623,9 +687,13 @@ var exitCode = regexp.MustCompile(`(?m)^(?:Exit code|Process exited with code):?
 // callOutput is a call's output as text, and whether it failed: Codex
 // writes it as plain text (a command's with its exit code and wall time
 // ahead of `Output:`), as JSON text holding the output and its exit code, or
-// as `{content, success}`.
+// as `{content, success}`, or a script's as a list of what it printed.
 func callOutput(raw json.RawMessage) (string, bool) {
 	var text string
+	var items []textPart
+	if json.Unmarshal(raw, &items) == nil {
+		return scriptOutput(items)
+	}
 	if json.Unmarshal(raw, &text) != nil {
 		var object struct {
 			Content json.RawMessage `json:"content"`
@@ -669,6 +737,10 @@ func contentText(raw json.RawMessage) string {
 	if json.Unmarshal(raw, &items) != nil {
 		return ""
 	}
+	return joinText(items)
+}
+
+func joinText(items []textPart) string {
 	parts := make([]string, 0, len(items))
 	for _, item := range items {
 		if item.Text != "" {

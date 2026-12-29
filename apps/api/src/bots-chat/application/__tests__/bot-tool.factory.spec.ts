@@ -2,6 +2,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { z } from 'zod';
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import { GithubErrors } from '../../../github/domain/github.errors';
 import { MailErrors } from '../../../mail/domain/mail.errors';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotAutoVerdict } from '../../domain/approvals/bot-auto-review.policy';
@@ -16,6 +17,7 @@ import {
   type BotToolCallContext,
   type BotToolContext,
   defineBotTool,
+  describeToolFailure,
 } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();
@@ -556,7 +558,7 @@ describe('defineBotTool, Full access', () => {
 describe('defineBotTool, a call a system’s rate limit stopped', () => {
   const resetAt = new Date(Date.now() + 60_000);
   const limited = new AppError(MailErrors.GMAIL_RATE_LIMITED, {
-    detail:
+    upstreamMessage:
       "Quota exceeded for quota metric 'Queries' of service 'gmail.googleapis.com' for consumer 'project_number:123'.",
     retryAfterSeconds: 60,
     extensions: { upstream: 'Gmail', retryAfterSeconds: 60, resetAt: resetAt.toISOString() },
@@ -625,5 +627,19 @@ describe('defineBotTool, the schema a model is shown', () => {
 
     expect(inputSchema).toMatchObject({ properties: { near: { anyOf: [{}, {}] } } });
     expect(JSON.stringify(inputSchema)).not.toContain('oneOf');
+  });
+});
+
+describe('describeToolFailure', () => {
+  // What breaks this: a bot told only that GitHub refused, with nothing to put right.
+  it('hands the model what the system said, which the person’s own error leaves out', () => {
+    const refused = new AppError(GithubErrors.UPSTREAM_FAILED, {
+      detail: 'GitHub answered this request with an error.',
+      upstreamMessage: 'Validation Failed: line must be part of the diff',
+    });
+    expect(describeToolFailure(refused)).toBe(
+      `GITHUB_009: ${GithubErrors.UPSTREAM_FAILED.message}. Validation Failed: line must be part of the diff`,
+    );
+    expect(JSON.stringify(refused.getResponse())).not.toContain('Validation Failed');
   });
 });

@@ -7,7 +7,7 @@ import type * as React from 'react';
 import { cn } from '../lib/utils';
 
 const chipVariants = cva(
-  'inline-flex shrink-0 items-center gap-1.5 rounded-pill border text-sm font-medium whitespace-nowrap text-fg transition-[background-color,color,border-color] duration-fast ease-standard outline-none select-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-3.5',
+  'inline-flex shrink-0 items-center gap-1.5 rounded-pill border text-sm font-medium whitespace-nowrap text-fg transition-[background-color,color,border-color] duration-fast ease-standard select-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-3.5',
   {
     variants: {
       variant: {

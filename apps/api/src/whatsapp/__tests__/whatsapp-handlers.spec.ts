@@ -28,7 +28,7 @@ import type { BotEntity } from '../../bots/domain/bot.entity';
 import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import type { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import { FindSoleBotsByNameQuery } from '../../bots/queries/find-sole-bots-by-name/find-sole-bots-by-name.query';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
 import { WhatsappAnsweringBotResolver } from '../application/whatsapp-answering-bot.resolver';
 import type { WhatsappDevicePort } from '../application/whatsapp-device.port';
@@ -147,7 +147,8 @@ function fakeMessages(
     findChats: vi.fn(async () => []),
     findInChat: vi.fn(async () => []),
     search: vi.fn(async () => []),
-    countBotSendsSince: vi.fn(async () => 0),
+    claimBotSend: vi.fn(async () => ({ outcome: 'claimed' as const, claimId: 'claim-1' })),
+    releaseBotSend: vi.fn(async () => {}),
     findUnanswered: vi.fn(async () => new Set<string>()),
     findStored: vi.fn(async () => new Set<string>()),
     ...overrides,
@@ -495,6 +496,30 @@ describe('SendWhatsappMessageCommandHandler', () => {
     expect(device.send).not.toHaveBeenCalled();
   });
 
+  // What breaks this: a refused send that spends the day's share, or one that may
+  // have gone giving its place to another.
+  it.each([
+    ['refused', { kind: 'failed' as const, code: 'X' }, true],
+    ['never handed to the host', { kind: 'host_offline' as const }, true],
+    ['left unanswered', { kind: 'timed_out' as const }, false],
+  ])('settles the place of a send %s', async (_label, outcome, givenBack) => {
+    const linked = account({ status: 'connected' });
+    const messages = fakeMessages();
+    const ending = await codeOf(
+      new SendWhatsappMessageCommandHandler(
+        fakeAccounts([linked]).repository,
+        messages,
+        fakeDevice({ send: vi.fn(async () => outcome) }),
+        new WhatsappMessageMapper(),
+        new WhatsappSendGuardResolver(messages, fakeGrants()),
+      ).execute(command(linked.id)),
+    );
+    expect(ending).toMatch(/^WHATSAPP_/);
+    expect(vi.mocked(messages.releaseBotSend).mock.calls.map(([, claimId]) => claimId)).toEqual(
+      givenBack ? ['claim-1'] : [],
+    );
+  });
+
   it('sends from a connected number and keeps the message as the bot’s', async () => {
     const linked = account({ status: 'connected' });
     const messages = fakeMessages();
@@ -511,6 +536,7 @@ describe('SendWhatsappMessageCommandHandler', () => {
 
     await expect(handler.execute(command(linked.id))).resolves.toBe('3EB1');
     expect(device.send).toHaveBeenCalledWith(HOST, chat.chatId, 'Tuesday works.');
+    expect(messages.recordBotSend.mock.calls[0]?.[1]).toBe('claim-1');
     expect(messages.recordBotSend.mock.calls[0]?.[0]).toMatchObject({
       externalId: '3EB1',
       fromMe: true,
@@ -534,7 +560,9 @@ describe('SendWhatsappMessageCommandHandler', () => {
     ).toBe('WHATSAPP_007');
 
     const busy = account({ status: 'connected' });
-    const full = fakeMessages({ countBotSendsSince: vi.fn(async () => 100) });
+    const full = fakeMessages({
+      claimBotSend: vi.fn(async () => ({ outcome: 'over_cap' as const, sentInWindow: 100 })),
+    });
     expect(
       await codeOf(
         new SendWhatsappMessageCommandHandler(
@@ -614,11 +642,21 @@ describe('SendWhatsappMessageCommandHandler', () => {
         await codeOf(
           new SendWhatsappMessageCommandHandler(
             fakeAccounts([busy]).repository,
-            fakeMessages({ countBotSendsSince: vi.fn(async () => 100) }),
+            fakeMessages({
+              claimBotSend: vi.fn(async () => ({
+                outcome: 'over_cap' as const,
+                sentInWindow: 100,
+              })),
+            }),
             device,
             new WhatsappMessageMapper(),
             new WhatsappSendGuardResolver(
-              fakeMessages({ countBotSendsSince: vi.fn(async () => 100) }),
+              fakeMessages({
+                claimBotSend: vi.fn(async () => ({
+                  outcome: 'over_cap' as const,
+                  sentInWindow: 100,
+                })),
+              }),
               fakeGrants(),
             ),
           ).execute(spoken(busy.id)),

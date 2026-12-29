@@ -1,4 +1,4 @@
-<!-- What `use_browser` and `submit_in_browser` tell a model: each description (its line, what it does, when to use it, its limits), its parameters' (the tool, then the parameter), and its answers and refusals, in the pattern of issue #1352, from `bot-browser-tools.factory.ts` and `bot-browser.policy.ts` (`product/design/bots/bots.md` §4.2, "Using a browser"). -->
+<!-- What `use_browser` and `submit_in_browser` tell a model: each description (its line, what it does, when to use it, its limits), its parameters' (the tool, then the parameter), and its answers and refusals, in the pattern of issue #1352, from `bot-browser-tools.factory.ts` and `bot-browser.policy.ts`. -->
 
 <!-- fragment: use-browser -->
 

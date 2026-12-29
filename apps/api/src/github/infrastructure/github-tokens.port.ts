@@ -15,6 +15,8 @@ export interface GithubTokenInspection {
   expiresAt: Date | null;
   /** What the token opens, as `GET /user/repos` lists it, up to {@link MAX_TOKEN_REPOSITORIES}. */
   repositories: GithubRepository[];
+  /** GitHub held more than the ones in `repositories`. */
+  stoppedShort: boolean;
 }
 
 /** Ten pages of a hundred: a classic token can see far more, and the picker searches what is kept. */

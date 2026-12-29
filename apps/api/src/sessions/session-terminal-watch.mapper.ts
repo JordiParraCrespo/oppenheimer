@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import { SessionTerminalWatchOrmEntity } from './database/session-terminal-watch.orm-entity';
-import { SessionTerminalWatchEntity } from './domain/session-terminal-watch.entity';
+import { SessionTerminalWatchEntity } from './domain/terminal/session-terminal-watch.entity';
 
 /** What a watch is, as a command answers it: never sent to a client as such. */
 export interface SessionTerminalWatchView {

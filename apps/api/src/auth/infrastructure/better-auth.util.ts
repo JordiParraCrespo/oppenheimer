@@ -104,7 +104,7 @@ export function betterAuthFields(failure: (cause: Error) => Error) {
 export interface BetterAuthFailure {
   /** Better Auth's own `SCREAMING_SNAKE_CASE` code, when it set one. */
   upstreamCode?: string;
-  /** Better Auth's English explanation, used as the problem `detail`. */
+  /** Better Auth's English explanation, kept for the log and never sent to the client. */
   message?: string;
   status: number;
 }
@@ -148,7 +148,7 @@ export function upstreamCodeOf(err: APIError): string | undefined {
  * documented `code`, like any `AppError`. A bare `HttpException` would not do:
  * `AllExceptionsFilter` reads no `code` off one, leaving a client nothing to
  * branch on. Better Auth's code becomes the `upstreamCode` extension member and
- * its message the problem `detail`.
+ * its English sentence stays out of the document, in `cause` and `upstreamMessage`.
  *
  * ```ts
  * const { raise } = namedCatalogErrors('Organization', OrganizationErrors);
@@ -167,7 +167,7 @@ export function betterAuthInvoker(
       if (err instanceof APIError) {
         const failure = readApiError(err);
         throw raise(mapper(failure), {
-          detail: failure.message,
+          upstreamMessage: failure.message,
           extensions: failure.upstreamCode ? { upstreamCode: failure.upstreamCode } : undefined,
           cause: err,
         });
@@ -179,4 +179,16 @@ export function betterAuthInvoker(
       throw raise(mapper({ status: 500 }), { cause: err });
     }
   };
+}
+
+/**
+ * One display name as the `firstName` and `lastName` every account row must
+ * have, for the ways in that ask for one name: an OAuth provider's profile and
+ * an administrator creating an account.
+ */
+export function splitName(name?: string | null): { firstName: string; lastName: string } {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstName: 'User', lastName: '' };
+  const [firstName, ...rest] = parts;
+  return { firstName, lastName: rest.join(' ') };
 }

@@ -4,7 +4,10 @@
  * red run opens the `main-red` issue (or comments on the open one) with the
  * failed rows of `.ci-local/report.md`, and a green run closes it.
  *
- *   OUTCOME=success|failure node scripts/ci/report-main.mjs
+ *   OUTCOME=success|failure|unheard node scripts/ci/report-main.mjs
+ *
+ * `unheard` is the workflow's `report-unheard` job, speaking for a run that
+ * ended before it could report itself: nearly always a lost runner.
  *
  * Reads GITHUB_TOKEN (issues: write), GITHUB_API_URL, GITHUB_REPOSITORY,
  * GITHUB_SHA and RUN_URL from the workflow. A red outcome is not an exit code
@@ -49,6 +52,21 @@ function failedRows() {
   return failed.length ? [...header, ...failed].join('\n') : 'No step failed; see the log.';
 }
 
+/** What the run found, as the issue says it. */
+function findings() {
+  if (OUTCOME === 'unheard') {
+    return [
+      'The run ended before it could say what it found, which is what a lost runner looks like.',
+      'If its log names no failed step, nothing is known about this commit: run the workflow again.',
+    ].join('\n');
+  }
+  return [
+    failedRows(),
+    '',
+    `Reproduce with \`pnpm ci:local --all\` on \`${sha}\`: it is the program this run ran.`,
+  ].join('\n');
+}
+
 const sha = GITHUB_SHA.slice(0, 12);
 const issues = await openIssues();
 
@@ -66,13 +84,7 @@ if (OUTCOME === 'success') {
     issues.length ? `closed ${issues.map((i) => `#${i.number}`).join(', ')}` : 'main is green',
   );
 } else {
-  const body = [
-    `CI failed on \`main\` at \`${sha}\`: ${RUN_URL}`,
-    '',
-    failedRows(),
-    '',
-    `Reproduce with \`pnpm ci:local --all\` on \`${sha}\`: it is the program this run ran.`,
-  ].join('\n');
+  const body = [`CI failed on \`main\` at \`${sha}\`: ${RUN_URL}`, '', findings()].join('\n');
   const [issue] = issues;
   if (issue) {
     await post(`/issues/${issue.number}/comments`, { body });

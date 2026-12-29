@@ -7,7 +7,7 @@ A session is named from its first prompt and then again from its
 conversation, from the second prompt on and at each doubling, given the
 current name to keep when it still fits (`sessionTitleRequest` and
 `conversationTitleRequest` in
-`apps/api/src/sessions/domain/session-name.policy.ts`). What the model is told
+`apps/api/src/sessions/domain/naming/session-name.policy.ts`). What the model is told
 is `apps/api/src/sessions/domain/prompts/system/title.md`. A change to those
 words, to the length asked for, or to `cleanModelTitle` is what this eval is
 for.

@@ -1,7 +1,7 @@
 import { BotEntity, type BotProps } from '../../bots/domain/bot.entity';
 import { ProjectEntity, type ProjectProps } from '../../projects/domain/project.entity';
 import type { ProjectRepositoryProps } from '../../projects/domain/project-repositories.policy';
-import type { SessionTurnFold } from '../../sessions/domain/session-turn.policy';
+import type { SessionTurnFold } from '../../sessions/domain/transcript/session-turn.policy';
 import {
   WorkSessionEntity,
   type WorkSessionProps,

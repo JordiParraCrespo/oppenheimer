@@ -1,10 +1,9 @@
 import { CALENDAR_RANGE_MAX_DAYS } from '@oppenheimer/shared';
+import { calendarDaysBetween } from '@oppenheimer/shared/time';
 
 /** Days from `from` to `to`, both `YYYY-MM-DD`, both included. */
 export function daysInRange(from: string, to: string): number {
-  return (
-    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
-  );
+  return calendarDaysBetween(from, to) + 1;
 }
 
 /** Whether one read may cover the range: forwards, and no wider than a month view needs. */

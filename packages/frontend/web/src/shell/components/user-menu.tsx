@@ -105,7 +105,7 @@ export function UserMenu({ trigger = 'sidebar' }: { trigger?: 'sidebar' | 'avata
   // key would not resolve to one. i18next only ever resolves to a locale the
   // app registered, which is this union.
   const currentLocale = (i18n.resolvedLanguage ?? i18n.language) as Locale;
-  const name = user ? `${user.firstName} ${user.lastName}` : '';
+  const name = user ? `${user.firstName} ${user.lastName}`.trim() : '';
   const initials = user ? `${user.firstName.charAt(0)}${user.lastName.charAt(0)}` : '';
 
   return (

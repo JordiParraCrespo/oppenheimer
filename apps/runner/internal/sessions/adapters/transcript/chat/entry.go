@@ -100,6 +100,17 @@ func UserEntry(id, at string, blocks []Block) [][]byte {
 	return Encode(Entry{Type: "user", UUID: id, Timestamp: at, Message: Message{Role: "user", Content: blocks}})
 }
 
+// PromptEntry is UserEntry for a message the person sent, each of its images
+// with its preview when it fits under max.
+func PromptEntry(id, at string, blocks []Block, max int) [][]byte {
+	out := UserEntry(id, at, blocks)
+	if len(out) == 0 {
+		return out
+	}
+	entry := Entry{Type: "user", UUID: id, Timestamp: at, Message: Message{Role: "user", Content: blocks}}
+	return [][]byte{WithPreviews(entry, blocks, out[0], max)}
+}
+
 // Encode is entry as the one entry a line stands for.
 func Encode(entry Entry) [][]byte {
 	encoded, err := json.Marshal(entry)
@@ -107,15 +118,6 @@ func Encode(entry Entry) [][]byte {
 		return nil
 	}
 	return [][]byte{encoded}
-}
-
-// AssistantEntry is one assistant line of the chat's transcript. It names
-// no model, for an agent whose transcript does not say which one answered.
-func AssistantEntry(id, at string, blocks ...Block) [][]byte {
-	return Encode(Entry{
-		Type: "assistant", UUID: id, Timestamp: at,
-		Message: Message{Role: "assistant", Content: blocks},
-	})
 }
 
 // CompactValue cuts every string in a tool's input to max bytes, which keeps

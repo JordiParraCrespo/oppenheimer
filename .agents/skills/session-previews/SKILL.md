@@ -6,8 +6,7 @@ description: Set up, check and troubleshoot sessions' previews, the session pane
 # Session previews
 
 A session's dev server, in the console's Browser tab and from anywhere the
-console opens. The design is `product/design/sessions/session-previews.md`;
-read it before changing anything here. In one breath:
+console opens. In one breath:
 
 ```
 browser ──► https://p5173-<session hex>.<preview domain>   (an origin per session and port)
@@ -30,7 +29,7 @@ an iframe, and they show the app to whoever has the URL).
 | The wire | `port.*` in `packages/shared/src/protocol/messages.ts` |
 | Preview origins, the proxy, the rewriting | `apps/api/src/relay/infrastructure/preview-*.ts`, `link-port-stream.util.ts` |
 | The ticket, the ports read | `apps/api/src/sessions/commands/issue-session-preview/`, `queries/find-session-ports/` |
-| The tab | `apps/web/src/features/sessions/sections/session-browser*.tsx` |
+| The tab | `apps/web/src/sessions/session-pane/session-side-pane/session-browser/` |
 | What the session's agent is told | `writeSessionNote` in `apps/runner/internal/cli/app_devices.go` |
 
 It is on when the API has `PREVIEW_BASE_URL` (the `session_previews`

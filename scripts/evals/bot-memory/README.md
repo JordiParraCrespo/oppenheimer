@@ -2,7 +2,7 @@
 
 Does a bot write each fact to the right memory?
 
-A bot has two memories (`product/design/bots/bots.md` §4.1):
+A bot has two memories:
 
 - **its own** (`memory: "yours"`, the default): read by that bot alone. Its
   job goes here: the person's projects, repositories, folders, hosts,
@@ -31,7 +31,7 @@ files a fact in the wrong memory.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-memory                    # every case, 3 runs each
 pnpm eval:bot-memory --case squash      # one case
 pnpm eval:bot-memory --runs 5

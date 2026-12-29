@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareCosts, shareCost, sumCosts } from '../domain/session-cost.policy';
+import { compareCosts, shareCost, sumCosts } from '../domain/usage/session-cost.policy';
 
 /**
  * How `v1` sums and orders costs that are decimal strings inside the API.

@@ -4,7 +4,7 @@ import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type {
   CountedPullRequest,
   WorkspaceRepository,
-} from '../../github/application/pull-request-access.port';
+} from '../../github/application/pull-requests/pull-request-access.port';
 import type {
   SessionEnding,
   SessionPullActivityReader,

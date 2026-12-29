@@ -32,7 +32,11 @@ export class UpdateProfileHttpController {
   @NoPolicy('updates the caller’s own account')
   @Version('1')
   @RequireScopes('profile:write')
-  @ApiOperation({ summary: 'Update the current user’s profile' })
+  @ApiOperation({
+    summary: 'Update the current user’s profile',
+    description:
+      'Only the fields sent are written; the others keep their value. A username is unique across accounts.',
+  })
   @ApiResponse({ status: 200, type: ProfileResponseDto })
   @ApiProblemResponse({
     status: 404,

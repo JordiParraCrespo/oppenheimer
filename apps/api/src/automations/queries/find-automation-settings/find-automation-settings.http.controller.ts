@@ -2,7 +2,7 @@ import { Controller, Get, UseGuards, UseInterceptors, Version } from '@nestjs/co
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -32,6 +32,7 @@ export class FindAutomationSettingsHttpController {
       'Effective values: the workspace’s own where set, the platform’s defaults elsewhere, under the platform ceilings.',
   })
   @ApiResponse({ status: 200, type: AutomationSettingsResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   find(@CurrentAccessScope() scope: AccessScope): Promise<AutomationLimits> {
     return this.queryBus.execute<FindAutomationSettingsQuery, AutomationLimits>(
       new FindAutomationSettingsQuery({ scope }),

@@ -12,9 +12,9 @@ import { RestartSessionCommand } from '../../../sessions/commands/restart-sessio
 import { SendSessionPromptCommand } from '../../../sessions/commands/send-session-prompt/send-session-prompt.command';
 import { StartCloudSessionCommand } from '../../../sessions/commands/start-cloud-session/start-cloud-session.command';
 import { StopSessionCommand } from '../../../sessions/commands/stop-session/stop-session.command';
-import { SessionCloudRunEntity } from '../../../sessions/domain/session-cloud-run.entity';
+import { SessionCloudRunEntity } from '../../../sessions/domain/cloud/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../sessions/domain/session-state.policy';
-import type { SessionTurnFold } from '../../../sessions/domain/session-turn.policy';
+import type { SessionTurnFold } from '../../../sessions/domain/transcript/session-turn.policy';
 import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
 import { LinkTaskSessionCommand } from '../../../tasks/commands/link-task-session/link-task-session.command';

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
@@ -123,13 +124,15 @@ func (s *Service) Start(ctx context.Context) error {
 	}
 	s.mu.Unlock()
 	if paired.Phone != "" {
-		s.work.Go(func() {
+		crash.GoIn(&s.work, "connecting WhatsApp", func() {
 			if err := s.device.Connect(ctx); err != nil && ctx.Err() == nil {
 				s.logger.Warn("whatsapp: the stored device did not connect; it keeps trying", slog.Any("error", err))
 			}
 		})
 	}
-	s.work.Go(func() { s.retry(ctx) })
+	crash.GoIn(&s.work, "offering WhatsApp's messages again", func() {
+		crash.Keep(ctx, "offering WhatsApp's messages again", s.retry)
+	})
 	return nil
 }
 

@@ -6,8 +6,8 @@ import {
   type SessionPortsFake,
   sessionPortsFake,
 } from '../../../__tests__/sessions-ports.spec-support';
+import type { SessionPortsOutcome } from '../../../application/previews/session-ports.port';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { SessionPortsOutcome } from '../../../application/session-ports.port';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { FindSessionPortsQuery } from '../find-session-ports.query';
 import { FindSessionPortsQueryHandler } from '../find-session-ports.query-handler';

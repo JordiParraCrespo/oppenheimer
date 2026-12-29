@@ -4,12 +4,12 @@
 
 The console's domain on top of `@oppenheimer/frontend-core`: `sessions` (a
 worktree with a terminal on a host), `projects` (what sessions belong to),
-`hosts` (the machines the user owns) and `automations` (saved prompts that
-start sessions on a schedule or an event, and the runs they made)
-are the product; `organizations`, `profile` and `permissions` are the account
+`hosts` (the machines the user owns), `automations` (saved prompts that
+start sessions on a schedule or an event, and the runs they made), `bots`,
+`tasks` and the others in `src/modules/` are the product; `organizations`, `profile` and `permissions` are the account
 chrome it keeps. `organizations` is the *personal workspace* only — read it,
-rename it, create one for an account that has none. Workspaces have no roster
-(`product/design/foundations/auth.md`): there is no member or invitation hook
+rename it, create one for an account that has none. Workspaces have no roster:
+there is no member or invitation hook
 here, on purpose, and the teams slice adds them when it arrives. Platform-free
 logic only; the UI that renders it lives in `apps/web` or the web kit. The layer model
 and the full "add a module" cookbook are
@@ -23,8 +23,8 @@ and the full "add a module" cookbook are
   the repository (`../ARCHITECTURE.md`, step 4); then `export * from './things'`
   in `src/modules/index.ts`, the symbols in `src/di/tokens.ts`, and
   `ThingsModule` plus a `get things()` getter in `src/di/consumer-app.ts`.
-  Only after that may `apps/web/src/features/things/` exist —
-  `pnpm check:structure` allows a feature name a module carries.
+  Only after that may `apps/web/src/things/` exist —
+  `pnpm check:structure` allows an app module the name of a domain module.
 - A new query hook → `src/react/things.queries.ts`, keys from
   `thingsKeys` in `src/react/things.keys.ts` (every key derived from
   `thingsKeys.all`), hooks over `useConsumerApp()`, mutations made with

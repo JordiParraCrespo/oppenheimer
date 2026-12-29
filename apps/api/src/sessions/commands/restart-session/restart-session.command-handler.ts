@@ -1,13 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
-import { requireActiveProject } from '../../application/require-active-project.policy';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
-import { SessionLaunchSpecFactory } from '../../application/session-launch.factory';
-import { SessionLoaderResolver } from '../../application/session-loader.resolver';
+import { requireActiveProject } from '../../application/launch/require-active-project.policy';
+import type {
+  SessionDispatchOutcome,
+  SessionDispatchPort,
+} from '../../application/launch/session-dispatch.port';
+import { SessionLaunchSpecFactory } from '../../application/launch/session-launch.factory';
+import { type HostSession, SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
@@ -61,7 +64,25 @@ export class RestartSessionCommandHandler
         payload: { requestedBy: 'api' },
       },
     ]);
-    const { hints } = await this.dispatch.restart(session, await this.launches.build(session));
+    const { hints } =
+      session.state === 'starting'
+        ? await this.launch(session)
+        : await this.dispatch.restart(session, await this.launches.build(session));
     return { sessionId: session.id, hints };
+  }
+
+  /**
+   * A session its host has not said it started is sent the launch, with its first task,
+   * and then the restart, which the host takes in that order. If it never had the session,
+   * the launch makes it and the restart finds it running. If it had it and was stopped
+   * before its word got here, it answers the launch as one sent before that stop, and only
+   * the restart starts it. A cloud session has nothing on the host to restart.
+   */
+  private async launch(session: HostSession): Promise<SessionDispatchOutcome> {
+    const first = await this.sessions.findFirstPrompt(session);
+    const spec = await this.launches.build(session, first);
+    const launched = await this.dispatch.create(session, spec);
+    if (!launched.delivered || session.place === 'cloud') return launched;
+    return this.dispatch.restart(session, spec);
   }
 }

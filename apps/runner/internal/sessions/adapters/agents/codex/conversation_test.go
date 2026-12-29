@@ -2,8 +2,10 @@ package codex_test
 
 import (
 	"encoding/json"
+	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,24 +40,34 @@ func writeRollout(t *testing.T, sessions, name string, at time.Time, lines ...st
 	return path
 }
 
-// A conversation Codex 0.180 wrote (testdata, answered by a stand-in for the
-// model; its paths scrubbed and the instructions it was given cut): a
-// question, a command that failed, a patch over two files, a command stopped
-// by the person, and a message after it. Regression: a version of Codex that
-// writes any of these another way, read as an empty or a partial chat.
+// Conversations Codex 0.180 wrote (testdata, answered by a stand-in for the
+// model; their paths scrubbed and the instructions it was given cut).
+//
+// In `conversation`: a question, a command that failed, a patch over two
+// files, a command stopped by the person, and a message after it. In
+// `code-mode`, from a model that runs its tools from a script: a command that
+// failed, two at once, a patch, a script that ran neither, one that threw,
+// and a command stopped by the person. Regressions: a version of Codex that
+// writes any of these another way, read as an empty or a partial chat; a
+// reply with no model; and a script drawn as its JavaScript, in place of the
+// commands it ran.
 func TestASavedCodexConversationReadsAsItsSavedChat(t *testing.T) {
-	saved, err := os.ReadFile(filepath.Join("testdata", "conversation.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessions := t.TempDir()
-	writeRollout(t, sessions, "saved", time.Now(), strings.TrimSpace(string(saved)))
-	sink := &chattest.Recorder{}
-	chattest.Follow(t, transcript.New(transcript.Options{CodexSessions: sessions}),
-		domain.Session{Agent: domain.AgentCodex, Place: domain.PlaceFolder, Folder: "/home/dev/src/app", Created: time.Now().Add(-time.Minute)}, sink)
+	for saved, chat := range map[string]string{"conversation.jsonl": "chat.jsonl", "code-mode.jsonl": "code-mode-chat.jsonl"} {
+		t.Run(saved, func(t *testing.T) {
+			lines, err := os.ReadFile(filepath.Join("testdata", saved))
+			if err != nil {
+				t.Fatal(err)
+			}
+			sessions := t.TempDir()
+			writeRollout(t, sessions, "saved", time.Now(), strings.TrimSpace(string(lines)))
+			sink := &chattest.Recorder{}
+			chattest.Follow(t, transcript.New(transcript.Options{CodexSessions: sessions}),
+				domain.Session{Agent: domain.AgentCodex, Place: domain.PlaceFolder, Folder: "/home/dev/src/app", Created: time.Now().Add(-time.Minute)}, sink)
 
-	chattest.Eventually(t, "the conversation", sink.HistoryEnded)
-	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
+			chattest.Eventually(t, "the conversation", sink.HistoryEnded)
+			chattest.Saved(t, filepath.Join("testdata", chat), sink.Entries())
+		})
+	}
 }
 
 // A Codex session's rollout reaches the chat as the transcript lines it
@@ -202,6 +214,72 @@ func TestACodexMessageReadsFromTheItemCodexCompleted(t *testing.T) {
 		image, _ := blocks[len(blocks)-1].(map[string]any)
 		if entry["type"] != "user" || len(blocks) != 2 || text["text"] != "Hello world" || image["type"] != "image" {
 			t.Fatalf("entry = %v, want the person's words and their image", entry)
+		}
+	}
+}
+
+// The images a person sent to Codex reach the chat as pictures, off the line
+// Codex writes for the model just before the message, in either form it
+// writes the message. Regressions: "1 file attached" in place of the image;
+// a version that writes the message both ways showing it twice; an image
+// drawn from a message that carried another.
+func TestImagesSentToCodexReachTheChatAsPreviews(t *testing.T) {
+	sessions, worktree := t.TempDir(), t.TempDir()
+	wide, tall := chattest.Picture(t, 40, 10), chattest.Picture(t, 10, 40)
+	forModel := func(images ...map[string]any) string {
+		content := []any{}
+		for _, img := range images {
+			img["type"] = "input_image"
+			content = append(content, map[string]any{"type": "input_text", "text": "<image>"}, img)
+		}
+		return rolloutLine("response_item", map[string]any{"type": "message", "role": "user", "content": content})
+	}
+	inline := func(data string) map[string]any {
+		return map[string]any{"image_url": "data:image/png;base64," + data}
+	}
+	completed := func(text string, paths ...string) string {
+		content := []any{map[string]any{"type": "text", "text": text}}
+		for _, path := range paths {
+			content = append(content, map[string]any{"type": "local_image", "path": path})
+		}
+		return rolloutLine("event_msg", map[string]any{"type": "item_completed", "item": map[string]any{"type": "UserMessage", "content": content}})
+	}
+	message := func(text string, paths ...string) string {
+		return rolloutLine("event_msg", map[string]any{"type": "user_message", "message": text, "images": []any{}, "local_images": paths})
+	}
+	writeRollout(t, sessions, "mine", time.Now(),
+		rolloutLine("session_meta", map[string]any{"id": "01a1", "cwd": worktree, "source": "cli"}),
+		forModel(inline(wide), inline(tall)), completed("both", "/a.png", "/b.png"), message("both", "/a.png", "/b.png"),
+		forModel(inline(tall)), message("older form", "/b.png"),
+		forModel(map[string]any{"file_id": "file-1"}), completed("kept elsewhere", "/a.png"),
+		forModel(inline(wide)), completed("another count", "/a.png", "/b.png"),
+		completed("no line for the model", "/a.png"),
+	)
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{CodexSessions: sessions}),
+		domain.Session{Agent: domain.AgentCodex, Worktree: worktree, Created: time.Now().Add(-time.Minute)}, sink)
+
+	want := []struct {
+		text     string
+		previews []image.Point
+	}{
+		{"both", []image.Point{{X: 40, Y: 10}, {X: 10, Y: 40}}},
+		{"older form", []image.Point{{X: 10, Y: 40}}},
+		{"kept elsewhere", []image.Point{{}}},
+		{"another count", []image.Point{{}, {}}},
+		{"no line for the model", []image.Point{{}}},
+	}
+	chattest.Eventually(t, "the messages", func() bool { return len(sink.Entries()) >= len(want) })
+	got := sink.Entries()
+	if len(got) != len(want) {
+		t.Fatalf("%d entries, want each message once: %v", len(got), got)
+	}
+	for i, w := range want {
+		if text := chattest.Block(got[i])["text"]; text != w.text {
+			t.Fatalf("message %d = %v, want %q", i, text, w.text)
+		}
+		if previews := chattest.Previews(t, got[i]); !slices.Equal(previews, w.previews) {
+			t.Errorf("%q has previews %v, want %v", w.text, previews, w.previews)
 		}
 	}
 }

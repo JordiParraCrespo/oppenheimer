@@ -1,0 +1,40 @@
+☤ Hermes
+Let me look.
+────────────────────────────────────────
+
+🔎 Grep reduce  0.2s
+
+────────────────────────────────────────
+☤ Hermes
+Done with that.
+────────────────────────────────────────
+
+─ 1.3s · searched 1 path · 4:26 PM
+
+
+────────────────────────────────────────
+❯ ask me
+────────────────────────────────────────
+
+────────────────────────────────────────
+The total has no start value.
+∴ Thought for 0s
+────────────────────────────────────────
+
+────────────────────────────────────────
+☤ Hermes
+Let me look.
+────────────────────────────────────────
+╭─ Hermes Agent needs your input ────────────────╮
+│ 1 question                                     │
+│ ▸ Which total should an empty wallet have?     │
+│   ❯ 1. Zero (Recommended)                      │
+│     2. None                                    │
+│     3. Other (type your answer)                │
+╰────────────────────────────────────────────────╯
+
+  ↑/↓ to select, Enter to lock, Tab next question  (86s)
+── ⠹ ❓ Which total should an empty wallet have? · 4s · ↓ 40 tok ────────────────────────────────────── Fix the wallet ─
+? ❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☤ hermes-stand-in · 4.8K/200K pinned · [░░░░░░░░░░] 2% · ◷ 0.2s · ↑ 158 t/s · 1m · ⏱ 3s · ~/src/app (master)

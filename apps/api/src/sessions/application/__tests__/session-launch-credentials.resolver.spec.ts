@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { repositoryTokenFactoryFake } from '../../__tests__/sessions-collaborators.spec-support';
-import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
+import { SessionCheckoutEntity } from '../../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import { SessionLaunchCredentials } from '../session-launch-credentials.resolver';
+import { SessionLaunchCredentials } from '../launch/session-launch-credentials.resolver';
 
 /**
  * A cloud session leaves no checkout on its host for git to ask a token by, so

@@ -8,7 +8,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { TelegramAnswerResolver } from '../application/telegram-answer.resolver';
 import type { TelegramDevicePort } from '../application/telegram-device.port';
 import { TelegramHostAccountResolver } from '../application/telegram-host-account.resolver';
@@ -111,7 +111,8 @@ function fakeMessages(
     findChat: vi.fn(async () => None),
     findInChat: vi.fn(async () => []),
     search: vi.fn(async () => []),
-    countBotSendsSince: vi.fn(async () => 0),
+    claimBotSend: vi.fn(async () => ({ outcome: 'claimed' as const, claimId: 'claim-1' })),
+    releaseBotSend: vi.fn(async () => {}),
     wroteInChatSince: vi.fn(async () => false),
     findByExternalId: vi.fn(async () => null),
     ...overrides,
@@ -632,6 +633,29 @@ describe('SendTelegramMessageCommandHandler', () => {
     expect(device.send).not.toHaveBeenCalled();
   });
 
+  // What breaks this: a refused send that spends the day's share, or one that may
+  // have gone giving its place to another.
+  it.each([
+    ['refused', { kind: 'failed' as const, code: 'X' }, true],
+    ['never handed to the host', { kind: 'host_offline' as const }, true],
+    ['left unanswered', { kind: 'timed_out' as const }, false],
+  ])('settles the place of a send %s', async (_label, outcome, givenBack) => {
+    const linked = account({ status: 'connected' });
+    const messages = fakeMessages();
+    const ending = await codeOf(
+      new SendTelegramMessageCommandHandler(
+        fakeAccounts([linked]).repository,
+        messages,
+        fakeDevice({ send: vi.fn(async () => outcome) }),
+        new TelegramMessageMapper(),
+      ).execute(command(linked.id)),
+    );
+    expect(ending).toMatch(/^TELEGRAM_/);
+    expect(vi.mocked(messages.releaseBotSend).mock.calls.map(([, claimId]) => claimId)).toEqual(
+      givenBack ? ['claim-1'] : [],
+    );
+  });
+
   it('sends through a connected Telegram bot and keeps the message as the bot’s', async () => {
     const linked = account({ status: 'connected' });
     const messages = fakeMessages();
@@ -647,6 +671,7 @@ describe('SendTelegramMessageCommandHandler', () => {
 
     await expect(handler.execute(command(linked.id))).resolves.toBe('43');
     expect(device.send).toHaveBeenCalledWith(HOST, chat.chatId, 'Green since 10:12.', '42');
+    expect(vi.mocked(messages.recordBotSend).mock.calls[0]?.[1]).toBe('claim-1');
     expect(vi.mocked(messages.recordBotSend).mock.calls[0]?.[0]).toMatchObject({
       externalId: '43',
       fromBot: true,
@@ -670,7 +695,9 @@ describe('SendTelegramMessageCommandHandler', () => {
     ).toBe('TELEGRAM_007');
 
     const busy = account({ status: 'connected' });
-    const full = fakeMessages({ countBotSendsSince: vi.fn(async () => 200) });
+    const full = fakeMessages({
+      claimBotSend: vi.fn(async () => ({ outcome: 'over_cap' as const, sentInWindow: 200 })),
+    });
     expect(
       await codeOf(
         new SendTelegramMessageCommandHandler(

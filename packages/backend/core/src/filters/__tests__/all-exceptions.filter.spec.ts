@@ -316,6 +316,31 @@ describe('AllExceptionsFilter', () => {
     expect(JSON.stringify(problem())).not.toMatch(/terminated|socket closed/);
   });
 
+  // What breaks this: a merge GitHub refuses, whose reason is then nowhere, neither in the answer nor in the log.
+  it.each([
+    [409, 'warn'],
+    [502, 'error'],
+  ] as const)(
+    'logs what a system said when it refused the call behind a %i, and never tells the client',
+    (httpStatus, level) => {
+      const logged = vi.spyOn(Logger.prototype, level).mockImplementation(() => undefined);
+      const { problem } = handle(
+        new AppError(
+          { code: 'VENDOR_002', message: 'The vendor refused', httpStatus },
+          { upstreamMessage: 'Required status check "build" is expected' },
+        ),
+      );
+
+      const [line] = logged.mock.calls[0];
+      logged.mockRestore();
+      expect(line).toMatchObject({
+        errorCode: 'VENDOR_002',
+        said: 'Required status check "build" is expected',
+      });
+      expect(JSON.stringify(problem())).not.toContain('Required status check');
+    },
+  );
+
   // What breaks this: a cause logged as thrown, where Postgres quotes the value it refused.
   it('keeps what a cause quotes out of the log, and bounds a chain of any size', () => {
     const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);

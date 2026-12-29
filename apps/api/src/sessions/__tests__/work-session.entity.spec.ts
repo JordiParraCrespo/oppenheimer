@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { SessionAgentNotifiedDomainEvent } from '../domain/events/session-agent-notified.domain-event';
-import { SessionStateChangedDomainEvent } from '../domain/events/session-state-changed.domain-event';
-import { SessionUpdatedDomainEvent } from '../domain/events/session-updated.domain-event';
-import { SessionWakeRequestedDomainEvent } from '../domain/events/session-wake-requested.domain-event';
-import { SessionCheckoutEntity } from '../domain/session-checkout.entity';
+import { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
 import {
   checkoutDirectoryCandidates,
   checkoutDirectoryName,
   sessionBranchName,
-} from '../domain/session-layout.policy';
-import { mintSessionSlug, SESSION_SLUG_PATTERN } from '../domain/session-slug.policy';
+} from '../domain/checkouts/session-layout.policy';
+import { SessionAgentNotifiedDomainEvent } from '../domain/events/session-agent-notified.domain-event';
+import { SessionStateChangedDomainEvent } from '../domain/events/session-state-changed.domain-event';
+import { SessionTurnChangedDomainEvent } from '../domain/events/session-turn-changed.domain-event';
+import { SessionUpdatedDomainEvent } from '../domain/events/session-updated.domain-event';
+import { SessionWakeRequestedDomainEvent } from '../domain/events/session-wake-requested.domain-event';
+import { mintSessionSlug, SESSION_SLUG_PATTERN } from '../domain/naming/session-slug.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 
@@ -403,5 +404,35 @@ describe('a notice its agent sent', () => {
     work.recordEvent(entry(SESSION_EVENT_KINDS.CLOSED));
     work.recordEvent(entry(SESSION_EVENT_KINDS.AGENT_NOTIFIED, { id: 'n-2', text: 'Late' }));
     expect(notified(work)).toHaveLength(0);
+  });
+});
+
+describe('an agent that asks for the person', () => {
+  const asked = (work: WorkSessionEntity) =>
+    work.domainEvents.filter(
+      (event) => event instanceof SessionTurnChangedDomainEvent && event.to === 'requires_action',
+    ).length;
+  const blocked = () => entry(SESSION_EVENT_KINDS.AGENT_OBSERVED, { state: 'blocked' });
+
+  // The bots that follow a session are woken by the turn. They were woken by the
+  // first report, which the sidebar does not take as waiting on anyone.
+  it('asks once its host has reported the block twice', () => {
+    const work = session();
+    work.recordEvent(entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' }));
+    work.recordEvent(blocked());
+    expect(asked(work)).toBe(0);
+    work.recordEvent(blocked());
+    expect(asked(work)).toBe(1);
+  });
+
+  // A vendor's word on its own session is no guess, and comes once a minute.
+  it('asks at once when a cloud session’s vendor says so', () => {
+    const work = WorkSessionEntity.create({
+      id: 'session-1',
+      props: { ...session().getProps(), place: 'cloud', hostId: null },
+    });
+    work.recordEvent(entry(SESSION_EVENT_KINDS.PROMPT_FIRST, { text: 'Audit' }));
+    work.recordEvent(blocked());
+    expect(asked(work)).toBe(1);
   });
 });

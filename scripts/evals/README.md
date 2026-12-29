@@ -58,6 +58,7 @@ green exit), and add a `pnpm eval:<name>` script.
 | A WhatsApp group: who a line is for, answering or keeping out (`core/turn-context.contact-group*`, `contactReplyOf`) | `pnpm eval:bot-group-chat` |
 | Local businesses: `places_search`, `place_details`, `web/tools-places.md`, `place-hours.policy.ts` | `pnpm eval:bot-places` |
 | An answer held back when the owner writes again before it went (`core/turn-context.held-reply`, `[replaces]`, `BotHeldReplyResolver`) | `pnpm eval:bot-held-reply` |
+| Which language a reply is in: the message's over a saved preference, an explicit ask or the job over both (`core/system-tone`, `core/system-documents.language-note`) | `pnpm eval:bot-language` |
 | Getting started, a new bot's first reply | `pnpm eval:bot-first-chat` |
 | Product lookup: `product_lookup`, `web/tools-product-lookup.md`, `bot-product-lookup.policy.ts` | `pnpm eval:bot-product-lookup` |
 | Reactions: `react`, the reaction line of how a turn goes | `pnpm eval:bot-react` |
@@ -82,9 +83,22 @@ the product, and the guard does not ask for them.
 ## Running them
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the packages
 pnpm eval:bot-memory --case name --runs 1
 ```
+
+The evals are a workspace package, `@oppenheimer/evals`, typechecked against
+the API's own sources: `pnpm --filter @oppenheimer/evals typecheck`, and
+`pnpm ci:local` when an eval or the API changes. A constructor or a port that
+moves fails there instead of leaving a tool that answers every call with an error.
+
+A new bot eval is an `evalCommand` (`packages/evals-sdk/README.md`) with its
+turn through `actualTurn` (`bot-turn.ts`); `bot-react/run.ts` is the shortest to
+start from, `bot-web-research` sets two versions side by side, and
+`bot-memory-scope` proves its judge first. `actualTurn` throws when the model
+was never reached, so a machine with no login leaves the eval unsure (exit 2).
+The evals that call `via.turn` themselves can still take that error, which Claude
+Code writes as the answer, for a reply.
 
 A bot eval runs on the Messages API with `ANTHROPIC_API_KEY`, else through
 the Claude Agent SDK on the machine's Claude Code login, which works in a

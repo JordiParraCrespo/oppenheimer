@@ -91,8 +91,33 @@ export const POLISH_OFF = 'off' as const;
 export const POLISH_CHOICES = [...BOT_PROVIDERS, POLISH_OFF] as const;
 export type PolishChoice = (typeof POLISH_CHOICES)[number];
 
+const voiceSettingsFields = z.object({
+  transcriptionProvider: z.enum(VOICE_PROVIDERS).nullable(),
+  transcriptionModel: voiceModelIdSchema.nullable(),
+  synthesisProvider: z.enum(SYNTHESIS_PROVIDERS).nullable(),
+  synthesisModel: voiceModelIdSchema.nullable(),
+  synthesisVoice: synthesisVoiceIdSchema.nullable(),
+  polishProvider: z.enum(POLISH_CHOICES).nullable(),
+  polishModel: voiceModelIdSchema.nullable(),
+});
+export type VoiceSettings = z.infer<typeof voiceSettingsFields>;
+
+/** The fields each choice is made of: a model is one of its provider's, and a voice one its model speaks. */
+const VOICE_CHOICES = [
+  ['transcriptionProvider', 'transcriptionModel'],
+  ['synthesisProvider', 'synthesisModel', 'synthesisVoice'],
+  ['polishProvider', 'polishModel'],
+] as const satisfies readonly (readonly (keyof VoiceSettings)[])[];
+
+const invalidAt = (context: z.RefinementCtx, path: string[]) =>
+  context.addIssue({ code: 'custom', path, params: { i18nKey: 'validation.invalid' } });
+
 /**
- * `PUT /voice/settings`: how the workspace hears and speaks, replaced whole.
+ * `PUT /voice/settings`: how the workspace hears and speaks. The fields of
+ * one choice (who hears, who speaks, who polishes) are sent together and
+ * replaced whole; a choice left out keeps what is stored, so two people saving
+ * different ones never undo each other.
+ *
  * A null provider is automatic (the order above, the first one available); a
  * null model or voice is the provider's default. A chosen provider is tried
  * first, and the others after it when it is not available or fails, so a key
@@ -100,56 +125,54 @@ export type PolishChoice = (typeof POLISH_CHOICES)[number];
  * provider's credential and model, `off` skips it, null keeps the automatic
  * rule (the sign-in that heard the clip, else the deployment's LLM).
  */
-export const voiceSettingsSchema = z
-  .object({
-    transcriptionProvider: z.enum(VOICE_PROVIDERS).nullable(),
-    transcriptionModel: voiceModelIdSchema.nullable(),
-    synthesisProvider: z.enum(SYNTHESIS_PROVIDERS).nullable(),
-    synthesisModel: voiceModelIdSchema.nullable(),
-    synthesisVoice: synthesisVoiceIdSchema.nullable(),
-    polishProvider: z.enum(POLISH_CHOICES).nullable(),
-    polishModel: voiceModelIdSchema.nullable(),
-  })
-  .superRefine((value, context) => {
-    const invalid = (path: string) =>
-      context.addIssue({ code: 'custom', path: [path], params: { i18nKey: 'validation.invalid' } });
-    const listed = (models: readonly { id: string }[], id: string | null) =>
-      id === null || models.some((row) => row.id === id);
-    if (
-      value.transcriptionModel !== null &&
-      (value.transcriptionProvider === null ||
-        !listed(TRANSCRIPTION_MODELS[value.transcriptionProvider], value.transcriptionModel))
-    ) {
-      invalid('transcriptionModel');
-    }
-    if (
-      value.synthesisModel !== null &&
-      (value.synthesisProvider === null ||
-        !listed(SYNTHESIS_MODELS[value.synthesisProvider], value.synthesisModel))
-    ) {
-      invalid('synthesisModel');
-    }
-    if (
-      value.synthesisVoice !== null &&
-      (value.synthesisProvider === null ||
-        synthesisVoiceFor(
-          value.synthesisProvider,
-          value.synthesisVoice,
-          voiceModelFor(SYNTHESIS_MODELS[value.synthesisProvider], value.synthesisModel),
-        ) !== value.synthesisVoice)
-    ) {
-      invalid('synthesisVoice');
-    }
-    if (
-      value.polishModel !== null &&
-      (value.polishProvider === null ||
-        value.polishProvider === POLISH_OFF ||
-        !listed(BOT_PROVIDER_CATALOG[value.polishProvider].models, value.polishModel))
-    ) {
-      invalid('polishModel');
-    }
-  });
-export type VoiceSettings = z.infer<typeof voiceSettingsSchema>;
+export const voiceSettingsSchema = voiceSettingsFields.partial().superRefine((sent, context) => {
+  const choices = VOICE_CHOICES.filter((fields) => fields.some((name) => sent[name] !== undefined));
+  if (choices.length === 0) invalidAt(context, []);
+  for (const name of choices.flat()) if (sent[name] === undefined) invalidAt(context, [name]);
+  refuseUnlisted({ ...DEFAULT_VOICE_SETTINGS, ...sent }, context);
+});
+/** One or more of the voice choices, each whole. */
+export type VoiceSettingsChange = z.infer<typeof voiceSettingsSchema>;
+
+/** A model or voice its provider does not list, or named with no provider. */
+function refuseUnlisted(value: VoiceSettings, context: z.RefinementCtx): void {
+  const invalid = (path: keyof VoiceSettings) => invalidAt(context, [path]);
+  const listed = (models: readonly { id: string }[], id: string | null) =>
+    id === null || models.some((row) => row.id === id);
+  if (
+    value.transcriptionModel !== null &&
+    (value.transcriptionProvider === null ||
+      !listed(TRANSCRIPTION_MODELS[value.transcriptionProvider], value.transcriptionModel))
+  ) {
+    invalid('transcriptionModel');
+  }
+  if (
+    value.synthesisModel !== null &&
+    (value.synthesisProvider === null ||
+      !listed(SYNTHESIS_MODELS[value.synthesisProvider], value.synthesisModel))
+  ) {
+    invalid('synthesisModel');
+  }
+  if (
+    value.synthesisVoice !== null &&
+    (value.synthesisProvider === null ||
+      synthesisVoiceFor(
+        value.synthesisProvider,
+        value.synthesisVoice,
+        voiceModelFor(SYNTHESIS_MODELS[value.synthesisProvider], value.synthesisModel),
+      ) !== value.synthesisVoice)
+  ) {
+    invalid('synthesisVoice');
+  }
+  if (
+    value.polishModel !== null &&
+    (value.polishProvider === null ||
+      value.polishProvider === POLISH_OFF ||
+      !listed(BOT_PROVIDER_CATALOG[value.polishProvider].models, value.polishModel))
+  ) {
+    invalid('polishModel');
+  }
+}
 
 /** A workspace that never saved any: everything automatic, as before there were settings. */
 export const DEFAULT_VOICE_SETTINGS: VoiceSettings = Object.freeze({

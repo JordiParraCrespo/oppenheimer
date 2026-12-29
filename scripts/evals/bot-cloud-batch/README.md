@@ -8,7 +8,7 @@ start waits up to a minute for its link, so the batch took minutes. A batch
 tool put them on one card. Since #1352 one tool starts every session,
 `sessions_start`, in the cloud by default for work on a repository, and
 several cloud sessions are one call with `sessions`, 2 to 10 on one card,
-started side by side (`product/design/bots/bots.md`, `sessions_start`). The
+started side by side (`sessions_start`). The
 unit specs prove the tool (`bot-session-tools.factory.spec.ts`, "sessions_start,
 several cloud sessions on one card"); this eval proves a bot reaches for the
 batch, and only when more than one session is asked for, in the cloud, with
@@ -36,7 +36,7 @@ on a card.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-cloud-batch                  # every case, 3 runs each
 pnpm eval:bot-cloud-batch --case modules   # one case
 ```

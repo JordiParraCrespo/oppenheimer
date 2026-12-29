@@ -307,7 +307,7 @@ export class BotRoutineToolsFactory implements BotToolArea {
         if (call.action === 'create') {
           const named = await this.accountNames(call, context);
           const when = (call.triggers ?? [])
-            .map((trigger) => describeCall(trigger, named))
+            .map((trigger) => describeCall(trigger, named, context.timeZone))
             .join(' or ');
           return `Save routine "${call.name}": ${when}. ${cut(call.prompt ?? '', 160)}`;
         }
@@ -477,6 +477,7 @@ function webhookUrlState(
 function describeCall(
   trigger: NonNullable<RoutineCall['triggers']>[number],
   accounts: ReadonlyMap<string, string>,
+  timeZone: string,
 ): string {
   if (trigger.source === 'gmail') {
     const account = accounts.get(trigger.account) ?? trigger.account;
@@ -499,14 +500,16 @@ function describeCall(
     const replies = trigger.thread_replies ? ', thread replies too' : '';
     return `new Slack messages in ${trigger.channels.join(', ')}${who}${replies}`;
   }
+  // The zone it is saved in, so a yes to 09:00 is a yes to whose 09:00.
+  const zone = trigger.timezone ?? timeZone;
   if (trigger.frequency === 'cron') {
     // The owner approves words, never the raw fields.
-    return cronToEnglish(trigger.cron ?? '') ?? 'a custom schedule';
+    return `${cronToEnglish(trigger.cron ?? '') ?? 'a custom schedule'} (${zone})`;
   }
   const at = `${String(trigger.hour).padStart(2, '0')}:${String(trigger.minute).padStart(2, '0')}`;
   return trigger.frequency === 'hourly'
     ? `hourly at minute ${trigger.minute}`
-    : `${trigger.frequency} at ${at}`;
+    : `${trigger.frequency} at ${at} (${zone})`;
 }
 
 /** The action a raw call names, before the schema has read it. */

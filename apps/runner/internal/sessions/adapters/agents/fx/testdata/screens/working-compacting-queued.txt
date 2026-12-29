@@ -1,0 +1,40 @@
+  Finished with that.
+
+  14s (↑1 ↓5)
+
+┃ draft row 1
+┃ draft row 2
+┃ draft row 3
+┃ draft row 4
+┃ draft row 5
+┃ draft row 6
+┃ Ask me
+
+▪ Cancelled
+
+┃ Tidy
+
+● Cancelled rm -rf build
+
+▪ Cancelled · What can fx do differently?
+
+┃ Ask many
+
+  1) Which currency first?
+     Euro
+  2) Which colour should the wallet be when it is shown to a person who has opened it before?
+     purple
+
+  Euro it is.
+
+  18s (↑2 ↓124)
+
+┃ Err413
+
+• Compacting 14% (22s)
+
+┋ Err500
+
+┃
+
+ask · stand-in

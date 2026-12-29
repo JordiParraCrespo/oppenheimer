@@ -15,7 +15,7 @@ import {
   welcomeSchema,
 } from '@oppenheimer/shared/protocol';
 import { type WebSocket, WebSocketServer } from 'ws';
-import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
+import type { HostAssertionPort } from '../../hosts/application/credentials/host-assertion.port';
 import { HOST_ASSERTION } from '../../hosts/hosts.di-tokens';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
@@ -82,7 +82,7 @@ const LINK_OVERLOADED = 1013;
 
 /**
  * Oldest protocol this control plane still speaks. The window is N-2 minor
- * versions of the runner (`product/design/foundations/control-plane.md`); with one protocol version in existence the
+ * versions of the runner; with one protocol version in existence the
  * floor is that version, and this is the constant that moves when it is not.
  */
 const MIN_SUPPORTED_PROTOCOL = PROTOCOL_VERSION;
@@ -99,7 +99,7 @@ const MIN_SUPPORTED_PROTOCOL = PROTOCOL_VERSION;
  *
  * The first frame after the upgrade must be `hello`; anything else, or nothing
  * within the timeout, closes the socket. A runner below `MIN_SUPPORTED_PROTOCOL` is
- * refused **with** `update_required` rather than dropped (`product/design/foundations/protocol.md`).
+ * refused **with** `update_required` rather than dropped.
  */
 @Injectable()
 export class RunnerLinkGateway {
@@ -445,6 +445,7 @@ export class RunnerLinkGateway {
       case 'telegram.sent':
       case 'shared.preview':
       case 'transcript.page':
+      case 'host.diagnosis':
       case 'host.exec.result':
       case 'host.settings':
       case 'bot.home.written':
@@ -501,7 +502,7 @@ export class RunnerLinkGateway {
       case 'attachment.direct.answer':
       case 'attachment.direct.refused':
       case 'attachment.path':
-        // The direct path's signalling (`product/design/runner/direct-terminal-path.md`) is its browser's, by attachment.
+        // The direct path's signalling is its browser's, by attachment.
         link.attachment(message.attachmentId)?.signal(message);
         return;
       case 'attachment.chat':
@@ -512,13 +513,17 @@ export class RunnerLinkGateway {
         // A watcher's scrollback is its attachment's browser's.
         link.attachment(message.attachmentId)?.history?.(message);
         return;
+      case 'attachment.input.received':
+        // What was typed so far is the browser's, which sends the rest again.
+        link.attachment(message.attachmentId)?.inputReceived?.(message);
+        return;
       case 'device.info':
         // Which device a device attachment shows; its frames follow.
         link.attachment(message.attachmentId)?.device?.(message);
         return;
       case 'port.opened':
       case 'desktop.opened':
-        // A port's or a desktop's connection is up; its bytes may flow (`product/design/sessions/session-previews.md`).
+        // A port's or a desktop's connection is up; its bytes may flow.
         link.attachment(message.attachmentId)?.opened?.();
         return;
       case 'desktop.pointer':

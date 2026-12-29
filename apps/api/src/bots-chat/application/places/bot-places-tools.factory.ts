@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type {
   TurnCredential,
   TurnCredentialsPort,
-} from '../../../bots/application/turn-credentials.port';
+} from '../../../bots/application/model-access/turn-credentials.port';
 import { TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
 import { PLACES, PLACES_USAGE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { PlacesUsageRepositoryPort } from '../../database/places-usage.repository.port';

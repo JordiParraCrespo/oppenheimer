@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  agentTakesPermission,
   CODING_AGENT_IDS,
   CODING_AGENTS,
   type CodingAgentId,
+  defaultModelFor,
   effortFor,
   effortLevelFor,
   isCodingAgentId,
@@ -34,6 +36,19 @@ describe('coding agent catalog', () => {
     expect(CODING_AGENTS.qwen.command).toBe('qwen');
     // Moves `~/.qwen`: settings, `oauth_creds.json` and the conversations.
     expect(CODING_AGENTS.qwen.configDirEnv).toBe('QWEN_HOME');
+  });
+
+  it('defaults each agent to its own model, and the terminal to none', () => {
+    expect(defaultModelFor('claude-code')).toBe('claude-opus-5-6');
+    expect(defaultModelFor('opencode')).toBe('anthropic/claude-opus-5-6');
+    expect(defaultModelFor('grok')).toBe('grok-4.6');
+    expect(defaultModelFor('shell')).toBeNull();
+  });
+
+  it('takes a permission level for a coding agent, and none for the terminal', () => {
+    expect(agentTakesPermission('claude-code')).toBe(true);
+    expect(agentTakesPermission('opencode')).toBe(true);
+    expect(agentTakesPermission('shell')).toBe(false);
   });
 
   it('empties Qwen Code’s prompt with keys its Rewind dialog does not read', () => {

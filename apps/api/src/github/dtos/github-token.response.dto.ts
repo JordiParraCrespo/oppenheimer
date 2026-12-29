@@ -65,9 +65,15 @@ export class GithubTokenResponseDto {
   @ApiProperty({
     type: [GithubTokenRepositoryDto],
     description:
-      'What the token opened when it was last checked, archived ones aside. A check reads the first thousand.',
+      'What the token opened when it was last checked, archived ones aside. A check reads the thousand pushed to last.',
   })
   repositories!: GithubTokenRepositoryDto[];
+
+  @ApiProperty({
+    description:
+      'The token opens more than the thousand repositories a check reads: one missing from `repositories` may still be one it opens.',
+  })
+  stoppedShort!: boolean;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
@@ -99,8 +105,17 @@ export class GithubTokenReadsResponseDto {
 /** One page of a person’s GitHub tokens, oldest first. */
 export class GithubTokenPageResponseDto extends ListPageResponseDto(GithubTokenResponseDto) {}
 
+/** Where the page is among the repositories the caller's tokens open. */
+export class GithubTokenReadsMetaDto extends RepositoryListMetaDto {
+  @ApiProperty({
+    description:
+      'One of the tokens opens more than the thousand repositories a check reads: `total` counts the ones read, and one that is missing may still be opened.',
+  })
+  stoppedShort!: boolean;
+}
+
 /** One page of the repositories the caller's tokens open, by name. */
 export class GithubTokenReadsPageResponseDto extends PaginatedResponseDto(
   GithubTokenReadsResponseDto,
-  RepositoryListMetaDto,
+  GithubTokenReadsMetaDto,
 ) {}

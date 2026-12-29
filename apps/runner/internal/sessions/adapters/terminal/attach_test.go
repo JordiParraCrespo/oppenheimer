@@ -85,7 +85,7 @@ func (hs *harness) send(t *testing.T, kind string, body map[string]any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hs.h.Handle(link.Message{Type: kind, Raw: raw})
+	linktest.Deliver(t, hs.h, link.Message{Type: kind, Raw: raw})
 }
 
 // frame is the browser's keystrokes under id, dispatched as the link does.
@@ -257,7 +257,7 @@ type heldLanes struct {
 	queued int
 }
 
-func (p *heldLanes) Run(string, func()) {
+func (p *heldLanes) Run(string, link.Body, func()) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.queued++
@@ -380,5 +380,19 @@ func TestTwoAttachmentsOnASessionShareTheInteractionThrottle(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	if n := hs.interactions.Load(); n != 1 {
 		t.Fatalf("%d interactions after a keystroke in a second tab, want the first only", n)
+	}
+}
+
+// A bug met by one terminal's loop ended the runner, and with it every other
+// terminal. Left to itself the loop would leave a terminal that shows and does
+// not type, so the attachment closes and the browser attaches afresh.
+func TestABugInOneOfItsLoopsClosesTheAttachment(t *testing.T) {
+	hs := newHarness(t, fake.NewPTY(false), nil, nil)
+	hs.attached(t, false)
+	att := hs.h.attachmentByID(attachmentUnderTest)
+	hs.h.run(t.Context(), att, "typing into a terminal", func(context.Context, *attachment) { panic("no pane") })
+	closed := waitSent[link.AttachmentClosed](t, hs.sent, nil)
+	if closed.AttachmentID != attachmentUnderTest || hs.h.attachmentByID(attachmentUnderTest) != nil {
+		t.Fatalf("closed %+v, and it is still open: %v", closed, hs.h.attachmentByID(attachmentUnderTest))
 	}
 }

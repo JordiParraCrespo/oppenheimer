@@ -6,9 +6,9 @@ import { ApiProblemResponse } from '@oppenheimer/backend-core';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { OptionalApiAuthGuard } from '../../../auth/guards/optional-api-auth.guard';
-import type { IssuedAttachTicket } from '../../application/attach-ticket.factory';
+import type { IssuedAttachTicket } from '../../application/terminal/attach-ticket.factory';
 import { CurrentShareViewer } from '../../decorators/current-share-viewer.decorator';
-import type { SessionShareViewer } from '../../domain/session-share.entity';
+import type { SessionShareViewer } from '../../domain/sharing/session-share.entity';
 import { AttachTicketResponseDto } from '../../dtos/session.response.dto';
 import { IssueSharedAttachTicketCommand } from './issue-shared-attach-ticket.command';
 import { IssueSharedAttachTicketRequest } from './issue-shared-attach-ticket.request.dto';
@@ -33,7 +33,11 @@ export class IssueSharedAttachTicketHttpController {
   @ApiResponse({ status: 201, type: AttachTicketResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Not shared', code: 'SESSIONS_021' })
   @ApiProblemResponse({ status: 401, description: 'Sign in to open it', code: 'SESSIONS_022' })
-  @ApiProblemResponse({ status: 403, description: 'Not shared with you', code: 'SESSIONS_023' })
+  @ApiProblemResponse({
+    status: 403,
+    description: 'Not shared with you, or the credential’s scopes do not allow it',
+    code: ['SESSIONS_023', 'TOKEN_005'],
+  })
   @ApiProblemResponse({
     status: 503,
     description: 'A terminal ticket could not be issued',

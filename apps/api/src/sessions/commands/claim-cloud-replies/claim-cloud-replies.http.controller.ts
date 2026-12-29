@@ -50,6 +50,7 @@ export class ClaimCloudRepliesHttpController {
       'What the browser extension asks, over and over: every reply the caller typed in a Claude Code cloud session’s chat that nothing has delivered yet, now claimed for the extension to post on claude.ai as the caller. With none waiting, the request waits up to `wait` seconds for one. A reply claude.ai refuses is handed back with `POST /v1/sessions/cloud-replies/{replyId}/release`.',
   })
   @ApiOkResponse({ type: ClaimedCloudRepliesResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async claim(
     @CurrentAccessScope() scope: AccessScope,

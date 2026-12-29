@@ -742,6 +742,10 @@
       "next": "Coincidencia siguiente",
       "close": "Cerrar búsqueda"
     },
+    "navigator": {
+      "label": "Mensajes de este chat",
+      "working": "Trabajando en ello"
+    },
     "feedback": {
       "label": "Comentario redactado",
       "review": "Revisar en la terminal",

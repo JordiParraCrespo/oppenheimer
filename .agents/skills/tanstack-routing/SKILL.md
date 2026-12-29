@@ -40,9 +40,9 @@ apps/web/src/
 
 **A route file composes; it does not contain.** It holds the `Route`
 (`beforeLoad`, `validateSearch`, `staticData`, `component`) and a small
-component that mounts a screen from `src/features/<module>/screens/` or
-arranges sections. `pnpm check:structure` caps it at 120 lines, and
-dependency-cruiser's `routes-compose` rule forbids importing a feature's
+component that mounts a screen from `src/<module>/screens/` or another of a
+module's units. `pnpm check:structure` caps it at 120 lines, and
+dependency-cruiser's `routes-mount-units` rule forbids importing a module's
 `forms/`, `components/` or `hooks/` — a route reaching into those is a screen
 that has not been written yet.
 
@@ -55,9 +55,9 @@ carries no guard and each subtree gets a pathless child that carries its own.
 Stacking both onto the shared parent is how you get a redirect loop.
 
 **A route's search is its schema, and nothing else.** `validateSearch` is a
-Zod object from the feature's `lib/` (`features/<module>/lib/*-search.ts`,
-built from the kit's `searchText` / `searchFlag` / `searchPage`), passed to the
-router as it is — Zod is a Standard Schema, so no adapter. The router replaces
+Zod object from the module (`src/<module>/lib/*-search.ts`, or the `lib/` of a
+unit that exposes it in `units.cjs`; built from the kit's `searchText` /
+`searchFlag` / `searchPage`), passed to the router as it is — Zod is a Standard Schema, so no adapter. The router replaces
 the search with what the schema returns, so a key it does not name is dropped,
 on purpose: one rule, and no second writer of the URL for it to
 protect. A value of the wrong shape reads as absent (`.catch(undefined)`)
@@ -210,7 +210,7 @@ than quietly adding, since each is app-wide:
 ```bash
 node .agents/skills/tanstack-routing/scripts/generate-route-tree.mjs apps/web
 pnpm turbo run build --filter=@oppenheimer/web   # tsc -b + vite; the real check
-pnpm --filter @oppenheimer/web arch              # routes-compose and friends
+pnpm --filter @oppenheimer/web arch              # routes-mount-units and friends
 pnpm check:structure                             # the 120-line route cap
 pnpm check:bundle                                # needs a build of apps/web
 ```

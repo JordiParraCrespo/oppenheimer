@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
 import { AppError } from '@oppenheimer/backend-core';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { CreateBotSkillCommand } from '../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import {
@@ -80,7 +81,7 @@ export class ReviewBotSkillsCommandHandler
         action: change.kind,
       });
     } catch (error) {
-      if (!(error instanceof AppError)) throw error;
+      if (!(error instanceof AppError) && !(error instanceof VersionConflictException)) throw error;
       this.logger.log({ message: 'A skill review was refused', botId, turnId, code: error.code });
     }
   }

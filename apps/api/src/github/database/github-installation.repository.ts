@@ -49,6 +49,17 @@ export class GithubInstallationRepository
     super();
   }
 
+  async namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean> {
+    const [row]: { held: boolean }[] = await this.repository.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM "github_installation"
+          WHERE "installedByUserId" = $1 AND NOT ("organizationId" = ANY($2::uuid[]))
+       ) AS "held"`,
+      [userId, organizationIds],
+    );
+    return row.held;
+  }
+
   async insert(entity: GithubInstallationEntity): Promise<void> {
     const record = this.mapper.toPersistence(entity);
     await this.claiming(entity, () =>

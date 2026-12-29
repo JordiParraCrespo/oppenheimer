@@ -213,6 +213,26 @@ func (s *Store) ActivateBinary(version string) error {
 	return os.RemoveAll(dir)
 }
 
+// InstallRunning makes the executable that is running, of version, the live
+// one: from inside an app bundle, the whole bundle.
+func (s *Store) InstallRunning(executable, version string) error {
+	resolved, err := filepath.EvalSymlinks(executable)
+	if err != nil {
+		resolved = executable
+	}
+	// Already inside the layout (an update installed it): just link.
+	if strings.HasPrefix(resolved, s.layout.Dir+string(filepath.Separator)) {
+		return s.Activate(version)
+	}
+	if bundle, ok := bundleOf(resolved); ok {
+		resolved = bundle
+	}
+	if err := s.Promote(resolved, version); err != nil && !strings.Contains(err.Error(), "exist") {
+		return err
+	}
+	return s.Activate(version)
+}
+
 // Current is the version `current` points at.
 func (s *Store) Current() (string, error) {
 	if s.bundle != "" && s.linksLive() {

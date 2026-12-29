@@ -71,7 +71,8 @@ function TaskBoard({ className, children, ...props }: React.ComponentProps<'div'
   return (
     <div
       data-slot="task-board"
-      className={cn('overflow-x-auto overscroll-x-contain [scrollbar-width:none]', className)}
+      // The padding is room for a column header's focus outline, which the scroll box would cut.
+      className={cn('-mt-1 overflow-x-auto overscroll-x-contain pt-1 [scrollbar-width:none]', className)}
       {...props}
     >
       <div className="grid auto-cols-[minmax(272px,1fr)] grid-flow-col items-start gap-3">{children}</div>
@@ -139,7 +140,7 @@ function TaskColumn({
 
 /** A quiet row at a column's foot, under its cards: Add task. */
 const COLUMN_FOOT_ROW =
-  'flex h-(--control-h-md) items-center gap-2 rounded-sm px-2.5 text-sm text-fg-subtle outline-none transition-colors duration-fast ease-standard hover:bg-control-hover hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5';
+  'flex h-(--control-h-md) items-center gap-2 rounded-sm px-2.5 text-sm text-fg-subtle transition-colors duration-fast ease-standard hover:bg-control-hover hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5';
 
 /** The column's foot: "+ Add task", quiet until hovered. */
 function TaskColumnAdd({ className, children, ...props }: React.ComponentProps<'button'>) {
@@ -201,6 +202,12 @@ function TaskColumnDivider({ className, ...props }: React.ComponentProps<'div'>)
 
 type TaskDueTone = 'default' | 'soon' | 'overdue';
 
+const DUE_INK: Record<TaskDueTone, string> = {
+  overdue: 'text-danger',
+  soon: 'text-fg',
+  default: 'text-fg-muted',
+};
+
 type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
 
 const LIT_BARS: Record<Exclude<TaskPriority, 'urgent'>, number> = { high: 3, medium: 2, low: 1 };
@@ -212,6 +219,29 @@ const PRIORITY_INK: Record<TaskPriority, string> = {
 };
 const BAR_X = [1.5, 6.5, 11.5] as const;
 const BAR_TOP = [9, 5.5, 2] as const;
+
+function PriorityShape({ priority }: { priority: TaskPriority | null }) {
+  if (priority === 'urgent') {
+    return (
+      <path
+        fillRule="evenodd"
+        d="M4 1h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3ZM7 4h2v5.5H7Zm0 6.75h2v2H7Z"
+      />
+    );
+  }
+  if (!priority) return BAR_X.map((x) => <rect key={x} x={x} y={7.25} width={3} height={1.5} rx={0.75} />);
+  return BAR_X.map((x, index) => (
+    <rect
+      key={x}
+      x={x}
+      y={BAR_TOP[index]}
+      width={3}
+      height={14 - BAR_TOP[index]}
+      rx={1}
+      opacity={index < LIT_BARS[priority] ? 1 : 0.3}
+    />
+  ));
+}
 
 /**
  * A task's priority, 16 by 16 on its own grid and sized by the caller
@@ -240,26 +270,7 @@ function TaskPriorityIcon({
       {...props}
     >
       {label ? <title>{label}</title> : null}
-      {priority === 'urgent' ? (
-        <path
-          fillRule="evenodd"
-          d="M4 1h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3ZM7 4h2v5.5H7Zm0 6.75h2v2H7Z"
-        />
-      ) : priority ? (
-        BAR_X.map((x, index) => (
-          <rect
-            key={x}
-            x={x}
-            y={BAR_TOP[index]}
-            width={3}
-            height={14 - BAR_TOP[index]}
-            rx={1}
-            opacity={index < LIT_BARS[priority] ? 1 : 0.3}
-          />
-        ))
-      ) : (
-        BAR_X.map((x) => <rect key={x} x={x} y={7.25} width={3} height={1.5} rx={0.75} />)
-      )}
+      <PriorityShape priority={priority} />
     </svg>
   );
 }
@@ -360,7 +371,7 @@ function TaskCard({
                 data-tone={dueTone}
                 className={cn(
                   'figures shrink-0 text-micro',
-                  dueTone === 'overdue' ? 'text-danger' : dueTone === 'soon' ? 'text-fg' : 'text-fg-muted',
+                  DUE_INK[dueTone],
                 )}
               >
                 {due}
@@ -377,7 +388,7 @@ function TaskCard({
           title={startLabel}
           onClick={onStart}
           {...dragIgnore}
-          className="absolute top-2 right-2 flex size-(--control-h-sm) items-center justify-center rounded-pill bg-hover-surface text-fg-muted opacity-0 outline-none transition-[opacity,background-color,color] duration-fast ease-standard group-hover/task:opacity-100 hover:bg-control-hover hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+          className="absolute top-2 right-2 flex size-(--control-h-sm) items-center justify-center rounded-pill bg-hover-surface text-fg-muted opacity-0 transition-[opacity,background-color,color] duration-fast ease-standard group-hover/task:opacity-100 hover:bg-control-hover hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
         >
           <PlayIcon className="size-3.5" aria-hidden />
         </button>
@@ -474,7 +485,7 @@ function TaskSessionChip({
       data-state={state}
       {...dragIgnore}
       className={cn(
-        'mt-0.5 flex h-(--control-h-sm) w-full min-w-0 items-center gap-[7px] rounded-sm bg-hover-surface px-2 text-left text-xs text-fg outline-none transition-colors duration-instant ease-standard hover:bg-control-hover focus-visible:outline-2 focus-visible:outline-ring',
+        'mt-0.5 flex h-(--control-h-sm) w-full min-w-0 items-center gap-[7px] rounded-sm bg-hover-surface px-2 text-left text-xs text-fg transition-colors duration-instant ease-standard hover:bg-control-hover focus-visible:outline-2 focus-visible:outline-ring',
         className,
       )}
       {...props}

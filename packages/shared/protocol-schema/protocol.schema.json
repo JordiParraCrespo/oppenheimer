@@ -637,6 +637,11 @@
         },
         "chatTail": {
           "type": "boolean"
+        },
+        "inputStream": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [
@@ -1064,6 +1069,84 @@
       "required": [
         "type",
         "commandId"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "host.diagnose"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        }
+      },
+      "required": [
+        "type",
+        "commandId"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "host.diagnosis"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "findings": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "check": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "warn",
+                  "fail"
+                ]
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "says": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "fix": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              }
+            },
+            "required": [
+              "check",
+              "status",
+              "says"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "findings"
       ]
     },
     {
@@ -2455,6 +2538,31 @@
         "type",
         "attachmentId",
         "text"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "attachment.input.received"
+        },
+        "attachmentId": {
+          "$ref": "#/$defs/attachmentId"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "resumed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "attachmentId",
+        "bytes"
       ]
     },
     {
@@ -5298,6 +5406,7 @@
       "attachment.chat",
       "attachment.chat.older",
       "attachment.history",
+      "attachment.input.received",
       "device.screen",
       "port.forward",
       "desktop.stream",
@@ -5334,13 +5443,16 @@
       "session.window.agent",
       "host.settings",
       "host.preferences",
-      "host.remote-control"
+      "host.remote-control",
+      "host.diagnose"
     ],
     "helloCapabilitiesMax": 256,
     "maxEventPayloadBytes": 8192,
     "chatEntryMaxBytes": 65536,
     "chatBatchMaxEntries": 256,
     "chatCommandsMax": 200,
+    "hostDiagnosisMaxFindings": 100,
+    "hostFindingMaxText": 2000,
     "execOutputMaxBytes": 32768,
     "botTurnOutputMaxLines": 256,
     "botTurnOutputLineMaxChars": 160000,

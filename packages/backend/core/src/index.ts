@@ -11,6 +11,7 @@ export {
   ApiAuthProblemResponses,
   ApiProblemResponse,
   type ApiProblemResponseOptions,
+  GUARD_FORBIDDEN,
 } from './decorators/api-problem-response.decorator';
 export { nullableEnum } from './decorators/nullable-enum';
 export { ProblemDetailsDto } from './dtos/problem-details.dto';

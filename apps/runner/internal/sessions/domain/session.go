@@ -285,6 +285,8 @@ type Session struct {
 	// Dirty records that the worktree had uncommitted changes when it was
 	// closed, so the console can say so instead of silently dropping work.
 	Dirty bool `json:"dirty,omitempty"`
+	// Unpushed records that closing the session could not push its branch.
+	Unpushed bool `json:"unpushed,omitempty"`
 	// PromptReported records that the first message was read off the
 	// agent's transcript and handed to the link as `prompt.first`, so a
 	// runner that restarts never reports it a second time.
@@ -315,6 +317,9 @@ type Unfinished struct {
 	// Files are the paths of the first task's files, already on this host:
 	// the control plane hands each over once.
 	Files []string `json:"files,omitempty"`
+	// Stopped is set by a stop: the create sent again, by a control plane that
+	// has not heard of it yet, makes nothing. Only a restart does.
+	Stopped bool `json:"stopped,omitempty"`
 }
 
 // Source is what one checkout is fetched from and cut from.

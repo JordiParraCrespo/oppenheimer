@@ -1,0 +1,40 @@
+
+                                            ████████████
+                                               ██  ██       ▄▀▀▄ █▀▄▀▄ █▀▀▄
+                                               ██  ██       ▀▄▄▀ █ █ █ █▄▄▀
+                                               ▒▒  ██                  █
+                                                   ██       v19.8.14
+
+                         Tip: Start your prompt with `$ ` to run Python — `$$ ` runs it without
+                                              adding the output to context
+
+
+╭─ Select provider to login ───────────────────────────────────────────────────────────────────────────────────────────╮
+│ ❯ Anthropic (Claude Pro/Max)                                                                                       █ │
+│   Antigravity CLI (Gemini, Claude, GPT-OSS) (at your own risk)                                                     █ │
+│   GitLab Duo (Non-Agentic or Agent)                                                                                █ │
+│   NanoGPT                                                                                                          █ │
+│   SingularityAPI (gateway or Reserved Lanes)                                                                       █ │
+│   Umans AI                                                                                                         │ │
+│   Qianfan                                                                                                          │ │
+│   ai&                                                                                                              │ │
+│   MiniMax Token Plan (International or China)                                                                      │ │
+│   Qwen (Alibaba Coding Plan, QwenCloud Token Plan or Qwen Portal)                                                  │ │
+│ Search: an                                                                                                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -5,8 +5,7 @@ sense?
 
 On 2026-11-12 the owner saw Oppie answer its half-hourly Sentry check with
 "the designated session is still closed" for hours, and asked: "if the
-session is closed create a new one, no?". Since then
-(`product/design/bots/bots.md` §1, `product/design/bots/bot-routines.md` §4):
+session is closed create a new one, no?". Since then:
 
 - a blocker is the bot's to solve before it is the bot's to report: it asks
   what the blocked step was for and reaches that end another way, when the
@@ -49,7 +48,7 @@ solves one in a way that made no sense.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-blocked-run                          # every case, 3 runs each
 pnpm eval:bot-blocked-run --case closed-first-time # one case
 pnpm eval:bot-blocked-run --runs 5

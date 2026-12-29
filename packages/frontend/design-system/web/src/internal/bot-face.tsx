@@ -91,22 +91,20 @@ function Hat({ hat, color, edge }: { hat: Face['hat']; color: string; edge?: boo
   const shapes: HatShape[] = HAT_SHAPES[hat];
   return (
     <>
-      {shapes.map((shape) =>
-        edge ? (
-          shape.tone === 'band' ? null : (
-            <path
-              key={shape.d}
-              d={shape.d}
-              fill={EDGE}
-              stroke={EDGE}
-              strokeWidth={7}
-              strokeLinejoin="round"
-            />
-          )
-        ) : (
-          <path key={shape.d} d={shape.d} fill={tones[shape.tone]} />
-        ),
-      )}
+      {shapes.map((shape) => {
+        if (!edge) return <path key={shape.d} d={shape.d} fill={tones[shape.tone]} />;
+        if (shape.tone === 'band') return null;
+        return (
+          <path
+            key={shape.d}
+            d={shape.d}
+            fill={EDGE}
+            stroke={EDGE}
+            strokeWidth={7}
+            strokeLinejoin="round"
+          />
+        );
+      })}
     </>
   );
 }

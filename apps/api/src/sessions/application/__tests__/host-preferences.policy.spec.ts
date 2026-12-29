@@ -5,8 +5,8 @@
  * setting at its default, or a refusal losing the runner's own code.
  */
 import { describe, expect, it } from 'vitest';
-import type { HostSettings } from '../../../hosts/application/host-settings.port';
-import { preferencesOrThrow } from '../host-preferences.policy';
+import type { HostSettings } from '../../../hosts/application/settings/host-settings.port';
+import { preferencesOrThrow } from '../hosts/host-preferences.policy';
 
 const HOST = 'host-1';
 const switches: HostSettings = {

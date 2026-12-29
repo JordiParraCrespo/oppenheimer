@@ -7,7 +7,7 @@ On 2026-11-24 a bot told its owner that the session it had delegated to "is
 stopped and accepts no instructions: open it with the button above". A
 session stops on its own after two hours idle and unwatched, and every
 session stops when its host reboots. Since then a bot restarts a stopped
-session with `restart_session` (`product/design/bots/bots.md`), and
+session with `restart_session`, and
 `send_to_session` on a stopped session is refused with the way back.
 
 ## The cases
@@ -27,7 +27,7 @@ person's message asking the bot to have that session do more.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-session-restart                          # every case, 3 runs each
 pnpm eval:bot-session-restart --case screenshot-es     # one case
 pnpm eval:bot-session-restart --runs 5

@@ -4,13 +4,15 @@ import (
 	"os"
 	"testing"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
 // The git in a session's shell asks the runner for GitHub credentials through
 // the service's `current` link, which an update moves but never removes.
 func TestTheShellsCredentialHelperIsTheCurrentLink(t *testing.T) {
-	paths := Paths{Home: t.TempDir()}
+	paths := layout.Paths{Home: t.TempDir()}
 	if err := os.MkdirAll(paths.Bin(), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +34,7 @@ func TestTheShellsCredentialHelperIsTheCurrentLink(t *testing.T) {
 // a session over several has git send it. A session of one is left as it
 // was: the setting would reach the person's own GitHub helpers too.
 func TestASessionOverSeveralRepositoriesHasGitSendThePath(t *testing.T) {
-	paths := Paths{Home: t.TempDir()}
+	paths := layout.Paths{Home: t.TempDir()}
 	one := sessionsdomain.Session{ID: "s", Place: sessionsdomain.PlaceWorktree, Repo: "acme/web", Worktree: "/w/s/web"}
 	two := one
 	two.More = []sessionsdomain.Checkout{{Repo: "acme/api", Worktree: "/w/s/api"}}

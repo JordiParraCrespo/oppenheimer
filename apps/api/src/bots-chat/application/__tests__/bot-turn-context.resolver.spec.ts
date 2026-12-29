@@ -12,7 +12,7 @@ import {
   personMemoryRepositoryFake,
   turnCredentialsFake,
 } from '../../../bots/__tests__/bots-ports.spec-support';
-import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
+import { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { flagEvaluatorFake } from '../../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import {
   botApprovalRepositoryFake,
@@ -125,6 +125,8 @@ function setup(
     hostConversation?: string;
     /** Whether the bot's owner can still act; they can by default. */
     ownerLeft?: boolean;
+    /** The zone of the last message the owner sent with one; none by default. */
+    lastTimeZone?: string;
     /** The loop `bot_engine` names for the workspace; the agent SDK by default. */
     engine?: 'sdk' | 'own';
   } = {},
@@ -169,6 +171,8 @@ function setup(
     botTurnRepositoryFake({
       findLastContext: async () => conversation.lastContext ?? null,
       findLastOnProvider: async () => conversation.lastOnProvider ?? null,
+      findLastTimeZone: async (_organizationId, userId) =>
+        userId === 'owner-1' ? (conversation.lastTimeZone ?? null) : 'Asia/Tokyo',
     }),
   );
   const resolver = new BotTurnContextResolver(
@@ -292,6 +296,20 @@ function setup(
 }
 
 describe('BotTurnContextResolver', () => {
+  // What breaks this: a message from WhatsApp names no zone, the bot is told
+  // UTC is yours, and "every day at 9" is saved two hours off.
+  it('gives a message that names no zone the last one its owner sent', async () => {
+    const at = new Date('2026-07-15T07:00:00Z');
+    const conversation = { lastTimeZone: 'Europe/Madrid' };
+    const usual = JSON.stringify(await setup(async () => [], conversation).resolve(at));
+    expect(usual).toContain('09:00 (Europe/Madrid');
+
+    const travelling = await setup(async () => [], conversation).resolve(at, 'America/New_York');
+    expect(JSON.stringify(travelling)).toContain('03:00 (America/New_York');
+
+    expect(JSON.stringify(await setup(async () => []).resolve(at))).toContain('07:00 (UTC');
+  });
+
   // What breaks this: the turn a yes opens read like any other, so it acts
   // before the call it approved reports, or says "on it" after the report.
   it('hands every turn to the approval-started policy: a message of yours runs as read', async () => {

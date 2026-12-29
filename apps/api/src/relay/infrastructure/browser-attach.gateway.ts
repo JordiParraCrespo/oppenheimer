@@ -10,6 +10,7 @@ import {
   ATTACH_CLOSE_CODES,
   type AttachmentChatMessage,
   type AttachmentHistoryPageMessage,
+  type AttachmentInputReceivedMessage,
   type AttachServerMessage,
   attachClientMessageSchema,
 } from '@oppenheimer/shared/protocol';
@@ -32,7 +33,7 @@ import { ABILITY, CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
 import type { CredentialOwner } from '../../auth/domain/scope-context.types';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../hosts/hosts.di-tokens';
 import type {
   AttachmentClosedReason,
@@ -44,7 +45,7 @@ import type {
 import { LINK_REGISTRY } from '../../links/links.di-tokens';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../organizations/organizations.di-tokens';
-import type { SessionInteractionPort } from '../../sessions/application/session-interaction.port';
+import type { SessionInteractionPort } from '../../sessions/application/activity/session-interaction.port';
 import {
   type AttachTicket,
   attachTicketKey,
@@ -90,7 +91,7 @@ const HISTORY_ASK_WAIT_MS = 15_000;
  * attachment lives in whichever process holds the socket. A timer on every
  * attachment bounds revocation to this interval on every replica, with no
  * pub/sub. Paired on purpose with `OWNER_RECHECK_MS` in
- * hosts/application/host-presence.resolver.ts: both re-check on the same minute.
+ * hosts/application/presence/host-presence.resolver.ts: both re-check on the same minute.
  */
 export const REAUTHORIZE_INTERVAL_MS = 60_000;
 
@@ -103,8 +104,8 @@ export const REAUTHORIZE_INTERVAL_MS = 60_000;
 export const ATTACH_PING_INTERVAL_MS = 15_000;
 
 /**
- * What a runner names to be invited to a direct path (`product/design/runner/direct-terminal-path.md`): it answers offers,
- * and it proves itself on the channel (`product/design/runner/peer-to-peer-and-the-host-proof.md`). The console refuses a channel
+ * What a runner names to be invited to a direct path: it answers offers,
+ * and it proves itself on the channel. The console refuses a channel
  * whose host has not signed it, so a runner without the proof would only cost
  * the reader a negotiation that ends on the relay anyway.
  */
@@ -278,12 +279,12 @@ export class BrowserAttachGateway {
   }
 
   /**
-   * Whether this attachment may move to a direct path (`product/design/runner/direct-terminal-path.md`), the ICE servers
-   * it gathers with and the host the browser pins the key of (`product/design/runner/peer-to-peer-and-the-host-proof.md`) if so.
+   * Whether this attachment may move to a direct path, the ICE servers
+   * it gathers with and the host the browser pins the key of if so.
    * Only for a runner that can answer and prove itself, for a
    * person the `terminal_direct_path` flag is on for, and not through a share
    * link: its audience may be anyone, and a host's upload is somebody's home
-   * connection (`product/design/runner/direct-terminal-path.md`, "Several browsers"). `null` keeps the attachment on the
+   * connection. `null` keeps the attachment on the
    * relay, and the browser is never told it could have been otherwise.
    */
   private directPathFor(claim: AttachTicket, link: RunnerLink): DirectPathOffer | null {
@@ -535,6 +536,15 @@ class BrowserAttachment implements AttachmentSink {
     });
   }
 
+  inputReceived(message: AttachmentInputReceivedMessage): void {
+    if (this.finished) return;
+    this.tell({
+      type: 'input.received',
+      bytes: message.bytes,
+      ...(message.resumed ? { resumed: true } : {}),
+    });
+  }
+
   /**
    * Whether the browser can take more: the socket is open and not too far
    * behind. A client that cannot keep up is disconnected, never allowed to
@@ -656,10 +666,25 @@ class BrowserAttachment implements AttachmentSink {
     this.onInput?.(bytes);
   }
 
-  private attach(viewport: { cols: number; rows: number; chatTail?: boolean }): void {
+  /**
+   * The browser's `inputStream`, for a runner that says how much of one it
+   * typed. A watcher types nothing, so there is nothing to say.
+   */
+  private countedInput(inputStream: string | undefined): string | undefined {
+    if (this.readOnly || !this.link.capabilities.includes('attachment.input.received')) return;
+    return inputStream;
+  }
+
+  private attach(viewport: {
+    cols: number;
+    rows: number;
+    chatTail?: boolean;
+    inputStream?: string;
+  }): void {
     if (this.attached || this.finished || this.attachmentId === null) return;
     if (this.viewportTimer) clearTimeout(this.viewportTimer);
     this.attached = true;
+    const inputStream = this.countedInput(viewport.inputStream);
     const sent = this.link.send({
       type: 'session.attach',
       commandId: this.commandId,
@@ -670,6 +695,7 @@ class BrowserAttachment implements AttachmentSink {
       rows: viewport.rows,
       ...(this.readOnly ? { readOnly: true } : {}),
       ...(viewport.chatTail && this.chatAsksOlder() ? { chatTail: true } : {}),
+      ...(inputStream ? { inputStream } : {}),
     });
     if (!sent) {
       this.closed('link_lost');
@@ -680,6 +706,7 @@ class BrowserAttachment implements AttachmentSink {
       window: this.claim.window,
       ...this.directPath.invitation(),
       ...(this.answersHistory() ? { history: true as const } : {}),
+      ...(inputStream ? { input: true as const } : {}),
     });
   }
 

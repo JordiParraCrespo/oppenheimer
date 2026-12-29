@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SessionStateChangedDomainEvent } from '../domain/events/session-state-changed.domain-event';
 import { SessionTerminalMatchedDomainEvent } from '../domain/events/session-terminal-matched.domain-event';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
-import { SessionTerminalWatchEntity } from '../domain/session-terminal-watch.entity';
+import { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 
 /**
