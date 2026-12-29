@@ -95,7 +95,7 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 		id = "agy:line-" + strconv.Itoa(c.lines)
 	}
 
-	last := c.last
+	last, retried := c.last, c.retried
 	c.last, c.retried = step.StepIndex, ""
 
 	switch {
@@ -114,6 +114,10 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 			out = interrupted(c.open, c.openAt)
 		case c.open != "":
 			out = c.failure(last, step.StepIndex)
+			if out == nil && retried != "" {
+				// No error ended it, so the person did, between two tries.
+				out = interrupted(c.open, c.openAt)
+			}
 		}
 		c.leaveOpen(id, step)
 		c.compacts = strings.HasPrefix(userText(step.Content), "/compact")

@@ -629,6 +629,7 @@ func TestATurnStoppedInTodaysAgyEndsOnce(t *testing.T) {
 		"two commands": {agyCommands,
 			`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
 			`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`},
+		"between two tries": {`{"step_index":1,"source":"SYSTEM","type":"ERROR_MESSAGE","status":"DONE","error":"API error (attempt 1): Error 429"}`},
 	} {
 		next := `{"step_index":9,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"go on"}`
 		got := agyLines(t.TempDir(), append(append([]string{agyPrompt}, lines...), next)...)
