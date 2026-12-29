@@ -53,7 +53,7 @@ export class SendTelegramMessageCommandHandler
     if (found.isNone()) throw new TelegramAccountNotFoundError();
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    if (account.status !== 'connected') {
+    if (!account.isConnected) {
       throw new TelegramNotConnectedError({ detail: `The Telegram bot is ${account.status}.` });
     }
 

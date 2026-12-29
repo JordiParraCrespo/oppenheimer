@@ -30,7 +30,7 @@ without the change (the tool is not called, the rule is ignored), see it
 fail, then make the change and see it pass. A new behaviour with no eval
 that fits gets an eval of its own: copy the closest one here, keep its
 `run.ts` on `../bot-turn.ts` (the transport, and importing it is what records a
-green exit), and add a `pnpm eval:<name>` script.
+green exit), and add a `pnpm eval:<name>` script and its row in the table below.
 
 ## Which eval covers what
 
@@ -47,7 +47,9 @@ green exit), and add a `pnpm eval:<name>` script.
 | A list of repositories cut short read as partial, not as proof one does not exist (`github/tools.repositories-installation-cut-short`) | `pnpm eval:bot-repository-list` |
 | Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Working with sessions"'s "Closing it"), `close_session` | `pnpm eval:bot-session-housekeeping` |
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
-| Babysitting a session: the day-with-nothing-new wake (`sessions/wake.quiet-a-day`), cloud sessions watch-only (`sessions/system-working-on-code`, `sessions/tools.cloud-watch-only`) | `pnpm eval:bot-session-babysit` |
+| A stopped session brought back by the bot itself: `restart_session`, `send_to_session` on a stopped one | `pnpm eval:bot-session-restart` |
+| Babysitting a session: the day-with-nothing-new wake (`sessions/wake.quiet-a-day`), cloud sessions watch-only (`sessions/system-working-with-sessions`, `sessions/tools.cloud-watch-only`) | `pnpm eval:bot-session-babysit` |
+| Which notice is urgent: `notify` and its `urgent` (`core/tools-notice.notify`, `.notify-urgent`) | `pnpm eval:bot-urgent-notice` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |
 | Making and running automations, and which work is a routine (`automations_create`, `automations_run`, `routines/tools-automation-write`) | `pnpm eval:bot-automations` |
@@ -61,6 +63,7 @@ green exit), and add a `pnpm eval:<name>` script.
 | Which language a reply is in: the message's over a saved preference, an explicit ask or the job over both (`core/system-tone`, `core/system-documents.language-note`) | `pnpm eval:bot-language` |
 | Getting started, a new bot's first reply | `pnpm eval:bot-first-chat` |
 | Product lookup: `product_lookup`, `web/tools-product-lookup.md`, `bot-product-lookup.policy.ts` | `pnpm eval:bot-product-lookup` |
+| Cards in the chat: `show_visual`, `ask_form`, `ask_user`, for a bot and for a session's agent | `pnpm eval:agentic-ui:bots`, `pnpm eval:agentic-ui:sessions` |
 | Reactions: `react`, the reaction line of how a turn goes | `pnpm eval:bot-react` |
 | Chat effects: `play_effect`, `core/tools-effects` | `pnpm eval:bot-effect` |
 | Artifacts: `publish_artifact`, `share_artifact`, `unshare_artifact`, `core/tools-artifacts` | `pnpm eval:bot-artifacts` |
@@ -74,6 +77,7 @@ green exit), and add a `pnpm eval:<name>` script.
 | The core system prompt, the toolbox, the agent engines | the bot evals nearest the change, `--runs 1` each; the whole set before a large change |
 | Session titles: `session-name.policy.ts`, `prompts/system/title.md` | `pnpm eval:session-title` |
 | The voice polish | `node scripts/evals/voice/run.mjs` (needs recorded clips; its README) |
+| Whether a bot builds a program once and runs it again in a fresh conversation: the home's manual before the API sent one (a spike) | `node scripts/evals/bot-home/run.mjs` (its README) |
 | A bot's home on its host: the manual and documents the API sends (`core/system-home`, the home rows of `SECTIONS`, `BotHomeTurnFiles`), the runner's home and its git | `node scripts/evals/bot-home-live/run.mjs --runner <binary> --as <user>` (the local stack, a runner built from the branch; its README) |
 
 The evals for the agents' own skills and rules (`autoreview`,

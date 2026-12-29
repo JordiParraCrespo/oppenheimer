@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
+import { configStub } from '../../config/__tests__/config-stub';
 import { AbilityFactory } from '../application/ability.factory';
 import { GlobalRoleRegistry } from '../application/global-role.registry';
 import { RoleGrantPolicy } from '../application/role-grant.policy';
@@ -41,7 +42,7 @@ export function abilityFactoryFake(answers: Partial<AbilityFactory> = {}) {
 export function roleGrantPolicyFake(answers: Partial<RoleGrantPolicy> = {}) {
   const fake = fakeOf<RoleGrantPolicy>('RoleGrantPolicy');
   return fake.track(
-    Object.assign(new RoleGrantPolicy(abilityFactoryFake()), {
+    Object.assign(new RoleGrantPolicy(abilityFactoryFake(), configStub()), {
       assertGrantable: vi.fn(answers.assertGrantable ?? fake.unexpected('assertGrantable')),
       assertCanModify: vi.fn(answers.assertCanModify ?? fake.unexpected('assertCanModify')),
       assertCanCreateGlobal: vi.fn(

@@ -97,7 +97,9 @@ vars, the error boundaries, the `AuthGate`.
 - **Subscribe at the leaf.** A `useWatch` takes `control` and runs in the
   component that shows the value, never in the screen above it.
 - **An effect synchronises with something outside React, and says what.** Biome
-  forbids `useEffect` outside `hooks/`, the root layout included.
+  forbids `useEffect` outside `hooks/`, the root layout included, and
+  `effect-sets-state` (`pnpm check:practices`) refuses what one sets or fetches
+  as it runs.
 - **The React Compiler is on** (`experiments: { reactCompiler: true }` in
   `app.config.ts`). No `useMemo`, `useCallback` or `memo` outside `hooks/`;
   Biome forbids the import.
@@ -154,6 +156,10 @@ kit already ships,
 no `refetchInterval`, a section that says when its Suspense read fails later,
 and that this app carries a README, an AGENTS.md linking a rule file, and this
 document.
+
+`pnpm check:practices` — the rules of `.agents/rules/` that a script can see: a
+form that loses what was typed, a limit written a second time, a condition on a
+record that two screens decide. Each is a file in `scripts/practices/`.
 
 Biome (`overrides` in `biome.json`) — no `useEffect` outside `hooks/`, no
 `useMemo`/`useCallback`/`memo` outside `hooks/`, no nested components.

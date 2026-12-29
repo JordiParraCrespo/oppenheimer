@@ -2,6 +2,7 @@ import { defineAbilitiesFromPermissions, type PermissionDefinition } from '@oppe
 import { None } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { configStub } from '../../../../config/__tests__/config-stub';
 import { abilityFactoryFake } from '../../../__tests__/roles-collaborators.spec-support';
 import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import { RoleGrantPolicy } from '../../../application/role-grant.policy';
@@ -33,6 +34,7 @@ describe('CreateRoleHttpController with no active organization', () => {
         abilityFactoryFake({
           createForUser: vi.fn().mockResolvedValue(ability),
         }),
+        configStub(),
       ),
     );
     const commandBus = {

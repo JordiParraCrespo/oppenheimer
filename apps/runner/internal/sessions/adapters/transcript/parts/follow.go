@@ -448,22 +448,31 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 		say(part.ID, start, chat.Block{Type: "tool_use", ID: part.CallID, Name: name, Input: input, Truncated: cut})
 		f.sent[part.ID] = sentCall
 	}
-	if state.Status != "completed" && state.Status != "error" {
+	if !hasEnded(part) {
 		return
 	}
 	f.sent[part.ID] = sentAll
-	output, failed := state.Output, state.Status == "error"
-	if failed {
+	output := state.Output
+	if state.Status == "error" {
 		output = state.Error
 	}
-	failed = failed || exitedBadly(part)
 	text, cut := chat.Truncate(output, chat.ToolResultMax)
 	f.add(chat.Entry{
 		Type: "user", UUID: part.ID + ":result", Timestamp: stamp(end),
 		Message: chat.Message{Role: "user", Content: []chat.Block{{
-			Type: "tool_result", ToolUseID: part.CallID, IsError: failed, Content: text, Truncated: cut,
+			Type: "tool_result", ToolUseID: part.CallID, IsError: failed(part), Content: text, Truncated: cut,
 		}}},
 	})
+}
+
+// hasEnded reports whether a call has its result.
+func hasEnded(part Part) bool {
+	return part.State.Status == "completed" || part.State.Status == "error"
+}
+
+// failed reports whether a call that ended did so badly.
+func failed(part Part) bool {
+	return part.State.Status == "error" || exitedBadly(part)
 }
 
 // exitedBadly reports whether part is a command the store calls completed

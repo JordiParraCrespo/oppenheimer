@@ -11,8 +11,8 @@ function TooltipProvider({ delay = 300, ...props }: TooltipPrimitive.Provider.Pr
 
 /**
  * Tooltip — for icon-only controls. Inverted: the foreground colour as fill,
- * 12px, 6px radius, no arrow, fades in over 140ms. Every IconButton without a
- * visible label gets one.
+ * 12px, 6px radius, no arrow, fades in over 140ms. Every icon-only button has one,
+ * or a `title`, with the words of its `aria-label`.
  */
 function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;

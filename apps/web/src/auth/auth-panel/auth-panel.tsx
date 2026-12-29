@@ -15,8 +15,8 @@ const SLIDES = [
  * a 4:5 portrait) centred in the column and shrinking with it, never the
  * whole half of the viewport. Purely atmosphere: it is hidden below 900px,
  * where the form takes the full width. The imagery is this app's, in
- * `public/imagery/`, which is why the panel is a feature section and not
- * part of the kit's layout.
+ * `public/imagery/`, which is why the panel is the app's and not part of the
+ * kit's layout.
  */
 export function AuthPanel({ className }: { className?: string }) {
   const { t } = useTranslation();

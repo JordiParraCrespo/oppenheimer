@@ -1,21 +1,22 @@
 ---
 name: scaffold-module
-description: Scaffold a new Domain-Driven Hexagon module in the Oppenheimer NestJS API (apps/api). Use when the user asks to create a new API module, feature, resource, or endpoint group in apps/api, or mentions adding a domain/aggregate to the backend. Generates a skeleton that satisfies the module contract (`pnpm check:api-structure`) and the dependency-cruiser boundary rules.
+description: Scaffold a new Domain-Driven Hexagon module in the Oppenheimer NestJS API (apps/api). Use when the user asks to create a new API module, feature, resource, or endpoint group in apps/api, or mentions adding a domain/aggregate to the backend. Generates a skeleton that satisfies the module contract (`pnpm check:api-structure`), the dependency-cruiser boundary rules and the practices (`pnpm check:practices`).
 ---
 
 # Scaffold an API module (Domain-Driven Hexagon)
 
 Generate a module under `apps/api/src/<module>/` that satisfies the **module
-contract** in `apps/api/ARCHITECTURE.md`. Two checks hold it, and a scaffold
-that does not pass both is not done:
+contract** in `apps/api/ARCHITECTURE.md`. Three checks hold it, and a scaffold
+that does not pass them all is not done:
 
 ```bash
 pnpm check:api-structure                # where a file may live, what it may be called
 pnpm --filter @oppenheimer/api arch     # what it is then allowed to import
+pnpm check:practices                    # how the code in it is written, as far as a script can see
 ```
 
 `references/templates.md` is a whole module, `bookmarks`, written file by file
-and run through both checks and the compiler: a paginated read the module
+and run through all three and the compiler: a paginated read the module
 owns, a tenant-scoped repository port and its adapter, a command, and a mapper
 that only translates. Start from it. In the codebase, `users/` is the
 reference for a non-tenant aggregate, `projects/` and `hosts/` for tenant-scoped
@@ -47,7 +48,7 @@ Ask for / infer:
 **Do not work from a copy of it.** The closed set of layer directories and the
 file names each admits live in `apps/api/ARCHITECTURE.md`, and
 `pnpm check:api-structure` (`scripts/check-api-structure.mjs`, its `LAYERS`
-table) is that table executable. Read the page, generate, then run both
+table) is that table executable. Read the page, generate, then run the three
 checks — they will name anything the skeleton got wrong, in the words the
 contract uses.
 
@@ -276,4 +277,5 @@ TypeORM CLI and the seed find it by its path, `database/*.orm-entity.ts`.
 4. If endpoints changed: `pnpm generate:api-client`.
 5. Add a changeset: `pnpm changeset`.
 6. Verify: `pnpm check:api-structure`, `pnpm --filter @oppenheimer/api arch`,
-   `pnpm --filter @oppenheimer/api lint`, `pnpm --filter @oppenheimer/api test`.
+   `pnpm check:practices`, `pnpm --filter @oppenheimer/api lint`,
+   `pnpm --filter @oppenheimer/api test`.

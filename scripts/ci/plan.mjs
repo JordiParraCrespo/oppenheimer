@@ -3,12 +3,13 @@
  * and what it waits for. Building the list runs nothing, so the selection is
  * testable (`plan.test.mjs`); `run.mjs` executes it.
  *
- * A step is `{ id, job, name, command, args, env?, after? }`. Steps of one job
- * run in order and the job stops at its first failure; jobs run side by side.
- * `after` names steps of other jobs this one waits for, and a step whose wait
- * failed does not run. The waits are what keeps two Turborepo runs from
- * building the same package at once: `test/turbo build` is the one build, and
- * everything that reads `dist/` waits for it.
+ * A step is `{ id, job, name, command, args, env?, after?, lane? }`. The steps of
+ * a job, or of a lane of it, run in order and stop at the first that fails; jobs
+ * run side by side, and so do the lanes of one. `after` names steps of other jobs
+ * this one waits for, and a step whose wait failed does not run. The waits are
+ * what keeps two Turborepo runs from building the same package at once:
+ * `test/turbo build` is the one build, and everything that reads `dist/` waits
+ * for it.
  */
 
 import { readFileSync } from 'node:fs';
@@ -16,11 +17,11 @@ import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isTool } from './selection.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export const JOBS = ['lint', 'evals', 'go', 'test', 'services', 'integration', 'e2e'];
-/** The jobs `--skip` accepts; `services` follows from integration and e2e. */
+/** The jobs `--skip` accepts; `services`, the one other, follows from integration and e2e. */
 export const SKIPPABLE = ['lint', 'evals', 'go', 'test', 'integration', 'e2e'];
 
 const BUILD = 'test/turbo build';
@@ -50,6 +51,21 @@ function browserSuite(name, dir, env) {
   const run = ['run', '--rm', '--ipc=host', '--user', user, '-e', 'HOME=/tmp', '-v', mount];
   return ['docker', [...run, '-w', dir, image, 'node', locate('@playwright/test/cli'), 'test']];
 }
+
+/**
+ * How many packages' tests run at a time, rather than the fifteen of `turbo.json`:
+ * each runs its own pool of workers. On GitHub's VM two, since many at once starved
+ * it until a test on the real clock ran past its timeout and the runner was lost
+ * (main-red #1066, as #595 was for every job at once). A contributor's machine takes
+ * half its cores, unless `TURBO_CONCURRENCY` says otherwise: with all fifteen, four
+ * cores time tests out too.
+ */
+function testConcurrency(env, cores) {
+  if (env.GITHUB_ACTIONS) return ['--concurrency=2'];
+  if (env.TURBO_CONCURRENCY) return [];
+  return [`--concurrency=${Math.max(2, Math.floor(cores / 2))}`];
+}
+
 const AGENTS_SDK = '@oppenheimer/agents-sdk';
 const STACK_UP = 'services/stack up';
 
@@ -57,7 +73,9 @@ const STACK_UP = 'services/stack up';
  * @param {object} selection  `affected.mjs`'s outputs: scope, packages,
  *   filters, lintOnly (the changed files that the lint job reads and that force
  *   no full run), apiSuites (false when nothing that the API's suites check has
- *   changed), auditEval (false when nothing the frontend audit eval runs changed),
+ *   changed), go (false when nothing the Go job reads changed, though a package
+ *   it covers is affected), auditEval (false when nothing the frontend audit
+ *   eval runs changed),
  *   consoleFiles (the changed console sources, when they are all that needs
  *   the console's tests; null runs the whole suite)
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
@@ -72,6 +90,7 @@ export function plan(
     filters,
     lintOnly = [],
     apiSuites = true,
+    go = true,
     auditEval = true,
     consoleFiles = null,
   },
@@ -110,6 +129,13 @@ export function plan(
   // and the client side can each go stale alone.
   const needsApiClient = apiChanged || touches('@oppenheimer/api-client');
 
+  // The tests of our own tools take minutes, and only a change of a tool breaks them.
+  const toolsChanged = scope === 'all' || lintOnly.some(isTool);
+  // The evals start some of the tools, and this pipeline's own tests read both, and the scripts
+  // of the root package.json.
+  const evalsChanged =
+    toolsChanged || lintOnly.some((file) => /^(scripts\/evals\/|package\.json$)/.test(file));
+
   // The checks that read the API alone have nothing to say about a change to
   // the console; an edit to a check itself (`lintOnly`) runs them all.
   const backend = scope === 'all' || lintOnly.length > 0 || apiChanged || needsPublicApi;
@@ -127,29 +153,32 @@ export function plan(
     add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings'], { lane: 'lint api' });
   // The comment standard (`.claude/skills/deslop/SKILL.md`): its five mechanical shapes.
   add('lint', 'Comment standard', 'pnpm', ['check:comments'], { lane: 'lint repo' });
+  // The written rules a script can see (`scripts/practices/`), against ledgers of
+  // the old breaches. With them, the tests of our tools that read the repository: any
+  // branch can break one.
+  add('lint', 'Practices', 'pnpm', ['check:practices'], { lane: 'lint practices' });
+  if (toolsChanged) {
+    // The practices one by one.
+    add('lint', 'Tests of the practices', 'pnpm', ['test:practices'], { lane: 'lint practices' });
+    // What the hooks of an agent's session (`.agents/hooks/`) refuse and let through, case by case.
+    add('lint', 'Agent hooks', 'pnpm', ['check:hooks'], { lane: 'lint repo' });
+  }
   // Which workspace package may depend on which: a new edge joins the list or fails. With it,
   // two tests that read files of several packages, so any branch can break one: of `.env.example`,
   // and of the two copies of the cloud chat hook.
   add('lint', 'Dependency map', 'pnpm', ['check:dependency-map'], { lane: 'lint repo' });
   add('lint', 'Feature flags', 'pnpm', ['check:flags']);
-  // The agent git guard (`.agents/hooks/git-guard.mjs`): its policy, case by case.
-  add('lint', 'Agent git guard', 'pnpm', ['check:hooks'], { lane: 'lint repo' });
   add('lint', 'Dev bootstrap', 'pnpm', ['check:bootstrap'], { lane: 'lint repo' });
-  // The bot launch eval's grader and cases (`scripts/evals/bot-session-launch/`):
-  // the eval itself needs a bot on a model, so it runs by hand.
-  add('lint', 'Bot launch eval grader', 'node', [
-    '--test',
-    'scripts/evals/bot-session-launch/run.test.mjs',
-  ]);
-  // The autoreview eval's fixtures and grader (`scripts/evals/autoreview/`):
-  // every case parses, adds only new files and is graded as its pull request
-  // says. The eval itself needs a reviewer on a model, so it runs by hand.
-  add('lint', 'Autoreview eval fixtures', 'node', [
-    '--test',
-    'scripts/evals/autoreview/run.test.mjs',
-  ]);
+  // The tests an eval has of its own: that its cases can be read, and that its
+  // grader tells a good answer from a bad one. The evals themselves need an
+  // agent on a model, so they run by hand. `run.test.mjs` holds the cases to the
+  // repository, so it runs whatever changed.
+  const evalTests = `scripts/evals/*/${evalsChanged ? '*' : 'run'}.test.mjs`;
+  add('lint', 'Eval graders and cases', 'node', ['--test', evalTests]);
   // This pipeline's own selection and runner.
-  add('lint', 'CI selection and runner', 'pnpm', ['check:ci'], { lane: 'lint repo' });
+  if (evalsChanged) {
+    add('lint', 'CI selection and runner', 'pnpm', ['check:ci'], { lane: 'lint repo' });
+  }
   // The pending changesets assemble into the plan the Release workflow builds
   // on main; a changeset mixing an ignored package with versioned ones fails here.
   add('lint', 'Changesets', 'pnpm', ['check:changesets']);
@@ -220,8 +249,9 @@ export function plan(
   // The frontend audit's fixtures: each case still typechecks, and the
   // mechanical checks fail only where the case says they should. Slow (its
   // own worktree, and every whole-console check run over it), so it is a job of its
-  // own, and runs when the eval changes and on the scheduled run, which
-  // catches the console moving under a case.
+  // own, and runs when the eval or a check that it uses changed, and with `--all`:
+  // the scheduled run catches the console moving under a case. What a new practice
+  // refuses in one shows in the eval's own tests, above.
   if (!dirty && auditEval) {
     // After the unit tests, not beside them: the two are the run's heaviest
     // CPU, and together on four cores a synchronous 300ms test hit vitest's
@@ -240,7 +270,8 @@ export function plan(
   // packages are read for what they import but not reported on (its `ignore`).
   if (backend)
     add('lint', 'Unused backend exports', 'pnpm', ['check:unused:backend'], { lane: 'lint api' });
-  // Last: both read the workspace packages' `dist/`, so they wait for the build.
+  // These two read the workspace packages' `dist/`, so they wait for the build, where this
+  // run has one, in a lane of their own: the rest of the job does not wait with them.
   if (any) {
     add('lint', 'Architecture boundaries', 'pnpm', ['turbo', 'run', 'arch', ...filters], {
       ...afterBuild(),
@@ -254,11 +285,13 @@ export function plan(
 
   if (dirty) return steps;
 
-  let goTouched =
-    packages.some((name) => name.startsWith('@oppenheimer/go-')) || touches('@oppenheimer/runner');
-  // e2e/netsim, the network simulator, is a Go module inside the e2e package.
-  goTouched ||= touches('@oppenheimer/e2e');
-  if (goTouched) {
+  // Three ways in: the shared modules, the runner, and the network simulator
+  // (`e2e/netsim`), a Go module inside the e2e package.
+  const goSelected =
+    packages.some((name) => name.startsWith('@oppenheimer/go-')) ||
+    touches('@oppenheimer/runner') ||
+    touches('@oppenheimer/e2e');
+  if (go && goSelected) {
     // After the build and the generated-files check: both have
     // `packages/shared` write the runner's `*.gen.go`, and a Go step reading
     // one mid-write fails to parse it.
@@ -278,14 +311,14 @@ export function plan(
     // (`CGO_ENABLED` is 0 without one); a machine that lacks it says so in the
     // step's log and runs the same tests plain. Always
     // `-count=1`: Go's own cache does not notice a change to a file outside
-    // the module, and tests here read some (the dotenv fixtures, errors.md).
+    // the module, and tests here read some (`errors.md`, the link's schema).
     add('go', 'go test', 'sh', [
       '-c',
       `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race -count=1 github.com/jordiparracrespo/oppenheimer/...`,
     ]);
     // On a full run only: an advisory is published whenever someone finds a
     // hole, whatever a branch changed. The scheduled run on main is the one
-    // meant to find it; a branch that touches no one package runs it too.
+    // meant to find it; a branch that needs a full run has it too.
     if (scope === 'all') {
       add('go', 'known vulnerabilities', 'sh', [
         '-c',
@@ -339,19 +372,11 @@ export function plan(
         'node scripts/check-api-client.mjs && node --test scripts/check-api-client.test.mjs',
       ]);
     }
-    // The go job runs every Go module's tests once; Turborepo would run them again.
-    const notGo = goTouched ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner'] : [];
-    // On GitHub's VM, two packages' tests at a time rather than Turborepo's
-    // ten: each runs its own pool of workers, and ten at once starved the VM
-    // until a test on the real clock ran past its timeout and the runner was
-    // lost (main-red #1066, as #595 was for every job at once). A
-    // contributor's machine takes half its cores, unless `TURBO_CONCURRENCY`
-    // says otherwise: at Turborepo's fifteen, four cores time tests out too.
-    const testConcurrency = env.GITHUB_ACTIONS
-      ? ['--concurrency=2']
-      : env.TURBO_CONCURRENCY
-        ? []
-        : [`--concurrency=${Math.max(2, Math.floor(cores / 2))}`];
+    // The go job runs every Go module's tests once, or has none to run;
+    // Turborepo would run them again.
+    const notGo = goSelected
+      ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner']
+      : [];
     if (consoleFiles) {
       // Vitest follows the imports from each spec, `import()` included, and
       // runs those that lead to one of these files. A spec that reads a source
@@ -373,7 +398,7 @@ export function plan(
         'test',
         ...filters,
         ...notGo,
-        ...testConcurrency,
+        ...testConcurrency(env, cores),
         ...force,
       ]);
     }
@@ -440,9 +465,10 @@ export function plan(
   return steps;
 }
 
-/** What to run once every step has finished, whatever happened. */
-export function teardown(steps) {
-  if (!steps.some((s) => s.job === 'services')) return null;
+/** What to run once the run is over, whatever happened, by the rows of its steps. */
+export function teardown(rows) {
+  // A stack that no step has touched is still the one of whoever brought it up.
+  if (!rows.some(({ job, status }) => job === 'services' && status !== 'not run')) return null;
   // The stack decides: a console it serves (`up --web`, for the screenshots)
   // keeps it up, with the API this run built; otherwise it comes down.
   return ['node', ['scripts/stack/stack.mjs', 'down', '--keep-console']];

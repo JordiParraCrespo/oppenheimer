@@ -45,6 +45,7 @@ test('a note that names no reason is not a reason', () => {
 
 test('a limit from a constant or a caller is not fixed, and a comment is not code', () => {
   assert.deepEqual(kinds('f({ limit: PAGE_MAX });\nf({ limit });\n// e.g. { limit: 100 }\n'), []);
+  assert.deepEqual(kinds('<ul>\n  {/* limit: 50 */}\n</ul>'), []);
 });
 
 test('slicing a page or an offset in the browser is reported, other slices are not', () => {

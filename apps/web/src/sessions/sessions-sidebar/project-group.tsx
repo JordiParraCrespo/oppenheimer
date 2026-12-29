@@ -19,9 +19,9 @@ import { ProjectGroupBody } from './project-group-body';
  * project's header starts a session in it; the project itself is managed
  * from Plan's Projects view. The header's ellipsis, or a right-click on it,
  * hides or deletes every session the group lists (`useGroupSessionsMenu`). Its
- * rows (`SessionRows`) own their ages' clock. It is a section rather than a
- * component because the header's "one of mine is open" mark subscribes to the route, a boolean per
- * group, so a navigation re-renders only the groups whose mark moved.
+ * rows (`SessionRows`) own their ages' clock. The header's "one of mine is
+ * open" mark subscribes to the route here, a boolean per group, so a
+ * navigation re-renders only the groups whose mark moved.
  *
  * A project's group drags by its header among the others, and its rows are a
  * `SortableGroup` that takes sessions, folded or empty; the group with no

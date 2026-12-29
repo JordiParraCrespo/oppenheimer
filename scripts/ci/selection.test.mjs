@@ -1,6 +1,8 @@
 // What a changed file outside every package does to a CI run. The regression
 // each case guards: a budget bump or a check's own edit forcing a full run
-// again, or a CI script edit that stops forcing one.
+// again, or a CI script edit that stops forcing one. One case reads the packages'
+// `turbo.json`, which a branch can change without touching the pipeline, so
+// `pnpm check:practices` runs this file on every branch.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { matchesGlob } from 'node:path';
@@ -10,6 +12,7 @@ import {
   auditEvalNeeded,
   classify,
   consoleFilesToFollow,
+  goNeeded,
   OWNED_PATHS,
   readsFromDisk,
   rootManifestChange,
@@ -43,6 +46,7 @@ test('a repo check the lint job runs, or its test, forces no full run', () => {
     'scripts/check-duplication.test.mjs',
     'scripts/dependency-map.json',
     'scripts/duplication-budget.json',
+    'scripts/environment-coverage.test.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
@@ -55,7 +59,6 @@ test("the frontend's checks and their helpers select nothing", () => {
     'scripts/frontend-structure-debt.mjs',
     'scripts/module-boundaries.test.mjs',
     'scripts/module-layout.mjs',
-    'scripts/nested-ternaries.mjs',
     'scripts/react-effects.mjs',
     'scripts/scaffold-feature.mjs',
     'scripts/skeleton-slab-debt.mjs',
@@ -66,6 +69,19 @@ test("the frontend's checks and their helpers select nothing", () => {
     'scripts/ui-catalog.mjs',
     'scripts/control-heights.test.mjs',
     'scripts/control-height-debt.mjs',
+  ];
+  assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
+});
+
+test('the practices, the hooks and their tests force no full run', () => {
+  const files = [
+    '.agents/hooks/verify-guard.mjs',
+    '.claude/hooks/oppenheimer-cloud-chat.mjs',
+    '.claude/settings.json',
+    'packages/tsconfig/depcruise/api-modules.cjs',
+    'scripts/check-practices.test.mjs',
+    'scripts/practices/raw-time.mjs',
+    'scripts/practices/raw-time.ledger.json',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
@@ -288,10 +304,14 @@ test('a new eval or repo check in the root package.json runs lint, and any other
   assert.equal(rootManifestChange(before, with_({ test: 'b' })), 'global');
   // Lint runs this one only with the web app, so lint alone could skip it.
   assert.equal(rootManifestChange(before, with_({ 'check:singletons': 'b' })), 'global');
+  // And these only when one of our tools changed.
+  for (const name of ['check:hooks', 'test:practices']) {
+    assert.equal(rootManifestChange(before, with_({ [name]: 'b' })), 'global', name);
+  }
   // This one runs whatever changed, as most checks do.
   assert.equal(rootManifestChange(before, with_({ 'lint:design': 'b' })), 'lint-only');
   // A name that only begins like one of these is of another script.
-  assert.equal(rootManifestChange(before, with_({ 'check:singletons:new': 'b' })), 'lint-only');
+  assert.equal(rootManifestChange(before, with_({ 'check:hooks:new': 'b' })), 'lint-only');
   assert.equal(rootManifestChange(before, with_({ 'lint:design:new': 'b' })), 'global');
   const dependency = manifest(JSON.parse(before).scripts, { devDependencies: { turbo: '3' } });
   assert.equal(rootManifestChange(before, dependency), 'global');
@@ -345,4 +365,28 @@ test('a source that reads others from disk is told apart from one that imports t
 
 test("the backend's unused-code config runs the check it configures", () => {
   assert.deepEqual(classify(['knip.backend.json']).lintOnly, ['knip.backend.json']);
+});
+
+// Every change to the shared schemas selects the runner, and ran Go's lint,
+// tests and four builds on Go code that was the same as on main.
+test('the Go job is needed for a change to what it reads, and not for one that only selects the runner', () => {
+  for (const file of [
+    'apps/runner/internal/link/link.go',
+    // What a change to the link protocol writes, and commits.
+    'apps/runner/internal/link/protocol.gen.go',
+    'packages/go/core/crash/crash.go',
+    'e2e/netsim/main.go',
+    'go.work',
+    '.golangci.yml',
+    'apps/docs/docs/errors.md',
+    // The host's facts are written by hand in Go: only a runner test, reading
+    // this, tells that the two drifted apart.
+    'packages/shared/protocol-schema/protocol.schema.json',
+  ]) {
+    assert.equal(goNeeded(['README.md', file]), true, file);
+  }
+  assert.equal(
+    goNeeded(['packages/shared/src/agents/catalog.ts', 'e2e/tests/api/bots.spec.ts']),
+    false,
+  );
 });

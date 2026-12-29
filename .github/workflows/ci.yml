@@ -5,6 +5,8 @@ name: CI
 # here; each carries the report of the same command, run before it was pushed
 # (a run queued for a shared runner took most of an hour for a few minutes of
 # work). A red run opens the `main-red` issue, and the next green run closes it.
+# A schedule that finds main where its last green run left it, less than a day
+# ago, runs nothing.
 on:
   schedule:
     - cron: '17 */4 * * *'
@@ -16,9 +18,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Main often stands still for hours, and testing the same commit again was
+  # half of this workflow's machine time.
+  due:
+    name: Is there something to test
+    runs-on: gha-vm
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: scripts/ci
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - id: due
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ci/due.mjs
+
   ci:
     name: CI (pnpm ci:local --all)
     runs-on: gha-vm
+    needs: due
+    # Also when the job above was lost: only its "false" skips a run.
+    if: ${{ !cancelled() && needs.due.outputs.due != 'false' }}
     permissions:
       contents: read
       issues: write
@@ -107,8 +134,8 @@ jobs:
   report-unheard:
     name: Report a run that could not
     runs-on: gha-vm
-    needs: ci
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.ci.outputs.reported != 'success' }}
+    needs: [due, ci]
+    if: ${{ !cancelled() && needs.due.outputs.due != 'false' && github.ref == 'refs/heads/main' && needs.ci.outputs.reported != 'success' }}
     permissions:
       contents: read
       issues: write
@@ -128,6 +155,7 @@ jobs:
     runs-on: gha-vm
     # Only an image of a commit that passed every job.
     needs: ci
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
     permissions:
       contents: read
       packages: write

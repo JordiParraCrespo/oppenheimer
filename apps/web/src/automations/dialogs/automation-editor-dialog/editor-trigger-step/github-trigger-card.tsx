@@ -58,6 +58,7 @@ export function GithubTriggerCard({
 
   const picked = repositories.filter((repository) => card.repositories.includes(repository.id));
   const reposLabel = reposLabelOf(repositories.length, picked, t);
+  // allow(failure-drawn-as-empty): drawn under the summary, and there is none without an answer.
   const matches = preview.data?.matches ?? [];
   const summary = preview.data ? listeningText(preview.data.count, picked, t) : null;
 

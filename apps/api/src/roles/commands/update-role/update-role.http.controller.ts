@@ -57,8 +57,8 @@ export class UpdateRoleHttpController {
   @ApiProblemResponse({
     status: 403,
     description:
-      'The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit',
-    code: ['ROLE_004', 'ROLE_005', 'ROLE_006'],
+      'The rules take full access from a system role that has it, or grant more than the caller holds; the role is not the active organization’s to edit; or it is the superadmin role and the caller is not one',
+    code: ['ROLE_004', 'ROLE_005', 'ROLE_006', 'ROLE_009'],
   })
   @ApiProblemResponse({ status: 404, description: 'Role not found', code: 'ROLE_001' })
   async update(

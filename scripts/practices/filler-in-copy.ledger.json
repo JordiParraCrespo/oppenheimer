@@ -1,0 +1,17 @@
+{
+  "packages/translations/en/auth.json": 3,
+  "packages/translations/en/automations.json": 1,
+  "packages/translations/en/bots.json": 1,
+  "packages/translations/en/emails.json": 3,
+  "packages/translations/en/errors.json": 10,
+  "packages/translations/en/extension.json": 1,
+  "packages/translations/en/hosts.json": 2,
+  "packages/translations/en/onboarding.json": 1,
+  "packages/translations/en/pullRequests.json": 2,
+  "packages/translations/en/sessions.json": 2,
+  "packages/translations/en/tasks.json": 1,
+  "packages/translations/es/auth.json": 1,
+  "packages/translations/es/extension.json": 1,
+  "packages/translations/es/pullRequests.json": 1,
+  "packages/translations/es/tasks.json": 1
+}

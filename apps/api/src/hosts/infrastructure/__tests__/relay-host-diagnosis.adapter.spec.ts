@@ -1,8 +1,8 @@
-import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { hostDiagnoseSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
+import { linkRegistryFake } from '../../../links/__tests__/links-ports.spec-support';
+import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import { InProcessLinkReplies } from '../../../links/infrastructure/in-process-link-replies.adapter';
 import {
   HOST_DIAGNOSIS_REPLY_MS,
@@ -17,12 +17,7 @@ function harness(capabilities: RunnerCapability[]) {
     capabilities,
     send: vi.fn().mockReturnValue(true),
   });
-  const links: LinkRegistryPort = {
-    register: vi.fn(),
-    unregister: vi.fn(),
-    nextEpoch: vi.fn(),
-    find: vi.fn().mockReturnValue(link),
-  };
+  const links = linkRegistryFake({ find: () => link });
   const replies = new InProcessLinkReplies();
   return { link, replies, adapter: new RelayHostDiagnosisAdapter(links, replies) };
 }

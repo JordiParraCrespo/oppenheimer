@@ -60,7 +60,7 @@ export function BotTurn({
   waitingOn?: 'rate_limit' | 'unavailable';
   /** Where each running `delegate` call's children are, by the call's id. */
   subagents: Readonly<Record<string, readonly BotSubagentProgress[]>>;
-  /** The images a message carried, yours or the bot's, as the section that reads them draws them. */
+  /** The images a message carried, yours or the bot's, drawn by the component that reads them. */
   images: (attachments: readonly BotAttachment[]) => ReactNode;
   /** Sends your last message again; only the newest turn, once it has ended. */
   onRetry?: () => void;

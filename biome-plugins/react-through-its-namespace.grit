@@ -1,0 +1,18 @@
+// `React.useMemo` is the same manual memo as `useMemo`, and `React.useEffect` the
+// same effect. `noRestrictedImports` in biome.json refuses the names where they
+// are imported, so it sees neither here. One override runs the two, and leaves a
+// hooks/ file out: a memo is allowed there, and in the phone app an effect. In
+// the console `pnpm check:structure` refuses an effect there too
+// (scripts/react-effects.mjs).
+// Cases: biome-plugins/fixtures/react-through-its-namespace.tsx.
+language js
+
+or {
+  `React.useMemo`,
+  `React.useCallback`,
+  `React.memo`,
+  `React.useEffect`,
+  `React.useLayoutEffect`
+} as $call where {
+  register_diagnostic(span=$call, message="Leave a manual memo out: the React Compiler does it. No effects either: derive the value in render, act in the event handler, or call one of the shared hooks that .agents/rules/frontend-architecture.md lists under No effects. In the phone app an effect lives in a hooks/ file, with a comment naming the system outside React that it follows, as apps/mobile/features/sessions/hooks/use-session-link.ts has.")
+}

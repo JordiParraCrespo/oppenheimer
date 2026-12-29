@@ -1,0 +1,7 @@
+{
+  "apps/api/src/automations/commands/issue-routine-webhook/issue-routine-webhook.http.controller.ts": 1,
+  "apps/api/src/profile/commands/delete-avatar/delete-avatar.http.controller.ts": 1,
+  "apps/api/src/profile/commands/update-profile/update-profile.http.controller.ts": 1,
+  "apps/api/src/profile/commands/upload-avatar/upload-avatar.http.controller.ts": 1,
+  "apps/api/src/profile/queries/get-profile/get-profile.http.controller.ts": 1
+}

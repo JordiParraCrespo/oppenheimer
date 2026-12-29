@@ -1,0 +1,7 @@
+{
+  "apps/api/src/bots-chat/commands/react-to-bot-message/react-to-bot-message.command-handler.ts": 1,
+  "apps/api/src/projects/commands/archive-project/archive-project.command-handler.ts": 1,
+  "apps/api/src/projects/commands/create-project/create-project.command-handler.ts": 1,
+  "apps/api/src/projects/commands/restore-project/restore-project.command.ts": 1,
+  "apps/api/src/projects/commands/update-project/update-project.command-handler.ts": 1
+}

@@ -15,9 +15,9 @@ import { BotRowMenu } from './bot-row-menu';
 /**
  * One bot in the Employees sidebar, on one line: its face on its colour
  * and the name, with its last message (its description before the first) in
- * the row's tooltip, its markdown read rather than shown. A section because it
- * subscribes to the route (lit on its chat and on its settings), owns the
- * move, and keeps the delete dialog open past the menu that asked for it.
+ * the row's tooltip, its markdown read rather than shown. It subscribes to the
+ * route itself (lit on its chat and on its settings), owns the move, and
+ * keeps the delete dialog open past the menu that asked for it.
  * `groups` are the Move pane's targets; its pin is the sidebar's
  * (`BotPinsContext`), which draws a pinned row under Pinned; `onHide`
  * takes it out of the sidebar. The row drags by

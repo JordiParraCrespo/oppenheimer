@@ -16,8 +16,8 @@ Change the repo so the next agent cannot make them.
 Assume every contributor is an agent that sees only the files it opened,
 copies the nearest example, and takes the shortest path that compiles. Design
 the repo so a change that looks right from one file is right for the whole
-repo. A rule in `.agents/rules/` reaches an agent only when its `paths` glob
-matches what it opened, and nothing fails when the agent skips it.
+repo. A rule that only its text holds reaches the agents that open its
+document, and nothing fails when one of them skips it.
 
 ## Find the mistake classes
 
@@ -51,19 +51,16 @@ One incident is a bug fix, not a class.
    Delete old ways and dead code an agent would copy.
 2. **Make the bad state unwritable with types**: a Zod schema in
    `packages/shared`, a union instead of a string, a branded id. If bad code
-   still compiles, add a check whose error names the file, type or function
-   to use instead. The places a check goes, from narrowest to widest:
-   - a Biome GritQL plugin in `biome-plugins/`, with a fixture beside it
-     (`biome-plugins/fixtures/README.md`);
-   - a structure check (`scripts/check-api-structure.mjs`,
-     `scripts/check-frontend-structure.mjs`) or a new `scripts/check-*.mjs`
-     with a `*.test.mjs` built on fixtures;
-   - a coverage spec under `apps/api/src/__tests__/` or a Go test under
-     `apps/runner/internal/arch/`.
-
-   If the pattern is already common, fail only when a change adds more: the
-   `LEDGER` in `scripts/check-api-structure.mjs` is the model, a list of
-   known breaches that fails when an entry goes stale.
+   still compiles, add a check whose message names the file, type or function
+   to use instead. What a script can see in the code is a **practice**, one
+   file in `scripts/practices/`. `scripts/practices/README.md` says how to
+   write and test one, and how its ledger lets the old breaches stand and
+   fails a new one. Three kinds of rule have a check that sees more:
+   - the layout of a module or a feature: `scripts/check-api-structure.mjs`,
+     `scripts/check-frontend-structure.mjs`;
+   - what only the running API or its schema knows: a coverage spec under
+     `apps/api/src/__tests__/`;
+   - Go: a test under `apps/runner/internal/arch/`.
 3. **Test the behaviour.** Fix or delete any test that would still pass if
    every function it calls returned nothing; the bar is `test-audit`.
 4. **Write an agent rule last, only for judgment calls**, in the
@@ -82,14 +79,15 @@ or check the commit out (`git worktree add <scratch> <sha>`) and copy the new
 check and its config into it. Run the check, paste the failure, then drop the
 replay. A check that has never failed on real code proves nothing.
 
-Run the same command locally and in CI. CI is local here, so a new check is a
-step in `scripts/ci/plan.mjs` and nowhere else, behind the root
-`package.json` script a contributor would type.
+Run the same command locally and in CI. CI is local here: its `Practices` step
+and the hook at the end of a task find a new practice by themselves. Only a check
+that no step runs yet needs one, in `scripts/ci/plan.mjs` and nowhere else, behind
+the root `package.json` script a contributor would type.
 
-An exception goes on the offending line with its reason (`biome-ignore
-lint/...: <why>`, a ledger entry with a comment), and with an expiry where the
-tool can hold one, as `expiresAt` does for flags. Say in the pull request who
-approved it.
+An exception goes on the offending line with its reason (`// allow(<id>):
+<why>` where the practice takes one, `biome-ignore lint/...: <why>`), and with
+an expiry where the tool can hold one, as `expiresAt` does for flags. Say in
+the pull request who approved it.
 
 ## Keep the rule table
 

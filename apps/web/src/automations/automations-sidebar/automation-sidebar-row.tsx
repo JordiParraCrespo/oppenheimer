@@ -16,11 +16,11 @@ import { sidebarMeta } from '../lib/automation-view';
  * One automation in the sidebar and, while it is the selected one, its last
  * six runs, each opening the session it started in the run view.
  *
- * It is a section because what it subscribes to is the route: the automation
- * is selected on its page and on any of its runs' sessions, and the router
- * hands the row only that — which run's session is open, if this is the
- * automation that is — so a navigation re-renders the rows whose selection
- * moved and not the list above them. `now` is its group's minute clock.
+ * It subscribes to the route itself: the automation is selected on its page
+ * and on any of its runs' sessions, and the router hands the row only which
+ * run's session is open, if this is the automation that is. So a navigation
+ * re-renders the rows whose selection moved and not the list above them.
+ * `now` is its group's minute clock.
  */
 export function AutomationSidebarRow({
   automation,

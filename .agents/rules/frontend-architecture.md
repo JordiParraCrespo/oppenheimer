@@ -9,12 +9,16 @@ paths:
 Where a thing goes on the frontend, and what it may import. Most rules here are
 checked, and `apps/web/ARCHITECTURE.md`, "Which check holds each rule", says by
 what: dependency-cruiser (`pnpm arch`) for imports, `pnpm check:structure` for
-names, shapes, effects and where a query is subscribed to, Biome for memo and,
-through its plugins, for query keys, `skipToken` and mutation cache updates
+names, shapes, effects and where a query is subscribed to, `pnpm check:practices`
+for a record's rule that two places decide, a class member that only specs read
+and state that an effect sets as it runs, Biome for memo and, through its plugins,
+for query keys, `skipToken` and mutation cache updates
 ([`query-keys.md`](../../apps/docs/docs/architecture/query-keys.md)),
 `pnpm check:unused` for code nothing reaches, and a `*-render.spec.tsx` for what
-a component costs. The hook `.agents/hooks/arch-check.sh` runs the first two when
-a turn ends; `pnpm ci:local` runs them all. The layer model and the cookbooks are in
+a component costs. The rest is a reviewer's to find. The hook
+`.agents/hooks/arch-check.sh` runs the first three when a turn ends with something
+they read not committed yet; `pnpm ci:local` runs them all.
+The layer model and the cookbooks are in
 [`packages/frontend/ARCHITECTURE.md`](../../packages/frontend/ARCHITECTURE.md)
 and `apps/web/ARCHITECTURE.md`; `/scaffold-feature` produces the shape.
 
@@ -30,6 +34,9 @@ built from this starter.
 | Is it UI or platform glue below the routes that needs no product hook? | | `packages/frontend/web` |
 | Is it a design-system primitive? | | `packages/frontend/design-system/web` |
 | Everything else | | a unit of a module, `apps/web/src/<module>/` |
+
+Deciding something about a record (is it low, is it over, may it be sent) is logic,
+however short: one line of it in a unit is the copy the next screen writes again.
 
 Two cells are never filled: logic in the platform kit (it would be tied to one
 platform) and UI in a product package (it would need `react-dom`).
@@ -76,10 +83,10 @@ everyone else's.
 - A hook is always in a `hooks/` and a plain `.ts` always in a `lib/`, even a
   single one. A search schema a route validates stays in the module's `lib/`
   unless a unit already exposes it.
-- No ternary inside another, in the console, the phone app's screens and every
-  frontend package: return each case early from a named function (in `lib/` when it
-  carries a rule), or read it off a record keyed by the state. One inside a
-  branch's own markup stands alone (`pnpm check:structure`).
+- No ternary inside another: return each case early from a named function (in
+  `lib/` when it carries a rule), or read it off a record keyed by the state. One
+  inside a branch's own markup stands alone. `pnpm check:practices`
+  (`nested-ternary`) refuses it in the whole repository.
 - One hook per interaction: its related state and actions together,
   calculations in plain functions, with no cap on number or length.
 - No `index.ts` inside a module. A route imports the screen by its path. A
@@ -253,15 +260,21 @@ name the jobs and split *those*.
   not a dependency array: `null` is "not now", and what they call is always the
   latest function. `useOncePer` is the last resort. Setting state in it from
   props, a query or other state is the effect this rule removed, under another
-  name: derive it. A new shared hook needs a need no row covers, and a decision
-  in `product/decisions.md`; a second copy of one never does.
+  name: derive it. The practice `effect-sets-state` refuses a function handed
+  to it or to `useSubscription` that only sets state, or that fetches. A new
+  shared hook needs a need no row covers, and a decision in
+  `product/decisions.md`; a second copy of one never does.
 
-  The design system wraps the DOM and keeps its own effects. The phone app is
-  not covered yet: there an effect lives in a `hooks/` file and names the
-  system it synchronises with (Biome).
+  The design system wraps the DOM and keeps its own effects. In the phone app
+  an effect lives in a `hooks/` file with a one-line comment that names the
+  system it synchronises with (a subscription, a timer, an imperative library);
+  Biome forbids `useEffect` anywhere else there. It never derives state, resets
+  on a prop change, chains updates or fetches: the same practice refuses what it
+  sets or fetches as it runs.
 - **The React Compiler is on** in the app. No manual `useMemo`,
   `useCallback` or `memo` outside `hooks/` (where a library may need a stable
-  identity). Biome forbids the import.
+  identity). Biome forbids the import, and `React.useMemo` or `React.useEffect`
+  through the namespace too (`biome-plugins/react-through-its-namespace.grit`).
 
   It is an optimisation, not the structure. It memoises a badly-shaped
   component into a clean profile — measured, it took the permission picker
@@ -353,7 +366,7 @@ name the jobs and split *those*.
   meets the workspace event stream: while the stream is live, a poll whose
   key its coverage table (`workspace-events.ts`) says it carries stands
   down, and polls again the moment it drops. A new event goes in that
-  table, never in the hook.
+  table, never in the hook. Which reads have a poll: `client-state.md`.
 
 ## The page frame is the shell's
 
@@ -425,9 +438,10 @@ product and kit packages, and fails on an unused file, dependency or export.
   reason; never a package or a file.
 - Exported types are not checked: they cost nothing at run time and are the
   vocabulary a caller annotates with.
-- Knip does not see class members. When you delete the last caller of a hook,
-  delete the service and repository methods only it reached, and the error
-  codes only they raised.
+- Knip does not see class members; the practice `member-read-by-specs-alone`
+  does. An entity's getter that only a spec reads has no caller. When you delete the
+  last caller of a hook, delete the service and repository methods only it reached,
+  and the error codes only they raised.
 
 ## Patterns agents get wrong
 
@@ -463,7 +477,7 @@ product and kit packages, and fails on an unused file, dependency or export.
   rebuilt each render invalidates the column factory that closes over it, and
   every cell with it.
 - Reaching for `useOncePer` to reset a form when a prop changes: React Hook
-  Form's `values` option does it.
+  Form's `values` option does it, with `resetOptions: KEEP_TYPED` (`forms.md`).
 - Renaming a route file without checking the URL it produces. In file-based
   routing a rename is a URL change; `/tanstack-routing` has the diff that
   catches it.

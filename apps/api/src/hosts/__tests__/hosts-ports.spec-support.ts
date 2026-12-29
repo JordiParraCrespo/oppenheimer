@@ -3,6 +3,7 @@ import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { HostAccessPort } from '../application/access/host-access.port';
 import { type HostAssertionPort } from '../application/credentials/host-assertion.port';
 import type { HostKeyPort } from '../application/credentials/host-key.port';
+import type { HostDiagnosisPort } from '../application/diagnosis/host-diagnosis.port';
 import type { HostVitalsPort } from '../application/presence/host-vitals.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostMetadataRepositoryPort } from '../database/host-metadata.repository.port';
@@ -122,5 +123,14 @@ export function hostVitalsFake(answers: Partial<HostVitalsPort> = {}): HostVital
   const fake = fakeOf<HostVitalsPort>('HostVitalsPort');
   return fake.track({
     lastFreeDisk: vi.fn(answers.lastFreeDisk ?? fake.unexpected('lastFreeDisk')),
+  });
+}
+
+export type HostDiagnosisFake = PortFake<HostDiagnosisPort>;
+
+export function hostDiagnosisFake(answers: Partial<HostDiagnosisPort> = {}): HostDiagnosisFake {
+  const fake = fakeOf<HostDiagnosisPort>('HostDiagnosisPort');
+  return fake.track({
+    diagnose: vi.fn(answers.diagnose ?? fake.unexpected('diagnose')),
   });
 }

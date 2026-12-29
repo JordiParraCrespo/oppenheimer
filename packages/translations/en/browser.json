@@ -433,6 +433,7 @@
       "ROLE_006": "That role belongs to another organization.",
       "ROLE_007": "This deployment is missing a system role it needs. Run the database migrations.",
       "ROLE_008": "Switch to an organization to create a role in it.",
+      "ROLE_009": "Only a superadmin can change the superadmin role.",
       "AUTHZ_002": "Something is misconfigured on the server. Please try again later.",
       "AUTHZ_003": "That organization id is not valid.",
       "AUTHZ_004": "Something is misconfigured on the server. Please try again later.",
