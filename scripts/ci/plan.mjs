@@ -25,6 +25,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SKIPPABLE = ['lint', 'evals', 'go', 'test', 'integration', 'e2e'];
 
 const BUILD = 'test/turbo build';
+/** What builds the stack's API when the job above is skipped. */
+const BUILD_API = 'services/build the API';
 const REACHED = 'Console tests the change reaches';
 /** The step that runs the unit tests: the console's reached ones, or every selected package's. */
 const unitTests = (consoleFiles) => `test/${consoleFiles ? REACHED : 'turbo test'}`;
@@ -112,13 +114,22 @@ export function plan(
     if (skip.has(job)) return;
     steps.push({ id: `${job}/${name}`, job, name, command, args, ...extra });
   };
-  /** Waits for the build, when this run has one. */
-  const afterBuild = () => (any && !dirty && !skip.has('test') ? { after: [BUILD] } : {});
 
   const apiChanged = touches('@oppenheimer/api') && apiSuites;
   const needsIntegration = !dirty && apiChanged && !skip.has('integration');
   const needsE2e = !dirty && (apiChanged || touches('@oppenheimer/e2e')) && !skip.has('e2e');
   const needsStack = needsIntegration || needsE2e;
+
+  /** The step that builds: the test job's, or the stack's own when that job is skipped. */
+  const findBuildStep = () => {
+    if (!any || dirty) return null;
+    if (!skip.has('test')) return BUILD;
+    return needsStack ? BUILD_API : null;
+  };
+  const buildStep = findBuildStep();
+  /** Waits for the build, when this run has one. */
+  const afterBuild = () => (buildStep ? { after: [buildStep] } : {});
+
   // The backend packages' and the agents SDK's declarations, checked whatever else the diff touched.
   const needsPublicApi =
     scope === 'all' ||
@@ -296,8 +307,14 @@ export function plan(
     // `packages/shared` write the runner's `*.gen.go`, and a Go step reading
     // one mid-write fails to parse it.
     const regenerates = touches('@oppenheimer/shared') || touches('@oppenheimer/runner');
-    const goAfter = afterBuild().after
-      ? { after: [BUILD, ...(regenerates ? ['test/Generated files unchanged'] : [])] }
+    const built = afterBuild().after;
+    const goAfter = built
+      ? {
+          after: [
+            ...built,
+            ...(regenerates && !skip.has('test') ? ['test/Generated files unchanged'] : []),
+          ],
+        }
       : {};
     add('go', 'go vet', 'go', ['vet', 'github.com/jordiparracrespo/oppenheimer/...'], goAfter);
     // NUL-delimited, like `packages/go/Makefile`: unquoted, the module
@@ -444,8 +461,18 @@ export function plan(
       'api-port-free',
     ]);
     add('services', 'stack services', 'node', ['scripts/stack/stack.mjs', 'up', '--no-api']);
+    // With the test job skipped, nothing else builds the API the stack runs.
+    if (buildStep === BUILD_API) {
+      add('services', 'build the API', 'pnpm', [
+        'turbo',
+        'run',
+        'build',
+        '--filter=@oppenheimer/api',
+        '--filter=@oppenheimer/e2e',
+      ]);
+    }
     add('services', 'stack up', 'node', ['scripts/stack/stack.mjs', 'up', '--no-build'], {
-      after: [BUILD],
+      after: [buildStep],
     });
     if (needsIntegration) {
       // Ryuk is one more image to pull from Docker Hub; every suite stops its
