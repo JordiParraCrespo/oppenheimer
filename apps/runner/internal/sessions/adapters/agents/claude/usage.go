@@ -16,7 +16,7 @@ const syntheticModel = "<synthetic>"
 // message is counted once, by its id, at the largest figures any of its
 // lines gave.
 type meter struct {
-	messages map[string]*countedMessage
+	messages map[string]*chat.MessageCount
 	// calls is each tool call's bucket, by its id, for the result that
 	// says whether it failed.
 	calls map[string]chat.ToolKey
@@ -24,12 +24,7 @@ type meter struct {
 
 // NewMeter implements chat.UsageSource.
 func (Conversations) NewMeter() chat.LineMeter {
-	return &meter{messages: map[string]*countedMessage{}, calls: map[string]chat.ToolKey{}}
-}
-
-type countedMessage struct {
-	key   chat.TokenKey
-	usage chat.Usage
+	return &meter{messages: map[string]*chat.MessageCount{}, calls: map[string]chat.ToolKey{}}
 }
 
 type meterLine struct {
@@ -70,22 +65,10 @@ func (c *meter) assistant(l meterLine, hour int64, into chat.Tally, source strin
 		}
 		seen := c.messages[id]
 		if seen == nil {
-			seen = &countedMessage{key: chat.TokenKey{Source: source, Hour: hour, Model: msg.Model}}
+			seen = chat.CountMessage(chat.TokenKey{Source: source, Hour: hour, Model: msg.Model}, into)
 			c.messages[id] = seen
-			into.AddTokens(seen.key, 1, 0, 0, 0, 0)
 		}
-		next := chat.Usage{
-			InputTokens:              max(seen.usage.InputTokens, msg.Usage.InputTokens),
-			OutputTokens:             max(seen.usage.OutputTokens, msg.Usage.OutputTokens),
-			CacheReadInputTokens:     max(seen.usage.CacheReadInputTokens, msg.Usage.CacheReadInputTokens),
-			CacheCreationInputTokens: max(seen.usage.CacheCreationInputTokens, msg.Usage.CacheCreationInputTokens),
-		}
-		into.AddTokens(seen.key, 0,
-			next.InputTokens-seen.usage.InputTokens,
-			next.OutputTokens-seen.usage.OutputTokens,
-			next.CacheReadInputTokens-seen.usage.CacheReadInputTokens,
-			next.CacheCreationInputTokens-seen.usage.CacheCreationInputTokens)
-		seen.usage = next
+		seen.Raise(*msg.Usage, into)
 	}
 	var blocks []contentBlock
 	if json.Unmarshal(msg.Content, &blocks) != nil {

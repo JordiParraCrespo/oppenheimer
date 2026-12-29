@@ -17,6 +17,7 @@ import (
 // session reads closed. A failure to look for it is not one to fail the
 // close on: EndStrayWrappers comes round again.
 func (s *Service) endTerminal(ctx context.Context, session domain.Session) error {
+	s.measureServed(ctx, session)
 	s.quitAgent(ctx, session)
 	if err := s.terminals.Kill(ctx, session.TmuxName()); err != nil {
 		return err

@@ -28,9 +28,12 @@ const password = "the-session-password"
 // password. It answers `limit` with the newest messages, as OpenCode does.
 type server struct {
 	mu       sync.Mutex
+	password string
 	sessions []map[string]any
 	messages map[string][]map[string]any
 	reads    int
+	// refuses is the read of messages that fails, 0 for none.
+	refuses int
 	// asked is the directory the last session list was asked for.
 	asked string
 	// listed is how many times the conversations were listed: one per check.
@@ -45,7 +48,7 @@ type server struct {
 
 func newServer(t *testing.T) *server {
 	t.Helper()
-	oc := &server{messages: map[string][]map[string]any{}, done: make(chan struct{})}
+	oc := &server{password: password, messages: map[string][]map[string]any{}, done: make(chan struct{})}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /session", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("roots") != "true" {
@@ -62,16 +65,47 @@ func newServer(t *testing.T) *server {
 		oc.mu.Lock()
 		defer oc.mu.Unlock()
 		oc.reads++
+		if oc.reads == oc.refuses {
+			http.Error(w, "busy", http.StatusServiceUnavailable)
+			return
+		}
 		// A conversation OpenCode deleted: it answers for it no more.
 		if strings.HasPrefix(r.PathValue("id"), "ses_gone") {
 			http.NotFound(w, r)
 			return
 		}
 		list := oc.messages[r.PathValue("id")]
+		// The cursor is opaque to the reader; here, how many come before.
+		if before, err := strconv.Atoi(r.URL.Query().Get("before")); err == nil {
+			list = list[:before]
+		}
 		if limit, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && limit < len(list) {
+			w.Header().Set("X-Next-Cursor", strconv.Itoa(len(list)-limit))
 			list = list[len(list)-limit:]
 		}
 		_ = json.NewEncoder(w).Encode(list)
+	})
+	mux.HandleFunc("GET /session/{id}", func(w http.ResponseWriter, r *http.Request) {
+		oc.mu.Lock()
+		defer oc.mu.Unlock()
+		for _, session := range oc.sessions {
+			if session["id"] == r.PathValue("id") {
+				_ = json.NewEncoder(w).Encode(session)
+				return
+			}
+		}
+		http.NotFound(w, r)
+	})
+	mux.HandleFunc("GET /session/{id}/children", func(w http.ResponseWriter, r *http.Request) {
+		oc.mu.Lock()
+		defer oc.mu.Unlock()
+		children := []map[string]any{}
+		for _, session := range oc.sessions {
+			if session["parentID"] == r.PathValue("id") {
+				children = append(children, session)
+			}
+		}
+		_ = json.NewEncoder(w).Encode(children)
 	})
 	mux.HandleFunc("GET /event", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -101,7 +135,7 @@ func newServer(t *testing.T) *server {
 	})
 	oc.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, given, ok := r.BasicAuth()
-		if !ok || user != domain.AgentServerUser || given != password {
+		if !ok || user != domain.AgentServerUser || given != oc.password {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
