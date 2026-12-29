@@ -1,5 +1,5 @@
 import { botFormSpecSchema } from '@oppenheimer/shared';
-import { BotFormMapper } from '../bot-form.mapper';
+import { BotFormMapper } from '../database/bot-form.mapper';
 import { BotFormEntity } from '../domain/questions/bot-form.entity';
 
 /**

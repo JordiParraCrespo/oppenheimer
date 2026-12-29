@@ -78,9 +78,6 @@ What a module's root may carry, and nothing else:
 | `*.di-tokens.ts`         | the `Symbol` tokens its ports are bound to      |
 | `*.resource.ts`          | the CASL resource it owns                       |
 
-A module named in `ROOT_MAPPERS` (`scripts/check-api-structure.mjs`) still has its
-mappers there too, until they move into the layers they serve.
-
 Everything else lives in a layer directory whose name says which layer it is,
 holding only the file names that layer admits:
 
@@ -346,8 +343,7 @@ A mapper is in the layer it serves:
 The first has `toPersistence` (write only app-owned columns) and `toDomain`, the
 second `toResponse` (never leak sensitive fields). So `database/` names no response
 DTO, and what builds an answer sees no ORM entity; `.dependency-cruiser.cjs` holds
-both. `projects/` is the example. A module named in `ROOT_MAPPERS`
-(`scripts/check-api-structure.mjs`) still has one mapper for both, at its root. Field-by-field translation between representations lives
+both. `projects/` is the example. Field-by-field translation between representations lives
 here, not in handlers — including turning a vendor's answer into our own shape,
 as `OrganizationAuthMapper` does with Better Auth's. A mapper may add methods
 beyond the interface's for these cross-boundary shapes.

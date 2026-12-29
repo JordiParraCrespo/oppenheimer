@@ -5,7 +5,6 @@ import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
-import { BotAttachmentMapper } from '../../bot-attachment.mapper';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
@@ -75,7 +74,6 @@ function setup(found: BotAttachmentEntity | null, bytes: Buffer | Error = PNG) {
   };
   const [tool] = new BotImageToolsFactory(
     new BotChatImageResolver(botAttachmentRepositoryFake(images), botAttachmentFilesFake(files)),
-    new BotAttachmentMapper(),
   ).definitions();
   if (!tool) throw new Error('no view_image');
   return { images, files, tool };

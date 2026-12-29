@@ -26,7 +26,6 @@ import {
 import { BotPlanWatchResolver } from '../../../application/projects/bot-plan-watch.resolver';
 import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
-import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import { BotSubscriptionEntity } from '../../../domain/subscriptions/bot-subscription.entity';
 import type { TaskActivityFields } from '../../../domain/subscriptions/bot-task-wake.policy';
 import { WakeOnTaskActivityCommand } from '../wake-on-task-activity.command';
@@ -99,12 +98,10 @@ function setup(
     subscriptions,
     subjects,
     new BotPlanWatchResolver(subscriptions, queryBusFake(queries.execute)),
-    new BotSubscriptionMapper(),
     new BotSessionWakeResolver(
       subscriptions,
       turns,
       watched(botStreamFake({ publish: async () => undefined })),
-      new BotSubscriptionMapper(),
       botSessionWatchResolverFake({ release: vi.fn(async () => undefined) }),
     ),
   );

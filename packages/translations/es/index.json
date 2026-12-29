@@ -1759,6 +1759,12 @@
         "dismissed": "Descartaste las preguntas",
         "noAnswer": "No se pudo leer la respuesta"
       },
+      "terminalWait": {
+        "title": "{{agent}} te está esperando",
+        "description": "El chat no puede mostrar lo que pide. Léelo y responde en el terminal.",
+        "open": "Abrir Terminal",
+        "dismiss": "Seguir escribiendo aquí"
+      },
       "permission": {
         "command": "¿Ejecutar este comando?",
         "edit": "¿Hacer este cambio?",
@@ -3684,9 +3690,9 @@
     },
     "runClosed": {
       "title": "El turno de esta ejecución ha terminado",
-      "description": "Su trabajo está en {{branch}}. Al abrirla en el terminal, la sesión continúa donde la ejecución la dejó.",
-      "descriptionNoBranch": "Al abrirla en el terminal, la sesión continúa donde la ejecución la dejó.",
-      "open": "Abrir en el terminal",
+      "description": "Su trabajo está en {{branch}}. Al abrirla, la sesión continúa donde la ejecución la dejó.",
+      "descriptionNoBranch": "Al abrirla, la sesión continúa donde la ejecución la dejó.",
+      "open": "Abrir sesión",
       "opening": "Abriendo",
       "backToAutomation": "Volver a la automatización"
     },

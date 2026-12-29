@@ -1721,6 +1721,12 @@
         "dismissed": "You dismissed the questions",
         "noAnswer": "No answer read"
       },
+      "terminalWait": {
+        "title": "{{agent}} is waiting for you",
+        "description": "The chat can't show what it asks. Read it and answer in the terminal.",
+        "open": "Open Terminal",
+        "dismiss": "Keep writing here"
+      },
       "permission": {
         "command": "Run this command?",
         "edit": "Make this edit?",
@@ -3586,9 +3592,9 @@
     },
     "runClosed": {
       "title": "This run's turn has ended",
-      "description": "Its work is on {{branch}}. Opening it in the terminal picks the session up where the run left off.",
-      "descriptionNoBranch": "Opening it in the terminal picks the session up where the run left off.",
-      "open": "Open in terminal",
+      "description": "Its work is on {{branch}}. Opening it picks the session up where the run left off.",
+      "descriptionNoBranch": "Opening it picks the session up where the run left off.",
+      "open": "Open session",
       "opening": "Opening",
       "backToAutomation": "Back to the automation"
     },

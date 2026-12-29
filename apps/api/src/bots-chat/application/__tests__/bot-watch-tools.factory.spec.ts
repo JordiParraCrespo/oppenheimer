@@ -21,7 +21,6 @@ import {
   sessionTurnOf,
   subscriptionOf,
 } from '../../__tests__/bot-entities.spec-support';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
@@ -106,7 +105,6 @@ function setup(
     stallChecks,
     queryBusFake(queries.execute),
     commandBusFake(commands.execute),
-    new BotSubscriptionMapper(),
   );
   const factory = new BotWatchToolsFactory(
     resolver,

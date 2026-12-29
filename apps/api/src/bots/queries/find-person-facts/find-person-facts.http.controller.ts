@@ -11,7 +11,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { PersonFactPageResponseDto } from '../../dtos/person-memory.response.dto';
-import { PersonMemoryMapper } from '../../person-memory.mapper';
+import { PersonMemoryResponseMapper } from '../../dtos/person-memory-response.mapper';
 import { FindPersonFactsQuery, type PersonFactPage } from './find-person-facts.query';
 import { FindPersonFactsRequest } from './find-person-facts.request.dto';
 
@@ -24,7 +24,7 @@ import { FindPersonFactsRequest } from './find-person-facts.request.dto';
 export class FindPersonFactsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: PersonMemoryMapper,
+    private readonly mapper: PersonMemoryResponseMapper,
   ) {}
 
   @Get('person/facts')

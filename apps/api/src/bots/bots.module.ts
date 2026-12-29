@@ -19,11 +19,6 @@ import { ModelProviderResolver } from './application/model-access/model-provider
 import { NewBotProviderResolver } from './application/model-access/new-bot-provider.resolver';
 import { TurnCredentialsResolver } from './application/model-access/turn-credentials.resolver';
 import { UtilityLlmResolver } from './application/model-access/utility-llm.resolver';
-import { BotMapper } from './bot.mapper';
-import { BotDocumentMapper } from './bot-document.mapper';
-import { BotGroupMapper } from './bot-group.mapper';
-import { BotMemoryFactMapper } from './bot-memory-fact.mapper';
-import { BotSkillMapper } from './bot-skill.mapper';
 import {
   BOT_DOCUMENT_REPOSITORY,
   BOT_GROUP_REPOSITORY,
@@ -43,7 +38,6 @@ import {
   UTILITY_MODEL_SETTINGS_REPOSITORY,
 } from './bots.di-tokens';
 import { BotResource } from './bots.resource';
-import { ChatgptSignInMapper } from './chatgpt-sign-in.mapper';
 import { AcknowledgeBotCommandHandler } from './commands/acknowledge-bot/acknowledge-bot.command-handler';
 import { AcknowledgeBotHttpController } from './commands/acknowledge-bot/acknowledge-bot.http.controller';
 import { AddModelProviderKeyCommandHandler } from './commands/add-model-provider-key/add-model-provider-key.command-handler';
@@ -101,29 +95,42 @@ import { UpdatePersonAboutCommandHandler } from './commands/update-person-about/
 import { UpdatePersonAboutHttpController } from './commands/update-person-about/update-person-about.http.controller';
 import { UpdateUtilityModelCommandHandler } from './commands/update-utility-model/update-utility-model.command-handler';
 import { UpdateUtilityModelHttpController } from './commands/update-utility-model/update-utility-model.http.controller';
+import { BotMapper } from './database/bot.mapper';
 import { BotOrmEntity } from './database/bot.orm-entity';
 import { BotRepository } from './database/bot.repository';
 import type { BotCopyRepositoryPort } from './database/bot-copy.repository.port';
+import { BotDocumentMapper } from './database/bot-document.mapper';
 import { BotDocumentOrmEntity } from './database/bot-document.orm-entity';
 import { BotDocumentRepository } from './database/bot-document.repository';
 import { BotDocumentRevisionOrmEntity } from './database/bot-document-revision.orm-entity';
+import { BotGroupMapper } from './database/bot-group.mapper';
 import { BotGroupOrmEntity } from './database/bot-group.orm-entity';
 import { BotGroupRepository } from './database/bot-group.repository';
+import { BotMemoryFactMapper } from './database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from './database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from './database/bot-memory-fact.repository';
+import { BotSkillMapper } from './database/bot-skill.mapper';
 import { BotSkillOrmEntity } from './database/bot-skill.orm-entity';
 import { BotSkillRepository } from './database/bot-skill.repository';
+import { ModelProviderCredentialMapper } from './database/model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from './database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from './database/model-provider-credential.repository';
+import { PersonMemoryMapper } from './database/person-memory.mapper';
 import { PersonMemoryOrmEntity } from './database/person-memory.orm-entity';
 import { PersonMemoryRepository } from './database/person-memory.repository';
 import { UtilityModelSettingsOrmEntity } from './database/utility-model-settings.orm-entity';
 import { UtilityModelSettingsRepository } from './database/utility-model-settings.repository';
+import { BotDocumentResponseMapper } from './dtos/bot-document-response.mapper';
+import { BotGroupResponseMapper } from './dtos/bot-group-response.mapper';
+import { BotMemoryFactResponseMapper } from './dtos/bot-memory-fact-response.mapper';
+import { BotResponseMapper } from './dtos/bot-response.mapper';
+import { BotSkillResponseMapper } from './dtos/bot-skill-response.mapper';
+import { ChatgptSignInResponseMapper } from './dtos/chatgpt-sign-in-response.mapper';
+import { ModelProviderCredentialResponseMapper } from './dtos/model-provider-credential-response.mapper';
+import { PersonMemoryResponseMapper } from './dtos/person-memory-response.mapper';
 import { OpenAiChatgptAuthAdapter } from './infrastructure/openai-chatgpt-auth.adapter';
 import { RelayBotHomeFilesAdapter } from './infrastructure/relay-bot-home-files.adapter';
 import { StorageBotHomeBundlesAdapter } from './infrastructure/storage-bot-home-bundles.adapter';
-import { ModelProviderCredentialMapper } from './model-provider-credential.mapper';
-import { PersonMemoryMapper } from './person-memory.mapper';
 import { FindBotHttpController } from './queries/find-bot/find-bot.http.controller';
 import { FindBotQueryHandler } from './queries/find-bot/find-bot.query-handler';
 import { FindBotComputerHttpController } from './queries/find-bot-computer/find-bot-computer.http.controller';
@@ -295,16 +302,23 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     BotMapper,
+    BotResponseMapper,
     BotGroupMapper,
+    BotGroupResponseMapper,
     BotDocumentMapper,
+    BotDocumentResponseMapper,
     BotMemoryFactMapper,
+    BotMemoryFactResponseMapper,
     PersonMemoryMapper,
+    PersonMemoryResponseMapper,
     BotSkillMapper,
+    BotSkillResponseMapper,
     BotLookupResolver,
     BotHomeDocumentPolicy,
     BotComputerResolver,
     ModelProviderCredentialMapper,
-    ChatgptSignInMapper,
+    ModelProviderCredentialResponseMapper,
+    ChatgptSignInResponseMapper,
     ModelProviderResolver,
     NewBotProviderResolver,
     ChatgptCredentialResolver,

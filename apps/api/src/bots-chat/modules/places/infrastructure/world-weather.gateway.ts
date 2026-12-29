@@ -5,7 +5,6 @@ import { promptText } from '../../../domain/tools/bot-prompt-text.policy';
 import { BotsChatWeatherRateLimitedError } from '../application/places-errors.factory';
 import type { WeatherWarnings } from '../domain/weather-forecast.policy';
 import type { WorldWeatherPlace } from '../domain/weather-place.policy';
-import { WorldWeatherMapper, WorldWeatherUnreadableError } from '../world-weather.mapper';
 import type {
   WeatherForecastPort,
   WeatherForecastRead,
@@ -13,6 +12,7 @@ import type {
   WeatherPlaceLookup,
 } from './weather-forecast.port';
 import { fetchWeatherBytes, readWeatherThrough, WeatherFetchError } from './weather-http.util';
+import { WorldWeatherMapper, WorldWeatherUnreadableError } from './world-weather.mapper';
 
 const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';

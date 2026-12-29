@@ -17,10 +17,6 @@ import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
-import { BotGoalMapper } from '../bot-goal.mapper';
-import { BotLoopMapper } from '../bot-loop.mapper';
-import { BotMessageMapper } from '../bot-message.mapper';
-import { BotTurnMapper } from '../bot-turn.mapper';
 import { BOT_CONVERSATION_REPOSITORY } from '../bots-chat.di-tokens';
 import { sendsAsItGoes } from '../domain/channels/bot-channel-turn.policy';
 import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
@@ -43,6 +39,7 @@ import { type TurnEndDelivery, turnEndDeliveries } from '../domain/turns/bot-tur
 import { claimAttachmentsWithin, claimShownWithin } from './bot-attachment.repository';
 import type { BotConversationRepositoryPort } from './bot-conversation.repository.port';
 import { clearConsoleChatWithin } from './bot-conversation-clear.repository';
+import { BotGoalMapper } from './bot-goal.mapper';
 import {
   claimContinuationWithin,
   holdGoalWithin,
@@ -50,13 +47,16 @@ import {
   setGoalWithin,
 } from './bot-goal.repository';
 import { recordTurnWithin } from './bot-ledger.repository';
+import { BotLoopMapper } from './bot-loop.mapper';
 import {
   claimLoopWithin,
   owesLoopWithin,
   setLoopWithin,
   stageLoopRunWithin,
 } from './bot-loop.repository';
+import { BotMessageMapper } from './bot-message.mapper';
 import { ensureConsoleWithin, insertMessageWithin } from './bot-message.repository';
+import { BotTurnMapper } from './bot-turn.mapper';
 import { BotTurnOrmEntity } from './bot-turn.orm-entity';
 import type {
   BotLoopRunTimes,
