@@ -1262,6 +1262,13 @@
       ],
       "in part": "a wait, a first failure with its retry, an empty answer or a refetch that fails, with no case"
     },
+    "Specs that share their modules": {
+      "check": [
+        "packages/tsconfig/vitest-logic-guard.mjs",
+        "packages/tsconfig/vitest-module-mock.mjs"
+      ],
+      "in part": "state kept in a module that reaches the next file, and a spec whose code asks `typeof window` with no `@vitest-environment jsdom`"
+    },
     "Prove the spec": {
       "review": ["each-line-has-a-spec-that-needs-it"],
       "in part": "a line that only mounts or wires a part, and a summary that does not say which lines were broken"

@@ -54,7 +54,10 @@ describe('the review of a branch', () => {
     git('checkout', '-q', '-f', 'task-a');
     write(CLAIMS, code(70, 'a'));
     assert.match(recorded().said, /read 30 lines of code/);
-    assert.match(again().said, /^1 file and 30 added lines since the review\./);
+    assert.match(
+      again().said,
+      /^The list in \.practices\/found\.md was of another review\..+\n1 file and 30 added lines since the review\./,
+    );
     assert.match(brief('the-fixes'), /^> Do task-a\.$/m);
   });
 
