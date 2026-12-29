@@ -265,8 +265,14 @@ export function plan(
     // `packages/shared` write the runner's `*.gen.go`, and a Go step reading
     // one mid-write fails to parse it.
     const regenerates = touches('@oppenheimer/shared') || touches('@oppenheimer/runner');
-    const goAfter = afterBuild().after
-      ? { after: [BUILD, ...(regenerates ? ['test/Generated files unchanged'] : [])] }
+    const built = afterBuild().after;
+    const goAfter = built
+      ? {
+          after: [
+            ...built,
+            ...(regenerates && !skip.has('test') ? ['test/Generated files unchanged'] : []),
+          ],
+        }
       : {};
     add('go', 'go vet', 'go', ['vet', 'github.com/jordiparracrespo/oppenheimer/...'], goAfter);
     // NUL-delimited, like `packages/go/Makefile`: unquoted, the module

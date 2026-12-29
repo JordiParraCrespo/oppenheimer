@@ -50,7 +50,7 @@ async function report(outcome, { open = [], parts = {} } = {}) {
         GITHUB_SHA: 'f7fb4dabbf2c0000',
         RUN_URL: 'https://example.test/run',
         OUTCOME: outcome,
-        PARTS: 'checks,unit,suites',
+        PARTS: 'checks,go,unit,suites',
       },
     });
     const [code] = await once(child, 'exit');
@@ -92,14 +92,16 @@ const RED =
   '| Job | Step | Result | Time |\n| --- | --- | --- | --- |\n| test | turbo test | ❌ failed | 9s |\n';
 
 test('the issue names the failed step of whichever part had it, and the part that said nothing', async () => {
-  const [issue] = await report('failure', { parts: { checks: GREEN, unit: RED } });
+  const [issue] = await report('failure', { parts: { checks: GREEN, go: GREEN, unit: RED } });
   assert.match(issue.body, /\| test \| turbo test \| ❌ failed/);
   assert.doesNotMatch(issue.body, /Biome/);
   assert.match(issue.body, /lost runner looks like: `suites`\./);
 });
 
 test('a failure every part reported claims no lost runner', async () => {
-  const [issue] = await report('failure', { parts: { checks: GREEN, unit: RED, suites: GREEN } });
+  const [issue] = await report('failure', {
+    parts: { checks: GREEN, go: GREEN, unit: RED, suites: GREEN },
+  });
   assert.match(issue.body, /Reproduce with/);
   assert.doesNotMatch(issue.body, /lost runner/);
 });
@@ -110,7 +112,7 @@ const parts = [...workflow.matchAll(/^ {10}- part: (\S+)\n {12}skip: (\S+)$/gm)]
 );
 
 test('every job of the pipeline runs in exactly one part of the scheduled run', () => {
-  assert.equal(parts.length, 3);
+  assert.equal(parts.length, 4);
   for (const job of SKIPPABLE) {
     const running = parts.filter(({ skip }) => !skip.includes(job)).map(({ part }) => part);
     assert.equal(running.length, 1, `${job} runs in ${running.join(', ') || 'no part'}`);

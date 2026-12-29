@@ -119,8 +119,11 @@ test('the suites without the test job build the API they run against', () => {
   assert.deepEqual(step(steps, 'services/stack up').after, ['services/build the API']);
   assert.ok(step(steps, 'services/build the API').args.includes('--filter=@oppenheimer/api'));
   // Typecheck builds what it needs too, and two builds at once write the same `dist/`.
-  const linted = plan(everything('@oppenheimer/api'), { skip: new Set(['test']) });
+  const linted = plan(everything('@oppenheimer/api', '@oppenheimer/runner'), {
+    skip: new Set(['test']),
+  });
   assert.deepEqual(step(linted, 'lint/Typecheck').after, ['services/build the API']);
+  assert.deepEqual(step(linted, 'go/go vet').after, ['services/build the API']);
 });
 
 test('the stack is asked to come down after the run, keeping a console it serves', () => {
