@@ -27,7 +27,7 @@ export function SessionLine({
         aria-hidden
         className="mt-3.5 h-3 w-3 shrink-0 rounded-tl-lg border-border-strong border-t border-l"
       />
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         {sessions.length === 1 ? (
           links
         ) : (
