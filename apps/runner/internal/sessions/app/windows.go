@@ -225,10 +225,8 @@ func (s *Service) WindowOpen(ctx context.Context, id string, window int) bool {
 	if err != nil {
 		return false
 	}
-	panes, err := s.terminals.Panes(ctx)
-	return err == nil && slices.ContainsFunc(panes, func(p Pane) bool {
-		return p.Session == session.TmuxName() && p.Window == window
-	})
+	windows, err := s.terminals.Windows(ctx, session.TmuxName())
+	return err == nil && slices.ContainsFunc(windows, func(w domain.Window) bool { return w.Index == window })
 }
 
 // Send types into a window, which is how the browser's keystrokes arrive
