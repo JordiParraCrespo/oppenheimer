@@ -76,5 +76,27 @@ test('typing goes on over a connection that drops', async ({ page }) => {
       .toBe(true);
     expect(box.host.exec(`cat ~/${file}`)).toBe('x');
   }
+  // A paste larger than one frame of the relay's, cut half way: the runner has
+  // some of it, and the pane gets the rest, once. It then still attaches.
+  const lines = Array.from({ length: 2_000 }, (_, i) => `${i}`.padStart(63, '.'));
+  await expect(linkLive(page)).toBeVisible();
+  await page.keyboard.type('cat > ~/pasted');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  await page.evaluate(
+    (text) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', text);
+      document
+        .querySelector('.xterm-helper-textarea')
+        ?.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+    },
+    `${lines.join('\n')}\n`,
+  );
+  await cut();
+  const pasted = () => box.host.exec('cat ~/pasted').trim().split('\n');
+  await expect.poll(() => pasted().length, { timeout: 30_000 }).toBe(lines.length);
+  expect(pasted()).toEqual(lines);
+
   expect(swallowed, 'nothing was lost on the way, so the test proved nothing').toBeGreaterThan(0);
 });
