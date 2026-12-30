@@ -48,7 +48,7 @@ function ChatImage({
       data-invalid={invalid || undefined}
       aria-busy={pending || undefined}
       className={cn(
-        'group/image relative inline-flex shrink-0 items-center justify-center rounded-md bg-hover-surface text-fg-subtle data-invalid:ring-2 data-invalid:ring-destructive data-[size=lg]:size-40 data-[size=md]:size-14 data-pending:motion-safe:animate-shimmer',
+        'group/image relative inline-flex shrink-0 items-center justify-center rounded-md bg-hover-surface text-fg-subtle data-invalid:ring-2 data-invalid:ring-destructive data-[size=lg]:size-40 data-[size=md]:size-14 data-pending:motion-safe:animate-pulse',
         className,
       )}
       {...props}

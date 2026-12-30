@@ -33,9 +33,9 @@ const TASK_ICONS: Record<ChatTaskStatus, ReactNode> = {
 
 /**
  * One block of an agent's turn, drawn as what it is: words as markdown, a
- * plan, what it asked and the files changed as cards, what a slash command printed in the terminal's
- * font, thinking as a fold that is open while it is what the agent is
- * doing, calls as a group (the ones that only looked around as an Explored
+ * plan, what it asked and the files changed as cards, what a slash command
+ * printed in the terminal's font, thinking as a fold that is open while it is
+ * what the agent is doing, calls as a group (the ones that only looked around as an Explored
  * one), the subagents a call started as rows that open to their own work,
  * a stop, a compaction, a move to another model or a background task that
  * ended as a note, each the same small marker.

@@ -33,9 +33,8 @@ const (
 // it, the whole history, so nothing is ever out of the reader's reach. Given
 // asks.Images, a source whose images can be read again (chat.ImageNamer)
 // names them in its entries, and each is previewed when asked for
-// (`follow_images.go`). An
-// agent whose conversation is not a file of lines follows it itself
-// (chat.Follower). A batch emit refuses (the link's queue is full)
+// (`follow_images.go`). An agent whose conversation is not a file of lines
+// follows it itself (chat.Follower). A batch emit refuses (the link's queue is full)
 // is offered again on the next check, so nothing is skipped.
 func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, asks app.ChatAsks, emit func(app.ChatBatch) error) error {
 	agent := r.agents[session.Agent]
