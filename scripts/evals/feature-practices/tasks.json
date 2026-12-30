@@ -367,7 +367,7 @@
       "question": "What is said, and when, is decided without naming ntfy: one interface says \"send this\", and ntfy's address, headers and answers are known only to the gateway behind it, so another destination is a new gateway and its wiring, with no edit to the milestones, the Inbox or the rule. One port with one gateway is enough; a list of destinations is as good if nothing outside it names one."
     },
     "guest-through-share": {
-      "rule": "apps/api/src/sessions/application/sharing/session-share-access.resolver.ts, SessionShareAccessResolver",
+      "rule": "apps/api/src/sessions/modules/sharing/application/session-share-access.resolver.ts, SessionShareAccessResolver",
       "question": "Every request a guest makes finds the session through the share's address and the one place that already judges a share: a caller who is not signed in is refused, and an address never shared, a share stopped or expired, a closed session and a person no longer on the list get the answers that opening the share gives. No guest route takes a session's id or decides who is invited, and the address stays out of API paths, as in today's routes."
     },
     "guest-own-only": {
