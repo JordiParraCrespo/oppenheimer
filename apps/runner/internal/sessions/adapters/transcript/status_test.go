@@ -12,6 +12,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -87,7 +88,7 @@ func TestTheChatCarriesTheStatusAfterTheHistoryAndEachTimeItChanges(t *testing.T
 	go func() {
 		defer close(done)
 		_ = transcript.New(transcript.Options{ClaudeProjects: projects, StatusDir: statusDir}).
-			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, nil, sink.Emit)
+			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, app.ChatAsks{}, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 
@@ -131,7 +132,7 @@ func TestTheChatMovesToTheConversationTheAgentReportsMovingTo(t *testing.T) {
 	go func() {
 		defer close(done)
 		_ = transcript.New(transcript.Options{ClaudeProjects: projects, StatusDir: statusDir}).
-			Follow(ctx, domain.Session{ID: session, Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, nil, sink.Emit)
+			Follow(ctx, domain.Session{ID: session, Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, app.ChatAsks{}, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 	kinds := func() string {

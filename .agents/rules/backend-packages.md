@@ -108,7 +108,7 @@ libraries that are the point of that package: `typeorm` for `ddd` and
 `authz`, `oxide.ts` for `ddd`, the pino and Swagger pieces for `core`. Two
 entries are conscious exceptions: the cache takes the app's `ioredis` client
 (the app owns the connection), and `core` re-exports prometheus's instrument
-types. `pnpm check:public-api` (`scripts/check-backend-public-api.mjs`) reads
+types. `pnpm check:public-api` (`scripts/checks/api/public-api.mjs`) reads
 the declarations `tsc` would emit, in memory, and fails on anything else. A
 package's own sources need no build, but the declarations of the packages it
 depends on do (`turbo run build --filter='./packages/backend/*'`), and it fails

@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, expect, type Page, test } from '@playwright/test';
-import { chromiumPath } from '../../../scripts/chromium.mjs';
+import { chromiumPath } from '../../../scripts/lib/chromium.mjs';
 import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { query } from '../../support/db';

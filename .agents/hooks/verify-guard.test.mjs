@@ -161,7 +161,7 @@ describe('what has to be read, asked about or not', () => {
     'apps/web/nginx.conf',
     'apps/web/public/session-preload.js',
     'package.json',
-    'scripts/duplication-budget.json',
+    'scripts/checks/repo/duplication-budget.json',
     'scripts/evals/bot-turn.ts',
     'apps/api/src/bots-chat/domain/prompts/core/system.md',
     'a/file/of/a/kind/nobody.knows',
@@ -374,7 +374,7 @@ describe('what the hook says', () => {
   const inHosts = (name) => `apps/api/src/hosts/${name}.ts`;
   const deleted = ['a', 'b', 'c', 'd', 'e', 'f'].map(inHosts);
   const { root, commit, push } = checkout({
-    'scripts/practice-review.mjs': '',
+    'scripts/review/practice-review.mjs': '',
     ...Object.fromEntries(deleted.map((path) => [path, 'export const old = 1;\n'])),
   });
   after(() => rmSync(root, { recursive: true, force: true }));
@@ -403,7 +403,7 @@ describe('what the hook says', () => {
 });
 
 describe('the hook and the reviewers’ questions', () => {
-  const REVIEW = 'scripts/practice-review.mjs';
+  const REVIEW = 'scripts/review/practice-review.mjs';
   const LEDGER = 'scripts/practices/faked-by-cast.ledger.json';
   const { root, git, write, commit, push } = checkout({
     'scripts/practices/questions/console.json': JSON.stringify([
@@ -589,7 +589,7 @@ describe('the hook and a merge of main', () => {
   const [OURS, THEIRS, BOTH] = ['ours', 'theirs', 'both'].map((name) => `apps/api/src/hosts/${name}.ts`);
   const between = 'one\ntwo\nthree\nfour\n';
   const { root, git, write, commit, push } = checkout({
-    'scripts/practice-review.mjs': '',
+    'scripts/review/practice-review.mjs': '',
     [BOTH]: between,
   });
   after(() => rmSync(root, { recursive: true, force: true }));
@@ -619,7 +619,7 @@ describe('the hook and a merge of main', () => {
 });
 
 describe('the hook in a checkout out of the ordinary', () => {
-  const { root, git, write, commit, push } = checkout({ 'scripts/practice-review.mjs': '' });
+  const { root, git, write, commit, push } = checkout({ 'scripts/review/practice-review.mjs': '' });
   after(() => rmSync(root, { recursive: true, force: true }));
   const TOOL = 'apps/api/src/bots-chat/application/bot-new-tools.factory.ts';
   const QUESTIONS = 'scripts/practices/questions/api.json';

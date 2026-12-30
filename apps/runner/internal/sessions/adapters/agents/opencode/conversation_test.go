@@ -18,6 +18,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -280,7 +281,7 @@ func attach(t *testing.T, reader *transcript.Reader, server domain.AgentServer, 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = reader.Follow(ctx, domain.Session{Agent: domain.AgentOpenCode, Launch: domain.Launch{Server: &server}}, 64<<10, 256, nil, sink.Emit)
+		_ = reader.Follow(ctx, domain.Session{Agent: domain.AgentOpenCode, Launch: domain.Launch{Server: &server}}, 64<<10, 256, app.ChatAsks{}, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 }

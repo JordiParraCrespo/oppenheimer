@@ -207,7 +207,7 @@ func TestTheHelloNamesTheDirectPathWhenTheHostCanAnswer(t *testing.T) {
 			t.Fatal("a host with no answerer offered the direct path")
 		}
 	}
-	for _, want := range []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory} {
+	for _, want := range []string{link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentChatImage, link.CapabilityAttachmentHistory} {
 		if !slices.Contains(without, want) {
 			t.Fatalf("capabilities = %v, missing %s", without, want)
 		}

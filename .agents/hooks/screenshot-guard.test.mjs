@@ -26,7 +26,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 /** `pnpm screens`, with what it loads. */
 const CAMERA = [
   'scripts/stack/screens.mjs',
-  'scripts/chromium.mjs',
+  'scripts/lib/chromium.mjs',
   '.agents/hooks/visual-change.mjs',
   '.agents/hooks/branch.mjs',
 ];

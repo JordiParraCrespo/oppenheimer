@@ -131,7 +131,7 @@ const TASKS = SPEC.tasks.map(({ patchRef, ...task }) =>
   patchRef ? { ...task, patchRef: 'main~1' } : task,
 );
 write(REPO, {
-  'scripts/check-practices.mjs': '',
+  'scripts/checks/repo/practices.mjs': '',
   [`${EVAL}/tasks.json`]: JSON.stringify({ ...SPEC, patchRef: 'main', tasks: TASKS }),
   [`${EVAL}/reference/${TASK}.patch`]: patchOf('reference.ts'),
   [`${EVAL}/reference/${CONSOLE}.patch`]: patchOf('reference.ts'),
@@ -139,6 +139,19 @@ write(REPO, {
 });
 git(REPO, 'add', '.');
 git(REPO, 'commit', '-qm', 'the eval');
+/** The practices and the client's check, by a branch that has them there. */
+const SCRIPTS_AT = {
+  'scripts-now': ['scripts/checks/repo/practices.mjs', 'scripts/checks/api/client.mjs'],
+  'scripts-then': ['scripts/check-practices.mjs', 'scripts/check-api-client.mjs'],
+};
+for (const [branch, paths] of Object.entries(SCRIPTS_AT)) {
+  git(REPO, 'switch', '-qc', branch, 'main');
+  rmSync(join(REPO, 'scripts/checks'), { recursive: true });
+  write(REPO, Object.fromEntries(paths.map((path) => [path, ''])));
+  git(REPO, 'add', 'scripts');
+  git(REPO, 'commit', '-qm', branch);
+}
+git(REPO, 'switch', '-q', 'main');
 
 const BIN = join(SCRATCH, 'bin');
 const COMMANDS = { pnpm: PNPM, ps: PS, claude: CLAUDE };
@@ -199,6 +212,7 @@ async function graded({ folder, dir }, task = TASK) {
     patch: entry.patch,
     guard: entry.checks.find(({ group }) => group === 'guards'),
     lint: entry.checks.filter(({ group }) => group === 'lint'),
+    tests: entry.checks.filter(({ group }) => group === 'tests'),
     // All but the rows for what the ticket has to bring.
     names: entry.checks
       .filter(({ group }) => ['guards', 'lint', 'build', 'pipeline', 'tests'].includes(group))
@@ -403,6 +417,17 @@ describe('a grade', { concurrency: true }, () => {
       older.filter((name) => [PRACTICES, DEPENDENCIES].includes(name)),
       [],
     );
+  });
+
+  // Regression: the scripts moved, and a patch on an older commit failed for a check that was not there.
+  it('finds the checks at the path that the commit has them at', async () => {
+    for (const ref of Object.keys(SCRIPTS_AT)) {
+      const { lint, tests } = await graded(await prepared('--ref', ref));
+      const named = (name) => (check) => check.name === name;
+      assert.ok(lint.some(named('the practices a script can see')), ref);
+      const client = tests.find(named('openapi.json and the client are current'));
+      assert.equal(client.pass, true, ref);
+    }
   });
 
   it('shows a judge what the author wrote, and nothing that is written again from it', async () => {

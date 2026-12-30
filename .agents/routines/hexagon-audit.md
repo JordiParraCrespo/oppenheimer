@@ -43,7 +43,7 @@ pnpm install --frozen-lockfile
 Run these and keep their full output:
 
 ```bash
-node scripts/check-api-structure.mjs
+node scripts/checks/api/structure.mjs
 pnpm turbo run arch --filter=@oppenheimer/api
 pnpm --filter @oppenheimer/api exec vitest run src/__tests__/error-catalog-coverage.spec.ts src/__tests__/route-policy-coverage.spec.ts
 ```
@@ -61,7 +61,7 @@ violating lines); do not re-derive it by reading code.
 
 Known violations are ledgered in two places:
 
-- `LEDGER` in `scripts/check-api-structure.mjs`
+- `LEDGER` in `scripts/checks/api/structure.mjs`
 - every `pathNot` list in `apps/api/.dependency-cruiser.cjs` that names a
   specific file (the file itself says these are ledger entries, not exemptions)
 
@@ -74,7 +74,7 @@ Count the ledgers with these exact commands, never by eye, so the number is
 comparable from one day to the next:
 
 ```bash
-grep -cE "path: 'apps/api/src/" scripts/check-api-structure.mjs              # structure
+grep -cE "path: 'apps/api/src/" scripts/checks/api/structure.mjs              # structure
 grep -oE "'\^src/[^']*\\\\\.ts\\$'" apps/api/.dependency-cruiser.cjs | wc -l  # dependency
 ```
 
@@ -269,7 +269,7 @@ Everything else stays in the issue only. When in doubt, leave it out.
 4. Prove it before pushing. All of these must pass:
    ```bash
    pnpm --filter @oppenheimer/api lint                 # Biome
-   node scripts/check-api-structure.mjs
+   node scripts/checks/api/structure.mjs
    pnpm turbo run arch build --filter=@oppenheimer/api # build = typecheck
    pnpm --filter @oppenheimer/api test
    ```

@@ -4,7 +4,7 @@ Engineering review · 21 December 2026 · main `04cacce0732ab90f091681d6e2d97af0
 
 **Recommendation.** Keep the modular NestJS application. Fix incomplete reads first. Then make boundaries explicit enough that two people implementing the same feature choose the same directory, contract, failure model and tests. Extract a reusable Bots runtime only after its behavior is pinned by contract tests.
 
-This is a research note for implementation planning. It changes no product decision, code, published interface or CI rule. The current [API architecture](../../../../apps/api/ARCHITECTURE.md), [agent rules](../../../../apps/api/AGENTS.md) and [structure checker](../../../../scripts/check-api-structure.mjs) govern until each replacement lands. Code paths in this engineering note start at the repository root or, for module-local files, at `apps/api/src/<module>`.
+This is a research note for implementation planning. It changes no product decision, code, published interface or CI rule. The current [API architecture](../../../../apps/api/ARCHITECTURE.md), [agent rules](../../../../apps/api/AGENTS.md) and [structure checker](../../../../scripts/checks/api/structure.mjs) govern until each replacement lands. Code paths in this engineering note start at the repository root or, for module-local files, at `apps/api/src/<module>`.
 
 ## Reading guide
 
@@ -132,7 +132,7 @@ The helper owns only the envelope, empty result and null continuation. The busin
 
 ### 2.4 Contracts, style and annotations
 
-- Current shared schemas remain authoritative until migration. The agreed target separates API contracts into `packages/api-contracts` and keeps reusable primitives in `packages/shared`. Require a dependency direction from contracts to primitives. Keep Nest decorators and TypeORM out of both. Keep feature-local values local until a second consumer needs the same semantics.
+- What the API answers is in `packages/api-contracts`. The schemas of requests stay in `packages/shared` with the reusable primitives, because commands, bots and automations take the same types with no request. Require a dependency direction from contracts to primitives. Keep Nest decorators and TypeORM out of both. Keep feature-local values local until a second consumer needs the same semantics.
 - Migrate Zod 3 to 4 as a compatibility project. Characterize existing input coercion, omitted vs null fields, unknown properties, defaults, unions, error paths, transforms and JSON schema output. Compose reusable IDs, page parameters, time zones, date windows and limits. Derive input and parsed output separately where transforms differ. A single parsable shape must drive validation and published constraints.
 - API properties must agree on requiredness, nullability, format, enum values, example, bounds and units. Generate where supported. Compare the emitted OpenAPI document and generated client against fixtures. Require explicit explanations only for semantics schemas cannot express. Regenerate and compile consumers for public changes.
 - Use one runtime catalog for closed vocabularies. Derive the union and validation from its values. Derive subsets from the same catalog. Brand identifiers at parse boundaries where mixing two strings is plausible. Keep provider vocabulary separate when it can evolve independently. Decide how an unknown provider value is represented.
@@ -817,6 +817,6 @@ Derived from the current structure checker. The descriptions summarize the exist
 
 ## Appendix C · Source of truth
 
-Start with [the module graph](../../../../apps/api/module-graph.json), [structure checker](../../../../scripts/check-api-structure.mjs), [architecture checks](../../../../apps/api/.dependency-cruiser.cjs), [unit configuration](../../../../apps/api/vitest.config.ts), [environment scan](../../../../scripts/environment-coverage.test.mjs), [CI plan](../../../../scripts/ci/plan.mjs) and [eval instructions](../../../../scripts/evals/README.md). Consult the original local feedback for motivation. Current code, reproducible tests and public contracts take precedence over a historical example.
+Start with [the module graph](../../../../apps/api/module-graph.json), [structure checker](../../../../scripts/checks/api/structure.mjs), [architecture checks](../../../../apps/api/.dependency-cruiser.cjs), [unit configuration](../../../../apps/api/vitest.config.ts), [environment scan](../../../../scripts/checks/repo/environment-coverage.test.mjs), [CI plan](../../../../scripts/ci/plan.mjs) and [eval instructions](../../../../scripts/evals/README.md). Consult the original local feedback for motivation. Current code, reproducible tests and public contracts take precedence over a historical example.
 
 This specification leaves the application unchanged. The first implementation milestone is complete only after the relevant failure is pinned by a test, the change passes its owner checks and the regression can no longer be reproduced.

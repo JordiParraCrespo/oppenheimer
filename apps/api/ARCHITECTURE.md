@@ -107,7 +107,7 @@ A module too large to read may hold smaller ones, in its `modules/`:
 `<module>/modules/<part>/`. A part is a module like any other: the whole shape, a
 `*.module.ts`, tables and migrations of its own, and no `modules/`. The one around
 it is another module to it: a part imports only what that one publishes. The one
-around it never imports a part (`check-api-module-graph.mjs` refuses it); what it
+around it never imports a part (`scripts/checks/api/module-graph.mjs` refuses it); what it
 needs back, the part contributes at start ([CONTRIBUTING.md](./CONTRIBUTING.md),
 `BotsChatModule.contributeTools`). A part owns something, as every module does:
 rows, a vendor, a word of the product. What only sorts files is a capability folder.
@@ -611,12 +611,12 @@ is written**, as far as a script can see. None subsumes another: a file in the
 right directory can still import the wrong thing, and a correct import graph can
 still be unnavigable.
 
-- **`scripts/check-api-structure.mjs`** is the module contract above, executable
+- **`scripts/checks/api/structure.mjs`** is the module contract above, executable
   — the closed directory set, the file names each admits, use-case slice
   completeness, the name of a controller, the dissolved buckets, the route rule,
   the line caps and the mapper rule. Its `LEDGER` lists the known breaches, each with a reason, and
   fails on an entry with none or one that no longer matches. Beside it,
-  **`scripts/check-api-module-graph.mjs`** holds the module graph on
+  **`scripts/checks/api/module-graph.mjs`** holds the module graph on
   dependency-cruiser's own edges: `apps/api/module-graph.json` lists which
   module may import from which (`auth` and `authz` are the kernel and need no entry;
   one inside another goes by its path, `<module>/modules/<part>`). A

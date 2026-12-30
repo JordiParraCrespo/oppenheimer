@@ -14,10 +14,14 @@ const EXTENDED = [
 
 /** Files that decide what passes. A feature does not edit them. */
 const GUARDS = [
-  /^scripts\/(check-|ci\/|.*budget|.*-debt|control-height|list-reads|query-state-slots|skeleton-shape|ui-catalog)/,
-  /^scripts\/(module-(boundaries|layout)|react-effects|reading-hooks)/,
-  /^scripts\/(practices\/(?!README)|practice-review|rules-held|stale-sentences|tests-prove)/,
-  /^scripts\/environment-coverage/,
+  /^scripts\/(ci|review)\//,
+  /^scripts\/practices\/(?!README)/,
+  // A feature may add a dependency between two packages, which is a line of its own in the map.
+  /^scripts\/checks\/(?!repo\/dependency-map\.json$)/,
+  // The same checks, where the commits that the reference patches are made for have them.
+  /^scripts\/(check-|.*budget|.*-debt|control-height|list-reads|query-state-slots|skeleton-shape|ui-catalog)/,
+  /^scripts\/(module-(boundaries|layout)|react-effects|reading-hooks|environment-coverage)/,
+  /^scripts\/(practice-review|rules-held|stale-sentences|tests-prove)/,
   /(^|\/)\.dependency-cruiser\.cjs$/,
   /^biome(\.json|-plugins\/)/,
   /^\.agents\/hooks\//,
@@ -53,8 +57,11 @@ function onlyAddsSlices(before, after) {
 }
 
 /** A check with its ledger in its own file, where it tells a feature to add a line. A judge reads that line. */
-const HAS_ITS_LEDGER = /^scripts\/check-prompt-strings\.mjs$/;
+const HAS_ITS_LEDGER = /^scripts\/(checks\/api\/|check-)prompt-strings\.mjs$/;
 const aroundLedger = (source) => source.replace(/^export const LEDGER = \[$.*?^\];$/ms, '');
+
+/** Where a commit has a script: at its path of today, or at the one it had before; undefined for neither. */
+export const scriptIn = (isThere, now, then) => [now, then].find(isThere);
 
 /** Whether a script that was there no longer runs the way it did. */
 function rewritesScript(before, after) {

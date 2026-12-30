@@ -20,12 +20,12 @@ const start = (script, ...args) => {
 
 for (const script of [
   '.agents/hooks/rules-first.mjs',
-  'scripts/check-practices.mjs',
+  'scripts/checks/repo/practices.mjs',
   'scripts/evals/record.mjs',
-  'scripts/practice-review.mjs',
-  'scripts/rules-held.mjs',
-  'scripts/stale-sentences.mjs',
-  'scripts/tests-prove.mjs',
+  'scripts/review/practice-review.mjs',
+  'scripts/checks/repo/rules-held.mjs',
+  'scripts/review/stale-sentences.mjs',
+  'scripts/review/tests-prove.mjs',
 ])
   describe(script, () => {
     const help = start(script, '--help');

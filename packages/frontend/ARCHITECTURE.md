@@ -5,7 +5,7 @@ It is split twice, and the two splits answer different questions.
 
 This document is the source of truth for the tier. The machine-checked rules
 in each package's `.dependency-cruiser.cjs` (built from
-`packages/tsconfig/depcruise/*.cjs`), `scripts/check-frontend-structure.mjs` and
+`packages/tsconfig/depcruise/*.cjs`), `scripts/checks/frontend/structure.mjs` and
 the scoped rule file `.agents/rules/frontend-architecture.md` enforce what is
 described here. When they disagree, fix the code or update both together.
 
@@ -281,7 +281,7 @@ modules and their units, and in
 [`apps/mobile/ARCHITECTURE.md`](../../apps/mobile/ARCHITECTURE.md) for the phone
 app's features.
 
-`pnpm check:structure` (`scripts/check-frontend-structure.mjs`) checks the
+`pnpm check:structure` (`scripts/checks/frontend/structure.mjs`) checks the
 shapes the cruiser cannot: module names against the domain packages' lists, that
 an app has its code in its routes, its modules and what starts them, the layout
 of the console's modules and the kind directories of the phone app's features and

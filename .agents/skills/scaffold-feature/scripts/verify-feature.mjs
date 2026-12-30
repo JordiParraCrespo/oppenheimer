@@ -139,7 +139,7 @@ if (!installed('biome', '.')) {
 if (!installed('tsc', '.')) {
   skip('practices', 'root dependencies not installed');
 } else {
-  run('practices', 'node', ['scripts/check-practices.mjs', '--changed']);
+  run('practices', 'node', ['scripts/checks/repo/practices.mjs', '--changed']);
 }
 
 // 5. typecheck
@@ -175,7 +175,7 @@ if (!installed('oxlint')) {
     report: true,
   });
 }
-const compiled = spawnSync('node', ['scripts/check-react-compiler.mjs', '--json'], {
+const compiled = spawnSync('node', ['scripts/checks/frontend/react-compiler.mjs', '--json'], {
   cwd: root,
   encoding: 'utf8',
 });

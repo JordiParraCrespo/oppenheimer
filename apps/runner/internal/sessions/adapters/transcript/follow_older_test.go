@@ -49,7 +49,7 @@ func followAsking(t *testing.T, projects string, sink *batches) chan<- int64 {
 	go func() {
 		defer close(done)
 		_ = transcript.New(transcript.Options{ClaudeProjects: projects}).
-			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, older, sink.Emit)
+			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, app.ChatAsks{Older: older}, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 	return older

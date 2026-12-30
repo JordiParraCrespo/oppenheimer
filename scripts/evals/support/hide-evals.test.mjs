@@ -8,7 +8,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { devNull } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkout, ROOT } from '../../practice-review/review-harness.mjs';
+import { checkout, ROOT } from '../../review/practice-review/review-harness.mjs';
 import { hideEvals } from './hide-evals.mjs';
 
 /** As on a machine where git has no name for whoever commits. */
@@ -76,9 +76,9 @@ test('the practices hold in a checkout without the evals, and nothing of the eva
 
   hideEvals(root);
   assert.equal(existsSync(join(root, ANSWERS)), false);
-  assertPasses('scripts/check-practices.mjs', '--changed');
+  assertPasses('scripts/checks/repo/practices.mjs', '--changed');
   // It reads the whole tree, and writes what it finds too high in a ledger.
-  assertPasses('scripts/check-practices.mjs', '--shrink');
+  assertPasses('scripts/checks/repo/practices.mjs', '--shrink');
   assertPasses(QUESTIONS_TEST);
   assert.equal(git('status', '--porcelain'), '');
 });

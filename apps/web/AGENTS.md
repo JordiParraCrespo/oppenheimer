@@ -109,7 +109,7 @@ pnpm --filter @oppenheimer/e2e e2e:web  # a screen wired to the API gets a spec 
 ```
 
 - The critical path is budgeted: `pnpm check:bundle` fails past the number
-  in `scripts/check-bundle-size.mjs`. Raise a budget only deliberately, in
+  in `scripts/checks/frontend/bundle-size.mjs`. Raise a budget only deliberately, in
   its own diff.
 
 ## Serving
