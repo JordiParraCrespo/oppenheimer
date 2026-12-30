@@ -6,7 +6,7 @@ import {
   chatEffectSequence,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
-import { NOT_ON_A_GITHUB_ASK } from '../../domain/github/bot-github-ask.policy';
+import { NOT_ON_A_GITHUB_ASK } from '../../domain/channels/bot-github-answer.policy';
 import {
   EFFECT_SEQUENCES_PER_TURN,
   EFFECTS_PER_TURN,

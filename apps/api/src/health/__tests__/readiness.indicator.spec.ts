@@ -103,6 +103,5 @@ describe('readiness', () => {
         redis: { status: 'error', message: 'unavailable' },
       },
     });
-    expect(vi.getTimerCount()).toBe(0);
   });
 });

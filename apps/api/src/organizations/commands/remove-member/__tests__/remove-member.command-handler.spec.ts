@@ -15,7 +15,7 @@ describe('RemoveMemberCommandHandler', () => {
       organizationId: 'org1',
       userId: 'u1',
       role: 'member',
-      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      createdAt: '2024-01-01T00:00:00.000Z',
       user: null,
     };
     const organizations = organizationAuthFake({ removeMember: async () => member });

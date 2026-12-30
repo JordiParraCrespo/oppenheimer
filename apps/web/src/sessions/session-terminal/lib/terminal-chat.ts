@@ -19,7 +19,7 @@ export interface TerminalChat {
 }
 
 /**
- * What the chat over the grid hears from the screen: what the agent's
+ * What the chat over the grid hears from the screen: that the agent is up, what the agent's
  * spinner says, what it suggests sending next, the feedback it drafted,
  * whose keys the chat offers, and the permission dialog it waits on.
  */
@@ -29,9 +29,10 @@ export function chatWatchers({
   permission,
 }: TerminalChat): Pick<
   SessionTerminalOptions,
-  'activity' | 'onSuggestion' | 'onFeedback' | 'permission'
+  'onAgentStarted' | 'activity' | 'onSuggestion' | 'onFeedback' | 'permission'
 > {
   return {
+    onAgentStarted: () => chat.setStarting(false),
     activity: { agent, onActivity: (activity) => chat.setActivity(activity) },
     onSuggestion: (suggestion) => chat.setSuggestion(suggestion),
     onFeedback: (feedback) => chat.setFeedback(feedback),
