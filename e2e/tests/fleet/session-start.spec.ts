@@ -30,7 +30,7 @@ sleep 1
 echo 'Claude Code'
 sleep 1
 dir="$HOME/.claude/projects/-w"; mkdir -p "$dir"
-line() { printf '{"type":"%s","uuid":"%s","timestamp":"%s","version":"2.1.0","cwd":"%s","message":%s}\\n' "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$PWD" "$3" >> "$dir/$id.jsonl"; }
+line() { printf '{"type":"%s","uuid":"%s","timestamp":"%s","message":%s}\\n' "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$3" >> "$dir/$id.jsonl"; }
 line user u1 '{"role":"user","content":"${PROMPT}"}'
 sleep 2
 line assistant a1 '{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"${ANSWER}"}]}'
