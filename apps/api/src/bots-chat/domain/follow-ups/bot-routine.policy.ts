@@ -3,10 +3,16 @@ import type { BotRoutineActivity } from '@oppenheimer/shared';
 import type { AutomationRunOutcome, AutomationSkipReason } from '@oppenheimer/shared/automations';
 import { Duration } from '@oppenheimer/shared/time';
 import { BotMessageEntity } from '../messages/bot-message.entity';
-import { WORTH_SAYING } from '../notices/bot-notice.policy';
 import { promptText } from '../tools/bot-prompt-text.policy';
 import { repeatedBlockerAsk } from '../turns/bot-recovery.policy';
 import { BotTurnEntity } from '../turns/bot-turn.entity';
+
+/**
+ * When a bot speaks without being asked (2026-11-15, after OpenAI's dots:
+ * "reaches out with results or decisions that need you"). One statement,
+ * read by \`notify\` and by a routine's run, so the two cannot drift.
+ */
+export const WORTH_SAYING = promptText('core/wake-worth-saying');
 
 /** What fired, as a routine's turn opens with it. */
 export interface RoutineFiring {

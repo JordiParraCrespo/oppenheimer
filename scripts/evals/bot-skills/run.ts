@@ -42,8 +42,6 @@ import type { BotSkillRepositoryPort } from '../../../apps/api/src/bots/database
 import { BotErrors } from '../../../apps/api/src/bots/domain/bots.errors';
 import { FindBotSkillQuery } from '../../../apps/api/src/bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../../apps/api/src/bots/queries/find-bot-skills/find-bot-skills.query';
-import { describeHostCommand } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-command.policy';
-import { BotHostCommandToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-command-tools.factory';
 import { BotSkillToolsFactory } from '../../../apps/api/src/bots-chat/application/skills/bot-skill-tools.factory';
 import {
   BotSkillNudge,
@@ -55,6 +53,8 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { describeHostCommand } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-host-command.policy';
+import { BotHostCommandToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-host-command-tools.factory';
 import {
   actualTurn,
   type EvalTool,
