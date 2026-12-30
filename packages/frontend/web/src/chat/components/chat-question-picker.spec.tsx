@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { questionDrafts } from '../lib/question-draft';
+import { keepQuestionDraft, questionDrafts } from '../lib/question-draft';
 import { ChatQuestionPicker } from './chat-question-picker';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -93,6 +93,34 @@ describe('ChatQuestionPicker', () => {
       fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' })),
     );
     expect(field().value).toBe('a long answer');
+  });
+
+  // What breaks this: the card taking the focus from a message being written
+  // here because another tab of the browser moved its questions on.
+  it('leaves the focus in another field when another tab goes to the next question', () => {
+    const composer = document.createElement('textarea');
+    document.body.append(composer);
+    render(
+      <ChatQuestionPicker
+        card={card}
+        questions={[asks('Ship it?'), asks('Tag it?')]}
+        onAnswer={() => true}
+        onDismiss={() => true}
+      />,
+    );
+    composer.focus();
+    act(() =>
+      keepQuestionDraft(card, {
+        index: 1,
+        answers: [
+          { picks: [0], other: null },
+          { picks: [], other: null },
+        ],
+      }),
+    );
+    expect(screen.getByText('Tag it?')).toBeTruthy();
+    expect(document.activeElement).toBe(composer);
+    composer.remove();
   });
 
   // What breaks this: Next becoming a disabled Send under the focus, which

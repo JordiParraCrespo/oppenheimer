@@ -86,7 +86,9 @@ function DecisionCard({
     if (shown.current === step) return;
     shown.current = step;
     const focused = document.activeElement;
-    if (!ref.current?.contains(focused) || focused?.matches(':disabled')) focusFirstChoice(ref.current);
+    // Elsewhere on the page (a composer, when another tab moved the card on) it stays where the person is.
+    const displaced = !focused || focused === document.body || (ref.current?.contains(focused) && focused.matches(':disabled'));
+    if (displaced) focusFirstChoice(ref.current);
   }, [step]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the number keys are a shortcut to the buttons inside, which carry the roles.
