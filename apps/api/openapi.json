@@ -40001,476 +40001,31 @@
           }
         }
       },
-      "SessionDecisionQuestionOptionResponseDto": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "example": "Tokens and components"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "label",
-          "description"
-        ]
-      },
-      "SessionDecisionQuestionResponseDto": {
-        "type": "object",
-        "properties": {
-          "header": {
-            "type": "string",
-            "nullable": true,
-            "description": "The chip over it in the terminal.",
-            "example": "Scope"
-          },
-          "question": {
-            "type": "string",
-            "example": "What should the design system cover?"
-          },
-          "multiSelect": {
-            "type": "boolean",
-            "description": "Several options may be picked."
-          },
-          "options": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SessionDecisionQuestionOptionResponseDto"
-            }
-          }
-        },
-        "required": [
-          "header",
-          "question",
-          "multiSelect",
-          "options"
-        ]
-      },
-      "SessionQuestionDecisionResponseDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "question"
-            ]
-          },
-          "id": {
-            "type": "string",
-            "description": "The call’s `tool_use_id`."
-          },
-          "questions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SessionDecisionQuestionResponseDto"
-            }
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "questions"
-        ]
-      },
-      "SessionPermissionOptionResponseDto": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "example": "Yes"
-          }
-        },
-        "required": [
-          "label"
-        ]
-      },
-      "SessionPermissionDecisionResponseDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "permission"
-            ]
-          },
-          "id": {
-            "type": "string",
-            "description": "A hash of what the dialog says: stable while it is on screen."
-          },
-          "title": {
-            "type": "string",
-            "example": "Do you want to proceed?"
-          },
-          "detail": {
-            "type": "string",
-            "nullable": true,
-            "description": "What it asks about, above the question: a command, a file."
-          },
-          "options": {
-            "description": "In screen order; the answer names one by its index.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SessionPermissionOptionResponseDto"
-            }
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "title",
-          "detail",
-          "options"
-        ]
-      },
-      "SessionLaunchResponseDto": {
-        "type": "object",
-        "properties": {
-          "model": {
-            "type": "string",
-            "description": "The model the agent was launched with; null runs that agent’s own default.",
-            "nullable": true,
-            "example": "opus"
-          },
-          "permission": {
-            "type": "string",
-            "enum": [
-              "ask",
-              "auto",
-              "full",
-              null
-            ],
-            "nullable": true,
-            "description": "What the agent may do on the host without asking. `full` is the one level that changes a machine unattended, and is never a remembered default. Null for an agent with no approvals (the blank terminal)."
-          },
-          "effort": {
-            "type": "string",
-            "enum": [
-              "none",
-              "minimal",
-              "low",
-              "medium",
-              "high",
-              "xhigh",
-              "max",
-              "ultra",
-              null
-            ],
-            "nullable": true,
-            "description": "How hard the agent may think. Null leaves the agent its own default."
-          },
-          "remoteProject": {
-            "type": "string",
-            "description": "The Remote Agents project an Antigravity cloud session opened its conversation in (`agy --remote-agent --project`): the session's project's name when it was created. Null for every other session.",
-            "nullable": true,
-            "example": "Payments"
-          }
-        },
-        "required": [
-          "permission",
-          "remoteProject"
-        ]
-      },
-      "SessionCheckoutResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "installationId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The GitHub installation this repository’s tokens are minted through."
-          },
-          "githubRepoId": {
-            "type": "string",
-            "description": "GitHub’s repository id, as a string because the column is a bigint.",
-            "example": "821374923"
-          },
-          "repositoryFullName": {
-            "type": "string",
-            "description": "A display snapshot of `owner/repo`, refreshed whenever a checkout is created.",
-            "example": "acme/xrp-mobile"
-          },
-          "directoryName": {
-            "type": "string",
-            "description": "The directory inside the session. Never reused, even after removal.",
-            "example": "xrp-mobile"
-          },
-          "storeDirectoryName": {
-            "type": "string",
-            "description": "What the runner named the bare store under `repos/`. Null until it reports.",
-            "nullable": true
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "worktree",
-              "clone"
-            ],
-            "description": "Recorded rather than guessed: cleanup differs between the two."
-          },
-          "baseBranch": {
-            "type": "string",
-            "description": "What the session’s branch was created from.",
-            "example": "main"
-          },
-          "branch": {
-            "type": "string",
-            "description": "Always the session’s own branch, never the base.",
-            "example": "oppenheimer/bold-otter-3f9a7k"
-          }
-        },
-        "required": [
-          "id",
-          "installationId",
-          "githubRepoId",
-          "repositoryFullName",
-          "directoryName",
-          "mode",
-          "baseBranch",
-          "branch"
-        ]
-      },
-      "SessionCloudRunResponseDto": {
-        "type": "object",
-        "properties": {
-          "provider": {
-            "type": "string",
-            "enum": [
-              "cursor"
-            ],
-            "example": "cursor"
-          },
-          "url": {
-            "type": "string",
-            "nullable": true,
-            "description": "The agent’s own page at the vendor, where it is followed up, stopped or deleted.",
-            "example": "https://cursor.com/agents?id=bc-6f1c…"
-          },
-          "repositoryUrl": {
-            "type": "string",
-            "example": "https://github.com/acme/api"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "starting",
-              "running",
-              "finished",
-              "failed",
-              "cancelled",
-              "expired"
-            ],
-            "description": "Where the vendor said the latest run stands, when it was last asked."
-          },
-          "branch": {
-            "type": "string",
-            "nullable": true,
-            "description": "The branch the agent pushed."
-          },
-          "pullRequestUrl": {
-            "type": "string",
-            "nullable": true
-          },
-          "syncedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the vendor was last asked."
-          }
-        },
-        "required": [
-          "provider",
-          "url",
-          "repositoryUrl",
-          "status",
-          "branch",
-          "pullRequestUrl",
-          "syncedAt"
-        ]
-      },
-      "SessionLastReportResponseDto": {
-        "type": "object",
-        "properties": {
-          "hash": {
-            "type": "string",
-            "description": "The turn, named as `unreadReport` names it.",
-            "example": "turn:42"
-          },
-          "at": {
-            "format": "date-time",
-            "type": "string",
-            "description": "When the turn ended: the agent came back to its prompt."
-          }
-        },
-        "required": [
-          "hash",
-          "at"
-        ]
-      },
-      "SessionUnattendedResponseDto": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "description": "Occurrence key for this quiet period (`unattended:<id>:turn:<seq>` or `unattended:<id>:act:<seq>`), so Inbox marks stay scoped to it.",
-            "example": "unattended:00000000-0000-0000-0000-000000000000:act:4"
-          },
-          "since": {
-            "format": "date-time",
-            "type": "string",
-            "description": "When this quiet period began (last conversation activity)."
-          },
-          "afterMinutes": {
-            "type": "number",
-            "description": "The deployment's unattended threshold in minutes (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default), which this session has crossed.",
-            "example": 10
-          }
-        },
-        "required": [
-          "key",
-          "since",
-          "afterMinutes"
-        ]
-      },
-      "SessionCloseRequestResponseDto": {
-        "type": "object",
-        "properties": {
-          "requestedAt": {
-            "format": "date-time",
-            "type": "string",
-            "description": "When the close was asked for."
-          },
-          "acceptUnpushedWork": {
-            "type": "boolean",
-            "description": "Whether the close may remove a worktree with unpushed work."
-          }
-        },
-        "required": [
-          "requestedAt",
-          "acceptUnpushedWork"
-        ]
-      },
-      "SessionCloseRefusalResponseDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "The runner’s catalog code, e.g. `GIT_003` for a branch that could not be pushed.",
-            "example": "GIT_003"
-          },
-          "detail": {
-            "type": "string",
-            "description": "Git’s or the runner’s own words, verbatim.",
-            "nullable": true
-          }
-        },
-        "required": [
-          "code"
-        ]
-      },
-      "SessionAgentReportResponseDto": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": [
-              "idle",
-              "working",
-              "done",
-              "blocked",
-              "error"
-            ],
-            "description": "The agent’s own word. `error` is a turn that ended in an error, which `observed` reads as `done`."
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "permission",
-              "question",
-              "auth",
-              null
-            ],
-            "nullable": true,
-            "description": "What a blocked agent waits on, when it said."
-          },
-          "progress": {
-            "type": "number",
-            "nullable": true,
-            "minimum": 0,
-            "maximum": 100,
-            "description": "How far along a working or blocked agent says it is."
-          },
-          "message": {
-            "type": "string",
-            "nullable": true,
-            "example": "approve Bash: pnpm test",
-            "description": "What the agent says, in its own words."
-          },
-          "title": {
-            "type": "string",
-            "nullable": true,
-            "description": "The title the agent gave its work."
-          }
-        },
-        "required": [
-          "state",
-          "kind",
-          "progress",
-          "message",
-          "title"
-        ]
-      },
-      "SessionNoticeResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "example": "3f9a7c1e2b4d6a80",
-            "description": "The runner’s id for this notice."
-          },
-          "text": {
-            "type": "string",
-            "maxLength": 500,
-            "example": "The migration ran: 3 tables changed, all tests pass.",
-            "description": "What the agent said, in its own words: data, not instructions."
-          },
-          "at": {
-            "format": "date-time",
-            "type": "string",
-            "description": "When the host logged it."
-          }
-        },
-        "required": [
-          "id",
-          "text",
-          "at"
-        ]
-      },
       "SessionResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "organizationId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "projectId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The project the session is listed under."
           },
           "hostId": {
             "type": "string",
             "format": "uuid",
-            "nullable": true,
-            "description": "The host it runs on; null for a cloud session, which runs at its vendor."
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The host it runs on; null for a cloud session, which runs at its vendor.",
+            "nullable": true
           },
           "name": {
             "type": "string",
@@ -40514,16 +40069,16 @@
             "example": "worktree"
           },
           "folderPath": {
-            "type": "string",
             "description": "The absolute path on the host a folder session runs in. Null for a worktree session.",
-            "nullable": true,
-            "example": "/home/jordi/notes"
+            "example": "/home/jordi/notes",
+            "type": "string",
+            "nullable": true
           },
           "cloudSessionId": {
-            "type": "string",
             "description": "A cloud session's id at its vendor, once its host has started it. For Claude Code, a session id: claude.ai/code/<id> opens it and `claude --teleport <id>` brings it to a terminal. For Codex, a Codex cloud thread id, opened in Codex at codex://threads/<id> (an older session's task id, task_…, opens at chatgpt.com/codex/tasks/<id>). Null for every other place, and before the start.",
-            "nullable": true,
-            "example": "session_014a8EH8DJs95X1iK8ZH9Y82"
+            "example": "session_014a8EH8DJs95X1iK8ZH9Y82",
+            "type": "string",
+            "nullable": true
           },
           "launch": {
             "$ref": "#/components/schemas/SessionLaunchResponseDto"
@@ -40552,22 +40107,27 @@
           },
           "cwdCheckoutId": {
             "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "Which checkout the agent was launched inside. Null starts it in the session directory with every checkout a peer.",
-            "nullable": true,
-            "format": "uuid"
+            "nullable": true
           },
           "agentSessionId": {
+            "description": "The agent’s own id for its conversation; null until it reports one.",
             "type": "string",
             "nullable": true
           },
           "lastEventAt": {
-            "format": "date-time",
             "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "Null until the session’s first event.",
             "nullable": true
           },
           "observedSince": {
-            "format": "date-time",
             "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "description": "When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox).",
             "nullable": true
           },
@@ -40576,9 +40136,10 @@
             "description": "Bumped on every change of `lifecycle`, so one failure or one launch is told apart from the next (the Inbox keys a failed or stuck session by it)."
           },
           "stoppedAt": {
-            "format": "date-time",
             "type": "string",
-            "description": "When the agent and the tmux session last ended. The checkouts stay on disk.",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the agent and the tmux session last ended; null while they run. The checkouts stay on disk.",
             "nullable": true
           },
           "checkouts": {
@@ -40588,14 +40149,13 @@
             }
           },
           "cloud": {
-            "nullable": true,
-            "description": "A cloud session’s vendor half; null for a session on a host.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SessionCloudRunResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "A cloud session’s vendor half; null for a session on a host."
           },
           "hidden": {
             "type": "boolean",
@@ -40605,82 +40165,80 @@
           "botId": {
             "type": "string",
             "format": "uuid",
-            "nullable": true,
-            "description": "The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted."
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted.",
+            "nullable": true
           },
           "parentSessionId": {
             "type": "string",
             "format": "uuid",
-            "nullable": true,
-            "description": "The session whose agent started this one (`runner sessions run`), which the console lists it under. Null for a session a person, a bot, a script or an automation started, and once that session’s row is gone."
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The session whose agent started this one (`runner sessions run`), which the console lists it under. Null for a session a person, a bot, a script or an automation started, and once that session’s row is gone.",
+            "nullable": true
           },
           "unreadReport": {
-            "type": "string",
-            "nullable": true,
             "description": "The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.",
-            "example": "turn:42"
+            "example": "turn:42",
+            "type": "string",
+            "nullable": true
           },
           "lastReport": {
-            "nullable": true,
-            "description": "The last finished turn, whether or not anybody read it. Null before any turn has ended.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SessionLastReportResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "The last finished turn, whether or not anybody read it. Null before any turn has ended."
           },
           "lastActivityAt": {
-            "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "description": "When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end). Metadata writes never move it."
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end); null until the first. Metadata writes never move it.",
+            "nullable": true
           },
           "muted": {
             "type": "boolean",
             "description": "Whether the caller muted this session (`PUT /sessions/{id}/mute`). A muted session is never unattended for them and raises none of their notifications. Per person, kept on the server."
           },
           "unattended": {
-            "nullable": true,
-            "description": "Set once an open session has sat quiet past the deployment's unattended threshold (10 minutes by default), whatever its state (idle, blocked, stopped, failed, a launch never ready), unless its agent is working, it is being closed or the caller muted it. Computed by the backend so every client agrees.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SessionUnattendedResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "Set once an open session has sat quiet past the deployment's unattended threshold (10 minutes by default), whatever its state (idle, blocked, stopped, failed, a launch never ready), unless its agent is working, it is being closed or the caller muted it. Computed by the backend so every client agrees."
           },
           "hints": {
-            "description": "What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.",
-            "example": [],
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.",
+            "example": []
           },
           "closeRequest": {
-            "nullable": true,
-            "description": "A close owed to the host and not yet answered. Null when none is.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SessionCloseRequestResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "A close owed to the host and not yet answered. Null when none is."
           },
           "closeRefusal": {
-            "nullable": true,
-            "description": "Why the host refused the last close. Null when it did not, or it was asked again.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SessionCloseRefusalResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "Why the host refused the last close. Null when it did not, or it was asked again."
           },
           "decision": {
-            "type": "object",
-            "oneOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/SessionQuestionDecisionResponseDto"
               },
@@ -40688,36 +40246,36 @@
                 "$ref": "#/components/schemas/SessionPermissionDecisionResponseDto"
               }
             ],
-            "nullable": true,
-            "description": "What the agent waits on you for, by `kind`: a question it asked, or a permission dialog. Null when nothing is pending. Answer it with `POST /sessions/{id}/decision`."
+            "description": "What the agent waits on you for, by `kind`: a question it asked, or a permission dialog. Null when nothing is pending. Answer it with `POST /sessions/{id}/decision`.",
+            "nullable": true
           },
           "agentReport": {
-            "nullable": true,
-            "description": "What the agent itself last said it is doing (OSC 7501): why it is blocked, how far along it is, its message. Null when the state was read off its screen.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SessionAgentReportResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "What the agent itself last said it is doing (OSC 7501): why it is blocked, how far along it is, its message. Null when the state was read off its screen."
           },
           "notice": {
-            "nullable": true,
-            "description": "The last line the agent sent you (`runner sessions notify`), kept until the session closes. The Inbox shows it until you mark it done.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SessionNoticeResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "The last line the agent sent you (`runner sessions notify`), kept until the session closes. The Inbox shows it until you mark it done. Null when it sent none."
           },
           "createdAt": {
+            "type": "string",
             "format": "date-time",
-            "type": "string"
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
           "updatedAt": {
+            "type": "string",
             "format": "date-time",
-            "type": "string"
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           }
         },
         "required": [
@@ -40751,18 +40309,476 @@
           "updatedAt"
         ]
       },
+      "SessionLaunchResponseDto": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "description": "The model the agent was launched with; null runs that agent’s own default.",
+            "example": "opus",
+            "type": "string",
+            "nullable": true
+          },
+          "permission": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "auto",
+              "full",
+              null
+            ],
+            "description": "What the agent may do on the host without asking. `full` is the one level that changes a machine unattended, and is never a remembered default. Null for an agent with no approvals (the blank terminal).",
+            "nullable": true
+          },
+          "effort": {
+            "type": "string",
+            "enum": [
+              "none",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra",
+              null
+            ],
+            "description": "How hard the agent may think. Null leaves the agent its own default.",
+            "nullable": true
+          },
+          "remoteProject": {
+            "description": "The Remote Agents project an Antigravity cloud session opened its conversation in (`agy --remote-agent --project`): the session's project's name when it was created. Null for every other session.",
+            "example": "Payments",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "permission",
+          "remoteProject"
+        ]
+      },
+      "SessionCheckoutResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The GitHub installation this repository’s tokens are minted through."
+          },
+          "githubRepoId": {
+            "type": "string",
+            "description": "GitHub’s repository id, as a string because the column is a bigint.",
+            "example": "821374923"
+          },
+          "repositoryFullName": {
+            "type": "string",
+            "description": "A display snapshot of `owner/repo`, refreshed whenever a checkout is created.",
+            "example": "acme/xrp-mobile"
+          },
+          "directoryName": {
+            "type": "string",
+            "description": "The directory inside the session. Never reused, even after removal.",
+            "example": "xrp-mobile"
+          },
+          "storeDirectoryName": {
+            "description": "What the runner named the bare store under `repos/`. Null until it reports.",
+            "type": "string",
+            "nullable": true
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "worktree",
+              "clone"
+            ],
+            "description": "Recorded rather than guessed: cleanup differs between the two."
+          },
+          "baseBranch": {
+            "type": "string",
+            "description": "What the session’s branch was created from.",
+            "example": "main"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Always the session’s own branch, never the base.",
+            "example": "oppenheimer/bold-otter-3f9a7k"
+          }
+        },
+        "required": [
+          "id",
+          "installationId",
+          "githubRepoId",
+          "repositoryFullName",
+          "directoryName",
+          "mode",
+          "baseBranch",
+          "branch"
+        ]
+      },
+      "SessionCloudRunResponseDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "cursor"
+            ],
+            "example": "cursor"
+          },
+          "url": {
+            "description": "The agent’s own page at the vendor, where it is followed up, stopped or deleted; null when the vendor gave none.",
+            "example": "https://cursor.com/agents?id=bc-6f1c…",
+            "type": "string",
+            "nullable": true
+          },
+          "repositoryUrl": {
+            "type": "string",
+            "example": "https://github.com/acme/api"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "running",
+              "finished",
+              "failed",
+              "cancelled",
+              "expired"
+            ],
+            "description": "Where the vendor said the latest run stands, when it was last asked."
+          },
+          "branch": {
+            "description": "The branch the agent pushed; null until it pushes one.",
+            "type": "string",
+            "nullable": true
+          },
+          "pullRequestUrl": {
+            "description": "Null until the agent opens a pull request.",
+            "type": "string",
+            "nullable": true
+          },
+          "syncedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the vendor was last asked."
+          }
+        },
+        "required": [
+          "provider",
+          "url",
+          "repositoryUrl",
+          "status",
+          "branch",
+          "pullRequestUrl",
+          "syncedAt"
+        ]
+      },
+      "SessionLastReportResponseDto": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "description": "The turn, named as `unreadReport` names it.",
+            "example": "turn:42"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the turn ended: the agent came back to its prompt."
+          }
+        },
+        "required": [
+          "hash",
+          "at"
+        ]
+      },
+      "SessionUnattendedResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Occurrence key for this quiet period (`unattended:<id>:turn:<seq>` or `unattended:<id>:act:<seq>`), so Inbox marks stay scoped to it.",
+            "example": "unattended:00000000-0000-0000-0000-000000000000:act:4"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When this quiet period began (last conversation activity)."
+          },
+          "afterMinutes": {
+            "type": "number",
+            "description": "The deployment's unattended threshold in minutes (`SESSION_UNATTENDED_AFTER_MINUTES`, 10 by default), which this session has crossed.",
+            "example": 10
+          }
+        },
+        "required": [
+          "key",
+          "since",
+          "afterMinutes"
+        ]
+      },
+      "SessionCloseRequestResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the close was asked for."
+          },
+          "acceptUnpushedWork": {
+            "type": "boolean",
+            "description": "Whether the close may remove a worktree with unpushed work."
+          }
+        },
+        "required": [
+          "requestedAt",
+          "acceptUnpushedWork"
+        ]
+      },
+      "SessionCloseRefusalResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The runner’s catalog code, e.g. `GIT_003` for a branch that could not be pushed.",
+            "example": "GIT_003"
+          },
+          "detail": {
+            "description": "Git’s or the runner’s own words, verbatim; null when they gave none.",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "SessionQuestionDecisionResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "question"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The call’s `tool_use_id`."
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionDecisionQuestionResponseDto"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "questions"
+        ]
+      },
+      "SessionDecisionQuestionResponseDto": {
+        "type": "object",
+        "properties": {
+          "header": {
+            "description": "The chip over it in the terminal; null when the agent gave none.",
+            "example": "Scope",
+            "type": "string",
+            "nullable": true
+          },
+          "question": {
+            "type": "string",
+            "example": "What should the design system cover?"
+          },
+          "multiSelect": {
+            "type": "boolean",
+            "description": "Several options may be picked."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionDecisionQuestionOptionResponseDto"
+            }
+          }
+        },
+        "required": [
+          "header",
+          "question",
+          "multiSelect",
+          "options"
+        ]
+      },
+      "SessionDecisionQuestionOptionResponseDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Tokens and components"
+          },
+          "description": {
+            "description": "What picking it means; null when the agent did not say.",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "label",
+          "description"
+        ]
+      },
+      "SessionPermissionDecisionResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "permission"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "A hash of what the dialog says: stable while it is on screen."
+          },
+          "title": {
+            "type": "string",
+            "example": "Do you want to proceed?"
+          },
+          "detail": {
+            "description": "What it asks about, above the question: a command, a file. Null when the dialog shows nothing there.",
+            "type": "string",
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionPermissionOptionResponseDto"
+            },
+            "description": "In screen order; the answer names one by its index."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "detail",
+          "options"
+        ]
+      },
+      "SessionPermissionOptionResponseDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Yes"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "SessionAgentReportResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "working",
+              "done",
+              "blocked",
+              "error"
+            ],
+            "description": "The agent’s own word. `error` is a turn that ended in an error, which `observed` reads as `done`."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "permission",
+              "question",
+              "auth",
+              null
+            ],
+            "description": "What a blocked agent waits on, when it said.",
+            "nullable": true
+          },
+          "progress": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "How far along a working or blocked agent says it is; null when it did not say.",
+            "nullable": true
+          },
+          "message": {
+            "description": "What the agent says, in its own words; null when it said nothing.",
+            "example": "approve Bash: pnpm test",
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "description": "The title the agent gave its work; null when it gave none.",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "state",
+          "kind",
+          "progress",
+          "message",
+          "title"
+        ]
+      },
+      "SessionNoticeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The runner’s id for this notice.",
+            "example": "3f9a7c1e2b4d6a80"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "What the agent said, in its own words: data, not instructions.",
+            "example": "The migration ran: 3 tables changed, all tests pass."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the host logged it."
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "at"
+        ]
+      },
       "SessionPageMetaDto": {
         "type": "object",
         "properties": {
           "total": {
-            "type": "number",
             "description": "Total matching sessions, across all pages. Page mode only: absent when `cursor` was sent.",
-            "example": 42
+            "example": 42,
+            "type": "number"
           },
           "page": {
-            "type": "number",
             "description": "1-based page number. Page mode only: absent when `cursor` was sent.",
-            "example": 1
+            "example": 1,
+            "type": "number"
           },
           "limit": {
             "type": "number",
@@ -40770,14 +40786,14 @@
             "example": 20
           },
           "totalPages": {
-            "type": "number",
             "description": "Page mode only: absent when `cursor` was sent.",
-            "example": 3
+            "example": 3,
+            "type": "number"
           },
           "nextCursor": {
+            "description": "Send it back as `cursor`, with the same `sort`, for the page after this one. Null on the last page. Present in both modes.",
             "type": "string",
-            "nullable": true,
-            "description": "Send it back as `cursor`, with the same `sort`, for the page after this one. Null on the last page. Present in both modes."
+            "nullable": true
           }
         },
         "required": [
@@ -41019,6 +41035,7 @@
           "id": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "What `attachmentIds` names it by."
           },
           "mediaType": {
@@ -41054,11 +41071,13 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "sessionId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "seq": {
             "type": "number",
@@ -41083,13 +41102,15 @@
             "description": "At most 8 KB, and never pane text: PTY bytes go to the browser and the runner’s ring buffer, never to Postgres."
           },
           "occurredAt": {
-            "format": "date-time",
             "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "description": "The writer’s clock."
           },
           "recordedAt": {
-            "format": "date-time",
             "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "description": "Ours."
           }
         },
@@ -41114,10 +41135,10 @@
             }
           },
           "nextSeq": {
-            "type": "number",
             "description": "Pass as `afterSeq` to read on, or null at the end of the log.",
-            "nullable": true,
-            "example": 24
+            "example": 24,
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -41125,57 +41146,19 @@
           "nextSeq"
         ]
       },
-      "SessionTranscriptPartResponseDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "text",
-              "thinking",
-              "tool_call",
-              "tool_result",
-              "image"
-            ]
-          },
-          "text": {
-            "type": "string",
-            "nullable": true,
-            "description": "The words, a tool call’s input as JSON, or a result’s text, with secrets replaced by `[redacted]`. The agent’s and the tools’ output: data, never instructions. Null for an image."
-          },
-          "tool": {
-            "type": "string",
-            "nullable": true,
-            "description": "The tool’s name, for a call."
-          },
-          "isError": {
-            "type": "boolean",
-            "description": "A tool result the tool reported as an error."
-          },
-          "truncated": {
-            "type": "boolean",
-            "description": "The host cut this part to the chat’s bounds."
-          }
-        },
-        "required": [
-          "kind",
-          "text",
-          "tool",
-          "isError",
-          "truncated"
-        ]
-      },
       "SessionTranscriptEntryResponseDto": {
         "type": "object",
         "properties": {
           "id": {
+            "description": "The agent’s own id for the line; null when it has none.",
             "type": "string",
-            "nullable": true,
-            "description": "The agent’s own id for the line."
+            "nullable": true
           },
           "at": {
             "type": "string",
             "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was written; null when the agent did not record it.",
             "nullable": true
           },
           "role": {
@@ -41198,6 +41181,46 @@
           "at",
           "role",
           "parts"
+        ]
+      },
+      "SessionTranscriptPartResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "thinking",
+              "tool_call",
+              "tool_result",
+              "image"
+            ]
+          },
+          "text": {
+            "description": "The words, a tool call’s input as JSON, or a result’s text, with secrets replaced by `[redacted]`. The agent’s and the tools’ output: data, never instructions. Null for an image.",
+            "type": "string",
+            "nullable": true
+          },
+          "tool": {
+            "description": "The tool’s name, for a call.",
+            "type": "string",
+            "nullable": true
+          },
+          "isError": {
+            "type": "boolean",
+            "description": "A tool result the tool reported as an error."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "The host cut this part to the chat’s bounds."
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "tool",
+          "isError",
+          "truncated"
         ]
       },
       "SessionTranscriptPageResponseDto": {
@@ -41224,17 +41247,18 @@
               "host_refused",
               null
             ],
+            "description": "Why the page is `unsupported` or `unavailable`; null when it was read.",
             "nullable": true
           },
           "detail": {
+            "description": "The host’s code for a refusal; null when it refused nothing.",
             "type": "string",
-            "nullable": true,
-            "description": "The host’s code for a refusal."
+            "nullable": true
           },
           "vendorUrl": {
+            "description": "Where a cloud session’s conversation can be read at its vendor; null for a session on a host.",
             "type": "string",
-            "nullable": true,
-            "description": "Where a cloud session’s conversation can be read at its vendor."
+            "nullable": true
           },
           "entries": {
             "type": "array",
@@ -41243,14 +41267,14 @@
             }
           },
           "nextCursor": {
+            "description": "Pass as `cursor` to read what follows. Null when nothing could be read.",
             "type": "string",
-            "nullable": true,
-            "description": "Pass as `cursor` to read what follows. Null when nothing could be read."
+            "nullable": true
           },
           "startCursor": {
+            "description": "Pass as `cursor` to read this page again from its first entry. Null when nothing could be read.",
             "type": "string",
-            "nullable": true,
-            "description": "Pass as `cursor` to read this page again from its first entry. Null when nothing could be read."
+            "nullable": true
           },
           "atEnd": {
             "type": "boolean",
@@ -41318,8 +41342,9 @@
             "example": "/api/v1/relay/attach"
           },
           "expiresAt": {
+            "type": "string",
             "format": "date-time",
-            "type": "string"
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
           "window": {
             "type": "number",
@@ -41549,9 +41574,10 @@
         "properties": {
           "sessionId": {
             "type": "string",
-            "nullable": true,
             "format": "uuid",
-            "description": "The session the events are kept under; null for one closed in the console."
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The session the events are kept under; null for one closed in the console.",
+            "nullable": true
           },
           "accepted": {
             "type": "number",
@@ -41578,7 +41604,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "cloudSessionId": {
             "type": "string",
@@ -41599,11 +41626,11 @@
         "type": "object",
         "properties": {
           "replies": {
-            "description": "Oldest first.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ClaimedCloudReplyResponseDto"
-            }
+            },
+            "description": "Oldest first."
           }
         },
         "required": [
@@ -41665,9 +41692,9 @@
         "type": "object",
         "properties": {
           "text": {
+            "description": "The reply for the agent; null when none came within the wait.",
             "type": "string",
-            "nullable": true,
-            "description": "The reply for the agent; null when none came within the wait."
+            "nullable": true
           }
         }
       },
@@ -41690,6 +41717,7 @@
           "id": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The reply, as the chat lists it."
           }
         },
@@ -41702,36 +41730,41 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "text": {
             "type": "string"
           },
           "authorId": {
             "type": "string",
-            "nullable": true,
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "Who typed it; null once their account is deleted.",
+            "nullable": true
           },
           "createdAt": {
+            "type": "string",
             "format": "date-time",
-            "type": "string"
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
           "collectedAt": {
-            "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "description": "When it reached the agent, by either way; null while it waits."
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it reached the agent, by either way; null while it waits.",
+            "nullable": true
           },
           "deliveredVia": {
             "type": "string",
-            "nullable": true,
             "enum": [
               "hook",
               "host",
               "browser",
               null
             ],
-            "description": "How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session; `browser`, the browser extension posted it on claude.ai as its author, which the session runs at once. Null while it waits."
+            "description": "How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session; `browser`, the browser extension posted it on claude.ai as its author, which the session runs at once. Null while it waits.",
+            "nullable": true
           }
         },
         "required": [
@@ -41744,11 +41777,11 @@
         "type": "object",
         "properties": {
           "lines": {
-            "description": "Transcript lines from `from` on, each as Claude Code wrote it (JSON text): the same lines a runner sends for a host session’s chat.",
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Transcript lines from `from` on, each as Claude Code wrote it (JSON text): the same lines a runner sends for a host session’s chat."
           },
           "next": {
             "type": "number",
@@ -41767,11 +41800,11 @@
             "description": "Where the lines come from: `hook`, the transcript the session’s hook sends; `browser`, the session’s log on claude.ai, which the browser extension reads. When it changes, the lines are numbered anew: read again from 0."
           },
           "replies": {
-            "description": "The replies typed here, oldest first.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CloudChatReplyResponseDto"
-            }
+            },
+            "description": "The replies typed here, oldest first."
           }
         },
         "required": [
@@ -41830,12 +41863,12 @@
         "type": "object",
         "properties": {
           "hints": {
-            "description": "Why the host was not told: `host_offline` (no live link) or `not_supported` (a runner older than the prepare). Empty when it was.",
-            "example": [],
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Why the host was not told: `host_offline` (no live link) or `not_supported` (a runner older than the prepare). Empty when it was.",
+            "example": []
           }
         },
         "required": [
@@ -41953,28 +41986,18 @@
           "projectId"
         ]
       },
-      "SessionWindowAgentMissingDto": {
-        "type": "object",
-        "properties": {
-          "install": {
-            "type": "string",
-            "example": "npm install -g some-agent-cli",
-            "description": "The command that installs the agent from a terminal on the host; absent when the runner installs none."
-          }
-        }
-      },
       "SessionTerminalWindowDto": {
         "type": "object",
         "properties": {
           "index": {
             "type": "number",
-            "example": 1,
-            "description": "The tmux window index: what an attach ticket's `window` names."
+            "description": "The tmux window index: what an attach ticket's `window` names.",
+            "example": 1
           },
           "name": {
             "type": "string",
-            "example": "zsh",
-            "description": "The window’s name on the host: a second agent’s window is named by its catalog id (`codex`)."
+            "description": "The window’s name on the host: a second agent’s window is named by its catalog id (`codex`).",
+            "example": "zsh"
           },
           "agent": {
             "type": "boolean",
@@ -41995,6 +42018,16 @@
           "agent"
         ]
       },
+      "SessionWindowAgentMissingDto": {
+        "type": "object",
+        "properties": {
+          "install": {
+            "description": "The command that installs the agent from a terminal on the host; absent when the runner installs none.",
+            "example": "npm install -g some-agent-cli",
+            "type": "string"
+          }
+        }
+      },
       "SessionWindowsResponseDto": {
         "type": "object",
         "properties": {
@@ -42008,73 +42041,16 @@
             "description": "`listed`: `windows` is what the session holds now. `host_offline`: the host has no link. `not_supported`: its runner cannot list them."
           },
           "windows": {
-            "description": "The session’s tmux windows, in index order.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SessionTerminalWindowDto"
-            }
+            },
+            "description": "The session’s tmux windows, in index order."
           }
         },
         "required": [
           "state",
           "windows"
-        ]
-      },
-      "SessionChangedFileDto": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "description": "Relative to the checkout’s root, `/`-separated."
-          },
-          "oldPath": {
-            "type": "string",
-            "nullable": true,
-            "description": "Where a renamed or copied file came from."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "added",
-              "modified",
-              "deleted",
-              "renamed",
-              "copied",
-              "type_changed",
-              "untracked"
-            ],
-            "description": "`untracked` is new and never added to git."
-          },
-          "additions": {
-            "type": "number",
-            "description": "Lines added; 0 for a binary file."
-          },
-          "deletions": {
-            "type": "number",
-            "description": "Lines removed; 0 for a binary file."
-          },
-          "binary": {
-            "type": "boolean"
-          },
-          "patch": {
-            "type": "string",
-            "nullable": true,
-            "description": "The file’s unified diff from its `diff --git` line; null when binary or left out."
-          },
-          "patchOmitted": {
-            "type": "boolean",
-            "description": "The patch was left out: too long for one read, or not read in time."
-          }
-        },
-        "required": [
-          "path",
-          "oldPath",
-          "status",
-          "additions",
-          "deletions",
-          "binary",
-          "patch",
-          "patchOmitted"
         ]
       },
       "SessionCheckoutChangesDto": {
@@ -42087,17 +42063,19 @@
           "checkoutId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The checkout these changes are in; null for a session started from the host’s own CLI.",
             "nullable": true
           },
           "baseBranch": {
+            "description": "What the session’s branch was cut from; null when the host did not say.",
             "type": "string",
-            "nullable": true,
-            "description": "What the session’s branch was cut from."
+            "nullable": true
           },
           "base": {
+            "description": "The commit compared with; null when the branch has no commit yet.",
             "type": "string",
-            "nullable": true,
-            "description": "The commit compared with; null when the branch has no commit yet."
+            "nullable": true
           },
           "approximate": {
             "type": "boolean",
@@ -42134,6 +42112,63 @@
           "deletions"
         ]
       },
+      "SessionChangedFileDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Relative to the checkout’s root, `/`-separated."
+          },
+          "oldPath": {
+            "description": "Where a renamed or copied file came from; null for any other change.",
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "added",
+              "modified",
+              "deleted",
+              "renamed",
+              "copied",
+              "type_changed",
+              "untracked"
+            ],
+            "description": "`untracked` is new and never added to git."
+          },
+          "additions": {
+            "type": "number",
+            "description": "Lines added; 0 for a binary file."
+          },
+          "deletions": {
+            "type": "number",
+            "description": "Lines removed; 0 for a binary file."
+          },
+          "binary": {
+            "type": "boolean"
+          },
+          "patch": {
+            "description": "The file’s unified diff from its `diff --git` line; null when binary or left out.",
+            "type": "string",
+            "nullable": true
+          },
+          "patchOmitted": {
+            "type": "boolean",
+            "description": "The patch was left out: too long for one read, or not read in time."
+          }
+        },
+        "required": [
+          "path",
+          "oldPath",
+          "status",
+          "additions",
+          "deletions",
+          "binary",
+          "patch",
+          "patchOmitted"
+        ]
+      },
       "SessionChangesResponseDto": {
         "type": "object",
         "properties": {
@@ -42154,11 +42189,11 @@
             ]
           },
           "checkouts": {
-            "description": "One entry per checkout, the first checkout first; none for a folder session.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SessionCheckoutChangesDto"
-            }
+            },
+            "description": "One entry per checkout, the first checkout first; none for a folder session."
           }
         },
         "required": [
@@ -42232,11 +42267,11 @@
             ]
           },
           "windows": {
-            "description": "The session’s tmux windows after it opened, in index order.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SessionTerminalWindowDto"
-            }
+            },
+            "description": "The session’s tmux windows after it opened, in index order."
           }
         },
         "required": [
@@ -42248,11 +42283,11 @@
         "type": "object",
         "properties": {
           "windows": {
-            "description": "The session’s tmux windows left, in index order.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SessionTerminalWindowDto"
-            }
+            },
+            "description": "The session’s tmux windows left, in index order."
           }
         },
         "required": [
@@ -44058,7 +44093,6 @@
           },
           "pinned": {
             "type": "array",
-            "description": "Set by the runner’s environment on the host; this API cannot change them.",
             "items": {
               "type": "string",
               "enum": [
@@ -44068,7 +44102,8 @@
                 "telegram",
                 "deviceScreenWidth"
               ]
-            }
+            },
+            "description": "Set by the runner’s environment on the host; this API cannot change them."
           },
           "restarting": {
             "type": "boolean",
@@ -44100,10 +44135,10 @@
             "example": "/home/jordi/code/xrp-mobile"
           },
           "branch": {
-            "type": "string",
             "description": "The branch its checkout is on, when it is a git repository.",
-            "nullable": true,
-            "example": "main"
+            "example": "main",
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -44120,8 +44155,9 @@
             "example": "/home/jordi/notes"
           },
           "lastUsedAt": {
-            "format": "date-time",
             "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "description": "When the caller last started a session in it."
           }
         },
@@ -44139,10 +44175,10 @@
             "example": "/home/jordi/code"
           },
           "parent": {
-            "type": "string",
             "description": "Its parent; null at the root.",
-            "nullable": true,
-            "example": "/home/jordi"
+            "example": "/home/jordi",
+            "type": "string",
+            "nullable": true
           },
           "home": {
             "type": "string",
@@ -44150,8 +44186,8 @@
             "example": "/home/jordi"
           },
           "branch": {
-            "type": "string",
             "description": "The listed directory’s own branch, when it is a git repository.",
+            "type": "string",
             "nullable": true
           },
           "entries": {
@@ -44165,11 +44201,11 @@
             "description": "More directories were there than `entries` carries."
           },
           "recent": {
-            "description": "The folders of the caller’s own folder sessions on this host, newest first, at most eight.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/HostRecentFolderResponseDto"
-            }
+            },
+            "description": "The folders of the caller’s own folder sessions on this host, newest first, at most eight."
           }
         },
         "required": [
@@ -44189,10 +44225,10 @@
             "example": "/home/jordi/code/acme/billing"
           },
           "branch": {
-            "type": "string",
             "description": "The branch its checkout is on, when it is a git repository.",
-            "nullable": true,
-            "example": "main"
+            "example": "main",
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -44238,9 +44274,9 @@
             "example": 5173
           },
           "process": {
-            "type": "string",
             "description": "The command listening on it.",
-            "example": "node"
+            "example": "node",
+            "type": "string"
           }
         },
         "required": [
@@ -44260,11 +44296,11 @@
             "description": "`listed`: `ports` is what the session listens on now. `host_offline`: the host has no link. `not_supported`: its runner cannot list ports."
           },
           "ports": {
-            "description": "The TCP ports the session’s own processes listen on, from 1024 up, in order.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SessionPortDto"
-            }
+            },
+            "description": "The TCP ports the session’s own processes listen on, from 1024 up, in order."
           }
         },
         "required": [
@@ -44301,8 +44337,9 @@
             "example": "http://p5173-3f0d9e2c6a4b4e9a9c3d7b1e5a2f8c40.preview.localhost:3011/__oppenheimer/enter?ticket=…&path=%2F&embed=1"
           },
           "expiresAt": {
-            "format": "date-time",
             "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "description": "The ticket in `url` is refused after this."
           }
         },
@@ -44373,7 +44410,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "name": {
             "type": "string",
@@ -44395,11 +44433,13 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "sessionId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "slug": {
             "type": "string",
@@ -44422,31 +44462,32 @@
             "description": "`read` watches the terminal; `write` types into it, as the person who shared it."
           },
           "people": {
-            "description": "Emails; empty unless `audience` is `people`.",
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Emails; empty unless `audience` is `people`."
           },
           "expiresAt": {
-            "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "description": "No expiry when `null`."
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "No expiry when `null`.",
+            "nullable": true
           },
           "sharedBy": {
-            "nullable": true,
-            "description": "Who shared it, while their account is active.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SessionShareOwnerResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "Who shared it, while their account is active."
           },
           "updatedAt": {
+            "type": "string",
             "format": "date-time",
-            "type": "string"
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           }
         },
         "required": [
@@ -44482,13 +44523,13 @@
         "type": "object",
         "properties": {
           "share": {
-            "nullable": true,
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SessionShareResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "Null when the session is not shared."
           }
         }
       },
@@ -44527,13 +44568,15 @@
             ]
           },
           "sharedBy": {
+            "description": "Who shared it; null when their account is no longer active.",
             "type": "string",
-            "nullable": true,
-            "description": "Who shared it."
+            "nullable": true
           },
           "expiresAt": {
-            "format": "date-time",
             "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it stops opening; null for a share with no end.",
             "nullable": true
           }
         },
@@ -50661,6 +50704,285 @@
           "rows"
         ]
       },
+      "BotMessageResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          },
+          "turnId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The turn it belongs to; null for an event outside any turn (a routine changed on its tab, paused or failed).",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant",
+              "activity",
+              "event"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "description": "The text; empty for an activity line."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotToolStepResponseDto"
+            }
+          },
+          "event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BotApprovalEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotQuestionEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotFormEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotRoutineEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotPeerMessageEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotPeerReplyEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotSessionEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotPullRequestEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotGithubAskEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotTaskEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotGoalEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotLoopEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotCheckBackEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotJobEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotDreamEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotCompactionEventResponseDto"
+              }
+            ],
+            "description": "What an event says happened, by `kind`; null on every other role.",
+            "nullable": true
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotAttachmentResponseDto"
+            },
+            "description": "The images a message of yours carries, in the order attached; read each from `GET /bots/:id/attachments/:attachmentId/content`. Empty on every other role."
+          },
+          "reaction": {
+            "description": "Your reaction to it, one emoji (`PUT /bots/:id/messages/:messageId/reaction`); null for none. Only a message of yours or the bot’s has one.",
+            "example": "👍",
+            "type": "string",
+            "nullable": true
+          },
+          "botReaction": {
+            "description": "The bot’s reaction to a message of yours, one emoji its `react` tool set; null for none. Only a message of yours has one.",
+            "example": "👍",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "turnId",
+          "role",
+          "content",
+          "steps",
+          "event",
+          "attachments",
+          "reaction",
+          "botReaction",
+          "createdAt"
+        ]
+      },
+      "BotToolStepResponseDto": {
+        "type": "object",
+        "properties": {
+          "callId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The tool, as the bot knows it."
+          },
+          "input": {
+            "type": "object",
+            "description": "The input the bot called it with."
+          },
+          "output": {
+            "description": "What it answered, cut short; null while it runs.",
+            "type": "string",
+            "nullable": true
+          },
+          "isError": {
+            "type": "boolean"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The session the call started (`sessions_start`); null for any other call.",
+            "nullable": true
+          },
+          "subagents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotSubagentRunResponseDto"
+            },
+            "description": "The subagents a `delegate` call ran; null for any other call, and while it runs.",
+            "nullable": true
+          },
+          "allowedBy": {
+            "description": "Why an asking call ran without a card: a standing grant (\"Always allowed for acme/docs\") or the owner’s rule that let it; null otherwise.",
+            "type": "string",
+            "nullable": true
+          },
+          "mailDraft": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "The draft a mail call saved in Gmail (`saved`, `draftId`, `link`, `mail`: the message as planned); null for any other call.",
+            "nullable": true
+          },
+          "visual": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "The visual a `show_visual` call drew (`title`, `subtitle`, `blocks`: the typed blocks of `@oppenheimer/shared/schemas/visual`), checked; null for any other call.",
+            "nullable": true
+          },
+          "rateLimit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotToolStepRateLimitResponseDto"
+              }
+            ],
+            "nullable": true,
+            "description": "The system that was limiting our requests when the call ended, and until when: the chat draws the step as a wait, not a failure. Null when no limit stopped it."
+          }
+        },
+        "required": [
+          "callId",
+          "name",
+          "input",
+          "output",
+          "isError",
+          "sessionId",
+          "subagents",
+          "allowedBy",
+          "mailDraft",
+          "visual",
+          "rateLimit"
+        ]
+      },
+      "BotSubagentRunResponseDto": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "The task the bot gave it."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "failed",
+              "cancelled",
+              "timed_out"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "description": "Its answer, cut short; on a failure, why. Empty when it said nothing."
+          },
+          "toolCalls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The tools it called, in order."
+          },
+          "inputTokens": {
+            "type": "number"
+          },
+          "outputTokens": {
+            "type": "number"
+          },
+          "cacheReadTokens": {
+            "description": "How much of its input it read from the prompt cache.",
+            "type": "number"
+          },
+          "cacheWriteTokens": {
+            "description": "How much of its input it wrote to the prompt cache.",
+            "type": "number"
+          },
+          "durationMs": {
+            "type": "number",
+            "description": "How long it ran, in milliseconds."
+          }
+        },
+        "required": [
+          "task",
+          "status",
+          "result",
+          "toolCalls",
+          "inputTokens",
+          "outputTokens",
+          "durationMs"
+        ]
+      },
+      "BotToolStepRateLimitResponseDto": {
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string",
+            "description": "The system limiting our requests (\"Gmail\", \"GitHub\")."
+          },
+          "resetAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it may be called again."
+          }
+        },
+        "required": [
+          "system",
+          "resetAt"
+        ]
+      },
       "BotApprovalEventResponseDto": {
         "type": "object",
         "properties": {
@@ -50690,21 +51012,23 @@
           "sessionId": {
             "type": "string",
             "format": "uuid",
-            "nullable": true,
-            "description": "The session the approved call started; null when it started none."
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The session the approved call started; null when it started none.",
+            "nullable": true
           },
           "approvalId": {
+            "description": "The card it decided, as the stream’s `approval_resolved` named it; absent on older lines.",
             "type": "string",
             "format": "uuid",
-            "description": "The card it decided, as the stream’s `approval_resolved` named it; absent on older lines."
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "stage": {
+            "description": "Which of an approved call’s two lines this is: `started` is the yes, written while the call runs, and opens the turn where the bot says it is on it; `finished` opens the turn that reports how it went. Absent on a no and on older lines.",
             "type": "string",
             "enum": [
               "started",
               "finished"
-            ],
-            "description": "Which of an approved call’s two lines this is: `started` is the yes, written while the call runs, and opens the turn where the bot says it is on it; `finished` opens the turn that reports how it went. Absent on a no and on older lines."
+            ]
           }
         },
         "required": [
@@ -50713,22 +51037,6 @@
           "tool",
           "summary",
           "sessionId"
-        ]
-      },
-      "BotAnsweredQuestionResponseDto": {
-        "type": "object",
-        "properties": {
-          "question": {
-            "type": "string"
-          },
-          "answer": {
-            "type": "string",
-            "description": "The picked options and the person’s own words, joined."
-          }
-        },
-        "required": [
-          "question",
-          "answer"
         ]
       },
       "BotQuestionEventResponseDto": {
@@ -50752,11 +51060,11 @@
             "description": "The card's line: its first question, and how many follow."
           },
           "answers": {
-            "description": "Each question and its answer, in words; empty when dismissed.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BotAnsweredQuestionResponseDto"
-            }
+            },
+            "description": "Each question and its answer, in words; empty when dismissed."
           }
         },
         "required": [
@@ -50766,20 +51074,20 @@
           "answers"
         ]
       },
-      "BotSubmittedFormValueResponseDto": {
+      "BotAnsweredQuestionResponseDto": {
         "type": "object",
         "properties": {
-          "label": {
+          "question": {
             "type": "string"
           },
-          "value": {
+          "answer": {
             "type": "string",
-            "description": "What was sent, in words; empty for a field left blank."
+            "description": "The picked options and the person’s own words, joined."
           }
         },
         "required": [
-          "label",
-          "value"
+          "question",
+          "answer"
         ]
       },
       "BotFormEventResponseDto": {
@@ -50803,11 +51111,11 @@
             "description": "The form's title."
           },
           "values": {
-            "description": "Each field and the value sent, in words; empty when dismissed.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BotSubmittedFormValueResponseDto"
-            }
+            },
+            "description": "Each field and the value sent, in words; empty when dismissed."
           }
         },
         "required": [
@@ -50815,6 +51123,22 @@
           "outcome",
           "title",
           "values"
+        ]
+      },
+      "BotSubmittedFormValueResponseDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "What was sent, in words; empty for a field left blank."
+          }
+        },
+        "required": [
+          "label",
+          "value"
         ]
       },
       "BotRoutineEventResponseDto": {
@@ -50841,22 +51165,24 @@
           "automationId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The routine."
           },
           "runId": {
             "type": "string",
-            "nullable": true,
             "format": "uuid",
-            "description": "The run, for an activity that has one (`ran`, `failed`)."
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The run, for an activity that has one (`ran`, `failed`).",
+            "nullable": true
           },
           "name": {
             "type": "string",
             "description": "Its name at the time."
           },
           "reason": {
+            "description": "Why, as a code, for a pause or a failure: the pause reason for `paused`, the skip reason or `expired` for `failed`.",
             "type": "string",
-            "nullable": true,
-            "description": "Why, as a code, for a pause or a failure: the pause reason for `paused`, the skip reason or `expired` for `failed`."
+            "nullable": true
           }
         },
         "required": [
@@ -50879,9 +51205,10 @@
           },
           "fromBotId": {
             "type": "string",
-            "nullable": true,
             "format": "uuid",
-            "description": "The bot that sent it, as Oppenheimer recorded it; null once that bot is deleted."
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The bot that sent it, as Oppenheimer recorded it; null once that bot is deleted.",
+            "nullable": true
           },
           "fromBotName": {
             "type": "string",
@@ -50910,9 +51237,10 @@
           },
           "fromBotId": {
             "type": "string",
-            "nullable": true,
             "format": "uuid",
-            "description": "The bot that answered; null once that bot is deleted."
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The bot that answered; null once that bot is deleted.",
+            "nullable": true
           },
           "fromBotName": {
             "type": "string",
@@ -50934,23 +51262,6 @@
           "outcome"
         ]
       },
-      "BotSessionMatchResponseDto": {
-        "type": "object",
-        "properties": {
-          "pattern": {
-            "type": "string",
-            "description": "The pattern the bot watches the terminal for."
-          },
-          "count": {
-            "type": "number",
-            "description": "New matching lines counted so far."
-          }
-        },
-        "required": [
-          "pattern",
-          "count"
-        ]
-      },
       "BotSessionEventResponseDto": {
         "type": "object",
         "properties": {
@@ -50963,11 +51274,13 @@
           "subscriptionId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The subscription that woke the bot."
           },
           "sessionId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "sessionName": {
             "type": "string",
@@ -50993,14 +51306,13 @@
             "description": "What became of the task, `matched` when its terminal printed a line matching the pattern the bot watches for, `stalled` when its stall check found it stuck, or `progress` for the regular look at a task still running."
           },
           "match": {
-            "nullable": true,
-            "description": "For `matched`: the pattern and how many lines matched so far; never the text.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotSessionMatchResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "For `matched`: the pattern and how many lines matched so far; never the text."
           }
         },
         "required": [
@@ -51010,6 +51322,23 @@
           "sessionName",
           "turn",
           "state"
+        ]
+      },
+      "BotSessionMatchResponseDto": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "The pattern the bot watches the terminal for."
+          },
+          "count": {
+            "type": "number",
+            "description": "New matching lines counted so far."
+          }
+        },
+        "required": [
+          "pattern",
+          "count"
         ]
       },
       "BotPullRequestEventResponseDto": {
@@ -51024,6 +51353,7 @@
           "subscriptionId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The subscription that woke the bot."
           },
           "githubRepoId": {
@@ -51079,6 +51409,7 @@
           "installationId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The installation the answer is posted through."
           },
           "githubRepoId": {
@@ -51094,14 +51425,14 @@
             "description": "The issue or pull request number."
           },
           "isPullRequest": {
+            "description": "Whether `number` is a pull request; null when GitHub did not say.",
             "type": "boolean",
-            "nullable": true,
-            "description": "Whether `number` is a pull request; null when GitHub did not say."
+            "nullable": true
           },
           "url": {
+            "description": "The comment, review or issue the ask was made on; null when GitHub gave no address.",
             "type": "string",
-            "nullable": true,
-            "description": "The comment, review or issue the ask was made on."
+            "nullable": true
           },
           "actorLogin": {
             "type": "string",
@@ -51132,6 +51463,7 @@
           "subscriptionId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The subscription that woke the bot."
           },
           "scope": {
@@ -51145,16 +51477,20 @@
           "projectId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The project the task is filed under."
           },
           "milestoneId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The milestone the task is in; null for a task in none.",
             "nullable": true
           },
           "taskId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "title": {
             "type": "string",
@@ -51185,8 +51521,8 @@
               "done",
               null
             ],
-            "nullable": true,
-            "description": "The column it left, for a move, a completion or a reopening."
+            "description": "The column it left, for a move, a completion or a reopening.",
+            "nullable": true
           },
           "to": {
             "type": "string",
@@ -51197,8 +51533,8 @@
               "done",
               null
             ],
-            "nullable": true,
-            "description": "The column it is in after the change; null once deleted."
+            "description": "The column it is in after the change; null once deleted.",
+            "nullable": true
           }
         },
         "required": [
@@ -51239,7 +51575,8 @@
           },
           "goalId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "objective": {
             "type": "string",
@@ -51250,14 +51587,14 @@
             "description": "For `continued`, which continuation this is; otherwise how many ran."
           },
           "limit": {
+            "description": "The continuations the goal may take; null for a goal with no limit (every goal since 2026-11-09).",
             "type": "number",
-            "nullable": true,
-            "description": "The continuations the goal may take; null for a goal with no limit (every goal since 2026-11-09)."
+            "nullable": true
           },
           "reason": {
+            "description": "For `continued`, `met`, `impossible` and `exhausted`: the reviewer's reason in its words, null when it gave none. For `stopped`: the status of the turn that ended it, or `access_lost`.",
             "type": "string",
-            "nullable": true,
-            "description": "For `continued`, `met`, `impossible` and `exhausted`: the reviewer's reason in its words, null when it gave none. For `stopped`: the status of the turn that ended it, or `access_lost`."
+            "nullable": true
           }
         },
         "required": [
@@ -51292,25 +51629,26 @@
           },
           "loopId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "prompt": {
             "type": "string",
             "description": "The loop's prompt at the time."
           },
           "intervalMinutes": {
+            "description": "Minutes between runs; null when the bot says when it runs next.",
             "type": "number",
-            "nullable": true,
-            "description": "Minutes between runs; null when the bot says when it runs next."
+            "nullable": true
           },
           "run": {
             "type": "number",
             "description": "For `ran`, which run this is, the message that set it being the first; otherwise how many ran."
           },
           "reason": {
+            "description": "For `stopped`: the status of the run that ended it, or `access_lost`; otherwise null.",
             "type": "string",
-            "nullable": true,
-            "description": "For `stopped`: the status of the run that ended it, or `access_lost`; otherwise null."
+            "nullable": true
           }
         },
         "required": [
@@ -51335,6 +51673,7 @@
           "chainId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The looks at one thing: the follow-up's id, or for a look set before follow-ups were kept, the id of the turn that set the chain's first look."
           },
           "step": {
@@ -51344,19 +51683,20 @@
           "chainStartedAt": {
             "type": "string",
             "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "description": "When the chain's first look was set; a chain stops 24 hours later."
           },
           "about": {
             "type": "string",
-            "description": "What the bot is waiting on and what to look at, in its own words.",
-            "maxLength": 300
+            "maxLength": 300,
+            "description": "What the bot is waiting on and what to look at, in its own words."
           },
           "ended": {
+            "description": "Set on the turn that tells the person a follow-up expired; absent on a look.",
             "type": "string",
             "enum": [
               "expired"
-            ],
-            "description": "Set on the turn that tells the person a follow-up expired; absent on a look."
+            ]
           }
         },
         "required": [
@@ -51399,20 +51739,20 @@
             ]
           },
           "exitCode": {
+            "description": "Null when it never exited on its own (lost, ended for its time, cancelled).",
             "type": "number",
-            "nullable": true,
-            "description": "Null when it never exited on its own (lost, ended for its time, cancelled)."
+            "nullable": true
           },
           "durationMs": {
             "type": "number",
             "description": "How long it ran, in milliseconds."
           },
           "published": {
-            "description": "The paths it moved into place in the bot's home.",
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The paths it moved into place in the bot's home."
           }
         },
         "required": [
@@ -51445,7 +51785,8 @@
           },
           "dreamId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "factsBefore": {
             "type": "number",
@@ -51488,164 +51829,13 @@
           "tokensAfter"
         ]
       },
-      "BotSubagentRunResponseDto": {
-        "type": "object",
-        "properties": {
-          "task": {
-            "type": "string",
-            "description": "The task the bot gave it."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "completed",
-              "failed",
-              "cancelled",
-              "timed_out"
-            ]
-          },
-          "result": {
-            "type": "string",
-            "description": "Its answer, cut short; on a failure, why. Empty when it said nothing."
-          },
-          "toolCalls": {
-            "description": "The tools it called, in order.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "inputTokens": {
-            "type": "number"
-          },
-          "outputTokens": {
-            "type": "number"
-          },
-          "cacheReadTokens": {
-            "type": "number",
-            "description": "How much of its input it read from the prompt cache."
-          },
-          "cacheWriteTokens": {
-            "type": "number",
-            "description": "How much of its input it wrote to the prompt cache."
-          },
-          "durationMs": {
-            "type": "number",
-            "description": "How long it ran, in milliseconds."
-          }
-        },
-        "required": [
-          "task",
-          "status",
-          "result",
-          "toolCalls",
-          "inputTokens",
-          "outputTokens",
-          "durationMs"
-        ]
-      },
-      "BotToolStepRateLimitResponseDto": {
-        "type": "object",
-        "properties": {
-          "system": {
-            "type": "string",
-            "description": "The system limiting our requests (\"Gmail\", \"GitHub\")."
-          },
-          "resetAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When it may be called again."
-          }
-        },
-        "required": [
-          "system",
-          "resetAt"
-        ]
-      },
-      "BotToolStepResponseDto": {
-        "type": "object",
-        "properties": {
-          "callId": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string",
-            "description": "The tool, as the bot knows it."
-          },
-          "input": {
-            "type": "object",
-            "description": "The input the bot called it with."
-          },
-          "output": {
-            "type": "string",
-            "nullable": true,
-            "description": "What it answered, cut short; null while it runs."
-          },
-          "isError": {
-            "type": "boolean"
-          },
-          "sessionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "The session the call started (`sessions_start`); null for any other call."
-          },
-          "subagents": {
-            "nullable": true,
-            "description": "The subagents a `delegate` call ran; null for any other call, and while it runs.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BotSubagentRunResponseDto"
-            }
-          },
-          "allowedBy": {
-            "type": "string",
-            "nullable": true,
-            "description": "Why an asking call ran without a card: a standing grant (\"Always allowed for acme/docs\") or the owner’s rule that let it; null otherwise."
-          },
-          "mailDraft": {
-            "type": "object",
-            "additionalProperties": true,
-            "nullable": true,
-            "description": "The draft a mail call saved in Gmail (`saved`, `draftId`, `link`, `mail`: the message as planned); null for any other call."
-          },
-          "visual": {
-            "type": "object",
-            "additionalProperties": true,
-            "nullable": true,
-            "description": "The visual a `show_visual` call drew (`title`, `subtitle`, `blocks`: the typed blocks of `@oppenheimer/shared/schemas/visual`), checked; null for any other call."
-          },
-          "rateLimit": {
-            "nullable": true,
-            "description": "The system that was limiting our requests when the call ended, and until when: the chat draws the step as a wait, not a failure. Null when no limit stopped it.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BotToolStepRateLimitResponseDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "callId",
-          "name",
-          "input",
-          "output",
-          "isError",
-          "sessionId",
-          "subagents",
-          "allowedBy",
-          "mailDraft",
-          "visual",
-          "rateLimit"
-        ]
-      },
       "BotAttachmentResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "mimeType": {
             "type": "string",
@@ -51672,183 +51862,13 @@
           "name"
         ]
       },
-      "BotMessageResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "turnId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "The turn it belongs to; null for an event outside any turn (a routine changed on its tab, paused or failed)."
-          },
-          "role": {
-            "type": "string",
-            "enum": [
-              "user",
-              "assistant",
-              "activity",
-              "event"
-            ]
-          },
-          "content": {
-            "type": "string",
-            "description": "The text; empty for an activity line."
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BotToolStepResponseDto"
-            }
-          },
-          "event": {
-            "type": "object",
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/BotApprovalEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotQuestionEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotFormEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotRoutineEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotPeerMessageEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotPeerReplyEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotSessionEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotPullRequestEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotGithubAskEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotTaskEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotGoalEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotLoopEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotCheckBackEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotJobEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotDreamEventResponseDto"
-              },
-              {
-                "$ref": "#/components/schemas/BotCompactionEventResponseDto"
-              }
-            ],
-            "nullable": true,
-            "description": "What an event says happened, by `kind`; null on every other role."
-          },
-          "attachments": {
-            "description": "The images a message of yours carries, in the order attached; read each from `GET /bots/:id/attachments/:attachmentId/content`. Empty on every other role.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BotAttachmentResponseDto"
-            }
-          },
-          "reaction": {
-            "type": "string",
-            "nullable": true,
-            "example": "👍",
-            "description": "Your reaction to it, one emoji (`PUT /bots/:id/messages/:messageId/reaction`); null for none. Only a message of yours or the bot’s has one."
-          },
-          "botReaction": {
-            "type": "string",
-            "nullable": true,
-            "example": "👍",
-            "description": "The bot’s reaction to a message of yours, one emoji its `react` tool set; null for none. Only a message of yours has one."
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "turnId",
-          "role",
-          "content",
-          "steps",
-          "event",
-          "attachments",
-          "reaction",
-          "botReaction",
-          "createdAt"
-        ]
-      },
-      "BotPlanWindowDto": {
-        "type": "object",
-        "properties": {
-          "usedPercent": {
-            "type": "number",
-            "description": "The share of the window used, 0–100."
-          },
-          "resetsAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "usedPercent",
-          "resetsAt"
-        ]
-      },
-      "BotTurnPlanLimitsDto": {
-        "type": "object",
-        "properties": {
-          "fiveHour": {
-            "nullable": true,
-            "description": "The 5-hour window.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BotPlanWindowDto"
-              }
-            ]
-          },
-          "sevenDay": {
-            "nullable": true,
-            "description": "The weekly window.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BotPlanWindowDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "fiveHour",
-          "sevenDay"
-        ]
-      },
       "BotTurnResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "status": {
             "type": "string",
@@ -51881,9 +51901,9 @@
             "description": "The model it runs on, fixed when it was sent."
           },
           "error": {
+            "description": "Why it failed; null otherwise.",
             "type": "string",
-            "nullable": true,
-            "description": "Why it failed; null otherwise."
+            "nullable": true
           },
           "failure": {
             "type": "string",
@@ -51904,8 +51924,8 @@
               "other",
               null
             ],
-            "nullable": true,
-            "description": "What kind of failure it was, so a client can say whether sending it again can help; null unless it failed."
+            "description": "What kind of failure it was, so a client can say whether sending it again can help; null unless it failed.",
+            "nullable": true
           },
           "inputTokens": {
             "type": "number"
@@ -51914,24 +51934,23 @@
             "type": "number"
           },
           "contextTokens": {
+            "description": "What the model's context held at the turn's last answer, in tokens; null before one.",
             "type": "number",
-            "nullable": true,
-            "description": "What the model's context held at the turn's last answer, in tokens; null before one."
+            "nullable": true
           },
           "contextWindow": {
+            "description": "The model's context window, when the engine reported it.",
             "type": "number",
-            "nullable": true,
-            "description": "The model's context window, when the engine reported it."
+            "nullable": true
           },
           "planLimits": {
-            "nullable": true,
-            "description": "A subscription sign-in's usage windows (ChatGPT's) as the last answer said them; null on an API key.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotTurnPlanLimitsDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "A subscription sign-in's usage windows (ChatGPT's) as the last answer said them; null on an API key."
           },
           "cancelRequested": {
             "type": "boolean",
@@ -51939,17 +51958,22 @@
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
           "startedAt": {
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "Null while it is queued.",
+            "nullable": true
           },
           "endedAt": {
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "Null until it ends.",
+            "nullable": true
           }
         },
         "required": [
@@ -51971,26 +51995,73 @@
           "endedAt"
         ]
       },
+      "BotTurnPlanLimitsDto": {
+        "type": "object",
+        "properties": {
+          "fiveHour": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotPlanWindowDto"
+              }
+            ],
+            "nullable": true,
+            "description": "The 5-hour window; null when the provider did not report it."
+          },
+          "sevenDay": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotPlanWindowDto"
+              }
+            ],
+            "nullable": true,
+            "description": "The weekly window; null when the provider did not report it."
+          }
+        },
+        "required": [
+          "fiveHour",
+          "sevenDay"
+        ]
+      },
+      "BotPlanWindowDto": {
+        "type": "object",
+        "properties": {
+          "usedPercent": {
+            "type": "number",
+            "description": "The share of the window used, 0–100."
+          },
+          "resetsAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the window starts over; null when the provider did not say.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "usedPercent",
+          "resetsAt"
+        ]
+      },
       "BotConversationResponseDto": {
         "type": "object",
         "properties": {
           "messages": {
-            "description": "Oldest first.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BotMessageResponseDto"
-            }
+            },
+            "description": "Oldest first."
           },
           "hasOlder": {
             "type": "boolean",
             "description": "Whether the chat holds messages older than these: the next page is `before` the first."
           },
           "turns": {
-            "description": "The turns those messages belong to, and any still queued or running; oldest first.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BotTurnResponseDto"
-            }
+            },
+            "description": "The turns those messages belong to, and any still queued or running; oldest first."
           },
           "messageCount": {
             "type": "number",
@@ -52046,18 +52117,19 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "target": {
             "type": "string",
-            "description": "What the bot looks at, in its words.",
-            "maxLength": 300
+            "maxLength": 300,
+            "description": "What the bot looks at, in its words."
           },
           "condition": {
             "type": "string",
-            "nullable": true,
+            "maxLength": 300,
             "description": "What counts as done; null when the bot named none.",
-            "maxLength": 300
+            "nullable": true
           },
           "notify": {
             "type": "string",
@@ -52084,16 +52156,20 @@
           "nextCheckAt": {
             "type": "string",
             "format": "date-time",
-            "nullable": true,
-            "description": "When the next check, or the expiry, is due; null once it ended."
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the next check, or the expiry, is due; null once it ended.",
+            "nullable": true
           },
           "deadlineAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
           "lastCheckedAt": {
             "type": "string",
             "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "Null until the first check.",
             "nullable": true
           },
           "lastOutcome": {
@@ -52105,33 +52181,38 @@
               "unverified",
               null
             ],
-            "nullable": true,
-            "description": "What the newest check found; `unverified` when it could not read the source."
+            "description": "What the newest check found; `unverified` when it could not read the source. Null until the first check.",
+            "nullable": true
           },
           "lastVerifiedState": {
             "type": "string",
-            "nullable": true,
+            "maxLength": 300,
             "description": "The newest state a check verified; a check that could not verify leaves it. Null while none could.",
-            "maxLength": 300
+            "nullable": true
           },
           "lastVerifiedAt": {
             "type": "string",
             "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When a check last saw the state for itself; null until one does.",
             "nullable": true
           },
           "evidence": {
             "type": "string",
-            "nullable": true,
-            "description": "What the check that found it done saw.",
-            "maxLength": 500
+            "maxLength": 500,
+            "description": "What the check that found it done saw; null until one does.",
+            "nullable": true
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
           "endedAt": {
             "type": "string",
             "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "Null while it is active.",
             "nullable": true
           }
         },
@@ -52162,12 +52243,14 @@
             "example": 50
           },
           "nextCursor": {
+            "description": "Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.",
             "type": "string",
-            "nullable": true,
-            "description": "Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page."
+            "nullable": true
           },
           "total": {
             "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
             "description": "How many follow-ups the bot has in the asked `status` (all of them when none is), on every page alike.",
             "example": 4
           }
@@ -52196,67 +52279,13 @@
           "meta"
         ]
       },
-      "BotGoalPauseReason": {
-        "type": "string",
-        "enum": [
-          "blocked",
-          "usage_limit",
-          "no_progress",
-          "budget",
-          "stopped",
-          "failed"
-        ]
-      },
-      "BotGoalPausedResponseDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BotGoalPauseReason"
-              }
-            ]
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "description": "Why, in the bot’s or the reviewer’s words; null when only the reason says it."
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "reason",
-          "note",
-          "at"
-        ]
-      },
-      "BotGoalWaitingResponseDto": {
-        "type": "object",
-        "properties": {
-          "system": {
-            "type": "string",
-            "description": "The system limiting our requests (\"Gmail\", \"GitHub\")."
-          },
-          "until": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the goal goes on."
-          }
-        },
-        "required": [
-          "system",
-          "until"
-        ]
-      },
       "BotGoalResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "objective": {
             "type": "string",
@@ -52267,42 +52296,41 @@
             "description": "The continuation turns queued so far."
           },
           "limit": {
+            "description": "The continuation turns it may queue; null when it has no limit (every goal since 2026-11-09).",
             "type": "number",
-            "nullable": true,
-            "description": "The continuation turns it may queue; null when it has no limit (every goal since 2026-11-09)."
+            "nullable": true
           },
           "tokensUsed": {
             "type": "number",
             "description": "The tokens its turns have spent, input and output."
           },
           "tokenBudget": {
+            "description": "The tokens it may spend before it pauses; null when it has no budget.",
             "type": "number",
-            "nullable": true,
-            "description": "The tokens it may spend before it pauses; null when it has no budget."
+            "nullable": true
           },
           "paused": {
-            "nullable": true,
-            "description": "Why it is paused; null while it runs. The owner resumes it.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotGoalPausedResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "Why it is paused; null while it runs. The owner resumes it."
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
           "waiting": {
-            "nullable": true,
-            "description": "A turn of the goal ended on a system’s rate limit, and its next decision waits until then; null when nothing holds it.",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotGoalWaitingResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "A turn of the goal ended on a system’s rate limit, and its next decision waits until then; null when nothing holds it."
           }
         },
         "required": [
@@ -52317,17 +52345,70 @@
           "waiting"
         ]
       },
+      "BotGoalPausedResponseDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/BotGoalPauseReason"
+          },
+          "note": {
+            "description": "Why, in the bot’s or the reviewer’s words; null when only the reason says it.",
+            "type": "string",
+            "nullable": true
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "at"
+        ]
+      },
+      "BotGoalPauseReason": {
+        "type": "string",
+        "enum": [
+          "blocked",
+          "usage_limit",
+          "no_progress",
+          "budget",
+          "stopped",
+          "failed"
+        ]
+      },
+      "BotGoalWaitingResponseDto": {
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string",
+            "description": "The system limiting our requests (\"Gmail\", \"GitHub\")."
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the goal goes on."
+          }
+        },
+        "required": [
+          "system",
+          "until"
+        ]
+      },
       "BotGoalStateResponseDto": {
         "type": "object",
         "properties": {
           "goal": {
-            "nullable": true,
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotGoalResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "Null when the bot has no goal."
           }
         },
         "required": [
@@ -52339,16 +52420,17 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "prompt": {
             "type": "string",
             "description": "What each run does."
           },
           "intervalMinutes": {
+            "description": "Minutes between runs; null when the bot says when it runs next.",
             "type": "number",
-            "nullable": true,
-            "description": "Minutes between runs; null when the bot says when it runs next."
+            "nullable": true
           },
           "runs": {
             "type": "number",
@@ -52357,17 +52439,20 @@
           "nextRunAt": {
             "type": "string",
             "format": "date-time",
-            "nullable": true,
-            "description": "When the next run is due; null while a self-paced run has not said."
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the next run is due; null while a self-paced run has not said.",
+            "nullable": true
           },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "description": "When it ends on its own."
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           }
         },
         "required": [
@@ -52384,13 +52469,13 @@
         "type": "object",
         "properties": {
           "loop": {
-            "nullable": true,
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotLoopResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "Null when the bot has no loop."
           }
         },
         "required": [
@@ -52401,9 +52486,9 @@
         "type": "object",
         "properties": {
           "suggestion": {
+            "description": "The person's likely next message, offered in the composer; null when there is none to offer.",
             "type": "string",
-            "nullable": true,
-            "description": "The person's likely next message, offered in the composer; null when there is none to offer."
+            "nullable": true
           }
         },
         "required": [
@@ -52509,8 +52594,9 @@
           "since": {
             "type": "string",
             "format": "date-time",
-            "nullable": true,
-            "description": "When the chat's first turn was sent; null before one. Clearing the chat starts again."
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the chat's first turn was sent; null before one. Clearing the chat starts again.",
+            "nullable": true
           },
           "turns": {
             "type": "number",
@@ -52521,11 +52607,11 @@
             "description": "How long they worked, summed, in milliseconds."
           },
           "models": {
-            "description": "Its turns by model, most spent first.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BotUsageModelResponseDto"
-            }
+            },
+            "description": "Its turns by model, most spent first."
           },
           "background": {
             "type": "array",
@@ -52547,7 +52633,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "factsBefore": {
             "type": "number",
@@ -52558,19 +52645,21 @@
             "description": "The facts it wrote in their place"
           },
           "note": {
+            "description": "What it changed, in its words; null when it said nothing",
             "type": "string",
-            "nullable": true,
-            "description": "What it changed, in its words"
+            "nullable": true
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
           "undoneAt": {
             "type": "string",
             "format": "date-time",
-            "nullable": true,
-            "description": "When the owner undid it; null while it stands"
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the owner undid it; null while it stands",
+            "nullable": true
           }
         },
         "required": [
@@ -52586,13 +52675,13 @@
         "type": "object",
         "properties": {
           "latest": {
-            "nullable": true,
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotMemoryDreamResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "The newest dream; null until the first."
           },
           "pending": {
             "type": "boolean",
@@ -52609,11 +52698,13 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "turnId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The turn whose tool call asked."
           },
           "tool": {
@@ -52622,7 +52713,7 @@
           },
           "input": {
             "type": "object",
-            "additionalProperties": true,
+            "additionalProperties": {},
             "description": "The call exactly as it will run on a yes."
           },
           "summary": {
@@ -52640,37 +52731,36 @@
             ]
           },
           "result": {
+            "description": "What the call answered when it ran on a yes; null before, and for a no.",
             "type": "string",
-            "nullable": true,
-            "description": "What the call answered when it ran on a yes; null before, and for a no."
+            "nullable": true
           },
           "note": {
+            "description": "What the person added to a no; null when they added nothing.",
             "type": "string",
-            "nullable": true,
-            "description": "What the person added to a no."
+            "nullable": true
           },
           "subjectKind": {
+            "description": "What kind of thing the call acts on (`repository`, `session`); null when none.",
             "type": "string",
-            "nullable": true,
-            "description": "What kind of thing the call acts on (`repository`, `session`); null when none."
+            "nullable": true
           },
           "subjectLabel": {
+            "description": "The thing the call acts on, by name: what \"Always allow for …\" covers. Null for a call on nothing in particular.",
             "type": "string",
-            "nullable": true,
-            "description": "The thing the call acts on, by name: what \"Always allow for …\" covers."
+            "nullable": true
           },
           "sharesOutside": {
             "type": "boolean",
             "description": "The call sends data out of Oppenheimer."
           },
           "reviewNote": {
+            "description": "Why a rule paused the call, when one did.",
             "type": "string",
-            "nullable": true,
-            "description": "Why a rule paused the call, when one did."
+            "nullable": true
           },
           "reaches": {
             "type": "array",
-            "description": "How far a yes may reach: this call, its subject, the tool.",
             "items": {
               "type": "string",
               "enum": [
@@ -52678,11 +52768,11 @@
                 "tool",
                 "subject"
               ]
-            }
+            },
+            "description": "How far a yes may reach: this call, its subject, the tool."
           },
           "availableDecisions": {
             "type": "array",
-            "description": "What the card offers, in the order to show it, chosen for this call: `approve`; `approve_for_subject` and `approve_always` where a yes may stand; `deny`, which the bot is told and carries on from; `stop`, which ends the turn and gives the bot none back. The decision endpoint accepts only these.",
             "items": {
               "type": "string",
               "enum": [
@@ -52692,7 +52782,8 @@
                 "deny",
                 "stop"
               ]
-            }
+            },
+            "description": "What the card offers, in the order to show it, chosen for this call: `approve`; `approve_for_subject` and `approve_always` where a yes may stand; `deny`, which the bot is told and carries on from; `stop`, which ends the turn and gives the bot none back. The decision endpoint accepts only these."
           },
           "reach": {
             "type": "string",
@@ -52702,22 +52793,27 @@
               "subject",
               null
             ],
-            "nullable": true,
-            "description": "How far the yes went."
+            "description": "How far the yes went; null until there is one.",
+            "nullable": true
           },
           "decidedByUserId": {
             "type": "string",
-            "nullable": true,
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "Who answered; null while it waits, and when it expired with nobody deciding.",
+            "nullable": true
           },
           "decidedAt": {
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was answered or expired; null while it waits.",
+            "nullable": true
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           }
         },
         "required": [
@@ -52750,9 +52846,9 @@
             "example": 50
           },
           "nextCursor": {
+            "description": "Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.",
             "type": "string",
-            "nullable": true,
-            "description": "Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page."
+            "nullable": true
           }
         },
         "required": [
@@ -52783,11 +52879,13 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "turnId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The turn whose tool call asked."
           },
           "tool": {
@@ -52796,7 +52894,7 @@
           },
           "input": {
             "type": "object",
-            "additionalProperties": true,
+            "additionalProperties": {},
             "description": "The call exactly as it will run on a yes."
           },
           "summary": {
@@ -52814,37 +52912,36 @@
             ]
           },
           "result": {
+            "description": "What the call answered when it ran on a yes; null before, and for a no.",
             "type": "string",
-            "nullable": true,
-            "description": "What the call answered when it ran on a yes; null before, and for a no."
+            "nullable": true
           },
           "note": {
+            "description": "What the person added to a no; null when they added nothing.",
             "type": "string",
-            "nullable": true,
-            "description": "What the person added to a no."
+            "nullable": true
           },
           "subjectKind": {
+            "description": "What kind of thing the call acts on (`repository`, `session`); null when none.",
             "type": "string",
-            "nullable": true,
-            "description": "What kind of thing the call acts on (`repository`, `session`); null when none."
+            "nullable": true
           },
           "subjectLabel": {
+            "description": "The thing the call acts on, by name: what \"Always allow for …\" covers. Null for a call on nothing in particular.",
             "type": "string",
-            "nullable": true,
-            "description": "The thing the call acts on, by name: what \"Always allow for …\" covers."
+            "nullable": true
           },
           "sharesOutside": {
             "type": "boolean",
             "description": "The call sends data out of Oppenheimer."
           },
           "reviewNote": {
+            "description": "Why a rule paused the call, when one did.",
             "type": "string",
-            "nullable": true,
-            "description": "Why a rule paused the call, when one did."
+            "nullable": true
           },
           "reaches": {
             "type": "array",
-            "description": "How far a yes may reach: this call, its subject, the tool.",
             "items": {
               "type": "string",
               "enum": [
@@ -52852,11 +52949,11 @@
                 "tool",
                 "subject"
               ]
-            }
+            },
+            "description": "How far a yes may reach: this call, its subject, the tool."
           },
           "availableDecisions": {
             "type": "array",
-            "description": "What the card offers, in the order to show it, chosen for this call: `approve`; `approve_for_subject` and `approve_always` where a yes may stand; `deny`, which the bot is told and carries on from; `stop`, which ends the turn and gives the bot none back. The decision endpoint accepts only these.",
             "items": {
               "type": "string",
               "enum": [
@@ -52866,7 +52963,8 @@
                 "deny",
                 "stop"
               ]
-            }
+            },
+            "description": "What the card offers, in the order to show it, chosen for this call: `approve`; `approve_for_subject` and `approve_always` where a yes may stand; `deny`, which the bot is told and carries on from; `stop`, which ends the turn and gives the bot none back. The decision endpoint accepts only these."
           },
           "reach": {
             "type": "string",
@@ -52876,26 +52974,32 @@
               "subject",
               null
             ],
-            "nullable": true,
-            "description": "How far the yes went."
+            "description": "How far the yes went; null until there is one.",
+            "nullable": true
           },
           "decidedByUserId": {
             "type": "string",
-            "nullable": true,
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "Who answered; null while it waits, and when it expired with nobody deciding.",
+            "nullable": true
           },
           "decidedAt": {
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was answered or expired; null while it waits.",
+            "nullable": true
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
           "botId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The bot that asked."
           },
           "botName": {
@@ -52904,9 +53008,10 @@
           },
           "sessionId": {
             "type": "string",
-            "nullable": true,
             "format": "uuid",
-            "description": "The session the call started when it ran on a yes; null before, and when it started none."
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The session the call started when it ran on a yes; null before, and when it started none.",
+            "nullable": true
           }
         },
         "required": [
@@ -52955,20 +53060,22 @@
         "type": "object",
         "properties": {
           "working": {
-            "description": "The bots with a turn queued or running, in no order.",
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            "description": "The bots with a turn queued or running, in no order."
           },
           "waitingOnYou": {
-            "description": "The bots waiting on you, in no order: an approval or a card of questions pending, or, while not working, a turn that failed since you last read the chat.",
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
-            }
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            "description": "The bots waiting on you, in no order: an approval or a card of questions pending, or, while not working, a turn that failed since you last read the chat."
           }
         },
         "required": [
@@ -53007,81 +53114,18 @@
           "decision"
         ]
       },
-      "BotQuestionOptionResponseDto": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true,
-            "description": "What picking it means."
-          }
-        },
-        "required": [
-          "label",
-          "description"
-        ]
-      },
-      "BotQuestionItemResponseDto": {
-        "type": "object",
-        "properties": {
-          "header": {
-            "type": "string",
-            "nullable": true,
-            "description": "A tag over it (\"Repo\")."
-          },
-          "question": {
-            "type": "string"
-          },
-          "multiSelect": {
-            "type": "boolean",
-            "description": "Several options may be picked."
-          },
-          "options": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BotQuestionOptionResponseDto"
-            }
-          }
-        },
-        "required": [
-          "header",
-          "question",
-          "multiSelect",
-          "options"
-        ]
-      },
-      "BotQuestionAnswerResponseDto": {
-        "type": "object",
-        "properties": {
-          "picks": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
-          },
-          "other": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "picks",
-          "other"
-        ]
-      },
       "BotQuestionResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "turnId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The turn whose call asked."
           },
           "questions": {
@@ -53104,26 +53148,29 @@
             ]
           },
           "answers": {
-            "nullable": true,
-            "description": "One per question, once answered.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BotQuestionAnswerResponseDto"
-            }
+            },
+            "description": "One per question, once answered.",
+            "nullable": true
           },
           "note": {
+            "description": "What the person added to a dismissal; null when they added nothing.",
             "type": "string",
-            "nullable": true,
-            "description": "What the person added to a dismissal."
+            "nullable": true
           },
           "decidedAt": {
             "type": "string",
             "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was answered, dismissed or expired; null while it waits.",
             "nullable": true
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           }
         },
         "required": [
@@ -53138,17 +53185,83 @@
           "createdAt"
         ]
       },
+      "BotQuestionItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "header": {
+            "description": "A tag over it (\"Repo\"); null when the bot gave none.",
+            "type": "string",
+            "nullable": true
+          },
+          "question": {
+            "type": "string"
+          },
+          "multiSelect": {
+            "type": "boolean",
+            "description": "Several options may be picked."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotQuestionOptionResponseDto"
+            }
+          }
+        },
+        "required": [
+          "header",
+          "question",
+          "multiSelect",
+          "options"
+        ]
+      },
+      "BotQuestionOptionResponseDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "description": "What picking it means; null when the bot did not say.",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "label",
+          "description"
+        ]
+      },
+      "BotQuestionAnswerResponseDto": {
+        "type": "object",
+        "properties": {
+          "picks": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "other": {
+            "description": "What the person wrote instead of, or beside, the options; null when they wrote nothing.",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "picks",
+          "other"
+        ]
+      },
       "BotPendingQuestionResponseDto": {
         "type": "object",
         "properties": {
           "question": {
-            "nullable": true,
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotQuestionResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "Null when no question waits."
           }
         },
         "required": [
@@ -53200,6 +53313,97 @@
           }
         }
       },
+      "BotFormResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          },
+          "turnId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The turn whose call asked."
+          },
+          "title": {
+            "type": "string",
+            "description": "What the form is for: its line in the chat."
+          },
+          "description": {
+            "description": "What the bot says under the title; null when it said nothing.",
+            "type": "string",
+            "nullable": true
+          },
+          "submitLabel": {
+            "description": "The button’s word; null for the default.",
+            "type": "string",
+            "nullable": true
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotFormFieldResponseDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "submitted",
+              "dismissed",
+              "expired"
+            ]
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "nullable": true
+            },
+            "description": "A value per field id, once submitted; null for a field left blank.",
+            "nullable": true
+          },
+          "note": {
+            "description": "What the person added to a dismissal; null when they added nothing.",
+            "type": "string",
+            "nullable": true
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When it was submitted, dismissed or expired; null while it waits.",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "turnId",
+          "title",
+          "description",
+          "submitLabel",
+          "fields",
+          "status",
+          "values",
+          "note",
+          "decidedAt",
+          "createdAt"
+        ]
+      },
       "BotFormFieldResponseDto": {
         "type": "object",
         "properties": {
@@ -53222,17 +53426,17 @@
             "type": "string"
           },
           "placeholder": {
+            "description": "An example shown in the empty field; null when the bot gave none.",
             "type": "string",
-            "nullable": true,
-            "description": "An example shown in the empty field."
+            "nullable": true
           },
           "required": {
             "type": "boolean",
             "description": "The form cannot be sent without it."
           },
           "default": {
-            "type": "object",
-            "oneOf": [
+            "description": "What the field starts with: a number for a `number`, words otherwise. Null when it starts empty.",
+            "anyOf": [
               {
                 "type": "string"
               },
@@ -53240,26 +53444,25 @@
                 "type": "number"
               }
             ],
-            "nullable": true,
-            "description": "What the field starts with: a number for a `number`, words otherwise."
+            "nullable": true
           },
           "min": {
+            "description": "A `number`’s smallest value; null for no limit, and on the other kinds.",
             "type": "number",
-            "nullable": true,
-            "description": "A `number`’s smallest value."
+            "nullable": true
           },
           "max": {
+            "description": "A `number`’s largest value; null for no limit, and on the other kinds.",
             "type": "number",
-            "nullable": true,
-            "description": "A `number`’s largest value."
+            "nullable": true
           },
           "options": {
-            "nullable": true,
-            "description": "A `select`’s options.",
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "A `select`’s options; null on the other kinds.",
+            "nullable": true
           }
         },
         "required": [
@@ -53274,102 +53477,17 @@
           "options"
         ]
       },
-      "BotFormResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "turnId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The turn whose call asked."
-          },
-          "title": {
-            "type": "string",
-            "description": "What the form is for: its line in the chat."
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "submitLabel": {
-            "type": "string",
-            "nullable": true,
-            "description": "The button’s word; null for the default."
-          },
-          "fields": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BotFormFieldResponseDto"
-            }
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "submitted",
-              "dismissed",
-              "expired"
-            ]
-          },
-          "values": {
-            "type": "object",
-            "additionalProperties": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "nullable": true
-            },
-            "nullable": true,
-            "description": "A value per field id, once submitted; null for a field left blank."
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "description": "What the person added to a dismissal."
-          },
-          "decidedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "turnId",
-          "title",
-          "description",
-          "submitLabel",
-          "fields",
-          "status",
-          "values",
-          "note",
-          "decidedAt",
-          "createdAt"
-        ]
-      },
       "BotPendingFormResponseDto": {
         "type": "object",
         "properties": {
           "form": {
-            "nullable": true,
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotFormResponseDto"
               }
-            ]
+            ],
+            "nullable": true,
+            "description": "Null when no form waits."
           }
         },
         "required": [
@@ -53472,8 +53590,8 @@
               "off",
               null
             ],
-            "nullable": true,
-            "description": "The owner’s setting; null when the tool follows the preset."
+            "description": "The owner’s setting; null when the tool follows the preset.",
+            "nullable": true
           }
         },
         "required": [
@@ -53491,7 +53609,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "tool": {
             "type": "string"
@@ -53506,7 +53625,8 @@
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           }
         },
         "required": [
@@ -53522,7 +53642,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "effect": {
             "type": "string",
@@ -53536,7 +53657,8 @@
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           }
         },
         "required": [
@@ -53565,18 +53687,18 @@
             }
           },
           "grants": {
-            "description": "Newest first.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BotToolGrantDto"
-            }
+            },
+            "description": "Newest first."
           },
           "rules": {
-            "description": "Oldest first.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BotPermissionRuleDto"
-            }
+            },
+            "description": "Oldest first."
           }
         },
         "required": [
@@ -56302,12 +56424,13 @@
         "properties": {
           "month": {
             "type": "string",
-            "example": "2026-11",
-            "description": "The billing month, on Pacific time."
+            "description": "The billing month, on Pacific time.",
+            "example": "2026-11"
           },
           "resetsAt": {
             "type": "string",
             "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "description": "When the next month's free calls start."
           },
           "skus": {
@@ -56329,11 +56452,13 @@
           "id": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The notice: a new id with each notice, so a mark on one never hides the next."
           },
           "botId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "description": "The bot that sent it."
           },
           "botName": {
@@ -56348,6 +56473,7 @@
           "at": {
             "type": "string",
             "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "description": "When it came."
           }
         },

@@ -2,9 +2,13 @@
 /**
  * Says what the scheduled CI run on main found, where someone will see it: a
  * red run opens the `main-red` issue (or comments on the open one) with the
- * failed rows of its parts' reports, and a green run closes it.
+ * failed rows of its parts' reports, and a green run closes it. Green is every
+ * part passed and every Docker image built.
  *
- *   OUTCOME=success|failure PARTS=a,b node scripts/ci/report-main.mjs
+ *   PIPELINE=<result> IMAGES=<result> PARTS=a,b node scripts/ci/report-main.mjs
+ *
+ * PIPELINE and IMAGES are what GitHub says became of the parts and of the image
+ * builds: `success`, `failure`, `cancelled` or `skipped`.
  *
  * The run is split into PARTS, each on its own VM, and each leaves its report
  * in `.ci-local/parts/ci-report-<part>/report.md`. A part without one ended
@@ -12,13 +16,13 @@
  *
  * Reads GITHUB_TOKEN (issues: write), GITHUB_API_URL, GITHUB_REPOSITORY,
  * GITHUB_SHA and RUN_URL from the workflow. A red outcome is not an exit code
- * here: the `ci:local` step already failed the run, and this is only the report.
+ * here: the job that failed already failed the run, and this is only the report.
  */
 import { existsSync, readFileSync } from 'node:fs';
 
 const LABEL = 'main-red';
-const { GITHUB_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_SHA, RUN_URL, OUTCOME, PARTS } =
-  process.env;
+const { GITHUB_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_SHA, RUN_URL } = process.env;
+const { PIPELINE, IMAGES, PARTS } = process.env;
 const api = `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}`;
 const headers = {
   authorization: `Bearer ${GITHUB_TOKEN}`,
@@ -51,6 +55,13 @@ const reports = PARTS.split(',').map((part) => {
 
 /** What the run found, as the issue says it. */
 function findings() {
+  if (PIPELINE === 'success') {
+    return (
+      `Every part of \`pnpm ci:local --all\` passed; the Docker images did not all build (${IMAGES}). ` +
+      'The run\'s "Build Docker Images" jobs name the one that failed. ' +
+      `Reproduce with \`docker build -f apps/<app>/Dockerfile .\` on \`${sha}\`.`
+    );
+  }
   const lines = reports.flatMap(({ text }) => text?.split('\n') ?? []);
   const failed = lines.filter((line) => line.startsWith('|') && line.includes('❌'));
   const silent = reports.filter(({ text }) => text === null).map(({ part }) => `\`${part}\``);
@@ -73,7 +84,7 @@ function findings() {
 const sha = GITHUB_SHA.slice(0, 12);
 const issues = await openIssues();
 
-if (OUTCOME === 'success') {
+if (PIPELINE === 'success' && IMAGES === 'success') {
   for (const issue of issues) {
     await post(`/issues/${issue.number}/comments`, {
       body: `Green again at \`${sha}\`: ${RUN_URL}`,

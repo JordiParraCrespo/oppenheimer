@@ -118,8 +118,11 @@ test("a routine's change in its bot's chat, and the routine on the Bot routines 
     })
     .toBe(1);
   await page.reload();
-  await expect(page.getByRole('textbox', { name: 'Message Juno' })).toBeVisible();
-  await expect(page.getByText(/Morning PR digest/)).toHaveCount(0);
+  await expect(page.getByText('Ask Juno anything.')).toBeVisible();
+  // The activity panel beside the chat names the routine, and once it does nothing else may.
+  const panel = page.getByRole('complementary', { name: 'Activity' });
+  await expect(panel.getByText('Morning PR digest')).toBeVisible();
+  await expect(page.getByText(/Morning PR digest/)).toHaveCount(1);
 
   // The overview's Bot routines tab lists it under its bot, and the row opens
   // the bot's Routines tab.

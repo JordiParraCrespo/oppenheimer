@@ -22,6 +22,7 @@ import { CurrentAccessScope } from '../../../../../authz/decorators/current-acce
 import { AccessScopeInterceptor } from '../../../../../authz/interceptors/access-scope.interceptor';
 import { RequireFlag } from '../../../../../feature-flags/decorators/require-flag.decorator';
 import { SessionPreviewResponseDto } from '../../dtos/session-preview.response.dto';
+import { SessionPreviewResponseMapper } from '../../dtos/session-preview-response.mapper';
 import { IssueSessionPreviewCommand } from './issue-session-preview.command';
 import type { IssuedSessionPreview } from './issue-session-preview.command-handler';
 import { IssueSessionPreviewRequest } from './issue-session-preview.request.dto';
@@ -69,7 +70,7 @@ export class IssueSessionPreviewHttpController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: IssueSessionPreviewRequest,
   ): Promise<SessionPreviewResponseDto> {
-    return this.commandBus.execute<IssueSessionPreviewCommand, IssuedSessionPreview>(
+    const issued = await this.commandBus.execute<IssueSessionPreviewCommand, IssuedSessionPreview>(
       new IssueSessionPreviewCommand({
         scope,
         sessionId: id,
@@ -79,5 +80,6 @@ export class IssueSessionPreviewHttpController {
         embed: body.embed ?? false,
       }),
     );
+    return SessionPreviewResponseMapper.toResponse(issued);
   }
 }

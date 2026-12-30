@@ -505,8 +505,8 @@ export class ProjectResponseDto extends createZodDto(projectResponseSchema) {}
 ```
 
 ([`project.response.dto.ts`](./src/projects/dtos/project.response.dto.ts)). An instant is an
-ISO string there, so the mapper calls `.toISOString()`. The hand-written classes of `sessions`
-and `bots-chat` are older; do not copy them. **Only a mapper builds one**, a page's `meta` included:
+ISO string there, so the mapper calls `.toISOString()`. A class with
+fields of its own fails the check. **Only a mapper builds one**, a page's `meta` included:
 `new XResponseDto()`, `as XResponseDto` or `satisfies XResponseDto` anywhere else
 fails the check. An object literal of two or more fields that becomes a response
 counts as building one, whether its type is written down, cast, or named by the
