@@ -21,6 +21,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { IssuedAttachTicket } from '../../application/terminal/attach-ticket-issuer.port';
+import { AttachTicketResponseMapper } from '../../dtos/attach-ticket-response.mapper';
 import { AttachTicketResponseDto } from '../../dtos/session.response.dto';
 import { IssueAttachTicketCommand } from './issue-attach-ticket.command';
 import { IssueAttachTicketRequest } from './issue-attach-ticket.request.dto';
@@ -63,7 +64,7 @@ export class IssueAttachTicketHttpController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: IssueAttachTicketRequest,
   ): Promise<AttachTicketResponseDto> {
-    return this.commandBus.execute<IssueAttachTicketCommand, IssuedAttachTicket>(
+    const issued = await this.commandBus.execute<IssueAttachTicketCommand, IssuedAttachTicket>(
       new IssueAttachTicketCommand({
         scope,
         sessionId: id,
@@ -72,5 +73,6 @@ export class IssueAttachTicketHttpController {
         device: body.target === 'device',
       }),
     );
+    return AttachTicketResponseMapper.toResponse(issued);
   }
 }

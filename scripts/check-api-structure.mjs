@@ -239,7 +239,7 @@ const BOUNDED_NOTE = /^\s*\/\/\s*Bounded:\s*(.*)$/;
 /**
  * A `@Get` route that answers a bare array, and does not say why it cannot grow.
  *
- * A list the workspace grows is paged by the API (`PaginatedResponseDto`: a
+ * A list the workspace grows is paged by the API (`pageSchema`: a
  * limit and a page or cursor in, `meta.total` out). A bare array is right only
  * when something keeps it small, and the route names it on a
  * `// Bounded: <why>` line among its decorators: a cap enforced on write, a
@@ -840,7 +840,7 @@ function checkModule(name) {
           rel(file),
           'list-route-unbounded',
           route.reason === null
-            ? `${rel(file)}:${route.line}: a GET answers a bare array. Page it (PaginatedResponseDto: a limit and a page or cursor in, meta.total out), or name what keeps it small on a \`// Bounded: <why>\` line among its decorators (a cap enforced on write, a catalog, a vendor's page)`
+            ? `${rel(file)}:${route.line}: a GET answers a bare array. Page it (pageSchema: a limit and a page or cursor in, meta.total out), or name what keeps it small on a \`// Bounded: <why>\` line among its decorators (a cap enforced on write, a catalog, a vendor's page)`
             : `${rel(file)}:${route.line}: \`// Bounded: ${route.reason}\` names no reason; say what keeps the array small`,
         );
       }

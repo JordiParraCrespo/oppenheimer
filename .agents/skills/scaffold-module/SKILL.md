@@ -146,7 +146,7 @@ there; do not lean on the check to catch it.
   own repository port, bounded by its arguments (`findPage(scope, { page,
   limit })` answering `Paginated<Entity>`); the base port has no list. The
   request DTO extends `paginationSchema`, the handler only asks the port, and
-  the controller answers a `PaginatedResponseDto` subclass whose `meta` comes
+  the controller answers a DTO over a `pageSchema` whose `meta` comes
   from `toPageMeta`. The order ends on the id so pages walk a total order. A
   `@Get` that answers a bare array fails `list-route-unbounded` unless a
   `// Bounded: <why>` line among its decorators names what keeps it small.

@@ -17,8 +17,8 @@ export class SessionCloudChatResponseMapper {
       id: reply.id,
       text: reply.text,
       authorId: reply.authorId,
-      createdAt: reply.createdAt,
-      collectedAt: reply.collectedAt,
+      createdAt: reply.createdAt.toISOString(),
+      collectedAt: reply.collectedAt?.toISOString() ?? null,
       deliveredVia: reply.deliveredVia,
     };
   }

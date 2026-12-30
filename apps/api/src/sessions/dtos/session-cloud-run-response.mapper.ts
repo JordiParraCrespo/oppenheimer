@@ -11,7 +11,7 @@ export class SessionCloudRunResponseMapper {
     dto.status = entity.status;
     dto.branch = entity.branch;
     dto.pullRequestUrl = entity.pullRequestUrl;
-    dto.syncedAt = entity.syncedAt;
+    dto.syncedAt = entity.syncedAt.toISOString();
     return dto;
   }
 }
