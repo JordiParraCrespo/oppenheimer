@@ -820,8 +820,8 @@ export class SessionChat {
    * (`ChatToolCall.dialog`), known to a guest too, and is opened first when it is held back.
    * An agent that a key too many would quit gets it once that is safe (`SafeStop`). False when it could not be
    * pressed, as from a source that cannot stop a turn. `onDropped` hears of a
-   * silent screen (`silent`), also of one that fell silent as it was pressed, and
-   * later of a Stop that waited and never went.
+   * silent screen (`silent`), also of one that fell silent as it was pressed, but
+   * at the agent's prompt, and later of a Stop that waited and never went.
    */
   interrupt(onDropped?: QuestionAnswer['onDropped']): boolean {
     const type = this.type;

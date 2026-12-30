@@ -386,8 +386,8 @@ describe('ZCode', () => {
   });
 
   // What breaks this: the thumb up sent for the thumb down, or a label refused
-  // whose emoji a terminal draws another way, though nothing else reads like it.
-  it('goes by the emoji of an answer only where nothing else tells it', () => {
+  // whose emoji a terminal draws another way, though every answer is told by its words.
+  it('goes by the emoji of a review only where they alone tell one of its answers', () => {
     const asked = (...labels: string[]) => [
       { header: 'Vote', multiSelect: false, options: labels.map((label) => ({ label })) },
     ];
@@ -399,6 +399,22 @@ describe('ZCode', () => {
     expect(reviews('Yes ✅', second, 'Yes', 'Yes ✅')).toBe(true);
     expect(reviews('Yes', second, 'Yes', 'Yes ✅')).toBe(false);
     expect(reviews('Fast', second, 'Slow', '🚀 Fast')).toBe(true);
+    // The joiner, which a terminal may draw none of.
+    expect(reviews('👩💻', { picks: [0], other: null }, '👩‍💻', '👨‍💻')).toBe(true);
+    expect(reviews('👨💻', { picks: [0], other: null }, '👩‍💻', '👨‍💻')).toBe(false);
+    // On any tick, of any question.
+    const both = [
+      { header: 'Pace', multiSelect: false, options: [{ label: 'Slow' }, { label: 'Fast' }] },
+      {
+        header: 'Vote',
+        multiSelect: true,
+        options: ['OK', '👍', '👎'].map((label) => ({ label })),
+      },
+    ];
+    const ticked = [second, { picks: [0, 2], other: null }];
+    const says = (said: string) =>
+      checked?.reviews(['Pace: Fast', `Vote: ${said}`, 'Enter submits'], both, ticked);
+    expect([says('OK, 👎'), says('OK, 👍')]).toEqual([true, false]);
     const own = { picks: [], other: 'go ❤️ now' };
     expect(reviews('go ❤ now', own, 'Yes')).toBe(true);
     expect(reviews('go now', own, 'Yes')).toBe(false);
@@ -421,6 +437,13 @@ describe('ZCode', () => {
     expect(fits(36, 1, `${'x'.repeat(108)} more`)).toBe(false);
     // Two cells a character, and a line that breaks after a slash.
     expect([fits(36, 1, '漢'.repeat(54)), fits(36, 1, '漢'.repeat(55))]).toEqual([true, false]);
+    // Of which an odd row holds one less than half.
+    expect([fits(37, 1, '漢'.repeat(54)), fits(37, 1, '漢'.repeat(55))]).toEqual([true, false]);
+    for (const mark of ['.', ',', ':', ';']) {
+      const said = `some${mark}pathway${mark}`;
+      const nineOrTen = [fits(36, 1, said.repeat(9)), fits(36, 1, said.repeat(10))];
+      expect(nineOrTen, mark).toEqual([true, false]);
+    }
     expect([
       fits(36, 1, 'some/pathway/'.repeat(9)),
       fits(36, 1, 'some/pathway/'.repeat(10)),

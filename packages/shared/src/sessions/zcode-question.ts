@@ -56,13 +56,13 @@ function zcodeQuestionKeys(
 /** What is compared of a review: not the blanks around its emoji, which a terminal may draw a cell off, nor the emoji (`emojiOf`). */
 const compared = (text: string) => text.replace(EMOJI, ' ').replace(/\s+/g, ' ').trim();
 
-/** The emoji of a text, without what only joins or colours them. */
+/** The emoji of a text, skin tones too, without the joiners and selectors between them, which a terminal may drop. */
 const emojiOf = (text: string) =>
   (text.match(EMOJI) ?? []).join('').replace(/[\u200d\ufe0f]/gu, '');
 
 /**
- * Whether only its emoji tell this answer from another: of the option picked
- * from the next one, or of the person's words from those with one lost.
+ * Whether only its emoji tell this answer from another: the option picked from
+ * any other of its question, or the person's words from those with one lost.
  */
 const tellsByEmoji = ({ options }: ReviewedQuestion, answer: ChatAnswer): boolean =>
   emojiOf(answer.other ?? '') !== '' ||
@@ -94,9 +94,14 @@ function rowsOf(line: string, width: number): number {
     if (word.trim() === '') used += used === 0 ? 0 : cells;
     else if (used + cells <= width) used += cells;
     else {
-      // A word longer than a row goes on over the next ones.
-      rows += (used === 0 ? 0 : 1) + Math.ceil(cells / width) - 1;
-      used = cells % width || width;
+      if (used > 0) rows += 1;
+      used = 0;
+      // One longer than a row goes on over the next ones, no character on two.
+      for (const character of word) {
+        const next = used + cellsOf(character);
+        if (next > width) rows += 1;
+        used = next > width ? cellsOf(character) : next;
+      }
     }
   }
   return rows;

@@ -551,6 +551,8 @@ describe('ZCode', () => {
     expect(read(longer)?.field).toEqual(['a longer answer that goes', 'on']);
 
     const redrawn = (from: string, to: string) => question.map((line) => line.replace(from, to));
+    // Its top edge is shorter by the characters that take two cells.
+    expect(read(redrawn('Database──', '数据库────'))?.width).toBe(94);
     expect(read(redrawn('Question 1/2', 'Question 2/2'))?.begun).toBe(true);
     expect(read(redrawn('Question 1/2: Database', 'Review answers'))?.begun).toBe(true);
     expect(read(redrawn('> (*) Postgres', '> [ ] Postgres'))?.begun).toBe(false);

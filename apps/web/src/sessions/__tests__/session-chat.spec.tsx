@@ -1275,7 +1275,7 @@ describe('questions the agent asks', () => {
       expect(screen.getByRole('alert').textContent).toContain('sessions.chat.question.lost');
     }
     const opened = [`┌─Question 1/1: Icons${'─'.repeat(18)}┐`, `└${'─'.repeat(38)}┘`];
-    // One its terminal has no room to show is said to be too long, not lost.
+    // One its terminal has no room to show is said to have no room there, not to be lost.
     act(() => chat.setPicker(readAgentPicker(opened, 'zcode')));
     fireEvent.change(own, { target: { value: 'Only icons '.repeat(60) } });
     fireEvent.keyDown(own, { key: 'Enter' });

@@ -3518,13 +3518,13 @@ describe('a question held back until the prompt is empty', () => {
       const dropped = vi.fn();
       chat.setPicker(zcodePickerOf(zcodeScreens.question));
       chat.answer(red, [{ picks: [0], other: null }], 'zcode', dropped);
-      // The first option is on already as the question opens, and shows nothing new.
+      // The first option is picked as the question opens.
       await vi.advanceTimersByTimeAsync(800);
       chat.setPicker(review(said));
       await vi.advanceTimersByTimeAsync(100);
       chat.setPicker(null);
       await vi.advanceTimersByTimeAsync(10_000);
-      expect(typed, said).toEqual(sent ? ['1', '\r', '\r'] : ['1', '\r']);
+      expect(typed, said).toEqual(sent ? ['\r', '\r'] : ['\r']);
       expect(dropped.mock.calls, said).toEqual(sent ? [] : [['lost']]);
     }
   });

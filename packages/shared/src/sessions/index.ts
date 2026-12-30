@@ -20,4 +20,5 @@ export type {
 // decides a wait by.
 export * from './session-launch.js';
 export * from './session-wait.js';
+// How wide a text is on a terminal, for what reads a dialog off one.
 export { cellsOf } from './terminal-cells.js';

@@ -7,7 +7,7 @@ const ESCAPE = '\u001b';
 
 /** How often the screen is looked at for what a key did. */
 const LOOK_MS = 60;
-/** How long a key is given whose effect the screen may not show. */
+/** How long the screen is given where it may show nothing new: an option its cursor is on already, or the last of the words in a full box. */
 const UNSEEN_MS = 600;
 /** How long the screen may take to show words, before they are typed again, or the review an answer, before it is given up. */
 const SHOWN_WITHIN_MS = 1500;
@@ -97,6 +97,14 @@ export async function typeCheckedAnswer(answer: CheckedAnswerKeys): Promise<void
       keys = keys.slice(enter + 1);
       continue;
     }
+    // Its cursor is on the option already, which picks it: seen twice, since a
+    // question half drawn still shows the last one's.
+    const already = () => key === String(picker()?.onOption);
+    if (already() && !now.full) {
+      await pause(UNSEEN_MS);
+      if (already()) keys = keys.slice(1);
+      continue;
+    }
     type(key);
     const picks = /^\d$/.test(key);
     const acted = () => {
@@ -105,12 +113,11 @@ export async function typeCheckedAnswer(answer: CheckedAnswerKeys): Promise<void
       const moved = then.edge !== now.edge;
       return picks ? moved || then.rows.join('\n') !== now.rows.join('\n') : moved;
     };
-    // One its cursor is on already changes nothing.
-    const already = key === String(now.onOption);
-    const taken = await sees(() => !stands() || acted(), already ? UNSEEN_MS : TAKEN_WITHIN_MS);
+    const within = key === String(now.onOption) ? UNSEEN_MS : TAKEN_WITHIN_MS;
+    const taken = await sees(() => !stands() || acted(), within);
     // In a full box two options can share a row, which then says nothing of
     // the second: the review does.
-    if (!taken && !already && !(picks && now.full)) return giveUp();
+    if (!taken && !(picks && now.full)) return giveUp();
     keys = keys.slice(1);
   }
 }

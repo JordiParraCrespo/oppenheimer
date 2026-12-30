@@ -41,6 +41,8 @@ interface Host {
   before?: string[];
   /** Keys pressed there while it is typed, and when. */
   meanwhile?: { keys: string[]; afterMs: number };
+  /** How long the screen takes to show a key. */
+  late?: number;
   /** Whether a reading of the screen finds no box. */
   hides?: () => boolean;
   /** How the terminal draws a row. */
@@ -75,6 +77,7 @@ function zcode(
     crowds = 0,
     shares = false,
     covers = false,
+    late = READ_LATE_MS,
     clear = false,
     splits = () => false,
   }: Host = {},
@@ -188,7 +191,7 @@ function zcode(
     }
     setTimeout(() => {
       shown = drawn;
-    }, READ_LATE_MS);
+    }, late);
   };
   return {
     type,
@@ -287,9 +290,9 @@ describe("ZCode's question", () => {
     expect({ typed, sent, dropped }).toEqual({ typed: [], sent: null, dropped: ['cramped'] });
   });
 
-  // What breaks this: the option under the cursor sent in place of the first one,
+  // What breaks this: the option under the cursor sent in place of the one picked,
   // where the first cannot be told from the question's words.
-  it('has the first option picked where the cursor was moved off it', async () => {
+  it('has the option picked where the cursor is on another and the first cannot be read', async () => {
     const five = asked('Colour', false, 'Red', 'Blue', 'Green', 'Pink', 'Grey');
     const { take, redraw, read } = zcode([five], { covers: true });
     take('3');
@@ -308,9 +311,9 @@ describe("ZCode's question", () => {
 
   // What breaks this: an answer that is refused each time it is given, once its
   // option was left under the cursor.
-  it('has the option that its cursor is already on taken for picked', async () => {
+  it('has the option that its cursor is already on picked with no key', async () => {
     const { sent, typed } = await answered([COLOUR], [pick(1)], { before: ['2'] });
-    expect([sent, typed]).toEqual([['Blue'], ['2', '\r', '\r']]);
+    expect([sent, typed]).toEqual([['Blue'], ['\r', '\r']]);
   });
 
   // What breaks this: Enter pressed on what came after the question.
@@ -400,6 +403,13 @@ describe("ZCode's question", () => {
     const drops = (_: string, __: number, since: number) => since < READ_LATE_MS;
     const { sent } = await answered([CHECKS, COLOUR], [pick(0, 2), pick(1)], { drops });
     expect(sent).toEqual(['Lint, Tests', 'Blue']);
+    expect((await answered([COLOUR], [pick(0)], { drops })).sent).toEqual(['Red']);
+  });
+
+  // What breaks this: an answer given up on a slow link, which only took a second to show it.
+  it('waits for a screen that shows each key late', async () => {
+    const { sent, typed } = await answered([COLOUR, SIZE], [pick(1), pick(0)], { late: 1000 });
+    expect([sent, typed.join('')]).toEqual([['Blue', 'Small'], '2\r\r\r']);
   });
 
   // What breaks this: keys typed into what is on the screen in its place.
