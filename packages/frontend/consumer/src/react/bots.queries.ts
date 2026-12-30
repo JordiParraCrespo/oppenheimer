@@ -687,10 +687,15 @@ export const useRevertBotDocument = mutation<BotDocumentEntity, RevertBotDocumen
   update: (queryClient, saved, { id }) => settleDocument(queryClient, id, saved),
 });
 
-/** The editor's Reload after a conflict: the pair as it is now, and its histories. */
+/**
+ * The editor's Reload after a conflict: the pair as it is now, and its
+ * histories. With `throwOnError` it says when they could not be read, for a
+ * caller that gives something up for them.
+ */
 export function useReloadBotDocuments() {
   const queryClient = useQueryClient();
-  return (id: string) => queryClient.invalidateQueries({ queryKey: botsKeys.documents(id) });
+  return (id: string, { throwOnError = false } = {}) =>
+    queryClient.invalidateQueries({ queryKey: botsKeys.documents(id) }, { throwOnError });
 }
 
 export interface AddBotFactVariables {

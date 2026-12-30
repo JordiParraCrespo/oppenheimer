@@ -69,6 +69,10 @@
     "vitest": "^5.0.0"
   },
   "singletons": [
+    "@codemirror/language",
+    "@codemirror/state",
+    "@codemirror/view",
+    "@lezer/common",
     "react",
     "react-dom",
     "@tanstack/hotkeys",

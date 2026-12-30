@@ -10,7 +10,7 @@ import { MarkdownPaper } from './markdown-paper';
 const nothing = () => {};
 
 /**
- * An earlier revision, to read: who wrote it and when, over its text. Restore
+ * An earlier revision, to read: who wrote it and when, over its text. Revert
  * writes it as the next revision, so nothing is lost; while the file has
  * changes that are not saved it is off, and says why.
  */
@@ -43,7 +43,7 @@ export function BotRevisionPaper({
               variant="secondary"
               disabled={dirty}
               pending={revert.isPending}
-              pendingLabel={t('bots.chat.file.restoring')}
+              pendingLabel={t('bots.settings.instructions.reverting')}
               onClick={() =>
                 revert.mutate(
                   { id: botId, name: revision.name, revision: revision.revision },
@@ -51,7 +51,7 @@ export function BotRevisionPaper({
                 )
               }
             >
-              {t('bots.chat.file.restore')}
+              {t('bots.chat.file.revert')}
             </Button>
             <Button size="sm" variant="ghost" onClick={onBack}>
               {t('bots.chat.file.back')}
@@ -63,7 +63,7 @@ export function BotRevisionPaper({
           who: revision.author === 'user' ? t('bots.settings.instructions.you') : botName,
           when: formatDateTime(revision.createdAt, locale),
         })}
-        {dirty ? <span className="block">{t('bots.chat.file.restoreDirty')}</span> : null}
+        {dirty ? <span className="block">{t('bots.chat.file.revertDirty')}</span> : null}
       </FileEditorNote>
       <ErrorAlert
         error={revert.error}

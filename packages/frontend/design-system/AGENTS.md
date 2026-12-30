@@ -143,7 +143,9 @@ sentence still holds:
 - **Status glyphs belong to finished things.** The check and alert circles
   appear only in `RunsList`, where each row is a finished run. Live state is
   a `StatusDot` and a word, and `RunHistory` is bars and dots, not a chart.
-- **A callout never carries a button, except a failure's one action.**
+- **A callout never carries a button, except a failure's one action.** (A `FileEditorNote`,
+  the card over an open file's text, is not a callout: over an earlier revision it holds
+  Revert and the way back.)
   `Callout` is a note in the flow on a tonal fill; `neutral` is the default
   and takes no hue; a tinted tone only when something is in that state. The
   action lives in the form. `Alert` is the same box with a title, and a

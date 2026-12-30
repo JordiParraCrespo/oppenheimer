@@ -7,22 +7,22 @@ import {
 } from '../screens/bot-chat/bot-chat-pane/bot-file-editor/lib/formatted-markdown';
 import {
   deleteBackward,
+  deleteForward,
   newParagraph,
   setBlock,
+  stayAtWords,
   toggleInline,
 } from '../screens/bot-chat/bot-chat-pane/bot-file-editor/lib/markdown-commands';
 
-/** A file as text: `|` is the caret, `[` and `]` a selection. */
+/** A file as text: the last `|` is the caret, or `⟦` and `⟧` a selection. */
 function open(marked: string): EditorState {
-  const at = marked.indexOf('|');
   const from = marked.indexOf('⟦');
-  return stateOf(marked.replace(/[|⟦⟧]/g, ''), selectionIn(marked, at, from));
-}
-
-function selectionIn(marked: string, at: number, from: number) {
-  return from === -1
-    ? EditorSelection.single(at === -1 ? 0 : at)
-    : EditorSelection.single(from, marked.indexOf('⟧') - 1);
+  if (from !== -1) {
+    const doc = marked.replace(/[⟦⟧]/g, '');
+    return stateOf(doc, EditorSelection.single(from, marked.indexOf('⟧') - 1));
+  }
+  const at = marked.lastIndexOf('|');
+  return stateOf(marked.slice(0, at) + marked.slice(at + 1), EditorSelection.single(at));
 }
 
 function stateOf(doc: string, selection = EditorSelection.single(0)): EditorState {
@@ -69,7 +69,8 @@ describe('a file drawn as formatted text', () => {
   // The regression: a sign hidden in a code block would be missing from what the bot reads back.
   it('shows a code block, a table and HTML as typed', () => {
     const doc =
-      'x\n\n```\n# not a title\n- **a**\n```\n\n| a | b |\n|---|---|\n| *1* | 2 |\n\n<b>**x**</b>';
+      'x\n\n```\n# not a title\n- **a**\n```\n\n| a | b |\n|---|---|\n| *1* | 2 |\n\n<div>\n**x**\n</div>';
+    expect(seen(doc)).toContain('<div>\n**x**\n</div>');
     expect(seen(doc)).toContain('```\n# not a title\n- **a**\n```');
     expect(seen(doc)).toContain('| *1* | 2 |');
   });
@@ -85,6 +86,12 @@ describe('a file drawn as formatted text', () => {
     const home = state.update({ selection: { anchor: 6 } }).state;
     expect(home.selection.main.head).toBe(8);
     expect(home.update({ selection: { anchor: 6 } }).state.selection.main.head).toBe(5);
+    const click = home.update({ selection: { anchor: 6 }, userEvent: 'select.pointer' });
+    expect(click.state.selection.main.head).toBe(8);
+    // There is no line above the first.
+    expect(open('## |Title').update({ selection: { anchor: 0 } }).state.selection.main.head).toBe(
+      3,
+    );
   });
 });
 
@@ -100,6 +107,21 @@ describe('Enter', () => {
     expect(run('- one\n- |', newParagraph)).toBe('- one\n\n|');
   });
 
+  it('starts one line, not two, on a line that is still empty', () => {
+    expect(run('one\n\n|', newParagraph)).toBe('one\n\n\n|');
+  });
+
+  // The regression: an empty line ends a table, so the next row was not part of it.
+  it('is left to the editor in a table, at its end too', () => {
+    const table = '| a | b |\n|---|---|\n| 1 | 2 |';
+    expect(run(`${table}|`, newParagraph)).toBe(`${table}|`);
+  });
+
+  it('is the editor’s in a fence nobody closed, and a paragraph under one that is', () => {
+    expect(run('```\na|', newParagraph)).toBe('```\na|');
+    expect(run('```\na\n```|', newParagraph)).toBe('```\na\n```\n\n|');
+  });
+
   it('is left to the editor in a code block', () => {
     expect(run('```\na|\n```', newParagraph)).toBe('```\na|\n```');
   });
@@ -109,6 +131,11 @@ describe('Backspace over what is hidden', () => {
   it('takes a heading or a bullet off at the start of its words', () => {
     expect(run('## |Title', deleteBackward)).toBe('|Title');
     expect(run('- one\n- |two', deleteBackward)).toBe('- one\n\n|two');
+  });
+
+  it('leaves a selection and a code block to the editor', () => {
+    expect(run('⟦a **bold**⟧', deleteBackward)).toBe('⟦a **bold**⟧');
+    expect(run('```\n- |a\n```', deleteBackward)).toBe('```\n- |a\n```');
   });
 
   it('joins two paragraphs in one press', () => {
@@ -121,6 +148,37 @@ describe('Backspace over what is hidden', () => {
     expect(run('a **|bold**', deleteBackward)).toBe('a**|bold**');
     expect(run('a **b**|', deleteBackward)).toBe('a |');
     expect(run('a **👍🏽**|', deleteBackward)).toBe('a |');
+  });
+});
+
+describe('Delete over what is hidden', () => {
+  it('brings the next paragraph up, without its bullet or heading', () => {
+    expect(run('one|\n\ntwo', deleteForward)).toBe('one|two');
+    expect(run('- one|\n- two', deleteForward)).toBe('- one|two');
+    expect(run('one|\n\n## two', deleteForward)).toBe('one|two');
+  });
+
+  it('deletes a letter of a bold word, never half of its signs', () => {
+    expect(run('a |**bold**', deleteForward)).toBe('a |**old**');
+    expect(run('a |**b**', deleteForward)).toBe('a |');
+  });
+
+  it('leaves the plain letter, a selection and a code block to the editor', () => {
+    expect(run('o|ne', deleteForward)).toBe('o|ne');
+    expect(run('⟦a **b**⟧', deleteForward)).toBe('⟦a **b**⟧');
+    expect(run('```\na|\nb\n```', deleteForward)).toBe('```\na|\nb\n```');
+  });
+});
+
+describe('Home', () => {
+  const stays = (marked: string) => stayAtWords({ state: open(marked), dispatch: () => {} });
+
+  // The regression: Home at a bullet's words went to the line above.
+  it('stays at the words of a bullet or a heading', () => {
+    expect(stays('one\n- |two')).toBe(true);
+    expect(stays('## |Title')).toBe(true);
+    expect(stays('- tw|o')).toBe(false);
+    expect(stays('|one')).toBe(false);
   });
 });
 
@@ -159,7 +217,12 @@ describe('the text styles', () => {
     expect(run('a |', toggleInline('bold'))).toBe('a **|**');
   });
 
+  it('starts a style on an empty line', () => {
+    expect(run('one\n\n|', setBlock('bullets'))).toBe('one\n\n- |');
+  });
+
   it('leaves a code block alone', () => {
+    expect(run('```\na|\n```', toggleInline('bold'))).toBe('```\na|\n```');
     expect(run('```\na|\n```', setBlock('h1'))).toBe('```\na|\n```');
   });
 });

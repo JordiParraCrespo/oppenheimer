@@ -1,26 +1,20 @@
-import { ChatFloatingHead, cn, FileEditor } from '@oppenheimer/design-system-web';
+import { ChatFloatingHead, cn } from '@oppenheimer/design-system-web';
 import { useSuspenseBot } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, PageBar, QueryState, SidebarToggle } from '@oppenheimer/frontend-web';
-import { lazy, type ReactNode, useRef } from 'react';
+import { ErrorAlert, PageBar, SidebarToggle } from '@oppenheimer/frontend-web';
+import { type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotChatBody } from '../../../bot-chat-body/bot-chat-body';
 import { ToolCallsToggle } from '../../../components/tool-calls-toggle';
 import { useDuplicateBotAction } from '../../../hooks/use-duplicate-bot';
 import { SessionBesideContext } from '../../../hooks/use-session-beside';
 import { useToolCallsShown } from '../../../hooks/use-tool-calls-shown';
-import { DOCUMENT_FILE } from '../../../lib/document-files';
 import { useActivityPanelShown } from '../hooks/use-activity-panel';
 import { BotActivityFeed } from './bot-activity-panel/bot-activity-feed';
 import { BotActivityPanel } from './bot-activity-panel/bot-activity-panel';
 import { BotChatFace } from './bot-chat-face';
-import { BotFileEditorSkeleton } from './bot-file-editor/bot-file-editor-skeleton';
+import { BotFileBeside } from './bot-file-beside';
 import { BotSessionBeside } from './bot-session-beside';
 import { useChatSide } from './hooks/use-chat-side';
-
-/** Loads when a file is first opened: the editor's own code is not part of a chat. */
-const BotFileEditor = lazy(() =>
-  import('./bot-file-editor/bot-file-editor').then((module) => ({ default: module.BotFileEditor })),
-);
 
 /**
  * A bot's chat: the conversation (`BotChatBody`), the bot's face centred over
@@ -51,12 +45,13 @@ export function BotChat({
   const copy = useDuplicateBotAction();
   const beside = side.view?.kind === 'session' ? side.view.sessionId : null;
   const open = side.view?.kind === 'file' ? side.view : null;
-  // Under what covers it the chat hears no keys: a `y` would allow what nobody sees.
-  /** The view that takes half the pane; the panel and the feed keep the panel's width. */
+  // A session or a file takes half the pane; the panel and the feed keep the panel's width.
   const halfPane = beside !== null || open !== null;
   const sideShown = panel.shown || halfPane;
-  const covered = (panel.coversChat && panel.shown) || (open?.full ?? false);
-  const dropsOn = beside || covered ? 'box' : 'pane';
+  // Under what covers it the chat hears no keys: a `y` would allow what nobody
+  // sees. Beside a session or a file, a key or a dropped file is theirs.
+  const covered = panel.coversChat && sideShown;
+  const dropsOn = halfPane || covered ? 'box' : 'pane';
   const feedOpen = side.view?.kind === 'feed';
   const showPanel = (shown: boolean) => {
     panel.setShown(shown);
@@ -137,8 +132,9 @@ export function BotChat({
           </div>
           {/* One column owns the width and what a narrow window does, for the
               panel and what takes its place alike: at the chat's right where
-              the window has room (a list its own width, a session half the
-              pane), over all of it where it has not. */}
+              the window has room (a list its own width, a session or a file
+              half the pane, a file all of it once the chat is hidden), over
+              all of it where it has not. */}
           {sideShown ? (
             <div
               className={cn(
@@ -171,31 +167,17 @@ export function BotChat({
                 />
               ) : null}
               {open ? (
-                <FileEditor aria-label={DOCUMENT_FILE[open.file]}>
-                  <QueryState key={open.file}>
-                    <QueryState.Pending>
-                      <BotFileEditorSkeleton
-                        file={open.file}
-                        botName={bot.name}
-                        sidebarToggle={sidebarToggle}
-                        onClose={side.close}
-                      />
-                    </QueryState.Pending>
-                    <QueryState.Error fallback={t('bots.chat.file.loadFailed')} />
-                    <QueryState.Data>
-                      <BotFileEditor
-                        botId={bot.id}
-                        botName={bot.name}
-                        file={open.file}
-                        sidebarToggle={sidebarToggle}
-                        full={open.full}
-                        onFullChange={side.setFull}
-                        onFileChange={side.switchFile}
-                        onClose={side.close}
-                      />
-                    </QueryState.Data>
-                  </QueryState>
-                </FileEditor>
+                <BotFileBeside
+                  key={open.file}
+                  botId={bot.id}
+                  botName={bot.name}
+                  file={open.file}
+                  sidebarToggle={sidebarToggle}
+                  full={open.full}
+                  onFullChange={side.setFull}
+                  onFileChange={side.switchFile}
+                  onClose={side.close}
+                />
               ) : null}
               {beside ? (
                 <BotSessionBeside

@@ -1,6 +1,7 @@
 import type { EditorView } from '@codemirror/view';
 import {
   Button,
+  Callout,
   FileEditorBar,
   FileEditorNote,
   FileEditorPaper,
@@ -12,17 +13,22 @@ import {
   type BotDocumentEntity,
   type BotDocumentRevisionEntity,
   documentConflictRevision,
+  documentOverBy,
 } from '@oppenheimer/frontend-consumer';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import { BOT_DOCUMENT_MAX, type BotDocumentName } from '@oppenheimer/shared/schemas/bot';
-import { type ReactNode, useState } from 'react';
+import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
+import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DOCUMENT_FILE } from '../../../../lib/document-files';
 import { focusOnMount } from '../../../../lib/focus-on-mount';
+import { shortcutLabel } from '../../../../lib/shortcut-label';
 import { BotFileMenu } from './bot-file-menu';
 import { BotFilePicker } from './bot-file-picker';
+import { BotFileRevisions } from './bot-file-revisions';
 import { BotRevisionPaper } from './bot-revision-paper';
 import { useFileDraft } from './hooks/use-file-draft';
+import { styleCommand } from './lib/markdown-commands';
+import type { TextStyle } from './lib/text-styles';
 import { MarkdownPaper } from './markdown-paper';
 import { MarkdownToolbar } from './markdown-toolbar';
 
@@ -58,11 +64,33 @@ export function BotFileBody({
   const draft = useFileDraft(botId, document);
   const file = DOCUMENT_FILE[document.name];
   const conflict = documentConflictRevision(draft.error);
-  const over = draft.content.length - BOT_DOCUMENT_MAX;
+  const over = documentOverBy(draft.content);
+  const menu = useRef<HTMLButtonElement>(null);
   const fullLabel = t(full ? 'bots.chat.file.showChat' : 'bots.chat.file.hideChat');
   const closeLabel = t('bots.chat.file.close');
   const save = () => {
-    if (over <= 0) draft.save();
+    if (over === 0) draft.save();
+  };
+  const style = (picked: TextStyle) => {
+    if (!view) return;
+    styleCommand(picked)(view);
+    view.focus();
+  };
+  // An edit like any other, so undo brings the text back.
+  const giveUp = (editor: EditorView) => {
+    if (conflict !== null) return void draft.reload();
+    editor.dispatch({
+      changes: { from: 0, to: editor.state.doc.length, insert: draft.saved },
+      userEvent: 'delete.discard',
+    });
+    draft.dismissError();
+  };
+  const canDiscard = draft.dirty && !draft.saving;
+  const discard = view && canDiscard ? () => giveUp(view) : undefined;
+  const backToFile = () => {
+    setReading(null);
+    // What was pressed is gone with the revision.
+    menu.current?.focus();
   };
 
   return (
@@ -89,18 +117,19 @@ export function BotFileBody({
           disabled={!draft.dirty || over > 0}
           pending={draft.saving}
           pendingLabel={t('bots.settings.instructions.saving')}
+          title={shortcutLabel('S')}
           onClick={save}
         >
           {t('bots.chat.file.save')}
         </Button>
-        <BotFileMenu
-          botId={botId}
-          botName={botName}
-          file={document.name}
-          dirty={draft.dirty}
-          onDiscard={draft.discard}
-          onPick={setReading}
-        />
+        <BotFileMenu trigger={menu} onDiscard={discard}>
+          <BotFileRevisions
+            botId={botId}
+            botName={botName}
+            file={document.name}
+            onPick={setReading}
+          />
+        </BotFileMenu>
         <IconButton
           variant="quiet"
           aria-label={closeLabel}
@@ -112,12 +141,12 @@ export function BotFileBody({
           <X className="size-4.5" />
         </IconButton>
       </FileEditorBar>
-      <MarkdownToolbar view={view} disabled={reading !== null} />
+      <MarkdownToolbar disabled={!view} onStyle={style} />
       {conflict !== null ? (
         <ErrorAlert
           message={t('bots.settings.instructions.conflict', { file, revision: conflict })}
           action={
-            <Button variant="secondary" size="sm" onClick={draft.reload}>
+            <Button variant="secondary" size="sm" onClick={() => void draft.reload()}>
               {t('bots.settings.instructions.reload')}
             </Button>
           }
@@ -131,10 +160,11 @@ export function BotFileBody({
           className="m-3 shrink-0"
         />
       )}
-      <ErrorAlert
-        message={over > 0 ? t('bots.chat.file.tooLong', { count: over }) : null}
-        className="m-3 shrink-0"
-      />
+      {over > 0 ? (
+        <Callout tone="danger" role="alert" className="m-3 shrink-0">
+          {t('bots.chat.file.tooLong', { count: over })}
+        </Callout>
+      ) : null}
       {reading ? (
         <BotRevisionPaper
           key={reading.id}
@@ -142,7 +172,7 @@ export function BotFileBody({
           botName={botName}
           revision={reading}
           dirty={draft.dirty}
-          onBack={() => setReading(null)}
+          onBack={backToFile}
         />
       ) : (
         <FileEditorPaper>

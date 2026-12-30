@@ -1,6 +1,7 @@
 import {
   ActivityPanel,
   ActivityPanelBody,
+  ActivityPanelSection,
   SegmentedControl,
   SegmentedControlItem,
 } from '@oppenheimer/design-system-web';
@@ -12,7 +13,10 @@ import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotPanelActivity } from './bot-panel-activity';
 import { BotPanelFiles } from './bot-panel-files';
+import { BotPanelFilesSkeleton } from './bot-panel-files-skeleton';
 import { BotPanelHead } from './bot-panel-head';
+import { BotPanelMemory } from './bot-panel-memory';
+import { BotPanelMemoryRow } from './bot-panel-memory-row';
 import { BotPanelPermissions } from './bot-panel-permissions';
 import { BotPanelSkeleton } from './bot-panel-skeleton';
 import { BotPanelSkills } from './bot-panel-skills';
@@ -74,29 +78,55 @@ export function BotActivityPanel({
       <ActivityPanelBody key={tab}>
         {tab === 'activity' ? (
           <BotPanelActivity botId={bot.id} onOpenFeed={onOpenFeed} onOpenSession={onOpenSession} />
-        ) : (
+        ) : null}
+        {tab === 'permissions' ? (
           <QueryState>
             <QueryState.Pending>
               <BotPanelSkeleton />
             </QueryState.Pending>
-            <QueryState.Error
-              fallback={t(
-                tab === 'files'
-                  ? 'bots.chat.file.loadFailed'
-                  : 'bots.settings.permissions.loadFailed',
-              )}
-            />
+            <QueryState.Error fallback={t('bots.settings.permissions.loadFailed')} />
             <QueryState.Data>
-              {tab === 'permissions' ? <BotPanelPermissions botId={bot.id} /> : null}
-              {tab === 'files' ? (
-                <>
-                  <BotPanelFiles botId={bot.id} onOpenFile={onOpenFile} />
-                  <BotPanelSkills botId={bot.id} />
-                </>
-              ) : null}
+              <BotPanelPermissions botId={bot.id} />
             </QueryState.Data>
           </QueryState>
-        )}
+        ) : null}
+        {tab === 'files' ? (
+          <>
+            <ActivityPanelSection label={t('bots.chat.file.title')}>
+              <QueryState>
+                <QueryState.Pending>
+                  <BotPanelFilesSkeleton />
+                </QueryState.Pending>
+                <QueryState.Error fallback={t('bots.chat.file.loadFailed')} />
+                <QueryState.Data>
+                  <BotPanelFiles botId={bot.id} onOpenFile={onOpenFile} />
+                </QueryState.Data>
+              </QueryState>
+              <QueryState>
+                <QueryState.Pending>
+                  <BotPanelMemoryRow botId={bot.id} />
+                </QueryState.Pending>
+                <QueryState.Error>
+                  {() => (
+                    <BotPanelMemoryRow botId={bot.id} note={t('bots.settings.memory.loadFailed')} />
+                  )}
+                </QueryState.Error>
+                <QueryState.Data>
+                  <BotPanelMemory botId={bot.id} />
+                </QueryState.Data>
+              </QueryState>
+            </ActivityPanelSection>
+            <QueryState>
+              <QueryState.Pending>
+                <BotPanelSkeleton />
+              </QueryState.Pending>
+              <QueryState.Error fallback={t('bots.settings.skills.loadFailed')} />
+              <QueryState.Data>
+                <BotPanelSkills botId={bot.id} />
+              </QueryState.Data>
+            </QueryState>
+          </>
+        ) : null}
       </ActivityPanelBody>
     </ActivityPanel>
   );

@@ -1,49 +1,51 @@
-import type { EditorView } from '@codemirror/view';
 import { FileEditorToolbar, IconButton } from '@oppenheimer/design-system-web';
 import { Bold, Italic, List, ListOrdered, Pilcrow } from '@oppenheimer/design-system-web/icons';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { setBlock, toggleInline } from './lib/markdown-commands';
+import { shortcutLabel } from '../../../../lib/shortcut-label';
+import { TEXT_STYLES, type TextStyle } from './lib/text-styles';
 
-const STYLES = [
-  { id: 'bold', run: toggleInline('bold'), mark: <Bold /> },
-  { id: 'italic', run: toggleInline('italic'), mark: <Italic /> },
-  { id: 'h1', run: setBlock('h1'), mark: 'H1' },
-  { id: 'h2', run: setBlock('h2'), mark: 'H2' },
-  { id: 'h3', run: setBlock('h3'), mark: 'H3' },
-  { id: 'text', run: setBlock('text'), mark: <Pilcrow /> },
-  { id: 'bullets', run: setBlock('bullets'), mark: <List /> },
-  { id: 'numbers', run: setBlock('numbers'), mark: <ListOrdered /> },
-] as const;
+const MARKS: Record<TextStyle, ReactNode> = {
+  bold: <Bold />,
+  italic: <Italic />,
+  h1: 'H1',
+  h2: 'H2',
+  h3: 'H3',
+  text: <Pilcrow />,
+  bullets: <List />,
+  numbers: <ListOrdered />,
+};
+const KEYS: Partial<Record<TextStyle, string>> = { bold: 'B', italic: 'I' };
 
 /** What styles the picked words or lines. A press leaves the caret where it is in the text. */
 export function MarkdownToolbar({
-  view,
-  disabled,
+  disabled = false,
+  onStyle,
 }: {
-  view: EditorView | null;
-  disabled: boolean;
+  disabled?: boolean;
+  onStyle?: (style: TextStyle) => void;
 }) {
   const { t } = useTranslation();
   return (
     <FileEditorToolbar aria-label={t('bots.chat.file.style.label')}>
-      {STYLES.map(({ id, run, mark }) => (
-        <IconButton
-          key={id}
-          variant="quiet"
-          className="text-operate font-semibold max-md:size-(--control-h-lg)"
-          aria-label={t(`bots.chat.file.style.${id}`)}
-          title={t(`bots.chat.file.style.${id}`)}
-          disabled={disabled || !view}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            if (!view) return;
-            run(view);
-            view.focus();
-          }}
-        >
-          {mark}
-        </IconButton>
-      ))}
+      {TEXT_STYLES.map((style) => {
+        const name = t(`bots.chat.file.style.${style}`);
+        const key = KEYS[style];
+        return (
+          <IconButton
+            key={style}
+            variant="quiet"
+            className="text-operate font-semibold max-md:size-(--control-h-lg)"
+            aria-label={name}
+            title={key ? `${name} (${shortcutLabel(key)})` : name}
+            disabled={disabled}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onStyle?.(style)}
+          >
+            {MARKS[style]}
+          </IconButton>
+        );
+      })}
     </FileEditorToolbar>
   );
 }

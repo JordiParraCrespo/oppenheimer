@@ -188,7 +188,7 @@ function formatMarkdown(state: EditorState): FormattedMarkdown {
   for (let number = 2; number < state.doc.lines; number += 1) {
     const line = state.doc.line(number);
     const above = state.doc.line(number - 1).text;
-    if (line.length > 0 || above === '' || inCode(state, line.from)) continue;
+    if (line.length > 0 || above === '' || inTypedBlock(state, line.from)) continue;
     drawn.push(Decoration.line({ class: roomUnder(above) }).range(line.from));
   }
 
@@ -200,16 +200,22 @@ function formatMarkdown(state: EditorState): FormattedMarkdown {
   };
 }
 
-/** Whether `at` is in a block that is drawn as typed, where a sign is only a letter. */
-export function inCode(state: EditorState, at: number): boolean {
-  for (
-    let node: SyntaxNode | null = syntaxTree(state).resolveInner(at, 1);
-    node;
-    node = node.parent
-  )
-    if (node.name === 'FencedCode' || node.name === 'CodeBlock' || node.name === 'HTMLBlock')
-      return true;
-  return false;
+/** The blocks drawn as typed, where a sign is only a letter. */
+const TYPED_BLOCKS = new Set(['FencedCode', 'CodeBlock', 'HTMLBlock', 'Table']);
+
+function typedBlockAt(state: EditorState, at: number, side: -1 | 1): SyntaxNode | null {
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(at, side);
+  while (node && !TYPED_BLOCKS.has(node.name)) node = node.parent;
+  return node;
+}
+
+/** Whether `at` is in a block that is drawn as typed; its end is in it too, but for a fence that is closed. */
+export function inTypedBlock(state: EditorState, at: number): boolean {
+  if (typedBlockAt(state, at, 1)) return true;
+  const ending = typedBlockAt(state, at, -1);
+  if (!ending) return false;
+  const [, closing] = ending.getChildren('CodeMark');
+  return closing === undefined || closing.to !== at;
 }
 
 export const formattedMarkdown = StateField.define<FormattedMarkdown>({
@@ -237,7 +243,9 @@ const caretAtWords = EditorState.transactionFilter.of((transaction) => {
   const { hidden } = transaction.startState.field(formattedMarkdown);
   const opening = hidden.find((range) => range.kind === 'line' && range.from === next.head);
   if (!opening) return transaction;
-  const steppedBack = transaction.startState.selection.main.head === opening.to;
+  const steppedBack =
+    transaction.startState.selection.main.head === opening.to &&
+    !transaction.isUserEvent('select.pointer');
   const head = steppedBack && opening.from > 0 ? opening.from - 1 : opening.to;
   return [transaction, { selection: EditorSelection.cursor(head), sequential: true }];
 });

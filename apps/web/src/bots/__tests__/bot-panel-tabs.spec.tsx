@@ -12,7 +12,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kernelResolving } from '../../__tests__/support/kernel';
 import { BotActivityPanel } from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-activity-panel';
-import { fileDraftId, writeFileDraft } from '../screens/bot-chat/bot-chat-pane/lib/file-drafts';
+import { fileDraftId, fileDrafts } from '../screens/bot-chat/bot-chat-pane/lib/file-drafts';
 
 /**
  * Who the bot is at the panel's top, and the tab each icon opens. What breaks
@@ -58,6 +58,7 @@ let working: string[];
 let waitingOnYou: string[];
 let online: boolean;
 let findMemory: () => Promise<BotMemoryFactEntity[]>;
+let findSkills: () => Promise<BotSkillEntity[]>;
 let findDocuments: () => Promise<BotDocumentEntity[]>;
 let queryClient: QueryClient;
 
@@ -80,7 +81,7 @@ const bots = {
     ]),
   findMemory: () => findMemory(),
   findDocuments: () => findDocuments(),
-  findSkills: async () => [skill('triage', null), skill('retired', NOW)],
+  findSkills: () => findSkills(),
 };
 const hosts = {
   findAll: async () => [new HostEntity('h1', 'mac', online, null, null, null, null, null, NOW)],
@@ -118,7 +119,8 @@ beforeEach(() => {
   working = [];
   waitingOnYou = [];
   online = true;
-  writeFileDraft(fileDraftId('bot-1', 'soul'), null);
+  fileDrafts.write(fileDraftId('bot-1', 'soul'), '');
+  findSkills = async () => [skill('triage', null), skill('retired', NOW)];
   findDocuments = async () => [
     new BotDocumentEntity('soul', 'You are Juno.', 7, 'user', NOW),
     new BotDocumentEntity('instructions', '', 1, 'bot', NOW),
@@ -260,12 +262,29 @@ describe('BotActivityPanel', () => {
 
   // What breaks this: a draft kept on the device that nobody is reminded of.
   it('says on its row that a file has changes nobody saved', async () => {
-    act(() => writeFileDraft(fileDraftId('bot-1', 'soul'), { base: 7, content: 'You are' }));
+    act(() => fileDrafts.write(fileDraftId('bot-1', 'soul'), '7\nYou are'));
     open();
     openTab('files');
     expect(await screen.findByText('bots.settings.instructions.unsaved')).toBeTruthy();
     expect(screen.queryByText('bots.chat.file.soulNote')).toBeNull();
     expect(screen.getByText('bots.chat.file.instructionsNote')).toBeTruthy();
+  });
+
+  // One read that fails must not take the files that were read with it.
+  it('opens the files though the memory and the skills could not be read', async () => {
+    findMemory = async () => {
+      throw Object.assign(new Error('down'), { status: 500 });
+    };
+    findSkills = findMemory as never;
+    open();
+    openTab('files');
+    fireEvent.click(await screen.findByRole('button', { name: /SOUL\.md/ }));
+    expect(onOpenFile).toHaveBeenLastCalledWith('soul');
+    expect(await screen.findByText('bots.settings.memory.loadFailed')).toBeTruthy();
+    expect(linksTo('/bots/bot-1/settings/memory')).toBe(true);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'bots.settings.skills.loadFailed',
+    );
   });
 
   it('says the files could not be read, never that there are none', async () => {

@@ -6,7 +6,13 @@ import { useElement } from '@oppenheimer/design-system-web';
 import { useLatest } from '@oppenheimer/frontend-core/react';
 import type { RefCallback } from 'react';
 import { formattedMarkdownView } from '../lib/formatted-markdown';
-import { deleteBackward, newParagraph, toggleInline } from '../lib/markdown-commands';
+import {
+  deleteBackward,
+  deleteForward,
+  newParagraph,
+  stayAtWords,
+  toggleInline,
+} from '../lib/markdown-commands';
 
 /** The look the editor's own stylesheet would set otherwise: the page's type and ink. */
 const LOOK = EditorView.theme({
@@ -44,13 +50,13 @@ export function useMarkdownView({
   const latest = useLatest({ onChange, onSave, onView });
 
   return useElement<HTMLDivElement>((parent) => {
+    // The editor reads every kind of line end and writes one; a Windows file keeps its own.
+    const lineEnd = content.includes('\r\n') ? '\r\n' : '\n';
     const view = new EditorView({
       parent,
       doc: content,
       extensions: [
         history(),
-        // The file keeps the line ends it came with.
-        EditorState.lineSeparator.of(content.includes('\r\n') ? '\r\n' : '\n'),
         markdown({ base: markdownLanguage, addKeymap: false }),
         formattedMarkdownView,
         keymap.of([
@@ -62,10 +68,15 @@ export function useMarkdownView({
             },
             preventDefault: true,
           },
-          { key: 'Mod-b', run: toggleInline('bold') },
+          // The console's own shortcut for the sidebar is the same key.
+          { key: 'Mod-b', run: toggleInline('bold'), stopPropagation: true },
           { key: 'Mod-i', run: toggleInline('italic') },
           { key: 'Enter', run: newParagraph },
           { key: 'Backspace', run: deleteBackward },
+          { key: 'Delete', run: deleteForward },
+          { key: 'Home', run: stayAtWords },
+          { mac: 'Cmd-ArrowLeft', run: stayAtWords },
+          { mac: 'Ctrl-a', run: stayAtWords },
           ...historyKeymap,
           ...defaultKeymap,
         ]),
@@ -80,7 +91,9 @@ export function useMarkdownView({
         placeholderText(placeholder),
         LOOK,
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) latest.current.onChange(update.state.sliceDoc());
+          if (update.docChanged) {
+            latest.current.onChange(update.state.doc.sliceString(0, undefined, lineEnd));
+          }
         }),
       ],
     });

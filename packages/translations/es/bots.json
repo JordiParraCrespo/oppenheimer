@@ -590,12 +590,11 @@
       "now": "Ahora",
       "revision": "Revisión {{revision}}",
       "by": "{{who}} · {{when}}",
-      "restore": "Restaurar esta revisión",
-      "restoring": "Restaurando…",
+      "revert": "Revertir a esta revisión",
       "back": "Volver al archivo",
-      "restoreDirty": "Guarda o descarta tus cambios antes de restaurarla.",
-      "tooLong_one": "Al archivo le sobra {{count}} carácter para poder guardarse.",
-      "tooLong_other": "Al archivo le sobran {{count}} caracteres para poder guardarse.",
+      "revertDirty": "Vuelve al archivo y guarda o descarta tus cambios antes de revertirlo.",
+      "tooLong_one": "Quita {{count}} carácter para guardar el archivo.",
+      "tooLong_other": "Quita {{count}} caracteres para guardar el archivo.",
       "style": {
         "label": "Estilo del texto",
         "bold": "Negrita",
@@ -606,7 +605,9 @@
         "text": "Texto normal",
         "bullets": "Lista con viñetas",
         "numbers": "Lista numerada"
-      }
+      },
+      "tooLong_many": "Quita {{count}} caracteres para guardar el archivo.",
+      "facts_many": "{{count}} datos"
     }
   },
   "settings": {

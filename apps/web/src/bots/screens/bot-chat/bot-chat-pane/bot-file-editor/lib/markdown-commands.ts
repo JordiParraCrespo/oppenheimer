@@ -9,11 +9,8 @@ import {
   type StateCommand,
 } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { formattedMarkdown, inCode } from './formatted-markdown';
-
-/** What a line can be, as the toolbar offers it. */
-export type BlockStyle = 'h1' | 'h2' | 'h3' | 'text' | 'bullets' | 'numbers';
-export type InlineStyle = 'bold' | 'italic';
+import { formattedMarkdown, inTypedBlock } from './formatted-markdown';
+import type { BlockStyle, InlineStyle, TextStyle } from './text-styles';
 
 const BLOCK_SIGNS = /^([ \t]*)(#{1,6}[ \t]+|[-*+][ \t]+|\d{1,9}[.)][ \t]+)?/;
 const INLINE_SIGN: Record<InlineStyle, string> = { bold: '**', italic: '*' };
@@ -50,7 +47,7 @@ function pickedLines(state: EditorState): Line[] {
 /** Makes the picked lines `style`, or plain text again where all of them already are. */
 export function setBlock(style: BlockStyle): StateCommand {
   return ({ state, dispatch }) => {
-    const lines = pickedLines(state).filter((line) => !inCode(state, line.from));
+    const lines = pickedLines(state).filter((line) => !inTypedBlock(state, line.from));
     if (lines.length === 0) return false;
     const undo = lines.every((line) => blockOf(openingOf(line).sign) === style);
     const target = undo ? 'text' : style;
@@ -123,7 +120,7 @@ export function toggleInline(style: InlineStyle): StateCommand {
   return ({ state, dispatch }) => {
     const { main } = state.selection;
     const spans = pickedWords(state)
-      .filter((span) => !inCode(state, span.from))
+      .filter((span) => !inTypedBlock(state, span.from))
       .map((span) => ({ span, styled: styledIn(state, span, INLINE_NODE[style]) }));
     if (spans.length === 0) return false;
     const off = spans.every(({ span, styled }) =>
@@ -158,6 +155,10 @@ export function toggleInline(style: InlineStyle): StateCommand {
   };
 }
 
+export function styleCommand(style: TextStyle): StateCommand {
+  return style === 'bold' || style === 'italic' ? toggleInline(style) : setBlock(style);
+}
+
 /** Takes a line's bullet, number or heading off. Under a list it also needs an empty line, or it would still be the item above. */
 function clearOpening(state: EditorState, line: Line): ReturnType<EditorState['update']> {
   const { indent, sign } = openingOf(line);
@@ -186,7 +187,7 @@ export const newParagraph: StateCommand = (target) => {
   const { state, dispatch } = target;
   const { main } = state.selection;
   const line = state.doc.lineAt(main.head);
-  if (inCode(state, main.head)) return false;
+  if (inTypedBlock(state, main.head)) return false;
   const { indent, sign } = openingOf(line);
   const listed = sign !== '' && !sign.startsWith('#');
   if (listed && main.empty && line.length === indent.length + sign.length) {
@@ -210,7 +211,7 @@ export const newParagraph: StateCommand = (target) => {
  */
 export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   const { main } = state.selection;
-  if (!main.empty || inCode(state, main.head)) return false;
+  if (!main.empty || inTypedBlock(state, main.head)) return false;
   const line = state.doc.lineAt(main.head);
   const { hidden } = state.field(formattedMarkdown);
   const { indent, sign } = openingOf(line);
@@ -249,4 +250,54 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
     }),
   );
   return true;
+};
+
+/**
+ * Delete over what is hidden: at a line's end it brings the next paragraph
+ * up, without its bullet or heading; before a bold word it deletes a letter of
+ * it, never the signs alone.
+ */
+export const deleteForward: StateCommand = ({ state, dispatch }) => {
+  const { main } = state.selection;
+  if (!main.empty || inTypedBlock(state, main.head)) return false;
+  const line = state.doc.lineAt(main.head);
+  const remove = (from: number, to: number) => {
+    dispatch(
+      state.update({
+        changes: { from, to },
+        scrollIntoView: true,
+        userEvent: 'delete.forward',
+      }),
+    );
+    return true;
+  };
+  if (main.head === line.to && line.length > 0 && line.number < state.doc.lines) {
+    let next = state.doc.line(line.number + 1);
+    if (next.length === 0 && next.number < state.doc.lines) next = state.doc.line(next.number + 1);
+    if (inTypedBlock(state, next.from)) return false;
+    const { indent, sign } = openingOf(next);
+    return remove(main.head, next.from + indent.length + sign.length);
+  }
+  let at = main.head;
+  for (const range of state.field(formattedMarkdown).hidden)
+    if (range.kind === 'inline' && range.from === at) at = range.to;
+  if (at === main.head || at >= line.to) return false;
+  const end = line.from + findClusterBreak(line.text, at - line.from, true);
+  const styled = syntaxTree(state).resolveInner(main.head, 1).parent;
+  const lastLetter =
+    styled !== null &&
+    styled.from === main.head &&
+    styled.getChildren('EmphasisMark').at(-1)?.from === end;
+  return lastLetter ? remove(styled.from, styled.to) : remove(at, end);
+};
+
+/** Home with the caret already at a line's words: it stays, since the bullet before them is not text. */
+export const stayAtWords: StateCommand = ({ state }) => {
+  const { main } = state.selection;
+  return (
+    main.empty &&
+    state
+      .field(formattedMarkdown)
+      .hidden.some((range) => range.kind === 'line' && range.to === main.head)
+  );
 };

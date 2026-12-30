@@ -2,54 +2,77 @@ import { EditorView } from '@codemirror/view';
 import { BotDocumentEntity, BotDocumentRevisionEntity } from '@oppenheimer/frontend-consumer';
 import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
-import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
+import {
+  BOT_DOCUMENT_MAX,
+  BOT_DOCUMENT_NAMES,
+  type BotDocumentName,
+} from '@oppenheimer/shared/schemas/bot';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kernelResolving } from '../../__tests__/support/kernel';
 import { BotFileEditor } from '../screens/bot-chat/bot-chat-pane/bot-file-editor/bot-file-editor';
-import { fileDraftId, writeFileDraft } from '../screens/bot-chat/bot-chat-pane/lib/file-drafts';
+import { fileDraftId, fileDrafts } from '../screens/bot-chat/bot-chat-pane/lib/file-drafts';
 
 /**
  * A bot's file, edited beside its chat. What breaks this: text typed and lost
  * when the editor closes or a save fails, a save over a revision somebody else
- * wrote, a caret thrown back to the top by one's own save, or a revision
- * restored over changes nobody saved.
+ * wrote, a caret thrown back to the top by one's own save, or a file
+ * reverted over changes nobody saved.
  */
 
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
-  useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'en' } }),
+  useTranslation: () => ({
+    t: (key: string, { count }: { count?: number } = {}) =>
+      count === undefined ? key : `${key} ${count}`,
+    i18n: { resolvedLanguage: 'en' },
+  }),
 }));
+
+// jsdom lays nothing out: the editor asks where a line is to scroll to it.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 
 activeAccountStore.setState({ accountId: 'account-1' });
 
 const NOW = new Date('2026-12-30T09:00:00Z');
 const soul = (content: string, revision: number) =>
   new BotDocumentEntity('soul', content, revision, 'user', NOW);
+const rules = new BotDocumentEntity('instructions', '# Job', 9, 'user', NOW);
 const revisionOf = (content: string, revision: number) =>
   new BotDocumentRevisionEntity(`r${revision}`, 'soul', revision, content, 'user', '', null, NOW);
 
 let documents: BotDocumentEntity[];
+let readFails: boolean;
 let saveDocument: (content: string, baseRevision: number) => Promise<BotDocumentEntity>;
 const saved = vi.fn();
+const reverted = vi.fn();
+const PAGES = [
+  {
+    revisions: [revisionOf('You are Juno.', 3), revisionOf('You are new.', 2)],
+    nextCursor: 'more',
+  },
+  { revisions: [revisionOf('You are the first.', 1)], nextCursor: null },
+];
 const bots = {
-  findDocuments: async () => documents,
+  findDocuments: async () => {
+    if (readFails) throw Object.assign(new Error('down'), { status: 500 });
+    return documents;
+  },
   saveDocument: (
-    _id: string,
-    _name: BotDocumentName,
+    id: string,
+    name: BotDocumentName,
     input: { content: string; baseRevision: number },
   ) => {
-    saved(input);
+    saved(id, name, input.content, input.baseRevision);
     return saveDocument(input.content, input.baseRevision);
   },
-  findRevisions: async () => ({
-    revisions: [revisionOf('You are Juno.', 2), revisionOf('You are new.', 1)],
-    nextCursor: null,
-  }),
-  revert: async () => {
-    documents = [soul('You are new.', 3)];
+  findRevisions: async (_id: string, _name: BotDocumentName, cursor?: string) =>
+    PAGES[cursor ? 1 : 0],
+  revert: async (id: string, name: BotDocumentName, revision: number) => {
+    reverted(id, name, revision);
+    documents = [soul('You are new.', 4), rules];
     return documents[0];
   },
 };
@@ -58,15 +81,15 @@ const app = kernelResolving((token) =>
 );
 
 let queryClient: QueryClient;
-const open = async () => {
+const open = async ({ file = 'soul' as BotDocumentName, botId = 'bot-1' } = {}) => {
   const view = render(
     <QueryClientProvider client={queryClient}>
       <OppenheimerProvider app={app}>
         <Suspense>
           <BotFileEditor
-            botId="bot-1"
+            botId={botId}
             botName="Juno"
-            file="soul"
+            file={file}
             full={false}
             onFullChange={() => undefined}
             onFileChange={() => undefined}
@@ -91,6 +114,8 @@ const type = (text: string) =>
     view.dispatch({ changes: { from: at, insert: text }, selection: { anchor: at + text.length } });
   });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const key = (name: string, held = {}) =>
+  fireEvent.keyDown(screen.getByRole('textbox'), { key: name, ...held });
 const pick = async (name: RegExp) => {
   press('bots.chat.file.more');
   fireEvent.click(await screen.findByRole('menuitem', { name }));
@@ -100,10 +125,12 @@ const UNSAVED = 'bots.settings.instructions.unsaved';
 const SAVED = 'bots.settings.instructions.saved';
 
 beforeEach(() => {
-  writeFileDraft(fileDraftId('bot-1', 'soul'), null);
-  documents = [soul('You are Juno.', 2)];
+  for (const id of ['bot-1', 'bot-2'])
+    for (const file of BOT_DOCUMENT_NAMES) fileDrafts.write(fileDraftId(id, file), '');
+  documents = [soul('You are Juno.', 3), rules];
+  readFails = false;
   saveDocument = async (content, base) => {
-    documents = [soul(content, base + 1)];
+    documents = [soul(content, base + 1), rules];
     return documents[0] as BotDocumentEntity;
   };
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -113,6 +140,7 @@ afterEach(() => {
   cleanup();
   queryClient.clear();
   saved.mockClear();
+  reverted.mockClear();
 });
 
 /** The next saves wait for the answer this returns. */
@@ -138,10 +166,7 @@ describe('BotFileEditor', () => {
     const before = editor();
     press(SAVE);
     expect(await screen.findByText(SAVED)).toBeTruthy();
-    expect(saved).toHaveBeenCalledExactlyOnceWith({
-      content: 'You are Juno. Hi.',
-      baseRevision: 2,
-    });
+    expect(saved).toHaveBeenCalledExactlyOnceWith('bot-1', 'soul', 'You are Juno. Hi.', 3);
     expect(editor()).toBe(before);
     expect(editor().state.selection.main.head).toBe('You are Juno. Hi.'.length);
   });
@@ -160,10 +185,7 @@ describe('BotFileEditor', () => {
     expect(editor().state.sliceDoc()).toBe('You are Juno. One. Two.');
     press(SAVE);
     await waitFor(() =>
-      expect(saved).toHaveBeenLastCalledWith({
-        content: 'You are Juno. One. Two.',
-        baseRevision: 3,
-      }),
+      expect(saved).toHaveBeenLastCalledWith('bot-1', 'soul', 'You are Juno. One. Two.', 4),
     );
   });
 
@@ -177,6 +199,10 @@ describe('BotFileEditor', () => {
     await pick(/discard/);
     await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are Juno.'));
     expect(screen.getByText(SAVED)).toBeTruthy();
+    // Given up by mistake: undo brings it back.
+    key('z', { ctrlKey: true });
+    expect(editor().state.sliceDoc()).toBe('You are Juno. Draft.');
+    expect(screen.getByText(UNSAVED)).toBeTruthy();
   });
 
   it('counts as saved a file closed while its save was on its way', async () => {
@@ -208,7 +234,7 @@ describe('BotFileEditor', () => {
 
   it('offers the file as it is now when somebody saved it first', async () => {
     saveDocument = async () => {
-      documents = [soul('You are Ada.', 5)];
+      documents = [soul('You are Ada.', 5), rules];
       throw Object.assign(new Error('conflict'), {
         code: 'BOTS_006',
         status: 409,
@@ -225,23 +251,130 @@ describe('BotFileEditor', () => {
     await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are Ada.'));
   });
 
-  it('reads an earlier revision without editing it, and restores it', async () => {
-    await open();
-    await pick(/revision/);
-    await screen.findByText('bots.chat.file.restore');
-    expect(editor().state.sliceDoc()).toBe('You are new.');
-    expect(editor().state.readOnly).toBe(true);
-    press('bots.chat.file.restore');
-    await waitFor(() => expect(editor().state.readOnly).toBe(false));
-    await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are new.'));
-  });
-
-  it('does not restore over changes nobody saved', async () => {
+  it('keeps what was typed when the file somebody saved first cannot be read', async () => {
+    saveDocument = async () => {
+      readFails = true;
+      throw Object.assign(new Error('conflict'), {
+        code: 'BOTS_006',
+        status: 409,
+        problem: { revision: 5 },
+      });
+    };
     await open();
     type(' Hi.');
-    await pick(/revision/);
-    expect(await screen.findByText('bots.chat.file.restoreDirty')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'bots.chat.file.restore' })).toHaveProperty(
+    press(SAVE);
+    fireEvent.click(await screen.findByText('bots.settings.instructions.reload'));
+    expect(await screen.findByText('bots.chat.file.loadFailed')).toBeTruthy();
+    expect(editor().state.sliceDoc()).toBe('You are Juno. Hi.');
+    expect(screen.getByText(UNSAVED)).toBeTruthy();
+  });
+
+  // What breaks this: the text just taken back returns as the answer lands.
+  it('keeps an undo made while the save was on its way', async () => {
+    const answer = holdTheSave();
+    await open();
+    type(' Oops.');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    act(() => {
+      const view = editor();
+      view.dispatch({ changes: { from: 13, to: view.state.doc.length } });
+    });
+    await act(async () => answer());
+    expect(editor().state.sliceDoc()).toBe('You are Juno.');
+    expect(await screen.findByText(UNSAVED)).toBeTruthy();
+  });
+
+  // What breaks this: the bot's own edit written over, with nobody told.
+  it('saves a kept draft over the revision it was typed on, not the one of today', async () => {
+    fileDrafts.write(fileDraftId('bot-1', 'soul'), '2\nOne\n\nTwo');
+    await open();
+    expect(editor().state.sliceDoc()).toBe('One\n\nTwo');
+    type('!');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledWith('bot-1', 'soul', 'One\n\nTwo!', 2));
+  });
+
+  it('keeps each file of each bot apart', async () => {
+    fileDrafts.write(fileDraftId('bot-2', 'instructions'), '9\nAnother bot');
+    await open({ file: 'instructions' });
+    expect(editor().state.sliceDoc()).toBe('# Job');
+    type('s');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledWith('bot-1', 'instructions', '# Jobs', 9));
+  });
+
+  it('saves a file emptied of its text', async () => {
+    await open();
+    act(() => editor().dispatch({ changes: { from: 0, to: editor().state.doc.length } }));
+    expect(screen.getByText(UNSAVED)).toBeTruthy();
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledWith('bot-1', 'soul', '', 3));
+  });
+
+  it('keeps the line ends of a file written on Windows', async () => {
+    documents = [soul('One\r\n\r\nTwo', 3), rules];
+    await open();
+    type('!');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledWith('bot-1', 'soul', 'One\r\n\r\nTwo!', 3));
+  });
+
+  it('answers the keys: save once, bold without moving the sidebar, Enter and Backspace', async () => {
+    const page = vi.fn();
+    window.addEventListener('keydown', page);
+    const answer = holdTheSave();
+    await open();
+    type(' Hi');
+    key('b', { ctrlKey: true });
+    window.removeEventListener('keydown', page);
+    expect(page).not.toHaveBeenCalled();
+    expect(editor().state.sliceDoc()).toBe('You are Juno. **Hi**');
+    act(() => editor().dispatch({ selection: { anchor: editor().state.doc.length } }));
+    key('Backspace');
+    expect(editor().state.sliceDoc()).toBe('You are Juno. **H**');
+    key('Enter');
+    expect(editor().state.sliceDoc()).toBe('You are Juno. **H**\n\n');
+    key('s', { ctrlKey: true });
+    key('s', { ctrlKey: true });
+    await act(async () => answer());
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads an earlier revision without editing it, and reverts to that one', async () => {
+    await open();
+    await pick(/file\.revision/);
+    await screen.findByText('bots.chat.file.revert');
+    expect(editor().state.sliceDoc()).toBe('You are new.');
+    expect(editor().state.readOnly).toBe(true);
+    press('bots.chat.file.revert');
+    await waitFor(() => expect(editor().state.readOnly).toBe(false));
+    await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are new.'));
+    expect(reverted).toHaveBeenCalledExactlyOnceWith('bot-1', 'soul', 2);
+    // What was pressed is gone: the focus is on the menu it was opened from.
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'bots.chat.file.more' }),
+    );
+  });
+
+  it('goes back to the file on Now, and reaches the oldest revision', async () => {
+    await open();
+    press('bots.chat.file.more');
+    fireEvent.click(await screen.findByText('bots.settings.instructions.loadOlder'));
+    await waitFor(() => expect(screen.getAllByText('bots.chat.file.revision')).toHaveLength(2));
+    fireEvent.click(screen.getAllByText('bots.chat.file.revision').at(-1) as HTMLElement);
+    await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are the first.'));
+    await pick(/file\.now/);
+    await waitFor(() => expect(editor().state.readOnly).toBe(false));
+    expect(editor().state.sliceDoc()).toBe('You are Juno.');
+  });
+
+  it('does not revert over changes nobody saved', async () => {
+    await open();
+    type(' Hi.');
+    await pick(/file\.revision/);
+    expect(await screen.findByText('bots.chat.file.revertDirty')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'bots.chat.file.revert' })).toHaveProperty(
       'disabled',
       true,
     );
@@ -249,11 +382,17 @@ describe('BotFileEditor', () => {
     expect(editor().state.sliceDoc()).toBe('You are Juno. Hi.');
   });
 
-  it('refuses a file too long to be saved, and says by how much', async () => {
+  it('refuses a file one character too long, however it is saved, and says so', async () => {
+    documents = [soul('', 3), rules];
     await open();
-    type('a'.repeat(100_000));
-    expect((await screen.findByRole('alert')).textContent).toContain('bots.chat.file.tooLong');
+    type('a'.repeat(BOT_DOCUMENT_MAX));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: SAVE })).toHaveProperty('disabled', false);
+    type('a');
+    expect(screen.getByRole('alert').textContent).toBe('bots.chat.file.tooLong 1');
     expect(screen.getByRole('button', { name: SAVE })).toHaveProperty('disabled', true);
+    key('s', { ctrlKey: true });
+    expect(saved).not.toHaveBeenCalled();
   });
 
   it('styles the text from the toolbar', async () => {

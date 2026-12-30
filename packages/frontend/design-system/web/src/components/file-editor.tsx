@@ -8,10 +8,11 @@ import { cn } from '../lib/utils';
  * the text, and the paper under them is the only part that scrolls. The paper
  * keeps the same room at both edges for its scrollbar, so nothing moves as the file grows.
  *
- * - `FileEditorBar`: 56px. The file's name and its state truncate; the controls never do.
+ * - `FileEditorBar`: 56px. The state truncates; the file's name and the controls never do.
  * - `FileEditorToolbar`: one line; on a phone it scrolls sideways.
  * - `FileEditorPaper`: the text's measure, centred once the pane is wider.
- * - `FileEditorNote`: a card over the text that is not part of the file.
+ * - `FileEditorNote`: a card over the text that is not part of the file: what the
+ *   file is for, or which earlier revision this is and what to do with it.
  */
 function FileEditor({ className, ...props }: React.ComponentProps<'section'>) {
   return (
@@ -43,7 +44,7 @@ function FileEditorState({ className, ...props }: React.ComponentProps<'span'>) 
       <span
         data-slot="file-editor-state"
         aria-live="polite"
-        className={cn('truncate text-[13px] text-fg-muted max-md:sr-only', className)}
+        className={cn('truncate text-sm text-fg-muted max-md:sr-only', className)}
         {...props}
       />
     </span>
@@ -95,7 +96,7 @@ function FileEditorNote({
     <div
       data-slot="file-editor-note"
       className={cn(
-        'mb-6.5 flex items-start gap-3 rounded-xl bg-hover-surface px-4 py-3.5 text-[14px] leading-normal text-fg-muted [&>svg]:mt-0.5 [&>svg]:size-4.5 [&>svg]:shrink-0',
+        'mb-6.5 flex items-start gap-3 rounded-xl bg-hover-surface px-4 py-3.5 text-operate leading-normal text-fg-muted [&>svg]:mt-0.5 [&>svg]:size-4.5 [&>svg]:shrink-0',
         className,
       )}
       {...props}
