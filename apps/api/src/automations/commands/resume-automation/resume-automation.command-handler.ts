@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   AutomationNotFoundError,
@@ -24,6 +24,7 @@ export class ResumeAutomationCommandHandler
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
     private readonly plan: AutomationPlanFactory,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ResumeAutomationCommand): Promise<AggregateID> {
@@ -31,7 +32,7 @@ export class ResumeAutomationCommandHandler
       await this.automations.findOneById(command.scope, command.automationId),
       AutomationNotFoundError,
     );
-    const now = new Date();
+    const now = this.clock.now().toDate();
     // A routine watching Slack channels is asked again, and moved to its bot's app as it is now.
     await this.plan.rebindSlackOnResume(command.scope, automation, now);
     automation.resume(now);

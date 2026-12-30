@@ -10,6 +10,8 @@ import { GithubInstallationEntity } from '../../domain/github-installation.entit
 import type { GithubAppPort } from '../../infrastructure/github-app.port';
 import { RepositoryAccessResolver } from '../repositories/repository-access.resolver';
 
+const CONNECTED_AT = new Date('2026-09-01T09:00:00Z');
+
 /**
  * A repository token is the one credential this platform hands to a machine it
  * does not run, so the properties worth pinning are: it is narrowed to the one
@@ -20,16 +22,19 @@ import { RepositoryAccessResolver } from '../repositories/repository-access.reso
 
 const EXPIRES_AT = new Date('2026-09-19T12:00:00.000Z');
 
-function installation(): GithubInstallationEntity {
-  return GithubInstallationEntity.connect({
-    organizationId: 'org-acme',
-    githubInstallationId: 45678901,
-    accountLogin: 'acme-labs',
-    accountType: 'Organization',
-    repositorySelection: 'selected',
-    installedByUserId: 'ana',
-    suspendedAt: null,
-  });
+function installation(suspendedAt: Date | null = null): GithubInstallationEntity {
+  return GithubInstallationEntity.connect(
+    {
+      organizationId: 'org-acme',
+      githubInstallationId: 45678901,
+      accountLogin: 'acme-labs',
+      accountType: 'Organization',
+      repositorySelection: 'selected',
+      installedByUserId: 'ana',
+      suspendedAt,
+    },
+    CONNECTED_AT,
+  );
 }
 
 function build(found: GithubInstallationEntity | null) {
@@ -83,7 +88,7 @@ describe('repository access', () => {
   });
 
   it('refuses a suspended installation before asking GitHub', async () => {
-    connected.suspend();
+    connected = installation(new Date('2026-09-01T09:00:00Z'));
     const subject = build(connected);
 
     await expect(

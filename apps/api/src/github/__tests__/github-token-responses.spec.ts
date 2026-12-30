@@ -9,9 +9,9 @@ import { APP_FILTER } from '@nestjs/core';
 import { CqrsModule } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AllExceptionsFilter, AppError } from '@oppenheimer/backend-core';
+import { AllExceptionsFilter, AppError, Clock, FakeClock, Time } from '@oppenheimer/backend-core';
 import { ZodValidationPipe } from 'nestjs-zod';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApiAuthGuard } from '../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../auth/guards/policies.guard';
 import { ACCESS_SCOPE_KEY } from '../../authz/decorators/current-access-scope.decorator';
@@ -132,7 +132,6 @@ describe('a person’s GitHub token over HTTP', () => {
   let inspect: GithubTokensPort['inspect'];
 
   beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
     rows = [
       kept({ id: OTHER, label: 'older', createdAt: new Date('2026-09-01T00:00:00.000Z') }),
       kept({ id: MISSING, userId: 'bruno' }),
@@ -148,6 +147,7 @@ describe('a person’s GitHub token over HTTP', () => {
         RenameGithubTokenHttpController,
       ],
       providers: [
+        { provide: Clock, useValue: new FakeClock(Time.fromDate(NOW)) },
         AddGithubTokenCommandHandler,
         CheckGithubTokenCommandHandler,
         RenameGithubTokenCommandHandler,
@@ -182,7 +182,6 @@ describe('a person’s GitHub token over HTTP', () => {
   });
 
   afterEach(async () => {
-    vi.useRealTimers();
     await app?.close();
   });
 

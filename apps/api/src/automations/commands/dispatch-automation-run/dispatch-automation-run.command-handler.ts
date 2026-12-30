@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd/domain';
 import { runRefusedAtDispatchLog } from '../../application/runs/automation-run-log.factory';
 import {
@@ -33,42 +33,42 @@ export class DispatchAutomationRunCommandHandler
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
     private readonly resolver: RunDispatchResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: DispatchAutomationRunCommand): Promise<string> {
     const foundRun = await this.runs.findOneForSystem(command.runId);
     if (foundRun.isNone() || !foundRun.unwrap().isPending) return 'settled';
     const run = foundRun.unwrap();
+    const at = this.clock.now();
     // A deferred run's job can be claimed early by a retry; it waits its turn.
-    if (Time.fromDate(run.availableAt).isAfter(Time.now().add(Duration.seconds(1))))
-      return 'not-yet';
+    if (run.availableAt > at.add(Duration.seconds(1)).toDate()) return 'not-yet';
     const foundAutomation = await this.automations.findOneByIdForSystem(run.automationId);
     if (foundAutomation.isNone()) return 'settled';
     const automation = foundAutomation.unwrap();
-    const now = new Date();
+    const now = at.toDate();
     const { correlationId } = command.metadata;
-
     const decision = await this.resolver.decide(run, automation, now);
     switch (decision.kind) {
       case 'skip':
-        run.skip(decision.reason);
+        run.skip(decision.reason, now);
         await this.runs.save(run, correlationId);
         if (decision.pause) await this.pause(automation, decision.pause, now);
         return decision.reason;
       case 'expire':
-        run.expire();
+        run.expire(now);
         await this.runs.save(run, correlationId);
         return 'expired';
       case 'defer':
-        run.defer(decision.until);
+        run.defer(decision.until, now);
         await this.runs.save(run, correlationId);
         return 'deferred';
       case 'launched':
         run.dispatched(decision.ref, decision.revisionId, now);
         await this.runs.save(run, correlationId);
         return 'dispatched';
-      case 'launch':
-        return this.launch(run, automation, decision, now, correlationId);
+      case 'launch': // dated by when the target answers, which may take a while
+        return this.launch(run, automation, decision, correlationId);
     }
   }
 
@@ -76,11 +76,10 @@ export class DispatchAutomationRunCommandHandler
     run: AutomationRunEntity,
     automation: AutomationEntity,
     { target, revisionId, launch, refusalOf }: Extract<DispatchDecision, { kind: 'launch' }>,
-    now: Date,
     correlationId: string,
   ): Promise<string> {
     try {
-      run.dispatched(await launch(), revisionId, new Date());
+      run.dispatched(await launch(), revisionId, this.clock.now().toDate());
       await this.runs.save(run, correlationId);
       return 'dispatched';
     } catch (error) {
@@ -93,12 +92,13 @@ export class DispatchAutomationRunCommandHandler
           code: (error as { code?: string }).code,
         }),
       );
-      run.skip(refusal.reason);
+      const refusedAt = this.clock.now().toDate();
+      run.skip(refusal.reason, refusedAt);
       await this.runs.save(run, correlationId);
       // Refused as an earlier revision asked for it: the automation as it is
       // now has not been, and its next run finds out for itself.
       if (refusal.pause && revisionId === automation.revision.id) {
-        await this.pause(automation, refusal.pause, now);
+        await this.pause(automation, refusal.pause, refusedAt);
       }
       return refusal.reason;
     }

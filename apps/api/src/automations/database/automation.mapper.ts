@@ -108,7 +108,7 @@ export class AutomationMapper {
     };
   }
 
-  toRecord(entity: AutomationEntity): Omit<AutomationOrmEntity, 'createdAt' | 'updatedAt'> {
+  toRecord(entity: AutomationEntity): AutomationOrmEntity {
     return {
       id: entity.id,
       organizationId: entity.organizationId,
@@ -122,6 +122,8 @@ export class AutomationMapper {
       overlap: entity.overlap,
       maxRunsPerHour: entity.maxRunsPerHour,
       version: entity.version,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
     };
   }
 
@@ -139,7 +141,7 @@ export class AutomationMapper {
       : { projectId: target.projectId, runTarget: 'session', botId: null, credentialScopes: null };
   }
 
-  revisionToRecord(entity: AutomationEntity): Omit<AutomationRevisionOrmEntity, 'createdAt'> {
+  revisionToRecord(entity: AutomationEntity): AutomationRevisionOrmEntity {
     const { revision } = entity.target;
     const common = {
       id: revision.id,
@@ -148,6 +150,7 @@ export class AutomationMapper {
       number: revision.number,
       prompt: revision.prompt,
       createdByUserId: revision.createdByUserId,
+      createdAt: revision.createdAt,
     };
     if (revision.kind === 'bot') {
       return {

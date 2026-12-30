@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import {
   GithubInstallationAlreadyConnectedError,
@@ -34,12 +35,13 @@ export class ConnectInstallationCommandHandler
     private readonly installations: GithubInstallationRepositoryPort,
     private readonly installState: InstallStateResolver,
     private readonly claims: InstallationClaimResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ConnectInstallationCommand): Promise<AggregateID> {
     // First, and spent even if GitHub then fails: one state buys one attempt.
     await this.installState.redeem(command.state, command.userId, command.organizationId);
-    const askedAt = new Date();
+    const askedAt = this.clock.now().toDate();
     const claim = await this.claims.prove(
       command.userId,
       command.code,
@@ -56,16 +58,14 @@ export class ConnectInstallationCommandHandler
     );
     if (disconnected.isSome()) return this.refresh(disconnected.unwrap(), claim, command, askedAt);
 
-    const installation = GithubInstallationEntity.connect({
-      organizationId: command.organizationId,
-      githubInstallationId: claim.githubInstallationId,
-      accountLogin: claim.accountLogin,
-      accountType: claim.accountType,
-      repositorySelection: claim.repositorySelection,
-      installedByUserId: command.userId,
-      suspendedAt: claim.suspendedAt,
-    });
-
+    const installation = GithubInstallationEntity.connect(
+      {
+        organizationId: command.organizationId,
+        githubInstallationId: claim.githubInstallationId,
+        ...refreshPropsOf(claim, command.userId),
+      },
+      this.clock.now().toDate(),
+    );
     await this.installations.insert(installation);
     return installation.id;
   }
@@ -84,13 +84,13 @@ export class ConnectInstallationCommandHandler
   ): Promise<AggregateID> {
     const props = refreshPropsOf(claim, command.userId);
     const from = installation.deletedAt === null ? 'live' : 'disconnected';
-    installation.reconnect(props);
+    installation.reconnect(props, this.clock.now().toDate());
     if (await this.installations.saveReconnect(installation, { from, askedAt })) {
       return installation.id;
     }
 
     const live = await this.ownLive(command);
-    live?.reconnect(props);
+    live?.reconnect(props, this.clock.now().toDate());
     if (live && (await this.installations.saveReconnect(live, { from: 'live', askedAt }))) {
       return live.id;
     }

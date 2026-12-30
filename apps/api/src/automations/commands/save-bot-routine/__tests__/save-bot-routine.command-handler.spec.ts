@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
@@ -14,6 +14,9 @@ import { AutomationEntity } from '../../../domain/automation.entity';
 import { triggerFromInput } from '../../../domain/triggers/trigger-config.policy';
 import { SaveBotRoutineCommand } from '../save-bot-routine.command';
 import { SaveBotRoutineCommandHandler } from '../save-bot-routine.command-handler';
+
+const CREATED_AT = new Date('2026-12-01T10:00:00Z');
+const NOW = new Date('2026-12-30T10:00:00Z');
 
 /**
  * Saving a bot's routine: an edit of what it runs or
@@ -40,12 +43,13 @@ function setup(mailAccount: () => Promise<unknown> = async () => ({ isActive: tr
     ],
     active: true,
     credentialScopes: ['automations:write'],
-    now: new Date(),
+    now: CREATED_AT,
   });
   const save = vi.fn<AutomationRepositoryPort['save']>(async () => 'saved');
   const automations = automationRepositoryFake({
     findOneById: vi.fn(async () => Some(routine)),
     save,
+    insert: vi.fn(async () => undefined),
   });
   const execute = vi.fn((_query: unknown) => mailAccount());
   const queryBus = queryBusFake(execute);
@@ -58,21 +62,23 @@ function setup(mailAccount: () => Promise<unknown> = async () => ({ isActive: tr
       queryBus,
     ),
     new BotRoutineResolver(automations),
+    new FakeClock(Time.fromDate(NOW)),
   );
   const saveWith = (
     changes: SaveBotRoutineCommand['changes'],
     scopes: SaveBotRoutineCommand['credentialScopes'],
+    routineId: string | null = routine.id,
   ) =>
     handler.execute(
       new SaveBotRoutineCommand({
         scope: emptyScope('owner-1', 'org-1'),
         botId: 'bot-1',
-        routineId: routine.id,
+        routineId,
         changes,
         credentialScopes: scopes,
       }),
     );
-  return { routine, save, saveWith, execute };
+  return { routine, automations, save, saveWith, execute };
 }
 
 describe('SaveBotRoutineCommandHandler', () => {
@@ -98,6 +104,33 @@ describe('SaveBotRoutineCommandHandler', () => {
     await saveWith({ enabled: false }, null);
     expect(routine.isPaused).toBe(true);
     expect(routine.target).toMatchObject({ credentialScopes: ['automations:write'] });
+  });
+
+  // What breaks this: a schedule or a pause worked out from any instant but the save's.
+  it('works out the next run, and dates a pause, from the instant of the save', async () => {
+    const { routine, automations, saveWith } = setup();
+    const at = (hour: number) => ({
+      triggers: [
+        {
+          source: 'schedule' as const,
+          frequency: 'daily' as const,
+          hour,
+          minute: 0,
+          timezone: 'UTC',
+        },
+      ],
+    });
+    await saveWith(at(11), null);
+    expect(routine.nextRunAt()).toEqual(new Date('2026-12-30T11:00:00.000Z'));
+    await saveWith({ enabled: false }, null);
+    expect(routine).toMatchObject({ pausedAt: NOW, updatedAt: NOW });
+    await saveWith({ enabled: true }, null);
+    expect(routine.nextRunAt()).toEqual(new Date('2026-12-30T11:00:00.000Z'));
+
+    await saveWith({ name: 'Evening digest', prompt: 'List them.', ...at(9) }, null, null);
+    const created = automations.insert.mock.calls[0]?.[0];
+    expect(created?.createdAt).toEqual(NOW);
+    expect(created?.nextRunAt()).toEqual(new Date('2026-12-31T09:00:00.000Z'));
   });
 
   it('refuses to watch a Gmail account the owner does not hold, and saves nothing', async () => {
@@ -240,7 +273,7 @@ describe('SaveBotRoutineCommandHandler', () => {
         ],
         active: true,
         credentialScopes: ['automations:write'],
-        now: new Date(),
+        now: CREATED_AT,
       });
       routine.pause('slack_access_lost', new Date());
       return routine;
@@ -262,6 +295,7 @@ describe('SaveBotRoutineCommandHandler', () => {
           queryBusFake(execute),
         ),
         new BotRoutineResolver(automations),
+        new FakeClock(Time.fromDate(NOW)),
       );
       const resume = () =>
         handler.execute(

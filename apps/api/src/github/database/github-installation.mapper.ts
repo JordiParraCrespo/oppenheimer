@@ -38,6 +38,8 @@ export class GithubInstallationMapper
     record.installedByUserId = entity.installedByUserId;
     record.suspendedAt = entity.suspendedAt;
     record.deletedAt = entity.deletedAt;
+    record.createdAt = entity.createdAt;
+    record.updatedAt = entity.updatedAt;
     return record;
   }
 

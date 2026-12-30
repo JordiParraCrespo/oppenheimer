@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { runFiltersOf } from '../../application/run-filters.factory';
 import { AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
@@ -17,13 +18,14 @@ export class FindAutomationRunsQueryHandler
   constructor(
     @Inject(AUTOMATION_RUN_REPOSITORY)
     private readonly runs: AutomationRunRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   execute(query: FindAutomationRunsQuery): Promise<RunPage> {
     const { filters } = query;
     return this.runs.page(
       query.scope,
-      runFiltersOf(filters, new Date()),
+      runFiltersOf(filters, this.clock.now().toDate()),
       filters.page,
       filters.limit,
     );

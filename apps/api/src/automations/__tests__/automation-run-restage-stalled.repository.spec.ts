@@ -39,6 +39,12 @@ function harness(rows: { id: string; automationId: string; cause: string }[]) {
   return { repository, staged };
 }
 
+const SWEEP = {
+  staleBefore: new Date('2026-09-29T17:00:00Z'),
+  now: new Date('2026-09-29T17:15:00Z'),
+  batch: 100,
+};
+
 const due = [
   { id: 'run-1', automationId: 'automation-1', cause: 'schedule' },
   { id: 'run-2', automationId: 'automation-2', cause: 'event' },
@@ -48,7 +54,7 @@ describe('AutomationRunRepository.restageStalled', () => {
   it('stages one dispatch per run that was due, carrying its id', async () => {
     const { repository, staged } = harness(due);
 
-    const restaged = await repository.restageStalled(new Date('2026-09-29T17:00:00Z'), 100);
+    const restaged = await repository.restageStalled(SWEEP);
 
     expect(restaged).toBe(2);
     expect(staged).toEqual([
@@ -68,7 +74,7 @@ describe('AutomationRunRepository.restageStalled', () => {
   it('stages nothing when no run was due', async () => {
     const { repository, staged } = harness([]);
 
-    expect(await repository.restageStalled(new Date('2026-09-29T17:00:00Z'), 100)).toBe(0);
+    expect(await repository.restageStalled(SWEEP)).toBe(0);
     expect(staged).toEqual([]);
   });
 });

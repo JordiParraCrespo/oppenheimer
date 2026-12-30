@@ -1,7 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import { purgeInBatches } from '../../config/purge-in-batches';
@@ -26,6 +26,7 @@ export class AutomationRetentionProcessor extends WorkerHost implements OnApplic
     @InjectQueue(QUEUE_NAMES.AUTOMATION_RETENTION)
     private readonly queue: Queue,
     private readonly config: ConfigService,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -41,7 +42,7 @@ export class AutomationRetentionProcessor extends WorkerHost implements OnApplic
 
   async process(): Promise<number> {
     const retention = this.config.getOrThrow<RetentionConfig>('retention');
-    const cutoff = Time.now().subtract(Duration.days(retention.automationRunDays)).toDate();
+    const cutoff = this.clock.now().subtract(Duration.days(retention.automationRunDays)).toDate();
     const runs = await purgeInBatches((limit) => this.runs.deleteBefore(cutoff, limit), retention);
     this.logger.log({ message: 'automation retention ran', runs });
     return runs;

@@ -54,7 +54,13 @@ describe('the runs page', () => {
     const query = vi
       .fn()
       .mockResolvedValueOnce([
-        { id: 'run-1', status: 'completed', outcome: 'dispatched', cause: 'schedule' },
+        {
+          id: 'run-1',
+          status: 'completed',
+          outcome: 'dispatched',
+          cause: 'schedule',
+          createdAt: '2026-09-01T10:00:00.000Z',
+        },
       ])
       .mockResolvedValueOnce(grouped);
     const runs = new AutomationRunRepository(

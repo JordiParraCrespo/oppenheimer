@@ -1,7 +1,7 @@
 import { createSign } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AppError, CapabilitiesService, Duration } from '@oppenheimer/backend-core';
+import { AppError, CapabilitiesService, Clock, Duration } from '@oppenheimer/backend-core';
 import {
   GithubAppNotConfiguredError,
   GithubAuthorizationCodeRejectedError,
@@ -113,6 +113,7 @@ export class GithubRestAdapter implements GithubAppPort {
     private readonly configService: ConfigService,
     private readonly capabilities: CapabilitiesService,
     private readonly http: GithubHttp,
+    private readonly clock: Clock,
   ) {}
 
   /**
@@ -381,14 +382,14 @@ export class GithubRestAdapter implements GithubAppPort {
         extensions: { upstreamError: body.error ?? null },
       });
     }
-    const now = Date.now();
+    const now = this.clock.now();
+    const lapsesIn = (seconds: number | undefined) =>
+      seconds ? now.add(Duration.seconds(seconds)).toDate() : null;
     return {
       accessToken: body.access_token,
-      accessExpiresAt: body.expires_in ? new Date(now + body.expires_in * 1000) : null,
+      accessExpiresAt: lapsesIn(body.expires_in),
       refreshToken: body.refresh_token ?? null,
-      refreshExpiresAt: body.refresh_token_expires_in
-        ? new Date(now + body.refresh_token_expires_in * 1000)
-        : null,
+      refreshExpiresAt: lapsesIn(body.refresh_token_expires_in),
     };
   }
 
@@ -402,7 +403,7 @@ export class GithubRestAdapter implements GithubAppPort {
    * waiting for a credential.
    */
   private appJwt(): string {
-    const now = Math.floor(Date.now() / 1000);
+    const now = Math.floor(this.clock.now().toEpochMilliseconds() / 1000);
     const header = base64url(Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
     const payload = base64url(
       Buffer.from(

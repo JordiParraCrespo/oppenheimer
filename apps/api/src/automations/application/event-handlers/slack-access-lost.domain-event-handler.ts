@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { OnEvent } from '@nestjs/event-emitter';
-import { loggedError } from '@oppenheimer/backend-core';
+import { Clock, loggedError } from '@oppenheimer/backend-core';
 import { SlackAccessLostDomainEvent } from '../../../slack/domain/events/slack-access-lost.domain-event';
 import type { SlackChannelsCheck } from '../../../slack/domain/slack-channel-watch.policy';
 import { CheckSlackChannelsQuery } from '../../../slack/queries/check-slack-channels/check-slack-channels.query';
@@ -37,11 +37,12 @@ export class SlackAccessLostPausesRoutinesDomainEventHandler {
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
     private readonly queryBus: QueryBus,
+    private readonly clock: Clock,
   ) {}
 
   @OnEvent(SlackAccessLostDomainEvent.name, { suppressErrors: false })
   async handle(event: SlackAccessLost): Promise<void> {
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const routines = await this.automations.findRoutinesOfBotForSystem(
       event.organizationId,
       event.botId,

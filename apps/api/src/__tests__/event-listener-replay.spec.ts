@@ -3,6 +3,7 @@ import type { Type } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
+import { systemClock } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sessionAutomation } from '../automations/__tests__/automation-rows.spec-support';
@@ -120,7 +121,7 @@ describe('a removed host, delivered again after some of its listeners failed', (
     const deliver = await relayTo(
       new HostUnpairedStopsSessionsDomainEventHandler(repository),
       new HostUnpairedClosesSessionsDomainEventHandler(repository),
-      new HostUnpairedPausesAutomationsDomainEventHandler(automations),
+      new HostUnpairedPausesAutomationsDomainEventHandler(automations, systemClock),
       new HostUnpairedDomainEventHandler(
         linkRegistryFake({ find: () => (linked ? link : undefined) }),
       ),

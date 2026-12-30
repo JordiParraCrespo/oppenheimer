@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Clock } from '@oppenheimer/backend-core';
 import type { ListPage, ListPageRequest } from '../../../config/list-page';
 import type {
   GithubTokenRecord,
@@ -39,6 +39,7 @@ export class GithubTokenResolver {
     private readonly github: GithubTokensPort,
     @Inject(USER_TOKEN_SEALER)
     private readonly sealer: UserTokenSealerPort,
+    private readonly clock: Clock,
   ) {}
 
   isConfigured(): boolean {
@@ -144,7 +145,7 @@ export class GithubTokenResolver {
       cacheScope: `token:${token.id}`,
       // A token revoked on GitHub stops being chosen at once, and another
       // that opens the repository takes over on the next read.
-      onUnauthorized: () => this.tokens.recordRefusal(userId, token.id, new Date()),
+      onUnauthorized: () => this.tokens.recordRefusal(userId, token.id, this.clock.now().toDate()),
     };
   }
 
