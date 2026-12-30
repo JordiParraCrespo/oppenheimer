@@ -28,10 +28,13 @@ and stop. Never open a pull request to have something to show.
   a message a person or a model wrote. The same goes for test fixtures and
   branch names.
 - **Fix the cause, not the report.** Never make an error go quiet with an
-  empty catch, a wider filter, a lower level or a `beforeSend` rule. When a
-  report is one nobody can act on (a host that is offline, a provider that
-  refused), the rule for what is reported is in the README above; changing
-  it is a decision, step 5.
+  empty catch, a wider filter, a lower level or a `beforeSend` rule. Which
+  reports are acted on, and how, is the table in step 3.
+- **One write in Sentry.** Mark an issue resolved when its fix is merged
+  **and** a later release that contains it is deployed, never when the pull
+  request opens: only then does Sentry say that the error came back. Never
+  delete, ignore, archive or assign an issue there, and change no alert,
+  project or key.
 - **You never merge, approve or push to `main`.** Every pull request here is
   labelled `propose` and waits for the user.
 - **At most three open pull requests of this routine.** At three, keep them
@@ -66,8 +69,9 @@ List the unresolved issues of both projects seen since the last run (every
 unresolved one on the first run). The body of the GitHub issue holds the
 date. Add the bugs it lists as waiting: an earlier run found them and had no
 room for a pull request, or its fix did not reach green. They count whether
-or not they came again. For each one, take the short id, the type, how often it came, first
-and last seen, the release, and the latest event's stack and tags.
+or not they came again. For each one, take the short id, the type, how often
+it came, first and last seen, the release, and the latest event's stack and
+tags.
 
 - The release is the commit that was deployed. Read the code **at that
   commit** to understand the stack, then at `origin/main`. When `main`
@@ -78,7 +82,8 @@ and last seen, the release, and the latest event's stack and tags.
 - Several Sentry issues can share one cause, and one can hold two. Group by
   cause.
 - An error whose pull request merged and that came back in a release that
-  contains the merge is not fixed: it goes first.
+  contains the merge is not fixed: it goes first. One whose fix is deployed
+  and that has not come back is marked resolved now.
 
 ## 3. Sort them
 
@@ -88,14 +93,15 @@ Each cause is one of these:
 | --- | --- |
 | a bug of ours | fix it, step 4 |
 | the outside world, handled as it should be (a host asleep, a network drop, a provider's refusal) | record it with its count; no pull request |
+| the same, reported although nobody can act on it | "Needs a decision", step 5: whether to stop reporting it |
 | the same, but handled badly (no retry, a wrong status, a screen that breaks) | a bug of ours |
 | a real error that needs a product choice, a schema change, or a change to auth, credentials, `deploy/` or `.github/` | step 5 |
 | not reproducible, and the code does not explain it | record what you tried; look again when it comes back |
 
 Take the bugs in this order: came back after a fix, new since the last run,
 growing, waiting from an earlier run, then the most people and the most
-events. A bug you do not get to stays in the issue as waiting. Leave aside what another
-open pull request already changes.
+events. A bug you do not get to stays in the issue as waiting. Leave aside
+what another open pull request already changes.
 
 ## 4. Fix it
 
@@ -104,7 +110,8 @@ For each bug, one after another in this checkout, never in parallel:
 1. Branch `sentry-errors/<yyyy-mm-dd>-<slug>` from `origin/main`.
 2. **Reproduce it first**: a test that fails with the same error at the same
    place. What a test cannot show is reproduced on the local stack
-   (`/local-stack`). No reproduction, no pull request: record it under step 3's last row.
+   (`/local-stack`). No reproduction, no pull
+   request: record it under step 3's last row.
 3. Fix the root cause with the smallest change that does it, following the
    rules for the code you touch. Look for the same mistake in its
    neighbours.
@@ -121,11 +128,6 @@ For each bug, one after another in this checkout, never in parallel:
 
 A fix that does not reach green leaves no pull request; record why, and list
 the bug as waiting.
-
-In Sentry, change nothing but this: once a fix is merged and a later release
-is deployed, mark its issue resolved, so that Sentry says so when the error
-comes back. Never delete, ignore, archive or assign an issue there, and
-change no alert, project or key.
 
 ## 5. Report
 
