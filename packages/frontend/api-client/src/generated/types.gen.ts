@@ -1703,52 +1703,137 @@ export type UpdateProjectRequest = {
     defaultAgent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | null;
 };
 
-export type SessionDecisionQuestionOptionResponseDto = {
-    label: string;
-    description: string | null;
-};
-
-export type SessionDecisionQuestionResponseDto = {
-    /**
-     * The chip over it in the terminal.
-     */
-    header: string | null;
-    question: string;
-    /**
-     * Several options may be picked.
-     */
-    multiSelect: boolean;
-    options: Array<SessionDecisionQuestionOptionResponseDto>;
-};
-
-export type SessionQuestionDecisionResponseDto = {
-    kind: 'question';
-    /**
-     * The call’s `tool_use_id`.
-     */
+export type SessionResponseDto = {
     id: string;
-    questions: Array<SessionDecisionQuestionResponseDto>;
-};
-
-export type SessionPermissionOptionResponseDto = {
-    label: string;
-};
-
-export type SessionPermissionDecisionResponseDto = {
-    kind: 'permission';
+    organizationId: string;
     /**
-     * A hash of what the dialog says: stable while it is on screen.
+     * The project the session is listed under.
      */
-    id: string;
-    title: string;
+    projectId: string;
     /**
-     * What it asks about, above the question: a command, a file.
+     * The host it runs on; null for a cloud session, which runs at its vendor.
      */
-    detail: string | null;
+    hostId: string | null;
     /**
-     * In screen order; the answer names one by its index.
+     * Display name. It starts equal to the slug, then the first prompt names it.
      */
-    options: Array<SessionPermissionOptionResponseDto>;
+    name: string;
+    /**
+     * The session’s directory name and the last segment of its branch. Immutable, and never reissued.
+     */
+    slug: string;
+    /**
+     * The coding agent this session runs: one a host launches, or a vendor’s own in the cloud (`cursor`).
+     */
+    agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
+    /**
+     * Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written, or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).
+     */
+    place: 'worktree' | 'folder' | 'cloud';
+    /**
+     * The absolute path on the host a folder session runs in. Null for a worktree session.
+     */
+    folderPath?: string | null;
+    /**
+     * A cloud session's id at its vendor, once its host has started it. For Claude Code, a session id: claude.ai/code/<id> opens it and `claude --teleport <id>` brings it to a terminal. For Codex, a Codex cloud thread id, opened in Codex at codex://threads/<id> (an older session's task id, task_…, opens at chatgpt.com/codex/tasks/<id>). Null for every other place, and before the start.
+     */
+    cloudSessionId?: string | null;
+    launch: SessionLaunchResponseDto;
+    /**
+     * The derived group the sidebar dot shows, computed from the row by `sessionGroup`.
+     */
+    state: 'working' | 'waiting-on-you' | 'ready-for-review' | 'landing' | 'idle' | 'resolved';
+    /**
+     * The stored lifecycle: the fold of the session’s append-only log. It answers whether the work is finished, not whether a process is running — stopping a session does not move it.
+     */
+    lifecycle: 'starting' | 'open' | 'failed' | 'resolved';
+    /**
+     * Which checkout the agent was launched inside. Null starts it in the session directory with every checkout a peer.
+     */
+    cwdCheckoutId?: string | null;
+    /**
+     * The agent’s own id for its conversation; null until it reports one.
+     */
+    agentSessionId?: string | null;
+    /**
+     * Null until the session’s first event.
+     */
+    lastEventAt?: string | null;
+    /**
+     * When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox).
+     */
+    observedSince?: string | null;
+    /**
+     * Bumped on every change of `lifecycle`, so one failure or one launch is told apart from the next (the Inbox keys a failed or stuck session by it).
+     */
+    stateSeq: number;
+    /**
+     * When the agent and the tmux session last ended; null while they run. The checkouts stay on disk.
+     */
+    stoppedAt?: string | null;
+    checkouts: Array<SessionCheckoutResponseDto>;
+    /**
+     * A cloud session’s vendor half; null for a session on a host.
+     */
+    cloud: SessionCloudRunResponseDto | null;
+    /**
+     * Hidden from the console’s sidebar until the person shows hidden sessions (`PUT /sessions/{id}/visibility`, or `hidden` at create). Display only: a hidden session runs like any other.
+     */
+    hidden: boolean;
+    /**
+     * The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted.
+     */
+    botId: string | null;
+    /**
+     * The session whose agent started this one (`runner sessions run`), which the console lists it under. Null for a session a person, a bot, a script or an automation started, and once that session’s row is gone.
+     */
+    parentSessionId: string | null;
+    /**
+     * The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.
+     */
+    unreadReport: string | null;
+    /**
+     * The last finished turn, whether or not anybody read it. Null before any turn has ended.
+     */
+    lastReport: SessionLastReportResponseDto | null;
+    /**
+     * When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end); null until the first. Metadata writes never move it.
+     */
+    lastActivityAt: string | null;
+    /**
+     * Whether the caller muted this session (`PUT /sessions/{id}/mute`). A muted session is never unattended for them and raises none of their notifications. Per person, kept on the server.
+     */
+    muted: boolean;
+    /**
+     * Set once an open session has sat quiet past the deployment's unattended threshold (10 minutes by default), whatever its state (idle, blocked, stopped, failed, a launch never ready), unless its agent is working, it is being closed or the caller muted it. Computed by the backend so every client agrees.
+     */
+    unattended: SessionUnattendedResponseDto | null;
+    /**
+     * What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.
+     */
+    hints: Array<string>;
+    /**
+     * A close owed to the host and not yet answered. Null when none is.
+     */
+    closeRequest?: SessionCloseRequestResponseDto | null;
+    /**
+     * Why the host refused the last close. Null when it did not, or it was asked again.
+     */
+    closeRefusal?: SessionCloseRefusalResponseDto | null;
+    /**
+     * What the agent waits on you for, by `kind`: a question it asked, or a permission dialog. Null when nothing is pending. Answer it with `POST /sessions/{id}/decision`.
+     */
+    decision: SessionQuestionDecisionResponseDto | SessionPermissionDecisionResponseDto | null;
+    /**
+     * What the agent itself last said it is doing (OSC 7501): why it is blocked, how far along it is, its message. Null when the state was read off its screen.
+     */
+    agentReport: SessionAgentReportResponseDto | null;
+    /**
+     * The last line the agent sent you (`runner sessions notify`), kept until the session closes. The Inbox shows it until you mark it done. Null when it sent none.
+     */
+    notice: SessionNoticeResponseDto | null;
+    createdAt: string;
+    updatedAt: string;
 };
 
 export type SessionLaunchResponseDto = {
@@ -1809,7 +1894,7 @@ export type SessionCheckoutResponseDto = {
 export type SessionCloudRunResponseDto = {
     provider: 'cursor';
     /**
-     * The agent’s own page at the vendor, where it is followed up, stopped or deleted.
+     * The agent’s own page at the vendor, where it is followed up, stopped or deleted; null when the vendor gave none.
      */
     url: string | null;
     repositoryUrl: string;
@@ -1818,9 +1903,12 @@ export type SessionCloudRunResponseDto = {
      */
     status: 'starting' | 'running' | 'finished' | 'failed' | 'cancelled' | 'expired';
     /**
-     * The branch the agent pushed.
+     * The branch the agent pushed; null until it pushes one.
      */
     branch: string | null;
+    /**
+     * Null until the agent opens a pull request.
+     */
     pullRequestUrl: string | null;
     /**
      * When the vendor was last asked.
@@ -1871,9 +1959,60 @@ export type SessionCloseRefusalResponseDto = {
      */
     code: string;
     /**
-     * Git’s or the runner’s own words, verbatim.
+     * Git’s or the runner’s own words, verbatim; null when they gave none.
      */
     detail?: string | null;
+};
+
+export type SessionQuestionDecisionResponseDto = {
+    kind: 'question';
+    /**
+     * The call’s `tool_use_id`.
+     */
+    id: string;
+    questions: Array<SessionDecisionQuestionResponseDto>;
+};
+
+export type SessionDecisionQuestionResponseDto = {
+    /**
+     * The chip over it in the terminal; null when the agent gave none.
+     */
+    header: string | null;
+    question: string;
+    /**
+     * Several options may be picked.
+     */
+    multiSelect: boolean;
+    options: Array<SessionDecisionQuestionOptionResponseDto>;
+};
+
+export type SessionDecisionQuestionOptionResponseDto = {
+    label: string;
+    /**
+     * What picking it means; null when the agent did not say.
+     */
+    description: string | null;
+};
+
+export type SessionPermissionDecisionResponseDto = {
+    kind: 'permission';
+    /**
+     * A hash of what the dialog says: stable while it is on screen.
+     */
+    id: string;
+    title: string;
+    /**
+     * What it asks about, above the question: a command, a file. Null when the dialog shows nothing there.
+     */
+    detail: string | null;
+    /**
+     * In screen order; the answer names one by its index.
+     */
+    options: Array<SessionPermissionOptionResponseDto>;
+};
+
+export type SessionPermissionOptionResponseDto = {
+    label: string;
 };
 
 export type SessionAgentReportResponseDto = {
@@ -1886,15 +2025,15 @@ export type SessionAgentReportResponseDto = {
      */
     kind: 'permission' | 'question' | 'auth' | null;
     /**
-     * How far along a working or blocked agent says it is.
+     * How far along a working or blocked agent says it is; null when it did not say.
      */
     progress: number | null;
     /**
-     * What the agent says, in its own words.
+     * What the agent says, in its own words; null when it said nothing.
      */
     message: string | null;
     /**
-     * The title the agent gave its work.
+     * The title the agent gave its work; null when it gave none.
      */
     title: string | null;
 };
@@ -1912,133 +2051,6 @@ export type SessionNoticeResponseDto = {
      * When the host logged it.
      */
     at: string;
-};
-
-export type SessionResponseDto = {
-    id: string;
-    organizationId: string;
-    /**
-     * The project the session is listed under.
-     */
-    projectId: string;
-    /**
-     * The host it runs on; null for a cloud session, which runs at its vendor.
-     */
-    hostId: string | null;
-    /**
-     * Display name. It starts equal to the slug, then the first prompt names it.
-     */
-    name: string;
-    /**
-     * The session’s directory name and the last segment of its branch. Immutable, and never reissued.
-     */
-    slug: string;
-    /**
-     * The coding agent this session runs: one a host launches, or a vendor’s own in the cloud (`cursor`).
-     */
-    agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
-    /**
-     * Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written, or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).
-     */
-    place: 'worktree' | 'folder' | 'cloud';
-    /**
-     * The absolute path on the host a folder session runs in. Null for a worktree session.
-     */
-    folderPath?: string | null;
-    /**
-     * A cloud session's id at its vendor, once its host has started it. For Claude Code, a session id: claude.ai/code/<id> opens it and `claude --teleport <id>` brings it to a terminal. For Codex, a Codex cloud thread id, opened in Codex at codex://threads/<id> (an older session's task id, task_…, opens at chatgpt.com/codex/tasks/<id>). Null for every other place, and before the start.
-     */
-    cloudSessionId?: string | null;
-    launch: SessionLaunchResponseDto;
-    /**
-     * The derived group the sidebar dot shows, computed from the row by `sessionGroup`.
-     */
-    state: 'working' | 'waiting-on-you' | 'ready-for-review' | 'landing' | 'idle' | 'resolved';
-    /**
-     * The stored lifecycle: the fold of the session’s append-only log. It answers whether the work is finished, not whether a process is running — stopping a session does not move it.
-     */
-    lifecycle: 'starting' | 'open' | 'failed' | 'resolved';
-    /**
-     * Which checkout the agent was launched inside. Null starts it in the session directory with every checkout a peer.
-     */
-    cwdCheckoutId?: string | null;
-    agentSessionId?: string | null;
-    lastEventAt?: string | null;
-    /**
-     * When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox).
-     */
-    observedSince?: string | null;
-    /**
-     * Bumped on every change of `lifecycle`, so one failure or one launch is told apart from the next (the Inbox keys a failed or stuck session by it).
-     */
-    stateSeq: number;
-    /**
-     * When the agent and the tmux session last ended. The checkouts stay on disk.
-     */
-    stoppedAt?: string | null;
-    checkouts: Array<SessionCheckoutResponseDto>;
-    /**
-     * A cloud session’s vendor half; null for a session on a host.
-     */
-    cloud: SessionCloudRunResponseDto | null;
-    /**
-     * Hidden from the console’s sidebar until the person shows hidden sessions (`PUT /sessions/{id}/visibility`, or `hidden` at create). Display only: a hidden session runs like any other.
-     */
-    hidden: boolean;
-    /**
-     * The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted.
-     */
-    botId: string | null;
-    /**
-     * The session whose agent started this one (`runner sessions run`), which the console lists it under. Null for a session a person, a bot, a script or an automation started, and once that session’s row is gone.
-     */
-    parentSessionId: string | null;
-    /**
-     * The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.
-     */
-    unreadReport: string | null;
-    /**
-     * The last finished turn, whether or not anybody read it. Null before any turn has ended.
-     */
-    lastReport: SessionLastReportResponseDto | null;
-    /**
-     * When conversation activity last occurred on this session (start, restart, prompt, interaction, or turn end). Metadata writes never move it.
-     */
-    lastActivityAt: string | null;
-    /**
-     * Whether the caller muted this session (`PUT /sessions/{id}/mute`). A muted session is never unattended for them and raises none of their notifications. Per person, kept on the server.
-     */
-    muted: boolean;
-    /**
-     * Set once an open session has sat quiet past the deployment's unattended threshold (10 minutes by default), whatever its state (idle, blocked, stopped, failed, a launch never ready), unless its agent is working, it is being closed or the caller muted it. Computed by the backend so every client agrees.
-     */
-    unattended: SessionUnattendedResponseDto | null;
-    /**
-     * What the control plane could not do for this request. Empty on a read; `host_offline` means the command was recorded but no link to the host exists, so the work is owed.
-     */
-    hints: Array<string>;
-    /**
-     * A close owed to the host and not yet answered. Null when none is.
-     */
-    closeRequest?: SessionCloseRequestResponseDto | null;
-    /**
-     * Why the host refused the last close. Null when it did not, or it was asked again.
-     */
-    closeRefusal?: SessionCloseRefusalResponseDto | null;
-    /**
-     * What the agent waits on you for, by `kind`: a question it asked, or a permission dialog. Null when nothing is pending. Answer it with `POST /sessions/{id}/decision`.
-     */
-    decision: SessionQuestionDecisionResponseDto | SessionPermissionDecisionResponseDto | null;
-    /**
-     * What the agent itself last said it is doing (OSC 7501): why it is blocked, how far along it is, its message. Null when the state was read off its screen.
-     */
-    agentReport: SessionAgentReportResponseDto | null;
-    /**
-     * The last line the agent sent you (`runner sessions notify`), kept until the session closes. The Inbox shows it until you mark it done.
-     */
-    notice: SessionNoticeResponseDto | null;
-    createdAt: string;
-    updatedAt: string;
 };
 
 export type SessionPageMetaDto = {
@@ -2165,6 +2177,19 @@ export type SessionEventPageResponseDto = {
     nextSeq: number | null;
 };
 
+export type SessionTranscriptEntryResponseDto = {
+    /**
+     * The agent’s own id for the line; null when it has none.
+     */
+    id: string | null;
+    /**
+     * When it was written; null when the agent did not record it.
+     */
+    at: string | null;
+    role: 'user' | 'assistant' | 'system';
+    parts: Array<SessionTranscriptPartResponseDto>;
+};
+
 export type SessionTranscriptPartResponseDto = {
     kind: 'text' | 'thinking' | 'tool_call' | 'tool_result' | 'image';
     /**
@@ -2185,28 +2210,21 @@ export type SessionTranscriptPartResponseDto = {
     truncated: boolean;
 };
 
-export type SessionTranscriptEntryResponseDto = {
-    /**
-     * The agent’s own id for the line.
-     */
-    id: string | null;
-    at: string | null;
-    role: 'user' | 'assistant' | 'system';
-    parts: Array<SessionTranscriptPartResponseDto>;
-};
-
 export type SessionTranscriptPageResponseDto = {
     /**
      * `complete`: the page’s range, whole. `partial`: read, but something in it was cut or left out on the host. `unsupported`: this session’s conversation cannot be read here (`reason`, `vendorUrl`). `unavailable`: not now (the host is offline or did not answer).
      */
     status: 'complete' | 'partial' | 'unsupported' | 'unavailable';
+    /**
+     * Why the page is `unsupported` or `unavailable`; null when it was read.
+     */
     reason: 'cloud_vendor' | 'agent_keeps_none' | 'runner_too_old' | 'host_offline' | 'timed_out' | 'host_refused' | null;
     /**
-     * The host’s code for a refusal.
+     * The host’s code for a refusal; null when it refused nothing.
      */
     detail: string | null;
     /**
-     * Where a cloud session’s conversation can be read at its vendor.
+     * Where a cloud session’s conversation can be read at its vendor; null for a session on a host.
      */
     vendorUrl: string | null;
     entries: Array<SessionTranscriptEntryResponseDto>;
@@ -2397,6 +2415,9 @@ export type SentCloudReplyResponseDto = {
 export type CloudChatReplyResponseDto = {
     id: string;
     text: string;
+    /**
+     * Who typed it; null once their account is deleted.
+     */
     authorId?: string | null;
     createdAt: string;
     /**
@@ -2478,13 +2499,6 @@ export type MoveSessionRequest = {
     projectId: string;
 };
 
-export type SessionWindowAgentMissingDto = {
-    /**
-     * The command that installs the agent from a terminal on the host; absent when the runner installs none.
-     */
-    install?: string;
-};
-
 export type SessionTerminalWindowDto = {
     /**
      * The tmux window index: what an attach ticket's `window` names.
@@ -2504,6 +2518,13 @@ export type SessionTerminalWindowDto = {
     agentMissing?: SessionWindowAgentMissingDto;
 };
 
+export type SessionWindowAgentMissingDto = {
+    /**
+     * The command that installs the agent from a terminal on the host; absent when the runner installs none.
+     */
+    install?: string;
+};
+
 export type SessionWindowsResponseDto = {
     /**
      * `listed`: `windows` is what the session holds now. `host_offline`: the host has no link. `not_supported`: its runner cannot list them.
@@ -2515,46 +2536,17 @@ export type SessionWindowsResponseDto = {
     windows: Array<SessionTerminalWindowDto>;
 };
 
-export type SessionChangedFileDto = {
-    /**
-     * Relative to the checkout’s root, `/`-separated.
-     */
-    path: string;
-    /**
-     * Where a renamed or copied file came from.
-     */
-    oldPath: string | null;
-    /**
-     * `untracked` is new and never added to git.
-     */
-    status: 'added' | 'modified' | 'deleted' | 'renamed' | 'copied' | 'type_changed' | 'untracked';
-    /**
-     * Lines added; 0 for a binary file.
-     */
-    additions: number;
-    /**
-     * Lines removed; 0 for a binary file.
-     */
-    deletions: number;
-    binary: boolean;
-    /**
-     * The file’s unified diff from its `diff --git` line; null when binary or left out.
-     */
-    patch: string | null;
-    /**
-     * The patch was left out: too long for one read, or not read in time.
-     */
-    patchOmitted: boolean;
-};
-
 export type SessionCheckoutChangesDto = {
     /**
      * `owner/name`.
      */
     repository: string;
+    /**
+     * The checkout these changes are in; null for a session started from the host’s own CLI.
+     */
     checkoutId: string | null;
     /**
-     * What the session’s branch was cut from.
+     * What the session’s branch was cut from; null when the host did not say.
      */
     baseBranch: string | null;
     /**
@@ -2578,6 +2570,38 @@ export type SessionCheckoutChangesDto = {
      * Lines removed across `files`.
      */
     deletions: number;
+};
+
+export type SessionChangedFileDto = {
+    /**
+     * Relative to the checkout’s root, `/`-separated.
+     */
+    path: string;
+    /**
+     * Where a renamed or copied file came from; null for any other change.
+     */
+    oldPath: string | null;
+    /**
+     * `untracked` is new and never added to git.
+     */
+    status: 'added' | 'modified' | 'deleted' | 'renamed' | 'copied' | 'type_changed' | 'untracked';
+    /**
+     * Lines added; 0 for a binary file.
+     */
+    additions: number;
+    /**
+     * Lines removed; 0 for a binary file.
+     */
+    deletions: number;
+    binary: boolean;
+    /**
+     * The file’s unified diff from its `diff --git` line; null when binary or left out.
+     */
+    patch: string | null;
+    /**
+     * The patch was left out: too long for one read, or not read in time.
+     */
+    patchOmitted: boolean;
 };
 
 export type SessionChangesResponseDto = {
@@ -3410,6 +3434,9 @@ export type SetSessionSharePeopleRequest = {
 };
 
 export type SessionShareStateResponseDto = {
+    /**
+     * Null when the session is not shared.
+     */
     share?: SessionShareResponseDto | null;
 };
 
@@ -3425,9 +3452,12 @@ export type SharedSessionResponseDto = {
     state: 'live' | 'stopped';
     access: 'read' | 'write';
     /**
-     * Who shared it.
+     * Who shared it; null when their account is no longer active.
      */
     sharedBy?: string | null;
+    /**
+     * When it stops opening; null for a share with no end.
+     */
     expiresAt?: string | null;
 };
 
@@ -5611,6 +5641,125 @@ export type BotAnalyticsResponseDto = {
     rows: Array<BotAnalyticsRowDto>;
 };
 
+export type BotMessageResponseDto = {
+    id: string;
+    /**
+     * The turn it belongs to; null for an event outside any turn (a routine changed on its tab, paused or failed).
+     */
+    turnId: string | null;
+    role: 'user' | 'assistant' | 'activity' | 'event';
+    /**
+     * The text; empty for an activity line.
+     */
+    content: string;
+    steps: Array<BotToolStepResponseDto>;
+    /**
+     * What an event says happened, by `kind`; null on every other role.
+     */
+    event: BotApprovalEventResponseDto | BotQuestionEventResponseDto | BotFormEventResponseDto | BotRoutineEventResponseDto | BotPeerMessageEventResponseDto | BotPeerReplyEventResponseDto | BotSessionEventResponseDto | BotPullRequestEventResponseDto | BotGithubAskEventResponseDto | BotTaskEventResponseDto | BotGoalEventResponseDto | BotLoopEventResponseDto | BotCheckBackEventResponseDto | BotJobEventResponseDto | BotDreamEventResponseDto | BotCompactionEventResponseDto | null;
+    /**
+     * The images a message of yours carries, in the order attached; read each from `GET /bots/:id/attachments/:attachmentId/content`. Empty on every other role.
+     */
+    attachments: Array<BotAttachmentResponseDto>;
+    /**
+     * Your reaction to it, one emoji (`PUT /bots/:id/messages/:messageId/reaction`); null for none. Only a message of yours or the bot’s has one.
+     */
+    reaction: string | null;
+    /**
+     * The bot’s reaction to a message of yours, one emoji its `react` tool set; null for none. Only a message of yours has one.
+     */
+    botReaction: string | null;
+    createdAt: string;
+};
+
+export type BotToolStepResponseDto = {
+    callId: string;
+    /**
+     * The tool, as the bot knows it.
+     */
+    name: string;
+    /**
+     * The input the bot called it with.
+     */
+    input: {
+        [key: string]: unknown;
+    };
+    /**
+     * What it answered, cut short; null while it runs.
+     */
+    output: string | null;
+    isError: boolean;
+    /**
+     * The session the call started (`sessions_start`); null for any other call.
+     */
+    sessionId: string | null;
+    /**
+     * The subagents a `delegate` call ran; null for any other call, and while it runs.
+     */
+    subagents: Array<BotSubagentRunResponseDto> | null;
+    /**
+     * Why an asking call ran without a card: a standing grant ("Always allowed for acme/docs") or the owner’s rule that let it; null otherwise.
+     */
+    allowedBy: string | null;
+    /**
+     * The draft a mail call saved in Gmail (`saved`, `draftId`, `link`, `mail`: the message as planned); null for any other call.
+     */
+    mailDraft: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * The visual a `show_visual` call drew (`title`, `subtitle`, `blocks`: the typed blocks of `@oppenheimer/shared/schemas/visual`), checked; null for any other call.
+     */
+    visual: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * The system that was limiting our requests when the call ended, and until when: the chat draws the step as a wait, not a failure. Null when no limit stopped it.
+     */
+    rateLimit: BotToolStepRateLimitResponseDto | null;
+};
+
+export type BotSubagentRunResponseDto = {
+    /**
+     * The task the bot gave it.
+     */
+    task: string;
+    status: 'completed' | 'failed' | 'cancelled' | 'timed_out';
+    /**
+     * Its answer, cut short; on a failure, why. Empty when it said nothing.
+     */
+    result: string;
+    /**
+     * The tools it called, in order.
+     */
+    toolCalls: Array<string>;
+    inputTokens: number;
+    outputTokens: number;
+    /**
+     * How much of its input it read from the prompt cache.
+     */
+    cacheReadTokens?: number;
+    /**
+     * How much of its input it wrote to the prompt cache.
+     */
+    cacheWriteTokens?: number;
+    /**
+     * How long it ran, in milliseconds.
+     */
+    durationMs: number;
+};
+
+export type BotToolStepRateLimitResponseDto = {
+    /**
+     * The system limiting our requests ("Gmail", "GitHub").
+     */
+    system: string;
+    /**
+     * When it may be called again.
+     */
+    resetAt: string;
+};
+
 export type BotApprovalEventResponseDto = {
     kind: 'approval';
     outcome: 'approved' | 'denied' | 'stopped' | 'failed';
@@ -5636,14 +5785,6 @@ export type BotApprovalEventResponseDto = {
     stage?: 'started' | 'finished';
 };
 
-export type BotAnsweredQuestionResponseDto = {
-    question: string;
-    /**
-     * The picked options and the person’s own words, joined.
-     */
-    answer: string;
-};
-
 export type BotQuestionEventResponseDto = {
     kind: 'question';
     outcome: 'answered' | 'dismissed';
@@ -5657,12 +5798,12 @@ export type BotQuestionEventResponseDto = {
     answers: Array<BotAnsweredQuestionResponseDto>;
 };
 
-export type BotSubmittedFormValueResponseDto = {
-    label: string;
+export type BotAnsweredQuestionResponseDto = {
+    question: string;
     /**
-     * What was sent, in words; empty for a field left blank.
+     * The picked options and the person’s own words, joined.
      */
-    value: string;
+    answer: string;
 };
 
 export type BotFormEventResponseDto = {
@@ -5676,6 +5817,14 @@ export type BotFormEventResponseDto = {
      * Each field and the value sent, in words; empty when dismissed.
      */
     values: Array<BotSubmittedFormValueResponseDto>;
+};
+
+export type BotSubmittedFormValueResponseDto = {
+    label: string;
+    /**
+     * What was sent, in words; empty for a field left blank.
+     */
+    value: string;
 };
 
 export type BotRoutineEventResponseDto = {
@@ -5728,17 +5877,6 @@ export type BotPeerReplyEventResponseDto = {
     outcome: 'answered' | 'failed' | 'cancelled';
 };
 
-export type BotSessionMatchResponseDto = {
-    /**
-     * The pattern the bot watches the terminal for.
-     */
-    pattern: string;
-    /**
-     * New matching lines counted so far.
-     */
-    count: number;
-};
-
 export type BotSessionEventResponseDto = {
     kind: 'session';
     /**
@@ -5762,6 +5900,17 @@ export type BotSessionEventResponseDto = {
      * For `matched`: the pattern and how many lines matched so far; never the text.
      */
     match?: BotSessionMatchResponseDto | null;
+};
+
+export type BotSessionMatchResponseDto = {
+    /**
+     * The pattern the bot watches the terminal for.
+     */
+    pattern: string;
+    /**
+     * New matching lines counted so far.
+     */
+    count: number;
 };
 
 export type BotPullRequestEventResponseDto = {
@@ -5815,7 +5964,7 @@ export type BotGithubAskEventResponseDto = {
      */
     isPullRequest: boolean | null;
     /**
-     * The comment, review or issue the ask was made on.
+     * The comment, review or issue the ask was made on; null when GitHub gave no address.
      */
     url: string | null;
     /**
@@ -5838,6 +5987,9 @@ export type BotTaskEventResponseDto = {
      * The project the task is filed under.
      */
     projectId: string;
+    /**
+     * The milestone the task is in; null for a task in none.
+     */
     milestoneId: string | null;
     taskId: string;
     /**
@@ -5990,94 +6142,6 @@ export type BotCompactionEventResponseDto = {
     tokensAfter: number;
 };
 
-export type BotSubagentRunResponseDto = {
-    /**
-     * The task the bot gave it.
-     */
-    task: string;
-    status: 'completed' | 'failed' | 'cancelled' | 'timed_out';
-    /**
-     * Its answer, cut short; on a failure, why. Empty when it said nothing.
-     */
-    result: string;
-    /**
-     * The tools it called, in order.
-     */
-    toolCalls: Array<string>;
-    inputTokens: number;
-    outputTokens: number;
-    /**
-     * How much of its input it read from the prompt cache.
-     */
-    cacheReadTokens?: number;
-    /**
-     * How much of its input it wrote to the prompt cache.
-     */
-    cacheWriteTokens?: number;
-    /**
-     * How long it ran, in milliseconds.
-     */
-    durationMs: number;
-};
-
-export type BotToolStepRateLimitResponseDto = {
-    /**
-     * The system limiting our requests ("Gmail", "GitHub").
-     */
-    system: string;
-    /**
-     * When it may be called again.
-     */
-    resetAt: string;
-};
-
-export type BotToolStepResponseDto = {
-    callId: string;
-    /**
-     * The tool, as the bot knows it.
-     */
-    name: string;
-    /**
-     * The input the bot called it with.
-     */
-    input: {
-        [key: string]: unknown;
-    };
-    /**
-     * What it answered, cut short; null while it runs.
-     */
-    output: string | null;
-    isError: boolean;
-    /**
-     * The session the call started (`sessions_start`); null for any other call.
-     */
-    sessionId: string | null;
-    /**
-     * The subagents a `delegate` call ran; null for any other call, and while it runs.
-     */
-    subagents: Array<BotSubagentRunResponseDto> | null;
-    /**
-     * Why an asking call ran without a card: a standing grant ("Always allowed for acme/docs") or the owner’s rule that let it; null otherwise.
-     */
-    allowedBy: string | null;
-    /**
-     * The draft a mail call saved in Gmail (`saved`, `draftId`, `link`, `mail`: the message as planned); null for any other call.
-     */
-    mailDraft: {
-        [key: string]: unknown;
-    } | null;
-    /**
-     * The visual a `show_visual` call drew (`title`, `subtitle`, `blocks`: the typed blocks of `@oppenheimer/shared/schemas/visual`), checked; null for any other call.
-     */
-    visual: {
-        [key: string]: unknown;
-    } | null;
-    /**
-     * The system that was limiting our requests when the call ended, and until when: the chat draws the step as a wait, not a failure. Null when no limit stopped it.
-     */
-    rateLimit: BotToolStepRateLimitResponseDto | null;
-};
-
 export type BotAttachmentResponseDto = {
     id: string;
     mimeType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
@@ -6089,56 +6153,6 @@ export type BotAttachmentResponseDto = {
      * The file name it was uploaded with; may be empty.
      */
     name: string;
-};
-
-export type BotMessageResponseDto = {
-    id: string;
-    /**
-     * The turn it belongs to; null for an event outside any turn (a routine changed on its tab, paused or failed).
-     */
-    turnId: string | null;
-    role: 'user' | 'assistant' | 'activity' | 'event';
-    /**
-     * The text; empty for an activity line.
-     */
-    content: string;
-    steps: Array<BotToolStepResponseDto>;
-    /**
-     * What an event says happened, by `kind`; null on every other role.
-     */
-    event: BotApprovalEventResponseDto | BotQuestionEventResponseDto | BotFormEventResponseDto | BotRoutineEventResponseDto | BotPeerMessageEventResponseDto | BotPeerReplyEventResponseDto | BotSessionEventResponseDto | BotPullRequestEventResponseDto | BotGithubAskEventResponseDto | BotTaskEventResponseDto | BotGoalEventResponseDto | BotLoopEventResponseDto | BotCheckBackEventResponseDto | BotJobEventResponseDto | BotDreamEventResponseDto | BotCompactionEventResponseDto | null;
-    /**
-     * The images a message of yours carries, in the order attached; read each from `GET /bots/:id/attachments/:attachmentId/content`. Empty on every other role.
-     */
-    attachments: Array<BotAttachmentResponseDto>;
-    /**
-     * Your reaction to it, one emoji (`PUT /bots/:id/messages/:messageId/reaction`); null for none. Only a message of yours or the bot’s has one.
-     */
-    reaction: string | null;
-    /**
-     * The bot’s reaction to a message of yours, one emoji its `react` tool set; null for none. Only a message of yours has one.
-     */
-    botReaction: string | null;
-    createdAt: string;
-};
-
-export type BotPlanWindowDto = {
-    /**
-     * The share of the window used, 0–100.
-     */
-    usedPercent: number;
-    resetsAt: string | null;
-};
-
-export type BotTurnPlanLimitsDto = {
-    /**
-     * The 5-hour window.
-     */
-    fiveHour: BotPlanWindowDto | null;
-    /**
-     * The weekly window.
-     */
-    sevenDay: BotPlanWindowDto | null;
 };
 
 export type BotTurnResponseDto = {
@@ -6180,8 +6194,36 @@ export type BotTurnResponseDto = {
      */
     cancelRequested: boolean;
     createdAt: string;
+    /**
+     * Null while it is queued.
+     */
     startedAt: string | null;
+    /**
+     * Null until it ends.
+     */
     endedAt: string | null;
+};
+
+export type BotTurnPlanLimitsDto = {
+    /**
+     * The 5-hour window; null when the provider did not report it.
+     */
+    fiveHour: BotPlanWindowDto | null;
+    /**
+     * The weekly window; null when the provider did not report it.
+     */
+    sevenDay: BotPlanWindowDto | null;
+};
+
+export type BotPlanWindowDto = {
+    /**
+     * The share of the window used, 0–100.
+     */
+    usedPercent: number;
+    /**
+     * When the window starts over; null when the provider did not say.
+     */
+    resetsAt: string | null;
 };
 
 export type BotConversationResponseDto = {
@@ -6240,21 +6282,30 @@ export type BotFollowUpResponseDto = {
      */
     nextCheckAt: string | null;
     deadlineAt: string;
+    /**
+     * Null until the first check.
+     */
     lastCheckedAt: string | null;
     /**
-     * What the newest check found; `unverified` when it could not read the source.
+     * What the newest check found; `unverified` when it could not read the source. Null until the first check.
      */
     lastOutcome: 'unchanged' | 'changed' | 'done' | 'unverified' | null;
     /**
      * The newest state a check verified; a check that could not verify leaves it. Null while none could.
      */
     lastVerifiedState: string | null;
+    /**
+     * When a check last saw the state for itself; null until one does.
+     */
     lastVerifiedAt: string | null;
     /**
-     * What the check that found it done saw.
+     * What the check that found it done saw; null until one does.
      */
     evidence: string | null;
     createdAt: string;
+    /**
+     * Null while it is active.
+     */
     endedAt: string | null;
 };
 
@@ -6276,28 +6327,6 @@ export type BotFollowUpPageMetaDto = {
 export type BotFollowUpPageResponseDto = {
     data: Array<BotFollowUpResponseDto>;
     meta: BotFollowUpPageMetaDto;
-};
-
-export type BotGoalPauseReason = 'blocked' | 'usage_limit' | 'no_progress' | 'budget' | 'stopped' | 'failed';
-
-export type BotGoalPausedResponseDto = {
-    reason: BotGoalPauseReason;
-    /**
-     * Why, in the bot’s or the reviewer’s words; null when only the reason says it.
-     */
-    note: string | null;
-    at: string;
-};
-
-export type BotGoalWaitingResponseDto = {
-    /**
-     * The system limiting our requests ("Gmail", "GitHub").
-     */
-    system: string;
-    /**
-     * When the goal goes on.
-     */
-    until: string;
 };
 
 export type BotGoalResponseDto = {
@@ -6333,7 +6362,32 @@ export type BotGoalResponseDto = {
     waiting: BotGoalWaitingResponseDto | null;
 };
 
+export type BotGoalPausedResponseDto = {
+    reason: BotGoalPauseReason;
+    /**
+     * Why, in the bot’s or the reviewer’s words; null when only the reason says it.
+     */
+    note: string | null;
+    at: string;
+};
+
+export type BotGoalPauseReason = 'blocked' | 'usage_limit' | 'no_progress' | 'budget' | 'stopped' | 'failed';
+
+export type BotGoalWaitingResponseDto = {
+    /**
+     * The system limiting our requests ("Gmail", "GitHub").
+     */
+    system: string;
+    /**
+     * When the goal goes on.
+     */
+    until: string;
+};
+
 export type BotGoalStateResponseDto = {
+    /**
+     * Null when the bot has no goal.
+     */
     goal: BotGoalResponseDto | null;
 };
 
@@ -6363,6 +6417,9 @@ export type BotLoopResponseDto = {
 };
 
 export type BotLoopStateResponseDto = {
+    /**
+     * Null when the bot has no loop.
+     */
     loop: BotLoopResponseDto | null;
 };
 
@@ -6447,7 +6504,7 @@ export type BotMemoryDreamResponseDto = {
      */
     factsAfter: number;
     /**
-     * What it changed, in its words
+     * What it changed, in its words; null when it said nothing
      */
     note: string | null;
     createdAt: string;
@@ -6458,6 +6515,9 @@ export type BotMemoryDreamResponseDto = {
 };
 
 export type BotMemoryDreamStateResponseDto = {
+    /**
+     * The newest dream; null until the first.
+     */
     latest: BotMemoryDreamResponseDto | null;
     /**
      * Whether a dream its owner asked for (Tidy now) is under way: from the ask until its job ends, ten minutes at most.
@@ -6491,7 +6551,7 @@ export type BotApprovalResponseDto = {
      */
     result: string | null;
     /**
-     * What the person added to a no.
+     * What the person added to a no; null when they added nothing.
      */
     note: string | null;
     /**
@@ -6499,7 +6559,7 @@ export type BotApprovalResponseDto = {
      */
     subjectKind: string | null;
     /**
-     * The thing the call acts on, by name: what "Always allow for …" covers.
+     * The thing the call acts on, by name: what "Always allow for …" covers. Null for a call on nothing in particular.
      */
     subjectLabel: string | null;
     /**
@@ -6519,10 +6579,16 @@ export type BotApprovalResponseDto = {
      */
     availableDecisions: Array<'approve' | 'approve_for_subject' | 'approve_always' | 'deny' | 'stop'>;
     /**
-     * How far the yes went.
+     * How far the yes went; null until there is one.
      */
     reach: 'once' | 'tool' | 'subject' | null;
+    /**
+     * Who answered; null while it waits, and when it expired with nobody deciding.
+     */
     decidedByUserId: string | null;
+    /**
+     * When it was answered or expired; null while it waits.
+     */
     decidedAt: string | null;
     createdAt: string;
 };
@@ -6569,7 +6635,7 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     result: string | null;
     /**
-     * What the person added to a no.
+     * What the person added to a no; null when they added nothing.
      */
     note: string | null;
     /**
@@ -6577,7 +6643,7 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     subjectKind: string | null;
     /**
-     * The thing the call acts on, by name: what "Always allow for …" covers.
+     * The thing the call acts on, by name: what "Always allow for …" covers. Null for a call on nothing in particular.
      */
     subjectLabel: string | null;
     /**
@@ -6597,10 +6663,16 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     availableDecisions: Array<'approve' | 'approve_for_subject' | 'approve_always' | 'deny' | 'stop'>;
     /**
-     * How far the yes went.
+     * How far the yes went; null until there is one.
      */
     reach: 'once' | 'tool' | 'subject' | null;
+    /**
+     * Who answered; null while it waits, and when it expired with nobody deciding.
+     */
     decidedByUserId: string | null;
+    /**
+     * When it was answered or expired; null while it waits.
+     */
     decidedAt: string | null;
     createdAt: string;
     /**
@@ -6639,32 +6711,6 @@ export type DecideBotApprovalRequest = {
     reach?: 'once' | 'tool' | 'subject';
 };
 
-export type BotQuestionOptionResponseDto = {
-    label: string;
-    /**
-     * What picking it means.
-     */
-    description: string | null;
-};
-
-export type BotQuestionItemResponseDto = {
-    /**
-     * A tag over it ("Repo").
-     */
-    header: string | null;
-    question: string;
-    /**
-     * Several options may be picked.
-     */
-    multiSelect: boolean;
-    options: Array<BotQuestionOptionResponseDto>;
-};
-
-export type BotQuestionAnswerResponseDto = {
-    picks: Array<number>;
-    other: string | null;
-};
-
 export type BotQuestionResponseDto = {
     id: string;
     /**
@@ -6682,14 +6728,49 @@ export type BotQuestionResponseDto = {
      */
     answers: Array<BotQuestionAnswerResponseDto> | null;
     /**
-     * What the person added to a dismissal.
+     * What the person added to a dismissal; null when they added nothing.
      */
     note: string | null;
+    /**
+     * When it was answered, dismissed or expired; null while it waits.
+     */
     decidedAt: string | null;
     createdAt: string;
 };
 
+export type BotQuestionItemResponseDto = {
+    /**
+     * A tag over it ("Repo"); null when the bot gave none.
+     */
+    header: string | null;
+    question: string;
+    /**
+     * Several options may be picked.
+     */
+    multiSelect: boolean;
+    options: Array<BotQuestionOptionResponseDto>;
+};
+
+export type BotQuestionOptionResponseDto = {
+    label: string;
+    /**
+     * What picking it means; null when the bot did not say.
+     */
+    description: string | null;
+};
+
+export type BotQuestionAnswerResponseDto = {
+    picks: Array<number>;
+    /**
+     * What the person wrote instead of, or beside, the options; null when they wrote nothing.
+     */
+    other: string | null;
+};
+
 export type BotPendingQuestionResponseDto = {
+    /**
+     * Null when no question waits.
+     */
     question: BotQuestionResponseDto | null;
 };
 
@@ -6704,39 +6785,6 @@ export type DismissBotQuestionRequest = {
     note?: string;
 };
 
-export type BotFormFieldResponseDto = {
-    /**
-     * What the bot reads the value by.
-     */
-    id: string;
-    kind: 'text' | 'textarea' | 'number' | 'select' | 'email' | 'date';
-    label: string;
-    /**
-     * An example shown in the empty field.
-     */
-    placeholder: string | null;
-    /**
-     * The form cannot be sent without it.
-     */
-    required: boolean;
-    /**
-     * What the field starts with: a number for a `number`, words otherwise.
-     */
-    default: string | number | null;
-    /**
-     * A `number`’s smallest value.
-     */
-    min: number | null;
-    /**
-     * A `number`’s largest value.
-     */
-    max: number | null;
-    /**
-     * A `select`’s options.
-     */
-    options: Array<string> | null;
-};
-
 export type BotFormResponseDto = {
     id: string;
     /**
@@ -6747,6 +6795,9 @@ export type BotFormResponseDto = {
      * What the form is for: its line in the chat.
      */
     title: string;
+    /**
+     * What the bot says under the title; null when it said nothing.
+     */
     description: string | null;
     /**
      * The button’s word; null for the default.
@@ -6761,14 +6812,53 @@ export type BotFormResponseDto = {
         [key: string]: string | number | null;
     } | null;
     /**
-     * What the person added to a dismissal.
+     * What the person added to a dismissal; null when they added nothing.
      */
     note: string | null;
+    /**
+     * When it was submitted, dismissed or expired; null while it waits.
+     */
     decidedAt: string | null;
     createdAt: string;
 };
 
+export type BotFormFieldResponseDto = {
+    /**
+     * What the bot reads the value by.
+     */
+    id: string;
+    kind: 'text' | 'textarea' | 'number' | 'select' | 'email' | 'date';
+    label: string;
+    /**
+     * An example shown in the empty field; null when the bot gave none.
+     */
+    placeholder: string | null;
+    /**
+     * The form cannot be sent without it.
+     */
+    required: boolean;
+    /**
+     * What the field starts with: a number for a `number`, words otherwise. Null when it starts empty.
+     */
+    default: string | number | null;
+    /**
+     * A `number`’s smallest value; null for no limit, and on the other kinds.
+     */
+    min: number | null;
+    /**
+     * A `number`’s largest value; null for no limit, and on the other kinds.
+     */
+    max: number | null;
+    /**
+     * A `select`’s options; null on the other kinds.
+     */
+    options: Array<string> | null;
+};
+
 export type BotPendingFormResponseDto = {
+    /**
+     * Null when no form waits.
+     */
     form: BotFormResponseDto | null;
 };
 

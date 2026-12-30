@@ -11,8 +11,8 @@ export class WorkSessionEventResponseMapper {
     dto.source = entity.source;
     dto.kind = entity.kind;
     dto.payload = entity.payload;
-    dto.occurredAt = entity.occurredAt;
-    dto.recordedAt = entity.recordedAt;
+    dto.occurredAt = entity.occurredAt.toISOString();
+    dto.recordedAt = entity.recordedAt.toISOString();
     return dto;
   }
 }
