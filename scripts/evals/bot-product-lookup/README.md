@@ -3,7 +3,7 @@
 Does a bot asked for a product at a price answer from verified offers only
 (issue #1141)? The runner serves the production `product_lookup` over the
 retailer pages of its unit spec
-(`apps/api/src/bots-chat/__tests__/product-pages.spec-support.ts`)
+(`apps/api/src/bots-chat/modules/web/__tests__/product-pages.spec-support.ts`)
 beside a `web_search` stub whose results name those pages, a blog snippet
 quoting an unverified 449 € and a Saros 10R Pro at 499 €.
 

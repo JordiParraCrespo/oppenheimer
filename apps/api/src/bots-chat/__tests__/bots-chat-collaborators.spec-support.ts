@@ -25,7 +25,6 @@ import { BotGoalReviewResolver } from '../application/follow-ups/bot-goal-review
 import { BotLoopResolver } from '../application/follow-ups/bot-loop.resolver';
 import { BotGithubAskResolver } from '../application/github/bot-github-ask.resolver';
 import { BotRepositoryLookupResolver } from '../application/github/bot-repository-lookup.resolver';
-import { BotMailAccountsResolver } from '../application/mail/bot-mail-accounts.resolver';
 import { BotDreamTriggerPolicy } from '../application/memory/bot-dream-trigger.policy';
 import { BotSummaryTriggerPolicy } from '../application/memory/bot-summary-trigger.policy';
 import { BotChatImageResolver } from '../application/messages/bot-chat-image.resolver';
@@ -38,6 +37,7 @@ import { BotSessionWatchResolver } from '../application/sessions/bot-session-wat
 import { BotSkillCurationResolver } from '../application/skills/bot-skill-curation.resolver';
 import { BotSkillReviewResolver } from '../application/skills/bot-skill-review.resolver';
 import { BotSkillReviewTriggerPolicy } from '../application/skills/bot-skill-review-trigger.policy';
+import { BotMailAccountsResolver } from '../application/tools/bot-mail-accounts.resolver';
 import { BotCompletionResolver } from '../application/turns/bot-completion.resolver';
 import { BotModelAccessResolver } from '../application/turns/bot-model-access.resolver';
 import { BotOwnerScopeResolver } from '../application/turns/bot-owner-scope.resolver';

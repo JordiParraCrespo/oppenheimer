@@ -17,6 +17,7 @@ import {
 } from '../../domain/messages/bot-shown-image.policy';
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import { BotShownImagesResolver } from '../messages/bot-shown-images.resolver';
 import { BotSessionFileToolsFactory } from '../sessions/bot-session-file-tools.factory';
 import type { BotToolContext } from '../tools/bot-tool.factory';
 
@@ -67,8 +68,10 @@ function setup(read: SessionSharedPreviewRead) {
   };
   const [tool] = new BotSessionFileToolsFactory(
     queryBusFake(queryBus.execute),
-    botAttachmentRepositoryFake(attachments),
-    botAttachmentFilesFake(files),
+    new BotShownImagesResolver(
+      botAttachmentRepositoryFake(attachments),
+      botAttachmentFilesFake(files),
+    ),
   ).definitions();
   if (!tool) throw new Error('no show_session_file');
   return { queryBus, attachments, files, tool };

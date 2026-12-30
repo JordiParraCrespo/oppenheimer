@@ -25,11 +25,11 @@ import type { AutomationEntity } from '../../../automations/domain/automation.en
 import type { AutomationListing } from '../../../automations/domain/automation-read.types';
 import { FindEveryBotRoutineQuery } from '../../../automations/queries/find-every-bot-routine/find-every-bot-routine.query';
 import { ROUTINE_ACTIONS, routineCallAsks } from '../../domain/follow-ups/bot-routine.policy';
+import { describeAccount } from '../../domain/tools/bot-mail-account.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../../domain/tools/bot-tool-idempotency.policy';
 import { cut, formatToolList, formatToolTime } from '../../domain/tools/bot-tool-text.policy';
-import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
-import { describeAccount } from '../mail/bot-mail-text.policy';
+import { BotMailAccountsResolver } from '../tools/bot-mail-accounts.resolver';
 import {
   type BotToolArea,
   type BotToolCallContext,
