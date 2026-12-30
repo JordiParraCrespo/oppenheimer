@@ -10,7 +10,7 @@ export function workOf(turn: ChatTurn): { steps: number; ms: number | null } | n
     (step) => step.kind === 'tool' || step.kind === 'thinking',
   ).length;
   if (steps === 0) return null;
-  const from = turn.prompt?.at ?? turn.startedAt;
+  const from = turn.startedAt;
   const to = turn.lastAt;
   return { steps, ms: from && to ? to.getTime() - from.getTime() : null };
 }

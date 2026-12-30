@@ -3962,28 +3962,6 @@ export const findBotActivity = <ThrowOnError extends boolean = false>(options?: 
 });
 
 /**
- * The workspace's bot notices
- *
- * Each bot's latest line to the person (its `notify` tool), on the bots you may read, newest first: every one, since a bot keeps one at most. A newer notice replaces a bot's last one under a new id.
- */
-export const findWorkspaceBotNotices = <ThrowOnError extends boolean = false>(options?: Options<FindWorkspaceBotNoticesData, ThrowOnError>): RequestResult<FindWorkspaceBotNoticesResponses, FindWorkspaceBotNoticesErrors, ThrowOnError> => (options?.client ?? client).get<FindWorkspaceBotNoticesResponses, FindWorkspaceBotNoticesErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/bot-notices',
-    ...options
-});
-
-/**
- * The workspace's bot notices, a page at a time
- *
- * Each bot's latest line to the person, on the bots you may read, newest first. A notice that replaces a bot's last one between two pages goes to the top, above the walk. Send `meta.nextCursor` back as `cursor` until it is null to read every one.
- */
-export const findWorkspaceBotNoticesPage = <ThrowOnError extends boolean = false>(options?: Options<FindWorkspaceBotNoticesPageData, ThrowOnError>): RequestResult<FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesPageErrors, ThrowOnError> => (options?.client ?? client).get<FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesPageErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/bot-notices/page',
-    ...options
-});
-
-/**
  * Answer a bot's Needs input card
  *
  * `decision` is one of the card's `availableDecisions`. `approve` queues exactly the call the bot asked for, run as the bot's owner and only within what both the asking turn's and your credential's scopes cover; its answer is kept (`failed` when it failed or was not covered). `approve_always` also sets the tool to Allow for the bot, `approve_for_subject` allows it on what the call acts on (the older `approve` with `reach` `tool` or `subject` says the same). `deny` runs nothing, and the bot gets a turn that tells it so, with the note, under the same scopes, and carries on. `stop` runs nothing and gives the bot no turn back: the running turn is asked to stop, and the chat keeps a line saying so. Every open chat hears the card closed (`approval_resolved` on the bot's stream).
@@ -4817,6 +4795,28 @@ export const mergePullRequest = <ThrowOnError extends boolean = false>(options: 
 export const findPlacesUsage = <ThrowOnError extends boolean = false>(options?: Options<FindPlacesUsageData, ThrowOnError>): RequestResult<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError> => (options?.client ?? client).get<FindPlacesUsageResponses, FindPlacesUsageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/places-usage',
+    ...options
+});
+
+/**
+ * The workspace's bot notices
+ *
+ * Each bot's latest line to the person (its `notify` tool), on the bots you may read, newest first: every one, since a bot keeps one at most. A newer notice replaces a bot's last one under a new id.
+ */
+export const findWorkspaceBotNotices = <ThrowOnError extends boolean = false>(options?: Options<FindWorkspaceBotNoticesData, ThrowOnError>): RequestResult<FindWorkspaceBotNoticesResponses, FindWorkspaceBotNoticesErrors, ThrowOnError> => (options?.client ?? client).get<FindWorkspaceBotNoticesResponses, FindWorkspaceBotNoticesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot-notices',
+    ...options
+});
+
+/**
+ * The workspace's bot notices, a page at a time
+ *
+ * Each bot's latest line to the person, on the bots you may read, newest first. A notice that replaces a bot's last one between two pages goes to the top, above the walk. Send `meta.nextCursor` back as `cursor` until it is null to read every one.
+ */
+export const findWorkspaceBotNoticesPage = <ThrowOnError extends boolean = false>(options?: Options<FindWorkspaceBotNoticesPageData, ThrowOnError>): RequestResult<FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesPageErrors, ThrowOnError> => (options?.client ?? client).get<FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesPageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot-notices/page',
     ...options
 });
 

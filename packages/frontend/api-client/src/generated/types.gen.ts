@@ -6633,34 +6633,6 @@ export type BotActivityResponseDto = {
     waitingOnYou: Array<string>;
 };
 
-export type WorkspaceBotNoticeResponseDto = {
-    /**
-     * The notice: a new id with each notice, so a mark on one never hides the next.
-     */
-    id: string;
-    /**
-     * The bot that sent it.
-     */
-    botId: string;
-    /**
-     * The bot's name, as the console shows it.
-     */
-    botName: string;
-    /**
-     * The line, as the bot wrote it.
-     */
-    text: string;
-    /**
-     * When it came.
-     */
-    at: string;
-};
-
-export type WorkspaceBotNoticePageResponseDto = {
-    data: Array<WorkspaceBotNoticeResponseDto>;
-    meta: ListPageMetaDto;
-};
-
 export type DecideBotApprovalRequest = {
     decision: 'approve' | 'approve_for_subject' | 'approve_always' | 'deny' | 'stop';
     note?: string;
@@ -7997,6 +7969,34 @@ export type PlacesUsageResponseDto = {
      */
     resetsAt: string;
     skus: Array<PlacesSkuUsageResponseDto>;
+};
+
+export type WorkspaceBotNoticeResponseDto = {
+    /**
+     * The notice: a new id with each notice, so a mark on one never hides the next.
+     */
+    id: string;
+    /**
+     * The bot that sent it.
+     */
+    botId: string;
+    /**
+     * The bot's name, as the console shows it.
+     */
+    botName: string;
+    /**
+     * The line, as the bot wrote it.
+     */
+    text: string;
+    /**
+     * When it came.
+     */
+    at: string;
+};
+
+export type WorkspaceBotNoticePageResponseDto = {
+    data: Array<WorkspaceBotNoticeResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type VoiceTranscriptionResponseDto = {
@@ -20758,67 +20758,6 @@ export type FindBotActivityResponses = {
 
 export type FindBotActivityResponse = FindBotActivityResponses[keyof FindBotActivityResponses];
 
-export type FindWorkspaceBotNoticesData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/bot-notices';
-};
-
-export type FindWorkspaceBotNoticesErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindWorkspaceBotNoticesError = FindWorkspaceBotNoticesErrors[keyof FindWorkspaceBotNoticesErrors];
-
-export type FindWorkspaceBotNoticesResponses = {
-    200: Array<WorkspaceBotNoticeResponseDto>;
-};
-
-export type FindWorkspaceBotNoticesResponse = FindWorkspaceBotNoticesResponses[keyof FindWorkspaceBotNoticesResponses];
-
-export type FindWorkspaceBotNoticesPageData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Rows per page: 50 unless asked, at most 100.
-         */
-        limit?: number;
-        /**
-         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
-         */
-        cursor?: string;
-    };
-    url: '/api/v1/bot-notices/page';
-};
-
-export type FindWorkspaceBotNoticesPageErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindWorkspaceBotNoticesPageError = FindWorkspaceBotNoticesPageErrors[keyof FindWorkspaceBotNoticesPageErrors];
-
-export type FindWorkspaceBotNoticesPageResponses = {
-    200: WorkspaceBotNoticePageResponseDto;
-};
-
-export type FindWorkspaceBotNoticesPageResponse = FindWorkspaceBotNoticesPageResponses[keyof FindWorkspaceBotNoticesPageResponses];
-
 export type DecideBotApprovalData = {
     body: DecideBotApprovalRequest;
     path: {
@@ -23472,6 +23411,67 @@ export type FindPlacesUsageResponses = {
 };
 
 export type FindPlacesUsageResponse = FindPlacesUsageResponses[keyof FindPlacesUsageResponses];
+
+export type FindWorkspaceBotNoticesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bot-notices';
+};
+
+export type FindWorkspaceBotNoticesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkspaceBotNoticesError = FindWorkspaceBotNoticesErrors[keyof FindWorkspaceBotNoticesErrors];
+
+export type FindWorkspaceBotNoticesResponses = {
+    200: Array<WorkspaceBotNoticeResponseDto>;
+};
+
+export type FindWorkspaceBotNoticesResponse = FindWorkspaceBotNoticesResponses[keyof FindWorkspaceBotNoticesResponses];
+
+export type FindWorkspaceBotNoticesPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/bot-notices/page';
+};
+
+export type FindWorkspaceBotNoticesPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkspaceBotNoticesPageError = FindWorkspaceBotNoticesPageErrors[keyof FindWorkspaceBotNoticesPageErrors];
+
+export type FindWorkspaceBotNoticesPageResponses = {
+    200: WorkspaceBotNoticePageResponseDto;
+};
+
+export type FindWorkspaceBotNoticesPageResponse = FindWorkspaceBotNoticesPageResponses[keyof FindWorkspaceBotNoticesPageResponses];
 
 export type TranscribeVoiceData = {
     body: {
