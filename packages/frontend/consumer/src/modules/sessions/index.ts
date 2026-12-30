@@ -33,7 +33,7 @@ export {
   planParts,
   tailLinesOf,
 } from './chat/chat-text';
-export { speedOf, workingSince } from './chat/chat-timing';
+export { speedOf, workedMs, workingSince } from './chat/chat-timing';
 export type {
   CloudChatFeed,
   CloudChatReply,
@@ -83,7 +83,6 @@ export type {
   ChatStep,
   ChatSubagent,
   ChatSubagentState,
-  ChatTaskStatus,
   ChatTodo,
   ChatTodoStatus,
   ChatToolCall,
@@ -98,6 +97,7 @@ export {
   subagentStateOf,
   subagentTurnOf,
 } from './chat/subagent-calls';
+export type { ChatTaskStatus } from './chat/task-status';
 export { canContinueOnHost, continueOnHost } from './cloud-continue';
 export { cannotStartCloud, hostCloudHost } from './launch/host-cloud';
 export {

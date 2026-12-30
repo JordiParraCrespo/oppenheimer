@@ -21,12 +21,18 @@ const (
 // as Claude Code's own, so the console reads one shape, with everything the
 // view does not draw left out.
 type Entry struct {
-	Type             string `json:"type"`
+	Type string `json:"type"`
+	// Subtype says what a `system` entry is (Claude Code's `away_summary`);
+	// none for a message.
+	Subtype          string `json:"subtype,omitempty"`
 	UUID             string `json:"uuid,omitempty"`
 	Timestamp        string `json:"timestamp,omitempty"`
 	IsMeta           bool   `json:"isMeta,omitempty"`
 	IsSidechain      bool   `json:"isSidechain,omitempty"`
 	IsCompactSummary bool   `json:"isCompactSummary,omitempty"`
+	// TranscriptOnly marks a note the CLI wrote without handing it to the
+	// agent, which starts no turn (Claude Code's own name for it).
+	TranscriptOnly bool `json:"queueTranscriptOnly,omitempty"`
 	// AgentID is the subagent whose conversation the line is, with
 	// IsSidechain (SubagentEntryType); none for the session's own.
 	AgentID string `json:"agentId,omitempty"`

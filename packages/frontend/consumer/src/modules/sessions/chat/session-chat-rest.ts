@@ -1,3 +1,4 @@
+import { isAside } from './chat-asides';
 import type { ChatStep, ChatTurn } from './session-chat-types';
 
 /**
@@ -49,8 +50,13 @@ export interface TurnEnd {
   stopped: boolean;
   /** Why it failed, off the screen of an agent whose transcript does not say. */
   failure: string | null;
-  /** How many steps it had: one that has more by now went on, and ends as its transcript says. */
+  /** How many steps it had (`workedSteps`): one that has more by now went on, and ends as its transcript says. */
   steps: number;
+}
+
+/** The steps of the agent's work: a recap, or another aside, is noted on a turn that ended too. */
+export function workedSteps(turn: ChatTurn): ChatStep[] {
+  return turn.steps.filter((step) => !isAside(step));
 }
 
 /**
@@ -67,7 +73,7 @@ export function endLeftTurns(
   return turns.map((turn, index) => {
     const end = ends.get(turn.id);
     const left = index < turns.length - 1 || (over && turn.working);
-    return end && left && turn.steps.length === end.steps ? endTurn(turn, end) : turn;
+    return end && left && workedSteps(turn).length === end.steps ? endTurn(turn, end) : turn;
   });
 }
 
@@ -78,9 +84,10 @@ export function endLeftTurns(
  * thought. One that ends on anything else says nothing: a turn may end with no words.
  */
 function endTurn(turn: ChatTurn, { stopped, failure }: TurnEnd): ChatTurn {
+  const worked = workedSteps(turn);
   const cut =
-    turn.steps.at(-1)?.kind === 'thinking' ||
-    turn.steps.some((step) => step.kind === 'tool' && step.call.status === 'running');
+    worked.at(-1)?.kind === 'thinking' ||
+    worked.some((step) => step.kind === 'tool' && step.call.status === 'running');
   const steps = turn.steps.map(
     (step): ChatStep =>
       step.kind === 'tool' && step.call.status === 'running'
@@ -90,7 +97,7 @@ function endTurn(turn: ChatTurn, { stopped, failure }: TurnEnd): ChatTurn {
   const end = { id: `${turn.id}:rest`, at: turn.lastAt };
   if (failure !== null) {
     steps.push({ kind: 'reply', ...end, text: `**Error**: ${failure}`, truncated: false });
-  } else if (stopped || steps.length === 0) {
+  } else if (stopped || worked.length === 0) {
     steps.push({ kind: 'notice', ...end, notice: 'interrupted' });
   } else if (cut) {
     steps.push({ kind: 'notice', ...end, notice: 'cut' });

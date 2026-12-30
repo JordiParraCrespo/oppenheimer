@@ -1,7 +1,7 @@
 /**
  * How long a message that went waits for its turn to show before the next may
- * go: a message that opens no turn (a slash command the CLI answers itself)
- * must not hold the rest of the queue.
+ * go: a message that opens no turn (a command that leaves no prompt, such as
+ * Codex's `/compact`) must not hold the rest of the queue.
  */
 const QUEUE_SETTLE_MS = 5000;
 

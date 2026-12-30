@@ -10,6 +10,7 @@ import type { ChatItemTodo } from '@oppenheimer/shared/schemas/chat-item';
 import type { ChatToolKind } from '../../chat/chat-tools';
 import type { ChatSharedFile } from './session-chat-files';
 import type { ChatTaskChange } from './session-chat-tasks';
+import type { ChatTaskStatus } from './task-status';
 
 /** One item of the agent's task list: the chat module's, which the bots chat reads too. */
 export type ChatTodo = ChatItemTodo;
@@ -139,12 +140,6 @@ export interface ChatSubagent {
   lastAt: Date | null;
 }
 
-/**
- * How a background task the agent started ended, as Claude Code reports it;
- * `unknown` for a status this does not know, never taken for a success.
- */
-export type ChatTaskStatus = 'completed' | 'failed' | 'killed' | 'unknown';
-
 /** What the transcript, or the agent's screen, says happened to the turn: stopped by the person, cut off, or compacted. */
 export type ChatNotice = 'interrupted' | 'cut' | 'compacted';
 
@@ -161,7 +156,7 @@ export type ChatStep =
    */
   | { kind: 'model'; id: string; at: Date | null; model: string }
   /**
-   * What a command the CLI answers itself printed (`/context`, `/cost`), as
+   * What a command the CLI answers itself printed (`/context`, `/cost`; `/recap`'s words are a `recap`), as
    * text with the terminal's colours taken out; `failed` when it wrote to
    * stderr.
    */
@@ -172,8 +167,21 @@ export type ChatStep =
       text: string;
       failed: boolean;
     }
-  /** A background task finished: the line Claude Code hands the agent, not a prompt. */
-  | { kind: 'task'; id: string; at: Date | null; status: ChatTaskStatus; summary: string | null }
+  /** Where the work stood, as Claude Code summed it up: once the person had
+   * been away, or for `/recap`. */
+  | { kind: 'recap'; id: string; at: Date | null; text: string }
+  /**
+   * A background task ended, or was left unfinished when Claude Code closed: a
+   * line Claude Code writes, not a prompt. `wakes` when the agent takes it up.
+   */
+  | {
+      kind: 'task';
+      id: string;
+      at: Date | null;
+      status: ChatTaskStatus;
+      summary: string | null;
+      wakes: boolean;
+    }
   /** A file the agent showed the person (`runner sessions send-file`), placed by when. */
   | { kind: 'file'; id: string; at: Date | null; file: ChatSharedFile }
   /** A visual the agent showed the person (`runner sessions show`), placed by when; checked where it is drawn. */
@@ -204,9 +212,10 @@ export interface ChatTurn {
   startedAt: Date | null;
   lastAt: Date | null;
   /**
-   * How long the turn sat settled before the host woke its agent again, in
-   * milliseconds, added up over its wakes: not time the agent worked, so a
-   * clock of the turn's work leaves it out. Absent for none.
+   * How long nobody worked before the agent was woken again, by the host or by
+   * a background task's end, or went on after Claude Code was closed and opened
+   * again, in milliseconds, added up. A clock of the turn's work leaves it out.
+   * Absent for none.
    */
   idleMs?: number;
   /**

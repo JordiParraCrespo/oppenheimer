@@ -44,7 +44,7 @@ import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
 import { ChatImages } from './session-chat-images';
 import { HeldQuestion, type QuestionAnswer } from './session-chat-question';
 import { type ChatQueued, MessageQueue } from './session-chat-queue';
-import { AgentRest, endLeftTurns, type TurnEnd } from './session-chat-rest';
+import { AgentRest, endLeftTurns, type TurnEnd, workedSteps } from './session-chat-rest';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { type ChatStart, sameStart } from './session-chat-start';
 import { type ChatStatus, STATUS_ENTRY, statusOf } from './session-chat-status';
@@ -463,11 +463,12 @@ export class SessionChat {
     );
     const last = turns.at(-1);
     // Said once: what the screen says later is of the next turn.
-    if (this.rest.over && last?.working && this.endings.get(last.id)?.steps !== last.steps.length) {
+    const steps = last ? workedSteps(last).length : 0;
+    if (this.rest.over && last?.working && this.endings.get(last.id)?.steps !== steps) {
       this.endings.set(last.id, {
         stopped: this.stoppedTurn === last.id,
         failure: this.failure,
-        steps: last.steps.length,
+        steps,
       });
     }
     // Words in its box or a menu over it do not start the turn again; its spinner does.
