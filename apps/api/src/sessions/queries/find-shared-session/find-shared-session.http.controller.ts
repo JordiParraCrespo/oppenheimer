@@ -7,7 +7,7 @@ import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { OptionalApiAuthGuard } from '../../../auth/guards/optional-api-auth.guard';
 import { CurrentShareViewer } from '../../decorators/current-share-viewer.decorator';
-import type { SessionShareViewer } from '../../domain/session-share.entity';
+import type { SessionShareViewer } from '../../domain/sharing/session-share.entity';
 import { SharedSessionResponseDto } from '../../dtos/session-share.response.dto';
 import { FindSharedSessionQuery } from './find-shared-session.query';
 import { FindSharedSessionRequest } from './find-shared-session.request.dto';
@@ -37,7 +37,11 @@ export class FindSharedSessionHttpController {
   @ApiResponse({ status: 200, type: SharedSessionResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Not shared', code: 'SESSIONS_021' })
   @ApiProblemResponse({ status: 401, description: 'Sign in to open it', code: 'SESSIONS_022' })
-  @ApiProblemResponse({ status: 403, description: 'Not shared with you', code: 'SESSIONS_023' })
+  @ApiProblemResponse({
+    status: 403,
+    description: 'Not shared with you, or the credential’s scopes do not allow it',
+    code: ['SESSIONS_023', 'TOKEN_005'],
+  })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   lookup(
     @Body() body: FindSharedSessionRequest,

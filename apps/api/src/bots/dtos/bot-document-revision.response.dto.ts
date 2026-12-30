@@ -1,7 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PaginatedResponseDto } from '@oppenheimer/backend-core';
 import {
   BOT_AUTHORS,
   BOT_DOCUMENT_NAMES,
+  BOT_REVISIONS_PAGE_DEFAULT,
   type BotAuthor,
   type BotDocumentName,
 } from '@oppenheimer/shared';
@@ -38,3 +40,24 @@ export class BotDocumentRevisionResponseDto {
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 }
+
+export class BotDocumentRevisionPageMetaDto {
+  @ApiProperty({
+    description: 'Revisions per page, as asked for.',
+    example: BOT_REVISIONS_PAGE_DEFAULT,
+  })
+  limit!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Send it back as `cursor`, for the same document, for the older revisions after this page. Null on the last page.',
+  })
+  nextCursor!: string | null;
+}
+
+export class BotDocumentRevisionPageResponseDto extends PaginatedResponseDto(
+  BotDocumentRevisionResponseDto,
+  BotDocumentRevisionPageMetaDto,
+) {}

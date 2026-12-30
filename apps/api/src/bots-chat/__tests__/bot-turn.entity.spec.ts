@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BOT_TURN_ERROR_MAX, BotTurnEntity } from '../domain/bot-turn.entity';
+import { BOT_TURN_ERROR_MAX, BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 /**
  * How a turn ends: a failure keeps its words cut to what `bot_turn.error`

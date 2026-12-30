@@ -1,16 +1,17 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotFollowUpResolver, type CheckBot } from '../../application/bot-follow-up.resolver';
-import { BotModelAccessResolver } from '../../application/bot-model-access.resolver';
-import { BotOwnerScopeResolver } from '../../application/bot-owner-scope.resolver';
+import { BotFollowUpResolver } from '../../application/follow-ups/bot-follow-up.resolver';
+import { BotModelAccessResolver } from '../../application/turns/bot-model-access.resolver';
+import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
+import type { WakeBot } from '../../application/turns/bot-wake-turn.factory';
 import { BOT_FOLLOW_UP_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotFollowUpRepositoryPort } from '../../database/bot-follow-up.repository.port';
-import type { BotFollowUpEntity } from '../../domain/bot-follow-up.entity';
+import type { BotFollowUpEntity } from '../../domain/follow-ups/bot-follow-up.entity';
 import {
   followUpExpiryIsHeard,
   followUpJobAction,
   nextFollowUpJob,
-} from '../../domain/bot-follow-up.policy';
+} from '../../domain/follow-ups/bot-follow-up.policy';
 import { WakeOnFollowUpCommand } from './wake-on-follow-up.command';
 
 /** How many times a due job decides again after another writer moved the row first. */
@@ -69,7 +70,7 @@ export class WakeOnFollowUpCommandHandler implements ICommandHandler<WakeOnFollo
     followUp: BotFollowUpEntity,
     action: Exclude<ReturnType<typeof followUpJobAction>, 'skip'>,
     job: WakeOnFollowUpCommand['job'],
-    bot: CheckBot,
+    bot: WakeBot,
     ownerUserId: string,
     metadata: WakeOnFollowUpCommand['metadata'],
   ): Promise<boolean> {

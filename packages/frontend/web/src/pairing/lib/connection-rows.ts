@@ -18,6 +18,11 @@ export interface ConnectionRow {
   detail: string | null;
 }
 
+function rowState(done: boolean, current: boolean): ConnectionRowState {
+  if (done) return 'done';
+  return current ? 'current' : 'next';
+}
+
 /**
  * The Connection list's rows, from the machine a token paired. Runner
  * installed is the host row existing (the runner registered, with its
@@ -44,7 +49,7 @@ export function connectionRows(host: ConnectionMachine | null): ConnectionRow[] 
   const current = done.indexOf(false);
 
   return stages.map((stage, index) => {
-    const state: ConnectionRowState = done[index] ? 'done' : index === current ? 'current' : 'next';
+    const state = rowState(Boolean(done[index]), index === current);
     return { ...stage, state, detail: state === 'done' ? stage.detail : null };
   });
 }

@@ -30,17 +30,12 @@ import (
 	"github.com/creack/pty"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
-// Started is the cloud session `claude --cloud` made.
-type Started struct {
-	// ID is the cloud session's id, `session_…`.
-	ID string
-	// URL is its page on claude.ai/code.
-	URL string
-	// Title is the name Claude Code gave it, when it printed one.
-	Title string
-}
+// Started is the cloud session a start made.
+type Started = domain.CloudStarted
 
 // Starter runs `claude --cloud`. The zero value runs `claude` from PATH with
 // a two-minute limit.
@@ -63,6 +58,9 @@ type Starter struct {
 	// checkout is removed after every start, and an answer kept for it would
 	// only pile up in Claude Code's state. Nil forgets nothing.
 	Forget func(dir string)
+	// Env is added to the CLI's environment: an account's own home
+	// (`CLAUDE_CONFIG_DIR`), so the start runs on that account's sign-in.
+	Env []string
 }
 
 var (
@@ -154,7 +152,7 @@ func (s Starter) Start(ctx context.Context, dir, prompt string, flags []string) 
 	args := append(append([]string(nil), flags...), "--cloud", prompt)
 	cmd := exec.CommandContext(ctx, s.command(), args...) //nolint:gosec // the CLI by name, and every value one argument: no shell reads them
 	cmd.Dir = dir
-	cmd.Env = os.Environ()
+	cmd.Env = append(os.Environ(), s.Env...)
 	proc, term, err := startProcess(cmd)
 	if err != nil {
 		return Started{}, domain.ErrCloudStart.WithDetail("run %s: %v", s.command(), err).WithCause(err)
@@ -167,10 +165,10 @@ func (s Starter) Start(ctx context.Context, dir, prompt string, flags []string) 
 
 	out := &transcript{}
 	copied := make(chan struct{})
-	go func() {
+	crash.Go("reading a cloud start", func() {
+		defer close(copied)
 		_, _ = io.Copy(out, term)
-		close(copied)
-	}()
+	})
 
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
@@ -224,10 +222,10 @@ func startProcess(cmd *exec.Cmd) (*process, *os.File, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	go func() {
+	crash.Go("waiting for a cloud start", func() {
+		defer close(p.exited)
 		p.err = cmd.Wait()
-		close(p.exited)
-	}()
+	})
 	return p, term, nil
 }
 
@@ -299,7 +297,7 @@ func lastWords(raw string) string {
 	}
 	text := strings.Join(lines, " · ")
 	if len(text) > 400 {
-		text = text[:400] + "…"
+		text = wiretext.FitBytes(text, 400) + "…"
 	}
 	return text
 }

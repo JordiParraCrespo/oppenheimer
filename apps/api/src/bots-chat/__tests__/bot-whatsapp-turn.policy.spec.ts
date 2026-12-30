@@ -4,7 +4,7 @@ import {
   whatsappMessageRowIdOf,
   whatsappSourceKey,
   whatsappTurn,
-} from '../domain/bot-whatsapp-turn.policy';
+} from '../domain/channels/bot-whatsapp-turn.policy';
 
 /**
  * A message of the owner's on WhatsApp is a turn of its own conversation,

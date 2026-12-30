@@ -2,9 +2,9 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { BotGroupNotFoundError } from '../../application/bot-errors.factory';
 import { BOT_GROUP_REPOSITORY } from '../../bots.di-tokens';
 import type { BotGroupRepositoryPort } from '../../database/bot-group.repository.port';
-import { BotErrors } from '../../domain/bots.errors';
 import { DeleteBotGroupCommand } from './delete-bot-group.command';
 
 /** The group goes; its bots stay, ungrouped, after the bots already there. */
@@ -20,7 +20,7 @@ export class DeleteBotGroupCommandHandler
   async execute({ scope, groupId }: DeleteBotGroupCommand): Promise<AggregateID> {
     const group = requireFound(
       await this.groups.findOneById(scope, groupId),
-      BotErrors.GROUP_NOT_FOUND,
+      BotGroupNotFoundError,
       { detail: `No bot group with id ${groupId}` },
     );
     await this.groups.delete(group);

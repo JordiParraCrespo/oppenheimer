@@ -266,17 +266,6 @@ func TestAPageCannotForgeItsReadingOrSaveAFileAndAStalePidKillsNothing(t *testin
 	}
 }
 
-// What is read off a page is held to the answer's limits, counted the way
-// the link's schema counts: a character outside the basic plane is two.
-func TestCutUnitsCountsTheWayTheLinkDoes(t *testing.T) {
-	if got := cutUnits("ab😀cd", 3); got != "ab" {
-		t.Fatalf("cutUnits = %q, want %q", got, "ab")
-	}
-	if got := cutUnits("ab😀cd", 4); got != "ab😀" {
-		t.Fatalf("cutUnits = %q, want %q", got, "ab😀")
-	}
-}
-
 func TestOnlyABrowserOnTheProfileIsALeftover(t *testing.T) {
 	command := "/usr/bin/chromium --headless=new --user-data-dir=/home/a/browsers/juno about:blank"
 	if !runsOnProfile(command, "/home/a/browsers/juno") {

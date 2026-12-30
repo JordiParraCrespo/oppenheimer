@@ -102,6 +102,13 @@ describe('renameHostSchema / updateProjectSchema / renameSessionSchema', () => {
     expect(updateProjectSchema.safeParse({ name: '' }).success).toBe(false);
     expect(renameSessionSchema.safeParse({ name: '' }).success).toBe(false);
   });
+
+  it('a host is never named with spaces alone, and the ones around its name are dropped', () => {
+    for (const schema of [mintPairingTokenSchema, renameHostSchema]) {
+      expect(schema.safeParse({ name: ' \t ' }).success).toBe(false);
+      expect(schema.parse({ name: '  Dev box ' })).toEqual({ name: 'Dev box' });
+    }
+  });
 });
 
 describe('connectInstallationSchema', () => {

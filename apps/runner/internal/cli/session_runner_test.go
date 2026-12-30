@@ -4,6 +4,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 )
 
 // An agent starts the runner's MCP server from its own PATH, which tmux takes
@@ -12,7 +14,7 @@ import (
 // child-session tools failed to start (ENOENT) on a host with nothing called
 // `runner` on its PATH.
 func TestAnAgentStartsTheRunnersToolsWhateverItsPATH(t *testing.T) {
-	paths := Paths{Home: t.TempDir()}
+	paths := layout.Paths{Home: t.TempDir()}
 	linkRunner(paths)
 	t.Setenv("PATH", t.TempDir())
 
@@ -31,7 +33,7 @@ func TestAnAgentStartsTheRunnersToolsWhateverItsPATH(t *testing.T) {
 // link at itself: every later `runner` and MCP server start through it failed
 // with "too many levels of symbolic links".
 func TestARunnerStartedThroughItsLinkLeavesTheLinkWorking(t *testing.T) {
-	paths := Paths{Home: t.TempDir()}
+	paths := layout.Paths{Home: t.TempDir()}
 	linkRunner(paths)
 	link := filepath.Join(paths.Commands(), "runner")
 
@@ -46,7 +48,7 @@ func TestARunnerStartedThroughItsLinkLeavesTheLinkWorking(t *testing.T) {
 // so `runner --skill` and `runner sessions …` work by name only when the
 // runner's own PATH reaches the command.
 func TestTheRunnersPATHReachesRunnerByName(t *testing.T) {
-	paths := Paths{Home: t.TempDir()}
+	paths := layout.Paths{Home: t.TempDir()}
 	linkRunner(paths)
 	t.Setenv("PATH", runnerPATH(t.TempDir(), paths))
 

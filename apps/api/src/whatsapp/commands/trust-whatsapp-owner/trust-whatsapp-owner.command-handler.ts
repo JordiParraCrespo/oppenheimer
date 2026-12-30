@@ -1,9 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  WhatsappAccountNotFoundError,
+  WhatsappOwnerNotConfirmedError,
+} from '../../application/whatsapp-errors.factory';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
-import { WhatsappErrors } from '../../domain/whatsapp.errors';
 import { WHATSAPP_ACCOUNT_REPOSITORY } from '../../whatsapp.di-tokens';
 import { TrustWhatsappOwnerCommand } from './trust-whatsapp-owner.command';
 
@@ -26,13 +28,13 @@ export class TrustWhatsappOwnerCommandHandler
   async execute({ scope, accountId }: TrustWhatsappOwnerCommand): Promise<AggregateID> {
     const found = await this.accounts.findOwnById(scope, accountId);
     if (found.isNone()) {
-      throw new AppError(WhatsappErrors.ACCOUNT_NOT_FOUND, { extensions: { accountId } });
+      throw new WhatsappAccountNotFoundError({ extensions: { accountId } });
     }
     const account = found.unwrap();
-    if (!account.ownerPhone) throw new AppError(WhatsappErrors.OWNER_NOT_CONFIRMED);
+    if (!account.ownerPhone) throw new WhatsappOwnerNotConfirmedError();
     if (!account.isOwnerHeld) return account.id;
     account.trustOwner(new Date());
-    await this.accounts.saveOwnerMove(account);
+    await this.accounts.saveOwnerTrusted(account);
     return account.id;
   }
 }

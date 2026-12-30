@@ -1,14 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
+import {
+  botMessageRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botModelAccessResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { telegramTurn } from '../../../domain/bot-telegram-turn.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import { telegramTurn } from '../../../domain/channels/bot-telegram-turn.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { DeliverBotAnswerCommand } from '../deliver-bot-answer.command';
 import { DeliverBotAnswerCommandHandler } from '../deliver-bot-answer.command-handler';
 
@@ -36,6 +41,8 @@ function bot(name: string): BotEntity {
     provider: 'glm',
   });
 }
+
+const watched = watchUnexpectedCalls();
 
 function setup(
   options: {
@@ -74,27 +81,30 @@ function setup(
   const end = options.end === undefined ? 'completed' : options.end;
   if (end) asked.end(end, new Date(), end === 'failed' ? { error: 'The key was refused.' } : {});
 
-  const turns = {
-    findForRun: vi.fn(async (id: string) =>
-      id === asked.id ? Some(asked) : id === yours.id ? Some(yours) : None,
-    ),
-    enqueueAnswer: vi.fn(async () => options.queued ?? ('staged' as const)),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const messages = {
-    findTurnTexts: vi.fn(async () => ['Looking it up.', 'PR 412 is task 7.']),
-  } satisfies Partial<BotMessageRepositoryPort>;
+  const turns = watched(
+    botTurnRepositoryFake({
+      findForRun: async (id) =>
+        id === asked.id ? Some(asked) : id === yours.id ? Some(yours) : None,
+      enqueueAnswer: async () => options.queued ?? 'staged',
+    }),
+  );
+  const messages = watched(
+    botMessageRepositoryFake({
+      findTurnTexts: async () => ['Looking it up.', 'PR 412 is task 7.'],
+    }),
+  );
   const access = {
     bot: vi.fn(async (_organizationId: string, id: string) => {
       if (id === ada.id && options.askerGone) throw new AppError(BotErrors.NOT_FOUND);
       return id === ada.id ? ada : grace;
     }),
   } satisfies Partial<BotModelAccessResolver>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const handler = new DeliverBotAnswerCommandHandler(
-    turns as unknown as BotTurnRepositoryPort,
-    messages as unknown as BotMessageRepositoryPort,
+    turns,
+    messages,
     stream,
-    access as unknown as BotModelAccessResolver,
+    botModelAccessResolverFake(access),
   );
   const deliver = () => handler.execute(new DeliverBotAnswerCommand({ turnId: asked.id }));
   return { ada, grace, yours, asked, turns, stream, deliver };

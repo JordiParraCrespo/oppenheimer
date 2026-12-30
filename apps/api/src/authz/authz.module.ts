@@ -13,14 +13,16 @@ import { RoleResource } from '../roles/roles.resource';
 import { UserResource } from '../users/users.resource';
 import { PrincipalResidencyChecker } from './application/principal-residency.policy';
 import { ScopeResolver } from './application/scope.resolver';
-import { ACCESS_GRANT_REPOSITORY } from './authz.di-tokens';
-import { AccessGrantMapper } from './authz.mapper';
+import { ACCESS_GRANT_REPOSITORY, PRINCIPAL_REPOSITORY } from './authz.di-tokens';
 import { CreateAccessGrantCommandHandler } from './commands/create-access-grant/create-access-grant.command-handler';
 import { CreateAccessGrantHttpController } from './commands/create-access-grant/create-access-grant.http.controller';
 import { RevokeAccessGrantCommandHandler } from './commands/revoke-access-grant/revoke-access-grant.command-handler';
 import { RevokeAccessGrantHttpController } from './commands/revoke-access-grant/revoke-access-grant.http.controller';
 import { AccessGrantOrmEntity } from './database/access-grant.orm-entity';
 import { AccessGrantRepository } from './database/access-grant.repository';
+import { AccessGrantMapper } from './database/authz.mapper';
+import { PrincipalRepository } from './database/principal.repository';
+import { AccessGrantResponseMapper } from './dtos/authz-response.mapper';
 import { AccessScopeInterceptor } from './interceptors/access-scope.interceptor';
 import { FindAccessGrantQueryHandler } from './queries/find-access-grant/find-access-grant.query-handler';
 import { FindAccessGrantsHttpController } from './queries/find-access-grants/find-access-grants.http.controller';
@@ -45,9 +47,10 @@ const queryHandlers: Provider[] = [
   FindAccessGrantsQueryHandler,
   FindAccessGrantQueryHandler,
 ];
-const mappers: Provider[] = [AccessGrantMapper];
+const mappers: Provider[] = [AccessGrantMapper, AccessGrantResponseMapper];
 const repositories: Provider[] = [
   { provide: ACCESS_GRANT_REPOSITORY, useClass: AccessGrantRepository },
+  { provide: PRINCIPAL_REPOSITORY, useClass: PrincipalRepository },
 ];
 
 /**

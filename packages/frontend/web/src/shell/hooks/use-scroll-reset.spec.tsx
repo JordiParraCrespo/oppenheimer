@@ -8,6 +8,7 @@ import {
   useMatches,
 } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useScrollReset } from './use-scroll-reset';
 
@@ -58,13 +59,21 @@ function mount() {
       }),
     component: () => <p>slow</p>,
   });
+  const jumpy = createRoute({
+    getParentRoute: () => root,
+    path: '/jumpy',
+    component: function Jumpy() {
+      useEffect(() => screen.getByTestId('scroller').scrollTo({ top: 90 }), []);
+      return <p>jumpy</p>;
+    },
+  });
   const full = createRoute({
     getParentRoute: () => root,
     path: '/full',
     component: () => <p>full</p>,
   });
   const router = createRouter({
-    routeTree: root.addChildren([list, other, item, slow, full]),
+    routeTree: root.addChildren([list, other, item, slow, jumpy, full]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
   render(<RouterProvider router={router} />);
@@ -168,6 +177,12 @@ describe('useScrollReset', () => {
     await go(() => router.navigate({ to: '/other' }), 'other');
     await go(() => router.history.back(), 'slow');
     expect(placed.at(-1)).toBe(0);
+  });
+
+  // Breaks if the scroller is placed before the page's own effects run.
+  it('has the last word over a page that scrolls itself as it opens', async () => {
+    await go(() => router.navigate({ to: '/jumpy' }), 'jumpy');
+    expect(placed.slice(-2)).toEqual([90, 0]);
   });
 
   // Regression: opening a full-pane page (an artifact) unmounts the frame, and the frame

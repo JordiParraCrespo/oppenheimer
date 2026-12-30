@@ -42,12 +42,6 @@ export const utilityModelSettingsSchema = z
   });
 export type UtilityModelSettings = z.infer<typeof utilityModelSettingsSchema>;
 
-/** A workspace that never chose: automatic, as before there was a choice. */
-export const DEFAULT_UTILITY_MODEL_SETTINGS: UtilityModelSettings = Object.freeze({
-  provider: null,
-  model: null,
-});
-
 /**
  * `GET /v1/utility-model`: the choice, the bot providers the workspace
  * holds a credential for (in `BOT_PROVIDERS` order), and whether the server

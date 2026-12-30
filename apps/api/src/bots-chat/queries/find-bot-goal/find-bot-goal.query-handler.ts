@@ -4,7 +4,7 @@ import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_GOAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
-import type { BotGoalEntity } from '../../domain/bot-goal.entity';
+import type { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
 import { FindBotGoalQuery } from './find-bot-goal.query';
 
 /** A bot's goal, open now, or none. A bot in another workspace is `BOTS_001`. */

@@ -10,6 +10,7 @@
 #   oppctl backup {daily|weekly|check}            dump → encrypt → R2 (weekly: B2)
 #   oppctl restore                                plaintext pg_dump -Fc on stdin
 #   oppctl publish-release [--check] [--new-keys] <dir | ->  a signed runner release (-: tar on stdin)
+#   oppctl publish-desktop [--check] <dir | ->     a signed desktop release (-: tar on stdin)
 #
 # Nothing is built here. A release is the deploy/dev directory of one commit
 # plus `release.env`, which pins the images the `Deploy dev` workflow built for
@@ -38,9 +39,7 @@ SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 HERE="$(cd "$(dirname "$SELF")/.." && pwd)"
 APPS=(
   api
-  # oppenheimer:begin web
   web
-  # oppenheimer:end web
   backup
 )
 # The services a deploy, a rollback and a reload swap without a gap, in this
@@ -48,9 +47,7 @@ APPS=(
 # compose, which leaves a container already on the release's config alone.
 ROLLED=(
   api
-  # oppenheimer:begin web
   web
-  # oppenheimer:end web
   cloudflared
 )
 
@@ -74,10 +71,17 @@ load_host_env() {
 # compose file and image pins and this server's settings. It runs from /:
 # compose stats its working directory, and `sudo -u deploy oppctl …` from a
 # home `deploy` cannot read would fail with "stat .: permission denied".
+#
+# The landing page's service is on where the release carries its image, not
+# where LANDING_HOSTNAME is set: the setting comes before the first release
+# that has the image, and compose refuses a whole project over one service
+# without one, the dump and the rollback of the release before included.
 compose() {
-  local rel="$1"; shift
+  local rel="$1" landing=(); shift
+  if grep -q '^LANDING_IMAGE=.' "$rel/release.env"; then landing=(--profile landing); fi
   (cd / && OPP_CONFIG="$CONFIG" docker compose -p "$PROJECT" --project-directory "$rel" -f "$rel/compose.yml" \
-    --env-file "$CONFIG/host.env" --env-file "$rel/release.env" "$@")
+    --env-file "$CONFIG/host.env" --env-file "$rel/release.env" \
+    "${landing[@]}" "$@")
 }
 
 current_release() { readlink -e "$CURRENT" 2>/dev/null || true; }
@@ -102,12 +106,15 @@ notify() {
 # ---------------------------------------------------------------- checks ---
 
 render_tunnel_config() {
-  local rel="$1" previews
+  local rel="$1" previews landing
   # Without a preview domain the previews' rule goes: a `*.` hostname with
   # nothing after it would not load.
   if [ -n "${PREVIEW_HOSTNAME:-}" ]; then previews='s|\${PREVIEW_HOSTNAME}|'"$PREVIEW_HOSTNAME"'|g'
   else previews='/# previews:begin/,/# previews:end/d'; fi
-  sed -e "s|\${TUNNEL_ID}|$TUNNEL_ID|g" -e "s|\${DEV_HOSTNAME}|$DEV_HOSTNAME|g" -e "$previews" \
+  # The landing page's rule goes the same way without a hostname for it.
+  if [ -n "${LANDING_HOSTNAME:-}" ]; then landing='s|\${LANDING_HOSTNAME}|'"$LANDING_HOSTNAME"'|g'
+  else landing='/# landing:begin/,/# landing:end/d'; fi
+  sed -e "s|\${TUNNEL_ID}|$TUNNEL_ID|g" -e "s|\${DEV_HOSTNAME}|$DEV_HOSTNAME|g" -e "$previews" -e "$landing" \
     "$rel/cloudflared.yml.tmpl" > "$rel/cloudflared.yml"
 }
 
@@ -230,7 +237,8 @@ roll() {
 }
 
 # The release's services compose starts as they are: every one ROLLED does
-# not name (Postgres, Redis, the releases server, the one-shot uploads-perms).
+# not name (Postgres, Redis, the releases server, the landing page, the one-shot
+# uploads-perms).
 # Compose leaves one already on the release's config alone.
 compose_managed() {
   local svc
@@ -251,6 +259,12 @@ start_release() {
   for svc in "${ROLLED[@]}"; do
     roll "$rel" "$svc" || { warn "$svc did not roll out; nothing after it was touched"; return 1; }
   done
+  # Compose counts a service whose profile is off as neither running nor an
+  # orphan, so the container of a landing page turned off is removed here.
+  if ! grep -q '^LANDING_IMAGE=.' "$rel/release.env"; then
+    docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" \
+      --filter label=com.docker.compose.service=landing | xargs -r docker rm -f >/dev/null || true
+  fi
 }
 
 # Healthy containers, then one request through the same path a browser takes
@@ -258,12 +272,10 @@ start_release() {
 verify_release() {
   local rel="$1"
   wait_healthy "$rel" api || return 1
-  # oppenheimer:begin web
   wait_healthy "$rel" web || return 1
   compose "$rel" exec -T web wget -qO- http://127.0.0.1:3000/api/v1/ready >/dev/null \
     || { warn "GET /api/v1/ready through nginx failed"; return 1; }
   ok "console → API → database and Redis answer"
-  # oppenheimer:end web
   wait_healthy "$rel" cloudflared || return 1
 }
 
@@ -281,7 +293,7 @@ pull_images() {
     || { rm -rf "$dc"; die "${IMAGE_REPO%%/*} refused the workflow's token"; }
   : > "$out"
   printf 'RELEASE_SHA=%s\n' "$sha" >> "$out"
-  for app in "${APPS[@]}"; do
+  for app in "${APPS[@]}" ${LANDING_HOSTNAME:+landing}; do
     ref="$IMAGE_REPO/oppenheimer-$app:$sha"
     log "pulling $ref"
     DOCKER_CONFIG="$dc" docker pull -q "$ref" >/dev/null || { rm -rf "$dc"; die "could not pull $ref"; }
@@ -315,7 +327,7 @@ prune_releases() {
     log "pruning release $name"
     sha="$(sed -n 's/^RELEASE_SHA=//p' "$rel/release.env" 2>/dev/null || true)"
     if [ -n "$sha" ] && ! grep -qxF "$sha" <<< "$keep_shas"; then
-      for app in "${APPS[@]}"; do
+      for app in "${APPS[@]}" landing; do
         docker image rm "$IMAGE_REPO/oppenheimer-$app:$sha" >/dev/null 2>&1 || true
       done
     fi
@@ -517,9 +529,7 @@ cmd_restore() {
   compose "$rel" exec -T postgres pg_restore -l /tmp/restore.pgc >/dev/null \
     || die "stdin is not a pg_dump custom-format archive"
   compose "$rel" stop cloudflared
-  # oppenheimer:begin web
   compose "$rel" stop web
-  # oppenheimer:end web
   compose "$rel" stop api
   compose "$rel" exec -T postgres psql -q -U oppenheimer -d postgres -v ON_ERROR_STOP=1 \
     -c 'DROP DATABASE IF EXISTS oppenheimer WITH (FORCE)' -c 'CREATE DATABASE oppenheimer OWNER oppenheimer'
@@ -610,11 +620,10 @@ cmd_setup() {
   # and outside every release.
   install -d -m 0755 -o root -g root "$LIBEXEC"
   install -m 0755 -o root -g root "$HERE/bin/oppctl" "$HERE/bin/deploy-gate" "$LIBEXEC/"
-  # oppenheimer:begin runner
-  # publish-release, and the one signature check it shares with release.sh.
-  install -m 0644 -o root -g root "$HERE/bin/publish-release.sh" "$LIBEXEC/"
+  # publish-release and publish-desktop, and the one signature check they share
+  # with release.sh.
+  install -m 0644 -o root -g root "$HERE/bin/publish-common.sh" "$HERE/bin/publish-release.sh" "$HERE/bin/publish-desktop.sh" "$LIBEXEC/"
   install -m 0755 -o root -g root "$HERE/../../scripts/runner/sign-release.sh" "$LIBEXEC/"
-  # oppenheimer:end runner
   ln -sfn "$LIBEXEC/oppctl" /usr/local/bin/oppctl
   if [ -n "$ci_key" ]; then
     install -d -o deploy -g deploy -m 0700 ~deploy/.ssh
@@ -638,13 +647,16 @@ case "${1:-}" in
   reload)   shift; cmd_reload "$@" ;;
   backup)   shift; cmd_backup "$@" ;;
   restore)  cmd_restore ;;
-  # oppenheimer:begin runner
   publish-release)
     shift
     # shellcheck source=deploy/dev/bin/publish-release.sh
     . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/publish-release.sh"
     cmd_publish_release "$@" ;;
-  # oppenheimer:end runner
+  publish-desktop)
+    shift
+    # shellcheck source=deploy/dev/bin/publish-desktop.sh
+    . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/publish-desktop.sh"
+    cmd_publish_desktop "$@" ;;
   status)   cmd_status ;;
   logs)     shift; load_host_env; compose "$(need_current)" logs --tail 200 "$@" ;;
   psql)     load_host_env; compose "$(need_current)" exec postgres psql -U oppenheimer oppenheimer ;;

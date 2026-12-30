@@ -358,6 +358,14 @@
         "ended": "El bucle «{{prompt}}» terminó: el bot no dijo cuándo volver a ejecutarlo"
       },
       "checkBack": "Volví a revisar: {{about}}",
+      "job": {
+        "succeeded": "El trabajo {{name}} terminó en {{duration}}",
+        "failed": "El trabajo {{name}} falló (código {{code}}) tras {{duration}}",
+        "failedNoCode": "El trabajo {{name}} falló tras {{duration}}",
+        "cancelled": "El trabajo {{name}} se canceló tras {{duration}}",
+        "timed_out": "El trabajo {{name}} se detuvo tras 24 horas",
+        "lost": "El trabajo {{name}} se perdió al reiniciarse su host"
+      },
       "compaction": "Resumió el trabajo anterior para mantener su contexto pequeño · {{before}} → {{after}} tokens",
       "dream": {
         "dreamed": "Ordenó su memoria · {{before}} datos → {{after}}",
@@ -471,6 +479,12 @@
         "autoReview_one": "{{count}} revisión automática",
         "autoReview_other": "{{count}} revisiones automáticas",
         "autoReview_many": "{{count}} revisiones automáticas",
+        "skillReview_one": "{{count}} revisión de habilidades",
+        "skillReview_other": "{{count}} revisiones de habilidades",
+        "skillReview_many": "{{count}} revisiones de habilidades",
+        "skillCuration_one": "{{count}} orden de habilidades",
+        "skillCuration_other": "{{count}} órdenes de habilidades",
+        "skillCuration_many": "{{count}} órdenes de habilidades",
         "dream_one": "{{count}} orden de memoria",
         "dream_other": "{{count}} órdenes de memoria",
         "dream_many": "{{count}} órdenes de memoria",
@@ -491,31 +505,10 @@
       "waiting_one": "{{count}} novedad, cuando termines",
       "waiting_other": "{{count}} novedades, cuando termines",
       "waiting_many": "{{count}} novedades, cuando termines",
-      "activity": "Actividad · último día",
-      "nothingToday": "Nada en el último día",
-      "merged_one": "{{count}} pull request fusionada",
-      "merged_other": "{{count}} pull requests fusionadas",
-      "merged_many": "{{count}} pull requests fusionadas",
-      "pullRequests_one": "{{count}} novedad de pull request",
-      "pullRequests_other": "{{count}} novedades de pull requests",
-      "pullRequests_many": "{{count}} novedades de pull requests",
-      "sessionsDone_one": "{{count}} sesión terminada",
-      "sessionsDone_other": "{{count}} sesiones terminadas",
-      "sessionsDone_many": "{{count}} sesiones terminadas",
-      "sessionsNeedInput_one": "{{count}} sesión te necesita",
-      "sessionsNeedInput_other": "{{count}} sesiones te necesitan",
-      "sessionsNeedInput_many": "{{count}} sesiones te necesitan",
-      "checkBacks_one": "{{count}} revisión",
-      "checkBacks_other": "{{count}} revisiones",
-      "checkBacks_many": "{{count}} revisiones",
-      "routineRuns_one": "{{count}} ejecución de rutina",
-      "routineRuns_other": "{{count}} ejecuciones de rutinas",
-      "routineRuns_many": "{{count}} ejecuciones de rutinas",
-      "other_one": "{{count}} otra novedad",
-      "other_other": "{{count}} otras novedades",
-      "other_many": "{{count}} otras novedades",
       "watching": "Siguiendo",
-      "routines": "Rutinas",
+      "watchingMore_one": "{{count}} más",
+      "watchingMore_other": "{{count}} más",
+      "watchingMore_many": "{{count}} más",
       "paused": "En pausa",
       "feed": {
         "title": "Actividad",
@@ -536,8 +529,53 @@
         "loop": "Ejecución {{run}} del bucle",
         "goal": "Objetivo: continuación {{step}}"
       },
-      "loadFailed": "No se pudo cargar lo que sigue el bot ni cuándo se ejecutan sus rutinas."
-    }
+      "loadFailed": "No se pudo cargar la actividad del bot.",
+      "sessionsMore_one": "Mostrar {{count}} más",
+      "sessionsMore_other": "Mostrar {{count}} más",
+      "edit": "Editar {{name}}",
+      "tabs": {
+        "label": "Qué mostrar del bot",
+        "activity": "Actividad",
+        "permissions": "Permisos",
+        "memory": "Memoria",
+        "skills": "Habilidades"
+      },
+      "state": {
+        "working": "Trabajando",
+        "connected": "Conectado",
+        "offline": "Su equipo está desconectado"
+      },
+      "allRoutines": "Ver todas las rutinas",
+      "latest": "Lo último",
+      "allActivity": "Ver toda la actividad",
+      "changePermissions": "Cambiar permisos",
+      "noFacts": "Nada todavía. Dile en el chat algo que deba recordar.",
+      "addedByYou": "Añadido por ti",
+      "learned": "Aprendido por el bot",
+      "openMemory": "Abrir la memoria",
+      "noSkills": "Ninguna todavía. Pídele que guarde cómo hizo algo como una habilidad.",
+      "openSkills": "Abrir las habilidades",
+      "sessionCount_one": "{{count}} sesión",
+      "sessionCount_other": "{{count}} sesiones",
+      "sessionCount_many": "{{count}} sesiones",
+      "facts_one": "{{count}} cosa que recuerda",
+      "facts_other": "{{count}} cosas que recuerda",
+      "facts_many": "{{count}} cosas que recuerda",
+      "skills_one": "{{count}} habilidad",
+      "skills_other": "{{count}} habilidades",
+      "skills_many": "{{count}} habilidades",
+      "sessionsMore_many": "Mostrar {{count}} más",
+      "routines": "Rutinas"
+    },
+    "sessionLine_one": "{{count}} sesión",
+    "sessionLine_other": "{{count}} sesiones",
+    "sessionBeside": {
+      "label": "Sesión",
+      "back": "Volver a la actividad",
+      "close": "Cerrar la sesión lateral",
+      "openFull": "Abrir en su propia página"
+    },
+    "sessionLine_many": "{{count}} sesiones"
   },
   "settings": {
     "back": "Volver al chat",
@@ -552,50 +590,15 @@
       "permissions": "Permisos",
       "routines": "Rutinas",
       "homeHost": "Máquina principal",
-      "gateways": "Canales"
+      "gateways": "Canales",
+      "computer": "Ordenador"
     },
     "profile": {
       "title": "Perfil",
       "name": "Nombre",
       "description": "Descripción",
       "descriptionPlaceholder": "Qué hace, en una línea",
-      "color": "Color",
-      "colors": {
-        "mint": "Menta",
-        "tangerine": "Mandarina",
-        "snow": "Nieve",
-        "sky": "Cielo",
-        "lilac": "Lila",
-        "lemon": "Limón",
-        "coral": "Coral",
-        "moss": "Musgo"
-      },
-      "face": "Cara",
-      "faceHat": "Sombrero",
-      "faceEyes": "Ojos",
-      "faceMouth": "Boca",
-      "faceReset": "Usar su propia cara",
-      "faces": {
-        "hat": {
-          "fedora": "Fedora",
-          "porkpie": "Porkpie",
-          "bowler": "Bombín",
-          "tophat": "Chistera",
-          "cap": "Gorra",
-          "beanie": "Gorro"
-        },
-        "eyes": {
-          "dots": "Puntos",
-          "happy": "Contentos",
-          "wink": "Guiño",
-          "big": "Grandes"
-        },
-        "mouth": {
-          "smile": "Sonrisa",
-          "grin": "Risa",
-          "o": "Sorpresa"
-        }
-      },
+      "character": "Personaje",
       "group": "Grupo de la barra lateral",
       "groupHint": "Dónde aparece en la barra lateral de Empleados",
       "newGroup": "Nuevo grupo en la barra lateral",
@@ -653,6 +656,9 @@
       "reload": "Recargar",
       "history": "Historial de revisiones",
       "historyFailed": "No se ha podido cargar el historial de revisiones.",
+      "loadOlder": "Cargar revisiones anteriores",
+      "loadingOlder": "Cargando…",
+      "olderFailed": "No se han podido cargar las revisiones anteriores.",
       "loadFailed": "No se han podido cargar las instrucciones.",
       "you": "Tú",
       "bot": "Bot",
@@ -738,13 +744,27 @@
       "onlyBot": "Solo la usa el bot",
       "loadFailed": "No se pudieron cargar las habilidades.",
       "deleteFailed": "No se pudo borrar la habilidad.",
+      "pin": "Fijar {{name}}: el orden nunca la archiva ni la fusiona",
+      "unpin": "Dejar de fijar {{name}}",
+      "pinned": "Fijada",
+      "updateFailed": "No se pudo cambiar la habilidad.",
+      "allArchived": "Todas las habilidades están archivadas. Restaura una abajo o añade una nueva.",
+      "archived": {
+        "count_one": "Archivadas · {{count}}",
+        "count_many": "Archivadas · {{count}}",
+        "count_other": "Archivadas · {{count}}",
+        "hint": "Guardadas porque no se usaban o se fusionaron en otra habilidad. El bot ya no las ve, y siguen contando para sus 50.",
+        "meta": "Archivada el {{date}}",
+        "restore": "Restaurar",
+        "restoreNamed": "Restaurar {{name}}",
+        "restoring": "Restaurando…"
+      },
       "builtIn": {
         "count_one": "Integradas · {{count}}",
         "count_other": "Integradas · {{count}}",
         "count_many": "Integradas · {{count}}",
         "hint": "Oppenheimer se las da a todos los bots. Puedes leerlas, pero no cambiarlas ni borrarlas.",
         "meta": "Integrada en Oppenheimer",
-        "view": "Ver {{name}}",
         "readOnly": "Integrada en Oppenheimer, solo lectura"
       },
       "dialog": {
@@ -773,6 +793,9 @@
       "title": "Rutinas",
       "empty": "Las rutinas son tareas que este bot ejecuta según un horario o cuando pasa algo. Pídele en el chat que configure una.",
       "askInChat": "Pedir en el chat",
+      "loadMore": "Cargar más rutinas",
+      "loadingMore": "Cargando rutinas…",
+      "moreFailed": "No se han podido cargar más rutinas.",
       "schedule": "Horario · {{when}}",
       "github": "GitHub · {{when}}",
       "gmail": "Gmail · {{when}}",
@@ -868,6 +891,20 @@
         "loadFailed": "No se pudo leer cómo está la cuenta de Gmail de esta rutina."
       }
     },
+    "runtime": {
+      "title": "Dónde trabaja",
+      "oppenheimer": "En Oppenheimer",
+      "oppenheimerHint": "Sus turnos se ejecutan en Oppenheimer, con las herramientas de Oppenheimer.",
+      "host": "En su casa, en su host",
+      "hostHint": "Sus turnos se ejecutan como Claude Code en su propia carpeta allí, con la shell y los archivos de ese host, y las herramientas de Oppenheimer.",
+      "needsHost": "Elige primero un host.",
+      "needsProvider": "Solo los bots de Anthropic y GLM pueden trabajar en su host.",
+      "discard": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "Guardado",
+      "failed": "No se pudo cambiar dónde trabaja el bot."
+    },
     "homeHost": {
       "title": "Máquina principal",
       "machines": "Máquinas",
@@ -922,7 +959,7 @@
       "preset": {
         "ask": "Las herramientas que dejas en su valor por defecto siguen Pedir aprobación: todo lo que sale de Oppenheimer pregunta antes.",
         "auto": "Las herramientas que dejas en su valor por defecto siguen Auto: todo lo que sale de Oppenheimer pasa antes por un revisor, que deja ejecutarse lo que pediste y te deja el resto a ti. Una herramienta que pones en Preguntar siempre pregunta.",
-        "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también las que siempre preguntan. Enviar correo, y lo que pones en Preguntar o pide una regla, siguen esperando tu sí."
+        "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también enviar correo y las que siempre preguntan. Solo lo que pones en Preguntar o pide una regla sigue esperando tu sí."
       },
       "decisions": {
         "allow": "Permitir",
@@ -931,7 +968,7 @@
       },
       "decisionFor": "Qué hace {{tool}}",
       "reset": "Por defecto",
-      "perCall": "Cada llamada pregunta: nunca se permite para siempre.",
+      "perCall": "Con Preguntar y Auto cada llamada pregunta: nunca se permite para siempre.",
       "groups": {
         "self": "Sí mismo",
         "sessions": "Sesiones y máquinas",
@@ -988,6 +1025,9 @@
       "numberSettings": "Ajustes del número",
       "add": "Añadir chats",
       "noneHere": "Este bot aún no responde por nombre a ningún chat de este número.",
+      "more_one": "{{count}} más en la página del número",
+      "more_many": "{{count}} más en la página del número",
+      "more_other": "{{count}} más en la página del número",
       "group": "Grupo",
       "person": "Persona",
       "remove": "Quitar",
@@ -1004,6 +1044,7 @@
       "nowNone": "sin respuesta",
       "anotherBot": "otro bot",
       "noCandidates": "Ningún chat coincide.",
+      "firstOnly": "Se muestran los primeros {{shown}} de {{total}}. Busca por nombre o número para encontrar el resto.",
       "addCount_one": "Añadir {{count}} chat",
       "addCount_other": "Añadir {{count}} chats",
       "addCount_many": "Añadir {{count}} chats",
@@ -1068,6 +1109,46 @@
       "newCode": "Nuevo código",
       "copy": "Copiar",
       "copied": "Copiado"
+    },
+    "computer": {
+      "title": "Ordenador",
+      "failed": "No se pudo leer el ordenador del bot. Comprueba que su host está en línea y vuelve a intentarlo.",
+      "refresh": "Actualizar",
+      "refreshing": "Actualizando…",
+      "notOnHost": "Este bot no tiene ordenador",
+      "notOnHostBody": "Sus turnos se ejecutan en Oppenheimer, así que no guarda archivos en ninguna máquina. Haz que trabaje en su casa desde Máquina principal para darle uno.",
+      "openHomeHost": "Abrir Máquina principal",
+      "notLaidOut": "Aún no tiene casa",
+      "notLaidOutBody": "Su casa se crea en su primer turno en su host. Envíale un mensaje para empezar.",
+      "openChat": "Abrir el chat",
+      "hostOffline": "El host está desconectado",
+      "hostOfflineBody": "Inicia el runner en la máquina principal del bot y actualiza.",
+      "notSupported": "El runner aún no puede mostrar esto",
+      "notSupportedBody": "Actualiza el runner en la máquina principal del bot y actualiza.",
+      "jobs": "Trabajos",
+      "files": "Archivos",
+      "noJobs": "Aún no hay trabajos.",
+      "jobState": {
+        "running": "En marcha",
+        "succeeded": "Hecho",
+        "failed": "Falló",
+        "cancelled": "Detenido",
+        "timed_out": "Sin tiempo",
+        "lost": "Perdido"
+      },
+      "jobFailedWith": "Falló, código {{code}}",
+      "jobStarted": "Empezó hace {{age}}",
+      "jobStartedNow": "Empezó hace un momento",
+      "homeFolder": "Casa",
+      "truncated": "Se muestran los primeros 2.000 archivos y carpetas.",
+      "fileOf": "Leyendo el archivo en el host del bot…",
+      "logOf": "Leyendo el registro en el host del bot…",
+      "fileCut": "se muestran sus primeros 64 KB",
+      "logCut": "se muestran sus últimos 64 KB",
+      "fileFailed": "No se pudo leer el archivo.",
+      "binary": "Este archivo no es texto, así que no se puede mostrar aquí.",
+      "emptyFile": "El archivo está vacío.",
+      "emptyLog": "El trabajo aún no ha escrito nada."
     }
   },
   "delete": {

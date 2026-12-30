@@ -5,6 +5,10 @@ paths:
 
 # API Configuration Rules
 
+What a list answers, what a response holds, and how errors and logs are written is
+[`apps/api/CONTRIBUTING.md`](../../apps/api/CONTRIBUTING.md), sections 3, 7, 8 and 9.
+No tool loads that file: open it.
+
 ## One `.env`, at the root of the repo
 
 There is **one `.env`, at the workspace root**, and the root `.env.example` is
@@ -20,10 +24,15 @@ its documentation. Never add a per-package `.env` or `.env.example`.
   containers. `vercel env pull` writes `.env.local`, which therefore silently
   overrides `.env`.
 - Entry points load it as their first import: `import '@oppenheimer/env/load';`
-  (`main.ts`, `config/data-source.ts`, `database/seed.ts`,
+  (`config/instrument.ts`, itself `main.ts`'s first import,
+  `config/data-source.ts`, `database/seed.ts`,
   `openapi-env.ts` (for `generate-openapi.ts`), `auth/infrastructure/better-auth.config.ts`). Do not import `dotenv/config` —
   it resolves `.env` against `process.cwd()`, which is exactly the fragility
   `@oppenheimer/env` replaces.
+- `config/instrument.ts` starts the error reporter, which patches Nest, Express
+  and the drivers as they load. Nothing it imports may load one of them, a config
+  made with `registerAs` included: what it shares with one is a plain function,
+  as `errorReportingConfig()` is.
 - `apps/web` does not use the loader: `vite.config.ts` points `envDir` at the
   workspace root.
 
@@ -50,10 +59,10 @@ config**, and the code must work without it. Model absence honestly:
   module scope, reads the same parsed section through `databaseConfigFromEnv()`
   rather than `process.env`.
 - Declare the feature in `resolveCapabilities()`
-  (`src/capabilities/capabilities.module.ts`). The resolved set — currently
-  `google_oauth`, `github_oauth`, `github_app`, `s3_storage`,
-  `email_delivery`, `hosts`, `session_namer` — is computed once at boot and
-  logged at startup, so a self-hoster learns what the deployment can do from
+  (`src/capabilities/capabilities.module.ts`). The resolved set, whose names are
+  `DEPLOYMENT_CAPABILITIES` in
+  `packages/shared/src/types/deployment-capabilities.ts`, is computed once at
+  boot and logged at startup, so a self-hoster learns what the deployment can do from
   the log. Only the **client-facing subset** (`CLIENT_CAPABILITIES` in
   `@oppenheimer/shared`) is served by `GET /health/capabilities`, so clients
   can hide UI for capabilities that are off. Server-internal
@@ -87,6 +96,19 @@ strictly (`z.string().min(8)`) and fail fast and loud at boot, as
 removes a feature rather than breaking the app. Say which one a key is in a
 comment in the config file.
 
+## Where a constant lives
+
+| The value is | It lives in |
+| --- | --- |
+| how a module tunes its own work and a person may want to change (a page read at a time, a batch) | that module's section in `src/config/` |
+| a business rule or its default | the owning domain policy |
+| vocabulary two files or an API contract share (a role, a status) | a constant object in `packages/shared`, its type and Zod schema derived from it |
+| a length of time, or arithmetic on calendar days | `Duration` and the calendar-day functions of `@oppenheimer/shared/time`, never `86_400_000` |
+| a private detail of one file | that file |
+
+A section entry gets no environment variable unless a deployment has a reason to
+set it: `admin.config.ts` has none.
+
 ## Reading config in services — private getters, not inline lookups
 
 Don't scatter `configService.get(...)` calls and their `?? default` ternaries
@@ -94,34 +116,39 @@ through a handler's `execute()`. Wrap each config-derived value in a named
 `private get` accessor and let `execute()` read the intent, not the plumbing.
 This keeps the method readable and the fallbacks in one place.
 
+**The compiler does not compare the name of a setting with the settings there
+are**; only the practice `unknown-setting` does. A new `registerAs` config goes in
+`load` in `app.module.ts`, and a key is read as its `config/*.config.ts` spells it.
+A wrong name answers `undefined`, which reads as a feature nobody switched on.
+
+**A key that its schema gives a value, or stops the start without, is read with
+`getOrThrow`.** A `?? default` beside it is a second default, and beside a secret a
+made-up one (`setting-default-typed-twice`). `get` is for a key a deployment may
+leave out.
+
 ```typescript
-// WRONG — inline lookups + nested ternaries in the use case
-async execute(command: SendInvitationCommand): Promise<void> {
-  const frontendUrl = this.configService.get<string>('app.frontendUrl') ?? '';
-  const acceptUrl =
-    command.acceptUrl ??
-    this.configService.get<string>('invitations.acceptUrl') ??
-    `${frontendUrl}/accept-invitation`;
+// WRONG — the lookups and their fallbacks stand in the method
+async synthesize(text: string): Promise<Buffer> {
+  const baseUrl =
+    this.config.get<string>('voice.ttsBaseUrl') ?? this.config.get<string>('voice.sttBaseUrl');
+  const model = this.config.get<string>('voice.ttsModel');
+  if (!baseUrl || !model) throw new VoiceSynthesisNotConfiguredError();
   // ...
 }
 
-// CORRECT — the use case reads `command.x ?? this.defaultX`
-async execute(command: SendInvitationCommand): Promise<void> {
-  await this.mailer.sendInvitation({
-    acceptUrl: command.acceptUrl ?? this.defaultAcceptUrl,
-    // ...
-  });
+// CORRECT — the method names what it needs, and a getter knows where that comes from
+async synthesize(text: string): Promise<Buffer> {
+  const { baseUrl, model } = this;
+  if (!baseUrl || !model) throw new VoiceSynthesisNotConfiguredError();
+  // ...
 }
 
-private get frontendUrl(): string {
-  return this.configService.get<string>('app.frontendUrl') ?? '';
+private get baseUrl(): string | undefined {
+  return this.config.get<string>('voice.ttsBaseUrl') ?? this.config.get<string>('voice.sttBaseUrl');
 }
 
-private get defaultAcceptUrl(): string {
-  return (
-    this.configService.get<string>('invitations.acceptUrl') ??
-    `${this.frontendUrl}/accept-invitation`
-  );
+private get model(): string | undefined {
+  return this.config.get<string>('voice.ttsModel');
 }
 ```
 
@@ -138,14 +165,14 @@ a pure function or policy in `domain/` that **takes the values as arguments**.
   ceilings from config and hands them, with the workspace's saved overrides,
   to `resolveAutomationLimits` in `domain/automation-limits.policy.ts`.
 
-So a policy spec passes numbers, not a mocked `ConfigService`, and a setting's
-key and default live once, in the reader. The domain cannot import
+So a policy spec passes numbers, not a mocked `ConfigService`. A setting's key
+lives once, in the reader, and its default once, in its schema: only one that a
+deployment may leave out has its fallback in the reader. The domain cannot import
 `@nestjs/config` anyway (`nestjs-architecture.md`); this is the shape that
 keeps the rule there instead of moving it into the reader.
 
-Config files (`config/*.config.ts`) still own env parsing/validation via Zod;
-normalize blank env vars (`FOO=`) to `undefined` before validation so
-`.url().optional()` and friends still boot (e.g. an `orUndefined` helper).
+Config files (`config/*.config.ts`) still parse and validate the environment with
+Zod.
 
 ## Controllers
 
@@ -169,19 +196,39 @@ fails `generate:openapi` and lists the collisions, so a new controller class
 needs a name no other module uses (`FindThingsHttpController`, never
 `ListHttpController`), and a façade method a name unique in the API.
 
+Say what a name does not: the operation's `summary` says what it does, and its
+`description`, which every operation has, what it refuses and what it leaves as it
+was. A response property has one when its unit or its meaning is not plain from the
+name. One that repeats the name is noise. **A nullable response field says when it is null**: "Null until
+the runner has reported", not "The note, or null".
+
 ## Validation
 
-- Request DTOs use Zod schemas from `packages/shared`
-- All user input is sanitized via `SanitizePipe` (strips HTML) and validated via
-  `nestjs-zod`'s `ZodValidationPipe`; both are registered globally in `apps/api/src/main.ts`.
-  A body whose strings are code or a transcript (JSON in a string, a message to an agent)
-  marks its DTO `@KeepsMarkup()`: stripping `<…>` there corrupts it, and it is never
-  rendered as HTML
+- Request DTOs use Zod schemas from `packages/shared`: a class that extends
+  `createZodDto(schema)`, imported as a value where the route takes it. The pipe
+  below asks that class for its schema. An interface or a type gives it none, so a
+  body of any shape goes through, up to the 512 KB that the app takes, and
+  `pnpm check:practices` refuses it (`unparsed-body`). No pipe runs on a header:
+  take each by its name, never `@Headers()` whole
+- A body, a query and a route parameter go through `SanitizePipe` and then
+  `nestjs-zod`'s `ZodValidationPipe`, both registered globally in
+  `apps/api/src/main.ts`. The first only makes text storable: it drops NUL and
+  replaces a lone surrogate half, which Postgres refuses. It keeps `<`, `>` and
+  markup as typed and leaves a field named `…password` untouched, so whoever writes
+  user text into HTML escapes it there
 - Paginated list queries extend `paginationSchema` from `@oppenheimer/shared` (its bounds are
-  `PAGINATION`); the controller builds the response `meta` with `toPageMeta` from
-  `@oppenheimer/backend-core`
+  `PAGINATION`); the mapper builds the page and its `meta`, with `toPageMeta` from
+  `@oppenheimer/backend-core`, and the controller answers it
+- A list the workspace grows is paged. One that something keeps small says so: a
+  `GET` that answers a bare array on a `// Bounded: <why>` line, or
+  `pnpm check:api-structure` fails it, and any other whole list as
+  `apps/api/CONTRIBUTING.md`, section 3, says
 
 ## Rate limiting
+
+A route with a `@Throttle` of its own must document its 429 (`RATE_001`). The global
+limit is not repeated on every route: `apps/docs/docs/errors.md` says any route can
+answer it.
 
 Apply `@Throttle()` on public-facing endpoints:
 
@@ -243,24 +290,33 @@ Request logging comes from `LoggingModule` in `@oppenheimer/backend-core`
   drop them (and redact credential headers as a backstop) — log only the
   specific fields a handler knows are safe.
 - **Structured fields, one object per line.** Nest prints one line per
-  argument, so `logger.log('Saved', { userId })` emits two lines. Hoist fields
+  argument, so `logger.log('Saved', { taskId })` emits two lines. Hoist fields
   to the top level of a single object instead:
 
   ```typescript
   // WRONG — two log lines; fields never attach to the message
-  this.logger.log("Saved user", { userId });
+  this.logger.log("Saved task", { taskId });
 
   // CORRECT — one JSON line with searchable top-level fields
-  this.logger.log({ message: "Saved user", userId });
+  this.logger.log({ message: "Saved task", taskId });
   ```
 
-- **Errors pass the stack as the second argument.** Passing the error object
-  itself loses the trace:
+- **An event worth searching for has a typed builder** in
+  `application/<subject>-log.factory.ts`, with a literal `message` and a
+  parameter for each field that may be logged. Copy
+  `automations/application/runs/automation-run-log.factory.ts`. Which events those
+  are: `apps/api/CONTRIBUTING.md`, section 9.
+
+- **Errors pass the stack as the second argument, through `loggedStack`.**
+  Passing the error object itself loses the trace, and a raw stack or message
+  can quote a bound value or a model provider's answer. `loggedStack(error)` and
+  `loggedError(error)` (`@oppenheimer/backend-core`) cap the text and leave that
+  out:
 
   ```typescript
   this.logger.error(
     { message: "Subscription sync failed", subscriptionId },
-    error instanceof Error ? error.stack : String(error),
+    loggedStack(error),
   );
   ```
 

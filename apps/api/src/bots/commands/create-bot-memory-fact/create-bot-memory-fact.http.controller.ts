@@ -18,9 +18,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotMemoryFactMapper } from '../../bot-memory-fact.mapper';
-import type { BotMemoryFactEntity } from '../../domain/bot-memory-fact.entity';
+import type { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
 import { BotMemoryFactResponseDto } from '../../dtos/bot-memory-fact.response.dto';
+import { BotMemoryFactResponseMapper } from '../../dtos/bot-memory-fact-response.mapper';
 import { FindBotMemoryFactQuery } from '../../queries/find-bot-memory-fact/find-bot-memory-fact.query';
 import { CreateBotMemoryFactCommand } from './create-bot-memory-fact.command';
 import { CreateBotMemoryFactRequest } from './create-bot-memory-fact.request.dto';
@@ -35,7 +35,7 @@ export class CreateBotMemoryFactHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotMemoryFactMapper,
+    private readonly mapper: BotMemoryFactResponseMapper,
   ) {}
 
   @Post(':id/memory')

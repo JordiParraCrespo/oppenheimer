@@ -3,7 +3,6 @@
  * says only that today's call sites conform; these are the shapes that must
  * fail and the ones that must not.
  */
-// oppenheimer:begin web
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { queryStateSlotProblems } from './query-state-slots.mjs';
@@ -52,4 +51,3 @@ test("a nested root's slots do not count for the root around it", () => {
   assert.equal(reported.length, 1);
   assert.match(reported[0], /^3: <QueryState> without QueryState\.Error —/);
 });
-// oppenheimer:end web

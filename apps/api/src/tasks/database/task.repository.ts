@@ -1,30 +1,39 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { foreignKeyViolationOf, OutboxService, uniqueViolationOf } from '@oppenheimer/backend-ddd';
 import type { TaskStatus } from '@oppenheimer/shared';
+import type { PlanSummaryTask } from '@oppenheimer/shared/plan';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository } from 'typeorm';
 import type { TaskEntity, TaskSessionLink } from '../domain/task.entity';
 import { rankBetween } from '../domain/task-rank.policy';
-import { PlanEventMapper } from '../plan-event.mapper';
-import { TaskMapper } from '../task.mapper';
 import { TaskResource } from '../tasks.resource';
+import { PlanEventMapper } from './plan-event.mapper';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
+import { SUMMARY_COLUMNS, TaskMapper } from './task.mapper';
 import { TaskOrmEntity } from './task.orm-entity';
 import type {
   TaskAttachOutcome,
+  TaskBreakdown,
+  TaskColumnFilter,
+  TaskColumnPage,
+  TaskCounts,
   TaskInsertOutcome,
   TaskListFilter,
+  TaskListKey,
+  TaskListPage,
   TaskMoveOutcome,
   TaskPlacement,
   TaskRepositoryPort,
+  TaskSaveOutcome,
   TaskWriteOutcome,
 } from './task.repository.port';
+import { narrowToTaskList } from './task-list.repository';
 import { TaskSessionOrmEntity } from './task-session.orm-entity';
 
-const UNIQUE_VIOLATION = '23505';
-const FOREIGN_KEY_VIOLATION = '23503';
+/** A task's milestone, held to the task's project: refused once the milestone moved or went. */
+const MILESTONE_CONSTRAINT = 'FK_task_milestone';
 const RANK_CONSTRAINT = 'UQ_task_rank';
 const IDEMPOTENCY_CONSTRAINT = 'UQ_task_idempotency_key';
 const SESSION_KEY = 'FK_task_session_session';
@@ -55,29 +64,152 @@ export class TaskRepository
     super();
   }
 
-  async findAll(scope: AccessScope, filter: TaskListFilter): Promise<TaskEntity[]> {
-    const query = this.scopedQuery(scope).orderBy('task.status').addOrderBy('task.rank');
-    if (filter.projectId) query.andWhere('task.projectId = :projectId', filter);
-    if (filter.milestoneId) query.andWhere('task.milestoneId = :milestoneId', filter);
-    if (filter.dueFrom) query.andWhere('task.dueDate >= :dueFrom', filter);
-    if (filter.dueTo) query.andWhere('task.dueDate <= :dueTo', filter);
-    if (filter.sessionId) {
-      query.andWhere(
-        `task.id IN (SELECT link."taskId" FROM task_session link
-                      WHERE link."organizationId" = task."organizationId"
-                        AND link."sessionId" = :sessionId)`,
-        filter,
-      );
+  async findSummaryTasks(scope: AccessScope, filter: TaskListFilter): Promise<PlanSummaryTask[]> {
+    const records = await this.listQuery(scope, filter)
+      .select(SUMMARY_COLUMNS.map((column) => `task.${column}`))
+      .orderBy('task.status', 'ASC')
+      .addOrderBy('task.rank', 'ASC')
+      .getMany();
+    return records.map((record) => this.mapper.toSummaryTask(record));
+  }
+
+  async findPage(
+    scope: AccessScope,
+    filter: TaskListFilter,
+    limit: number,
+    after?: TaskListKey,
+  ): Promise<TaskListPage> {
+    // UQ_task_rank ("organizationId", status, rank) is the whole list in board
+    // order, and (status, rank) is unique in an organization, so it is the
+    // whole keyset. A narrow filter starts from its own index instead:
+    // IDX_task_due for a window or a day's due dates, IDX_task_focus for a
+    // day's TODO dates, IDX_task_awaiting_triage for the Inbox's.
+    const page = this.listQuery(scope, filter)
+      .orderBy('task.status', 'ASC')
+      .addOrderBy('task.rank', 'ASC')
+      .limit(limit + 1);
+    if (after) {
+      page.andWhere('(task.status, task.rank) > (:afterStatus, :afterRank)', {
+        afterStatus: after.status,
+        afterRank: after.rank,
+      });
     }
-    const records = await query.getMany();
-    const links = await this.linksOf(records.map((record) => record.id));
-    return records.map((record) => this.mapper.toDomain(record, links.get(record.id)));
+    const [records, total] = await Promise.all([
+      page.getMany(),
+      this.listQuery(scope, filter).getCount(),
+    ]);
+    const items = records.slice(0, limit);
+    const links = await this.linksOf(items);
+    const last = items[items.length - 1];
+    return {
+      items: items.map((record) => this.mapper.toDomain(record, links.get(record.id))),
+      total,
+      next: records.length > limit && last ? { status: last.status, rank: last.rank } : null,
+    };
+  }
+
+  /** The caller's tasks under every filter of the list; each one narrows. */
+  private listQuery(scope: AccessScope, filter: TaskListFilter) {
+    return narrowToTaskList(this.scopedQuery(scope), filter);
+  }
+
+  async findBreakdown(scope: AccessScope): Promise<TaskBreakdown> {
+    // One pass over the caller's tasks, grouped twice: per project (every
+    // task has one) and per milestone (those that have one).
+    const rows = await this.scopedQuery(scope)
+      .select('task.projectId', 'projectId')
+      .addSelect('task.milestoneId', 'milestoneId')
+      .addSelect('count(*)::int', 'total')
+      .addSelect(`count(*) FILTER (WHERE task.status = 'done')::int`, 'done')
+      .groupBy('GROUPING SETS ((task.projectId), (task.milestoneId))')
+      .getRawMany<{
+        projectId: string | null;
+        milestoneId: string | null;
+        total: number;
+        done: number;
+      }>();
+    const projects: TaskBreakdown['projects'] = [];
+    const milestones: TaskBreakdown['milestones'] = [];
+    for (const row of rows) {
+      const tally = { total: row.total, done: row.done };
+      if (row.projectId) projects.push({ projectId: row.projectId, ...tally });
+      else if (row.milestoneId) milestones.push({ milestoneId: row.milestoneId, ...tally });
+    }
+    return {
+      total: projects.reduce((sum, row) => sum + row.total, 0),
+      projects,
+      milestones,
+    };
+  }
+
+  async findColumnPage(
+    scope: AccessScope,
+    status: TaskStatus,
+    filter: TaskColumnFilter,
+    limit: number,
+    afterRank?: string,
+  ): Promise<TaskColumnPage> {
+    // UQ_task_rank ("organizationId", status, rank) is the column in board
+    // order; narrowed to projects, IDX_task_project_column adds the project
+    // ahead of it. The rank is unique in an organization's column, so it is the
+    // whole keyset.
+    const column = () =>
+      this.filteredQuery(scope, filter).andWhere('task.status = :status', { status });
+    const page = column()
+      .orderBy('task.rank', 'ASC')
+      .limit(limit + 1);
+    if (afterRank) page.andWhere('task.rank > :afterRank', { afterRank });
+    const [records, total] = await Promise.all([page.getMany(), column().getCount()]);
+    const items = records.slice(0, limit);
+    const links = await this.linksOf(items);
+    const last = items[items.length - 1];
+    return {
+      items: items.map((record) => this.mapper.toDomain(record, links.get(record.id))),
+      total,
+      nextRank: records.length > limit && last ? last.rank : null,
+    };
+  }
+
+  async findCounts(
+    scope: AccessScope,
+    filter: TaskColumnFilter,
+    today: string,
+  ): Promise<TaskCounts> {
+    const query = this.filteredQuery(scope, filter)
+      .select(`count(*) FILTER (WHERE task.status <> 'done')::int`, 'open')
+      .addSelect(`count(*) FILTER (WHERE task.status = 'doing')::int`, 'doing')
+      .addSelect(`count(*) FILTER (WHERE task.status = 'done')::int`, 'done')
+      // A date column compared with the reader's day: due that day is not overdue.
+      .addSelect(
+        `count(*) FILTER (WHERE task.status <> 'done' AND task.dueDate < CAST(:today AS date))::int`,
+        'overdue',
+      )
+      .setParameter('today', today);
+    const row = await query.getRawOne<TaskCounts>();
+    return {
+      open: row?.open ?? 0,
+      doing: row?.doing ?? 0,
+      done: row?.done ?? 0,
+      overdue: row?.overdue ?? 0,
+    };
+  }
+
+  /** The caller's tasks narrowed as the board is: to its projects and its milestone, when set. */
+  private filteredQuery(scope: AccessScope, filter: TaskColumnFilter) {
+    const query = this.scopedQuery(scope);
+    if (filter.projectIds) {
+      query.andWhere('task.projectId IN (:...projectIds)', { projectIds: filter.projectIds });
+    }
+    if (filter.milestoneId) {
+      query.andWhere('task.milestoneId = :milestoneId', { milestoneId: filter.milestoneId });
+    }
+    return query;
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<TaskEntity>> {
     const record = await this.scopedQuery(scope).andWhere('task.id = :id', { id }).getOne();
     if (!record) return None;
-    const links = await this.linksOf([record.id]);
+    const links = await this.linksOf([record]);
     return Some(this.mapper.toDomain(record, links.get(record.id)));
   }
 
@@ -89,7 +221,8 @@ export class TaskRepository
       });
       return outcome === 'version-conflict' ? 'placed' : outcome;
     } catch (error) {
-      if (!task.idempotencyKey || !violated(error, UNIQUE_VIOLATION, IDEMPOTENCY_CONSTRAINT)) {
+      if (foreignKeyViolationOf(error) === MILESTONE_CONSTRAINT) return 'milestone-changed';
+      if (!task.idempotencyKey || uniqueViolationOf(error) !== IDEMPOTENCY_CONSTRAINT) {
         throw error;
       }
       // A retry of a create that already landed: answer the task it made.
@@ -102,23 +235,33 @@ export class TaskRepository
     }
   }
 
-  async saveFields(task: TaskEntity): Promise<TaskWriteOutcome> {
-    return this.writing(task, (manager) =>
-      this.writeRow(manager, task, {
-        title: task.title,
-        notes: task.notes,
-        dueDate: task.dueDate,
-        dueTime: task.dueTime,
-        focusDate: task.focusDate,
-        offTodo: task.offTodo,
-        priority: task.priority,
-        projectId: task.projectId,
-        milestoneId: task.milestoneId,
-        blockedReason: task.blockedReason,
-        blockedAt: task.blockedAt,
-        ...triaged(task),
-      }),
-    );
+  async saveFields(task: TaskEntity): Promise<TaskSaveOutcome> {
+    try {
+      return await this.writing(task, (manager) =>
+        this.writeRow(
+          manager,
+          task,
+          {
+            title: task.title,
+            notes: task.notes,
+            dueDate: task.dueDate,
+            dueTime: task.dueTime,
+            focusDate: task.focusDate,
+            offTodo: task.offTodo,
+            priority: task.priority,
+            projectId: task.projectId,
+            milestoneId: task.milestoneId,
+            blockedReason: task.blockedReason,
+            blockedAt: task.blockedAt,
+            ...triaged(task),
+          },
+          { version: task.expectedVersion ?? task.version, ...task.filingRead },
+        ),
+      );
+    } catch (error) {
+      if (foreignKeyViolationOf(error) === MILESTONE_CONSTRAINT) return 'milestone-changed';
+      throw error;
+    }
   }
 
   async saveTriage(task: TaskEntity): Promise<void> {
@@ -190,7 +333,7 @@ export class TaskRepository
     } catch (error) {
       task.clearEvents();
       task.clearChanges();
-      if (violated(error, FOREIGN_KEY_VIOLATION, SESSION_KEY)) return 'session-not-found';
+      if (foreignKeyViolationOf(error) === SESSION_KEY) return 'session-not-found';
       throw error;
     }
   }
@@ -252,13 +395,16 @@ export class TaskRepository
   }
 
   /**
-   * Update the task's row and bump its version, only while it holds the version
-   * the writer named when it named one.
+   * Update the task's row and bump its version, only while it holds what
+   * `expected` names: the version the writer named, if any, unless told otherwise.
    */
   private async writeRow(
     manager: EntityManager,
     task: TaskEntity,
     set: Partial<Omit<TaskOrmEntity, 'version'>>,
+    expected: Partial<Pick<TaskOrmEntity, 'version' | 'projectId' | 'milestoneId'>> = {
+      version: task.expectedVersion ?? undefined,
+    },
   ): Promise<void> {
     const query = manager
       .createQueryBuilder()
@@ -268,8 +414,14 @@ export class TaskRepository
         id: task.id,
         organizationId: task.organizationId,
       });
-    if (task.expectedVersion !== null) {
-      query.andWhere('version = :expected', { expected: task.expectedVersion });
+    const { version, projectId, milestoneId } = expected;
+    if (version !== undefined) query.andWhere('version = :version', { version });
+    if (projectId !== undefined)
+      query.andWhere('"projectId" = :readProject', { readProject: projectId });
+    if (milestoneId !== undefined) {
+      query.andWhere('"milestoneId" IS NOT DISTINCT FROM CAST(:readMilestone AS uuid)', {
+        readMilestone: milestoneId,
+      });
     }
     const result = await query.execute();
     if (result.affected !== 1) throw new VersionConflict();
@@ -290,7 +442,7 @@ export class TaskRepository
       } catch (error) {
         // The midpoint is read again on the next try, and the task that took
         // this key is then one of its neighbours.
-        if (tries < RANK_ATTEMPTS && violated(error, UNIQUE_VIOLATION, RANK_CONSTRAINT)) continue;
+        if (tries < RANK_ATTEMPTS && uniqueViolationOf(error) === RANK_CONSTRAINT) continue;
         throw error;
       }
     }
@@ -336,21 +488,35 @@ export class TaskRepository
       status: task.status,
       rank: task.rank,
       completedAt: task.completedAt,
-      blockedReason: task.blockedReason,
-      blockedAt: task.blockedAt,
+      // Only Done unblocks: elsewhere a block made since the task was read stays.
+      ...(task.status === 'done' && { blockedReason: null, blockedAt: null }),
     });
   }
 
   /**
    * The links of tasks the caller already reached through the scoped read. Never
-   * called with an id that did not come from one.
+   * called with a task that did not come from one. The ids go in grouped by
+   * their workspace, so each group reads PK_task_session ("organizationId",
+   * "taskId", …) from its leading key; the task id alone scans the table.
+   * A read across workspaces (a bypass scope) is one group per workspace.
    */
-  private async linksOf(taskIds: readonly string[]): Promise<Map<string, TaskSessionOrmEntity[]>> {
+  private async linksOf(
+    tasks: readonly Pick<TaskOrmEntity, 'id' | 'organizationId'>[],
+  ): Promise<Map<string, TaskSessionOrmEntity[]>> {
     const byTask = new Map<string, TaskSessionOrmEntity[]>();
-    if (taskIds.length === 0) return byTask;
-    const rows = await this.repository.manager
-      .getRepository(TaskSessionOrmEntity)
-      .find({ where: { taskId: In([...taskIds]) } });
+    if (tasks.length === 0) return byTask;
+    const idsByOrganization = new Map<string, string[]>();
+    for (const task of tasks) {
+      const ids = idsByOrganization.get(task.organizationId) ?? [];
+      ids.push(task.id);
+      idsByOrganization.set(task.organizationId, ids);
+    }
+    const rows = await this.repository.manager.getRepository(TaskSessionOrmEntity).find({
+      where: [...idsByOrganization].map(([organizationId, taskIds]) => ({
+        organizationId,
+        taskId: In(taskIds),
+      })),
+    });
     for (const row of rows) {
       const list = byTask.get(row.taskId) ?? [];
       list.push(row);
@@ -367,12 +533,4 @@ export class TaskRepository
  */
 function triaged(task: TaskEntity): Partial<TaskOrmEntity> {
   return task.triagedAt ? { triagedAt: task.triagedAt } : {};
-}
-
-function violated(error: unknown, code: string, constraint: string): boolean {
-  const driver = (error as { driverError?: { code?: string; constraint?: string } }).driverError;
-  const own = error as { code?: string; constraint?: string };
-  return (
-    (driver?.code ?? own.code) === code && (driver?.constraint ?? own.constraint) === constraint
-  );
 }

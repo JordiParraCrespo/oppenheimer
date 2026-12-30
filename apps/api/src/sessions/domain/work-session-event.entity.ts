@@ -4,7 +4,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
   Entity,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 
 /** Who wrote the entry. A host and the control plane are not the same witness. */
 export type SessionEventSource = 'runner' | 'api';

@@ -20,5 +20,6 @@ export {
 export * from './lib/format-date';
 export * from './lib/format-day';
 export * from './lib/format-duration';
+export * from './lib/format-size';
 export { default as i18n, i18nReady } from './lib/i18n';
 export { type FailureHelp, type FailureReason, readableDetail } from './lib/start-failure';

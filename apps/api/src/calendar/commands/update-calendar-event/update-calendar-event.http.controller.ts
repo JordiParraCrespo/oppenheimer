@@ -18,9 +18,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { CalendarEventMapper } from '../../calendar-event.mapper';
 import type { CalendarEventEntity } from '../../domain/calendar-event.entity';
 import { CalendarEventResponseDto } from '../../dtos/calendar-event.response.dto';
+import { CalendarEventResponseMapper } from '../../dtos/calendar-event-response.mapper';
 import { FindCalendarEventQuery } from '../../queries/find-calendar-event/find-calendar-event.query';
 import { UpdateCalendarEventCommand } from './update-calendar-event.command';
 import { UpdateCalendarEventRequest } from './update-calendar-event.request.dto';
@@ -35,7 +35,7 @@ export class UpdateCalendarEventHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: CalendarEventMapper,
+    private readonly mapper: CalendarEventResponseMapper,
   ) {}
 
   @Patch('events/:id')
@@ -52,6 +52,11 @@ export class UpdateCalendarEventHttpController {
     status: 400,
     description: 'Times do not fit the day',
     code: 'CALENDAR_009',
+  })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'The times changed twice while this was being saved; nothing was written',
+    code: 'GENERIC.VERSION_CONFLICT',
   })
   async update(
     @CurrentAccessScope() scope: AccessScope,

@@ -1,7 +1,7 @@
 import type { BotApprovalDecision } from '@oppenheimer/shared';
-import { BotApprovalEntity } from '../../domain/bot-approval.entity';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import { decideApproval } from '../bot-approval-decision.policy';
+import { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { decideApproval } from '../approvals/bot-approval-decision.policy';
 
 /**
  * What each decision on a Needs input card owes, as one
@@ -37,8 +37,8 @@ function setup(asking: 'running' | 'completed' | 'gone' = 'completed') {
     organizationId: 'org-1',
     botId: 'bot-1',
     turnId: asked.id,
-    tool: 'start_session',
-    input: { task: 'Fix it' },
+    tool: 'sessions_start',
+    input: { task: 'Fix it', where: 'host' },
     summary: 'Start Claude Code on build-02',
     subject: { kind: 'project', key: 'p-1', label: 'XRP' },
   });
@@ -82,7 +82,7 @@ describe('decideApproval', () => {
     const { decide } = setup();
     const { effects } = decide('approve_for_subject');
     expect(effects.standing?.permission.getProps()).toMatchObject({
-      tool: 'start_session',
+      tool: 'sessions_start:host',
       subject: { kind: 'project', key: 'p-1', label: 'XRP' },
     });
   });

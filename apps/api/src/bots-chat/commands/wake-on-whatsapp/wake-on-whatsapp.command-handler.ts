@@ -1,6 +1,6 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotChannelWakeResolver } from '../../application/bot-channel-wake.resolver';
-import { whatsappTurn } from '../../domain/bot-whatsapp-turn.policy';
+import { BotChannelWakeResolver } from '../../application/channels/bot-channel-wake.resolver';
+import { whatsappTurn } from '../../domain/channels/bot-whatsapp-turn.policy';
 import { WakeOnWhatsappCommand } from './wake-on-whatsapp.command';
 
 /**

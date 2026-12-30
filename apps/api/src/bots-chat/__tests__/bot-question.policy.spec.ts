@@ -1,11 +1,11 @@
 import type { BotQuestion } from '@oppenheimer/shared';
-import { BotQuestionEntity } from '../domain/bot-question.entity';
+import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
 import {
   questionEvent,
   questionEventOf,
   questionsSummary,
   questionTurn,
-} from '../domain/bot-question.policy';
+} from '../domain/questions/bot-question.policy';
 
 /**
  * What the bot and the chat are told of a decided card of questions. The

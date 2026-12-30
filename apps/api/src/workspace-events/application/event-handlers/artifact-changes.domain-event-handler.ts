@@ -16,7 +16,7 @@ export class ArtifactChangesDomainEventHandler {
     private readonly bus: WorkspaceEventBusPort,
   ) {}
 
-  @OnEvent(ArtifactChangedDomainEvent.name)
+  @OnEvent(ArtifactChangedDomainEvent.name, { suppressErrors: false })
   async handle(
     event: Pick<ArtifactChangedDomainEvent, 'organizationId' | 'artifactId'>,
   ): Promise<void> {

@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
-import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
-import type { BotToolPermissionEntity } from '../domain/bot-tool-permission.entity';
+import type { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
+import { BotToolPermissionMapper } from './bot-tool-permission.mapper';
 import { BotToolPermissionOrmEntity } from './bot-tool-permission.orm-entity';
 import type { BotToolPermissionRepositoryPort } from './bot-tool-permission.repository.port';
 
@@ -68,15 +68,6 @@ export class BotToolPermissionRepository
         { organizationId, botId, tool },
       )
       .execute();
-  }
-
-  insertGrant(
-    grant: BotToolPermissionEntity,
-    max: number,
-  ): Promise<'inserted' | 'exists' | 'full' | 'missing'> {
-    return this.dataSource.transaction((manager) =>
-      insertGrantWithin(manager, this.mapper.toPersistence(grant), max),
-    );
   }
 
   async deleteGrant(scope: AccessScope, botId: string, grantId: string): Promise<boolean> {

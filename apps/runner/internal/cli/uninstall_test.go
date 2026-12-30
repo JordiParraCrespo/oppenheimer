@@ -11,16 +11,25 @@ import (
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/cli"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+
 	hostfake "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
+
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/memory"
+
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
+
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
+
 	svcapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/app"
+
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
+
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
@@ -51,6 +60,29 @@ func (s *identityStore) Clear() error {
 	return nil
 }
 
+// oneIdentity is a registry holding the one identity in store.
+type oneIdentity struct{ store *identityStore }
+
+func (r oneIdentity) Version() (int, error)     { return 2, nil }
+func (r oneIdentity) Migrate() (bool, error)    { return false, nil }
+func (r oneIdentity) Migrated() (string, error) { return "", nil }
+func (r oneIdentity) Accounts() ([]string, error) {
+	if r.store.cleared > 0 {
+		return nil, nil
+	}
+	return []string{r.store.identity.Account()}, nil
+}
+func (r oneIdentity) Store(string) (pairapp.Store, error) { return r.store, nil }
+func (r oneIdentity) Add(string) error                    { return nil }
+func (r oneIdentity) Remove(string) error                 { return nil }
+func (r oneIdentity) DropLegacy() error                   { return nil }
+
+// pairedWith gives app the identity in store, its control plane and signer.
+func pairedWith(app *cli.App, store *identityStore, cp pairapp.ControlPlane, s pairapp.TokenSigner) {
+	app.Identities = pairapp.NewIdentities(pairapp.IdentitiesOptions{Registry: oneIdentity{store}, ControlPlane: cp, Signer: s})
+	app.Pairing = app.Identities.Primary()
+}
+
 // offlineSigner cannot sign, so the control plane is never told: the
 // unreachable case, without a network.
 type offlineSigner struct{}
@@ -78,7 +110,14 @@ func (stubbornTerminals) Kill(context.Context, string) error {
 
 type sessionStore struct{ sessions []sessionsdomain.Session }
 
-func (m *sessionStore) Load() ([]sessionsdomain.Session, error) { return m.sessions, nil }
+func (m *sessionStore) Load() ([]sessionsapp.StoredSession, error) {
+	var out []sessionsapp.StoredSession
+	for _, session := range m.sessions {
+		out = append(out, sessionsapp.StoredSession{Session: session})
+	}
+	return out, nil
+}
+
 func (m *sessionStore) Save(sessions []sessionsdomain.Session) error {
 	m.sessions = sessions
 	return nil
@@ -99,15 +138,16 @@ func hostApp(t *testing.T, terminals sessionsapp.Terminals, worktrees *fake.Work
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &cli.App{
-		Paths: cli.Paths{
+	app := &cli.App{
+		Paths: layout.Paths{
 			Home: filepath.Join(root, ".oppenheimer"), UserHome: root,
 			Workspaces: workspaces, WorkspacesSource: "default",
 		},
-		Pairing:  pairapp.New(pairapp.Options{Store: store, Signer: offlineSigner{}}),
 		Service:  svcapp.New(svcapp.Options{Manager: quietManager{}}),
 		Sessions: sessions,
-	}, store
+	}
+	pairedWith(app, store, nil, offlineSigner{})
+	return app, store
 }
 
 func openSession(t *testing.T, app *cli.App) sessionsdomain.Session {
@@ -152,7 +192,7 @@ func (signer) Sign(ed25519.PrivateKey, pairdomain.BootClaims) (string, error) {
 // reachable gives the app a control plane that answers what cp is set to.
 func reachable(app *cli.App, store *identityStore) *memory.ControlPlane {
 	cp := memory.New()
-	app.Pairing = pairapp.New(pairapp.Options{Store: store, ControlPlane: cp, Signer: signer{}})
+	pairedWith(app, store, cp, signer{})
 	return cp
 }
 
@@ -224,19 +264,22 @@ func TestUninstallThatCouldNotUnpairTheHostDoesNotExitZero(t *testing.T) {
 	}
 }
 
+// Registering again for an account this machine already serves names where
+// it is paired and the commands that would move it; the token is not spent.
 func TestRegisterOnAPairedHostNamesBothOriginsAndCommandsThatExist(t *testing.T) {
 	app, _ := hostApp(t, fake.NewTerminals(), fake.NewWorktrees())
 	app.Host = hostapp.New(hostapp.Options{Prober: hostfake.New(), WorkspaceRoot: app.Paths.Workspaces})
 
 	err := app.Register(context.Background(), &bytes.Buffer{}, cli.RegisterOptions{
 		Token: "opr_reg_0123456789abcdef0123", URL: "https://dev.example.test", AllowContainer: true,
+		Account: "host-1",
 	})
 
 	var prob *problem.Error
 	if !errors.As(err, &prob) || prob.Code != "PAIR_002" {
 		t.Fatalf("err = %v, want PAIR_002", err)
 	}
-	for _, want := range []string{"https://cp.example.test", "https://dev.example.test", " uninstall`", "register --url https://dev.example.test --force"} {
+	for _, want := range []string{"https://cp.example.test", "https://dev.example.test", " unpair host-1`", "register --url https://dev.example.test --force"} {
 		if !strings.Contains(prob.Detail, want) {
 			t.Fatalf("detail does not name %q: %s", want, prob.Detail)
 		}

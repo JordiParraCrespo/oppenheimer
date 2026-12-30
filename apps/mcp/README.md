@@ -4,8 +4,7 @@ The Model Context Protocol server for Oppenheimer: an agent connected to it
 can see the person's hosts, start a coding session on any of them, prompt it,
 wait on it, close it, schedule automations, ask a bot and work the Plan board.
 It speaks protocol revision **`2026-07-28`**, and clients that still open with
-the 2025 `initialize` handshake are served from the same tool registry. The
-design is `product/design/clients/mcp-cli-and-agent.md`.
+the 2025 `initialize` handshake are served from the same tool registry.
 
 The agent sees only the tools its credential may use. The tool list is
 filtered by the credential's **effective scopes** (what it was granted,
@@ -45,6 +44,37 @@ different token and run `install` again. By hand:
   }
 }
 ```
+
+### One server per account
+
+A server acts as the one account its token belongs to. To reach two accounts
+(a personal one and a company's), register two servers side by side, each with
+its own token and name:
+
+```bash
+opp --profile default mcp install --client claude-code --name oppenheimer
+opp --profile acme mcp install --client claude-code --name oppenheimer-acme
+```
+
+```json
+{
+  "mcpServers": {
+    "oppenheimer": {
+      "command": "node",
+      "args": ["/path/to/oppenheimer/apps/mcp/dist/bin/stdio.js"],
+      "env": { "OPPENHEIMER_API_URL": "https://api.example.com", "OPPENHEIMER_API_TOKEN": "oppenheimer_pat_personal…" }
+    },
+    "oppenheimer-acme": {
+      "command": "node",
+      "args": ["/path/to/oppenheimer/apps/mcp/dist/bin/stdio.js"],
+      "env": { "OPPENHEIMER_API_URL": "https://api.example.com", "OPPENHEIMER_API_TOKEN": "oppenheimer_pat_acme…" }
+    }
+  }
+}
+```
+
+The agent sees each server's tools under its name, so it says which account it
+acts in by the tool it calls; `whoami` on each answers which account that is.
 
 A token acts inside a workspace only when it is pinned to exactly one
 organization, and `opp` pins the tokens it mints to yours. An unpinned token
@@ -99,7 +129,7 @@ stateless: every request re-resolves its credential.
 
 Not yet usable for workspace tools: an OAuth grant is not pinned to an
 organization, so the API answers the workspace's routes as it does for an
-unpinned token. The fix is open in `product/design/clients/mcp-cli-and-agent.md`.
+unpinned token. The fix is still open.
 Until then, the hosted entrypoint works with pinned API tokens.
 
 ## Configuration

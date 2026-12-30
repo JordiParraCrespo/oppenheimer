@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { likeContains } from '../like-contains';
+import { escapeLike, likeContains } from '../like-contains';
 
 describe('likeContains', () => {
   it('wraps plain text in wildcards', () => {
@@ -20,5 +20,16 @@ describe('likeContains', () => {
 
   it('escapes every occurrence', () => {
     expect(likeContains('%_%_')).toBe('%\\%\\_\\%\\_%');
+  });
+});
+
+describe('escapeLike', () => {
+  it.each([
+    ['50%', '50\\%'],
+    ['a_b', 'a\\_b'],
+    ['a\\b', 'a\\\\b'],
+    ['ada', 'ada'],
+  ])('takes %s literally, adding no wildcard of its own', (term, escaped) => {
+    expect(escapeLike(term)).toBe(escaped);
   });
 });

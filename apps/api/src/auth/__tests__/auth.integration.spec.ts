@@ -46,9 +46,6 @@ describe('Auth (integration)', () => {
 
   afterAll(async () => {
     await app?.close();
-    // `app.close()` does not reach it: see `emailQueue`.
-    const { emailQueue } = await import('../infrastructure/email-queue.util');
-    await emailQueue.close().catch(() => {});
   });
 
   describe('the session sign-up returns', () => {
@@ -100,6 +97,27 @@ describe('Auth (integration)', () => {
       });
       expect(probe.status).toBe(404);
       expect(((await probe.json()) as { code?: string }).code).toBe('SESSIONS_001');
+    });
+  });
+
+  describe('a name made only of spaces', () => {
+    it('is refused by the sign-up route itself, and makes no account', async () => {
+      const email = `blank-${randomUUID()}@example.com`;
+      const response = await fetch(`${baseUrl}/api/auth/sign-up/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password: 'Integration-test-password-1',
+          name: '   ',
+          firstName: '   ',
+          lastName: '   ',
+        }),
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: 'BLANK_NAME' });
+      const rows = await dataSource.query(`SELECT 1 FROM "user" WHERE "email" = $1`, [email]);
+      expect(rows).toEqual([]);
     });
   });
 

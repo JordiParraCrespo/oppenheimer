@@ -19,3 +19,7 @@ export const UTILITY_MODEL_SETTINGS_REPOSITORY = Symbol('UTILITY_MODEL_SETTINGS_
 export const UTILITY_LLM = Symbol('UTILITY_LLM');
 /** The bot engine a workspace's utility calls run through on its own credential. */
 export const UTILITY_ENGINE = Symbol('UTILITY_ENGINE');
+/** A bot's documents written into its home on its host (`BotHomeFilesPort`). */
+export const BOT_HOME_FILES = Symbol('BOT_HOME_FILES');
+/** Where a bot's home is kept off its host, to move with it (`BotHomeBundlesPort`). */
+export const BOT_HOME_BUNDLES = Symbol('BOT_HOME_BUNDLES');

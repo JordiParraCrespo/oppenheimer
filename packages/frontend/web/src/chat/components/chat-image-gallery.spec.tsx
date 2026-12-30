@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatImageGallery } from './chat-image-gallery';
 
 /**
@@ -44,5 +44,16 @@ describe('ChatImageGallery', () => {
     const save = screen.getByRole('dialog').querySelector('a[download]');
     expect(save?.getAttribute('download')).toBe('after.png');
     expect(save?.getAttribute('href')).toBe(images[1]?.src);
+  });
+
+  // Breaks if a composer's cross also opens the image, or names another one.
+  it('takes an image off by its key, without opening it', () => {
+    const onRemove = vi.fn();
+    render(
+      <ChatImageGallery images={images} remove={{ label: (name) => `Remove ${name}`, onRemove }} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove after.png' }));
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith('b');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

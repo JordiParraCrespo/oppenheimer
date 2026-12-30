@@ -1,3 +1,4 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -5,22 +6,28 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import type { HostsRepository } from '../../modules/hosts/hosts.repository';
+import { HOST_HOME, type StartTaskSessionVariables } from '../../modules/tasks/start-task-session';
 import { TaskEntity } from '../../modules/tasks/task.entity';
+import type { TaskWalk } from '../../modules/tasks/task-list';
 import type { TasksRepository } from '../../modules/tasks/tasks.repository';
+import { taskEntity } from '../../testing';
+import { useMilestones } from '../milestones.queries';
 import { tasksKeys } from '../tasks.keys';
 import {
-  HOST_HOME,
-  type StartTaskSessionVariables,
+  useBoardColumn,
   useCreateTask,
   useDeleteTask,
-  useMilestones,
   useMoveTask,
   useMoveTasks,
   useStartTaskSession,
-  useTasks,
+  useTask,
+  useTaskWalk,
   useUpdateTask,
 } from '../tasks.queries';
 import { fakeKernel } from './fake-kernel';
+
+/** A walk of the milestones that read none, to the end. */
+const NO_MILESTONES = { items: [], stoppedShort: null };
 
 const at = new Date('2026-10-01T00:00:00Z');
 
@@ -40,21 +47,22 @@ function task(
     sessionIds?: string[];
   } = {},
 ): TaskEntity {
-  return new TaskEntity(
+  return taskEntity({
     id,
-    'p-1',
+    projectId: 'p-1',
     milestoneId,
     status,
     rank,
     title,
-    '',
-    null,
-    null,
-    status === 'done' ? at : null,
-    sessionIds.map((sessionId) => ({ sessionId, origin: 'linked' as const, linkedAt: at })),
-    at,
-    at,
-  );
+    completedAt: status === 'done' ? at : null,
+    sessions: sessionIds.map((sessionId) => ({
+      sessionId,
+      origin: 'linked' as const,
+      linkedAt: at,
+    })),
+    createdAt: at,
+    updatedAt: at,
+  });
 }
 
 function deferred<T>() {
@@ -71,12 +79,35 @@ function deferred<T>() {
 type TasksFake = Partial<
   Pick<
     TasksRepository,
-    'findAll' | 'findMilestones' | 'create' | 'update' | 'move' | 'remove' | 'startSession'
+    | 'findEveryMilestone'
+    | 'findEvery'
+    | 'findOne'
+    | 'findColumn'
+    | 'create'
+    | 'update'
+    | 'move'
+    | 'remove'
+    | 'startSession'
   >
->;
+> & {
+  /** What a walk of the board answers: its tasks, every one read. */
+  findAll?: () => Promise<TaskEntity[]>;
+};
 
-function setup(service: TasksFake, hosts: Partial<Pick<HostsRepository, 'findFolders'>> = {}) {
-  const app = fakeKernel({ [TOKENS.TasksRepository]: service, [TOKENS.HostsRepository]: hosts });
+/** A walk of the board's tasks, as To do or the calendar holds one: the read these writes keep in step. */
+const BOARD = { statuses: ['todo', 'doing', 'review', 'done'] } as const;
+const useBoard = () => useTaskWalk(BOARD, { select: (walk) => walk.tasks });
+
+function setup(
+  { findAll, ...service }: TasksFake,
+  hosts: Partial<Pick<HostsRepository, 'findFolders'>> = {},
+) {
+  const findEvery: TasksRepository['findEvery'] =
+    service.findEvery ?? (async () => ({ tasks: (await findAll?.()) ?? [], stoppedShort: null }));
+  const app = fakeKernel({
+    [TOKENS.TasksRepository]: { ...service, findEvery },
+    [TOKENS.HostsRepository]: hosts,
+  });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function wrapper({ children }: { children: ReactNode }) {
     return (
@@ -100,17 +131,16 @@ describe('useMoveTask', () => {
       .mockReturnValueOnce(stale.promise);
     const { wrapper, queryClient } = setup({
       findAll,
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       move: vi.fn(() => new Promise<TaskEntity>(() => {})),
     });
-    const { result } = renderHook(() => ({ tasks: useTasks(), move: useMoveTask() }), {
+    const { result } = renderHook(() => ({ tasks: useBoard(), move: useMoveTask() }), {
       wrapper,
     });
     await waitFor(() => expect(result.current.tasks.isSuccess).toBe(true));
     act(() => void queryClient.refetchQueries({ queryKey: tasksKeys.lists() }));
     await waitFor(() => expect(findAll).toHaveBeenCalledTimes(2));
-    const board = () =>
-      queryClient.getQueriesData<TaskEntity[]>({ queryKey: tasksKeys.lists() })[0]?.[1];
+    const board = () => queryClient.getQueryData<TaskWalk>(tasksKeys.walk(BOARD))?.tasks;
 
     // The board drops its live order in the same handler; a read that lags the drop puts the card back for a frame.
     let atDrop: string | undefined;
@@ -129,8 +159,12 @@ describe('useMoveTask', () => {
     const findAll = vi.fn().mockResolvedValue(board);
     const answers = { a: deferred<TaskEntity>(), b: deferred<TaskEntity>() };
     const move = vi.fn((id: string) => answers[id as keyof typeof answers].promise);
-    const { wrapper } = setup({ findAll, findMilestones: vi.fn().mockResolvedValue([]), move });
-    const { result } = renderHook(() => ({ tasks: useTasks(), move: useMoveTask() }), {
+    const { wrapper } = setup({
+      findAll,
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
+      move,
+    });
+    const { result } = renderHook(() => ({ tasks: useBoard(), move: useMoveTask() }), {
       wrapper,
     });
     await waitFor(() => expect(result.current.tasks.isSuccess).toBe(true));
@@ -156,12 +190,12 @@ describe('useMoveTask', () => {
     const refusal = deferred<TaskEntity>();
     const { wrapper } = setup({
       findAll,
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       move: vi.fn(() => refusal.promise),
       update: vi.fn().mockResolvedValue(task('b', { title: 'Renamed' })),
     });
     const { result } = renderHook(
-      () => ({ tasks: useTasks(), move: useMoveTask(), update: useUpdateTask() }),
+      () => ({ tasks: useBoard(), move: useMoveTask(), update: useUpdateTask() }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.tasks.isSuccess).toBe(true));
@@ -184,10 +218,10 @@ describe('useMoveTask', () => {
       .mockReturnValueOnce(stale.promise);
     const { wrapper, queryClient } = setup({
       findAll,
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       update: vi.fn().mockResolvedValue(task('a', { title: 'Renamed' })),
     });
-    const { result } = renderHook(() => ({ tasks: useTasks(), update: useUpdateTask() }), {
+    const { result } = renderHook(() => ({ tasks: useBoard(), update: useUpdateTask() }), {
       wrapper,
     });
     await waitFor(() => expect(result.current.tasks.isSuccess).toBe(true));
@@ -200,15 +234,39 @@ describe('useMoveTask', () => {
     await waitFor(() => expect(result.current.tasks.data?.[0]?.title).toBe('Renamed'));
   });
 
+  // A new status is a second request: the title may be saved when the move is refused.
+  it('reads the tasks again when a save fails', async () => {
+    const findAll = vi
+      .fn()
+      .mockResolvedValueOnce([task('a')])
+      .mockResolvedValue([task('a', { title: 'Renamed' })]);
+    const { wrapper } = setup({
+      findAll,
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
+      update: vi.fn().mockRejectedValue(new Error('refused')),
+    });
+    const { result } = renderHook(() => ({ tasks: useBoard(), update: useUpdateTask() }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.tasks.isSuccess).toBe(true));
+
+    act(() =>
+      result.current.update.mutate({ id: 'a', input: { title: 'Renamed', status: 'done' } }),
+    );
+
+    await waitFor(() => expect(result.current.update.isError).toBe(true));
+    await waitFor(() => expect(result.current.tasks.data?.[0]?.title).toBe('Renamed'));
+  });
+
   it("reads the milestones again when a milestone's task turns Done", async () => {
-    const findMilestones = vi.fn().mockResolvedValue([]);
+    const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
     const { wrapper } = setup({
       findAll: vi.fn().mockResolvedValue([task('a', { milestoneId: 'g-1' })]),
-      findMilestones,
+      findEveryMilestone: findMilestones,
       move: vi.fn().mockResolvedValue(task('a', { milestoneId: 'g-1', status: 'done' })),
     });
     const { result } = renderHook(
-      () => ({ tasks: useTasks(), milestones: useMilestones(), move: useMoveTask() }),
+      () => ({ tasks: useBoard(), milestones: useMilestones(), move: useMoveTask() }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.milestones.isSuccess).toBe(true));
@@ -246,13 +304,13 @@ describe('useMoveTasks', () => {
           task('y', { status: 'doing' }),
         ])
         .mockReturnValue(new Promise(() => {})),
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       ...service,
     });
-    const rendered = renderHook(() => ({ tasks: useTasks(), moveAll: useMoveTasks() }), {
+    const rendered = renderHook(() => ({ tasks: useBoard(), moveAll: useMoveTasks() }), {
       wrapper,
     });
-    const rows = () => queryClient.getQueryData<TaskEntity[]>(tasksKeys.list());
+    const rows = () => queryClient.getQueryData<TaskWalk>(tasksKeys.walk(BOARD))?.tasks;
     return { ...rendered, rows, queryClient };
   }
 
@@ -279,6 +337,33 @@ describe('useMoveTasks', () => {
     expect(doingOf(rows())).toEqual(['x', 'b', 'a', 'c', 'y']);
   });
 
+  // Regression: a run went on after the tab switched account, sending its
+  // remaining moves as the next account and writing the previous account's
+  // answers into the board on screen.
+  it('stops a run when the tab switches account: no move sent as the next one, no answer drawn', async () => {
+    activeAccountStore.setState({ accountId: 'account-a' });
+    const answers = {
+      a: deferred<TaskEntity>(),
+      b: deferred<TaskEntity>(),
+      c: deferred<TaskEntity>(),
+    };
+    const move = vi.fn((id: string) => answers[id as keyof typeof answers].promise);
+    const { result, rows } = board({ move });
+    await waitFor(() => expect(result.current.tasks.isSuccess).toBe(true));
+    act(() => result.current.moveAll.run(picked));
+    await waitFor(() => expect(move).toHaveBeenCalledTimes(1));
+    const drawn = doingOf(rows());
+
+    activeAccountStore.setState({ accountId: 'account-b' });
+    await act(async () => answers.b.resolve(task('b', { status: 'doing', rank: 'xm' })));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(doingOf(rows())).toEqual(drawn);
+    expect(rows()?.find((row) => row.id === 'b')?.rank).not.toBe('xm');
+    activeAccountStore.setState({ accountId: null });
+  });
+
   it('keeps the waiting cards in the run when a board read lands between two answers', async () => {
     const answers = {
       a: deferred<TaskEntity>(),
@@ -301,23 +386,26 @@ describe('useMoveTasks', () => {
     await act(async () => answers.b.resolve(afterB[1] as TaskEntity));
     await waitFor(() => expect(move).toHaveBeenCalledTimes(2));
     await act(() =>
-      queryClient.fetchQuery({ queryKey: tasksKeys.list(), queryFn: async () => afterB }),
+      queryClient.fetchQuery({
+        queryKey: tasksKeys.walk(BOARD),
+        queryFn: async (): Promise<TaskWalk> => ({ tasks: afterB, stoppedShort: null }),
+      }),
     );
 
     expect(doingOf(rows())).toEqual(['x', 'b', 'a', 'c', 'y']);
   });
 
   it('refreshes milestone progress for cards that turn Done in a run', async () => {
-    const findMilestones = vi.fn().mockResolvedValue([]);
+    const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
     const { wrapper } = setup({
       findAll: vi
         .fn()
         .mockResolvedValue([task('a', { milestoneId: 'm' }), task('b', { milestoneId: 'm' })]),
-      findMilestones,
+      findEveryMilestone: findMilestones,
       move: vi.fn((id: string) => Promise.resolve(task(id, { status: 'done', milestoneId: 'm' }))),
     });
     const { result } = renderHook(
-      () => ({ tasks: useTasks(), milestones: useMilestones(), moveAll: useMoveTasks() }),
+      () => ({ tasks: useBoard(), milestones: useMilestones(), moveAll: useMoveTasks() }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.milestones.isSuccess).toBe(true));
@@ -356,16 +444,21 @@ describe('useMoveTasks', () => {
 
 describe('the milestones', () => {
   it('are not read again for a write that moves no count', async () => {
-    const findMilestones = vi.fn().mockResolvedValue([]);
+    const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
+    const renamed = task('a', { milestoneId: 'g-1', title: 'Renamed' });
     const { wrapper } = setup({
-      findAll: vi.fn().mockResolvedValue([task('a', { milestoneId: 'g-1' })]),
-      findMilestones,
-      update: vi.fn().mockResolvedValue(task('a', { milestoneId: 'g-1', title: 'Renamed' })),
+      // A new task is read with the walk again: it was not in it.
+      findAll: vi
+        .fn()
+        .mockResolvedValueOnce([task('a', { milestoneId: 'g-1' })])
+        .mockResolvedValue([renamed, task('b')]),
+      findEveryMilestone: findMilestones,
+      update: vi.fn().mockResolvedValue(renamed),
       create: vi.fn().mockResolvedValue(task('b')),
     });
     const { result } = renderHook(
       () => ({
-        tasks: useTasks(),
+        tasks: useBoard(),
         milestones: useMilestones(),
         update: useUpdateTask(),
         create: useCreateTask(),
@@ -385,14 +478,14 @@ describe('the milestones', () => {
   });
 
   it('are read again when a task joins a milestone', async () => {
-    const findMilestones = vi.fn().mockResolvedValue([]);
+    const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
     const { wrapper } = setup({
       findAll: vi.fn().mockResolvedValue([task('a')]),
-      findMilestones,
+      findEveryMilestone: findMilestones,
       update: vi.fn().mockResolvedValue(task('a', { milestoneId: 'g-1' })),
     });
     const { result } = renderHook(
-      () => ({ tasks: useTasks(), milestones: useMilestones(), update: useUpdateTask() }),
+      () => ({ tasks: useBoard(), milestones: useMilestones(), update: useUpdateTask() }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.milestones.isSuccess).toBe(true));
@@ -413,15 +506,15 @@ describe('milestone progress', () => {
       remove: ReturnType<typeof useDeleteTask>;
     }) => Promise<unknown>,
   ) {
-    const findMilestones = vi.fn().mockResolvedValue([]);
+    const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
     const { wrapper } = setup({
       findAll: vi.fn().mockResolvedValue(board),
-      findMilestones,
+      findEveryMilestone: findMilestones,
       ...service,
     });
     const { result } = renderHook(
       () => ({
-        tasks: useTasks(),
+        tasks: useBoard(),
         milestones: useMilestones(),
         update: useUpdateTask(),
         remove: useDeleteTask(),
@@ -462,6 +555,109 @@ describe('milestone progress', () => {
     );
 
     expect(findMilestones).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the task walks', () => {
+  const DAY = { todo: { day: '2026-12-19', today: '2026-12-19', timeZone: 'Europe/Madrid' } };
+
+  // Regression: To do read every task, so a task put on a day was on it at
+  // once; read by day, a walk that did not hold the task must read again, and
+  // one that held it must keep its row written in place, not read back over a
+  // card still waiting for its own answer.
+  it('writes a task in place in the walk that holds it and reads again the walk that did not', async () => {
+    const before = task('a');
+    const after = taskEntity({
+      id: 'a',
+      projectId: 'p-1',
+      rank: 'a',
+      title: 'Planned',
+      createdAt: at,
+      updatedAt: at,
+      version: 2,
+      focusDate: '2026-12-19',
+    });
+    const findEvery = vi.fn(async (filter: object) => ({
+      tasks: 'todo' in filter ? [] : [before],
+      stoppedShort: null,
+    }));
+    const { wrapper, queryClient } = setup({
+      findEvery,
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
+      update: vi.fn().mockResolvedValue(after),
+    });
+    const { result } = renderHook(
+      () => ({ board: useBoard(), day: useTaskWalk(DAY), update: useUpdateTask() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.day.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.board.isSuccess).toBe(true));
+    findEvery.mockClear();
+
+    await act(() =>
+      result.current.update.mutateAsync({ id: 'a', input: { focusDate: '2026-12-19' } }),
+    );
+
+    expect(queryClient.getQueryData<TaskWalk>(tasksKeys.walk(BOARD))?.tasks).toEqual([after]);
+    await waitFor(() => expect(findEvery).toHaveBeenCalledWith(DAY));
+    expect(findEvery).not.toHaveBeenCalledWith(BOARD);
+  });
+
+  it('takes a deleted task out of every walk and reads its dialog as gone', async () => {
+    const { wrapper, queryClient } = setup({
+      findAll: async () => [task('a'), task('b')],
+      findOne: vi.fn().mockResolvedValue(task('a')),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
+      remove: vi.fn().mockResolvedValue(undefined),
+    });
+    const { result } = renderHook(
+      () => ({ board: useBoard(), one: useTask('a'), remove: useDeleteTask() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.one.data?.id).toBe('a'));
+    await waitFor(() => expect(result.current.board.isSuccess).toBe(true));
+
+    await act(() => result.current.remove.mutateAsync('a'));
+
+    expect(
+      queryClient.getQueryData<TaskWalk>(tasksKeys.walk(BOARD))?.tasks.map((t) => t.id),
+    ).toEqual(['b']);
+    await waitFor(() => expect(result.current.one.data).toBeNull());
+  });
+});
+
+/**
+ * The phone's board read every task and drew its columns from them; it now
+ * reads each column a page at a time. What breaks it: a first page that
+ * failed drawn as an empty column, or a later page that failed taking the
+ * cards already read with it.
+ */
+describe('useBoardColumn', () => {
+  it('is failed, not an empty column, when its first page fails', async () => {
+    const { wrapper } = setup({ findColumn: vi.fn().mockRejectedValue(new Error('down')) });
+    const { result } = renderHook(() => useBoardColumn('todo', {}), { wrapper });
+
+    await waitFor(() => expect(result.current.failed).toBeInstanceOf(Error));
+    expect(result.current.column).toBeNull();
+    expect(result.current.pending).toBe(false);
+  });
+
+  it('keeps the cards read when the next page fails, and says so', async () => {
+    const findColumn = vi
+      .fn()
+      .mockResolvedValueOnce({ tasks: [task('a')], total: 2, nextCursor: 'next' })
+      .mockRejectedValueOnce(new Error('down'));
+    const { wrapper } = setup({ findColumn });
+    const { result } = renderHook(() => useBoardColumn('todo', {}), { wrapper });
+    await waitFor(() => expect(result.current.column?.hasMore).toBe(true));
+
+    act(() => result.current.column?.showMore());
+
+    await waitFor(() => expect(result.current.column?.moreError).toBeInstanceOf(Error));
+    expect(result.current.column?.tasks.map((row) => row.id)).toEqual(['a']);
+    expect(result.current.column?.total).toBe(2);
+    expect(result.current.failed).toBeNull();
+    expect(findColumn).toHaveBeenLastCalledWith('todo', {}, 'next');
   });
 });
 

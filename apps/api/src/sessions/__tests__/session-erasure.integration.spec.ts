@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource, type EntityManager, type QueryRunner } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
+import { WorkSessionMapper } from '../database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { WorkSessionMapper } from '../work-session.mapper';
 
 /**
  * Erasing a workspace's sessions while a writer is mid-transaction. The erase
@@ -27,11 +27,11 @@ describe('sessions: erasing a workspace (integration)', () => {
   let userId: string;
 
   const outbox = () =>
-    ({
-      transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
+    outboxServiceFake({
+      transaction: <T>(work: (manager: EntityManager) => Promise<T>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
-    }) as unknown as OutboxService;
+    });
 
   const session = () =>
     WorkSessionEntity.request({
@@ -188,10 +188,7 @@ describe('sessions: erasing a workspace (integration)', () => {
       await runner.query(`SELECT "id" FROM "project" WHERE "id" = $1 FOR SHARE`, [projectId]);
       const erasing = repository.eraseWorkspace(organizationId);
       await blockedBehind(pid);
-      await runner.manager.insert(
-        WorkSessionOrmEntity,
-        new WorkSessionMapper().toPersistence(work),
-      );
+      await runner.manager.save(new WorkSessionMapper().toPersistence(work));
       await insertEvent(runner, work.id);
       await runner.commitTransaction();
       await expect(erasing).resolves.toBeUndefined();

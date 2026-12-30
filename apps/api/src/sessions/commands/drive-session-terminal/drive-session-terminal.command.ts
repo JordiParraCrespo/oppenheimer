@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { TerminalDriveRequest } from '../../application/session-terminal.port';
+import type { TerminalDriveRequest } from '../../application/terminal/session-terminal.port';
 
 /** Type into a blank-terminal session and read its screen back, for a bot. */
 export class DriveSessionTerminalCommand extends CommandBase {

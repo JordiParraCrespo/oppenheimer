@@ -1,6 +1,6 @@
 module github.com/jordiparracrespo/oppenheimer/packages/go/httpx
 
-go 1.24
+go 1.26.0
 
 require github.com/jordiparracrespo/oppenheimer/packages/go/core v0.0.0
 

@@ -144,10 +144,40 @@ describe('review sessions over a period (integration)', () => {
       organization: otherOrganizationId,
     });
 
-    const read = await reviews.startedIn(scope, window, 10);
+    const read = await reviews.startedIn(scope, window, { limit: 10, after: null });
 
-    expect(read.map((review) => review.sessionId)).toEqual([closed, older]);
-    expect(read[0]).toMatchObject({ githubRepoId: 42, number: 2, repository: 'acme/web' });
-    expect(await reviews.startedIn(scope, window, 1)).toHaveLength(1);
+    expect(read.items.map((review) => review.sessionId)).toEqual([closed, older]);
+    expect(read.items[0]).toMatchObject({ githubRepoId: 42, number: 2, repository: 'acme/web' });
+    expect(read.next).toBeNull();
+  });
+
+  // Analytics reads every review in batches: a batch that resumed on a
+  // millisecond would skip the reviews sharing it, and one that resumed on
+  // the time alone would skip or repeat the ones started together.
+  it('reads the period batch after batch, each review once, ties on the start included', async () => {
+    const period = {
+      from: new Date('2026-12-10T00:00:00Z'),
+      to: new Date('2026-12-11T00:00:00Z'),
+      githubRepoIds: ['42'],
+    };
+    const started = [
+      await reviewStarted({ number: 10, at: '2026-12-10T10:00:00.123456Z' }),
+      await reviewStarted({ number: 11, at: '2026-12-10T10:00:00.123456Z' }),
+      await reviewStarted({ number: 12, at: '2026-12-10T10:00:00.123457Z' }),
+      await reviewStarted({ number: 13, at: '2026-12-10T09:00:00Z' }),
+    ];
+
+    const seen: string[] = [];
+    let batch = await reviews.startedIn(scope, period, { limit: 1, after: null });
+    seen.push(...batch.items.map((review) => review.sessionId));
+    while (batch.next) {
+      batch = await reviews.startedIn(scope, period, { limit: 1, after: batch.next });
+      seen.push(...batch.items.map((review) => review.sessionId));
+    }
+
+    expect(seen).toHaveLength(4);
+    expect(new Set(seen)).toEqual(new Set(started));
+    expect(seen[0]).toBe(started[2]);
+    expect(seen[3]).toBe(started[3]);
   });
 });

@@ -111,17 +111,22 @@ function Blocks({ visual }: { visual: VisualSpec }) {
  * A visual an agent showed: its title and subtitle over its blocks, each
  * drawn with the console's own charts and type, in a card that sizes its
  * layout to its own width (two metric tiles across on a phone, four on a
- * wide pane). On hover it offers its data as JSON and a larger view.
+ * wide pane). A visual that is only a table has the table's own frame and no
+ * card round it. On hover it offers its data as JSON and a larger view.
  */
 export function VisualCard({ visual, className }: { visual: VisualSpec; className?: string }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const { copied, copy } = useCopy(JSON.stringify(visual, null, 2));
+  const framed = !visual.blocks.every((block) => block.type === 'table');
   return (
     <figure
       data-slot="visual"
       className={cn(
-        'group/visual @container/visual m-0 flex w-full min-w-0 flex-col gap-4 rounded-2xl border border-border-subtle bg-card px-4.5 pt-4 pb-4.5 shadow-xs motion-safe:animate-appear',
+        'group/visual @container/visual m-0 flex w-full min-w-0 flex-col motion-safe:animate-appear',
+        framed
+          ? 'gap-4 rounded-2xl border border-border-subtle bg-card px-4.5 pt-4 pb-4.5 shadow-xs'
+          : 'gap-2.5',
         className,
       )}
     >
@@ -132,7 +137,12 @@ export function VisualCard({ visual, className }: { visual: VisualSpec; classNam
           </figcaption>
           {visual.subtitle ? <p className="m-0 text-xs text-fg-muted">{visual.subtitle}</p> : null}
         </div>
-        <div className="-mt-0.5 -mr-1.5 flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-fast group-hover/visual:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+        <div
+          className={cn(
+            '-mt-0.5 flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-fast group-hover/visual:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
+            framed && '-mr-1.5',
+          )}
+        >
           <ToolbarButton
             label={copied ? t('common.visual.copiedData') : t('common.visual.copyData')}
             onClick={copy}

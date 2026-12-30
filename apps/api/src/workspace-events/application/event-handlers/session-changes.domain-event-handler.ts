@@ -18,7 +18,7 @@ export class SessionChangesDomainEventHandler {
     private readonly bus: WorkspaceEventBusPort,
   ) {}
 
-  @OnEvent(SessionUpdatedDomainEvent.name)
+  @OnEvent(SessionUpdatedDomainEvent.name, { suppressErrors: false })
   @OnEvent(SessionUnattendedDomainEvent.name, { suppressErrors: false })
   @OnEvent(SessionMuteChangedDomainEvent.name, { suppressErrors: false })
   async handle(

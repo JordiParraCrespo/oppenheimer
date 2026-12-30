@@ -1,5 +1,5 @@
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { SessionShareViewer } from '../../domain/session-share.entity';
+import type { SessionShareViewer } from '../../domain/sharing/session-share.entity';
 
 export class FindSharedSessionQuery extends QueryBase {
   readonly slug: string;

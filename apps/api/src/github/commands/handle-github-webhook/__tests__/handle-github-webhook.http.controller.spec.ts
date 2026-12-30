@@ -4,6 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import { AllExceptionsFilter } from '@oppenheimer/backend-core';
 import { AuthModule as BetterAuthModule } from '@thallesp/nestjs-better-auth';
+import { betterAuth } from 'better-auth';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GithubModule } from '../../../github.module';
 import { GITHUB_WEBHOOK_BODY_LIMIT_BYTES } from '../../../infrastructure/github-webhook-body.util';
@@ -24,7 +25,10 @@ const execute = vi.fn();
 @Module({
   imports: [
     BetterAuthModule.forRoot({
-      auth: { options: {}, handler: async () => new Response(null, { status: 404 }) } as never,
+      auth: betterAuth({
+        secret: 'a-secret-only-this-test-signs-with',
+        baseURL: 'http://localhost',
+      }),
       disableGlobalAuthGuard: true,
     }),
   ],
@@ -59,7 +63,7 @@ describe('POST /v1/github/webhook', () => {
     execute.mockReset().mockResolvedValue(undefined);
   });
 
-  const deliver = (body: BodyInit, headers: Record<string, string> = {}) =>
+  const deliver = (body: RequestInit['body'], headers: Record<string, string> = {}) =>
     fetch(`${base}/github/webhook`, {
       method: 'POST',
       headers: {
@@ -74,6 +78,12 @@ describe('POST /v1/github/webhook', () => {
     } as RequestInit);
 
   const handed = () => execute.mock.calls[0]?.[0] as HandleGithubWebhookCommand;
+  /** The payload handed on, which must still be the bytes received and not a decoded string. */
+  const handedBytes = (): Buffer => {
+    const { payload } = handed();
+    if (!Buffer.isBuffer(payload)) throw new Error('the payload was decoded to a string');
+    return payload;
+  };
 
   it('hands a delivery past the app-wide JSON limit to the bus, byte for byte', async () => {
     // Regression (OPPENHEIMER-API-2): a 200 kB `push` answered 500.
@@ -85,7 +95,7 @@ describe('POST /v1/github/webhook', () => {
 
     expect(response.status).toBe(200);
     expect(handed()).toBeInstanceOf(HandleGithubWebhookCommand);
-    expect(handed().payload.equals(sent)).toBe(true);
+    expect(handedBytes().equals(sent)).toBe(true);
     expect(handed()).toMatchObject({ event: 'push', deliveryId: 'd-1' });
   });
 
@@ -97,7 +107,7 @@ describe('POST /v1/github/webhook', () => {
     const response = await deliver(sent, { 'content-type': 'application/x-www-form-urlencoded' });
 
     expect(response.status).toBe(200);
-    expect(handed().payload.equals(sent)).toBe(true);
+    expect(handedBytes().equals(sent)).toBe(true);
   });
 
   it('refuses a compressed body rather than verifying a signature over inflated bytes', async () => {

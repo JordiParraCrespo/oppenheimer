@@ -16,8 +16,8 @@ export const loginSchema = z.object({
 export const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(PASSWORD_MIN_LENGTH),
-  firstName: z.string().min(1),
-  lastName: z.string().min(1),
+  firstName: z.string().trim().min(1),
+  lastName: z.string().trim().min(1),
 });
 
 export const forgotPasswordSchema = z.object({
@@ -30,13 +30,19 @@ export const resetPasswordSchema = z.object({
 });
 
 /**
- * Accepting an invitation: the invitee's address is fixed by the invitation
- * itself, so the form only collects a display name and a password.
+ * What a reset form asks for: the token rides in the link, so only the two
+ * password fields are typed. A `refine` states its own message, so the
+ * mismatch's is passed in translated; the schemas here carry none.
  */
-export const acceptInvitationSchema = z.object({
-  fullName: z.string().min(1),
-  password: z.string().min(PASSWORD_MIN_LENGTH),
-});
+export function newPasswordSchema(mismatch: string) {
+  return resetPasswordSchema
+    .pick({ password: true })
+    .extend({ confirmPassword: z.string().min(PASSWORD_LEGACY_MIN_LENGTH) })
+    .refine((values) => values.password === values.confirmPassword, {
+      path: ['confirmPassword'],
+      message: mismatch,
+    });
+}
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
@@ -47,5 +53,5 @@ export type LoginDto = z.infer<typeof loginSchema>;
 export type RegisterDto = z.infer<typeof registerSchema>;
 export type ForgotPasswordDto = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
-export type AcceptInvitationDto = z.infer<typeof acceptInvitationSchema>;
 export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
+export type NewPasswordValues = z.infer<ReturnType<typeof newPasswordSchema>>;

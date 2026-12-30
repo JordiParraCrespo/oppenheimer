@@ -6,7 +6,7 @@
  * `http-metrics-routing.spec.ts`.
  */
 import { EventEmitter } from 'node:events';
-import { Registry } from '@prometheus-io/client';
+import { Counter, Histogram, Registry } from '@prometheus-io/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   HttpMetrics,
@@ -51,7 +51,7 @@ describe('HTTP metrics', () => {
   it('counts a guard refusal once when close follows finish', () => {
     const res = response(403, true);
     const next = vi.fn();
-    middleware.use({ method: 'GET', route: { path: '/api/v1/hosts/:hostId' } }, res as never, next);
+    middleware.use({ method: 'GET', route: { path: '/api/v1/hosts/:hostId' } }, res, next);
     res.emit('finish');
     res.emit('close');
 
@@ -63,7 +63,7 @@ describe('HTTP metrics', () => {
 
   it('labels a dropped connection aborted, never a success, and does not time it', () => {
     const res = response(200, false);
-    middleware.use({ method: 'GET' }, res as never, vi.fn());
+    middleware.use({ method: 'GET' }, res, vi.fn());
     res.emit('close');
 
     expect(counter.inc).toHaveBeenCalledWith({ route: 'other', status_class: 'aborted' });
@@ -74,7 +74,7 @@ describe('HTTP metrics', () => {
     'leaves the probe %s out of the request metrics',
     (path) => {
       const res = response(200, true);
-      middleware.use({ method: 'GET', route: { path } }, res as never, vi.fn());
+      middleware.use({ method: 'GET', route: { path } }, res, vi.fn());
       res.emit('finish');
       expect(counter.inc).not.toHaveBeenCalled();
     },
@@ -145,15 +145,16 @@ describe('createMetricsProvider', () => {
 
   it('renders a request through real metrics without its path or query', async () => {
     const registry = new Registry();
-    const built = new Map(build(registry));
-    const real = new HttpMetricsMiddleware(
-      built.get(metricToken('http_requests_total')) as never,
-      built.get(metricToken('http_request_duration_seconds')) as never,
-      options,
-    );
+    build(registry);
+    const requests = registry.getSingleMetric('http_requests_total');
+    const duration = registry.getSingleMetric('http_request_duration_seconds');
+    if (!(requests instanceof Counter) || !(duration instanceof Histogram)) {
+      throw new Error('The request metrics are not a counter and a histogram');
+    }
+    const real = new HttpMetricsMiddleware(requests, duration, options);
     real.onModuleInit();
     const res = response(201, true);
-    real.use({ method: 'POST', route: { path: '/api/v1/sessions' } }, res as never, () => {});
+    real.use({ method: 'POST', route: { path: '/api/v1/sessions' } }, res, () => {});
     res.emit('finish');
 
     const exposition = await registry.metrics();

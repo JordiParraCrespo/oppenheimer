@@ -1,7 +1,7 @@
-import type { ArgumentsHost } from '@nestjs/common';
 import { AllExceptionsFilter } from '@oppenheimer/backend-core';
 import { APIError } from 'better-auth/api';
 import { describe, expect, it, vi } from 'vitest';
+import { httpContext } from '../../../__tests__/http-context.spec-support';
 import { invokeOrganizationApi } from '../organization-error.util';
 
 /**
@@ -16,14 +16,10 @@ import { invokeOrganizationApi } from '../organization-error.util';
  */
 function render(exception: unknown) {
   const json = vi.fn();
-  const host = {
-    switchToHttp: () => ({
-      getResponse: () => ({
-        status: () => ({ contentType: () => ({ json }) }),
-      }),
-      getRequest: () => ({ originalUrl: '/api/v1/organizations' }),
-    }),
-  } as unknown as ArgumentsHost;
+  const host = httpContext(
+    { originalUrl: '/api/v1/organizations' },
+    { response: { status: () => ({ contentType: () => ({ json }) }) } },
+  );
 
   new AllExceptionsFilter().catch(exception, host);
   return json.mock.calls[0][0];
@@ -40,14 +36,15 @@ describe('façade failure → problem document', () => {
       ),
     ).catch((e: unknown) => e);
 
-    expect(render(err)).toMatchObject({
+    const problem = render(err);
+    // Better Auth's wording stays out of what a client reads.
+    expect(problem).not.toHaveProperty('detail');
+    expect(problem).toMatchObject({
       // Dereferenceable: the anchor exists in apps/docs/docs/errors.md.
       type: 'https://oppenheimer.dev/errors#org_002',
       title: 'That organization slug is already taken',
       status: 409,
-      // Better Auth's wording survives as the per-occurrence detail...
-      detail: 'Organization slug already taken',
-      // ...its code as a diagnostic extension, and ours as the contract.
+      // Its code is a diagnostic extension, and ours the contract.
       code: 'ORG_002',
       upstreamCode: 'ORGANIZATION_SLUG_ALREADY_TAKEN',
       instance: '/api/v1/organizations',

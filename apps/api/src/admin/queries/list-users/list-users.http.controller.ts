@@ -26,7 +26,11 @@ export class ListUsersHttpController {
   @Version('1')
   @RequireScopes('admin:read')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: 'List users' })
+  @ApiOperation({
+    summary: 'List users',
+    description:
+      'The identity provider’s list of accounts, with their role and any ban. It answers 100 unless `limit` says otherwise, and `offset` reads further.',
+  })
   @ApiQuery({ name: 'searchValue', required: false })
   @ApiQuery({ name: 'searchField', required: false, enum: ['email', 'name'] })
   @ApiQuery({ name: 'limit', required: false, type: Number })

@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import type { BotAuthor } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
-import { DataSource, Repository } from 'typeorm';
-import { BotSkillMapper } from '../bot-skill.mapper';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { BotResource } from '../bots.resource';
-import type { BotSkillEntity } from '../domain/bot-skill.entity';
-import { violated } from './bot.repository';
+import type { BotSkillEntity } from '../domain/skills/bot-skill.entity';
+import { BotSkillMapper } from './bot-skill.mapper';
 import { BotSkillOrmEntity } from './bot-skill.orm-entity';
 import type { BotSkillRepositoryPort } from './bot-skill.repository.port';
 
-const UNIQUE_VIOLATION = '23505';
 const NAME_CONSTRAINT = 'UQ_bot_skill_name';
 
 /** A bot's skills, every read through `UQ_bot_skill_name`. */
@@ -41,7 +41,7 @@ export class BotSkillRepository
 
   async findAllForTurn(organizationId: string, botId: string): Promise<BotSkillEntity[]> {
     const records = await this.repository.find({
-      where: { organizationId, botId },
+      where: { organizationId, botId, archivedAt: IsNull() },
       order: { name: 'ASC' },
     });
     return records.map((record) => this.mapper.toDomain(record));
@@ -90,35 +90,80 @@ export class BotSkillRepository
         return 'inserted' as const;
       });
     } catch (error) {
-      if (violated(error, UNIQUE_VIOLATION, NAME_CONSTRAINT)) return 'taken';
+      if (uniqueViolationOf(error) === NAME_CONSTRAINT) return 'taken';
       throw error;
     }
   }
 
-  async save(skill: BotSkillEntity): Promise<'saved' | 'taken' | 'missing'> {
+  async save(
+    skill: BotSkillEntity,
+    expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
+  ): Promise<'saved' | 'taken' | 'missing' | 'changed'> {
     try {
-      const result = await this.repository
+      // Only what this edit changed: a concurrent edit's columns are left as it wrote them.
+      const changes = Object.fromEntries(
+        [...skill.editedFields].map((field) => [field, skill[field]]),
+      ) as Partial<BotSkillOrmEntity>;
+      const query = this.repository
         .createQueryBuilder()
         .update(BotSkillOrmEntity)
         .set({
-          name: skill.name,
-          description: skill.description,
-          body: skill.body,
-          userInvocable: skill.userInvocable,
-          modelInvocable: skill.modelInvocable,
-          source: skill.source,
+          ...changes,
+          // The bot is named only over the words it read: words a person wrote
+          // since stay theirs, or the curator would rewrite them.
+          ...(changes.source === 'bot' && {
+            source: () =>
+              'CASE WHEN name = :readName AND description = :readDescription AND body = :readBody THEN :bot ELSE source END',
+          }),
+          // A use the entity knows of (a restore, a merge) never moves the stored one back.
+          ...(skill.lastUsedAt && {
+            lastUsedAt: () => 'GREATEST("lastUsedAt", :lastUsedAt)',
+          }),
+        })
+        .setParameters({
+          lastUsedAt: skill.lastUsedAt,
+          readName: skill.wordsRead?.name,
+          readDescription: skill.wordsRead?.description,
+          readBody: skill.wordsRead?.body,
+          bot: 'bot',
         })
         .where('id = :id AND "organizationId" = :organizationId AND "botId" = :botId', {
           id: skill.id,
           organizationId: skill.organizationId,
           botId: skill.botId,
-        })
-        .execute();
-      return result.affected === 1 ? 'saved' : 'missing';
+        });
+      if (expected) {
+        query.andWhere('body = :expectedBody AND source = :expectedSource', {
+          expectedBody: expected.body,
+          expectedSource: expected.source,
+        });
+        if (expected.pinned !== undefined) {
+          query.andWhere('pinned = :expectedPinned', { expectedPinned: expected.pinned });
+        }
+        if (expected.unusedSince) {
+          query.andWhere('("lastUsedAt" IS NULL OR "lastUsedAt" < :unusedSince)', {
+            unusedSince: expected.unusedSince,
+          });
+        }
+      }
+      const result = await query.execute();
+      if (result.affected === 1) return 'saved';
+      return expected ? 'changed' : 'missing';
     } catch (error) {
-      if (violated(error, UNIQUE_VIOLATION, NAME_CONSTRAINT)) return 'taken';
+      if (uniqueViolationOf(error) === NAME_CONSTRAINT) return 'taken';
       throw error;
     }
+  }
+
+  async markUsed(organizationId: string, botId: string, name: string, at: Date): Promise<void> {
+    // UQ_bot_skill_name; "lastUsedAt" is in no index, so this is a HOT update,
+    // and it leaves "updatedAt" alone: a use is not an edit.
+    await this.repository.query(
+      `UPDATE bot_skill SET "lastUsedAt" = $4
+        WHERE "organizationId" = $1 AND "botId" = $2 AND name = $3
+          AND ("lastUsedAt" IS NULL OR "lastUsedAt" < $4)`,
+      [organizationId, botId, name, at],
+    );
   }
 
   async delete(skill: BotSkillEntity): Promise<void> {

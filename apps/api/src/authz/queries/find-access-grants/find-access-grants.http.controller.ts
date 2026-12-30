@@ -2,16 +2,16 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse, toPageMeta } from '@oppenheimer/backend-core';
 import type { Paginated } from '@oppenheimer/backend-ddd';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
-import { AccessGrantMapper } from '../../authz.mapper';
 import { CurrentAccessScope } from '../../decorators/current-access-scope.decorator';
 import type { AccessGrantEntity } from '../../domain/access-grant.entity';
 import { PaginatedAccessGrantsResponseDto } from '../../dtos/access-grant.response.dto';
+import { AccessGrantResponseMapper } from '../../dtos/authz-response.mapper';
 import { AccessScopeInterceptor } from '../../interceptors/access-scope.interceptor';
 import { FindAccessGrantsQuery } from './find-access-grants.query';
 import { FindAccessGrantsRequest } from './find-access-grants.request.dto';
@@ -30,7 +30,7 @@ import { FindAccessGrantsRequest } from './find-access-grants.request.dto';
 export class FindAccessGrantsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: AccessGrantMapper,
+    private readonly mapper: AccessGrantResponseMapper,
   ) {}
 
   @Get()
@@ -54,6 +54,7 @@ export class FindAccessGrantsHttpController {
     description: 'Items per page (default: 20, max: 100)',
   })
   @ApiResponse({ status: 200, type: PaginatedAccessGrantsResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindAccessGrantsRequest,

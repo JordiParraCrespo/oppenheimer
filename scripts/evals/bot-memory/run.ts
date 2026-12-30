@@ -14,7 +14,9 @@
 // description and input hints from `bot-memory.policy.ts`), lets the model
 // answer the message, and checks the `memory` of every `remember` call it
 // made against `expect` (`rightRun`): a general fact must reach the general
-// memory, and a fact for the bot's own must not.
+// memory, a fact for the bot's own must not, and a message with nothing
+// lasting in it (`none`: this week only, this reply only, already known)
+// saves nothing. A case may start the general memory from its own `general`.
 //
 //   pnpm eval:bot-memory                     every case, 3 runs each
 //   pnpm eval:bot-memory --case squash       one case
@@ -29,22 +31,16 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import {
   REMEMBER_DESCRIPTION,
   REMEMBER_MEMORY,
   REMEMBER_MEMORY_HINT,
   REMEMBER_TIER_HINT,
-} from '../../../apps/api/src/bots-chat/domain/bot-memory.policy';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import {
-  arg,
-  type EvalTool,
-  fromApi,
-  pool,
-  type Transport,
-  transport,
-  writeReport,
-} from '../bot-turn';
+} from '../../../apps/api/src/bots-chat/domain/memory/bot-memory.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { actualTurn, type EvalTool, fromApi, type Transport, transport } from '../bot-turn';
 
 type Memory = (typeof REMEMBER_MEMORY)[number];
 
@@ -60,7 +56,14 @@ interface Case {
   id: string;
   bot: string;
   message: string;
-  expect: Memory;
+  expect: Memory | 'none';
+  /**
+   * For a fact of the bot's own that also says who the person is (who they
+   * work for): a general note beside the bot's own is right too.
+   */
+  alsoGeneral?: boolean;
+  /** What the general memory already holds for this case, in place of the file's. */
+  general?: string[];
   /** Set when the fact must also be kept in mind every turn: a standing preference or rule. */
   tier?: 'profile';
   why: string;
@@ -74,7 +77,6 @@ interface Save {
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const MAX_PARALLEL = 6;
 
 const { BOT_MEMORY_FACT_MAX, BOT_MEMORY_TIERS } = fromApi(
   '@oppenheimer/shared',
@@ -151,7 +153,7 @@ async function ask(via: Transport, bot: Bot, general: string[], message: string)
       return { content: `Remembered (${where}): "${save.fact}".` };
     },
   };
-  await via.turn({
+  await actualTurn(via, {
     system: systemPrompt(bot, general),
     message,
     tools: [remember],
@@ -166,81 +168,46 @@ async function ask(via: Transport, bot: Bot, general: string[], message: string)
  * bot's own memory is right when it is saved and nothing reaches the general
  * one. A value the tool refuses is never right.
  */
-function rightRun(saves: Save[], expect: Memory, tier?: 'profile'): boolean {
+function rightRun(
+  saves: Save[],
+  expect: Memory | 'none',
+  tier?: 'profile',
+  alsoGeneral?: boolean,
+): boolean {
+  if (expect === 'none') return saves.length === 0;
+  if (alsoGeneral && saves.some((save) => save.memory === 'invalid')) return false;
+  if (alsoGeneral) return saves.some((save) => save.memory === 'yours');
   if (saves.some((save) => save.memory === 'invalid')) return false;
   if (tier && !saves.some((save) => save.tier === tier)) return false;
   if (expect === 'general') return saves.some((save) => save.memory === 'general');
   return saves.length > 0 && saves.every((save) => save.memory === 'yours');
 }
 
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_MEMORY_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const { model, engine } = via;
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const { general, bots, cases } = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    general: string[];
-    bots: Record<string, Bot>;
-    cases: Case[];
-  };
-  const chosen = cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
+const { general, bots, cases } = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  general: string[];
+  bots: Record<string, Bot>;
+  cases: Case[];
+};
 
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const answers = await pool(jobs, MAX_PARALLEL, (c) => {
+const via = transport(process.env.BOT_MEMORY_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases,
+  variants: { bot: null },
+  parallel: 6,
+  turn: async (c) => {
     const bot = bots[c.bot];
     if (!bot) throw new Error(`Case ${c.id} names no bot "${c.bot}".`);
-    return ask(via, bot, general, c.message);
-  });
-  const results = chosen.map((c, i) => {
-    const saves = answers.slice(i * runs, (i + 1) * runs);
-    const right = saves.filter((s) => rightRun(s, c.expect, c.tier)).length;
-    return { ...c, saves, right, passed: right * 2 > runs };
-  });
-
-  const width = Math.max(...results.map((r) => r.id.length));
-  const mark = (s: Save[]) =>
-    s.length === 0
-      ? '-'
-      : s.map((x) => ({ general: 'G', yours: 'Y', invalid: '?' })[x.memory]).join('');
-  for (const r of results) {
-    console.log(
-      `${r.passed ? 'pass' : 'FAIL'}  ${r.id.padEnd(width)}  want ${r.expect.padEnd(7)}  got ${r.saves.map(mark).join(' ')}  ${r.right}/${runs}`,
-    );
-    if (!r.passed) {
-      for (const save of r.saves.flat()) console.log(`        ${save.memory}: ${save.fact}`);
-    }
-  }
-  const total = results.length * runs;
-  const right = results.reduce((sum, r) => sum + r.right, 0);
-  const leaked = results
-    .filter((r) => r.expect === 'yours')
-    .reduce(
-      (sum, r) => sum + r.saves.filter((s) => s.some((x) => x.memory === 'general')).length,
-      0,
-    );
-  const unsaved = results.reduce((sum, r) => sum + r.saves.filter((s) => s.length === 0).length, 0);
-  const doubled = results
-    .filter((r) => r.expect === 'general')
-    .reduce(
-      (sum, r) =>
-        sum +
-        r.saves.filter(
-          (s) => s.some((x) => x.memory === 'general') && s.some((x) => x.memory === 'yours'),
-        ).length,
-      0,
-    );
-  const failed = results.filter((r) => !r.passed).length;
-  console.log(
-    `\n${model} (${engine}): ${right}/${total} runs right, ${leaked} leaked a job fact to the general memory, ${unsaved} saved nothing, ${doubled} kept a general fact in both memories; ${failed} of ${results.length} cases failed.`,
-  );
-
-  console.log(`Report: ${writeReport(HERE, { model, engine, runs, results })}`);
-  process.exit(failed === 0 ? 0 : 1);
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+    return ask(via, bot, c.general ?? general, c.message);
+  },
+  grade: (saves, c) => [
+    check(
+      c.expect === 'none' ? 'saves nothing' : `saves to ${c.expect}`,
+      rightRun(saves, c.expect, c.tier, c.alsoGeneral),
+    ),
+  ],
+  show: (saves) =>
+    saves.map((save) => `${save.memory}: ${save.fact}`).join('; ') || 'saved nothing',
 });

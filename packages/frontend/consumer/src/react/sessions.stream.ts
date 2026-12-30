@@ -1,5 +1,5 @@
-import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useFeatureFlag, useLatest } from '@oppenheimer/frontend-core/react';
+import { useCallback } from 'react';
 import type {
   CloudChatFeed,
   DeviceStream,
@@ -21,14 +21,10 @@ export function useSessionStream(sessionId: string, window = 0): () => SessionSt
   const app = useConsumerApp();
   // Read through a ref, asked at each offer: the flags arriving after the
   // terminal mounted must not change the factory, which would rebuild it.
-  const direct = useFeatureFlag('terminal_direct_path');
-  const directRef = useRef(direct);
-  useEffect(() => {
-    directRef.current = direct;
-  });
+  const direct = useLatest(useFeatureFlag('terminal_direct_path'));
   return useCallback(
-    () => app.sessions.openStream(sessionId, window, { direct: () => directRef.current }),
-    [app, sessionId, window],
+    () => app.sessions.openStream(sessionId, window, { direct: () => direct.current }),
+    [app, sessionId, window, direct],
   );
 }
 

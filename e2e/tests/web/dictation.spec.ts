@@ -52,4 +52,33 @@ test.describe('Dictation', () => {
     // Nothing was sent: the person reads it first.
     await expect(page).toHaveURL(/\/sessions\/new/);
   });
+
+  test('Escape drops the recording, and nothing reaches the composer', async ({ page }) => {
+    test.slow();
+    const owner = await provisionedUser('dictation-escape');
+    await turnOnForEveryone(owner.api, 'voice_dictation');
+    await pairHost(owner.api, 'Dictation box');
+    await connectInstallation(owner.api);
+
+    await signInAs(page, owner.user);
+    await page.goto('/sessions/new');
+    await page.getByRole('button', { name: 'Host' }).click();
+    await page.getByRole('option', { name: /Dictation box/ }).click();
+    await page.getByRole('option', { name: /New worktree/ }).click();
+    await page.getByRole('button', { name: 'Repositories' }).click();
+    await page.getByRole('option', { name: new RegExp(STUB_REPOSITORIES.web.name) }).click();
+    await page.keyboard.press('Escape');
+
+    const composer = page.getByRole('textbox', { name: /Describe a task/ });
+    await composer.fill('First,');
+    await page.getByRole('button', { name: 'Dictate' }).click();
+
+    const recorder = page.locator('[data-slot="voice-recorder-bar"][data-state="recording"]');
+    await expect(recorder.getByText('0:01')).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press('Escape');
+
+    await expect(page.locator('[data-slot="voice-recorder-bar"]')).toHaveCount(0);
+    await expect(composer).toHaveValue('First,');
+    await expect(page.getByRole('button', { name: 'Dictate' })).toBeVisible();
+  });
 });

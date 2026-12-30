@@ -1,4 +1,4 @@
-import { TOKENS as KERNEL_TOKENS } from '@oppenheimer/frontend-core';
+import { TOKENS as KERNEL_TOKENS } from '@oppenheimer/frontend-core/kernel';
 
 /** DI tokens of the consumer product, on top of the kernel's. */
 export const TOKENS = {

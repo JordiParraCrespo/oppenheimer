@@ -1,0 +1,141 @@
+# API quality backlog
+
+What is still wrong with the API's code, and what was fixed. It was audited at
+`e2e50a119` of `api-arch-refactor` (23 December 2026), worked through in the
+pull requests below, reviewed again at `e0c89a3c` and rechecked at `45bc04b3`
+(24 December 2026). The measured numbers are in the [scorecard](./SCORECARD.md).
+
+This file lists work; it authorizes none. Shared packages (`packages/`) are out
+of scope. Paths are under `apps/api/src/` unless they start elsewhere.
+
+**How sure each finding is.** *Read*: seen in the code, not run. *Measured*:
+counted by a command or a text scan, which is approximate. *Reported*: written
+down by whoever did the work beside it, and not rechecked here.
+
+**Priority.** *P1*: a lost or wrong write that touches access; none is open.
+*P2*: a wrong answer or lost data a person can reach. *P3*: upkeep, with no wrong
+behavior today, or a wrong answer that is rare and recoverable.
+
+The structure holds: `check:api-structure` passes over 41 modules, with 22
+violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
+
+## Open findings
+
+### From the audit
+
+**A-20 · Large files.** P3, open by choice. *Measured.*
+`sessions/database/work-session.repository.ts` (1,112 lines),
+`bots-chat/database/bot-turn.repository.ts` (1,029) and
+`automations/database/automation-run.repository.ts` (823) are long and clear, and
+splitting them would spread one transaction over several files. The modules with a
+crowded `application/` or `domain/` (`bots-chat`, `sessions`, `hosts`, `github`,
+`voice`, `automations`, `bots`) sort it in folders by capability; `database/` and
+`infrastructure/` stay flat, 63 files in `bots-chat/database`, whose parts are moving to `modules/`, `places` first. Three mappers in `bots-chat`
+(`bot-product-offer`, `bot-peer-tool`, `bot-plan-tool`) are within seven lines of
+the 300 cap.
+*Accept:* moves alone, in their own pull request, with the same exports, provider
+graph and OpenAPI document. Line count is a reason to look, not a target.
+
+### Found since
+
+| Id | What is wrong | Where | Priority, how sure |
+| --- | --- | --- | --- |
+| B-09 | A repository past the thousand a GitHub token's check keeps is still treated as one the token does not open: its stored pull requests are cleared. The API now says the list was cut short; asking GitHub for that one repository, as an installation's listing does, is what is left | `github/application/pull-requests/pull-request-directory.resolver.ts` | P3, read |
+| B-12 | A new organization gets two workspaces: the provider's own, because `teams.defaultTeam` is not switched off, and then General | `auth/infrastructure/better-auth.config.ts` | P3, run |
+| B-13 | The unpaged list of an organization's invitations reads 100 of any status and then keeps the pending ones, so some can go missing | `organizations/infrastructure/invitation-auth.gateway.ts` | P2, read |
+| B-14 | `GET /admin/users` takes any `limit`: `listUsersQuerySchema` and its maximum of 100 are not applied | `admin/queries/list-users/list-users.http.controller.ts` | P3, run |
+| B-15 | Banning without an end an account whose ban is timed keeps the old end | `admin/infrastructure/admin-auth.gateway.ts` | P2, run |
+| B-16 | Nothing over HTTP deactivates an account: `updateUserSchema` has no `isActive`, so `PATCH /users/{id}` answers 200 and drops it, and the code that ends a deactivated account's sessions is never reached | `users/commands/update-user/update-user.http.controller.ts` | P2, run |
+| B-17 | A plain member cannot leave an organization: the route asks for `read Member`, which that role does not hold | `organizations/commands/leave-organization/leave-organization.http.controller.ts` | P3, run |
+| B-18 | An account cannot be deleted (`USER_004`, nothing erased) while a workspace somebody else owns has a session they started or that ran on a host of theirs, or a GitHub installation they connected: nothing hands those rows to the owner who stays, and short of deleting that workspace no route removes them | `users/application/account-erasure.port.ts` | P3, run |
+| B-19 | An owner whose member role is stored as a list (`owner,admin`) is not counted as one by `ownedBy` or `ownedOnlyBy`, so deleting their account leaves the workspace with no members, or is refused with `USER_004` when it has a session of theirs | `organizations/database/workspace-lookup.repository.ts` | P3, run |
+| B-21 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
+| B-22 | A route leaves out a refusal that it can answer with: 68 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
+| B-23 | Old code works an instant or a length out by hand, in 41 places in production and many more in specs, and 18 rules or calls leave the instant to the clock. A new one is refused | the ledgers of the practices `raw-time` and `clock-in-domain` | P3, measured |
+
+## Closed
+
+| Finding | Closed by |
+| --- | --- |
+| A-01, A-02, A-03 · Account, role and settings edits undid each other | #1501 |
+| A-04 · Other whole-row saves on rows two writers share | #1535 (API tokens), #1542 (pairing tokens), #1544 (WhatsApp), #1545 (GitHub, calendar, mail), #1547 (flag segments) |
+| A-05 · A pull request with many checks could look green | #1500 |
+| A-06 · Reads that stopped at a cap did not say so | #1545 |
+| A-07 · Better Auth ids could become the text "undefined" | #1504 |
+| A-08 · The email queue dropped what it did not know | #1503 |
+| A-09 · One listener's error could stop the rest of a channel | #1502 |
+| A-10 · A read after a write could answer an uncoded 500 | #1542, #1544, #1555 |
+| A-11 · Message pruning and chat lists had no tiebreak | #1506 |
+| A-12 · Critical paths with no database test | #1501, #1535, #1538, #1544, #1547, #1555 |
+| A-13 · Bull Board left out ten queues | #1531 |
+| A-14 · The email queue was built at import | #1505 |
+| A-15 · WhatsApp names were looked up one at a time | #1513 |
+| A-16 · Internal reads that load every row | #1542 reads sessions in batches; the reads left whole say in their ports what bounds them |
+| A-17 · Failures that lost their cause | #1545, #1555; the practice `lost-cause` refuses a new one and lists the few left, mostly deliberate |
+| A-18 · Small rules written many times | `uniqueViolationOf` and `foreignKeyViolationOf` in `backend-ddd`, `escapeLike` in `backend-core` |
+| A-22 · Two listeners had no retry decision | #1547 |
+| A-23 · Leftover casts and names | #1531, #1535, #1545 |
+| A-24 · The guide and the scorecard trailed the code | this page, the guide and the scorecard; the agent rules follow in their own pull request |
+| Two edits to one project, bot, task, milestone, skill or memory fact undid each other | #1552, #1555, #1562 |
+| Text between `<` and `>` was deleted, and a NUL answered a 500 | #1561 |
+| A preview hung when its host went away | #1560 |
+| A one-time schedule took days that do not exist | #1563 |
+| A-19 · Routes with no description, or an error they do not document | `route-documentation.spec.ts`, and the practices `undescribed-operation`, `misdescribed-answer` and `undocumented-failure`; B-22 is what is left |
+| A-25 · Nothing held the clock convention | `check:api-structure` (`clock-arithmetic`, `clock-read-unlisted`), and the practices `raw-time` and `clock-in-domain`; B-23 is what is left |
+
+## Tracked elsewhere
+
+Open work on D6 and D7 that has an owner already. It is linked so that it stays
+visible; do not open a second assignment for it from here.
+
+| Decision | What is open | Where it is tracked |
+| --- | --- | --- |
+| D6, exact money | Costs are still numbers on the wire. Stage 1 of the six-stage move to decimal strings is done (#1510); stages 2 to 6 are not started | [`packages/math`](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) |
+| D7, the bot SDK | The bot-memory eval on our own loop passed on the final candidate, `16ff965f`. A later change to the bots needs it again before `main` | [scorecard, "Required before `main`"](./SCORECARD.md#required-before-main) |
+| D7, the bot SDK | No product outside the API uses `packages/agents-sdk`. The API imports it through the older `@oppenheimer/backend-agents/sdk` name, a re-export kept for compatibility | REF-063 in the [scorecard](./SCORECARD.md#shipped-and-pending) |
+
+## Compatibility holds
+
+Do not change these inside a quality batch. Each needs a consumer migration that
+someone approved.
+
+- **The 22 public array routes.** They answer a bare array because clients read
+  them that way. Each has a paged sibling for new clients. Removing or capping one
+  is **not** authorized here. The list is `LEDGER` in
+  `scripts/check-api-structure.mjs`, and the reason is in
+  [ARCHITECTURE.md](./ARCHITECTURE.md).
+
+  | Module | Queries |
+  | --- | --- |
+  | `admin` | `list-user-sessions` |
+  | `api-tokens` | `find-api-tokens` |
+  | `bots` | `find-bot-memory` |
+  | `bots-chat` | `find-workspace-bot-approvals`, `find-workspace-bot-notices` |
+  | `calendar` | `find-calendar-events` |
+  | `cloud-agents` | `find-cloud-agent-repositories` |
+  | `feature-flags` | `find-flag-segments` |
+  | `github` | `find-github-token-reads`, `find-github-tokens`, `find-installations` |
+  | `hosts` | `find-hosts`, `find-pairing-tokens` |
+  | `inbox` | `find-inbox-marks` |
+  | `organizations` | `list-my-invitations`, `list-my-workspaces`, `list-organization-invitations`, `list-organizations`, `list-workspaces` |
+  | `profile` | `find-sessions` |
+  | `roles` | `find-user-roles` |
+  | `slack` | `find-slack-accounts` |
+
+- **Money sent as numbers.** The numeric cost fields change only through the staged
+  move [above](#tracked-elsewhere), readers first (D6).
+- **Published names.** Error codes, operation ids, schema names, scopes, queue
+  names, job names and payloads already in Redis, and stored event class names.
+- **Exports with no caller**, kept by REF-074.
+
+## How to measure again
+
+From the repository root:
+
+```bash
+node scripts/check-api-structure.mjs                 # modules, and the 22 holds
+pnpm --filter @oppenheimer/api arch                  # boundaries
+node scripts/check-duplication.mjs --list            # copied code, largest first
+node scripts/check-practices.mjs --only undocumented-failure --list    # B-22, and --only undescribed-null
+node scripts/check-practices.mjs --only raw-time --list                # B-23, and --only clock-in-domain
+```

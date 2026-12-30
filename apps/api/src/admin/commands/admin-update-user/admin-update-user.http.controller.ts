@@ -41,7 +41,11 @@ export class AdminUpdateUserHttpController {
   @Version('1')
   @RequireScopes('admin:write')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: "Update a user's profile fields" })
+  @ApiOperation({
+    summary: "Update a user's profile fields",
+    description:
+      'Only the fields sent are written. The role, a ban and the password have routes of their own.',
+  })
   @ApiResponse({ status: 200, type: AdminUserResponseDto })
   async updateUser(
     @Req() req: Request,

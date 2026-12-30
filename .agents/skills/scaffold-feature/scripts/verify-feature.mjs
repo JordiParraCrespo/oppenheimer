@@ -5,16 +5,17 @@
  *
  *   node .agents/skills/scaffold-feature/scripts/verify-feature.mjs [--module hosts] [--base main]
  *
- * 1. pnpm check:structure: placement, names, the query-stays-home scan and
- *    the tests that pin it
+ * 1. pnpm check:structure: placement, names, the query-stays-home scan, no
+ *    effect, and the tests that pin them
  * 2. dependency-cruiser: the app, plus every frontend package the change
  *    touched
  * 3. Biome: the query-key, skipToken and withCacheOnSuccess plugins included
- * 4. the typecheck: workspace packages built first, since the app reads
+ * 4. the practices, on the files the branch changed since origin/main
+ * 5. the typecheck: workspace packages built first, since the app reads
  *    their dist/
- * 5. unit tests: the feature's __tests__ (or the whole app) and the touched
+ * 6. unit tests: the module's __tests__ (or the whole app) and the touched
  *    packages
- * 6. reports that do not fail the run: the design-system lint (its rules sit
+ * 7. reports that do not fail the run: the design-system lint (its rules sit
  *    at warn) and the React Compiler's silent bailouts in the files touched
  *
  * A step whose tools are not installed is reported as skipped, never as
@@ -33,9 +34,7 @@ const args = Object.fromEntries(
 );
 
 /** The console: the one frontend app, and the package name its scripts run under. */
-// oppenheimer:begin web
-const APP = { dir: 'apps/web', name: '@oppenheimer/web', features: 'src/features' };
-// oppenheimer:end web
+const APP = { dir: 'apps/web', name: '@oppenheimer/web' };
 /** The frontend packages a change can touch, by directory, with their package names. */
 const PACKAGES = {
   'packages/frontend/core': '@oppenheimer/frontend-core',
@@ -105,8 +104,9 @@ if (!existsSync(join(root, APP.dir))) {
   console.error(`${APP.dir} does not exist in this project.`);
   process.exit(2);
 }
-if (args.module && !existsSync(join(root, APP.dir, APP.features, args.module))) {
-  console.error(`${APP.dir}/${APP.features}/${args.module} does not exist.`);
+const moduleDir = args.module && `src/${args.module}`;
+if (moduleDir && !existsSync(join(root, APP.dir, moduleDir))) {
+  console.error(`${APP.dir} has no ${moduleDir}.`);
   process.exit(2);
 }
 
@@ -114,8 +114,7 @@ const files = touchedFiles();
 const packages = touchedPackages(files);
 
 // 1. structure
-run('structure (pnpm check:structure)', 'node', ['scripts/check-frontend-structure.mjs']);
-run('structure checker tests', 'node', ['--test', 'scripts/check-frontend-structure.test.mjs']);
+run('structure', 'pnpm', ['check:structure']);
 
 // 2. dependency-cruiser, through each package's own `arch` script
 if (!installed('depcruise')) {
@@ -136,7 +135,14 @@ if (!installed('biome', '.')) {
   run('biome', 'pnpm', ['exec', 'biome', 'check', APP.dir, ...packages, ...e2e]);
 }
 
-// 4. typecheck
+// 4. the practices, which parse with the root's TypeScript
+if (!installed('tsc', '.')) {
+  skip('practices', 'root dependencies not installed');
+} else {
+  run('practices', 'node', ['scripts/check-practices.mjs', '--changed']);
+}
+
+// 5. typecheck
 if (!installed('tsc')) {
   skip('typecheck', `${APP.dir} dependencies not installed`);
 } else {
@@ -144,11 +150,11 @@ if (!installed('tsc')) {
   run(`typecheck: ${APP.dir}`, 'pnpm', ['--filter', APP.name, 'exec', 'tsc', '-b']);
 }
 
-// 5. unit tests
+// 6. unit tests
 if (!installed('vitest')) {
   skip(`tests: ${APP.dir}`, 'vitest not installed');
 } else {
-  const scope = args.module ? [join(APP.features, args.module)] : [];
+  const scope = moduleDir ? [moduleDir] : [];
   run(`tests: ${APP.dir}${args.module ? ` (${args.module})` : ''}`, 'pnpm', [
     '--filter',
     APP.name,
@@ -161,7 +167,7 @@ if (!installed('vitest')) {
   for (const dir of packages) run(`tests: ${dir}`, 'pnpm', ['--filter', PACKAGES[dir], 'test']);
 }
 
-// 6. reports: they print, they do not fail the run
+// 7. reports: they print, they do not fail the run
 if (!installed('oxlint')) {
   skip('design-system lint', 'oxlint not installed');
 } else {

@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net"
 	"sync"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // tunnelChunk is the most one frame of a tunnel's bytes carries, well under
@@ -83,8 +85,9 @@ func (t *Tunnel) Close() {
 
 // Start pumps the tunnel both ways.
 func (t *Tunnel) Start(ctx context.Context) {
-	go t.up(ctx)
-	go t.down(ctx)
+	failed := func(error) { t.End("the runner failed to carry it") }
+	crash.GoOr("carrying a tunnel to the browser", func() { t.up(ctx) }, failed)
+	crash.GoOr("carrying a tunnel to its port", func() { t.down(ctx) }, failed)
 }
 
 // Send sends the runner's own bytes to the browser (a few bytes of a
@@ -155,7 +158,7 @@ func (t *Tunnel) Frame(bytes []byte) {
 	case t.input <- append([]byte(nil), bytes...):
 	default:
 		t.logger.Warn("port tunnel input over its window; closing it", slog.Uint64("attachment", uint64(t.id)))
-		go t.End("input over window")
+		crash.Go("closing a tunnel", func() { t.End("input over window") })
 	}
 }
 

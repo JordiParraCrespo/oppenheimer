@@ -1,7 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotSubscriptionSubjectResolver } from '../../application/bot-subscription-subject.resolver';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { checkWakeOf } from '../../application/subscriptions/bot-session-wake.factory';
+import { BotSubscriptionSubjectResolver } from '../../application/subscriptions/bot-subscription-subject.resolver';
+import { wakeTurnOf } from '../../application/turns/bot-wake-turn.factory';
 import {
   BOT_STALL_CHECKS,
   BOT_STREAM,
@@ -10,23 +12,27 @@ import {
 } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { checkDelayMs, checkFor, sessionWakeTurn } from '../../domain/bot-subscription.policy';
+import {
+  activityMarkOf,
+  nextLookOf,
+  readLook,
+} from '../../domain/sessions/bot-session-look.policy';
+import { checkFor, sessionWakeTurn } from '../../domain/subscriptions/bot-subscription.policy';
 import type { BotStallChecksPort } from '../../infrastructure/bot-stall-checks.port';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { CheckStalledSessionCommand } from './check-stalled-session.command';
 
 /**
  * One check of a task a bot handed off: the session read again as the bot's
- * owner, and `checkFor` deciding. A task stuck short of every state that wakes
- * the bot wakes it as a stall, once per task; a task still running wakes it for
- * a look at its progress, once per check, which it ends with
- * `nothing_to_report` when all is well. While the task is live the next check
- * is staged, up to `BOT_PROGRESS_CHECKS_PER_TASK`. Each wake is keyed by the
- * subscription, the task and what it is, so a retried job tells the bot once,
- * and none records anything on the subscription: the task's own end still wakes
- * the bot as before. A subscription gone, or a session the owner can no longer
- * read, is the wake path's to end; the check only stays quiet and stages no
- * more.
+ * owner, held against what the last check saw (`readLook`), and `checkFor`
+ * deciding. A task stuck short of every state that wakes the bot wakes it as a
+ * stall, once per task; one that moved since the last check wakes it for a look
+ * at its progress, which it ends with `nothing_to_report` when all is well; one
+ * with nothing new runs no turn, until a day of it wakes the bot once to tell
+ * the person and the looks stop. A live task's next check is staged after the
+ * next gap (`nextLookOf`). Each wake is keyed by the subscription, the task and
+ * what it is: a retried job tells the bot once, and the task's end still wakes
+ * it. A subscription gone, or a session unreadable, is the wake path's to end.
  */
 @CommandHandler(CheckStalledSessionCommand)
 export class CheckStalledSessionCommandHandler
@@ -38,7 +44,6 @@ export class CheckStalledSessionCommandHandler
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly subjects: BotSubscriptionSubjectResolver,
-    private readonly mapper: BotSubscriptionMapper,
     @Inject(BOT_STALL_CHECKS) private readonly checks: BotStallChecksPort,
   ) {}
 
@@ -46,6 +51,7 @@ export class CheckStalledSessionCommandHandler
     subscriptionId,
     turn: checked,
     check,
+    look,
     metadata,
   }: CheckStalledSessionCommand): Promise<void> {
     const subscription = await this.subscriptions.findForWake(subscriptionId);
@@ -55,18 +61,23 @@ export class CheckStalledSessionCommandHandler
 
     const { bot, ownerUserId, session } = subject;
     const task = session.latestTurn;
-    const decision = checkFor(subscription.wakeSubject, checked, check, task, {
-      closed: session.isResolved,
-      place: session.place,
-    });
+    const checkedAt = Time.now();
+    const now = checkedAt.toEpochMilliseconds();
+    const mark = activityMarkOf(session);
+    const decision = checkFor(
+      subscription.wakeSubject,
+      checked,
+      check,
+      task,
+      { closed: session.isResolved, place: session.place },
+      readLook(look, mark, now),
+    );
     if (decision.kind === 'skip' || !task) return;
 
     if (decision.kind === 'wake') {
-      const wake = this.mapper.toCheckWake(subscription, session, task, decision.finding);
-      const { turn, opening } = sessionWakeTurn(
-        this.mapper.toWakeTurnProps(subscription, bot, ownerUserId),
-        wake,
-      );
+      const minutes = look ? minutesSince(look.handedOffAt, checkedAt) : null;
+      const wake = checkWakeOf(subscription, session, task, decision.finding, minutes);
+      const { turn, opening } = sessionWakeTurn(wakeTurnOf(subscription, bot, ownerUserId), wake);
       const queued = await this.turns.enqueueOnce(turn, opening, metadata.correlationId, null);
       if (queued.outcome === 'staged' || queued.outcome === 'waiting') {
         await this.stream.publish(bot.id, {
@@ -77,11 +88,29 @@ export class CheckStalledSessionCommandHandler
       }
     }
     if (decision.next) {
+      const next = nextLookOf(look, mark, now);
       await this.checks.schedule(
-        { subscriptionId, botId: bot.id, sessionId: session.id, turn: checked, check: check + 1 },
-        new Date(Date.now() + checkDelayMs(check + 1) - checkDelayMs(check)),
+        {
+          subscriptionId,
+          botId: bot.id,
+          sessionId: session.id,
+          turn: checked,
+          check: check + 1,
+          look: next.look,
+        },
+        checkedAt.add(Duration.milliseconds(next.delayMs)).toDate(),
         metadata.correlationId ?? null,
       );
     }
   }
+}
+
+/**
+ * The whole minutes a task has run, to the nearest. Its hand-off is an instant
+ * another process may have written, so only the wall clock can say; one set
+ * back since then reads as no time at all, never as a negative one.
+ */
+function minutesSince(handedOffAt: number, now: Time): number {
+  const age = now.since(Time.fromEpochMilliseconds(handedOffAt));
+  return age.isNegative() ? 0 : Math.round(age.toMinutes());
 }

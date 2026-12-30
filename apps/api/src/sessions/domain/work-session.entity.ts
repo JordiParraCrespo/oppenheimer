@@ -5,7 +5,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
   type ErrorDefinition,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import type {
   SessionAgentReport,
   SessionDecision,
@@ -17,6 +17,13 @@ import type {
   SessionWatchedPull,
 } from '@oppenheimer/shared';
 import { agentNotifiedPayloadSchema, wakeRequestedPayloadSchema } from '@oppenheimer/shared';
+import {
+  type SessionUnattended,
+  sessionQuietPeriod,
+  sessionUnattended,
+} from './activity/session-unattended.policy';
+import type { SessionCheckoutEntity } from './checkouts/session-checkout.entity';
+import type { SessionCloudRunEntity } from './cloud/session-cloud-run.entity';
 import { SessionAgentNotifiedDomainEvent } from './events/session-agent-notified.domain-event';
 import { SessionCreatedDomainEvent } from './events/session-created.domain-event';
 import { SessionIdleCheckScheduledDomainEvent } from './events/session-idle-check-scheduled.domain-event';
@@ -25,10 +32,8 @@ import { SessionTerminalMatchedDomainEvent } from './events/session-terminal-mat
 import { SessionTurnChangedDomainEvent } from './events/session-turn-changed.domain-event';
 import { SessionUpdatedDomainEvent } from './events/session-updated.domain-event';
 import { SessionWakeRequestedDomainEvent } from './events/session-wake-requested.domain-event';
-import type { SessionCheckoutEntity } from './session-checkout.entity';
-import type { SessionCloudRunEntity } from './session-cloud-run.entity';
+import { SESSION_SLUG_PATTERN } from './naming/session-slug.policy';
 import { sessionGroup } from './session-group.policy';
-import { SESSION_SLUG_PATTERN } from './session-slug.policy';
 import {
   type AgentObservedState,
   foldSessionEvent,
@@ -43,18 +48,13 @@ import {
   type SessionLogEntry,
   type SessionNameSource,
 } from './session-state.policy';
+import { SessionErrors } from './sessions.errors';
 import {
   foldTurnEvent,
   type SessionOrigin,
   type SessionTurnFold,
   sameTurn,
-} from './session-turn.policy';
-import {
-  type SessionUnattended,
-  sessionQuietPeriod,
-  sessionUnattended,
-} from './session-unattended.policy';
-import { SessionErrors } from './sessions.errors';
+} from './transcript/session-turn.policy';
 import type { WorkSessionEventEntity } from './work-session-event.entity';
 
 export interface WorkSessionProps extends SessionFold {
@@ -104,6 +104,13 @@ export interface WorkSessionProps extends SessionFold {
    */
   botId: string | null;
   /**
+   * The session whose agent started this one (`session.spawn`), and null for
+   * every other session, and once that session's row is gone. Immutable.
+   */
+  parentSessionId: string | null;
+  /** How the host keeps a child, resent with every launch of it. Null for no child. */
+  childOptions: SessionChildOptions | null;
+  /**
    * The session's latest turn, as the repository last read it under the row
    * lock. Null before the first prompt. Folded by `recordEvent` like every other
    * projection; the changed turns are written back by the repository.
@@ -134,6 +141,19 @@ export interface CreateWorkSessionProps {
   origin?: SessionOrigin;
   /** The bot that asked, with origin `bot` and only with it. */
   botId?: string | null;
+  /** The session whose agent asked for this one, and how the host keeps it. */
+  child?: SessionChild;
+}
+
+/** How a host keeps a child session: `session.create`'s `child` block, less the parent. */
+export interface SessionChildOptions {
+  outliveParent: boolean;
+  quiet: boolean;
+  keep: boolean;
+}
+
+export interface SessionChild extends SessionChildOptions {
+  parentSessionId: string;
 }
 
 /** A session in a vendor's cloud: no host, folder or checkout; its agent is the vendor's. */
@@ -169,9 +189,9 @@ export interface CreateCloudSessionProps {
  * (Cursor's), whose log the API writes from what the vendor says about its
  * run.
  *
- * **`recordEvent` is the only mutator.** No `setState`, `setName` or
- * `setCwdCheckout`: every `work_session` column, launch checkout and sidebar inputs
- * included, is a projection of the append-only log, and a direct write would be a
+ * **`recordEvent` is the only mutator.** There are no setters:
+ * every `work_session` column, launch checkout and sidebar inputs included,
+ * is a projection of the append-only log, and a direct write would be a
  * second truth a replay disagrees with.
  *
  * The one non-fold is **adding a member**: a checkout is a row in another table with
@@ -228,6 +248,14 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
         cloudRun: null,
         origin: props.origin ?? 'person',
         botId: botIdOf(props),
+        parentSessionId: props.child?.parentSessionId ?? null,
+        childOptions: props.child
+          ? {
+              outliveParent: props.child.outliveParent,
+              quiet: props.child.quiet,
+              keep: props.child.keep,
+            }
+          : null,
         latestTurn: null,
         name: props.name ?? props.slug,
         nameSource: props.name ? 'user' : null,
@@ -274,6 +302,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
         cloudRun: props.cloudRun,
         origin: props.origin ?? 'person',
         botId: botIdOf(props),
+        parentSessionId: null,
+        childOptions: null,
         latestTurn: null,
         name: props.name ?? props.slug,
         nameSource: props.name ? (props.nameSource ?? 'user') : null,
@@ -291,6 +321,14 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
 
   get botId(): string | null {
     return this.props.botId;
+  }
+
+  get parentSessionId(): string | null {
+    return this.props.parentSessionId;
+  }
+
+  get childOptions(): SessionChildOptions | null {
+    return this.props.childOptions;
   }
 
   get latestTurn(): SessionTurnFold | null {
@@ -451,6 +489,11 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     return this.props.stoppedAt;
   }
 
+  /** Since when a stop is owed to the host, which the reconciliation sends again. */
+  get stopOwedSince(): Date | null {
+    return this.props.stopOwedSince;
+  }
+
   get isResolved(): boolean {
     return this.props.state === 'resolved';
   }
@@ -577,6 +620,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
       agentSessionId: this.props.agentSessionId,
       lastEventAt: this.props.lastEventAt,
       stoppedAt: this.props.stoppedAt,
+      stopOwedSince: this.props.stopOwedSince,
       name: this.props.name,
       nameSource: this.props.nameSource,
       cwdCheckoutId: this.props.cwdCheckoutId,
@@ -615,6 +659,7 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     this.props.agentSessionId = fold.agentSessionId;
     this.props.lastEventAt = fold.lastEventAt;
     this.props.stoppedAt = fold.stoppedAt;
+    this.props.stopOwedSince = fold.stopOwedSince;
     this.props.name = fold.name;
     this.props.nameSource = fold.nameSource;
     this.props.cwdCheckoutId = fold.cwdCheckoutId;
@@ -784,11 +829,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     this.setUpdatedAt(new Date());
   }
 
-  /** A checkout of this session, live or retired. */
-  checkoutById(checkoutId: string): SessionCheckoutEntity | undefined {
-    return this.props.checkouts.find((checkout) => checkout.id === checkoutId);
-  }
-
   /** The key the API uses for its own log entries: the command that caused them. */
   static apiIdempotencyKey(commandId: string, kind: string): string {
     return `${kind}:${commandId}`;
@@ -796,7 +836,10 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
 
   private foldTurn(entry: SessionLogEntry): void {
     const before = this.props.latestTurn;
-    const after = foldTurnEvent(before, entry, this.props.origin);
+    // The same second report the sidebar waits for. What a cloud vendor says of
+    // its own session is no guess from a screen, and it says so once a minute.
+    const blockConfirmed = this.props.observedSince !== null || this.props.place === 'cloud';
+    const after = foldTurnEvent(before, entry, this.props.origin, blockConfirmed);
     if (!after || sameTurn(before, after)) return;
     this.props.latestTurn = after;
     this.changedTurns.set(after.seq, after);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ModelProviderResolver } from '../../../application/model-provider.resolver';
+import { modelProviderCredentialRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
+import { ModelProviderResolver } from '../../../application/model-access/model-provider.resolver';
 import type { ModelProviderCredentialRepositoryPort } from '../../../database/model-provider-credential.repository.port';
 import type { ProviderKeySealerPort } from '../../../infrastructure/provider-key-sealer.port';
 import { PutModelProviderCredentialCommand } from '../put-model-provider-credential.command';
@@ -30,7 +31,7 @@ function setup(configured = true) {
   const handler = new PutModelProviderCredentialCommandHandler(
     new ModelProviderResolver(sealer),
     sealer,
-    credentials as ModelProviderCredentialRepositoryPort,
+    modelProviderCredentialRepositoryFake(credentials),
   );
   return { handler, credentials };
 }

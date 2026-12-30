@@ -1,22 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
+import { WorkSessionMapper } from '../database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import type { NewSessionEvent } from '../database/work-session.repository.port';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
+import { mintSessionSlug } from '../domain/naming/session-slug.policy';
 import { SESSION_NAME_HIT, SESSION_SEARCH_KINDS } from '../domain/session-search.policy';
-import { mintSessionSlug } from '../domain/session-slug.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { WorkSessionMapper } from '../work-session.mapper';
 
 /**
- * `search_sessions`' search against a real Postgres (`AddSessionSearch`):
+ * `sessions_list`' search against a real Postgres (`AddSessionSearch`):
  * the words of a session's name and log are found, its ids, hashes and
  * senders are not; web-search syntax works; each session comes back with at
  * most its two best hits, sessions best first and the latest on a tie; the
@@ -48,11 +48,11 @@ describe('sessions: searching names and logs (integration)', () => {
   const scope = () => scopeOf(organizationId);
 
   const outbox = () =>
-    ({
-      transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
+    outboxServiceFake({
+      transaction: <T>(work: (manager: EntityManager) => Promise<T>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
-    }) as unknown as OutboxService;
+    });
 
   beforeAll(async () => {
     const db = await useTestDatabase();

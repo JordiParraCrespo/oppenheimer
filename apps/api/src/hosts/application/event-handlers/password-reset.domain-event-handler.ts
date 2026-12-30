@@ -4,7 +4,7 @@ import { PasswordResetDomainEvent } from '../../../auth/domain/events/password-r
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
 import { HOST_PAIRING_TOKEN_REPOSITORY, HOST_REPOSITORY } from '../../hosts.di-tokens';
-import { unpairHost } from '../host-unpair.policy';
+import { unpairHost } from '../unpairing/host-unpair.policy';
 
 /** The fields of the event this handler reads, as the outbox delivers them. */
 type PasswordReset = Pick<PasswordResetDomainEvent, 'userId' | 'resetAt'>;

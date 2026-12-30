@@ -21,9 +21,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotFormMapper } from '../../bot-form.mapper';
-import type { BotFormEntity } from '../../domain/bot-form.entity';
+import type { BotFormEntity } from '../../domain/questions/bot-form.entity';
 import { BotFormResponseDto } from '../../dtos/bot-form.response.dto';
+import { BotFormResponseMapper } from '../../dtos/bot-form-response.mapper';
 import { FindBotFormQuery } from '../../queries/find-bot-form/find-bot-form.query';
 import { SubmitBotFormCommand } from './submit-bot-form.command';
 import { SubmitBotFormRequest } from './submit-bot-form.request.dto';
@@ -38,7 +38,7 @@ export class SubmitBotFormHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotFormMapper,
+    private readonly mapper: BotFormResponseMapper,
   ) {}
 
   @Post(':id/forms/:formId/submit')

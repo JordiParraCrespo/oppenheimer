@@ -1,0 +1,40 @@
+
+     ▄▀▀▄
+    ▀▀▀▀▀▀
+   ▀▀▀▀▀▀▀▀
+  ▄▀▀    ▀▀▄
+ ▄▀▀      ▀▀▄
+
+ Welcome to the Antigravity CLI. You
+ are currently not signed in.
+
+ Use enterprise SSO
+ Use this option if your
+ administrator has provided you
+ with a Google Cloud Workforce
+ Identity Federation URL
+
+ Workforce Identity Federation URL
+ > https://auth.cloud.google/signin
+   /locations/global/workforcePools
+
+   enter Sign in with SSO
+   esc Back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

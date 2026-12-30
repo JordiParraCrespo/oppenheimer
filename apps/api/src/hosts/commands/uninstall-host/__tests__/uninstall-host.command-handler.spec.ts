@@ -1,6 +1,7 @@
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hostRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../../database/host.repository.port';
 import { HostEntity } from '../../../domain/host.entity';
 import { UninstallHostCommand } from '../uninstall-host.command';
@@ -35,7 +36,7 @@ describe('UninstallHostCommandHandler', () => {
       findOneByIdForMachine: vi.fn().mockResolvedValue(Some(host())),
       save: vi.fn(async (entity) => entity),
     };
-    handler = new UninstallHostCommandHandler(hosts as HostRepositoryPort);
+    handler = new UninstallHostCommandHandler(hostRepositoryFake(hosts));
   });
 
   const command = () => new UninstallHostCommand({ hostId: 'host-1' });

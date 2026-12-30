@@ -1,30 +1,39 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { Scope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import { z } from 'zod/v4';
+import { z } from 'zod';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import { BotApprovedCallResolver } from '../../../application/bot-approved-call.resolver';
-import type { BotOwnerPermissionsResolver } from '../../../application/bot-owner-permissions.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
-import { BotPermissionsResolver } from '../../../application/bot-permissions.resolver';
-import { type BotToolArea, defineBotTool } from '../../../application/bot-tool.factory';
-import { BotToolboxFactory } from '../../../application/bot-toolbox.factory';
-import type {
-  BotApprovalEffects,
-  BotApprovalRepositoryPort,
-} from '../../../database/bot-approval.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
-import { NO_PERMISSIONS } from '../../../domain/bot-tool-permission.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import {
+  botApprovalRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botToolboxOver } from '../../../__tests__/bot-toolbox.spec-support';
+import {
+  botApprovalRequestFactoryFake,
+  botOwnerPermissionsResolverFake,
+  botOwnerScopeResolverFake,
+  botPermissionsResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { BotApprovedCallResolver } from '../../../application/approvals/bot-approved-call.resolver';
+import {
+  type BotToolArea,
+  type BotToolCallContext,
+  defineBotTool,
+} from '../../../application/tools/bot-tool.factory';
+import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
+import { NO_PERMISSIONS } from '../../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { RunApprovedCallCommand } from '../run-approved-call.command';
 import { RunApprovedCallCommandHandler } from '../run-approved-call.command-handler';
 
 /**
  * Carrying out an approved call, through the real resolver and toolbox over a
- * stand-in `start_session`. It runs exactly the stored input, as the owner,
+ * stand-in `sessions_start`. It runs exactly the stored input, as the owner,
  * keyed by the approval, only when both the asking turn's and the deciding
  * credential's scopes cover the tool; the answer and the turn that reports it
  * are one write, and that turn gets the same intersection. A token limited to
@@ -33,7 +42,10 @@ import { RunApprovedCallCommandHandler } from '../run-approved-call.command-hand
  * it started is kept as data, beside words that never name it.
  */
 const OWNER = 'owner-1';
+const TOKEN: readonly Scope[] = ['sessions:write', 'bots:write'];
 const SESSION = '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c';
+
+const watched = watchUnexpectedCalls();
 
 function setup(
   options: {
@@ -41,6 +53,9 @@ function setup(
     decidedWith?: readonly Scope[] | null;
     alreadyRan?: boolean;
     fails?: boolean;
+    /** The host refuses the call over a switch another tool turns on. */
+    blocked?: boolean;
+    tool?: string;
   } = {},
 ) {
   const bot = BotEntity.createNew({
@@ -67,74 +82,89 @@ function setup(
     organizationId: bot.organizationId,
     botId: bot.id,
     turnId: asked.id,
-    tool: 'start_session',
-    input: { task: 'Fix the test' },
+    tool: options.tool ?? 'sessions_start',
+    input: options.tool ? { computer: 'on' } : { task: 'Fix the test', where: 'host' },
     summary: 'Start Claude Code on build-02: Fix the test',
   });
   approval.approve(OWNER, new Date(), options.decidedWith ?? null);
   approval.markPersisted();
   if (options.alreadyRan) approval.recordResult('Started session s-0.', false);
 
-  const run = vi.fn(async (input: { task: string }) => {
+  const run = vi.fn(async (input: { task: string }, _context: BotToolCallContext) => {
     if (options.fails) throw new Error('boom');
+    if (options.blocked) {
+      return {
+        content: 'build-02 refused.',
+        fix: { tool: 'set_host_settings', input: { computer: 'on' }, why: 'The screen is off.' },
+      };
+    }
     return { content: `Started session for ${input.task}.`, sessionId: SESSION };
   });
+  const changeHost = vi.fn(async () => 'on');
   const area: BotToolArea = {
+    group: 'sessions',
     definitions: () => [
       defineBotTool({
-        name: 'start_session',
+        name: 'sessions_start',
         scope: 'sessions:write',
         asks: true,
         description: 'Starts a session.',
         input: z.object({ task: z.string() }),
         run,
       }),
+      defineBotTool({
+        name: 'set_host_settings',
+        scope: 'sessions:write',
+        asks: true,
+        perCallOnly: true,
+        ownerOnlyOn: ['message'],
+        description: 'Changes a host.',
+        input: z.object({ computer: z.enum(['on', 'off']) }),
+        summarize: () => 'Turn the screen on',
+        run: changeHost,
+      }),
     ],
   };
-  const none: BotToolArea = { definitions: () => [] };
-  // Every other positional area offers nothing, however many the toolbox takes.
-  const areas = Array.from({ length: BotToolboxFactory.length }, (_, i) => (i === 0 ? area : none));
-  const toolbox = new (
-    BotToolboxFactory as unknown as new (
-      ...areas: BotToolArea[]
-    ) => BotToolboxFactory
-  )(...areas);
-  const owners = {
+  const toolbox = botToolboxOver(area);
+  const cards = botApprovalRequestFactoryFake({
+    request: vi.fn(async () => ({ status: 'requested' as const, approvalId: 'a-2' })),
+  });
+  const owners = botOwnerScopeResolverFake({
     resolve: vi.fn(async () => emptyScope(OWNER, 'org-1')),
-  } as unknown as BotOwnerScopeResolver;
+  });
 
-  const approvals = {
-    findForRun: vi.fn(async () => Some(approval)),
-    saveTransition: vi.fn(
-      async (_approval: BotApprovalEntity, _effects?: BotApprovalEffects) => true,
-    ),
-  } satisfies Partial<BotApprovalRepositoryPort>;
+  const approvals = watched(
+    botApprovalRepositoryFake({
+      findForRun: async () => Some(approval),
+      saveTransition: async () => true,
+    }),
+  );
   const bots = { findForTurn: vi.fn(async () => Some(bot)) } satisfies Partial<BotRepositoryPort>;
-  const turns = {
-    findForRun: vi.fn(async () => Some(asked)),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const turns = watched(botTurnRepositoryFake({ findForRun: async () => Some(asked) }));
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const handler = new RunApprovedCallCommandHandler(
-    approvals as unknown as BotApprovalRepositoryPort,
-    bots as unknown as BotRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    approvals,
+    botRepositoryFake(bots),
+    turns,
     stream,
     new BotApprovedCallResolver(
       owners,
       toolbox,
-      {
+      botOwnerPermissionsResolverFake({
         // The owner's roles cover the tool: what runs is the scopes' call.
         heldScopes: async () => new Set<Scope>(['sessions:read', 'sessions:write']),
-      } as unknown as BotOwnerPermissionsResolver,
-      {
+      }),
+      botPermissionsResolverFake({
         forBot: async () => NO_PERMISSIONS,
-      } as unknown as BotPermissionsResolver,
+      }),
+      approvals,
+      cards,
     ),
   );
   const execute = () =>
     handler.execute(new RunApprovedCallCommand({ approvalId: approval.id, by: 'Ana' }));
   const effects = () => approvals.saveTransition.mock.calls[0]?.[1] as BotApprovalEffects;
-  return { approval, approvals, turns, run, stream, execute, effects };
+  return { approval, approvals, turns, run, changeHost, stream, cards, execute, effects };
 }
 
 describe('RunApprovedCallCommandHandler', () => {
@@ -142,7 +172,7 @@ describe('RunApprovedCallCommandHandler', () => {
     const { approval, run, execute, effects } = setup();
     await execute();
     expect(run).toHaveBeenCalledOnce();
-    expect(run.mock.calls[0][0]).toEqual({ task: 'Fix the test' });
+    expect(run.mock.calls[0][0]).toEqual({ task: 'Fix the test', where: 'host' });
     expect(run.mock.calls[0][1]).toMatchObject({
       approvalId: approval.id,
       owner: { userId: OWNER },
@@ -160,7 +190,7 @@ describe('RunApprovedCallCommandHandler', () => {
     });
     expect(continuation?.opening).toMatchObject({
       role: 'event',
-      event: { outcome: 'approved', tool: 'start_session', sessionId: SESSION, stage: 'finished' },
+      event: { outcome: 'approved', tool: 'sessions_start', sessionId: SESSION, stage: 'finished' },
       content:
         'Ana approved a call, and it finished: Start Claude Code on build-02: Fix the test\nIt ran: Started session for Fix the test.',
     });
@@ -197,6 +227,47 @@ describe('RunApprovedCallCommandHandler', () => {
       'sessions:read',
       'sessions:write',
     ]);
+  });
+
+  // What breaks this: a yes to "look at the screen" that ends on a host whose
+  // screen is off, with nothing for the person to press (the report's turn is
+  // not offered `set_host_settings`).
+  it('asks for the switch an approved call was refused over, and says so in the report', async () => {
+    const { approval, cards, execute, effects } = setup({ blocked: true });
+    await execute();
+    expect(cards.request).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        turnId: approval.turnId,
+        tool: 'set_host_settings',
+        input: { computer: 'on' },
+        summary: 'Turn the screen on',
+        reviewNote: 'The screen is off.',
+        perCallOnly: true,
+      }),
+    );
+    expect(effects().continuation?.opening.content).toContain('("Turn the screen on")');
+  });
+
+  // A token could approve the card itself, reaching a change kept to the owner's own turns.
+  it('asks for no switch when a token sent or approved the call', async () => {
+    for (const scopes of [{ askedWith: TOKEN }, { decidedWith: TOKEN }]) {
+      const { approval, cards, execute } = setup({ blocked: true, ...scopes });
+      await execute();
+      expect(cards.request).not.toHaveBeenCalled();
+      expect(approval.result).toBe('build-02 refused.');
+    }
+  });
+
+  // What breaks this: a token firing a routine, then approving the card its
+  // refusal raised, which switches a host's screen on.
+  it('runs no tool kept to the owner’s own turns on a token’s yes', async () => {
+    const byToken = setup({ tool: 'set_host_settings', decidedWith: TOKEN });
+    await byToken.execute();
+    expect(byToken.changeHost).not.toHaveBeenCalled();
+    expect(byToken.approval.status).toBe('failed');
+    const byOwner = setup({ tool: 'set_host_settings' });
+    await byOwner.execute();
+    expect(byOwner.changeHost).toHaveBeenCalledOnce();
   });
 
   it('ends failed, and says so, when the call throws', async () => {

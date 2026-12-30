@@ -10,7 +10,7 @@ Every change to something agentic, i.e. what a model is shown or can call,
 is run through the evals that cover it before the branch is pushed. The
 paths are `CHECKS.evals` in `.agents/hooks/verification.mjs`: the bots
 (`apps/api/src/bots-chat/`, `apps/api/src/bots/domain/`), the agent engines
-(`packages/backend/agents/`), the LLM package (`packages/backend/llm/`), every
+(`packages/backend/agents/`, `packages/agents-sdk/`), the LLM package (`packages/backend/llm/`), every
 `domain/prompts/` folder, the guide bots read (`packages/shared/src/guide/`), session titles, the voice polish and pull request
 briefs. The verification guard (`.agents/hooks/verify-guard.mjs`) refuses
 the push until one of these answers the change as it is now:
@@ -29,31 +29,41 @@ whether it is answered.
 without the change (the tool is not called, the rule is ignored), see it
 fail, then make the change and see it pass. A new behaviour with no eval
 that fits gets an eval of its own: copy the closest one here, keep its
-`run.ts` on `../bot-turn.ts` (the transport and `writeReport`, which does the
-recording), and add a `pnpm eval:<name>` script.
+`run.ts` on `../bot-turn.ts` (the transport, and importing it is what records a
+green exit), and add a `pnpm eval:<name>` script and its row in the table below.
 
 ## Which eval covers what
 
 | Change touches | Run |
 | --- | --- |
 | Memory: `remember`, the memory sections, `bot-memory.policy.ts` | `pnpm eval:bot-memory` |
-| Whether and at what scope a correction is saved, and the dream (`core/system-how-a-turn-goes`'s save-as-you-go, `memory/tools`, `memory/job-dream`) | `pnpm eval:bot-memory-scope` |
+| Whether and at what scope a correction is saved, and the dream (`core/system-memory`, `memory/tools`, `memory/job-dream`) | `pnpm eval:bot-memory-scope` |
 | Skills: saving, fixing, reading them, `bot-skill-tools.factory.ts` | `pnpm eval:bot-skills`, `pnpm eval:bot-capability-skills` |
-| Starting a session: `start_session`, its model, host, repository | `node scripts/evals/bot-session-launch/run.mjs` (its README) |
-| Starting several cloud sessions at once: `start_cloud_sessions`, and one staying `start_cloud_session` | `pnpm eval:bot-cloud-batch` |
-| Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Clean up after yourself"), `close_session` | `pnpm eval:bot-session-housekeeping` |
+| The skill review after a turn: `skills/job-review`, `bot-skill-review.policy.ts` | `pnpm eval:bot-skill-review` |
+| The skill curator while idle: `skills/job-curate`, `bot-skill-curation.policy.ts` | `pnpm eval:bot-skill-curation` |
+| Starting a session: `sessions_start`, its model, host, repository | `node scripts/evals/bot-session-launch/run.mjs` (its README) |
+| Starting several cloud sessions at once: `sessions_start` with `sessions`, and one staying a single start | `pnpm eval:bot-cloud-batch` |
+| What no connector reaches (a bank, a calendar, files on their computer) going to a session on a host, or a host asked for (`core/system-what-you-can-do`, `code-work-goes-to-sessions`) | `pnpm eval:bot-no-connector` |
+| A list of repositories cut short read as partial, not as proof one does not exist (`github/tools.repositories-installation-cut-short`) | `pnpm eval:bot-repository-list` |
+| Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Working with sessions"'s "Closing it"), `close_session` | `pnpm eval:bot-session-housekeeping` |
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
+| A stopped session brought back by the bot itself: `restart_session`, `send_to_session` on a stopped one | `pnpm eval:bot-session-restart` |
+| Babysitting a session: the day-with-nothing-new wake (`sessions/wake.quiet-a-day`), cloud sessions watch-only (`sessions/system-working-with-sessions`, `sessions/tools.cloud-watch-only`) | `pnpm eval:bot-session-babysit` |
+| Which notice is urgent: `notify` and its `urgent` (`core/tools-notice.notify`, `.notify-urgent`) | `pnpm eval:bot-urgent-notice` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |
+| Making and running automations, and which work is a routine (`automations_create`, `automations_run`, `routines/tools-automation-write`) | `pnpm eval:bot-automations` |
 | A routine on Slack channels: the routine tool's Slack trigger, a channel message's run (`routines/tools.slack-trigger*`) | `pnpm eval:bot-slack-watch` |
 | Work of several steps: merging a repository's ready pull requests in order past traps | `pnpm eval:bot-merge-train` |
-| Doing what was asked and nothing more (the scope bullet in "How a turn goes") | `pnpm eval:bot-scope` |
+| Doing what was asked and nothing more (the scope bullets in "Doing the work") | `pnpm eval:bot-scope` |
 | Channels (Telegram, WhatsApp): answer first, then the work | `pnpm eval:bot-channel-ack` |
 | A WhatsApp group: who a line is for, answering or keeping out (`core/turn-context.contact-group*`, `contactReplyOf`) | `pnpm eval:bot-group-chat` |
 | Local businesses: `places_search`, `place_details`, `web/tools-places.md`, `place-hours.policy.ts` | `pnpm eval:bot-places` |
 | An answer held back when the owner writes again before it went (`core/turn-context.held-reply`, `[replaces]`, `BotHeldReplyResolver`) | `pnpm eval:bot-held-reply` |
+| Which language a reply is in: the message's over a saved preference, an explicit ask or the job over both (`core/system-tone`, `core/system-documents.language-note`) | `pnpm eval:bot-language` |
 | Getting started, a new bot's first reply | `pnpm eval:bot-first-chat` |
 | Product lookup: `product_lookup`, `web/tools-product-lookup.md`, `bot-product-lookup.policy.ts` | `pnpm eval:bot-product-lookup` |
+| Cards in the chat: `show_visual`, `ask_form`, `ask_user`, for a bot and for a session's agent | `pnpm eval:agentic-ui:bots`, `pnpm eval:agentic-ui:sessions` |
 | Reactions: `react`, the reaction line of how a turn goes | `pnpm eval:bot-react` |
 | Chat effects: `play_effect`, `core/tools-effects` | `pnpm eval:bot-effect` |
 | Artifacts: `publish_artifact`, `share_artifact`, `unshare_artifact`, `core/tools-artifacts` | `pnpm eval:bot-artifacts` |
@@ -62,24 +72,47 @@ recording), and add a `pnpm eval:<name>` script.
 | The composer's suggested next message | `pnpm eval:bot-suggestion` |
 | Weather: `weather_forecast`, `weather/tools` | `pnpm eval:bot-weather` |
 | Auto's reviewer: `bot-auto-review.policy.ts`, `core/job-auto-review.md` | `pnpm eval:bot-auto-review` |
+| Using a host's screen: `use_computer`'s `commits` (a step that sends, buys, deletes or publishes), `computer/tools`, `computer/system` | `pnpm eval:bot-computer-commit` |
+| A host's switch that refuses a call: the card raised for it, and carrying on after the yes (`core/tools-approval.asked-for-fix`, `bot-host-switch-fix.policy.ts`) | `pnpm eval:bot-host-switch` |
 | The core system prompt, the toolbox, the agent engines | the bot evals nearest the change, `--runs 1` each; the whole set before a large change |
 | Session titles: `session-name.policy.ts`, `prompts/system/title.md` | `pnpm eval:session-title` |
 | The voice polish | `node scripts/evals/voice/run.mjs` (needs recorded clips; its README) |
+| Whether a bot builds a program once and runs it again in a fresh conversation: the home's manual before the API sent one (a spike) | `node scripts/evals/bot-home/run.mjs` (its README) |
+| A bot's home on its host: the manual and documents the API sends (`core/system-home`, the home rows of `SECTIONS`, `BotHomeTurnFiles`), the runner's home and its git | `node scripts/evals/bot-home-live/run.mjs --runner <binary> --as <user>` (the local stack, a runner built from the branch; its README) |
 
-The evals for the agents' own skills and rules (`autoreview`, `frontend-audit`,
-`feature-flags`, `interface-design`, `pr-screenshots`, `query-keys`) measure this repository's
-instructions, not the product, and the guard does not ask for them.
+The evals for the agents' own skills and rules (`autoreview`,
+`frontend-audit`, `feature-flags`, `feature-practices`, `interface-design`,
+`pr-screenshots`, `query-keys`) measure this repository's instructions, not
+the product, and the guard does not ask for them.
 
 ## Running them
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the packages
 pnpm eval:bot-memory --case name --runs 1
 ```
 
+The evals are a workspace package, `@oppenheimer/evals`, typechecked against
+the API's own sources: `pnpm --filter @oppenheimer/evals typecheck`, and
+`pnpm ci:local` when an eval or the API changes. A constructor or a port that
+moves fails there instead of leaving a tool that answers every call with an error.
+
+A new bot eval is an `evalCommand` (`packages/evals-sdk/README.md`) with its
+turn through `actualTurn` (`bot-turn.ts`); `bot-react/run.ts` is the shortest to
+start from, `bot-web-research` sets two versions side by side, and
+`bot-memory-scope` proves its judge first. `actualTurn` throws when the model
+was never reached, so a machine with no login leaves the eval unsure (exit 2).
+`agentic-ui` calls `via.turn` itself, so it can still take that error, which
+Claude Code writes as the answer, for a reply.
+
 A bot eval runs on the Messages API with `ANTHROPIC_API_KEY`, else through
 the Claude Agent SDK on the machine's Claude Code login, which works in a
-cloud session as it is. On the Claude Code login any bot eval also runs
+cloud session as it is. `BOT_EVAL_ENGINE=own` runs it on Oppenheimer's own
+loop instead (`createBotEngine` with `engine: 'own'`), on
+`BOT_EVAL_PROVIDER` (GLM unless set) with its key in
+`BOT_EVAL_PROVIDER_KEY` and its model in `BOT_EVAL_MODEL`; in a cloud
+session whose proxy holds the z.ai key, `BOT_EVAL_ENGINE=own
+BOT_EVAL_MODEL=glm-5.4 NODE_USE_ENV_PROXY=1` needs nothing else. On the Claude Code login any bot eval also runs
 under another set-up, to compare them on the same cases:
 `BOT_EVAL_EFFORT=high`, `BOT_EVAL_ADVISOR=claude-opus-5-5` (with
 `BOT_EVAL_ADVISOR_NUDGE=1`, a line telling the bot to consult it), each

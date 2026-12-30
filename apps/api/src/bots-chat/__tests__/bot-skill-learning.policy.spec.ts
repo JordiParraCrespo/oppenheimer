@@ -26,8 +26,8 @@ import {
   skillChangeAllowed,
   THEIR_SKILL_NOTE,
   withoutSkillNudge,
-} from '../domain/bot-skill-learning.policy';
-import { fenceUntrusted } from '../domain/bot-tool-text.policy';
+} from '../domain/skills/bot-skill-learning.policy';
+import { fenceUntrusted } from '../domain/tools/bot-tool-text.policy';
 
 /** Reports each call in `tools` as finished; the 1-based indexes whose result carries the reminder. */
 function run(nudge: BotSkillNudge, tools: readonly string[], asked = false): number[] {
@@ -70,7 +70,7 @@ describe('BotSkillNudge', () => {
   it('skips a call that raised a card, and carries it on the next one', () => {
     const nudge = new BotSkillNudge(WAITED_ON);
     run(nudge, calls(BOT_SKILL_NUDGE_AFTER_STEPS - 1));
-    expect(nudge.finished('start_session', { asked: true })).toBe(false);
+    expect(nudge.finished('sessions_start', { asked: true })).toBe(false);
     expect(nudge.finished('get_session', { asked: false })).toBe(true);
   });
 });

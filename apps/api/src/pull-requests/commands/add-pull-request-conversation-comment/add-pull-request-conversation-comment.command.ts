@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { InstallationPullRequestAddress } from '../../../github/application/pull-request-access.port';
+import type { InstallationPullRequestAddress } from '../../../github/application/pull-requests/pull-request-access.port';
 
 /**
  * No controller: a bot's `comment_on_pull_request` tool dispatches it. A

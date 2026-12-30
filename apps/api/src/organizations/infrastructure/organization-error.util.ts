@@ -1,3 +1,4 @@
+import { namedCatalogErrors } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import {
   type BetterAuthFailure,
@@ -22,6 +23,9 @@ const BY_UPSTREAM_CODE: Readonly<Record<string, ErrorDefinition>> = {
   USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: OrganizationErrors.NOT_A_MEMBER,
   YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION: OrganizationErrors.NOT_A_MEMBER,
   INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION: OrganizationErrors.NOT_A_MEMBER,
+
+  // The app's own, raised by `organization-delete-hook.util.ts`.
+  ORGANIZATION_HOLDS_SESSIONS: OrganizationErrors.HOLDS_SESSIONS,
 
   MEMBER_NOT_FOUND: OrganizationErrors.MEMBER_NOT_FOUND,
   USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: OrganizationErrors.ALREADY_A_MEMBER,
@@ -72,4 +76,18 @@ export function mapOrganizationError({ upstreamCode, status }: BetterAuthFailure
   return fallbackFor(status);
 }
 
-export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError);
+const { classes, raise } = namedCatalogErrors('Organization', OrganizationErrors);
+
+/**
+ * The named classes of the `OrganizationErrors` entries this module's own code
+ * raises, the same ones {@link invokeOrganizationApi} raises.
+ */
+export const OrganizationNotFoundError = classes.NOT_FOUND;
+export const OrganizationNotAMemberError = classes.NOT_A_MEMBER;
+export const OrganizationMemberNotFoundError = classes.MEMBER_NOT_FOUND;
+export const OrganizationInvitationNotFoundError = classes.INVITATION_NOT_FOUND;
+export const OrganizationTeamNotFoundError = classes.TEAM_NOT_FOUND;
+export const OrganizationEmailVerificationRequiredError = classes.EMAIL_VERIFICATION_REQUIRED;
+export const OrganizationUpstreamFailedError = classes.UPSTREAM_FAILED;
+
+export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError, raise);

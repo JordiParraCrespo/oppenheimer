@@ -123,7 +123,7 @@ function CodeBlock({
                     onClick={() => onTabChange?.(option.value)}
                     className={cn(
                       codeBlockTabVariants({ selected }),
-                      'transition-colors duration-fast ease-standard outline-none focus-visible:outline-2 focus-visible:outline-primary',
+                      'transition-colors duration-fast ease-standard focus-visible:outline-2 focus-visible:outline-primary',
                       !selected && 'hover:text-fg',
                     )}
                   >

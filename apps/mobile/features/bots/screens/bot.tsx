@@ -1,7 +1,8 @@
 import { Button } from '@oppenheimer/design-system-mobile/button';
 import { LoadingIndicator } from '@oppenheimer/design-system-mobile/loading-indicator';
 import { Text } from '@oppenheimer/design-system-mobile/text';
-import { useBots } from '@oppenheimer/frontend-consumer/react';
+import { useBot } from '@oppenheimer/frontend-consumer/react';
+import { AppError } from '@oppenheimer/frontend-core';
 import { ErrorBoundary, RecordState } from '@oppenheimer/frontend-mobile';
 import { Stack } from 'expo-router';
 import { Suspense, useState } from 'react';
@@ -20,18 +21,21 @@ import { BotTranscript } from '../sections/bot-transcript';
  */
 export function BotScreen({ id }: { id: string }) {
   const { t } = useTranslation();
-  const list = useBots({ select: (bots) => bots.find((bot) => bot.id === id) ?? null });
+  // Read by its id, not looked up in the walk of every bot: one past the walk,
+  // or behind a page that failed, is still this bot. Only the API's 404 is gone.
+  const read = useBot(id);
   const [dockHeight, setDockHeight] = useState(0);
-  const bot = list.data ?? null;
+  const bot = read.data ?? null;
+  const gone = read.error instanceof AppError && read.error.status === 404;
 
   if (!bot) {
     return (
       <>
         <Stack.Screen options={{ title: '' }} />
         <RecordState
-          pending={list.isPending}
-          failed={list.isError ? t('bots.mobile.botLoadFailed') : null}
-          onRetry={() => list.refetch()}
+          pending={read.isPending}
+          failed={read.isError && !gone ? t('bots.mobile.botLoadFailed') : null}
+          onRetry={() => read.refetch()}
           notFound={t('bots.mobile.notFound')}
         />
       </>

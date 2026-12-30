@@ -21,6 +21,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 var _ app.Places = (*Folder)(nil)
@@ -104,7 +105,7 @@ func (f *Folder) Init() error {
 	if err != nil {
 		return err
 	}
-	return writeAtomic(path, append(data, '\n'))
+	return atomicfile.Write(path, append(data, '\n'), 0o600)
 }
 
 // MakeWorkspace makes an account's and a workspace's folders, each with its
@@ -331,30 +332,7 @@ func writeMarker(dir string, meta Meta) error {
 	if err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(marker, MarkerFile), append(data, '\n'))
-}
-
-// writeAtomic writes path through a temporary file renamed over it, so a
-// reader never finds half a file.
-func writeAtomic(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
-	if err != nil {
-		return err
-	}
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	return nil
+	return atomicfile.Write(filepath.Join(marker, MarkerFile), append(data, '\n'), 0o600)
 }
 
 func isEmptyDir(path string) bool {

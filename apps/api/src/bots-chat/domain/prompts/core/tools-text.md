@@ -2,7 +2,7 @@
 
 <!-- fragment: runner-too-old-advice -->
 
-update_host_runner updates it; then try again
+update the host's runner with update_host_runner, then try again
 
 <!-- fragment: cut-from-the-middle -->
 

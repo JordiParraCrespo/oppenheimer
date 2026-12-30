@@ -1,5 +1,5 @@
 import { Text } from '@oppenheimer/design-system-mobile/text';
-import { useErrorMessage, useLogin } from '@oppenheimer/frontend-core/react';
+import { useErrorMessage, useLogin, useSessionRestore } from '@oppenheimer/frontend-core/react';
 import {
   AuthFooterNote,
   AuthLayout,
@@ -8,16 +8,24 @@ import {
   AuthTitle,
   LoginForm,
 } from '@oppenheimer/frontend-mobile';
-import { Link, useRouter } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
 /** Sign in with an email and a password, one step past the welcome screen. */
 export function LoginScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const resolveError = useErrorMessage();
-  const { mutate, isPending, error, reset } = useLogin();
+  // The session is read again before the app opens: the signed-in screens wait
+  // on that read (it names the account they are keyed by and drops a previous
+  // account's cache), and a sign-in does not make it on its own.
+  const session = useSessionRestore({ enabled: false });
+  const { mutate, isPending, error, reset } = useLogin({
+    onSuccess: async () => {
+      await session.refetch();
+      router.replace('/(app)');
+    },
+  });
 
   return (
     <AuthLayout
@@ -48,7 +56,7 @@ export function LoginScreen() {
           </Link>
         }
         onEdit={reset}
-        onSubmit={(values) => mutate(values, { onSuccess: () => router.replace('/(app)') })}
+        onSubmit={(values) => mutate(values)}
       />
     </AuthLayout>
   );

@@ -7,14 +7,14 @@
  */
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
-import { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
+import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
   type TaskWake,
   taskWakeFor,
   taskWakeSourceKey,
   taskWakeText,
   taskWakeTurn,
-} from '../domain/bot-task-wake.policy';
+} from '../domain/subscriptions/bot-task-wake.policy';
 
 type PlanProps = Parameters<typeof BotSubscriptionEntity.subscribeToPlan>[0];
 
@@ -137,7 +137,7 @@ describe('what a task wake tells the bot', () => {
     expect(text).toContain('project "Web" (project_id project-1)');
     expect(text).toContain('moved from Not started to In progress, by your person');
     expect(text).toContain('get_task (task_id task-1)');
-    expect(text).toContain('unwatch_project');
+    expect(text).toContain('plan_unwatch');
   });
 
   // Regression: a title is anyone's words; unfenced, one reading "ignore your
@@ -168,7 +168,7 @@ describe('what a task wake tells the bot', () => {
         effort: null,
         timeZone: 'UTC',
         credentialScopes: null,
-      } as unknown as Parameters<typeof taskWakeTurn>[0],
+      },
       wake({ scope: 'milestone', milestoneId: 'm-1', kind: 'blocked', from: null }),
     );
     expect(turn).toMatchObject({ origin: 'subscription', lane: 'background' });

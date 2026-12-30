@@ -1,0 +1,40 @@
+
+ Euro it is.
+
+
+ Watch the readme
+
+
+ Watching it.
+
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ▶ tail -f README.md                                                                                                  │
+├─── Output ───────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ # Wallet                                                                                                             │
+│                                                                                                                      │
+│ Adds up what you have.                                                                                               │
+╰─── ⚙️  tail-1 · ⏳ 5m ────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+ And then this
+
+
+ Stopped.
+
+ Stopped waiting · 1 background job still running (/jobs)
+
+                                                                                                             Watching it
+  ⟳ tail -f README.md ▸ Adds up what you have.                                                                     5.5s
+╭─ Select provider to login ───────────────────────────────────────────────────────────────────────────────────────────╮
+│ ❯ Stencil                                                                                                          █ │
+│   Google (Google AI Ultra plan or Gemini API key)                                                                  │ │
+│   OpenAI (ChatGPT Plus/Pro subscription)                                                                           │ │
+│   Anthropic (Claude Pro/Max)                                                                                       │ │
+│   Z.AI / Zhipu (GLM Coding Plan)                                                                                   │ │
+│   Kimi (Kimi Code or Moonshot API)                                                                                 │ │
+│   OpenRouter                                                                                                       │ │
+│   GitHub Copilot                                                                                                   │ │
+│   Cursor (Claude, GPT, etc.)                                                                                       │ │
+│   Devin (sign in, CLI credentials or Windsurf Enterprise)                                                          │ │
+│ Type to search                                                                                                       │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

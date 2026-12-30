@@ -122,8 +122,13 @@ const CALLERS: Record<string, readonly (abstract new (...args: never[]) => unkno
     ChangeEmailHttpController,
   ],
   // Not façades. The verifier *is* how a request's session is resolved, and
-  // the seed is a script with no request at all.
+  // the seed is a script with no request at all. The device's accounts read
+  // and revoke sessions by the tokens in the browser's own cookies, never by
+  // the caller's credential, so a delegated session has nothing to stand in
+  // for; their routes are session-only (no `@RequireScopes`).
   'auth/infrastructure/better-auth-credential-verifier.adapter.ts': [],
+  'auth/infrastructure/device-accounts.gateway.ts': [],
+  'auth/infrastructure/device-sessions.adapter.ts': [],
   'database/seed.ts': [],
 };
 

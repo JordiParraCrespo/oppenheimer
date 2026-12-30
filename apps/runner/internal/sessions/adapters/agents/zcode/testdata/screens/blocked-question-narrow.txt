@@ -1,0 +1,40 @@
+
+   Let me look.                           ▲
+
+   Tool Agent completed
+     description: Find the total
+     subagent_type: Explore
+     prompt: Say hello.
+
+   Done with that.
+
+
+   Done with that.
+
+
+
+   ask me
+
+
+
+   + Thought
+
+   Let me look.                           █
+                                          █
+   Tool AskUserQuestion pending           █
+     questions: [1 items]                 █
+                                          █
+                                          ▼
+
+ ┌─Question 1/1: Total────────────────────┐
+ │                                        │
+ │ Which total should an empty wallet     │
+ │ >a(*) Zero - Adds up to 0              │
+ │   ( ) None - Shows a dash              │
+ │   ( ) Other - Type a custom answer     │
+ │ Enter answers, s skips, o edits Other, │
+ │  Esc declines                          │
+ │                                        │
+ └────────────────────────────────────────┘
+
+

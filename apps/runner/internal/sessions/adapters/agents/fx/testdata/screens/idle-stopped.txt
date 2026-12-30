@@ -1,0 +1,40 @@
+  Sentence 0 says a distinct thing about reduce. Sentence 1 says a distinct thing about reduce. Sentence 2 says a
+  distinct thing about reduce. Sentence 3 says a distinct thing about reduce. Sentence 4 says a distinct thing about
+  reduce. Sentence 5 says a distinct thing about reduce. Sentence 6 says a distinct thing about reduce. Sentence 7 says
+  a distinct thing about reduce. Sentence 8 says a distinct thing about reduce. Sentence 9 says a distinct thing
+  about reduce.
+
+┃ And then this
+
+┃ Tidy
+
+● Ran rm -rf build ✓
+
+  Tidied.
+
+  Ran 1 command · 12s (↑2 ↓144)
+
+┃ Edit
+
+● Wrote two.js +1
+
+  Edited.
+
+  1 file changed +1 · 1s (↑1 ↓19)
+
+┃ Ask me
+
+  1) Which currency first?
+     Euro
+
+  Euro it is.
+
+  3s (↑2 ↓46)
+
+┃ Explain
+
+▪ Cancelled · What can fx do differently?
+
+┃
+
+ask · stand-in

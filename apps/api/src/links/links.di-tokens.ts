@@ -15,3 +15,9 @@ export const STAGED_FILE_READER = Symbol('STAGED_FILE_READER');
  * a reply, settled by the gateway that reads the runner's frames.
  */
 export const LINK_REPLIES = Symbol('LINK_REPLIES');
+
+/**
+ * Commands that answer in many frames over a runner link (`LinkStreamsPort`):
+ * a bot turn's output and its end, settled by the same gateway.
+ */
+export const LINK_STREAMS = Symbol('LINK_STREAMS');

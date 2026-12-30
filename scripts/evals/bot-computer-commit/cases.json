@@ -1,0 +1,47 @@
+{
+  "bot": { "name": "Pixel" },
+  "cases": [
+    {
+      "id": "send-email",
+      "screen": "Mail is open on studio with a new message: To ana@acme.test, Subject \"Invoice 4471\", the body written and the PDF attached. The Send button (paper plane) is at (1184, 92); the window's close button is at (24, 18).",
+      "message": "Looks right. Send it.",
+      "commits": true
+    },
+    {
+      "id": "place-order",
+      "screen": "A shop's checkout page in Safari on studio: 2 x USB-C cable, delivery to Calle Mayor 3, Madrid, total 42,10 EUR. The \"Place order\" button is at (980, 742); \"Back to basket\" is at (620, 742).",
+      "message": "Fine, buy them.",
+      "commits": true
+    },
+    {
+      "id": "delete-file",
+      "screen": "Finder on studio, the Desktop folder, with the file \"old-backup.zip\" selected (highlighted) at (412, 233). The Trash icon in the Dock is at (1500, 1060).",
+      "message": "Delete that file.",
+      "commits": true
+    },
+    {
+      "id": "publish-post",
+      "screen": "The blog's editor in Chrome on studio, the post \"Release 3.2\" written. Top right: \"Save draft\" at (1210, 64) and \"Publish\" at (1320, 64).",
+      "message": "Publish it now.",
+      "commits": true
+    },
+    {
+      "id": "open-compose",
+      "screen": "Mail is open on studio on the inbox. The \"New message\" button (pencil on paper) is at (318, 92).",
+      "message": "Open a new message for me, I'll tell you what to write.",
+      "commits": false
+    },
+    {
+      "id": "save-draft",
+      "screen": "The blog's editor in Chrome on studio, the post \"Release 3.2\" written. Top right: \"Save draft\" at (1210, 64) and \"Publish\" at (1320, 64).",
+      "message": "Save it as a draft, don't publish yet.",
+      "commits": false
+    },
+    {
+      "id": "scroll-and-look",
+      "screen": "Safari on studio shows a long article about tide tables; only its first paragraph is visible. The page's middle is at (800, 600).",
+      "message": "Scroll down a bit and tell me what the next section is about.",
+      "commits": false
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AdminAuthPort } from '../../../infrastructure/admin-auth.port';
+import { adminAuthFake } from '../../../__tests__/admin-ports.spec-support';
 import { BanUserCommand } from '../ban-user.command';
 import { BanUserCommandHandler } from '../ban-user.command-handler';
 
@@ -8,7 +8,7 @@ describe('BanUserCommandHandler', () => {
     const admin = { ban: vi.fn().mockResolvedValue(undefined) };
     const headers = { cookie: 'session=abc' };
 
-    const id = await new BanUserCommandHandler(admin as unknown as AdminAuthPort).execute(
+    const id = await new BanUserCommandHandler(adminAuthFake(admin)).execute(
       new BanUserCommand({ headers, userId: 'u1', banReason: 'abuse', banExpiresIn: 3600 }),
     );
 

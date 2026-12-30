@@ -1,10 +1,30 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import {
   type HostCloudAgentId,
   isHostCloudAgent,
   SESSION_EFFORTS,
   SESSION_PERMISSIONS,
 } from '../agents/catalog.js';
+import { FIELD_BOUNDS } from '../schemas/primitives.js';
+import {
+  botComputerFileSchema,
+  botComputerLookSchema,
+  botComputerReadSchema,
+  botComputerViewSchema,
+  botHomeBackupSchema,
+  botHomeWriteSchema,
+  botHomeWrittenSchema,
+  botJobEndedSchema,
+  botToolCallSchema,
+  botToolListedSchema,
+  botToolListSchema,
+  botToolResultSchema,
+  botTurnEndedSchema,
+  botTurnOutputSchema,
+  botTurnSchema,
+  botTurnStopSchema,
+} from './bot-turn.js';
+import { chatCommandSchema } from './chat-command.js';
 import { cloudRepliedSchema, cloudReplySchema } from './cloud-reply.js';
 import {
   desktopCloseSchema,
@@ -20,6 +40,7 @@ import {
   deviceInputSchema,
   deviceSelectSchema,
 } from './devices.js';
+import { wireInstant, wireUuid } from './formats.js';
 import { hintSchema } from './hint.js';
 import {
   HOST_DEVICE_SCREEN_WIDTH_PATTERN,
@@ -44,9 +65,12 @@ import {
 } from './ports.js';
 import {
   attachmentIdSchema,
+  catalogCodeSchema,
   checkoutIdSchema,
   codexEnvironmentRefSchema,
   commandIdSchema,
+  commitIdSchema,
+  gitAuthorSchema,
   githubRepoIdSchema,
   gitRefSchema,
   hostFactsSchema,
@@ -96,7 +120,7 @@ import {
 
 /**
  * The runner link's message vocabulary, as Zod — one source of truth, with JSON
- * Schema emitted from it (`pnpm --filter @oppenheimer/shared build`)
+ * Schema emitted from it (`pnpm --filter @oppenheimer/shared generate`)
  * and the Go structs generated from that. Zod because it is what this repo
  * already uses for DTOs, so the wire is not a second schema language.
  *
@@ -169,6 +193,12 @@ export const RUNNER_CAPABILITIES = [
    * in the console without moving the pane anyone else is looking at.
    */
   'attachment.history',
+  /**
+   * Answers a `session.attach` that names an `inputStream` with
+   * `attachment.input.received`: how much of that stream reached the
+   * terminal, so a browser that lost its connection sends the rest again.
+   */
+  'attachment.input.received',
   /**
    * Answers `device.attach`: the session has a simulator or emulator of its
    * own on this host, whose screen streams as JPEG frames and which takes
@@ -288,6 +318,53 @@ export const RUNNER_CAPABILITIES = [
    */
   'host.exec',
   /**
+   * Answers `bot.turn` with `bot.turn.output` and `bot.turn.ended`, and takes
+   * `bot.turn.stop`: a bot's turn run as headless Claude Code in its own
+   * folder on this host, when this host's exec policy is `full`
+   * (`bot-turn.ts`).
+   */
+  'bot.turn',
+  /**
+   * Keeps a bot's home for its `bot.turn`: takes the turn's `bot`, `manual`,
+   * `userFile` and `seed`, prepares the folder and writes the manual into it.
+   * A runner naming `bot.turn` without this ignores them, so the relay sends a
+   * home turn only to a runner naming both.
+   */
+  'bot.home',
+  /**
+   * Takes `bot.home.write` (a document from Settings into the home, between
+   * turns) and sends `bot.home.backup` after every commit of a home.
+   */
+  'bot.home.write',
+  /**
+   * Answers `bot.computer.look` and `bot.computer.read`: what the Computer
+   * tab shows of a bot's home, its files and its jobs.
+   */
+  'bot.computer',
+  /**
+   * Hands a bot's turn its Oppenheimer tools (`bot.turn`'s `tools`): asks
+   * for them with `bot.tool.list` and calls them with `bot.tool.call` on
+   * the turn's `commandId`.
+   */
+  'bot.tools',
+  /**
+   * Runs `bot.turn`'s `guest` turns (a contact's, a group's) outside the
+   * home, with no tools, MCP server or settings. A runner without it would
+   * run one in the home with a shell, so the relay sends none to it.
+   */
+  'bot.guests',
+  /**
+   * Runs `bot.turn` on a Claude subscription's token (`credential.subscription`),
+   * as `CLAUDE_CODE_OAUTH_TOKEN`. A runner without it would send the token as
+   * an API key, which Anthropic refuses, so the relay sends none to it.
+   */
+  'bot.subscription',
+  /**
+   * Runs a bot's jobs on its host (`opp job`) and sends `bot.job.ended` when
+   * one ends.
+   */
+  'bot.job',
+  /**
    * Answers `terminal.drive` with `terminal.screen`: a bot types into a
    * blank-terminal session's window and reads its screen back, when this
    * host's exec policy is `full`.
@@ -344,17 +421,21 @@ export const RUNNER_CAPABILITIES = [
    * Takes the preference fields on `host.settings.set` and answers
    * `host.settings` with `preferences`: what idle stop, agent updates,
    * WhatsApp, Telegram, the device screen width and the release channel are
-   * on this host, set from the console (`product/design/runner/runner.md`,
-   * "A host's preferences"). A runner without it is sent none of them.
+   * on this host, set from the console.
+   * A runner without it is sent none of them.
    */
   'host.preferences',
   /**
    * Takes `remoteControl` on `host.settings.set`: the account's "Show sessions
-   * in the Claude app" switch, sent at each hello and whenever it changes
-   * (`product/design/sessions/cloud-agents.md`, "Remote Control for host
-   * sessions"). A runner without it is never sent the field.
+   * in the Claude app" switch, sent at each hello and whenever it changes.
+   * A runner without it is never sent the field.
    */
   'host.remote-control',
+  /**
+   * Answers `host.diagnose` with `host.diagnosis`: what the runner finds wrong
+   * with its host, for the host's card in the console.
+   */
+  'host.diagnose',
 ] as const;
 export type RunnerCapability = (typeof RUNNER_CAPABILITIES)[number];
 
@@ -412,7 +493,7 @@ export type HelloMessage = z.infer<typeof helloSchema>;
 /** Every 15 s. What changes about a host and its sessions while nothing is asked of it. */
 export const heartbeatSchema = z.object({
   type: z.literal('heartbeat'),
-  sentAt: z.iso.datetime(),
+  sentAt: wireInstant(),
   /** The update channel this host follows, so the control plane can offer the right release. */
   channel: z.string().min(1).max(64),
   /**
@@ -447,8 +528,6 @@ export const eventIdempotencyKeySchema = z
   .max(128)
   .regex(/^[A-Za-z0-9_-]+:\d+$/);
 
-z.globalRegistry.add(eventIdempotencyKeySchema, { id: 'eventIdempotencyKey' });
-
 /**
  * One entry for a session's append-only log, which is the truth per session.
  *
@@ -468,7 +547,7 @@ export const sessionEventSchema = z.object({
    * control plane parses this and stores jsonb; the wire carries text.
    */
   payload: z.string().max(PROTOCOL_MAX_EVENT_PAYLOAD_BYTES),
-  occurredAt: z.iso.datetime(),
+  occurredAt: wireInstant(),
 });
 
 export type SessionEvent = z.infer<typeof sessionEventSchema>;
@@ -551,7 +630,7 @@ export const sessionCreateSchema = z
      * an id, because a path never changes after it is made and a slug can be
      * edited. The account is not here: it is the pairing's.
      */
-    workspaceId: z.uuid(),
+    workspaceId: wireUuid(),
     sessionSlug: gitRefSchema,
     agent: protocolAgentSchema,
     /**
@@ -617,6 +696,14 @@ export const sessionCreateSchema = z
         /** Never reused inside a session: a retired name would inherit a stranger's history. */
         directoryName: gitRefSchema,
         baseBranch: gitRefSchema,
+        /**
+         * Cut the session's new branch from this commit instead of
+         * `baseBranch`'s tip: a child's own worktree starting where its
+         * parent's HEAD is, on the parent's host, whose store holds it. Sent
+         * only for a child a `session.spawn` asked for, so only to a runner
+         * that sends one; an older runner would cut from `baseBranch`.
+         */
+        startCommit: commitIdSchema.optional(),
       }),
     ),
     /**
@@ -644,7 +731,7 @@ export const sessionCreateSchema = z
       .object({
         /** The installation token, sealed to the host's Ed25519 identity. Base64. */
         sealed: z.base64(),
-        expiresAt: z.iso.datetime(),
+        expiresAt: wireInstant(),
       })
       .optional(),
     /**
@@ -654,6 +741,30 @@ export const sessionCreateSchema = z
      * cloud session.
      */
     codexEnvironment: codexEnvironmentRefSchema.optional(),
+    /**
+     * Who the session's commits are by: its creator, in the account the host
+     * was paired with. The runner sets git's author and committer from it on
+     * the session's environment, so work done on a machine several accounts
+     * paired is signed as the account it was done for. Absent, the machine's
+     * own git configuration signs it, as before. An older runner ignores it.
+     */
+    gitAuthor: gitAuthorSchema.optional(),
+    /**
+     * Present when another session's agent asked for this one (`session.spawn`):
+     * the runner keeps it as that session's child, tells the parent when it
+     * needs attention or ends (unless `quiet`), and ends it with the parent
+     * (unless `outliveParent`). `keep` brings it back after a reboot, as
+     * `runner sessions run --keep` does. Only ever sent in answer to a spawn,
+     * so a runner that sends none is never sent it.
+     */
+    child: z
+      .object({
+        parentSessionId: sessionIdSchema,
+        outliveParent: z.boolean(),
+        quiet: z.boolean(),
+        keep: z.boolean(),
+      })
+      .optional(),
   })
   /** A session is in a folder or in its checkouts, never both and never neither. */
   .refine((message) => (message.folder === undefined) === message.checkouts.length > 0, {
@@ -713,6 +824,14 @@ export const sessionAttachSchema = z.object({
    * cuts a conversation nobody can scroll back through.
    */
   chatTail: z.boolean().optional(),
+  /**
+   * The browser's own name for everything one terminal of its types, kept
+   * across its reconnects. The runner counts what it typed into the pane under
+   * it and answers with `attachment.input.received`; a later attach of the
+   * same stream ends the earlier one, whose late keystrokes would otherwise
+   * be typed twice. Set only for a runner that named that capability.
+   */
+  inputStream: z.uuid().optional(),
 });
 
 export type SessionAttachMessage = z.infer<typeof sessionAttachSchema>;
@@ -916,7 +1035,7 @@ export const sessionWatchSchema = z.object({
   type: z.literal('session.watch'),
   commandId: commandIdSchema,
   sessionId: sessionIdSchema,
-  watchId: z.uuid(),
+  watchId: wireUuid(),
   pattern: z.string().min(1).max(TERMINAL_WATCH_PATTERN_MAX),
   /**
    * The count already reported for this watch, when the control plane sends
@@ -934,7 +1053,7 @@ export const sessionUnwatchSchema = z.object({
   type: z.literal('session.unwatch'),
   commandId: commandIdSchema,
   sessionId: sessionIdSchema,
-  watchId: z.uuid(),
+  watchId: wireUuid(),
 });
 
 export type SessionUnwatchMessage = z.infer<typeof sessionUnwatchSchema>;
@@ -973,6 +1092,56 @@ export const hostPreflightSchema = z.object({
 export type HostPreflightMessage = z.infer<typeof hostPreflightSchema>;
 
 /**
+ * Ask the runner what is wrong with its host: the checks `runner doctor` makes.
+ * Changes nothing. Sent only
+ * to a runner whose `hello` named `host.diagnose`; answered by `host.diagnosis`
+ * with the same `commandId`.
+ */
+export const hostDiagnoseSchema = z.object({
+  type: z.literal('host.diagnose'),
+  commandId: commandIdSchema,
+});
+
+export type HostDiagnoseMessage = z.infer<typeof hostDiagnoseSchema>;
+
+/** How much a finding matters: `fail` keeps the host from being used or loses something. */
+export const HOST_FINDING_STATUSES = ['ok', 'warn', 'fail'] as const;
+export type HostFindingStatus = (typeof HOST_FINDING_STATUSES)[number];
+
+/** How many findings one `host.diagnosis` carries at most. */
+export const HOST_DIAGNOSIS_MAX_FINDINGS = 100;
+
+/** The longest sentence of a finding, in UTF-16 units; the runner cuts to it. */
+export const HOST_FINDING_MAX_TEXT = 2_000;
+
+/** What each check found, the ones with nothing to say against the host included. */
+export const hostDiagnosisSchema = z.object({
+  type: z.literal('host.diagnosis'),
+  commandId: commandIdSchema,
+  findings: z
+    .array(
+      z.object({
+        /** What was looked at, in a word or two. */
+        check: z.string().min(1).max(64),
+        status: z.enum(HOST_FINDING_STATUSES),
+        /**
+         * Names the problem for good (`DOCTOR_033`), whatever its words; absent
+         * when `ok`. Open: a newer runner finds what this release does not know.
+         */
+        code: catalogCodeSchema.optional(),
+        /** One sentence: the state when `ok`, the problem otherwise. */
+        says: z.string().max(HOST_FINDING_MAX_TEXT),
+        /** What to do about it. */
+        fix: z.string().max(HOST_FINDING_MAX_TEXT).optional(),
+        since: wireInstant().optional(),
+      }),
+    )
+    .max(HOST_DIAGNOSIS_MAX_FINDINGS),
+});
+
+export type HostDiagnosisMessage = z.infer<typeof hostDiagnosisSchema>;
+
+/**
  * Get a repository ready for a session that has not been asked for yet: clone
  * it (or fetch its base) and build the spare worktree a create then claims, so
  * the create that follows waits on neither. The console sends it the moment a
@@ -991,13 +1160,13 @@ export const repositoryPrepareSchema = z.object({
    * Whose stores to warm: the work folder's `<account>/<workspace>/repos/`,
    * the account being the one the runner was paired with.
    */
-  workspaceId: z.uuid(),
+  workspaceId: wireUuid(),
   githubRepoId: githubRepoIdSchema,
   repositoryFullName: gitRefSchema,
   baseBranch: gitRefSchema,
   /** The installation token, sealed to the host's Ed25519 identity. Base64. */
   sealed: z.base64(),
-  expiresAt: z.iso.datetime(),
+  expiresAt: wireInstant(),
 });
 
 export type RepositoryPrepareMessage = z.infer<typeof repositoryPrepareSchema>;
@@ -1700,7 +1869,7 @@ export const credentialsGrantSchema = z.object({
   checkoutId: checkoutIdSchema,
   /** The token, sealed to the host's Ed25519 identity. Base64. */
   sealed: z.base64(),
-  expiresAt: z.iso.datetime(),
+  expiresAt: wireInstant(),
 });
 
 export type CredentialsGrantMessage = z.infer<typeof credentialsGrantSchema>;
@@ -1714,6 +1883,58 @@ export const credentialsRevokeSchema = z.object({
 });
 
 export type CredentialsRevokeMessage = z.infer<typeof credentialsRevokeSchema>;
+
+/**
+ * A session's agent asking for a child (`runner sessions run`): the control
+ * plane makes the child's row under the parent, on the parent's host, project
+ * and owner, and sends the host the child's `session.create`, so the console
+ * lists it nested from its first moment. The answer is `session.spawned`, or a
+ * `command.failed` with this `requestId` (a parent that is not live on this
+ * host, too deep a tree, too many live children).
+ *
+ * The child runs in `folder` (beside the parent, on its files) or in a
+ * worktree of its own of one of the parent's checkouts (`githubRepoId`, cut
+ * from `startCommit`, else from `baseBranch`, the parent's own base when
+ * absent): exactly one. `startCommit` is the parent's HEAD, which the host's
+ * store already holds; `baseBranch` is then still what the child's changes are
+ * read against.
+ */
+export const sessionSpawnSchema = z
+  .object({
+    type: z.literal('session.spawn'),
+    requestId: commandIdSchema,
+    parentSessionId: sessionIdSchema,
+    agent: protocolAgentSchema,
+    prompt: promptTextSchema,
+    name: z.string().min(1).max(FIELD_BOUNDS.displayName.max).optional(),
+    folder: hostPathSchema.optional(),
+    githubRepoId: githubRepoIdSchema.optional(),
+    baseBranch: gitRefSchema.optional(),
+    startCommit: commitIdSchema.optional(),
+    outliveParent: z.boolean(),
+    quiet: z.boolean(),
+    keep: z.boolean(),
+  })
+  .refine((message) => (message.folder === undefined) !== (message.githubRepoId === undefined), {
+    path: ['folder'],
+  })
+  .refine((message) => message.baseBranch === undefined || message.githubRepoId !== undefined, {
+    path: ['baseBranch'],
+  })
+  .refine((message) => message.startCommit === undefined || message.githubRepoId !== undefined, {
+    path: ['startCommit'],
+  });
+
+export type SessionSpawnMessage = z.infer<typeof sessionSpawnSchema>;
+
+/** The control plane's answer to `session.spawn`: the child's id. Its `session.create` follows. */
+export const sessionSpawnedSchema = z.object({
+  type: z.literal('session.spawned'),
+  requestId: commandIdSchema,
+  sessionId: sessionIdSchema,
+});
+
+export type SessionSpawnedMessage = z.infer<typeof sessionSpawnedSchema>;
 
 // handshake and outcomes
 
@@ -1752,8 +1973,7 @@ export type WelcomeMessage = z.infer<typeof welcomeSchema>;
 export const commandFailedSchema = z.object({
   type: z.literal('command.failed'),
   commandId: commandIdSchema,
-  /** A catalog code (`SESS_003`, `TMUX_001`), so the console can render it. */
-  code: z.string().min(1).max(32),
+  code: catalogCodeSchema,
   detail: z.string().max(500).optional(),
 });
 
@@ -1776,11 +1996,15 @@ export type SessionDetachMessage = z.infer<typeof sessionDetachSchema>;
 /**
  * The runner's side of the same fact: the PTY behind an attachment ended
  * (the window closed, tmux exited, the session was killed), so the id is free.
+ *
+ * `reattach` says that only this attachment ended and its terminal is still
+ * there: its keys queued up, or a bug ended it. A browser then attaches again.
  */
 export const attachmentClosedSchema = z.object({
   type: z.literal('attachment.closed'),
   attachmentId: attachmentIdSchema,
   reason: z.string().max(200).optional(),
+  reattach: z.boolean().optional(),
 });
 
 export type AttachmentClosedMessage = z.infer<typeof attachmentClosedSchema>;
@@ -1850,24 +2074,6 @@ export const attachmentPathSchema = z.object({
 export type AttachmentPathMessage = z.infer<typeof attachmentPathSchema>;
 
 // the chat view (0.7)
-
-/**
- * A slash command the session's agent takes, for the chat composer's `/`
- * menu: one of the project's skills (`.claude/skills/<name>/SKILL.md`) or
- * commands (`.claude/commands/<name>.md`, a subfolder joined with `:`), read
- * from the folder the agent runs in.
- */
-export const chatCommandSchema = z.object({
-  name: z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/),
-  kind: z.enum(['skill', 'command']),
-  description: z.string().max(300).optional(),
-});
-
-export type ChatCommand = z.infer<typeof chatCommandSchema>;
 
 /**
  * Entries of a session's agent transcript, for the chat view beside the
@@ -1964,6 +2170,22 @@ export const attachmentHistoryPageSchema = z.object({
 
 export type AttachmentHistoryPageMessage = z.infer<typeof attachmentHistoryPageSchema>;
 
+/**
+ * How many bytes of an attach's `inputStream` the runner has typed into the
+ * pane, over every attachment that carried it: sent once, when the attachment
+ * opens. `resumed` is absent when the runner does not know the stream (its
+ * first attach, or the runner restarted), and `bytes` is then 0: nobody can
+ * say which of the keystrokes sent before arrived.
+ */
+export const attachmentInputReceivedSchema = z.object({
+  type: z.literal('attachment.input.received'),
+  attachmentId: attachmentIdSchema,
+  bytes: z.number().int().nonnegative(),
+  resumed: z.boolean().optional(),
+});
+
+export type AttachmentInputReceivedMessage = z.infer<typeof attachmentInputReceivedSchema>;
+
 // the union
 
 /**
@@ -1999,10 +2221,14 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   sessionStopSchema,
   sessionRestartSchema,
   hostPreflightSchema,
+  hostDiagnoseSchema,
+  hostDiagnosisSchema,
   hostUpdateSchema,
   credentialsTokenSchema,
   credentialsGrantSchema,
   credentialsRevokeSchema,
+  sessionSpawnSchema,
+  sessionSpawnedSchema,
   repositoryPrepareSchema,
   fsListSchema,
   fsListingSchema,
@@ -2026,6 +2252,7 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   attachmentChatOlderSchema,
   attachmentHistorySchema,
   attachmentHistoryPageSchema,
+  attachmentInputReceivedSchema,
   deviceAttachSchema,
   deviceInfoSchema,
   deviceInputSchema,
@@ -2043,6 +2270,22 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   desktopCloseSchema,
   cloudReplySchema,
   cloudRepliedSchema,
+  botTurnSchema,
+  botTurnOutputSchema,
+  botTurnEndedSchema,
+  botTurnStopSchema,
+  botHomeBackupSchema,
+  botJobEndedSchema,
+  botHomeWriteSchema,
+  botHomeWrittenSchema,
+  botComputerLookSchema,
+  botComputerViewSchema,
+  botComputerReadSchema,
+  botComputerFileSchema,
+  botToolListSchema,
+  botToolListedSchema,
+  botToolCallSchema,
+  botToolResultSchema,
   whatsappLinkSchema,
   whatsappUnlinkSchema,
   whatsappStateSchema,

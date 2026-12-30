@@ -6,6 +6,7 @@
  * A fact about the person is read by every bot of theirs, so a change to one
  * refreshes the other bots' memory too, and a bot's own fact only its own.
  */
+
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -14,6 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import { BotEntity, BotMemoryFactEntity, type UpdateBotInput } from '../../modules/bots/bot.entity';
 import type { BotsRepository } from '../../modules/bots/bots.repository';
+import { botEntity } from '../../testing';
 import { botsKeys } from '../bots.keys';
 import {
   useDeleteBotFact,
@@ -26,23 +28,18 @@ import { fakeKernel } from './fake-kernel';
 const at = new Date('2026-10-01T00:00:00Z');
 
 function bot(fields: UpdateBotInput = {}): BotEntity {
-  return new BotEntity(
-    'bot-1',
-    fields.name ?? 'New Bot',
-    '',
-    fields.avatarColor ?? 'mint',
-    null,
-    0,
-    null,
-    fields.provider ?? 'anthropic',
-    fields.model === undefined ? null : fields.model,
-    fields.effort === undefined ? null : fields.effort,
-    fields.permission ?? 'auto',
-    true,
-    at,
-    at,
-    at,
-  );
+  return botEntity({
+    id: 'bot-1',
+    name: fields.name ?? 'New Bot',
+    avatarColor: fields.avatarColor ?? 'mint',
+    provider: fields.provider ?? 'anthropic',
+    model: fields.model === undefined ? null : fields.model,
+    effort: fields.effort === undefined ? null : fields.effort,
+    permission: fields.permission ?? 'auto',
+    createdAt: at,
+    updatedAt: at,
+    lastActivityAt: at,
+  });
 }
 
 function deferred<T>() {

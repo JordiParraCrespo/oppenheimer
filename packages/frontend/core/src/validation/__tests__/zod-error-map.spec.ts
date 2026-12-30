@@ -7,12 +7,12 @@ import { createZodErrorMap, type TranslateFn } from '../zod-error-map';
 const translate: TranslateFn = (key, params) =>
   params ? `${key}(${JSON.stringify(params)})` : key;
 
-const errorMap = createZodErrorMap(translate);
+const error = createZodErrorMap(translate);
 
 /** First message Zod produces for `value`, parsed through the map. */
-function messageFor(schema: z.ZodTypeAny, value: unknown): string | undefined {
-  const result = schema.safeParse(value, { errorMap });
-  return result.success ? undefined : result.error.errors[0]?.message;
+function messageFor(schema: z.ZodType, value: unknown): string | undefined {
+  const result = schema.safeParse(value, { error });
+  return result.success ? undefined : result.error.issues[0]?.message;
 }
 
 describe('createZodErrorMap', () => {
@@ -47,12 +47,12 @@ describe('createZodErrorMap', () => {
   });
 
   it('translates every failure of the real login schema', () => {
-    const result = loginSchema.safeParse({ email: 'nope', password: 'short' }, { errorMap });
+    const result = loginSchema.safeParse({ email: 'nope', password: 'short' }, { error });
 
     expect(result.success).toBe(false);
     if (result.success) return;
 
-    expect(result.error.errors.map((issue) => issue.message)).toEqual([
+    expect(result.error.issues.map((issue) => issue.message)).toEqual([
       'validation.email',
       'validation.minLength({"min":8})',
     ]);
@@ -104,6 +104,23 @@ describe('createZodErrorMap', () => {
     expect(messageFor(z.union([z.string(), z.number()]), true)).toBe('validation.invalid');
   });
 
+  it('reads a list sent where a union takes text as invalid, not as too short', () => {
+    expect(messageFor(z.union([z.boolean(), z.string().min(1)]), [])).toBe('validation.invalid');
+  });
+
+  it('passes over a branch whose choice was never made', () => {
+    const trigger = z.union([
+      z.object({ event: z.enum(['opened', 'closed']) }),
+      z.object({ days: z.array(z.number()).min(1) }),
+    ]);
+    expect(messageFor(trigger, { days: [] })).toBe('validation.minItems({"min":1})');
+  });
+
+  it('words a refused record key by what is wrong with the key', () => {
+    const answers = z.record(z.string().regex(/^[a-z]+$/), z.string());
+    expect(messageFor(answers, { zzExtra: 'x' })).toBe('validation.format');
+  });
+
   it('asks for a choice on an enum or a discriminated union', () => {
     expect(messageFor(z.enum(['a', 'b']), 'c')).toBe('validation.choice');
     const shape = z.discriminatedUnion('kind', [
@@ -111,6 +128,17 @@ describe('createZodErrorMap', () => {
       z.object({ kind: z.literal('b') }),
     ]);
     expect(messageFor(shape, { kind: 'c' })).toBe('validation.choice');
+  });
+
+  it('reads an enum left empty as required, and one of another type as invalid', () => {
+    const shape = z.object({ size: z.enum(['s', 'm']) });
+    expect(messageFor(shape, {})).toBe('validation.required');
+    expect(messageFor(shape, { size: null })).toBe('validation.required');
+    expect(messageFor(shape, { size: 3 })).toBe('validation.invalid');
+  });
+
+  it('reads a literal left empty as invalid, since it offers no choice', () => {
+    expect(messageFor(z.object({ agreed: z.literal(true) }), {})).toBe('validation.invalid');
   });
 
   it('translates dates and numeric bounds', () => {
@@ -125,14 +153,9 @@ describe('createZodErrorMap', () => {
     expect(messageFor(z.set(z.string()).min(1), new Set())).toBe('validation.minItems({"min":1})');
   });
 
-  it('reads a literal, unknown keys and an intersection as invalid', () => {
+  it('reads a literal and unknown keys as invalid', () => {
     expect(messageFor(z.literal('yes'), 'no')).toBe('validation.invalid');
     expect(messageFor(z.object({}).strict(), { extra: 1 })).toBe('validation.invalid');
-    const both = z.intersection(
-      z.literal('a'),
-      z.literal('a').transform(() => 'b'),
-    );
-    expect(messageFor(both, 'a')).toBe('validation.invalid');
   });
 
   it('words a refine by the key its params name, with the rest interpolated', () => {

@@ -5,7 +5,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/utils';
 
 const iconButtonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center rounded-pill border border-transparent transition-[background-color,color,border-color,opacity,transform] duration-fast ease-standard outline-none select-none active:scale-[0.975] disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'inline-flex shrink-0 items-center justify-center rounded-pill border border-transparent transition-[background-color,color,border-color,opacity,transform] duration-fast ease-standard select-none active:scale-[0.975] disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {
@@ -52,7 +52,7 @@ type IconButtonProps = ButtonPrimitive.Props &
 /**
  * IconButton — a square footprint with a pill silhouette, on the same
  * 28 / 34 / 42 ramp as Button. Icon-only, so every instance needs an
- * `aria-label`, and normally a Tooltip.
+ * `aria-label`, and a Tooltip or a `title` with the same words.
  *
  * - `ghost` (default) — muted glyph, hover wash. The attach and mic buttons in
  *   the composer, the dialog close.

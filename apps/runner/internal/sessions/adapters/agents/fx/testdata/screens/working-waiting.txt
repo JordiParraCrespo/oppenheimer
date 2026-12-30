@@ -1,0 +1,40 @@
+𝒇x v0.0.21 · Run /help for commands
+
+┃ hi
+
+  Hello. What shall I do?
+
+  0s (↑1 ↓7)
+
+┃ Fix the wallet
+
+● Read README.md
+
+  Done: sum starts at 0.
+
+  Explored 1 file · 0s (↑4 ↓13)
+
+┃ Explain
+
+  Working (1s) (↑2 ↓0)
+
+┃
+
+ask · stand-in
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

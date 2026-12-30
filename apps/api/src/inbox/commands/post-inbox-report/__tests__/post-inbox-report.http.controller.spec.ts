@@ -7,9 +7,8 @@ import { INBOX_REPORT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiAuthGuard } from '../../../../auth/guards/api-auth.guard';
-import { FeatureFlagGuard } from '../../../../feature-flags/guards/feature-flag.guard';
 import { InboxReportEntity } from '../../../domain/inbox-report.entity';
-import { InboxReportMapper } from '../../../inbox-report.mapper';
+import { InboxReportResponseMapper } from '../../../dtos/inbox-report-response.mapper';
 import { PostInboxReportCommand } from '../post-inbox-report.command';
 import { PostInboxReportHttpController } from '../post-inbox-report.http.controller';
 
@@ -39,7 +38,7 @@ describe('POST /v1/inbox/reports', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [PostInboxReportHttpController],
       providers: [
-        InboxReportMapper,
+        InboxReportResponseMapper,
         { provide: CommandBus, useValue: { execute } },
         { provide: QueryBus, useValue: { execute: async () => stored } },
       ],
@@ -54,8 +53,6 @@ describe('POST /v1/inbox/reports', () => {
           return true;
         },
       })
-      .overrideGuard(FeatureFlagGuard)
-      .useValue({ canActivate: () => true })
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -106,7 +103,7 @@ describe('POST /v1/inbox/reports', () => {
 
     const answered = await response.json();
     expect(answered).toMatchObject({ id: stored.id, status: 'open', answer: null });
-    expect(answered.images).toEqual([
+    expect(answered).toHaveProperty('images', [
       { id: stored.images[0].id, mimeType: 'image/png', sizeBytes: 12, name: 'shot.png' },
     ]);
   });

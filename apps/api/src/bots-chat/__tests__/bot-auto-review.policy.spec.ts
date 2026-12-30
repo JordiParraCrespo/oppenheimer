@@ -6,8 +6,8 @@ import {
   composeAutoReview,
   ownerInstructionsFor,
   ownerMessagesFor,
-} from '../domain/bot-auto-review.policy';
-import { NO_PERMISSIONS } from '../domain/bot-tool-permission.policy';
+} from '../domain/approvals/bot-auto-review.policy';
+import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
 
 /**
  * Auto's reviewer, as a policy: what it is shown (the owner's own
@@ -81,7 +81,7 @@ describe('composeAutoReview', () => {
 
   it('says so when no words of the owner’s are in the turn', () => {
     const message = composeAutoReview(
-      { tool: 'start_session', summary: 'Start', input: {} },
+      { tool: 'sessions_start', summary: 'Start', input: {} },
       { instructions: '', ownerMessages: [] },
     );
     expect(message).toContain("nobody of the owner's asked for anything");

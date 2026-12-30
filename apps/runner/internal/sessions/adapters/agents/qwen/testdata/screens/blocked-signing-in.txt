@@ -1,0 +1,5 @@
+  │ Qwen Subscription │
+  │ If the browser didn't open, visit: │
+  │ https://chat.qwen.ai/authorize?user_code=HDWX-CPPN&client=cli │
+  │ .  Waiting for sign-in… │
+  │ c to copy link · Esc to cancel │

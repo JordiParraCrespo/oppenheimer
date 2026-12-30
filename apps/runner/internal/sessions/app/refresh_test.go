@@ -104,7 +104,7 @@ type syncStore struct {
 	saves int
 }
 
-func (m *syncStore) Load() ([]domain.Session, error) { return nil, nil }
+func (m *syncStore) Load() ([]app.StoredSession, error) { return nil, nil }
 
 func (m *syncStore) Save([]domain.Session) error {
 	m.mu.Lock()

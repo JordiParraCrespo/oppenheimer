@@ -1,9 +1,9 @@
 import { Command } from 'commander';
-import type { Bot, BotTurn } from '../lib/api-types';
+import type { BotTurn } from '../lib/api-types';
 import { contextFor } from '../lib/context';
 import { CliError, ExitCode } from '../lib/errors';
-import { formatDate, render, style, table } from '../lib/output';
-import { resolveBot } from '../lib/resolve';
+import { formatDate, render, style, table, warn } from '../lib/output';
+import { everyBot, resolveBot } from '../lib/resolve';
 import { parseDuration, waitForTurn } from '../lib/wait';
 
 /**
@@ -18,10 +18,17 @@ export function botsCommand(): Command {
   bots.addCommand(
     new Command('list')
       .alias('ls')
-      .description('List your bots')
-      .action(async function (this: Command) {
+      .description('List your bots, in the Employees order')
+      .option('--search <text>', 'Only bots whose name contains it')
+      .action(async function (this: Command, options: { search?: string }) {
         const context = contextFor(this);
-        const list = await context.client.get<Bot[]>('/bots');
+        const { bots: list, total } = await everyBot(
+          context.client,
+          options.search?.trim() || undefined,
+        );
+        if (list.length < total) {
+          warn(`Listed ${list.length} of ${total} bots; narrow with --search.`);
+        }
         render(context.json, list, () =>
           table(
             list,

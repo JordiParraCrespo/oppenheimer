@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
-import type { SessionShareEntity } from '../domain/session-share.entity';
-import { SessionShareMapper } from '../session-share.mapper';
+import type { SessionShareEntity } from '../domain/sharing/session-share.entity';
+import { SessionShareMapper } from './session-share.mapper';
 import { SessionShareOrmEntity } from './session-share.orm-entity';
 import type { SessionShareRepositoryPort } from './session-share.repository.port';
 
@@ -44,6 +44,14 @@ export class SessionShareRepository implements SessionShareRepositoryPort {
       ],
     );
     return this.mapper.toDomain(stored);
+  }
+
+  async updatePeople(share: SessionShareEntity): Promise<boolean> {
+    const { affected } = await this.repository.update(
+      { id: share.id, audience: 'people' },
+      { people: share.people },
+    );
+    return affected === 1;
   }
 
   async findOneBySession(

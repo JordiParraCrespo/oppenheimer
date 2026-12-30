@@ -13,6 +13,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // The store's files in the Telegram state directory. The token is its own
@@ -99,27 +100,7 @@ func (s *Store) writeJSON(name string, v any) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(s.dir, name+".*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(raw); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), filepath.Join(s.dir, name))
+	return atomicfile.Write(filepath.Join(s.dir, name), raw, 0o600)
 }
 
 // Load reads what is held.

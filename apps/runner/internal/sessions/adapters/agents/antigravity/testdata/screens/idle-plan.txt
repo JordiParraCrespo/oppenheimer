@@ -1,0 +1,40 @@
+warning: unrecognized --mode value "default" (valid: accept-edits, auto, plan)
+
+      ▄▀▀▄        Antigravity CLI 1.6.4
+     ▀▀▀▀▀▀       Gemini API key
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (High)
+   ▄▀▀    ▀▀▄     /home/dev/src/new
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Explain
+
+▸ Thought for 2s
+
+  Sentence 0 says a distinct thing about reduce. Sentence 1 says a distinct thing about reduce. Sentence 2 says a
+  distinct thing about reduce. Sentence 3 says a distinct thing about reduce. Sentence 4 says a distinct thing about
+  reduce. Sentence 5 says a distinct thing about reduce. Sentence 6 says a distinct thing about reduce. Sentence 7
+  says a distinct thing about reduce. Sentence 8 says a distinct thing about reduce. Sentence 9 says a distinct thing
+  about reduce. Sentence 10 says a distinct thing about reduce. Sentence 11 says a distinct thing about reduce.
+  Sentence 12 says a distinct thing about reduce. Sentence 13 says a distinct thing about reduce. Sentence 14 says a
+  distinct thing about reduce. Sentence 15 says a distinct thing about reduce. Sentence 16 says a distinct thing
+  about reduce. Sentence 17 says a distinct thing about reduce.
+
+────────────────────────────────────────────────────────────
+> And then this
+
+  Hello. What shall I do?
+
+────────────────────────────────────────────────────────────
+> /plan Plan it
+
+  Here is the plan.
+
+● Edited 1 file (wallet_plan.md) (ctrl+o to expand)
+
+  I have written a plan for you to review.
+                                                                                        1 artifact · /artifact to review
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                     Gemini 4 Neon · high

@@ -21,9 +21,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotTurnMapper } from '../../bot-turn.mapper';
-import type { BotTurnEntity } from '../../domain/bot-turn.entity';
+import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { BotTurnResponseDto } from '../../dtos/bot-turn.response.dto';
+import { BotTurnResponseMapper } from '../../dtos/bot-turn-response.mapper';
 import { FindBotTurnQuery } from '../../queries/find-bot-turn/find-bot-turn.query';
 import { SendBotMessageCommand } from './send-bot-message.command';
 import type { SentBotMessage } from './send-bot-message.command-handler';
@@ -39,7 +39,7 @@ export class SendBotMessageHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotTurnMapper,
+    private readonly mapper: BotTurnResponseMapper,
   ) {}
 
   @Post(':id/messages')

@@ -5,7 +5,9 @@ import { Text } from '@oppenheimer/design-system-mobile/text';
 import { cardView, type TaskEntity, taskSessionsOf } from '@oppenheimer/frontend-consumer';
 import {
   useHosts,
+  useMilestone,
   useMilestones,
+  useProject,
   useProjects,
   useSessions,
 } from '@oppenheimer/frontend-consumer/react';
@@ -36,10 +38,25 @@ export function TaskDetail({ task }: { task: TaskEntity }) {
   const { t, i18n } = useTranslation();
   const projectsRead = useProjects();
   const milestonesRead = useMilestones();
+  // By id too: a walk can stop before the task's project or milestone.
+  const projectById = useProject(task.projectId);
+  const milestoneById = useMilestone(task.milestoneId ?? undefined);
   const sessionsRead = useSessions();
   const { data: hosts } = useHosts();
   const today = todayIn(useNow(DAY_TICK_MS));
-  const names = [projectsRead, milestonesRead];
+  // A project or milestone past the walk is waited for, and its failure said, by its own read.
+  const projectPast =
+    projectsRead.data !== undefined && !projectsRead.data.some((row) => row.id === task.projectId);
+  const milestonePast =
+    task.milestoneId !== null &&
+    milestonesRead.data !== undefined &&
+    !milestonesRead.data.some((row) => row.id === task.milestoneId);
+  const names = [
+    projectsRead,
+    milestonesRead,
+    ...(projectPast ? [projectById] : []),
+    ...(milestonePast ? [milestoneById] : []),
+  ];
   const namesState = readsState(names);
   const sessionsState = readsState([sessionsRead]);
 
@@ -56,8 +73,10 @@ export function TaskDetail({ task }: { task: TaskEntity }) {
 
   const projects = projectsRead.data ?? [];
   const milestones = milestonesRead.data ?? [];
-  const project = projects.find((row) => row.id === task.projectId);
-  const milestone = task.milestoneId ? milestones.find((row) => row.id === task.milestoneId) : null;
+  const project = projects.find((row) => row.id === task.projectId) ?? projectById.data;
+  const milestone = task.milestoneId
+    ? (milestones.find((row) => row.id === task.milestoneId) ?? milestoneById.data)
+    : null;
   const view = cardView(
     task,
     cardContext({
@@ -119,45 +138,70 @@ export function TaskDetail({ task }: { task: TaskEntity }) {
       </DetailCard>
 
       <DetailCard title={t('tasks.mobile.sessions')}>
-        {sessionsState === 'pending' ? (
-          <View className="items-start px-4 py-3" aria-busy>
-            <LoadingIndicator />
-          </View>
-        ) : sessionsState === 'failed' ? (
-          <View className="items-start gap-3 px-4 py-3">
-            <Text variant="caption" tone="destructive">
-              {t('sessions.sidebar.loadFailed')}
-            </Text>
-            <Button variant="outline" size="sm" onPress={() => sessionsRead.refetch()}>
-              <Text>{t('common.retry')}</Text>
-            </Button>
-          </View>
-        ) : working.length === 0 ? (
-          <Text variant="caption" className="px-4 py-3">
-            {t('tasks.mobile.noSessions')}
-          </Text>
-        ) : (
-          working.map(({ session, state }, index) => (
-            <Link key={session.id} href={`/sessions/${session.id}`} asChild>
-              <Pressable
-                accessibilityRole="link"
-                className={
-                  index === 0
-                    ? 'px-4 py-3 active:bg-surface-hover'
-                    : 'border-t border-border-subtle px-4 py-3 active:bg-surface-hover'
-                }
-              >
-                <SessionChip
-                  state={state}
-                  word={t(`tasks.sessionState.${state}`)}
-                  name={session.name}
-                  others={0}
-                />
-              </Pressable>
-            </Link>
-          ))
-        )}
+        <WorkingSessions
+          state={sessionsState}
+          working={working}
+          onRetry={() => sessionsRead.refetch()}
+        />
       </DetailCard>
     </ScrollView>
   );
+}
+
+/** The sessions card's body: waiting, failed, none, or a line per session. */
+function WorkingSessions({
+  state: readState,
+  working,
+  onRetry,
+}: {
+  state: ReturnType<typeof readsState>;
+  working: ReturnType<typeof taskSessionsOf>;
+  onRetry: () => void;
+}) {
+  const { t } = useTranslation();
+  if (readState === 'pending') {
+    return (
+      <View className="items-start px-4 py-3" aria-busy>
+        <LoadingIndicator />
+      </View>
+    );
+  }
+  if (readState === 'failed') {
+    return (
+      <View className="items-start gap-3 px-4 py-3">
+        <Text variant="caption" tone="destructive">
+          {t('sessions.sidebar.loadFailed')}
+        </Text>
+        <Button variant="outline" size="sm" onPress={onRetry}>
+          <Text>{t('common.retry')}</Text>
+        </Button>
+      </View>
+    );
+  }
+  if (working.length === 0) {
+    return (
+      <Text variant="caption" className="px-4 py-3">
+        {t('tasks.mobile.noSessions')}
+      </Text>
+    );
+  }
+  return working.map(({ session, state }, index) => (
+    <Link key={session.id} href={`/sessions/${session.id}`} asChild>
+      <Pressable
+        accessibilityRole="link"
+        className={
+          index === 0
+            ? 'px-4 py-3 active:bg-surface-hover'
+            : 'border-t border-border-subtle px-4 py-3 active:bg-surface-hover'
+        }
+      >
+        <SessionChip
+          state={state}
+          word={t(`tasks.sessionState.${state}`)}
+          name={session.name}
+          others={0}
+        />
+      </Pressable>
+    </Link>
+  ));
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // Handler routes a session's device commands to the devices service. A nil
@@ -35,10 +36,6 @@ func New(devices *app.Service, port link.Port, logger *slog.Logger, repin func(s
 	return &Handler{devices: devices, port: port, logger: logger, repin: repin}
 }
 
-func (h *Handler) Types() []string {
-	return []string{link.TypeDeviceAttach, link.TypeDeviceInput, link.TypeDeviceSelect, link.TypeDeviceDetach}
-}
-
 func (h *Handler) Capabilities() []string {
 	if h.devices == nil {
 		return nil
@@ -48,40 +45,32 @@ func (h *Handler) Capabilities() []string {
 
 func (h *Handler) LinkUp() {}
 
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypeDeviceAttach:
-		var m link.DeviceAttach
-		if msg.Decode(&m) == nil {
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.DeviceAttach) {
 			// Starting a simulator-server takes seconds: off the read loop.
 			streams := h.port.Streams()
 			epoch := streams.Epoch()
-			go func() {
+			h.port.Go(m, func() {
 				if streams.Live(epoch) {
 					h.deviceAttach(m, epoch)
 				}
-			}()
-		}
-	case link.TypeDeviceInput:
-		var m link.DeviceInput
-		if msg.Decode(&m) == nil {
+			})
+		}),
+		link.On(func(m link.DeviceInput) {
 			// A gesture takes a round trip to Argent. One lane per device
 			// attachment, so a tap and the text after it land in order.
-			h.port.Run(fmt.Sprintf("device:%d", m.AttachmentID), func() { h.deviceInput(m) })
-		}
-	case link.TypeDeviceSelect:
-		var m link.DeviceSelect
-		if msg.Decode(&m) == nil {
+			h.port.Run(fmt.Sprintf("device:%d", m.AttachmentID), m, func() { h.deviceInput(m) })
+		}),
+		link.On(func(m link.DeviceSelect) {
 			// Opening the new device's screen takes seconds: off the read
 			// loop, on the attachment's lane, so a pick lands after the input
 			// sent before it and two picks never overlap.
-			h.port.Run(fmt.Sprintf("device:%d", m.AttachmentID), func() { h.deviceSelect(m) })
-		}
-	case link.TypeDeviceDetach:
-		var m link.DeviceDetach
-		if msg.Decode(&m) == nil {
+			h.port.Run(fmt.Sprintf("device:%d", m.AttachmentID), m, func() { h.deviceSelect(m) })
+		}),
+		link.On(func(m link.DeviceDetach) {
 			h.dropScreen(m.AttachmentID)
-		}
+		}),
 	}
 }
 
@@ -163,7 +152,7 @@ func (h *Handler) startPump(att *deviceAttachment, screen app.Screen) {
 	if previous != nil {
 		close(previous)
 	}
-	go h.pumpScreen(att.life, att, screen, replaced)
+	crash.GoOr("showing a device's screen", func() { h.pumpScreen(att.life, att, screen, replaced) }, func(err error) { h.endScreen(att, err) })
 }
 
 // sendDeviceInfo tells the browser which device the attachment shows, and
@@ -275,7 +264,7 @@ func (h *Handler) pumpScreen(ctx context.Context, att *deviceAttachment, screen 
 	defer func() { _ = screen.Close() }()
 	latest := make(chan []byte, 1)
 	ended := make(chan error, 1)
-	go func() {
+	crash.GoOr("reading a device's screen", func() {
 		for {
 			frame, err := screen.Next(ctx)
 			if err != nil {
@@ -288,7 +277,7 @@ func (h *Handler) pumpScreen(ctx context.Context, att *deviceAttachment, screen 
 			}
 			latest <- frame
 		}
-	}()
+	}, func(err error) { ended <- err })
 
 	unsent := &unsentFrames{logger: h.logger, attachment: att.id}
 	window := link.CreditWindow

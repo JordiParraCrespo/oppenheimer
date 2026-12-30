@@ -26,7 +26,11 @@ export class ListUserSessionsHttpController {
   @Version('1')
   @RequireScopes('admin:read')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: "List a user's sessions" })
+  @ApiOperation({
+    summary: "List a user's sessions",
+    description:
+      'The sessions that have not expired, newest first. Their tokens are never answered.',
+  })
   @ApiResponse({ status: 200, type: [AdminSessionResponseDto] })
   listSessions(
     @Req() req: Request,

@@ -1,4 +1,5 @@
 import type { HostCloudAgentId } from '@oppenheimer/shared/agents';
+import type { HostFindingStatus } from '@oppenheimer/shared/protocol';
 
 /**
  * One word for the row, derived by the API on every read: `running` (online,
@@ -86,6 +87,21 @@ export class HostEntity {
   get summary(): string {
     return this.os ? `${this.name} · ${this.os}` : this.name;
   }
+}
+
+/**
+ * One thing a host's runner looked at on it, as `runner doctor` words it on the
+ * machine. `code` (`DOCTOR_033`) names a problem for good and is null when the
+ * check is `ok`; `says` and `fix` are the runner's own English.
+ */
+export interface HostFinding {
+  check: string;
+  /** `fail` keeps the host from being used or loses something; `warn` does not yet. */
+  status: HostFindingStatus;
+  code: string | null;
+  says: string;
+  fix: string | null;
+  since: Date | null;
 }
 
 /**

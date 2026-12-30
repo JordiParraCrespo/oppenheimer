@@ -5,15 +5,26 @@
  * edit to that file rather than a line nobody notices; a listed edge nothing
  * uses any more fails too, so the graph only ever shrinks silently.
  *
+ * Modules never form a cycle, listed or not, and a type-only import counts: two
+ * modules that need each other's types cannot be read, moved or replaced apart.
+ * `no-circular` in `.dependency-cruiser.cjs` sees only files that import each
+ * other, so a module cycle through two pairs of unrelated files passes it.
+ * A module imports from none of those in its own `modules/`, listed or not: a part
+ * is taken out without the one around it changing.
+ *
+ * The kernel is outside this, as it is outside the list: every module imports it,
+ * `auth` may import none back (`auth-is-a-kernel`), `authz` lists what it does.
+ *
  * The edges are dependency-cruiser's, read with the same parser and tsconfig
  * as `pnpm --filter @oppenheimer/api arch`, so the two checks never disagree
  * on what imports what. Run with `pnpm check:api-structure`.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cruise } from 'dependency-cruiser';
 import extractTSConfig from 'dependency-cruiser/config-utl/extract-ts-config';
+import { moduleOf, modulesIn } from '../packages/tsconfig/depcruise/api-modules.cjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 
@@ -24,13 +35,8 @@ const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
  */
 const KERNELS = new Set(['auth', 'authz']);
 
-/** Directories under `src` that are not feature modules. */
-const NON_MODULES = new Set(['config', 'database', '__tests__']);
-
 /** Tests are held to the structure contract, not to the dependency direction. */
 const TESTS = '\\.spec\\.ts$|/__tests__/';
-
-const moduleOf = (path) => /^src\/([^/]+)\//.exec(path)?.[1];
 
 /** The modules each module's production code imports from, kernels left out. */
 async function moduleImports(apiDir, modules) {
@@ -66,6 +72,44 @@ async function moduleImports(apiDir, modules) {
   }
 }
 
+/** The shortest way from `from` back to itself, as module names, or undefined. */
+function cycleThrough(graph, from) {
+  const cameFrom = new Map();
+  const queue = [from];
+  for (const at of queue) {
+    for (const to of [...graph.get(at).keys()].sort()) {
+      if (to === from) {
+        const path = [from];
+        for (let step = at; step !== from; step = cameFrom.get(step)) path.unshift(step);
+        return [from, ...path];
+      }
+      if (cameFrom.has(to)) continue;
+      cameFrom.set(to, at);
+      queue.push(to);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * One shortest cycle for each module that is in one, each cycle reported once
+ * however many of its modules it was found from.
+ */
+function moduleCycles(graph) {
+  const found = new Map();
+  for (const name of [...graph.keys()].sort()) {
+    const cycle = cycleThrough(graph, name);
+    if (!cycle) continue;
+    const steps = cycle.slice(1).map((to, i) => ({ from: cycle[i], to }));
+    const key = steps
+      .map(({ from, to }) => `${from}>${to}`)
+      .sort()
+      .join();
+    if (!found.has(key)) found.set(key, steps);
+  }
+  return [...found.values()];
+}
+
 /**
  * Check `apiDir`'s `src` against its `module-graph.json`. Returns the
  * failures, each `{ kind, message }`.
@@ -73,9 +117,7 @@ async function moduleImports(apiDir, modules) {
 export async function checkModuleGraph(apiDir) {
   const errors = [];
   const fail = (kind, message) => errors.push({ kind, message });
-  const modules = readdirSync(join(apiDir, 'src'), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !NON_MODULES.has(entry.name))
-    .map((entry) => entry.name);
+  const modules = modulesIn(join(apiDir, 'src'));
   const listed = JSON.parse(readFileSync(join(apiDir, 'module-graph.json'), 'utf8')).modules ?? {};
   for (const [from, targets] of Object.entries(listed)) {
     if (Array.isArray(targets)) continue;
@@ -88,12 +130,27 @@ export async function checkModuleGraph(apiDir) {
   const actual = await moduleImports(apiDir, modules);
   for (const [from, targets] of actual) {
     for (const [to, file] of targets) {
+      if (to.startsWith(`${from}/modules/`)) {
+        fail(
+          'module-imports-its-part',
+          `src/${from} imports from ${to} (${file}), a module inside it: let the part contribute what ${from} needs of it (BotsChatModule.contributeTools does), and load the part in app.module.ts`,
+        );
+        continue;
+      }
       if (listed[from]?.includes(to)) continue;
       fail(
         'module-dependency-unlisted',
         `src/${from} imports from ${to} (${file}), which module-graph.json does not list: add "${to}" under "${from}" in apps/api/module-graph.json if the coupling is meant, or import through a port instead`,
       );
     }
+  }
+  for (const steps of moduleCycles(actual)) {
+    const path = [steps[0].from, ...steps.map(({ to }) => to)].join(' → ');
+    const files = steps.map(({ from, to }) => `${actual.get(from).get(to)} imports from ${to}`);
+    fail(
+      'module-dependency-cycle',
+      `modules import each other: ${path} (${files.join('; ')}). Let one side own the port the other implements, or contribute to its registry`,
+    );
   }
   for (const [from, targets] of Object.entries(listed)) {
     for (const to of targets) {
@@ -117,6 +174,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     JSON.parse(readFileSync(join(root, 'apps/api/module-graph.json'), 'utf8')).modules,
   );
   console.log(
-    `API module graph: ${edges.flat().length} listed dependencies, all in use, none unlisted.`,
+    `API module graph: ${edges.flat().length} listed dependencies, all in use, none unlisted, no cycles.`,
   );
 }

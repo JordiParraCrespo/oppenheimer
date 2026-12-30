@@ -3,9 +3,10 @@ import {
   type OrganizationResponseDto,
   type UpdateOrganizationRequest,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import type { CreateOrganizationDto } from '@oppenheimer/shared';
 import { injectable } from 'inversify';
+import { readEvery } from '../read-every';
 import { OrganizationEntity } from './organization.entity';
 import { OrganizationsErrors } from './organizations.errors';
 
@@ -27,10 +28,18 @@ function toEntity(organization: OrganizationResponseDto): OrganizationEntity {
  */
 @injectable()
 export class OrganizationsRepository {
+  /** Every organization the reader belongs to, the active one first: `[0]` is the workspace they are in. */
   findAll(): Promise<OrganizationEntity[]> {
     return callApi(OrganizationsErrors.FETCH_LIST_FAILED, async (api) => {
-      const result = await api.body(heyApiSdk.listOrganizations());
-      return result.map(toEntity);
+      let activeId: string | null = null;
+      const rows = await readEvery(api, async (query) => {
+        const answer = await heyApiSdk.listOrganizationsPage({ query });
+        activeId = answer.data?.meta.activeOrganizationId ?? null;
+        return answer;
+      });
+      return rows
+        .sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId))
+        .map(toEntity);
     });
   }
 

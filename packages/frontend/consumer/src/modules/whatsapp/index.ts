@@ -5,8 +5,14 @@ export {
   type WhatsappAccountStatus,
   type WhatsappOwnerState,
 } from './whatsapp-account.entity';
-export { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
+export type { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
 export {
   type WhatsappChatAnswer,
   WhatsappChatRouteEntity,
 } from './whatsapp-chat-route.entity';
+export {
+  chatsLeftBy,
+  type WhatsappChatsFacets,
+  type WhatsappChatsPage,
+  type WhatsappChatsQuery,
+} from './whatsapp-chats-page';

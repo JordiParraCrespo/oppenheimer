@@ -1,12 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { type KeysetOrder, keysetAfter, keysetPage, OutboxService } from '@oppenheimer/backend-ddd';
+import { likeContains } from '@oppenheimer/backend-core';
+import {
+  type KeysetCursor,
+  type KeysetOrder,
+  type KeysetPage,
+  keysetAfter,
+  keysetPage,
+  OutboxService,
+} from '@oppenheimer/backend-ddd';
+import {
+  SESSION_CHILD_MAX_RUNNING,
+  SESSION_SEARCH_FIELDS,
+  type SessionSearchField,
+} from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
-import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
-import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
-import { type ConversationMark, conversationRenameDue } from '../domain/session-name.policy';
+import type { RecentFolder } from '../application/recent-folders.port';
+import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
+import type { SessionCloudRunEntity } from '../domain/cloud/session-cloud-run.entity';
+import { type ConversationMark, conversationRenameDue } from '../domain/naming/session-name.policy';
 import {
   groupSessionHits,
   SESSION_NAME_HIT,
@@ -18,7 +32,7 @@ import {
   SESSION_EVENT_KINDS,
   type SessionFold,
 } from '../domain/session-state.policy';
-import type { SessionTurnFold } from '../domain/session-turn.policy';
+import type { SessionTurnFold } from '../domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import {
   payloadBytes,
@@ -26,19 +40,19 @@ import {
   type WorkSessionEventEntity,
 } from '../domain/work-session-event.entity';
 import { SessionResource } from '../sessions.resource';
-import { WorkSessionMapper } from '../work-session.mapper';
-import { WorkSessionEventMapper } from '../work-session-event.mapper';
+import { HostFoldersMapper } from './host-folders.mapper';
 import { SessionCheckoutOrmEntity } from './session-checkout.orm-entity';
 import { SessionCheckoutRepository } from './session-checkout.repository';
 import { SessionCloudRunOrmEntity } from './session-cloud-run.orm-entity';
 import { SessionCloudRunRepository } from './session-cloud-run.repository';
 import { SessionTurnRepository } from './session-turn.repository';
+import { WorkSessionMapper } from './work-session.mapper';
 import { WorkSessionOrmEntity } from './work-session.orm-entity';
 import type {
   HostSessionRow,
   NewSessionEvent,
-  RecentFolder,
   SessionAppendOutcome,
+  SessionAttachRow,
   SessionCreateOutcome,
   SessionEventPage,
   SessionFilters,
@@ -48,7 +62,11 @@ import type {
   SessionSearchMatch,
   WorkSessionRepositoryPort,
 } from './work-session.repository.port';
+import { WorkSessionEventMapper } from './work-session-event.mapper';
 import { WorkSessionEventRepository } from './work-session-event.repository';
+
+/** Sessions the system's own reads load at a time (`inBatches`). */
+const SYSTEM_BATCH = 500;
 
 /**
  * The append's locking and batching rules are the port's (`appendEvents`) and
@@ -94,6 +112,16 @@ export class WorkSessionRepository
     const record = this.mapper.toPersistence(session);
 
     const created = await this.outbox.transaction(async (manager) => {
+      // A cloud session's id comes from its key (`cloudSessionIdOf`), so two
+      // requests under one key also share a primary key, which the insert's
+      // conflict target does not name. The second waits here and then reads the
+      // first as taken, instead of failing on the id.
+      if (record.place === 'cloud' && record.idempotencyKey !== null) {
+        await manager.query(
+          `SELECT pg_advisory_xact_lock(hashtext('work_session.create:' || $1 || ':' || $2))`,
+          [record.organizationId, record.idempotencyKey],
+        );
+      }
       // The project is locked **in this transaction**, before the insert, and the
       // archive command takes `FOR UPDATE` on the same row. That is what makes
       // "an archived project holds no unresolved session" true rather than
@@ -124,6 +152,26 @@ export class WorkSessionRepository
         if (paired.length === 0) return 'host-unpaired' as const;
       }
 
+      // A child holds its parent's running-children cap here, in the
+      // transaction that inserts it: a lock on the parent's id makes the next
+      // spawn for the same parent wait until this one commits, on any API
+      // process, and the count under it sees every child already in. A
+      // retry of this same create (its key) is not counted against itself.
+      if (record.parentSessionId !== null) {
+        await manager.query(
+          `SELECT pg_advisory_xact_lock(hashtext('work_session.children:' || $1))`,
+          [record.parentSessionId],
+        );
+        const [{ running }]: { running: number }[] = await manager.query(
+          `SELECT count(*)::int AS "running" FROM "work_session"
+            WHERE "parentSessionId" = $1 AND "organizationId" = $2
+              AND "state" IN ('starting', 'open') AND "stoppedAt" IS NULL
+              AND "idempotencyKey" IS DISTINCT FROM $3`,
+          [record.parentSessionId, record.organizationId, record.idempotencyKey],
+        );
+        if (running >= SESSION_CHILD_MAX_RUNNING) return 'too-many-children' as const;
+      }
+
       // The conflict target is the client's own key, so the statement itself
       // answers whether this request created the session — no second query that
       // assumes it won, and no second directory and branch on a retry.
@@ -132,8 +180,8 @@ export class WorkSessionRepository
            ("id", "organizationId", "projectId", "createdByUserId", "hostId", "name",
             "nameSource", "slug", "agent", "cwdCheckoutId", "idempotencyKey",
             "state", "stateSeq", "agentSessionId", "lastEventAt", "stoppedAt", "origin",
-            "place", "folderPath", "botId")
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+            "place", "folderPath", "botId", "parentSessionId", "childOptions")
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
          -- The index is partial, so its predicate has to be repeated or Postgres
          -- cannot infer which constraint is meant.
          ON CONFLICT ("organizationId", "idempotencyKey")
@@ -165,6 +213,8 @@ export class WorkSessionRepository
           record.place,
           record.folderPath,
           record.botId,
+          record.parentSessionId,
+          record.childOptions === null ? null : JSON.stringify(record.childOptions),
         ],
       );
       if (inserted.length === 0) return 'taken' as const;
@@ -177,7 +227,11 @@ export class WorkSessionRepository
       return 'created' as const;
     });
 
-    if (created === 'project-archived' || created === 'host-unpaired') {
+    if (
+      created === 'project-archived' ||
+      created === 'host-unpaired' ||
+      created === 'too-many-children'
+    ) {
       return { session, created: false, refused: created };
     }
     if (created === 'taken') {
@@ -226,6 +280,18 @@ export class WorkSessionRepository
     });
     session.clearEvents();
     return outcome;
+  }
+
+  whileStopOwed(
+    session: WorkSessionEntity,
+    since: Date,
+    send: () => Promise<boolean>,
+  ): Promise<boolean> {
+    return this.outbox.transaction(async (manager) => {
+      const locked = await this.lock(manager, session.id);
+      const owed = locked ? this.mapper.foldOf(locked).stopOwedSince : null;
+      return owed?.getTime() === since.getTime() ? send() : false;
+    });
   }
 
   async appendConversationName(
@@ -326,8 +392,7 @@ export class WorkSessionRepository
   }
 
   async findAllPaginated(scope: AccessScope, filters: SessionFilters): Promise<SessionListPage> {
-    // A pull request's review session is the Pull requests area's, listed there.
-    const query = this.scopedQuery(scope).andWhere(`session.origin <> 'review'`);
+    const query = this.scopedQuery(scope);
     if (filters.projectId) query.andWhere('session.projectId = :projectId', filters);
     if (filters.hostId) query.andWhere('session.hostId = :hostId', filters);
     if (filters.state) query.andWhere('session.state = :state', filters);
@@ -335,6 +400,14 @@ export class WorkSessionRepository
     if (filters.resolved !== undefined) {
       query.andWhere(`session.state ${filters.resolved ? '=' : '<>'} :resolvedState`, {
         resolvedState: 'resolved',
+      });
+    }
+    if (filters.q) {
+      // The project and the checkouts are read by the ids the scoped root
+      // query already admits, never on their own.
+      query.andWhere(`(${SESSION_SEARCH_FIELDS.map((field) => SEARCHED[field]).join(' OR ')})`, {
+        pattern: likeContains(filters.q),
+        unassigned: filters.unassigned ?? false,
       });
     }
     if (filters.githubRepoId !== undefined) {
@@ -411,8 +484,9 @@ export class WorkSessionRepository
       eventSince = `AND e."occurredAt" >= $${values.length}`;
       nameSince = `AND COALESCE(s."lastEventAt", s."createdAt") >= $${values.length}`;
     }
-    // Literals, not parameters: the planner proves the partial index's
-    // predicate from them. They are the policy's own constants.
+    // The kinds are literals: they prove the partial index's predicate in any
+    // plan, a bound value only in one made for that value. They are the
+    // policy's own constants.
     const kinds = SESSION_SEARCH_KINDS.map((kind) => `'${kind.replace(/'/g, "''")}'`).join(', ');
     const words = `websearch_to_tsquery('simple', $${at + 1})`;
     const eventWords = `work_session_event_search_vector(e."kind", e."payload")`;
@@ -529,6 +603,30 @@ export class WorkSessionRepository
     return this.withCheckouts(record);
   }
 
+  async findAttachTargetForMachine(id: string): Promise<SessionAttachRow | null> {
+    const record = await this.unscopedQuery(
+      'an attachment is checked against the access its opener holds on the host, by the caller; this read only says where the session runs and whether it still does',
+    )
+      .select([
+        'session.id',
+        'session.organizationId',
+        'session.hostId',
+        'session.state',
+        'session.stoppedAt',
+      ])
+      .where('session.id = :id', { id })
+      .getOne();
+    return record
+      ? {
+          id: record.id,
+          organizationId: record.organizationId,
+          hostId: record.hostId,
+          state: record.state,
+          stoppedAt: record.stoppedAt,
+        }
+      : null;
+  }
+
   async findUnresolvedForHostForMachine(hostId: string): Promise<HostSessionRow[]> {
     const records = await this.unscopedQuery(
       "the link reconciles a host's hello against what this host should hold; the host proved who it is with a signature and there is no person on the frame",
@@ -540,9 +638,11 @@ export class WorkSessionRepository
     if (records.length === 0) return [];
 
     const ids = records.map((record) => record.id);
+    // Only a session still starting is launched again, with its first task.
+    const starting = records.filter((record) => record.state === 'starting');
     const [checkouts, firstPrompts] = await Promise.all([
       this.checkouts.findForSessions(ids),
-      this.log.findFirstPrompts(ids),
+      this.log.findFirstPrompts(starting.map((record) => record.id)),
     ]);
     return records.flatMap((record) => {
       const first = firstPrompts.get(record.id);
@@ -556,24 +656,21 @@ export class WorkSessionRepository
     });
   }
 
-  async findRunningOnHostForSystem(hostId: string): Promise<WorkSessionEntity[]> {
-    const records = await this.running(
-      'a removed host stops whatever runs on it, and there is no person on a domain event to scope by',
-    )
-      .andWhere('session.hostId = :hostId', { hostId })
-      .orderBy('session.createdAt', 'ASC')
-      .getMany();
-    if (records.length === 0) return [];
-    const checkouts = await this.checkouts.findForSessions(records.map((record) => record.id));
-    return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
-  }
-
-  async findUnresolvedOnHostForSystem(hostId: string): Promise<WorkSessionEntity[]> {
+  async findStoppedToSettleForMachine(
+    hostId: string,
+    heldSessionIds: readonly string[],
+  ): Promise<WorkSessionEntity[]> {
     const records = await this.unscopedQuery(
-      'a host removed with a clean-up closes every session on it, and there is no person on a domain event to scope by',
+      'a heartbeat settles what its host runs against what reads stopped; the host proved who it is with a signature and there is no person on the frame',
     )
       .where('session.hostId = :hostId', { hostId })
-      .andWhere('session.state <> :resolved', { resolved: 'resolved' })
+      // The states spelled as the hello's read spells them, so it is the same index.
+      .andWhere('session.state IN (:...states)', { states: ['starting', 'open', 'failed'] })
+      .andWhere(
+        `(session.stopOwedSince IS NOT NULL OR
+          (session.state = 'open' AND session.stoppedAt IS NOT NULL AND session.id = ANY(:held)))`,
+        { held: [...heldSessionIds] },
+      )
       .orderBy('session.createdAt', 'ASC')
       .getMany();
     if (records.length === 0) return [];
@@ -581,26 +678,41 @@ export class WorkSessionRepository
     return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
   }
 
-  async findWatchingPullForSystem(
+  findRunningOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]> {
+    return this.inBatches(
+      this.running(
+        'a removed host stops whatever runs on it, and there is no person on a domain event to scope by',
+      ).andWhere('session.hostId = :hostId', { hostId }),
+    );
+  }
+
+  findUnresolvedOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]> {
+    return this.inBatches(
+      this.unscopedQuery(
+        'a host removed with a clean-up closes every session on it, and there is no person on a domain event to scope by',
+      )
+        .where('session.hostId = :hostId', { hostId })
+        .andWhere('session.state <> :resolved', { resolved: 'resolved' }),
+    );
+  }
+
+  findWatchingPullForSystem(
     organizationId: string,
     githubRepoId: string,
     number: number,
-  ): Promise<WorkSessionEntity[]> {
-    const records = await this.unscopedQuery(
-      'a GitHub event wakes the sessions that watch its pull request, and a webhook has no person to scope by',
-    )
-      .where('session.organizationId = :organizationId', { organizationId })
-      .andWhere(`session.watchedPulls <> '[]'::jsonb`)
-      .andWhere('session.watchedPulls @> :pull::jsonb', {
-        pull: JSON.stringify([{ githubRepoId, number }]),
-      })
-      .andWhere('session.state = :open', { open: 'open' })
-      .andWhere('session.stoppedAt IS NULL')
-      .orderBy('session.createdAt', 'ASC')
-      .getMany();
-    if (records.length === 0) return [];
-    const checkouts = await this.checkouts.findForSessions(records.map((record) => record.id));
-    return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
+  ): AsyncIterable<WorkSessionEntity[]> {
+    return this.inBatches(
+      this.unscopedQuery(
+        'a GitHub event wakes the sessions that watch its pull request, and a webhook has no person to scope by',
+      )
+        .where('session.organizationId = :organizationId', { organizationId })
+        .andWhere(`session.watchedPulls <> '[]'::jsonb`)
+        .andWhere('session.watchedPulls @> :pull::jsonb', {
+          pull: JSON.stringify([{ githubRepoId, number }]),
+        })
+        .andWhere('session.state = :open', { open: 'open' })
+        .andWhere('session.stoppedAt IS NULL'),
+    );
   }
 
   async findBotsOnBranchForSystem(
@@ -656,6 +768,25 @@ export class WorkSessionRepository
     return new Map(rows.map((row) => [row.hostId, Number(row.count)]));
   }
 
+  async countRunningChildrenForMachine(parentSessionId: string): Promise<number> {
+    return this.running('a host asking for a child proved the parent runs on it; this is a count')
+      .andWhere('session.parentSessionId = :parentSessionId', { parentSessionId })
+      .getCount();
+  }
+
+  async namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean> {
+    const [row]: { held: boolean }[] = await this.dataSource.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM "work_session"
+          WHERE ("createdByUserId" = $1
+                 OR "hostId" IN (SELECT "id" FROM "host" WHERE "ownerUserId" = $1))
+            AND NOT ("organizationId" = ANY($2::uuid[]))
+       ) AS "held"`,
+      [userId, organizationIds],
+    );
+    return row.held;
+  }
+
   async eraseWorkspace(organizationId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // The locks the writers take, in their order and in id order: the projects
@@ -708,7 +839,7 @@ export class WorkSessionRepository
       .addOrderBy('session.folderPath', 'ASC')
       .limit(limit)
       .getRawMany();
-    return rows.map((row) => this.mapper.recentFolderOf(row));
+    return rows.map((row) => HostFoldersMapper.recentFolderOf(row));
   }
 
   async countUnresolvedForProject(scope: AccessScope, projectId: string): Promise<number> {
@@ -813,7 +944,7 @@ export class WorkSessionRepository
                 "watchedPulls" = $26::jsonb, "sharedFiles" = $27::jsonb,
                 "launchTeleport" = $28, "hidden" = $29, "reportAt" = $30,
                 "lastActivityAt" = $31, "lastActivitySeq" = $32,
-                "launchRemoteProject" = $33,
+                "launchRemoteProject" = $33, "stopOwedSince" = $34,
                 "updatedAt" = now()
           WHERE "id" = $1`,
         [
@@ -850,6 +981,7 @@ export class WorkSessionRepository
           record.lastActivityAt,
           record.lastActivitySeq,
           record.launchRemoteProject,
+          record.stopOwedSince,
         ],
       );
       await this.turns.writeChanged(manager, session);
@@ -869,6 +1001,36 @@ export class WorkSessionRepository
     }>();
     const keys = new Map(raw.map((row) => [row.session_id, row.sortKey]));
     return entities.map((record) => ({ record, sortKey: keys.get(record.id) ?? '' }));
+  }
+
+  /**
+   * The sessions `query` matches with their checkouts, oldest first, a batch at a
+   * time. Each batch starts after the last row of the one before, so what the
+   * caller writes to a batch it was given neither skips nor repeats a session.
+   */
+  private async *inBatches(
+    query: SelectQueryBuilder<WorkSessionOrmEntity>,
+  ): AsyncGenerator<WorkSessionEntity[]> {
+    applySort(query, 'oldest');
+    query.addSelect(`(${SORT_KEYS.oldest.expression})::text`, 'sortKey').limit(SYSTEM_BATCH + 1);
+    let cursor: KeysetCursor | null = null;
+    do {
+      const next = query.clone();
+      if (cursor) {
+        const after = keysetAfter(keysetOrderOf('oldest'), cursor);
+        next.andWhere(after.sql, after.params);
+      }
+      const page: KeysetPage<{ record: WorkSessionOrmEntity }> = keysetPage(
+        await this.pageOf(next),
+        SYSTEM_BATCH,
+        (row) => ({ key: row.sortKey, id: row.record.id }),
+      );
+      if (page.items.length === 0) return;
+      const records = page.items.map((row) => row.record);
+      const checkouts = await this.checkouts.findForSessions(records.map((record) => record.id));
+      yield records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
+      cursor = page.next;
+    } while (cursor);
   }
 
   /**
@@ -926,6 +1088,18 @@ export class WorkSessionRepository
       .andWhere('session.stoppedAt IS NULL');
   }
 }
+
+/** Each field of the session search as SQL over the scoped `session`; `:pattern` and `:unassigned` are bound once. */
+const SEARCHED: Record<SessionSearchField, string> = {
+  name: 'session.name ILIKE :pattern',
+  project: `EXISTS (SELECT 1 FROM "project" "named"
+             WHERE "named"."id" = session."projectId"
+               AND "named"."organizationId" = session."organizationId"
+               AND ("named"."name" ILIKE :pattern OR (:unassigned AND "named"."isUnassigned")))`,
+  repository: `EXISTS (SELECT 1 FROM "session_checkout" "matched"
+                WHERE "matched"."sessionId" = session.id
+                  AND "matched"."repositoryFullName" ILIKE :pattern)`,
+};
 
 /**
  * Each order's sort key: the expression, the type its printed text casts back to, and

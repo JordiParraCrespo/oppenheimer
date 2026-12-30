@@ -132,45 +132,6 @@ export class AnalyticsModelSourcesDto {
   bots!: AnalyticsModelSourceDto;
 }
 
-/** One session's figures. */
-export class AnalyticsSessionDto extends AnalyticsTotalsDto {
-  @ApiProperty({ format: 'uuid' })
-  sessionId!: string;
-
-  @ApiProperty()
-  name!: string;
-
-  @ApiProperty({ format: 'uuid' })
-  projectId!: string;
-
-  @ApiProperty({ example: 'claude-code' })
-  agent!: string;
-
-  @ApiProperty({ type: [String], description: 'The tasks that hold the session.' })
-  taskIds!: string[];
-}
-
-/** One project's figures: its sessions'. */
-export class AnalyticsProjectDto extends AnalyticsTotalsDto {
-  @ApiProperty({ format: 'uuid' })
-  projectId!: string;
-
-  @ApiProperty({ description: 'Sessions counted.' })
-  sessions!: number;
-}
-
-/** One task's figures: its sessions'. */
-export class AnalyticsTaskDto extends AnalyticsTotalsDto {
-  @ApiProperty({ format: 'uuid' })
-  taskId!: string;
-
-  @ApiProperty()
-  title!: string;
-
-  @ApiProperty({ description: 'Sessions counted.' })
-  sessions!: number;
-}
-
 /** One model's tokens. */
 export class AnalyticsModelDto {
   @ApiProperty({ description: 'As the agent wrote it.', example: 'claude-opus-5-5' })
@@ -324,21 +285,6 @@ export class AnalyticsResponseDto extends AnalyticsRangeResponseDto {
 
   @ApiProperty({ type: [AnalyticsToolDto], description: 'Most calls first.' })
   tools!: AnalyticsToolDto[];
-
-  @ApiProperty({
-    type: [AnalyticsSessionDto],
-    description: 'Most attended first, then most expensive; at most 500.',
-  })
-  sessions!: AnalyticsSessionDto[];
-
-  @ApiProperty({ description: 'Whether more sessions counted than `sessions` lists.' })
-  sessionsTruncated!: boolean;
-
-  @ApiProperty({ type: [AnalyticsProjectDto], description: 'Most attended first.' })
-  projects!: AnalyticsProjectDto[];
-
-  @ApiProperty({ type: [AnalyticsTaskDto], description: 'Most attended first.' })
-  tasks!: AnalyticsTaskDto[];
 
   @ApiPropertyOptional({
     nullable: true,

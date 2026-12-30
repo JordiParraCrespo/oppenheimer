@@ -1,19 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { likeContains } from '@oppenheimer/backend-core';
 import { None, type Option, Some } from 'oxide.ts';
 import { Brackets, In, type Repository, type SelectQueryBuilder } from 'typeorm';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
 import { UserRoleOrmEntity } from '../../roles/database/user-role.orm-entity';
 import { UserOrmEntity } from '../../users/database/user.orm-entity';
 import type { Membership, MembershipUser } from '../domain/membership.types';
-import { type MembershipRow, OrganizationMapper } from '../organization.mapper';
 import { MemberOrmEntity } from './member.orm-entity';
 import type { MemberFilters, MemberRepositoryPort } from './member.repository.port';
-
-/** `%` and `_` are wildcards in `ILIKE`; a search for them means the characters. */
-function containsPattern(search: string): string {
-  return `%${search.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
-}
+import { type MembershipRow, OrganizationMapper } from './organization.mapper';
 
 @Injectable()
 export class MemberRepository implements MemberRepositoryPort {
@@ -57,7 +53,7 @@ export class MemberRepository implements MemberRepositoryPort {
 
     const search = filters.search?.trim();
     if (search) {
-      query.setParameter('needle', containsPattern(search)).andWhere(
+      query.setParameter('needle', likeContains(search)).andWhere(
         new Brackets((match) =>
           match
             .where('account.name ILIKE :needle')

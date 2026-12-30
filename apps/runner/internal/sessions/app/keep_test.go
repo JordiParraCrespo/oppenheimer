@@ -15,10 +15,23 @@ import (
 // A kept session comes back on its own after a reboot; nothing else does.
 
 // savedMap is the session map as the runner left it before the host went down.
-type savedMap struct{ sessions []domain.Session }
+type savedMap struct {
+	sessions []domain.Session
+	rebooted bool
+}
 
-func (m *savedMap) Load() ([]domain.Session, error) { return m.sessions, nil }
-func (m *savedMap) Save([]domain.Session) error     { return nil }
+func (m *savedMap) Load() ([]app.StoredSession, error) {
+	return stored(m.sessions, m.rebooted), nil
+}
+func (m *savedMap) Save([]domain.Session) error { return nil }
+
+func stored(sessions []domain.Session, rebooted bool) []app.StoredSession {
+	var out []app.StoredSession
+	for _, session := range sessions {
+		out = append(out, app.StoredSession{Session: session, Rebooted: rebooted})
+	}
+	return out
+}
 
 // flakyCreate fails the first creates, as a tmux server still starting does.
 type flakyCreate struct {
@@ -53,7 +66,7 @@ func newRebootedHost(t *testing.T, rebooted bool, fails int, now func() time.Tim
 	svc, err := app.New(app.Options{
 		Terminals: terminals, Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
 		Places: places, Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
-		Store: &savedMap{sessions: saved}, Rebooted: rebooted, Now: now,
+		Store: &savedMap{sessions: saved, rebooted: rebooted}, Now: now,
 	})
 	if err != nil {
 		t.Fatal(err)

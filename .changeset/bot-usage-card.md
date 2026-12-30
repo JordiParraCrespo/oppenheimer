@@ -3,8 +3,7 @@
 "@oppenheimer/translations": minor
 ---
 
-The `/usage` card is drawn like Claude Code's small usage card
-(`product/design/bots/bots.md` §4.1).
+The `/usage` card is drawn like Claude Code's small usage card.
 
 - `@oppenheimer/web`: the command as a bubble, then a 384px card with Copy
   and Close: the plan's 5-hour and weekly windows as bars on a sign-in that

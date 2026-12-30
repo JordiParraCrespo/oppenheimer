@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SessionShareRepositoryPort } from '../database/session-share.repository.port';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
-import type { SessionShareViewer } from '../domain/session-share.entity';
+import type { SessionShareViewer } from '../domain/sharing/session-share.entity';
 import { SESSION_SHARE_REPOSITORY, WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
 import type {
   SessionAttachTarget,
@@ -34,16 +34,17 @@ export class SessionLookupResolver implements SessionLookupPort {
   }
 
   async findAttachTarget(sessionId: string): Promise<SessionAttachTarget | null> {
-    const found = await this.sessions.findOneByIdForMachine(sessionId);
-    if (found.isNone()) return null;
-    const session = found.unwrap();
+    // Asked again every minute for each open terminal, so not the whole aggregate.
+    const session = await this.sessions.findAttachTargetForMachine(sessionId);
+    if (!session) return null;
     // A cloud session has no terminal of ours to attach to.
     if (session.hostId === null) return null;
     return {
       id: session.id,
       organizationId: session.organizationId,
       hostId: session.hostId,
-      state: session.isResolved ? 'resolved' : session.stoppedAt !== null ? 'stopped' : 'live',
+      state:
+        session.state === 'resolved' ? 'resolved' : session.stoppedAt !== null ? 'stopped' : 'live',
     };
   }
 

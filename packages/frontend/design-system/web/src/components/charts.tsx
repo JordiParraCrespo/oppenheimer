@@ -862,7 +862,7 @@ function HourDial({
               cy={y}
               r={hourValue > 0 ? 1.8 + 4.4 * Math.sqrt(share) : 1.6}
               fill={hourValue > 0 ? 'var(--chart-1)' : 'var(--data-track)'}
-              fillOpacity={hourValue > 0 ? (hour === busiest || hour === hover ? 1 : 0.3 + 0.55 * share) : 1}
+              fillOpacity={hourValue > 0 && hour !== busiest && hour !== hover ? 0.3 + 0.55 * share : 1}
               stroke={hour === hover ? 'var(--fg)' : 'none'}
               strokeWidth={0.8}
             />

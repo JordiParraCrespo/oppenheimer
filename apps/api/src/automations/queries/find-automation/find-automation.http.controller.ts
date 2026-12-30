@@ -17,9 +17,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { AutomationMapper } from '../../automation.mapper';
 import type { AutomationDetail } from '../../domain/automation-read.types';
 import { AutomationResponseDto } from '../../dtos/automation.response.dto';
+import { AutomationResponseMapper } from '../../dtos/automation-response.mapper';
 import { FindAutomationQuery } from './find-automation.query';
 
 @ApiTags('Automations')
@@ -31,14 +31,18 @@ import { FindAutomationQuery } from './find-automation.query';
 export class FindAutomationHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: AutomationMapper,
+    private readonly mapper: AutomationResponseMapper,
   ) {}
 
   @Get(':id')
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Automation' })
   @RequireScopes('automations:read')
-  @ApiOperation({ summary: 'Read one automation' })
+  @ApiOperation({
+    summary: 'Read one automation',
+    description:
+      'The automation at its current revision, with its triggers, its next run, its latest run and whether it is paused, and why. A deleted one, or one in another workspace, is not found.',
+  })
   @ApiResponse({ status: 200, type: AutomationResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Automation not found', code: 'AUTOMATIONS_001' })
   async find(

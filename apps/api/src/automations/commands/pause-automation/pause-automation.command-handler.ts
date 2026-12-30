@@ -1,10 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  AutomationNotFoundError,
+  AutomationVersionConflictError,
+} from '../../application/automation-errors.factory';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
-import { AutomationErrors } from '../../domain/automations.errors';
 import { PauseAutomationCommand } from './pause-automation.command';
 
 /** Pause: triggers are ignored until it is resumed; Run now still works. */
@@ -20,11 +23,11 @@ export class PauseAutomationCommandHandler
   async execute(command: PauseAutomationCommand): Promise<AggregateID> {
     const automation = requireFound(
       await this.automations.findOneById(command.scope, command.automationId),
-      AutomationErrors.NOT_FOUND,
+      AutomationNotFoundError,
     );
     automation.pause('user', new Date());
     if ((await this.automations.save(automation, automation.version)) === 'conflict') {
-      throw new AppError(AutomationErrors.VERSION_CONFLICT);
+      throw new AutomationVersionConflictError();
     }
     return automation.id;
   }

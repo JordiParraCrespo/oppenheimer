@@ -1,3 +1,4 @@
+import { deviceStorage } from '@oppenheimer/frontend-core';
 import { createContext, useContext, useState } from 'react';
 import { useAppliedTheme } from '../hooks/use-applied-theme';
 
@@ -21,7 +22,7 @@ const ThemeContext = createContext<{
 
 function readStoredTheme(): ThemePreference | null {
   try {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    const stored = deviceStorage.getItem(THEME_STORAGE_KEY);
     return stored === 'dark' || stored === 'light' || stored === 'system' ? stored : null;
   } catch {
     return null;
@@ -47,7 +48,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setTheme = (next: ThemePreference) => {
     setThemeState(next);
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, next);
+      deviceStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       // Storage unavailable: the choice lasts for the session only.
     }

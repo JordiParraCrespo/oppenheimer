@@ -5,8 +5,14 @@ Redis cache abstraction for the NestJS API, backed by
 
 ## What's inside
 
-- `CacheService` — abstract cache contract (the DI token consumers depend on):
-  `get`, `mget`, `set`, `del`, `getOrSet`, `setIfAbsent`, `take`.
+- `CacheService` — abstract cache contract (the DI token consumers depend on),
+  in three groups that are never mixed on one key:
+  - cache-aside: `get`, `mget`, `set`, `del`, `getOrSet`;
+  - claims (tickets, locks, replay markers): `setIfAbsent`, `take`, `delIfEqual`;
+  - counters: `setMax`, `incrementBy`, `setWithinLimit`.
+- `cacheKey<T>(namespace, ...parts)` — builds a key and ties it to the type it
+  holds, so a write of another type does not compile.
+- `acquireLock` and `issueSingleUseTicket` — the two uses of a claim.
 - `RedisCacheService` — the concrete `ioredis`-backed implementation.
 - `CacheModule` — a global NestJS module that binds `CacheService` to
   `RedisCacheService` over a client the app hands it (`registerAsync`).
@@ -31,8 +37,21 @@ This follows the project's **pluggable service** pattern: depend on the abstract
   whole database.
 - **`getOrSet` is single-flight per process.** Concurrent callers for one key
   share one loader call, so an expiring entry costs at most one load per
-  replica. A failed Redis read falls through to the loader, a failed write is
-  ignored, and a loader error is never cached.
+  replica. A failed Redis read falls through to the loader and stores nothing, a
+  failed write is ignored, and a loader error is never cached.
+- **An invalidation beats a load already running, on every replica.** `del`
+  removes the entry and leaves a stamp at `cache:invalidated:<key>` for 15
+  minutes; `getOrSet` reads the entry and the stamp in one `MGET` and stores its
+  load, in one script, only if the stamp has not changed. A caller on another
+  replica that joined the load before the invalidation still gets its answer,
+  once; it is never cached.
+- **Every write has a lifetime, in seconds.** A fraction is rounded up; zero, a
+  negative or a non-number throws before anything is sent.
+- **Values are JSON.** `null` is a value, so "there is none" can be cached;
+  `undefined` is what a miss answers, and writing it throws.
+- **A lock is freed only by its holder.** `acquireLock` answers `null` when it is
+  taken, throws when Redis is down, and its `release` never throws nor frees a
+  lock that lapsed and is someone else's now.
 - **`mget`** reads many keys in one `MGET`, answering `undefined` for each
   missing one.
 - **Reads can be observed.** `onRead` is told how each key read went (`hit`,
@@ -60,12 +79,14 @@ import type Redis from 'ioredis';
 export class AppModule {}
 
 // a consumer
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 
 constructor(private readonly cache: CacheService) {}
 
-const repositories = await this.cache.getOrSet(`github:repositories:${id}`, 60, () =>
-  this.github.listInstallationRepositories(id),
+const repositories = await this.cache.getOrSet(
+  cacheKey<GithubRepository[]>('github:repositories', id),
+  REPOSITORIES_TTL_SECONDS,
+  () => this.github.listInstallationRepositories(id),
 );
 ```
 

@@ -1,8 +1,8 @@
 # Lessons from Codex's and Grok's chat
 
 One question, read on 2026-10-31: what do Codex and Grok do better than
-our two chat stacks (the bots chat in `apps/web/src/features/bots/` and the
-session chat over a Claude Code transcript in `…/features/sessions/`), and
+our two chat stacks (the bots chat in `apps/web/src/bots/` and the
+session chat over a Claude Code transcript in `…/sessions/`), and
 how do they organise the code behind it?
 
 - **Codex**: `openai/codex`, the open-source repository, shallow clone of
@@ -17,7 +17,7 @@ how do they organise the code behind it?
 
 The note decides nothing. Its observations are not a closed list of
 proposals; the six slices drawn from them are
-[`design/sessions/chat-protocol.md`](../design/sessions/chat-protocol.md).
+[`design/sessions/chat-protocol.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/sessions/chat-protocol.md).
 
 ## 1. The one fact worth the read
 

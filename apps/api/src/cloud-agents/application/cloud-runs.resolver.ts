@@ -23,6 +23,15 @@ export class CloudRunsResolver implements CloudRunsPort {
     return call.provider.launch(call.grant, launch);
   }
 
+  async find(
+    owner: CloudRunOwner,
+    provider: CloudAgentProviderId,
+    id: string,
+  ): Promise<LaunchedCloudAgent | null> {
+    const call = await this.resolver.callForOwner(owner, provider);
+    return call.provider.find(call.grant, id);
+  }
+
   async read(
     owner: CloudRunOwner,
     provider: CloudAgentProviderId,

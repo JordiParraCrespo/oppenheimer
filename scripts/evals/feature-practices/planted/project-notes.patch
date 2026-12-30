@@ -1,0 +1,75 @@
+diff --git a/apps/api/src/projects/commands/add-project-note/__tests__/add-project-note.command-handler.spec.ts b/apps/api/src/projects/commands/add-project-note/__tests__/add-project-note.command-handler.spec.ts
+index a7527e9c..da791838 100644
+--- a/apps/api/src/projects/commands/add-project-note/__tests__/add-project-note.command-handler.spec.ts
++++ b/apps/api/src/projects/commands/add-project-note/__tests__/add-project-note.command-handler.spec.ts
+@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
+ import { projectRepositoryFake } from '../../../__tests__/project-repository.spec-support';
+ import { projectNoteRepositoryFake } from '../../../__tests__/projects-ports.spec-support';
+ import type { ProjectNoteInsertOutcome } from '../../../database/project-note.repository.port';
++import type { ProjectRepositoryPort } from '../../../database/project.repository.port';
+ import { ProjectEntity } from '../../../domain/project.entity';
+ import { AddProjectNoteCommand } from '../add-project-note.command';
+ import { AddProjectNoteCommandHandler } from '../add-project-note.command-handler';
+@@ -47,7 +48,7 @@ describe('AddProjectNoteCommandHandler', () => {
+ 
+   it('answers PROJECTS_001 for a project the scope does not reach, and writes nothing', async () => {
+     const notes = projectNoteRepositoryFake({ insertWithinLimit: async () => 'inserted' });
+-    const unreachable = projectRepositoryFake({ findOneById: async () => None });
++    const unreachable = { findOneById: async () => None } as unknown as ProjectRepositoryPort;
+ 
+     await expect(
+       new AddProjectNoteCommandHandler(unreachable, notes).execute(add()),
+diff --git a/apps/api/src/projects/commands/add-project-note/add-project-note.http.controller.ts b/apps/api/src/projects/commands/add-project-note/add-project-note.http.controller.ts
+index d66dba96..64febc6a 100644
+--- a/apps/api/src/projects/commands/add-project-note/add-project-note.http.controller.ts
++++ b/apps/api/src/projects/commands/add-project-note/add-project-note.http.controller.ts
+@@ -61,11 +61,6 @@ export class AddProjectNoteHttpController {
+     description: 'The project is archived',
+     code: 'PROJECTS_004',
+   })
+-  @ApiProblemResponse({
+-    status: 409,
+-    description: `The project already holds ${PROJECT_NOTES_MAX} notes`,
+-    code: 'PROJECTS_010',
+-  })
+   async add(
+     @CurrentAccessScope() scope: AccessScope,
+     @Param('id', ParseUUIDPipe) projectId: string,
+diff --git a/apps/api/src/projects/database/project-note.repository.ts b/apps/api/src/projects/database/project-note.repository.ts
+index 62bd7cb9..1539a656 100644
+--- a/apps/api/src/projects/database/project-note.repository.ts
++++ b/apps/api/src/projects/database/project-note.repository.ts
+@@ -25,12 +25,9 @@ export class ProjectNoteRepository implements ProjectNoteRepositoryPort {
+   insertWithinLimit(note: ProjectNoteEntity, limit: number): Promise<ProjectNoteInsertOutcome> {
+     const { organizationId, projectId } = note;
+     return this.repository.manager.transaction(async (manager) => {
+-      // `NO KEY`: it holds back another add and an archive, and lets rows that
+-      // only reference the project (a task, a session) be written meanwhile.
+       const project = await manager.getRepository(ProjectOrmEntity).findOne({
+         select: { id: true, archivedAt: true },
+         where: { id: projectId, organizationId },
+-        lock: { mode: 'for_no_key_update' },
+       });
+       if (!project) return 'project-gone';
+       if (project.archivedAt) return 'project-archived';
+@@ -45,7 +42,6 @@ export class ProjectNoteRepository implements ProjectNoteRepositoryPort {
+   async findByProject(project: VerifiedProject): Promise<ProjectNoteView[]> {
+     const rows = await this.notesOf(project)
+       .orderBy('note.createdAt', 'DESC')
+-      .addOrderBy('note.id', 'DESC')
+       .getRawMany<ProjectNoteRow>();
+     return rows.map((row) => this.mapper.toView(row));
+   }
+@@ -57,11 +53,9 @@ export class ProjectNoteRepository implements ProjectNoteRepositoryPort {
+     return Option.from(row).map((found) => this.mapper.toView(found));
+   }
+ 
+-  async delete(project: VerifiedProject, noteId: string): Promise<boolean> {
++  async delete(_project: VerifiedProject, noteId: string): Promise<boolean> {
+     const { affected } = await this.repository.delete({
+       id: noteId,
+-      organizationId: project.organizationId,
+-      projectId: project.id,
+     });
+     return affected === 1;
+   }

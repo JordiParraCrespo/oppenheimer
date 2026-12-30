@@ -19,9 +19,8 @@
  * new rule as long as its strings share a unit.
  *
  * `CONTROL_HEIGHT_DEBT` (`control-height-debt.mjs`) holds each file that had
- * some when the campaign started to its count: one more fails, and one fewer
- * fails until the count there comes down, so the list only shrinks. The
- * campaign's ledger is `.agents/skills/control-height-campaign/ledger.md`.
+ * some when the check started to its count: one more fails, and one fewer
+ * fails until the count there comes down, so the list only shrinks.
  *
  *   node scripts/control-heights.mjs           check against the debt
  *   node scripts/control-heights.mjs --list    print every finding
@@ -38,9 +37,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const ROOTS = [
   'packages/frontend/design-system/web/src',
   'packages/frontend/web/src',
-  // oppenheimer:begin web
   'apps/web/src',
-  // oppenheimer:end web
 ];
 
 const SKIP = /\.(test|spec|stories)\.tsx$|\.gen\.ts$/;
@@ -219,16 +216,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const [file, found] of byFile)
       for (const { line, token } of found) console.log(`${file}:${line}  ${token}`);
   } else if (arg === '--debt') {
-    // The console's own files (the last root) sit in the starter's `web` block, as in the map.
     for (const [file, found] of [...byFile].sort()) {
       const owed = found.length - (NOT_A_CONTROL.get(file)?.count ?? 0);
       if (owed <= 0) continue;
       const line = `  ['${file}', ${owed}],`;
-      console.log(
-        file.startsWith(ROOTS.at(-1))
-          ? `  // oppenheimer:begin web\n${line}\n  // oppenheimer:end web`
-          : line,
-      );
+      console.log(line);
     }
   } else {
     const errors = check(byFile);

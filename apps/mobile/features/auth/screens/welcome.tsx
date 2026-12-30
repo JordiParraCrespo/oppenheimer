@@ -3,8 +3,16 @@ import { ExpoImage } from '@oppenheimer/design-system-mobile/expo-image';
 import { Glass } from '@oppenheimer/design-system-mobile/glass';
 import { Icon } from '@oppenheimer/design-system-mobile/icon';
 import { Mail } from '@oppenheimer/design-system-mobile/icons';
+import { Separator } from '@oppenheimer/design-system-mobile/separator';
 import { Text } from '@oppenheimer/design-system-mobile/text';
-import { AuthLink, authControlClass, SocialLoginButtons } from '@oppenheimer/frontend-mobile';
+import {
+  AuthLink,
+  authControlClass,
+  DeviceAccountRow,
+  SocialLoginButtons,
+  useDeviceAccountMove,
+  useDeviceAccounts,
+} from '@oppenheimer/frontend-mobile';
 import { Link, useRouter } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
 import { Trans, useTranslation } from 'react-i18next';
@@ -18,10 +26,18 @@ const portrait = require('../../../assets/imagery/oppenheimer-portrait.webp');
  * with every way in. The providers the deployment has are buttons; email is
  * a screen of its own. Terms and Privacy are the console's pages, opened in
  * the system browser.
+ *
+ * With other accounts signed in on the phone (adding one, or one whose
+ * session ended), they are listed first: pressing one goes back to it, and a
+ * sign-in here lands in the slot the app is on, so an account that was
+ * signed out is signed in again where it was.
  */
 export function WelcomeScreen({ webUrl }: { webUrl: string }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const { accounts, active, current } = useDeviceAccounts();
+  const move = useDeviceAccountMove();
+  const others = accounts.filter((account) => account.slot !== active);
 
   return (
     <View className="flex-1 bg-surface-inverse">
@@ -47,8 +63,28 @@ export function WelcomeScreen({ webUrl }: { webUrl: string }) {
         <Glass className="gap-4 rounded-3xl px-4 pb-4 pt-5">
           <View className="gap-1.5">
             <Text variant="largeTitle">{t('auth.login.title')}</Text>
-            <Text variant="subhead">{t('auth.login.description')}</Text>
+            <Text variant="subhead">
+              {current?.expired
+                ? t('auth.deviceAccounts.signInAgainAs', { email: current.email })
+                : t('auth.login.description')}
+            </Text>
           </View>
+          {others.length > 0 ? (
+            <View className="overflow-hidden rounded-2xl bg-card">
+              {others.map((account, index) => (
+                <View key={account.slot}>
+                  {index > 0 ? <Separator /> : null}
+                  <DeviceAccountRow
+                    account={account}
+                    onPress={async () => {
+                      await move.to(account.slot);
+                      router.replace('/');
+                    }}
+                  />
+                </View>
+              ))}
+            </View>
+          ) : null}
           <View className="gap-2.5">
             <SocialLoginButtons divider={false} onSuccess={() => router.replace('/(app)')} />
             <Link href="/(auth)/login" asChild>

@@ -81,6 +81,12 @@ describe('SessionEntity.isProvisioning', () => {
     expect(session({ lifecycle: 'open' }).isProvisioning).toBe(false);
     expect(session({ lifecycle: 'failed' }).isProvisioning).toBe(false);
   });
+
+  it('is false for a session stopped before its host started it, which nothing will start', () => {
+    const calledOff = session({ lifecycle: 'starting', stoppedAt: new Date() });
+    expect(calledOff.isProvisioning).toBe(false);
+    expect(calledOff.isLive).toBe(false);
+  });
 });
 
 describe('SessionEntity.isResolved', () => {

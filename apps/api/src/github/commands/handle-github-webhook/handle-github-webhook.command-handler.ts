@@ -1,11 +1,16 @@
 import { Inject, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ReceiveInboundDeliveryCommand } from '../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import {
+  GithubAppNotConfiguredError,
+  GithubWebhookSignatureInvalidError,
+} from '../../application/github-errors.factory';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
-import { GithubErrors } from '../../domain/github.errors';
+import { PullRequestTouchedDomainEvent } from '../../domain/events/pull-request-touched.domain-event';
 import { GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
+import { pullRequestTouchOf } from '../../infrastructure/github-pull-touch.util';
 import {
   installationStatusChange,
   parseDeliveryBody,
@@ -20,7 +25,9 @@ import { HandleGithubWebhookCommand } from './handle-github-webhook.command';
  * `installation` (suspend, unsuspend, uninstall) is this module's own; see
  * `github-webhook.util.ts`. Every other event goes to the inbound-events hub,
  * keyed by GitHub's delivery id and normalized for automations: one endpoint
- * and one secret for the App, whatever consumes its events.
+ * and one secret for the App, whatever consumes its events. A delivery that
+ * moved a pull request is also announced (`PullRequestTouchedDomainEvent`),
+ * for the stored queue to read it again.
  */
 @CommandHandler(HandleGithubWebhookCommand)
 export class HandleGithubWebhookCommandHandler
@@ -33,20 +40,31 @@ export class HandleGithubWebhookCommandHandler
     private readonly installations: GithubInstallationRepositoryPort,
     private readonly configService: ConfigService,
     private readonly commandBus: CommandBus,
+    private readonly events: EventEmitter2,
   ) {}
 
   async execute(command: HandleGithubWebhookCommand): Promise<void> {
     if (!this.webhookSecret) {
-      throw new AppError(GithubErrors.APP_NOT_CONFIGURED, {
+      throw new GithubAppNotConfiguredError({
         detail: 'Set GITHUB_APP_WEBHOOK_SECRET before pointing GitHub at this endpoint.',
       });
     }
     if (!verifyWebhookSignature(this.webhookSecret, command.payload, command.signature)) {
-      throw new AppError(GithubErrors.WEBHOOK_SIGNATURE_INVALID);
+      throw new GithubWebhookSignatureInvalidError();
     }
 
     if (command.event !== 'installation') {
-      await this.handToHub(command);
+      const body = parseDeliveryBody(command.payload);
+      if (!body) return;
+      await this.handToHub(command, body);
+      // A hint for the stored queue, which reads GitHub again: a listener's
+      // failure is the emitter's to log, never the delivery's.
+      const touch = pullRequestTouchOf(command.event, body);
+      if (touch) {
+        const aggregateId = String(touch.githubRepoId);
+        const touched = new PullRequestTouchedDomainEvent({ aggregateId, ...touch });
+        await this.events.emitAsync(PullRequestTouchedDomainEvent.name, touched);
+      }
       return;
     }
 
@@ -60,9 +78,8 @@ export class HandleGithubWebhookCommandHandler
         ...facts,
       });
     }
-    const result = await this.installations.applyStatusChange(
-      installationStatusChange(delivery, new Date()),
-    );
+    const change = installationStatusChange(delivery, new Date());
+    const result = await this.installations.applyStatusChange(change);
 
     if (result === 'missing') {
       this.logger.warn({
@@ -80,9 +97,10 @@ export class HandleGithubWebhookCommandHandler
    * `payloadDigest`): the same signed bytes are one delivery, whatever id the
    * unsigned `X-GitHub-Delivery` header claims.
    */
-  private async handToHub(command: HandleGithubWebhookCommand): Promise<void> {
-    const body = parseDeliveryBody(command.payload);
-    if (!body) return;
+  private async handToHub(
+    command: HandleGithubWebhookCommand,
+    body: Record<string, unknown>,
+  ): Promise<void> {
     await this.commandBus.execute(
       new ReceiveInboundDeliveryCommand({
         source: 'github',

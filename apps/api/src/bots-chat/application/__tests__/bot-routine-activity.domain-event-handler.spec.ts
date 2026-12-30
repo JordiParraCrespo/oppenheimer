@@ -4,11 +4,16 @@
  * often the outbox delivers the event, and announced on the bot's stream only
  * when it was written. What the line says is `bot-routine.policy.spec.ts`.
  */
-import type { QueryBus } from '@nestjs/cqrs';
+
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import type { BotRoutineRef } from '../../../automations/domain/automation-read.types';
 import { FindBotRoutineRefQuery } from '../../../automations/queries/find-bot-routine-ref/find-bot-routine-ref.query';
+import {
+  botMessageRepositoryFake,
+  botStreamFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import type { BotMessageEntity } from '../../domain/bot-message.entity';
+import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { BotRoutineActivityDomainEventHandler } from '../event-handlers/bot-routine-activity.domain-event-handler';
 
@@ -23,9 +28,9 @@ function setup(options: { stored?: boolean; routine?: BotRoutineRef | null } = {
       : options.routine,
   );
   const handler = new BotRoutineActivityDomainEventHandler(
-    messages as BotMessageRepositoryPort,
-    stream as BotStreamPort,
-    { execute } as unknown as QueryBus,
+    botMessageRepositoryFake(messages),
+    botStreamFake(stream),
+    queryBusFake(execute),
   );
   return { handler, insertOnce, publish, execute };
 }

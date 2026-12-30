@@ -4,18 +4,18 @@ import { join } from 'node:path';
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
-import { BotChannelAsItGoesFactory } from '../../application/bot-channel-as-it-goes.factory';
-import { BotDreamTriggerPolicy } from '../../application/bot-dream-trigger.policy';
-import { BotSummaryTriggerPolicy } from '../../application/bot-summary-trigger.policy';
-import { BotTurnContextResolver } from '../../application/bot-turn-context.resolver';
-import { BotTurnFailureReportPolicy } from '../../application/bot-turn-failure-report.policy';
-import { BotTurnKeyFailoverResolver } from '../../application/bot-turn-key-failover.resolver';
-import { TurnCancelWatchFactory } from '../../application/turn-cancel-watch.factory';
-import { thrownFailure } from '../../application/turn-transcript.policy';
-import { TurnWriteFactory } from '../../application/turn-write.factory';
+import { loggedStack } from '@oppenheimer/backend-core';
+import { BotChannelAsItGoesFactory } from '../../application/channels/bot-channel-as-it-goes.factory';
+import { BotTurnAftermathPolicy } from '../../application/turns/bot-turn-aftermath.policy';
+import { BotTurnContextResolver } from '../../application/turns/bot-turn-context.resolver';
+import { BotTurnFailureReportPolicy } from '../../application/turns/bot-turn-failure-report.policy';
+import { BotTurnKeyFailoverResolver } from '../../application/turns/bot-turn-key-failover.resolver';
+import { TurnCancelWatchFactory } from '../../application/turns/turn-cancel-watch.factory';
+import { thrownFailure } from '../../application/turns/turn-transcript.policy';
+import { TurnWriteFactory } from '../../application/turns/turn-write.factory';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import type { BotTurnEntity } from '../../domain/bot-turn.entity';
+import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { RunBotTurnCommand } from './run-bot-turn.command';
 
@@ -27,7 +27,7 @@ import { RunBotTurnCommand } from './run-bot-turn.command';
  * hands what the transcript writes to the turn's writer (`TurnWriteFactory`,
  * which on a channel also sends as it goes: `BotChannelAsItGoesFactory`),
  * then records how it ended, makes the bot's next queued turn due and asks
- * whether the conversation needs summarizing. A turn found running was a
+ * what the bot's upkeep is owed (`BotTurnAftermathPolicy`). A turn found running was a
  * worker that died under it, and fails rather than running twice. A failure
  * that is ours to fix is reported (`BotTurnFailureReportPolicy`).
  */
@@ -40,8 +40,7 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly context: BotTurnContextResolver,
     private readonly cancelWatch: TurnCancelWatchFactory,
-    private readonly summaries: BotSummaryTriggerPolicy,
-    private readonly dreams: BotDreamTriggerPolicy,
+    private readonly aftermath: BotTurnAftermathPolicy,
     private readonly keys: BotTurnKeyFailoverResolver,
     private readonly writes: TurnWriteFactory,
     private readonly failures: BotTurnFailureReportPolicy,
@@ -99,7 +98,7 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
     } catch (error) {
       turn.end('failed', new Date(), thrownFailure(error));
       if (this.failures.thrown(turn, error)) {
-        const stack = error instanceof Error ? error.stack : String(error);
+        const stack = loggedStack(error);
         this.logger.error({ message: 'A bot turn failed', turnId: turn.id }, stack);
       }
     } finally {
@@ -113,7 +112,6 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
     await this.stream.forget(turn.botId, turn.id);
     if (!(await this.turns.finish(turn, correlationId))) return;
     await this.writes.announce(turn);
-    await this.summaries.afterTurn(turn, correlationId);
-    await this.dreams.afterTurn(turn, correlationId);
+    await this.aftermath.afterTurn(turn, correlationId);
   }
 }

@@ -14,11 +14,12 @@ import { hostsKeys } from '../hosts.keys';
 import { useHostPresence } from '../hosts.queries';
 import { inboxKeys } from '../inbox.keys';
 import { LIVE_POLL, usePollWhile } from '../live-poll';
+import { mailKeys } from '../mail.keys';
 import { projectsKeys } from '../projects.keys';
-import { pullRequestsKeys } from '../pull-requests.keys';
 import { sessionsKeys } from '../sessions.keys';
 import { useSessionStartProgress, useSessions, useSuspenseSession } from '../sessions.queries';
 import { tasksKeys } from '../tasks.keys';
+import { whatsappKeys } from '../whatsapp.keys';
 import { useWorkspaceEvents } from '../workspace-events';
 import { fakeKernel } from './fake-kernel';
 
@@ -114,7 +115,6 @@ describe('useWorkspaceEvents', () => {
       sessionsKeys.detail('s-1'),
       sessionsKeys.lists(),
       hostsKeys.lists(),
-      pullRequestsKeys.reviewSessions(),
     ]);
 
     quiet();
@@ -164,11 +164,22 @@ describe('useWorkspaceEvents', () => {
     await send({ type: 'inboxReport.changed', id: 'rep-1' });
     expect(invalidated).toEqual([inboxKeys.reports()]);
 
+    // A number or a Gmail account that dropped, or came back, on any screen.
+    quiet();
+    invalidated.length = 0;
+    await send({ type: 'whatsappAccount.changed', id: 'wa-1' });
+    expect(invalidated).toEqual([whatsappKeys.accounts()]);
+
+    quiet();
+    invalidated.length = 0;
+    await send({ type: 'gmailConnection.changed', id: 'gm-1' });
+    expect(invalidated).toEqual([mailKeys.connections()]);
+
     // A project a bot made from chat reaches the sidebar without a reload.
     quiet();
     invalidated.length = 0;
     await send({ type: 'project.changed', id: 'pr-1' });
-    expect(invalidated).toEqual([projectsKeys.lists()]);
+    expect(invalidated).toEqual([projectsKeys.lists(), projectsKeys.detail('pr-1')]);
   });
 
   /**
@@ -316,14 +327,14 @@ describe('useWorkspaceEvents', () => {
 
   it('keeps the poll on a read the stream refreshes only part of its feature', async () => {
     const { status, wrapper } = setup();
-    // `task.changed` refreshes the task list and the milestones, nothing else of tasks.
-    const other = [...tasksKeys.all, 'detail', 't-1'];
+    // `task.changed` refreshes the task reads and the milestones, nothing else of tasks.
+    const other = [...tasksKeys.all, 'placed', 't-1'];
     const { result } = renderHook(
       () => {
         useWorkspaceEvents('org-1');
         return {
           other: usePollWhile('sessionStarting', other, true),
-          list: usePollWhile('sessionStarting', tasksKeys.list(), true),
+          list: usePollWhile('sessionStarting', tasksKeys.walk({ awaitingTriage: true }), true),
         };
       },
       { wrapper },
@@ -331,6 +342,24 @@ describe('useWorkspaceEvents', () => {
     await status('live');
     await waitFor(() => expect(result.current.list.refetchInterval).toBe(false));
     expect(result.current.other.refetchInterval).toBe(LIVE_POLL.sessionStarting.interval);
+  });
+
+  it('follows the workspace: another closes the stream and opens its own, none only closes it', () => {
+    const { stream, openEvents, wrapper } = setup();
+    const { rerender } = renderHook(({ id }) => useWorkspaceEvents(id), {
+      wrapper,
+      initialProps: { id: 'org-1' as string | undefined },
+    });
+    rerender({ id: 'org-1' });
+    expect(openEvents).toHaveBeenCalledTimes(1);
+
+    rerender({ id: 'org-2' });
+    expect(stream.dispose).toHaveBeenCalledTimes(1);
+    expect(openEvents).toHaveBeenCalledTimes(2);
+
+    rerender({ id: undefined });
+    expect(stream.dispose).toHaveBeenCalledTimes(2);
+    expect(openEvents).toHaveBeenCalledTimes(2);
   });
 
   it('closes the stream on unmount', () => {

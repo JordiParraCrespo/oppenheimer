@@ -75,22 +75,23 @@ describe('FakeBotEngine', () => {
 
   it('hands back what the tool said its call made, beside the output', async () => {
     const start: BotEngineTool = {
-      name: 'start_session',
+      name: 'sessions_start',
       description: '',
       inputSchema: {},
       run: async () => ({
         content: 'Started it.',
+        // A value that is no string, which the type forbids and the engine drops.
         data: { sessionId: 's-1', ignored: 7 } as never,
       }),
     };
     const engine = new FakeBotEngine(() => [
-      { type: 'tool.started', callId: 'c1', name: 'start_session', input: {} },
+      { type: 'tool.started', callId: 'c1', name: 'sessions_start', input: {} },
     ]);
 
     expect(await collect(engine.run(request({ tools: [start] })))).toContainEqual({
       type: 'tool.finished',
       callId: 'c1',
-      name: 'start_session',
+      name: 'sessions_start',
       output: 'Started it.',
       isError: false,
       data: { sessionId: 's-1' },

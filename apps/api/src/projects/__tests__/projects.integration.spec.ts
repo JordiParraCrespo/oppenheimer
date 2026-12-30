@@ -3,11 +3,11 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { ProjectMapper } from '../database/project.mapper';
 import { ProjectOrmEntity } from '../database/project.orm-entity';
 import { ProjectRepository } from '../database/project.repository';
 import { ProjectRepositoryOrmEntity } from '../database/project-repository.orm-entity';
 import { ProjectEntity } from '../domain/project.entity';
-import { ProjectMapper } from '../project.mapper';
 
 /**
  * Projects against a real Postgres: the slug constraint, the repository set and its
@@ -117,7 +117,7 @@ describe('projects: the saved scope (integration)', () => {
     await repository.insert(project);
 
     const other = { ...caller, organizationId: randomUUID() };
-    expect(await repository.findAll(other)).toEqual([]);
+    expect((await repository.findPage(other, {}, 50)).items).toEqual([]);
     expect((await repository.findOneById(other, project.id)).isNone()).toBe(true);
 
     project.rename('XRP Mobile');
@@ -146,7 +146,125 @@ describe('projects: the saved scope (integration)', () => {
     );
     expect(row.archivedAt).not.toBeNull();
     expect(row.name).toBe('xrp-mobile');
-    expect(await repository.findAll(caller)).toEqual([]);
+    expect((await repository.findPage(caller, {}, 50)).items).toEqual([]);
+  });
+
+  describe('the list, a page at a time', () => {
+    /** Projects made one after another, so `createdAt` orders them as named. */
+    async function make(names: string[], repositories = (_name: string) => [held('11')]) {
+      const made: ProjectEntity[] = [];
+      for (const name of names) {
+        const project = ProjectEntity.createNew({
+          organizationId,
+          name,
+          slug: `p-${randomUUID().slice(0, 8)}`,
+          repositories: repositories(name),
+        });
+        await repository.insert(project);
+        made.push(project);
+      }
+      return made;
+    }
+
+    it('walks newest first by cursor, counting every match once', async () => {
+      const caller = scope();
+      const made = await make(['one', 'two', 'three', 'four', 'five']);
+
+      const first = await repository.findPage(caller, {}, 2);
+      expect(first.total).toBe(5);
+      expect(first.items.map((project) => project.name)).toEqual(['five', 'four']);
+      expect(first.next).not.toBeNull();
+
+      // A project made between two pages lands before the cursor and is not read twice.
+      await make(['six']);
+      const second = await repository.findPage(caller, {}, 2, first.next ?? undefined);
+      expect(second.items.map((project) => project.name)).toEqual(['three', 'two']);
+      const third = await repository.findPage(caller, {}, 2, second.next ?? undefined);
+      expect(third.items.map((project) => project.id)).toEqual([made[0]?.id]);
+      expect(third.next).toBeNull();
+    });
+
+    it('searches the name and the repositories literally, wildcards and all', async () => {
+      const caller = scope();
+      await make(['100% done', '100 percent', 'a_b', 'axb', 'café ☕', 'plain'], (name) =>
+        name === 'plain'
+          ? [{ ...held('21'), repositoryFullName: 'acme/needle-repo' }]
+          : [held('22')],
+      );
+      const names = async (q: string) =>
+        (await repository.findPage(caller, { q }, 50)).items.map((project) => project.name);
+
+      expect(await names('%')).toEqual(['100% done']);
+      expect(await names('a_b')).toEqual(['a_b']);
+      expect(await names('☕')).toEqual(['café ☕']);
+      expect(await names('CAFÉ')).toEqual(['café ☕']);
+      expect(await names('needle')).toEqual(['plain']);
+      expect((await repository.findPage(caller, { q: '%' }, 50)).total).toBe(1);
+    });
+
+    it('reads the projects of a name as a person reads it, whatever their case and spaces', async () => {
+      const caller = scope();
+      await make(['Local  SEO', 'local seo', 'Local SEO audit', 'Café ☕']);
+      const named = async (names: string[]) =>
+        (await repository.findPage(caller, { names }, 50)).items.map((project) => project.name);
+
+      expect((await named([' LOCAL seo '])).sort()).toEqual(['Local  SEO', 'local seo']);
+      expect(await named(['café ☕'])).toEqual(['Café ☕']);
+      expect(await named(['local'])).toEqual([]);
+      expect(await named([])).toEqual([]);
+    });
+
+    it('keeps Unassigned in a search only when the reader’s label for it matched', async () => {
+      const caller = scope();
+      await repository.provisionUnassigned(organizationId);
+      await make(['Website']);
+
+      const plain = await repository.findPage(caller, { q: 'zzz' }, 50);
+      expect(plain.items).toEqual([]);
+      const labelled = await repository.findPage(caller, { q: 'zzz', unassigned: true }, 50);
+      expect(labelled.items.map((project) => project.isUnassigned)).toEqual([true]);
+      const only = await repository.findPage(caller, { unassignedOnly: true }, 50);
+      expect(only.items.map((project) => project.isUnassigned)).toEqual([true]);
+    });
+
+    it('reads the ids asked for, archived ones only when asked, and none for an empty list', async () => {
+      const caller = scope();
+      const [kept, retired] = await make(['kept', 'retired', 'other']);
+      await dataSource.query(`UPDATE "project" SET "archivedAt" = now() WHERE "id" = $1`, [
+        retired?.id,
+      ]);
+      const ids = [kept?.id ?? '', retired?.id ?? ''];
+
+      const active = await repository.findPage(caller, { ids }, 50);
+      expect(active.items.map((project) => project.name)).toEqual(['kept']);
+      const every = await repository.findPage(caller, { ids, includeArchived: true }, 50);
+      expect(every.items.map((project) => project.name)).toEqual(['retired', 'kept']);
+      expect((await repository.findPage(caller, { ids: [] }, 50)).items).toEqual([]);
+    });
+
+    it('reads the slugs asked for, `unassigned` naming the Unassigned project whatever its slug', async () => {
+      const caller = scope();
+      await repository.insert(
+        ProjectEntity.createNew({
+          organizationId,
+          name: 'Unassigned work',
+          slug: 'unassigned',
+          repositories: [held('81')],
+        }),
+      );
+      await repository.provisionUnassigned(organizationId);
+      const [web] = await make(['web', 'other']);
+      const slugs = [web?.slug ?? '', 'unassigned', 'gone'];
+
+      const page = await repository.findPage(caller, { slugs }, 50);
+      const read = (project: ProjectEntity) =>
+        project.isUnassigned ? 'the Unassigned project' : project.slug;
+      expect(page.items.map(read).sort()).toEqual(
+        ['the Unassigned project', 'unassigned', web?.slug].sort(),
+      );
+      expect(page.total).toBe(3);
+      expect((await repository.findPage(caller, { slugs: ['gone'] }, 50)).items).toEqual([]);
+    });
   });
 
   it('creates a named project with its repositories, in order, and its defaults', async () => {
@@ -229,6 +347,43 @@ describe('projects: the saved scope (integration)', () => {
     expect(archived.result).toBe('archived');
     if (archived.result !== 'not-found') {
       expect(archived.project.repositories.map((held) => held.githubRepoId)).toEqual(['63']);
+    }
+  });
+
+  /** Two copies of one stored project, as two requests read it at once. */
+  async function readTwice(project: ProjectEntity): Promise<[ProjectEntity, ProjectEntity]> {
+    await repository.insert(project);
+    const read = async () => (await repository.findOneById(scope(), project.id)).unwrap();
+    return [await read(), await read()];
+  }
+
+  it('keeps both of two edits made at once: a rename survives a new default agent', async () => {
+    const [renamed, reassigned] = await readTwice(newProject('polaris'));
+    renamed.configure({ name: 'Polaris 2' });
+    // The console sends every field of its form: the name as read is no change.
+    reassigned.configure({ name: reassigned.name, defaultAgent: 'codex' });
+
+    await repository.saveSettingsIfActive(scope(), renamed);
+    const saved = (await repository.saveSettingsIfActive(scope(), reassigned)).unwrap();
+
+    const stored = (await repository.findOneById(scope(), renamed.id)).unwrap();
+    for (const project of [saved, stored]) {
+      expect([project.name, project.defaultAgent]).toEqual(['Polaris 2', 'codex']);
+    }
+  });
+
+  it('keeps the repositories an edit replaced when another edit left them alone', async () => {
+    const [refilled, renamed] = await readTwice(newProject('vela'));
+    refilled.configure({ repositories: [held('71'), held('72', false)] });
+    renamed.configure({ name: 'Vela 2' });
+
+    await repository.saveSettingsIfActive(scope(), refilled);
+    const saved = (await repository.saveSettingsIfActive(scope(), renamed)).unwrap();
+
+    const stored = (await repository.findOneById(scope(), renamed.id)).unwrap();
+    for (const project of [saved, stored]) {
+      expect(project.name).toBe('Vela 2');
+      expect(project.repositories.map((held) => held.githubRepoId)).toEqual(['71', '72']);
     }
   });
 

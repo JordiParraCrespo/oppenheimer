@@ -46,6 +46,8 @@ export class WhatsappAccountEntity {
      * it was confirmed: its messages are held until they say it is them.
      */
     public readonly ownerMovedAt: Date | null = null,
+    /** When a number that had been paired dropped; null until it does, and again once it is back. */
+    public readonly disconnectedAt: Date | null = null,
   ) {}
 
   /**

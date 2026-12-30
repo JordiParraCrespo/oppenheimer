@@ -1,5 +1,5 @@
 import { BOT_PERMISSIONS, type BotPermission } from '@oppenheimer/shared';
-import { permissionForBotMadeBy } from '../domain/bot-creation.policy';
+import { permissionForBotMadeBy } from '../domain/creation/bot-creation.policy';
 
 /**
  * "No looser permissions than its own": the whole decision table of the level a

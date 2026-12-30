@@ -7,6 +7,9 @@ export class FindBotApprovalsQuery extends QueryBase {
     readonly scope: AccessScope,
     readonly botId: string,
     readonly status: BotApprovalStatus | undefined,
+    readonly limit: number,
+    /** The previous page's `meta.nextCursor`, as the client sent it. */
+    readonly cursor?: string,
   ) {
     super();
   }

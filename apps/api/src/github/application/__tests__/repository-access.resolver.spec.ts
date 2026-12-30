@@ -1,9 +1,14 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cacheServiceFake } from '../../../__tests__/cache-fake.spec-support';
+import {
+  githubAppFake,
+  githubInstallationRepositoryFake,
+} from '../../__tests__/github-ports.spec-support';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import type { GithubAppPort } from '../../infrastructure/github-app.port';
-import { RepositoryAccessResolver } from '../repository-access.resolver';
+import { RepositoryAccessResolver } from '../repositories/repository-access.resolver';
 
 /**
  * A repository token is the one credential this platform hands to a machine it
@@ -37,8 +42,10 @@ function build(found: GithubInstallationEntity | null) {
   } satisfies Pick<GithubAppPort, 'mintRepositoryToken'>;
 
   const resolver = new RepositoryAccessResolver(
-    installations as unknown as GithubInstallationRepositoryPort,
-    github as unknown as GithubAppPort,
+    githubInstallationRepositoryFake(installations),
+    githubAppFake(github),
+    // A minted token is never cached: any use of the cache throws.
+    cacheServiceFake(),
   );
 
   return { resolver, installations, github };

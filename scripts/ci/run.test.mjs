@@ -1,13 +1,14 @@
 // The runner, on real child processes. The regressions these guard: jobs
 // back to running one after another, a failed step letting the rest of its
-// job run, fail-fast leaving steps running (or not stopping at all), and a
-// wait on a failed step running anyway.
+// job run, fail-fast leaving steps running (or not stopping at all), a wait
+// on a failed step running anyway, and a plain green row for a step that
+// passed and still has something to say.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runSteps } from './run.mjs';
+import { REMARK, rowOf, runSteps } from './run.mjs';
 
 const node = (job, name, code, extra = {}) => ({
   id: `${job}/${name}`,
@@ -29,12 +30,39 @@ async function run(steps, options = {}) {
   }
 }
 
+/** Announces itself, then passes only once the other step has too: one after the other would wait forever. */
+const meets = (dir, me, other) => `
+  const fs = require('fs');
+  fs.writeFileSync(${JSON.stringify(dir)} + '/${me}', '');
+  setInterval(() => fs.existsSync(${JSON.stringify(dir)} + '/${other}') && process.exit(0), 20);
+  setTimeout(() => process.exit(1), 30_000);`;
+
+async function meet(extra) {
+  const dir = mkdtempSync(join(tmpdir(), 'ci-run-meet-'));
+  try {
+    const [a, b] = extra;
+    return await run([
+      node(a.job, 'one', meets(dir, 'a', 'b'), a),
+      node(b.job, 'two', meets(dir, 'b', 'a'), b),
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 test('jobs run side by side', async () => {
-  const started = Date.now();
-  const rows = await run([node('a', 'one', sleep(600)), node('b', 'one', sleep(600))]);
+  const rows = await meet([{ job: 'a' }, { job: 'b' }]);
   assert.equal(rows['a/one'].status, 'passed');
-  assert.equal(rows['b/one'].status, 'passed');
-  assert.ok(Date.now() - started < 1100, 'two 600ms jobs took as long as one after the other');
+  assert.equal(rows['b/two'].status, 'passed');
+});
+
+test("one job's lanes run side by side", async () => {
+  const rows = await meet([
+    { job: 'lint', lane: 'lint api' },
+    { job: 'lint', lane: 'lint web' },
+  ]);
+  assert.equal(rows['lint/one'].status, 'passed');
+  assert.equal(rows['lint/two'].status, 'passed');
 });
 
 test('maxParallel runs no more steps at once than it allows, and a waiting step holds no slot', async () => {
@@ -116,6 +144,21 @@ test("a step's output goes to its own log, and a command that cannot start fails
   } finally {
     rmSync(logDir, { recursive: true, force: true });
   }
+});
+
+test('what a step that passed still has to say is in its row of the report', async () => {
+  const says = `console.log('all is ${REMARK}well'); console.error('${REMARK}one guard is off')`;
+  const rows = await run([
+    node('a', 'warns', says),
+    node('a', 'fails', 'process.exit(1)'),
+    node('a', 'never runs', ''),
+  ]);
+  const table = Object.values(rows).map((row) => rowOf({ ...row, seconds: 1 }));
+  assert.deepEqual(table, [
+    `| a | warns | ✅ ${REMARK}one guard is off | 1s |`,
+    '| a | fails | ❌ | 1s |',
+    '| a | never runs | ➖ not run | 1s |',
+  ]);
 });
 
 test('an abort stops the run like a failure would', async () => {

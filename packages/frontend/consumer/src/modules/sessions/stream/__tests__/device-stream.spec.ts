@@ -2,6 +2,7 @@ import { ATTACH_CLOSE_CODES } from '@oppenheimer/shared/protocol';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { CONSUMER_CONFIG } from '../../../../config';
 import { AttachDeviceStream, type DeviceInfo, type DeviceStatus } from '../device-stream';
+import { ScriptedSocket } from './scripted-socket';
 
 /**
  * The Simulator's device picker and Refresh against a scripted socket: a pick
@@ -9,31 +10,10 @@ import { AttachDeviceStream, type DeviceInfo, type DeviceStatus } from '../devic
  * the final "no device" included, without leaving a second socket open.
  */
 
-class FakeSocket {
-  static OPEN = 1;
-  readonly sent: string[] = [];
-  readyState = FakeSocket.OPEN;
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  onclose: ((event: { code: number }) => void) | null = null;
-  closed = false;
-
-  send(data: string) {
-    this.sent.push(data);
-  }
-
-  close() {
-    this.closed = true;
-    this.readyState = 3;
-  }
-
-  text(message: unknown) {
-    this.onmessage?.({ data: JSON.stringify(message) });
-  }
-
-  drop(code: number) {
-    this.readyState = 3;
-    this.onclose?.({ code });
-  }
+function openSocket() {
+  const socket = new ScriptedSocket('wss://api.example.com/api/v1/relay/attach', ['t']);
+  socket.open();
+  return socket;
 }
 
 const settle = async () => {
@@ -41,14 +21,14 @@ const settle = async () => {
 };
 
 function harness(issueTicket?: () => Promise<{ ticket: string; url: string }>) {
-  const sockets: FakeSocket[] = [];
+  const sockets: ScriptedSocket[] = [];
   const stream = new AttachDeviceStream({
     issueTicket: issueTicket ?? (async () => ({ ticket: 't', url: '/api/v1/relay/attach' })),
     apiBaseUrl: 'https://api.example.com',
     socketFactory: () => {
-      const socket = new FakeSocket();
+      const socket = openSocket();
       sockets.push(socket);
-      return socket as unknown as WebSocket;
+      return socket;
     },
     schedule: () => () => {},
   });
@@ -63,7 +43,7 @@ const phone = { serial: 'UDID-1', name: 'iPhone 17 Pro', platform: 'ios', free: 
 const tablet = { serial: 'UDID-2', name: 'iPad Air', platform: 'ios', free: true } as const;
 
 beforeEach(() => {
-  vi.stubGlobal('WebSocket', FakeSocket);
+  vi.stubGlobal('WebSocket', ScriptedSocket);
 });
 
 it('lists the host’s devices and sends a pick on the open socket', async () => {
@@ -73,9 +53,7 @@ it('lists the host’s devices and sends a pick on the open socket', async () =>
   expect(devices.at(-1)?.devices).toEqual([phone, tablet]);
 
   stream.select(tablet.serial);
-  expect(sockets[0]?.sent.map((m) => JSON.parse(m))).toEqual([
-    { type: 'device.select', serial: 'UDID-2' },
-  ]);
+  expect(sockets[0]?.controls()).toEqual([{ type: 'device.select', serial: 'UDID-2' }]);
 });
 
 it('refreshes after "no device", so a simulator booted since is picked up', async () => {
@@ -111,21 +89,21 @@ it('closes the old socket on refresh and keeps one open when a refresh overtakes
 
   stream.refresh();
   await settle();
-  expect(sockets[0]?.closed).toBe(true);
+  expect(sockets[0]?.closedWith).not.toBeNull();
   expect(sockets).toHaveLength(2);
-  expect(sockets[1]?.closed).toBe(false);
+  expect(sockets[1]?.closedWith).toBeNull();
 });
 
 /** A harness whose timers run when the test says, for held input's expiry. */
 function timedHarness() {
-  const sockets: FakeSocket[] = [];
+  const sockets: ScriptedSocket[] = [];
   const timers: { run: () => void; ms: number; cancelled: boolean }[] = [];
   const stream = new AttachDeviceStream({
     issueTicket: async () => ({ ticket: 't', url: '/api/v1/relay/attach' }),
     socketFactory: () => {
-      const socket = new FakeSocket();
+      const socket = openSocket();
       sockets.push(socket);
-      return socket as unknown as WebSocket;
+      return socket;
     },
     schedule: (run, ms) => {
       const timer = { run, ms, cancelled: false };
@@ -135,8 +113,8 @@ function timedHarness() {
       };
     },
   });
-  const sentInput = (socket: FakeSocket | undefined) =>
-    (socket?.sent ?? []).map((m) => JSON.parse(m)).filter((m) => m.type === 'device.input');
+  const sentInput = (socket: ScriptedSocket | undefined) =>
+    (socket?.controls() ?? []).filter((m) => m.type === 'device.input');
   const elapse = (ms: number) => {
     for (const timer of timers.splice(0)) {
       if (timer.cancelled) continue;

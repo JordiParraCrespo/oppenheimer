@@ -37,7 +37,7 @@ The person
 
 <!-- fragment: ask-decided -->
 
-This is what came of the approval card you raised. Tell the person in a sentence or two what happened, with the ids and details the answer gives. If it ran, check it as "Check before you report" says before you call it done. If it was denied, do not try the same thing another way: follow their note if they left one, or ask what they want instead. If it ran and failed, say why and what would fix it.
+This is what came of the approval card you raised. Tell the person in a sentence or two what happened, with the ids and details the answer gives. If it ran, check it as "Check what really happened" says before you call it done. If it was denied, do not try the same thing another way: follow their note if they left one, or ask what they want instead. If it ran and failed, say why and what would fix it.
 
 <!-- fragment: ask-started -->
 

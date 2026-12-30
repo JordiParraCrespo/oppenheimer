@@ -2,8 +2,8 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { MailGmailNotConnectedError } from '../../application/mail-errors.factory';
 import type { GmailConnectionRepositoryPort } from '../../database/gmail-connection.repository.port';
-import { MailErrors } from '../../domain/mail.errors';
 import { GMAIL_CONNECTION_REPOSITORY } from '../../mail.di-tokens';
 import { UpdateGmailConnectionCommand } from './update-gmail-connection.command';
 
@@ -23,9 +23,9 @@ export class UpdateGmailConnectionCommandHandler
     input,
   }: UpdateGmailConnectionCommand): Promise<AggregateID> {
     const found = await this.connections.findOwnById(scope, connectionId);
-    const connection = requireFound(found, MailErrors.GMAIL_NOT_CONNECTED);
+    const connection = requireFound(found, MailGmailNotConnectedError);
     connection.rename(input.label);
-    await this.connections.save(connection);
+    await this.connections.saveLabel(connection);
     return connection.id;
   }
 }

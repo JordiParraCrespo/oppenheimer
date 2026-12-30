@@ -1,11 +1,11 @@
 import { type EntityManager, In } from 'typeorm';
-import type { SessionLaunchFile } from '../domain/session-launch-file.types';
+import type { SessionLaunchFile } from '../domain/launch/session-launch-file.types';
+import { type ConversationMark, conversationMarkOf } from '../domain/naming/session-name.policy';
 import { readFirstPrompt } from '../domain/session-log-entry.factory';
-import { type ConversationMark, conversationMarkOf } from '../domain/session-name.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import type { WorkSessionEventEntity } from '../domain/work-session-event.entity';
-import { type AppendedEventRow, WorkSessionEventMapper } from '../work-session-event.mapper';
 import type { NewSessionEvent, SessionEventPage } from './work-session.repository.port';
+import { type AppendedEventRow, WorkSessionEventMapper } from './work-session-event.mapper';
 import { WorkSessionEventOrmEntity } from './work-session-event.orm-entity';
 
 /**
@@ -116,8 +116,9 @@ export class WorkSessionEventRepository {
 
   /**
    * The mark of the session's latest title from its conversation, or `null`.
-   * Backwards along IDX_work_session_event_session_seq, stopping at the first
-   * match; a session's renames are among its latest entries.
+   * Backwards along IDX_work_session_event_named, stopping at the first match.
+   * The kind is a literal: a bound one does not prove the partial index's
+   * predicate once Postgres plans the statement generically.
    */
   async findConversationNameMark(sessionId: string): Promise<ConversationMark | null> {
     const record = await this.manager
@@ -125,9 +126,11 @@ export class WorkSessionEventRepository {
       .createQueryBuilder('event')
       .select(['event.payload'])
       .where('event.sessionId = :sessionId', { sessionId })
-      .andWhere('event.kind = :kind', { kind: SESSION_EVENT_KINDS.NAMED })
+      .andWhere(`event.kind = '${SESSION_EVENT_KINDS.NAMED}'`)
       .andWhere(`event.payload ->> 'source' = 'conversation'`)
       .orderBy('event.seq', 'DESC')
+      // `getOne` sends no LIMIT of its own.
+      .limit(1)
       .getOne();
     return record ? conversationMarkOf(record.payload) : null;
   }
@@ -136,6 +139,7 @@ export class WorkSessionEventRepository {
   async findFirstPrompts(
     sessionIds: string[],
   ): Promise<Map<string, { prompt: string; images: SessionLaunchFile[] }>> {
+    if (sessionIds.length === 0) return new Map();
     const prompts = await this.manager.getRepository(WorkSessionEventOrmEntity).find({
       where: { sessionId: In(sessionIds), kind: SESSION_EVENT_KINDS.PROMPT_FIRST },
       select: { sessionId: true, payload: true },

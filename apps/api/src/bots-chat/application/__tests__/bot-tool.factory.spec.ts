@@ -1,15 +1,26 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { z } from 'zod/v4';
+import { z } from 'zod';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import { GithubErrors } from '../../../github/domain/github.errors';
 import { MailErrors } from '../../../mail/domain/mail.errors';
-import type { BotAutoVerdict } from '../../domain/bot-auto-review.policy';
-import { BotPermissionRuleEntity } from '../../domain/bot-permission-rule.entity';
-import type { BotRuleVerdict } from '../../domain/bot-rule-review.policy';
-import { BotToolPermissionEntity } from '../../domain/bot-tool-permission.entity';
-import { NO_PERMISSIONS, permissionsOf } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { type BotToolContext, defineBotTool } from '../bot-tool.factory';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import type { BotAutoVerdict } from '../../domain/approvals/bot-auto-review.policy';
+import { BotPermissionRuleEntity } from '../../domain/approvals/bot-permission-rule.entity';
+import type { BotRuleVerdict } from '../../domain/approvals/bot-rule-review.policy';
+import { BotToolPermissionEntity } from '../../domain/approvals/bot-tool-permission.entity';
+import { NO_PERMISSIONS, permissionsOf } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import type { BotAutoReviewer } from '../approvals/bot-auto-reviewer.factory';
+import {
+  type BotToolCallContext,
+  type BotToolContext,
+  defineBotTool,
+  describeToolFailure,
+} from '../tools/bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * How an asking tool asks: under Ask for approval its call is
@@ -23,13 +34,16 @@ function setup(
   options: {
     waiting?: boolean;
     summarize?: () => string;
-    asks?: true | 'always' | 'card';
+    asks?: true | 'always' | 'pinned';
     escalates?: boolean;
     /** Pins the call's host, as a merge pins the head it was read at. */
     pins?: string;
   } = {},
 ) {
-  const run = vi.fn(async (input: { task: string; host?: string }) => `Started ${input.task}`);
+  const run = vi.fn(
+    async (input: { task: string; host?: string }, _context: BotToolCallContext) =>
+      `Started ${input.task}`,
+  );
   const tool = defineBotTool({
     name: 'start_thing',
     asks: options.asks ?? true,
@@ -56,12 +70,14 @@ function setup(
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',
     permission: 'ask',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
     approvals,
     ...extra,
   });
@@ -162,13 +178,15 @@ describe('defineBotTool, an asking tool', () => {
         owner: emptyScope('owner-1', 'org-1'),
         organizationId: 'org-1',
         botId: 'bot-1',
+        conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,
         timeZone: 'UTC',
         permission: 'auto',
-        permissions: NO_PERMISSIONS,
         budget: new BotTurnBudget(),
+        credentialScopes: null,
         approvalId: 'approval-1',
+        ...watch(approvedWriteFake()),
       },
       new AbortController().signal,
     );
@@ -190,12 +208,14 @@ describe('defineBotTool, a call that starts a session', () => {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',
     permission: 'full' as const,
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
   };
 
   it('hands the engine the session as data, apart from the words the model reads', async () => {
@@ -213,7 +233,7 @@ describe('defineBotTool, a call that starts a session', () => {
   it('answers an approved call with the session it started', async () => {
     const answer = await tool.runApproved(
       {},
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
     expect(answer).toEqual({ content: 'The agent is on it.', isError: false, sessionId: 's-1' });
@@ -361,7 +381,9 @@ describe('defineBotTool, Auto’s reviewer', () => {
     authorization: 'none',
     reason: 'Nothing you said asks for this.',
   };
-  const reviewer = (verdict: () => Promise<BotAutoVerdict>) => ({ review: vi.fn(verdict) });
+  const reviewer = (verdict: () => Promise<BotAutoVerdict>) => ({
+    review: vi.fn<BotAutoReviewer['review']>(verdict),
+  });
 
   it('runs a call the reviewer clears, without a card, saying why on its line', async () => {
     const { run, approvals, call } = setup();
@@ -505,18 +527,38 @@ describe('defineBotTool, Full access', () => {
     }
   });
 
-  it('still raises the card of a tool that runs only from one', async () => {
-    const { run, approvals, call } = setup({ asks: 'card' });
-    await call({ task: 'deploy' }, { permission: 'full' });
-    expect(run).not.toHaveBeenCalled();
-    expect(approvals.request).toHaveBeenCalledTimes(1);
+  // What breaks this: Full access raising a card the person did not set
+  // (#1352), or a pinned tool running the model's input as given instead of
+  // the call as checked (a send's plan written by the model).
+  it('runs a pinned tool without a card, on the call as normalized', async () => {
+    const { run, approvals, call } = setup({ asks: 'pinned', pins: 'build-02' });
+    await call({ task: 'deploy', host: 'elsewhere' }, { permission: 'full' });
+    expect(approvals.request).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledWith(
+      { task: 'deploy', host: 'build-02' },
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('still asks for a tool the person set to Ask by hand', async () => {
+    for (const asks of [true, 'pinned'] as const) {
+      const { run, approvals, call } = setup({ asks });
+      const permissions = {
+        ...NO_PERMISSIONS,
+        decisions: new Map([['start_thing', 'ask' as const]]),
+      };
+      await call({ task: 'deploy' }, { permission: 'full', permissions });
+      expect(run).not.toHaveBeenCalled();
+      expect(approvals.request).toHaveBeenCalledTimes(1);
+    }
   });
 });
 
 describe('defineBotTool, a call a system’s rate limit stopped', () => {
   const resetAt = new Date(Date.now() + 60_000);
   const limited = new AppError(MailErrors.GMAIL_RATE_LIMITED, {
-    detail:
+    upstreamMessage:
       "Quota exceeded for quota metric 'Queries' of service 'gmail.googleapis.com' for consumer 'project_number:123'.",
     retryAfterSeconds: 60,
     extensions: { upstream: 'Gmail', retryAfterSeconds: 60, resetAt: resetAt.toISOString() },
@@ -540,12 +582,14 @@ describe('defineBotTool, a call a system’s rate limit stopped', () => {
         owner: emptyScope('owner-1', 'org-1'),
         organizationId: 'org-1',
         botId: 'bot-1',
+        conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,
         timeZone: 'UTC',
         permission: 'full',
         permissions: NO_PERMISSIONS,
         budget: new BotTurnBudget(),
+        credentialScopes: null,
         approvals: { request: vi.fn<BotApprovalRequesterPort['request']>() },
       })
       .run({}, { signal: new AbortController().signal });
@@ -561,5 +605,41 @@ describe('defineBotTool, a call a system’s rate limit stopped', () => {
       system: 'Gmail',
       resetAt: resetAt.toISOString(),
     });
+  });
+});
+
+describe('defineBotTool, the schema a model is shown', () => {
+  // What breaks this: a Zod release that writes `oneOf`, which OpenAI's tool schemas refuse.
+  it('spells a choice between shapes as anyOf', () => {
+    const { inputSchema } = defineBotTool({
+      name: 'find_place',
+      scope: 'sessions:read',
+      readOnly: true,
+      description: 'Finds a place.',
+      input: z.object({
+        near: z.discriminatedUnion('kind', [
+          z.object({ kind: z.literal('area'), area: z.string() }),
+          z.object({ kind: z.literal('point'), lat: z.number() }),
+        ]),
+      }),
+      run: async () => 'found',
+    }).bind({ permissions: NO_PERMISSIONS } as BotToolContext);
+
+    expect(inputSchema).toMatchObject({ properties: { near: { anyOf: [{}, {}] } } });
+    expect(JSON.stringify(inputSchema)).not.toContain('oneOf');
+  });
+});
+
+describe('describeToolFailure', () => {
+  // What breaks this: a bot told only that GitHub refused, with nothing to put right.
+  it('hands the model what the system said, which the person’s own error leaves out', () => {
+    const refused = new AppError(GithubErrors.UPSTREAM_FAILED, {
+      detail: 'GitHub answered this request with an error.',
+      upstreamMessage: 'Validation Failed: line must be part of the diff',
+    });
+    expect(describeToolFailure(refused)).toBe(
+      `GITHUB_009: ${GithubErrors.UPSTREAM_FAILED.message}. Validation Failed: line must be part of the diff`,
+    );
+    expect(JSON.stringify(refused.getResponse())).not.toContain('Validation Failed');
   });
 });

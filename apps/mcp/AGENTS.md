@@ -11,9 +11,7 @@ MCP (Model Context Protocol) server exposing Oppenheimer's API to MCP clients ov
   the HTTP entry bridges it onto Express with `@modelcontextprotocol/node`
 - Two entrypoints, one server: `src/bin/stdio.ts` (local clients) and
   `src/bin/http.ts` (Streamable HTTP)
-- **Zod 4** here only. The rest of the monorepo is still on Zod 3; the SDK v2
-  requires 4, and `apps/mcp` imports no Zod schemas from `@oppenheimer/shared`, so
-  the bump stops at this package
+- **Zod 4**, which the SDK v2 requires, as the rest of the monorepo
 - Talks to the API over HTTP via `src/client.ts`, on `@oppenheimer/http-client`'s
   transport, which `opp` shares; the client turns a failure into `OppenheimerApiError`
 - Access is governed by the **scope catalog** in `@oppenheimer/shared`
@@ -49,8 +47,8 @@ src/
 - New tools go in the matching `src/tools/*.tools.ts` and are added to the
   registry in `src/tools/index.ts`.
 - `inputSchema` is a Zod **object schema** (`z.object({ … })`), not a raw
-  shape. Do not import Zod schemas from `@oppenheimer/shared`: that is what keeps
-  this package's Zod 4 from meeting the rest of the repo's Zod 3.
+  shape. Write the tool's own schema rather than importing a DTO's from
+  `@oppenheimer/shared`: its `.describe()` texts are what the agent reads.
 - The server is built **per request** from the calling credential, because
   protocol revision `2026-07-28` removed sessions: there is nowhere to cache
   the decision, and nowhere it could go stale. `tools/list` is sorted by name
@@ -79,7 +77,7 @@ Those pieces live with the API and the console, not here:
   the scope catalog advertised as `scopes_supported`).
 - `apps/api/src/auth/application/credential-scope.resolver.ts`: OAuth grants
   resolved beside API tokens. A grant is not pinned to an organization yet,
-  so workspace routes refuse it (`product/design/clients/mcp-cli-and-agent.md`).
+  so workspace routes refuse it.
 - `apps/web/src/routes/oauth/consent.tsx`: where the person approves or
   narrows a grant.
 

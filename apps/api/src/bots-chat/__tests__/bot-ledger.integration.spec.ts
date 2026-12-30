@@ -4,49 +4,49 @@ import { botFormSpecSchema } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import { BotMapper } from '../../bots/bot.mapper';
-import { BotDocumentMapper } from '../../bots/bot-document.mapper';
-import { BotSkillMapper } from '../../bots/bot-skill.mapper';
+import { BotMapper } from '../../bots/database/bot.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
+import { BotDocumentMapper } from '../../bots/database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
+import { BotSkillMapper } from '../../bots/database/bot-skill.mapper';
 import { BotEntity } from '../../bots/domain/bot.entity';
-import { BotApprovalMapper } from '../bot-approval.mapper';
-import { BotFormMapper } from '../bot-form.mapper';
-import { BotGoalMapper } from '../bot-goal.mapper';
-import { BotMessageMapper } from '../bot-message.mapper';
-import { BotQuestionMapper } from '../bot-question.mapper';
-import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
-import { BotTurnMapper } from '../bot-turn.mapper';
+import { BotApprovalMapper } from '../database/bot-approval.mapper';
 import { BotApprovalOrmEntity } from '../database/bot-approval.orm-entity';
 import { BotApprovalRepository } from '../database/bot-approval.repository';
 import { BotDecisionOrmEntity } from '../database/bot-decision.orm-entity';
+import { BotFormMapper } from '../database/bot-form.mapper';
 import { BotFormOrmEntity } from '../database/bot-form.orm-entity';
 import { BotFormRepository } from '../database/bot-form.repository';
+import { BotGoalMapper } from '../database/bot-goal.mapper';
 import { BotGoalOrmEntity } from '../database/bot-goal.orm-entity';
 import { BotGoalRepository } from '../database/bot-goal.repository';
 import { BotGoalEndOrmEntity } from '../database/bot-goal-end.orm-entity';
 import { BotLedgerRepository } from '../database/bot-ledger.repository';
+import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
 import { BotMessageRepository } from '../database/bot-message.repository';
 import { BotModelCallOrmEntity } from '../database/bot-model-call.orm-entity';
+import { BotQuestionMapper } from '../database/bot-question.mapper';
 import { BotQuestionOrmEntity } from '../database/bot-question.orm-entity';
 import { BotQuestionRepository } from '../database/bot-question.repository';
+import { BotToolPermissionMapper } from '../database/bot-tool-permission.mapper';
 import { BotToolUsageOrmEntity } from '../database/bot-tool-usage.orm-entity';
+import { BotTurnMapper } from '../database/bot-turn.mapper';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
 import { BotTurnTimeOrmEntity } from '../database/bot-turn-time.orm-entity';
 import { BotUsageOrmEntity } from '../database/bot-usage.orm-entity';
 import { BotUsageRepository } from '../database/bot-usage.repository';
 import { AddBotLedger1796627850050 } from '../database/migrations/1796627850050-AddBotLedger';
-import { BotApprovalEntity } from '../domain/bot-approval.entity';
-import { BotFormEntity } from '../domain/bot-form.entity';
-import { BotGoalEntity } from '../domain/bot-goal.entity';
-import { BotMessageEntity, type BotToolStep } from '../domain/bot-message.entity';
-import { BotQuestionEntity } from '../domain/bot-question.entity';
-import { takesSteer } from '../domain/bot-steer.policy';
-import { BotTurnEntity } from '../domain/bot-turn.entity';
+import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import { BotMessageEntity, type BotToolStep } from '../domain/messages/bot-message.entity';
+import { BotFormEntity } from '../domain/questions/bot-form.entity';
+import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
+import { takesSteer } from '../domain/turns/bot-steer.policy';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import {
   botTurnRepository,
   insertBot,
@@ -323,7 +323,7 @@ describe('bot ledger (integration)', () => {
       organizationId,
       botId: bot.id,
       turnId: asking.id,
-      tool: 'start_session',
+      tool: 'sessions_start',
       input: {},
       summary: 'Start a session',
     });
@@ -374,7 +374,7 @@ describe('bot ledger (integration)', () => {
       [bot.id],
     );
     expect(decisions).toEqual([
-      { id: approval.id, kind: 'approval', tool: 'start_session', outcome: 'failed' },
+      { id: approval.id, kind: 'approval', tool: 'sessions_start', outcome: 'failed' },
       { id: form.id, kind: 'form', tool: 'ask_form', outcome: 'cleared' },
       { id: question.id, kind: 'question', tool: 'ask_user', outcome: 'answered' },
     ]);

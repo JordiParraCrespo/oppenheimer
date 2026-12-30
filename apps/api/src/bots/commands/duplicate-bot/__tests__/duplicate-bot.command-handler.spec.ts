@@ -3,15 +3,18 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { botSoulFor } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
+import {
+  botDocumentRepositoryFake,
+  botRepositoryFake,
+  botSkillRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
-import type { BotDocumentRepositoryPort } from '../../../database/bot-document.repository.port';
-import type { BotSkillRepositoryPort } from '../../../database/bot-skill.repository.port';
 import { BotEntity } from '../../../domain/bot.entity';
 import { userActor } from '../../../domain/bot.types';
-import { BotDocumentEntity } from '../../../domain/bot-document.entity';
-import { BotSkillEntity } from '../../../domain/bot-skill.entity';
+import { BotDocumentEntity } from '../../../domain/documents/bot-document.entity';
+import { BotSkillEntity } from '../../../domain/skills/bot-skill.entity';
 import { DuplicateBotCommand } from '../duplicate-bot.command';
 import { DuplicateBotCommandHandler } from '../duplicate-bot.command-handler';
 
@@ -42,7 +45,7 @@ function sourceBot(): BotEntity {
     homeHostId: randomUUID(),
     provider: 'anthropic',
     permission: 'full',
-    sections: ['pulls'],
+    sections: ['plan'],
   });
   bot.placed(3);
   bot.edit({ learnAutomatically: false, urgentNoticesTo: 'telegram' });
@@ -78,9 +81,9 @@ function setup(source: BotEntity | undefined, soul: string, hostUsable = true) {
     }),
   } satisfies HostAccessPort;
   const handler = new DuplicateBotCommandHandler(
-    bots as unknown as BotRepositoryPort,
-    docs as unknown as BotDocumentRepositoryPort,
-    skills as unknown as BotSkillRepositoryPort,
+    botRepositoryFake(bots),
+    botDocumentRepositoryFake(docs),
+    botSkillRepositoryFake(skills),
     hosts,
   );
   const written = () => {
@@ -110,7 +113,7 @@ describe('DuplicateBotCommandHandler', () => {
       model: source.model,
       permission: 'full',
       learnAutomatically: false,
-      sections: ['pulls'],
+      sections: ['plan'],
       createdByUserId: userId,
     });
     expect(bot.placement).toBe(4);
@@ -172,6 +175,16 @@ describe('DuplicateBotCommandHandler', () => {
     await handler.execute(new DuplicateBotCommand({ scope, botId: source.id }));
 
     expect(written().documents[0].content).toBe(botSoulFor('Feynman 2'));
+  });
+
+  it('answers not found when the source is deleted while it is copied', async () => {
+    const source = sourceBot();
+    const { handler, bots } = setup(source, 'You review code.');
+    bots.insert.mockResolvedValueOnce('missing');
+
+    await expect(
+      handler.execute(new DuplicateBotCommand({ scope, botId: source.id })),
+    ).rejects.toMatchObject({ code: 'BOTS_001' });
   });
 
   it('answers not found for a bot the caller cannot see, writing nothing', async () => {

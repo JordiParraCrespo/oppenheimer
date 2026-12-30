@@ -18,9 +18,9 @@ import (
 )
 
 // These tests hold protocol.gen.go to the contract it was generated from.
-// The generator runs in `pnpm --filter @oppenheimer/shared build`; what they
-// catch is the build that changed the schema and not the Go, and a hand edit
-// of the generated file.
+// The generator runs in `pnpm --filter @oppenheimer/shared generate`; what they
+// catch is a schema that changed and not the Go, and a hand edit of the
+// generated file.
 
 // sharedFile reads a file of packages/shared/protocol-schema; the repository
 // root is four directories above this one.
@@ -326,9 +326,18 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		"maxFrameBytes":                   link.MaxFrameBytes,
 		"maxEventPayloadBytes":            link.MaxEventPayloadBytes,
 		"chatEntryMaxBytes":               link.ChatEntryMaxBytes,
+		"hostDiagnosisMaxFindings":        link.HostDiagnosisMaxFindings,
+		"hostFindingMaxText":              link.HostFindingMaxText,
 		"chatBatchMaxEntries":             link.ChatBatchMaxEntries,
 		"chatCommandsMax":                 link.ChatCommandsMax,
 		"execOutputMaxBytes":              link.ExecOutputMaxBytes,
+		"botTurnOutputMaxLines":           link.BotTurnOutputMaxLines,
+		"botTurnOutputLineMaxChars":       link.BotTurnOutputLineMaxChars,
+		"botToolJsonMaxChars":             link.BotToolJSONMaxChars,
+		"botHomeBundleMaxBytes":           link.BotHomeBundleMaxBytes,
+		"botComputerEntriesMax":           link.BotComputerEntriesMax,
+		"botComputerJobsMax":              link.BotComputerJobsMax,
+		"botComputerFileMaxChars":         link.BotComputerFileMaxChars,
 		"terminalScreenMaxBytes":          link.TerminalScreenMaxBytes,
 		"attachmentHistoryMaxBytes":       link.AttachmentHistoryMaxBytes,
 		"sessionChangesMaxFiles":          link.SessionChangesMaxFiles,
@@ -396,7 +405,7 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		link.CapabilitySessionImage, link.CapabilitySessionCreateImages, link.CapabilitySessionFiles,
 		link.CapabilityRepositoryPrepare, link.CapabilityAttachmentDirect, link.CapabilityAttachmentDirectProof,
 		link.CapabilitySessionFolder, link.CapabilityFsList, link.CapabilityFsFind, link.CapabilityAttachmentChat,
-		link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory,
+		link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory, link.CapabilityAttachmentInputReceived,
 		link.CapabilityDeviceScreen,
 		link.CapabilityPortForward,
 		link.CapabilityDesktopStream,
@@ -409,6 +418,14 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		link.CapabilitySharedPreview,
 		link.CapabilityTranscriptRead,
 		link.CapabilityHostExec,
+		link.CapabilityBotTurn,
+		link.CapabilityBotHome,
+		link.CapabilityBotHomeWrite,
+		link.CapabilityBotComputer,
+		link.CapabilityBotTools,
+		link.CapabilityBotGuests,
+		link.CapabilityBotSubscription,
+		link.CapabilityBotJob,
 		link.CapabilityTerminalDrive,
 		link.CapabilityComputerUse,
 		link.CapabilityBrowserUse,
@@ -419,6 +436,7 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		link.CapabilityHostSettings,
 		link.CapabilityHostPreferences,
 		link.CapabilityHostRemoteControl,
+		link.CapabilityHostDiagnose,
 	}) {
 		t.Errorf("capabilities: the schema says %v", constants.Capabilities)
 	}

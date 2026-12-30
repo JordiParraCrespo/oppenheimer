@@ -1,12 +1,15 @@
-import type { IncomingMessage } from 'node:http';
+import { IncomingMessage } from 'node:http';
+import { Socket } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { clientAddressOf } from '../infrastructure/client-address.util';
 
 function request(peer: string, forwarded?: string): IncomingMessage {
-  return {
-    socket: { remoteAddress: peer },
-    headers: forwarded ? { 'x-forwarded-for': forwarded } : {},
-  } as unknown as IncomingMessage;
+  const socket = new Socket();
+  // A socket reads its peer off its handle, and one that never connected has none.
+  Object.defineProperty(socket, 'remoteAddress', { value: peer });
+  const message = new IncomingMessage(socket);
+  if (forwarded) message.headers['x-forwarded-for'] = forwarded;
+  return message;
 }
 
 describe('clientAddressOf', () => {

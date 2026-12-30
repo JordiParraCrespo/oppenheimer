@@ -4,7 +4,7 @@ import {
   heyApiSdk,
   type SharedArtifactResponseDto,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import { injectable } from 'inversify';
 import type { ArtifactEntity, ArtifactSummary, SharedArtifact } from './artifact.entity';
 import { ArtifactsErrors } from './artifacts.errors';

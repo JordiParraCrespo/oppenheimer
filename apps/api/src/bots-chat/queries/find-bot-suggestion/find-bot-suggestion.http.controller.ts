@@ -18,6 +18,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotSuggestionResponseDto } from '../../dtos/bot-suggestion.response.dto';
+import { BotSuggestionResponseMapper } from '../../dtos/bot-suggestion-response.mapper';
 import { FindBotSuggestionQuery } from './find-bot-suggestion.query';
 
 @ApiTags('Bots')
@@ -27,7 +28,10 @@ import { FindBotSuggestionQuery } from './find-bot-suggestion.query';
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('bots')
 export class FindBotSuggestionHttpController {
-  constructor(private readonly queryBus: QueryBus) {}
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly mapper: BotSuggestionResponseMapper,
+  ) {}
 
   @Get(':id/suggestion')
   @Version('1')
@@ -44,10 +48,9 @@ export class FindBotSuggestionHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,
   ): Promise<BotSuggestionResponseDto> {
-    const dto = new BotSuggestionResponseDto();
-    dto.suggestion = await this.queryBus.execute<FindBotSuggestionQuery, string | null>(
+    const suggestion = await this.queryBus.execute<FindBotSuggestionQuery, string | null>(
       new FindBotSuggestionQuery(scope, botId),
     );
-    return dto;
+    return this.mapper.toResponse(suggestion);
   }
 }

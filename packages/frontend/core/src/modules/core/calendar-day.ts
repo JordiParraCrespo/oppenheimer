@@ -18,5 +18,7 @@ export function daysBetween(from: string, to: string): number {
 /** `today`, `tomorrow` or `yesterday` for a day next to `today`, so a caller can say it in words. */
 export function nearDay(iso: string, today: string): 'today' | 'tomorrow' | 'yesterday' | null {
   const days = daysBetween(today, iso);
-  return days === 0 ? 'today' : days === 1 ? 'tomorrow' : days === -1 ? 'yesterday' : null;
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  return days === -1 ? 'yesterday' : null;
 }

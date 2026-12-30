@@ -21,7 +21,7 @@ import {
   pinAllModels,
   scratchDirs,
 } from '../claude-options';
-import { TOOL_NAMES_NOTE } from '../claude-tool-server';
+import { TOOL_NAMES_NOTE } from '../claude-tool-call';
 
 describe('pinAllModels', () => {
   it('sets every model variable to the model and leaves the rest alone', () => {
@@ -107,6 +107,27 @@ describe('claudeEnv', () => {
       CLAUDE_CODE_MAX_CONTEXT_TOKENS: '1048576',
     });
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
+  });
+  // What breaks this: a Claude subscription's token (`claude setup-token`)
+  // sent as an API key, which Anthropic refuses, so a workspace that pasted
+  // its subscription in place of a key gets nothing but failed turns.
+  it('runs an Anthropic turn on a Claude subscription when its key is a subscription token, and as an API key otherwise', () => {
+    const token = 'sk-ant-oat01-placeholder';
+    const subscription = claudeEnv(
+      { provider: 'anthropic', apiKey: token, model: 'model-placeholder' },
+      scratchDirs('/scratch'),
+      {},
+    );
+    expect(subscription.CLAUDE_CODE_OAUTH_TOKEN).toBe(token);
+    expect(subscription.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(subscription.ANTHROPIC_AUTH_TOKEN).toBeUndefined();
+    const key = claudeEnv(
+      { provider: 'anthropic', apiKey: 'sk-ant-api03-placeholder', model: 'model-placeholder' },
+      scratchDirs('/scratch'),
+      {},
+    );
+    expect(key.ANTHROPIC_API_KEY).toBe('sk-ant-api03-placeholder');
+    expect(key.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
   });
 });
 

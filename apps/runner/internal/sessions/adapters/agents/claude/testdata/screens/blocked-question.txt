@@ -1,0 +1,40 @@
+
+● I will read it first.
+
+  Read 1 file, listed 1 directory · 1 failed
+
+● Done: sum starts at 0.
+
+✻ Crunched for 0s · done 5:12 PM
+
+❯ Tidy
+
+  Ran 1 shell command
+
+● Tidied.
+
+✻ Worked for 0s · done 5:12 PM
+
+❯ Edit
+
+● Write(src/two.js)
+  ⎿  Wrote 1 line to src/two.js
+      1 export const two = 2;
+
+● Edited.
+
+✻ Crunched for 0s · done 5:12 PM
+
+❯ Ask me
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Currency
+
+  Which currency first?
+  ❯ 1. Euro
+       First
+    2. Dollar
+       Second
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { BOT_TOOL_GROUPS } from '@oppenheimer/shared';
-import { BOT_CAPABILITIES } from '../domain/bot-capability.policy';
+import { BOT_CAPABILITIES } from '../domain/tools/bot-capability.policy';
 
 /**
  * The capability list is the one place the prompt's core learns what a bot
@@ -36,7 +36,7 @@ describe('BOT_CAPABILITIES', () => {
   it('reads every phrase of a capability from its own folder', () => {
     for (const capability of BOT_CAPABILITIES) {
       for (const intro of capability.intros) {
-        for (const id of [intro.does, intro.connects, intro.example].filter(Boolean)) {
+        for (const id of [intro.does, intro.connects].filter(Boolean)) {
           expect(id?.startsWith(`${capability.name}/`)).toBe(true);
         }
       }

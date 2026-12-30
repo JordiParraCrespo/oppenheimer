@@ -5,6 +5,7 @@ import {
   asArray,
   asRecord,
   type BetterAuthFailure,
+  betterAuthFields,
   betterAuthInvoker,
   isoTimeOf,
   unwrap,
@@ -94,7 +95,10 @@ describe('betterAuthInvoker', () => {
     return CATALOG.NOT_FOUND;
   };
 
-  const invoke = betterAuthInvoker(mapper);
+  const invoke = betterAuthInvoker(
+    mapper,
+    (definition, options) => new AppError(definition, options),
+  );
 
   it('returns the value from a successful call', async () => {
     await expect(invoke(() => Promise.resolve('ok'))).resolves.toBe('ok');
@@ -112,7 +116,8 @@ describe('betterAuthInvoker', () => {
     expect(err.code).toBe('ORG_002');
     expect(err.title).toBe('That organization slug is already taken');
     expect(err.getStatus()).toBe(409);
-    expect(err.detail).toBe('Organization slug already taken');
+    expect(err.detail).toBeUndefined();
+    expect(err.upstreamMessage).toBe('Organization slug already taken');
     expect(err.extensions).toEqual({ upstreamCode: 'ORGANIZATION_SLUG_ALREADY_TAKEN' });
   });
 
@@ -157,5 +162,68 @@ describe('isoTimeOf', () => {
     expect(isoTimeOf(undefined)).toBe('');
     expect(isoTimeOf(1_795_000_000_000)).toBe('');
     expect(isoTimeOf(new Date(Number.NaN))).toBe('');
+  });
+});
+
+describe('betterAuthFields', () => {
+  class Refused extends Error {}
+  const fields = betterAuthFields((cause) => new Refused('refused', { cause }));
+
+  it.each([
+    ['a missing', undefined],
+    ['a null', null],
+    ['an empty', ''],
+    ['a blank', '  '],
+    ['a boolean', false],
+    ['an object', {}],
+    ['a NaN', Number.NaN],
+  ])('refuses %s id', (_, id) => {
+    expect(() => fields.id({ id }, 'id')).toThrow(Refused);
+  });
+
+  it('reads an id as given, a numeric one as text', () => {
+    expect(fields.id({ id: 'u1' }, 'id')).toBe('u1');
+    expect(fields.id({ id: 0 }, 'id')).toBe('0');
+  });
+
+  // `new Date` makes a date of most of these: null is 1970, `true` a
+  // millisecond later, "1" is 2001 and February 30th is March 1st.
+  it.each([
+    [undefined],
+    [null],
+    [true],
+    [1_795_000_000_000],
+    [''],
+    ['1'],
+    ['yesterday'],
+    ['2024-02-30T00:00:00.000Z'],
+    ['2024-01-01T00:00:00+99:99'],
+    [new Date(Number.NaN)],
+  ])('refuses %s as a date', (at) => {
+    expect(() => fields.date({ at }, 'at')).toThrow(Refused);
+  });
+
+  it.each([
+    [new Date('2024-01-01T00:00:00.250Z')],
+    ['2024-01-01T00:00:00.250Z'],
+    ['2024-01-01T02:00:00.250+02:00'],
+  ])('reads %s as that instant', (at) => {
+    expect(fields.date({ at }, 'at').toISOString()).toBe('2024-01-01T00:00:00.250Z');
+  });
+
+  it('answers null for an absent nullable field and refuses a malformed one', () => {
+    expect(fields.idOrNull({}, 'teamId')).toBeNull();
+    expect(fields.dateOrNull({ updatedAt: null }, 'updatedAt')).toBeNull();
+    expect(() => fields.idOrNull({ teamId: '' }, 'teamId')).toThrow(Refused);
+    expect(() => fields.dateOrNull({ updatedAt: '' }, 'updatedAt')).toThrow(Refused);
+  });
+
+  it('names the field in the cause, and never quotes the value', () => {
+    const read = () => fields.text({ email: ['a@b.com'] }, 'email');
+    expect(read).toThrow(
+      expect.objectContaining({
+        cause: expect.objectContaining({ message: 'Better Auth answered no usable "email"' }),
+      }),
+    );
   });
 });

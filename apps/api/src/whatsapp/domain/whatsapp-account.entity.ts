@@ -3,8 +3,10 @@ import {
   AggregateRoot,
   ArgumentInvalidException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { WHATSAPP_LABEL_MAX, type WhatsappAccountStatus } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
+import { WhatsappConnectionChangedDomainEvent } from './events/whatsapp-connection-changed.domain-event';
 import { sameWhatsappNumber } from './whatsapp-number.policy';
 import {
   generateWhatsappOwnerCode,
@@ -32,6 +34,11 @@ export interface WhatsappAccountProps {
   qrExpiresAt: Date | null;
   /** Why it is logged out or unlinked, in the runner's words. */
   statusReason: string | null;
+  /**
+   * When the paired number was lost (logged out, or its host no longer holds
+   * its keys); null while it is linked, and for a number never paired.
+   */
+  disconnectedAt: Date | null;
   /**
    * The Oppenheimer bot that answers the owner here by default; null while
    * none does. A switch by name ("Shop: …") overrides it per chat.
@@ -102,6 +109,7 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
         qr: null,
         qrExpiresAt: null,
         statusReason: null,
+        disconnectedAt: null,
         answeringBotId: null,
         ownerPhone: null,
         ownerPendingPhone: null,
@@ -142,8 +150,16 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   get qrExpiresAt(): Date | null {
     return this.props.qrExpiresAt;
   }
+  /** Whether the pairing QR is there to scan: only while pairing, and only until it expires. */
+  showsQrAt(now: Date): boolean {
+    const { status, qr, qrExpiresAt } = this.props;
+    return status === 'pairing' && qr !== null && (qrExpiresAt === null || qrExpiresAt > now);
+  }
   get statusReason(): string | null {
     return this.props.statusReason;
+  }
+  get disconnectedAt(): Date | null {
+    return this.props.disconnectedAt;
   }
   get isConnected(): boolean {
     return this.props.status === 'connected';
@@ -210,7 +226,8 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   tellOwnerMoved(now: Date): boolean {
     if (!this.isOwnerHeld) return false;
     const told = this.props.ownerMovedToldAt;
-    if (told && now.getTime() - told.getTime() < 24 * 60 * 60 * 1000) return false;
+    if (told && Time.fromDate(now).since(Time.fromDate(told)).compareTo(Duration.days(1)) < 0)
+      return false;
     this.props.ownerMovedToldAt = now;
     return true;
   }
@@ -241,7 +258,9 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   nameOwner(jid: string, now: Date): { code: string; expiresAt: Date } | null {
     if (!isWhatsappPhoneJid(jid) || jid === this.props.phone) return null;
     const code = generateWhatsappOwnerCode();
-    const expiresAt = new Date(now.getTime() + WHATSAPP_OWNER_CODE_TTL_MS);
+    const expiresAt = Time.fromDate(now)
+      .add(Duration.milliseconds(WHATSAPP_OWNER_CODE_TTL_MS))
+      .toDate();
     this.props.ownerPendingPhone = jid;
     this.props.ownerCodeHash = hashWhatsappOwnerCode(code);
     this.props.ownerCodeExpiresAt = expiresAt;
@@ -316,7 +335,26 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
     if (report.phone) this.props.phone = report.phone;
     if (report.name) this.props.displayName = report.name;
     this.props.statusReason = report.reason ?? null;
+    this.trackLoss(new Date());
     this.setUpdatedAt(new Date());
+  }
+
+  /**
+   * One loss from the first report of it until the number is linked again: a
+   * host that repeats itself, or a code nobody scanned, is still the same one,
+   * so what the owner did about it in the Inbox holds. A number never paired
+   * has nothing to lose.
+   */
+  private trackLoss(now: Date): void {
+    const { status, phone, disconnectedAt } = this.props;
+    const lost = status === 'logged_out' || status === 'unlinked';
+    const linked = status === 'connecting' || status === 'connected';
+    if (lost && phone && !disconnectedAt) this.props.disconnectedAt = now;
+    else if (linked && disconnectedAt) this.props.disconnectedAt = null;
+    else return;
+    this.addEvent(
+      new WhatsappConnectionChangedDomainEvent({ aggregateId: this.id, userId: this.userId }),
+    );
   }
 
   public validate(): void {

@@ -46,7 +46,7 @@ test('fails a turn that raised no card, quoting what the bot said instead', () =
     { card: null, started: false, reply: "I can't choose the model when I start a session." },
   );
   assert.equal(verdict.pass, false);
-  assert.match(verdict.failures[0], /no start_session card; the bot said: I can't choose/);
+  assert.match(verdict.failures[0], /no sessions_start card; the bot said: I can't choose/);
 });
 
 test('fails a bot that started a session without asking: the eval needs Auto', () => {

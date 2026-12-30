@@ -6,7 +6,8 @@ import type {
   HostVitals,
   StoredHostInventory,
   StoredHostTimelineEntry,
-} from '../domain/host-metadata.types';
+  TimelineCursor,
+} from '../domain/inventory/host-metadata.types';
 
 /** What the side tables hold for one host, read together. */
 export interface HostMetadata {
@@ -40,11 +41,6 @@ export interface RecordedNetwork {
   network: HostNetwork;
   /** The network the host was on before, when this connect moved it; null otherwise. */
   movedFrom: HostNetwork | null;
-}
-
-export interface TimelineCursor {
-  occurredAt: Date;
-  id: string;
 }
 
 export interface TimelinePage {

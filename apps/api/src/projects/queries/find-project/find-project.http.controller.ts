@@ -19,7 +19,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { ProjectEntity } from '../../domain/project.entity';
 import { ProjectResponseDto } from '../../dtos/project.response.dto';
-import { ProjectMapper } from '../../project.mapper';
+import { ProjectResponseMapper } from '../../dtos/project-response.mapper';
 import { FindProjectQuery } from './find-project.query';
 
 @ApiTags('Projects')
@@ -31,7 +31,7 @@ import { FindProjectQuery } from './find-project.query';
 export class FindProjectHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ProjectMapper,
+    private readonly mapper: ProjectResponseMapper,
   ) {}
 
   /**
@@ -42,7 +42,11 @@ export class FindProjectHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Project' })
   @RequireScopes('projects:read')
-  @ApiOperation({ summary: 'Get one project' })
+  @ApiOperation({
+    summary: 'Get one project',
+    description:
+      'The project with its repositories and defaults. An archived one is still read by its id; one in another workspace is not found.',
+  })
   @ApiResponse({ status: 200, type: ProjectResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Project not found', code: 'PROJECTS_001' })
   async get(

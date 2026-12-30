@@ -1,0 +1,1 @@
+- Reworks the scripts in order to avoid to much ai slop

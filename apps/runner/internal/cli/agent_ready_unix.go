@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/execx"
 )
 
@@ -73,7 +74,7 @@ func AgentReady(ctx context.Context, command string, out io.Writer) (int, error)
 	if path == "" {
 		return ExitFailure, nil
 	}
-	paths, err := ResolvePaths()
+	paths, err := layout.ResolvePaths()
 	if err != nil {
 		return ExitFailure, err
 	}

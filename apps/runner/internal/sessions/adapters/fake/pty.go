@@ -14,6 +14,9 @@ import (
 // does, and what it is written, resized to and asked to redraw is recorded.
 type PTY struct {
 	wedged bool
+	// Stuck, when set, holds every write until it is closed, whatever the PTY
+	// does: closing a real one does not end a write under way on it.
+	Stuck chan struct{}
 	// Output, when set, is what the PTY prints, one read per value.
 	Output chan []byte
 
@@ -56,6 +59,10 @@ func (p *PTY) Flood(chunk int) {
 }
 
 func (p *PTY) Write(b []byte) (int, error) {
+	if p.Stuck != nil {
+		<-p.Stuck
+		return 0, io.ErrClosedPipe
+	}
 	if p.wedged {
 		<-p.closed
 		return 0, io.ErrClosedPipe

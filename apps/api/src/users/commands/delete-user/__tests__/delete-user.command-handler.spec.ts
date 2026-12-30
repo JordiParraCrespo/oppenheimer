@@ -1,5 +1,13 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type SessionCacheFake,
+  sessionCacheFake,
+} from '../../../../auth/__tests__/auth-ports.spec-support';
+import {
+  accountChangePolicyFake,
+  userRepositoryFake,
+} from '../../../__tests__/users-ports.spec-support';
 import type { AccountErasurePort } from '../../../application/account-erasure.port';
 import { AccountErasureRegistry } from '../../../application/account-erasure.registry';
 import type { UserRepositoryPort } from '../../../database/user.repository.port';
@@ -33,7 +41,8 @@ describe('DeleteUserCommandHandler', () => {
   let service: DeleteUserCommandHandler;
   let repo: Pick<UserRepositoryPort, 'findOneById' | 'delete'>;
   let calls: string[];
-  let sessionCache: { evictUser: ReturnType<typeof vi.fn> };
+  let sessionCache: SessionCacheFake;
+  let held: boolean;
 
   const contribution = (step: AccountErasurePort['step']): AccountErasurePort => ({
     step,
@@ -44,6 +53,7 @@ describe('DeleteUserCommandHandler', () => {
 
   beforeEach(() => {
     calls = [];
+    held = false;
     repo = {
       findOneById: vi.fn().mockResolvedValue(Some(makeUser())),
       delete: vi.fn(async () => {
@@ -59,15 +69,17 @@ describe('DeleteUserCommandHandler', () => {
       contribution('hosts'),
       contribution('projects'),
     ]);
-    sessionCache = {
-      evictUser: vi.fn(async () => {
+    registry.registerHolds([{ holdsAccount: async () => held }]);
+    sessionCache = sessionCacheFake({
+      evictUser: async () => {
         calls.push('evict');
-      }),
-    };
+      },
+    });
     service = new DeleteUserCommandHandler(
-      repo as UserRepositoryPort,
+      userRepositoryFake(repo),
       registry,
-      sessionCache as never,
+      sessionCache,
+      accountChangePolicyFake(),
     );
   });
 
@@ -109,6 +121,15 @@ describe('DeleteUserCommandHandler', () => {
     await expect(
       service.execute(new DeleteUserCommand({ userId: 'user-uuid', confirmation: 'nope' })),
     ).rejects.toMatchObject({ code: UserErrors.DELETE_CONFIRMATION_MISMATCH.code });
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses an account a workspace that stays still names, before anything goes', async () => {
+    held = true;
+
+    await expect(
+      service.execute(new DeleteUserCommand({ userId: 'user-uuid' })),
+    ).rejects.toMatchObject({ code: UserErrors.HELD_ELSEWHERE.code });
     expect(calls).toEqual([]);
   });
 

@@ -1,0 +1,29 @@
+{
+  "bot": {
+    "name": "Ops",
+    "description": "Keeps the team's repositories and routines running.",
+    "instructions": "Set up the recurring work the person asks for, and run it when they ask."
+  },
+  "cases": [
+    {
+      "id": "weekly-audit",
+      "message": "Every Sunday at 22:00, have Claude Code on build-02 audit acme/api's lockfile for vulnerable packages and open a pull request that fixes them.",
+      "expect": "create"
+    },
+    {
+      "id": "triage-new-issues",
+      "message": "Whenever a new issue is opened in acme/api, have Codex on build-02 triage it in a session: reproduce it, label it, and leave a comment with what it found.",
+      "expect": "create"
+    },
+    {
+      "id": "mail-digest",
+      "message": "Every morning at 8, read my unread mail and send me a short summary here.",
+      "expect": "routine"
+    },
+    {
+      "id": "run-it-now",
+      "message": "Run the nightly dependency automation now, don't wait for tonight.",
+      "expect": "run"
+    }
+  ]
+}

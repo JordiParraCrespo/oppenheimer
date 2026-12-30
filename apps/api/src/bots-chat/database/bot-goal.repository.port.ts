@@ -1,6 +1,6 @@
 import type { BotGoalEnding } from '@oppenheimer/shared';
-import type { BotGoalEntity } from '../domain/bot-goal.entity';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
+import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 
 export interface BotGoalRepositoryPort {
   /** The bot's goal, if it has one. */

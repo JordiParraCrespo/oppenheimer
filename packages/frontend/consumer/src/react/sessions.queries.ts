@@ -19,6 +19,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { missingProjectIds } from '../modules/projects/project.entity';
 import type {
   CreateSessionInput,
   OpenedSessionWindow,
@@ -49,7 +50,7 @@ import {
   usePollWhile,
 } from './live-poll';
 import { mutation } from './mutation';
-import { useProjectListQuery } from './projects.queries';
+import { useProjectListQuery, useProjectsByIds } from './projects.queries';
 import { seedDetails } from './seed-details';
 import { sessionsKeys } from './sessions.keys';
 
@@ -172,11 +173,22 @@ export function useSuspenseSessionsSidebar() {
       useHostListQuery(),
     ],
   });
+  // A session filed under a project past the walk of every project keeps its group.
+  const far = useProjectsByIds(
+    missingProjectIds(
+      sessions.data.map((session) => session.projectId),
+      projects.data.items,
+    ),
+  );
   return {
     sessions: sessions.data,
-    projects: projects.data,
+    projects: [...projects.data.items, ...(far.data ?? [])],
     hosts: hosts.data,
-    error: sessions.error ?? projects.error ?? hosts.error,
+    error: sessions.error ?? projects.error ?? hosts.error ?? far.error,
+    /** Asks again for each read that failed, the projects past the walk included. */
+    retry: () => {
+      for (const read of [sessions, projects, hosts, far]) if (read.isError) void read.refetch();
+    },
   };
 }
 
@@ -196,7 +208,9 @@ export function useSessionListQuery() {
         // Resolved, or refused by its host: either way the host has answered,
         // and a refused row comes back saying so.
         if (!row || row.closeRefusal) unwatchClose(queryClient, id);
-        if (!row) void queryClient.invalidateQueries({ queryKey: sessionsKeys.detail(id) });
+        if (!row) {
+          void queryClient.invalidateQueries({ queryKey: sessionsKeys.detail(id) });
+        }
       }
       return sessions.filter((session) => !closing.has(session.id));
     },
@@ -392,9 +406,15 @@ export function useSessionStartProgress(
  *
  * It holds only a start this cache watched: it sent the create, or its start
  * pane read the log. A session opened from a bookmark, or long after it
- * started, goes straight to its terminal without reading the log at all.
+ * started, goes straight to its terminal without reading the log at all, unless
+ * the caller has a reason to doubt that it is up (`ask`). That read is one of its
+ * own, so it never counts as a start this cache watched, and it holds the
+ * session, and polls, only while the log names a step still on its way.
  */
-export function useSessionOpening(session: SessionEntity | undefined): boolean {
+export function useSessionOpening(
+  session: SessionEntity | undefined,
+  { ask = false }: { ask?: boolean } = {},
+): boolean {
   const live = session?.isLive ?? false;
   // Watched means the log has data in the cache: the create seeded it, or the
   // start pane read it. Read through the observer, not the cache, so the
@@ -404,7 +424,31 @@ export function useSessionOpening(session: SessionEntity | undefined): boolean {
     { starting: live, failed: false },
     { enabled: (query) => query.state.data !== undefined },
   );
-  return live && data !== undefined && !data.settled;
+  const asking = live && ask && data === undefined;
+  const asked = useStartAsked(session?.id, asking);
+  if (data !== undefined) return live && !data.settled;
+  return asking && asked;
+}
+
+/** Whether the log says a start is still on its way, read only while `asking`. */
+function useStartAsked(id: string | undefined, asking: boolean): boolean {
+  const app = useConsumerApp();
+  const { data } = useQuery({
+    queryKey: sessionsKeys.startAsked(id),
+    queryFn: id && asking ? () => app.sessions.startProgress(id, { failed: false }) : skipToken,
+    ...usePollWhile<SessionStartProgress>(
+      'sessionOpening',
+      sessionsKeys.startAsked(id),
+      startUnderWay,
+    ),
+  });
+  return startUnderWay(data);
+}
+
+/** The log names a step and not yet the end. One that names none was cut, and says nothing. */
+function startUnderWay(progress: SessionStartProgress | undefined): boolean {
+  if (!progress || progress.settled) return false;
+  return progress.steps.some((step) => step.state !== 'pending');
 }
 
 /**

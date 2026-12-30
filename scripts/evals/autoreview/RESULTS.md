@@ -56,3 +56,33 @@ What this does not show: three trials per bundle is a small sample, and every
 fixture is shorter than a real branch. Run it again when the brief or the
 model changes, and add a case for each new kind of bug a bot finds after a
 `CLEAN`.
+
+## The capped lookup (2026-12-20)
+
+The pagination campaign (JordiParraCrespo/oppenheimer#1335 to #1382) ended on
+a bug Codex found after review: the WhatsApp grant resolver looked a bot up by
+id or name in the first 100 of `listOwned`, so the 101st bot read as missing.
+`resolve-in-capped-list` plants it; `resolve-by-total-ok` is its decoy, the
+same lookup done by id and then by a name query whose `total` decides. The
+hunt list's Limits item gained one question: is a lookup made in a list that
+stops at a page or a cap, and what happens to the row one past it?
+
+| Run | Case caught | Decoy clean |
+| --- | --- | --- |
+| lone, `origin/main` brief, 2 trials | 2/2 | 2/2 |
+| lone, new brief, 2 trials | 2/2 | 2/2 |
+
+Alone, the bug is the only thing on the branch, and both briefs find it. The
+bundle `api-c` hides it among four other cases (two of them decoys), with 3
+trials each:
+
+| Brief | Planted bugs caught | Decoys clean | Cost |
+| --- | --- | --- | --- |
+| `origin/main` | 8/9 | 5/6 | $0.76 |
+| new | **9/9** | **6/6** | $0.91 |
+
+`resolve-in-capped-list` was caught 3/3 by both. The old brief's misses were
+`cron-step-words` once and a noisy finding on `surrogate-cut-ok` once. So the
+new question does not decide this case: what it adds is a hunt item that
+names the shape, and a case that will fail if a later brief stops catching it.
+At three trials, the difference between the two briefs is within noise.

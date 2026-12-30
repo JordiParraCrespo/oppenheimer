@@ -1,35 +1,51 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
-import { isExternalTriggerSource, TRIGGER_SUBJECT_KINDS } from '@oppenheimer/shared/automations';
+import { likeContains } from '@oppenheimer/backend-core';
+import { OutboxService, VersionConflictException } from '@oppenheimer/backend-ddd';
+import type { AutomationListStatus } from '@oppenheimer/shared';
+import {
+  isExternalTriggerSource,
+  TRIGGER_SOURCES,
+  TRIGGER_SUBJECT_KINDS,
+} from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
-import { AutomationMapper, storedTrack, workspaceLimitsOf } from '../automation.mapper';
-import { AutomationRunMapper } from '../automation-run.mapper';
+import type { WatchedSubject } from '../../inbound-events/domain/watched-subject.types';
 import { AutomationResource } from '../automations.resource';
 import type { AutomationEntity } from '../domain/automation.entity';
-import type { WatchedSubject } from '../domain/automation-read.types';
-import type { AutomationRunEntity } from '../domain/automation-run.entity';
-import { routineActivityEvents } from '../domain/routine-activity.policy';
+import { workspaceLimitsOf } from '../domain/automation-limits.policy';
+import type { AutomationFacets, AutomationListFilter } from '../domain/automation-read.types';
+import { routineActivityEvents } from '../domain/routines/routine-activity.policy';
+import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
+import { subjectsOf } from '../domain/triggers/trigger-address.policy';
+import { AutomationMapper } from './automation.mapper';
 import { AutomationOrmEntity } from './automation.orm-entity';
 import type {
   AutomationRepositoryPort,
+  AutomationRowsPage,
   DueScheduleDecision,
   FiringContext,
   TriggerCandidate,
 } from './automation.repository.port';
 import { AutomationRevisionOrmEntity } from './automation-revision.orm-entity';
+import { AutomationRunMapper } from './automation-run.mapper';
 import {
   countRecentByWorkspaceWithin,
   insertRunWithin,
   lockWorkspaceFiring,
 } from './automation-run.repository';
 import { AutomationSettingsOrmEntity } from './automation-settings.orm-entity';
+import { AutomationTriggerMapper, storedTrack } from './automation-trigger.mapper';
 import { AutomationTriggerOrmEntity } from './automation-trigger.orm-entity';
 import { AutomationTriggerSubjectOrmEntity } from './automation-trigger-subject.orm-entity';
 import { AutomationWebhookOrmEntity } from './automation-webhook.orm-entity';
+
+/** An automation's soonest trigger slot, as `nextRunAt` reads it off its triggers. */
+const NEXT_FIRE = `SELECT MIN("slot"."nextFireAt") FROM "automation_trigger" "slot"
+   WHERE "slot"."automationId" = automation.id
+     AND "slot"."organizationId" = automation."organizationId"`;
 
 /**
  * The automation aggregate's store: the row, its current revision and its
@@ -121,18 +137,79 @@ export class AutomationRepository
   }
 
   async saveForSystem(entity: AutomationEntity): Promise<void> {
-    await this.save(entity, entity.version);
+    if ((await this.save(entity, entity.version)) === 'conflict') {
+      throw new VersionConflictException(
+        `automation ${entity.id} is no longer at version ${entity.version}; nothing was written`,
+      );
+    }
   }
 
-  async findSessions(
+  async page(
     scope: AccessScope,
-    filters: { projectId?: string },
-  ): Promise<AutomationEntity[]> {
-    const query = this.live(scope).andWhere(`automation.runTarget = 'session'`);
-    if (filters.projectId) {
-      query.andWhere('automation.projectId = :projectId', { projectId: filters.projectId });
+    filter: AutomationListFilter,
+    { page, limit }: { page: number; limit: number },
+  ): Promise<AutomationRowsPage> {
+    const tallies = await this.faceted(scope, filter)
+      .select('COUNT(*)::int', 'all')
+      .addSelect('(COUNT(*) FILTER (WHERE automation."pausedAt" IS NULL))::int', 'active')
+      .addSelect('(COUNT(*) FILTER (WHERE automation."pausedAt" IS NOT NULL))::int', 'paused')
+      .getRawOne<Record<AutomationListStatus, number>>();
+    const counts = {
+      all: tallies?.all ?? 0,
+      active: tallies?.active ?? 0,
+      paused: tallies?.paused ?? 0,
+    };
+    const query = this.faceted(scope, filter);
+    if (filter.status === 'active') query.andWhere('automation.pausedAt IS NULL');
+    if (filter.status === 'paused') query.andWhere('automation.pausedAt IS NOT NULL');
+    if (filter.order === 'next') {
+      // The soonest slot first, the paused last.
+      query
+        .orderBy(
+          `CASE WHEN automation."pausedAt" IS NULL THEN (${NEXT_FIRE}) END`,
+          'ASC',
+          'NULLS LAST',
+        )
+        .addOrderBy('automation.createdAt', 'ASC');
+    } else {
+      query.orderBy('automation.createdAt', 'ASC');
     }
-    return this.assemble(this.dataSource.manager, await query.getMany());
+    const records = await query
+      .addOrderBy('automation.id', 'ASC')
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .getMany();
+    return {
+      items: await this.assemble(this.dataSource.manager, records),
+      total: counts[filter.status],
+      counts,
+    };
+  }
+
+  async facets(
+    scope: AccessScope,
+    runTarget: AutomationListFilter['runTarget'],
+  ): Promise<AutomationFacets> {
+    const owner = runTarget === 'bot' ? 'automation."botId"' : 'automation."projectId"';
+    const [owners, sources] = await Promise.all([
+      this.ofKind(scope, runTarget)
+        .select(`DISTINCT ${owner}`, 'owner')
+        .getRawMany<{ owner: string }>(),
+      this.ofKind(scope, runTarget)
+        .innerJoin(
+          AutomationTriggerOrmEntity,
+          'trigger',
+          'trigger.automationId = automation.id AND trigger.organizationId = automation.organizationId',
+        )
+        .select('DISTINCT trigger.source', 'source')
+        .getRawMany<{ source: string }>(),
+    ]);
+    const used = new Set(sources.map((row) => row.source));
+    return {
+      owners: owners.map((row) => row.owner).filter((id): id is string => id !== null),
+      // In the catalog's order, so the facet lists them the same way every time.
+      sources: TRIGGER_SOURCES.filter((source) => used.has(source)),
+    };
   }
 
   async findRoutinesOfBot(scope: AccessScope, botId: string): Promise<AutomationEntity[]> {
@@ -141,9 +218,45 @@ export class AutomationRepository
     return this.assemble(this.dataSource.manager, await query.getMany());
   }
 
-  async findRoutines(scope: AccessScope): Promise<AutomationEntity[]> {
-    const query = this.live(scope).andWhere(`automation.runTarget = 'bot'`);
-    return this.assemble(this.dataSource.manager, await query.getMany());
+  /** The caller's live automations of one kind, in no order: what a page and its tallies count. */
+  private ofKind(scope: AccessScope, runTarget: AutomationListFilter['runTarget']) {
+    return this.scopedQuery(scope)
+      .andWhere('automation.deletedAt IS NULL')
+      .andWhere('automation.runTarget = :runTarget', { runTarget });
+  }
+
+  /** {@link ofKind} narrowed by every filter but the status, which the pills split. */
+  private faceted(scope: AccessScope, filter: AutomationListFilter) {
+    const query = this.ofKind(scope, filter.runTarget);
+    if (filter.projectId) {
+      query.andWhere('automation.projectId = :projectId', { projectId: filter.projectId });
+    }
+    if (filter.botId) query.andWhere('automation.botId = :botId', { botId: filter.botId });
+    if (filter.order === 'next') {
+      // Listed by its next run: paused, or a trigger with a slot to come.
+      query.andWhere(`(automation."pausedAt" IS NOT NULL OR (${NEXT_FIRE}) IS NOT NULL)`);
+    }
+    if (filter.trigger) {
+      query.andWhere(
+        `EXISTS (SELECT 1 FROM "automation_trigger" "listed"
+                  WHERE "listed"."automationId" = automation.id
+                    AND "listed"."organizationId" = automation."organizationId"
+                    AND "listed"."source" = :trigger)`,
+        { trigger: filter.trigger },
+      );
+    }
+    if (filter.q) {
+      // The name the row shows, or the project it is grouped under.
+      query.andWhere(
+        `(automation.name ILIKE :pattern ESCAPE '\\'
+          OR EXISTS (SELECT 1 FROM "project" "named"
+                      WHERE "named"."id" = automation."projectId"
+                        AND "named"."organizationId" = automation."organizationId"
+                        AND "named"."name" ILIKE :pattern ESCAPE '\\'))`,
+        { pattern: likeContains(filter.q) },
+      );
+    }
+    return query;
   }
 
   /** The caller's live automations, oldest first: what every list narrows. */
@@ -163,6 +276,17 @@ export class AutomationRepository
 
   async findOneByIdForSystem(id: string): Promise<Option<AutomationEntity>> {
     return this.one(await this.repository.findOneBy({ id }));
+  }
+
+  async findOneClaimedByRunForSystem(runId: string): Promise<Option<AutomationEntity>> {
+    const [run]: { automationId: string; revisionId: string }[] = await this.repository.query(
+      `SELECT "automationId", "revisionId" FROM "automation_run"
+        WHERE "id" = $1 AND "outcome" = 'pending' AND "claimedAt" IS NOT NULL`,
+      [runId],
+    );
+    if (!run) return None;
+    const record = await this.repository.findOneBy({ id: run.automationId });
+    return this.one(record && { ...record, currentRevisionId: run.revisionId });
   }
 
   async findWatchedSubjects(
@@ -295,6 +419,7 @@ export class AutomationRepository
         settings.map((record) => [record.organizationId, workspaceLimitsOf(record)]),
       );
       const runs: AutomationRunEntity[] = [];
+      const nextFireAt: (Date | null)[] = [];
       for (const record of due) {
         const automation = byId.get(record.automationId);
         const trigger = automation?.triggers.find((candidate) => candidate.id === record.id);
@@ -326,11 +451,16 @@ export class AutomationRepository
           counts.byWorkspace.set(organizationId, (counts.byWorkspace.get(organizationId) ?? 0) + 1);
           runs.push(decision.run);
         }
-        await manager.query(
-          `UPDATE "automation_trigger" SET "nextFireAt" = $2, "updatedAt" = now() WHERE "id" = $1`,
-          [record.id, decision.nextFireAt],
-        );
+        nextFireAt.push(decision.nextFireAt);
       }
+      // The whole claim's next times in one statement: the workspaces' firing
+      // locks are held until it commits.
+      await manager.query(
+        `UPDATE "automation_trigger" t SET "nextFireAt" = next."at", "updatedAt" = now()
+           FROM unnest($1::uuid[], $2::timestamptz[]) AS next("id", "at")
+          WHERE t."id" = next."id"`,
+        [due.map((record) => record.id), nextFireAt],
+      );
       return runs;
     });
   }
@@ -393,36 +523,46 @@ export class AutomationRepository
       .where('"automationId" = :id', { id: entity.id })
       .andWhere(kept.length > 0 ? '"id" NOT IN (:...kept)' : 'TRUE', { kept })
       .execute();
-    for (const trigger of entity.triggers) {
-      const row = this.mapper.triggerToRecord(entity, trigger);
+    if (kept.length > 0) {
+      const rows = entity.triggers.map((trigger) =>
+        AutomationTriggerMapper.toRecord(entity, trigger),
+      );
+      // One statement for the set, not one per trigger: at most
+      // MAX_AUTOMATION_TRIGGERS rows, each id once.
       await manager.query(
         `INSERT INTO "automation_trigger"
            ("id", "organizationId", "automationId", "position", "source", "eventType", "config",
             "timezone", "nextFireAt")
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         SELECT t."id", $1, $2, t."position", t."source", t."eventType", t."config"::jsonb,
+                t."timezone", t."nextFireAt"
+           FROM unnest($3::uuid[], $4::integer[], $5::varchar[], $6::varchar[], $7::text[],
+                       $8::varchar[], $9::timestamptz[])
+             AS t("id", "position", "source", "eventType", "config", "timezone", "nextFireAt")
          ON CONFLICT ("id") DO UPDATE SET
            "position" = EXCLUDED."position", "source" = EXCLUDED."source",
            "eventType" = EXCLUDED."eventType", "config" = EXCLUDED."config",
            "timezone" = EXCLUDED."timezone", "nextFireAt" = EXCLUDED."nextFireAt",
            "updatedAt" = now()`,
         [
-          row.id,
-          row.organizationId,
-          row.automationId,
-          row.position,
-          row.source,
-          row.eventType,
-          row.config,
-          row.timezone,
-          row.nextFireAt,
+          entity.organizationId,
+          entity.id,
+          rows.map((row) => row.id),
+          rows.map((row) => row.position),
+          rows.map((row) => row.source),
+          rows.map((row) => row.eventType),
+          rows.map((row) => JSON.stringify(row.config)),
+          rows.map((row) => row.timezone),
+          rows.map((row) => row.nextFireAt),
         ],
       );
-      await manager.delete(AutomationTriggerSubjectOrmEntity, { triggerId: trigger.id });
-      const subjects = this.mapper.subjectsOf(trigger).map((subject) => ({
-        ...subject,
-        triggerId: trigger.id,
-        organizationId: entity.organizationId,
-      }));
+      await manager.delete(AutomationTriggerSubjectOrmEntity, { triggerId: In(kept) });
+      const subjects = entity.triggers.flatMap((trigger) =>
+        subjectsOf(trigger).map((subject) => ({
+          ...subject,
+          triggerId: trigger.id,
+          organizationId: entity.organizationId,
+        })),
+      );
       if (subjects.length > 0) await manager.insert(AutomationTriggerSubjectOrmEntity, subjects);
     }
     // A routine's URL goes with its webhook trigger, in the same transaction,
@@ -456,16 +596,16 @@ export class AutomationRepository
       }),
     ]);
     const revisionById = new Map(revisions.map((revision) => [revision.id, revision]));
+    const triggersOf = new Map<string, AutomationTriggerOrmEntity[]>();
+    for (const trigger of triggers) {
+      const own = triggersOf.get(trigger.automationId);
+      if (own) own.push(trigger);
+      else triggersOf.set(trigger.automationId, [trigger]);
+    }
     return records.flatMap((record) => {
       const revision = revisionById.get(record.currentRevisionId);
       if (!revision) return [];
-      return [
-        this.mapper.toDomain(
-          record,
-          revision,
-          triggers.filter((trigger) => trigger.automationId === record.id),
-        ),
-      ];
+      return [this.mapper.toDomain(record, revision, triggersOf.get(record.id) ?? [])];
     });
   }
 }

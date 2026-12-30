@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { InstallationAddress } from '../../application/pull-request-access.port';
+import type { InstallationAddress } from '../../application/pull-requests/pull-request-access.port';
 
 /**
  * No controller: a bot's answer to an ask on GitHub (a mention, a `bot:`

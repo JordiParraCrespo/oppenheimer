@@ -1,3 +1,5 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
+
 /**
  * The last folder New session used on each host, and that host's home, so a
  * folder session opens where the last one did and the chip can say `~/…`
@@ -24,7 +26,7 @@ export function rememberedFolder(hostId: string): RememberedFolder | null {
 
 export function rememberFolder(hostId: string, folder: RememberedFolder) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...read(), [hostId]: folder }));
+    accountStorage.setItem(STORAGE_KEY, JSON.stringify({ ...read(), [hostId]: folder }));
   } catch {
     // Private browsing, a full quota, storage switched off: nothing is lost
     // but the next visit's starting point.
@@ -33,7 +35,7 @@ export function rememberFolder(hostId: string, folder: RememberedFolder) {
 
 function read(): Record<string, unknown> {
   try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}');
+    const parsed: unknown = JSON.parse(accountStorage.getItem(STORAGE_KEY) ?? '{}');
     return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
   } catch {
     return {};

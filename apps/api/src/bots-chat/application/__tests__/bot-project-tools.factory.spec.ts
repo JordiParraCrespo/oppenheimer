@@ -1,11 +1,13 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { PAGINATION } from '@oppenheimer/shared';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { ArchiveProjectCommand } from '../../../projects/commands/archive-project/archive-project.command';
 import { CreateProjectCommand } from '../../../projects/commands/create-project/create-project.command';
 import { RestoreProjectCommand } from '../../../projects/commands/restore-project/restore-project.command';
 import { UpdateProjectCommand } from '../../../projects/commands/update-project/update-project.command';
-import { ProjectEntity, type ProjectProps } from '../../../projects/domain/project.entity';
 import { ProjectErrors } from '../../../projects/domain/projects.errors';
 import { FindProjectQuery } from '../../../projects/queries/find-project/find-project.query';
 import { FindProjectsQuery } from '../../../projects/queries/find-projects/find-projects.query';
@@ -14,10 +16,16 @@ import { SessionErrors } from '../../../sessions/domain/sessions.errors';
 import type { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
 import { FindSessionsQuery } from '../../../sessions/queries/find-sessions/find-sessions.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotProjectToolsFactory } from '../bot-project-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { projectOf, sessionOf } from '../../__tests__/bot-entities.spec-support';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { projectPageOf } from '../../__tests__/project-page.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { PROJECT_WALK_PAGES_MAX } from '../projects/bot-project-reads.resolver';
+import { BotProjectToolsFactory } from '../projects/bot-project-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * How a bot manages projects (issue #647): it makes, changes and archives
@@ -32,10 +40,11 @@ import type { BotToolContext } from '../bot-tool.factory';
  */
 const owner = emptyScope('owner-1', 'org-1');
 
-const contextOf = (permission: 'auto' | 'full'): BotToolContext => ({
+const contextOf = (permission: BotToolContext['permission']): BotToolContext => ({
   owner,
   organizationId: 'org-1',
   botId: '99999999-9999-4999-8999-999999999999',
+  conversationId: '99999999-9999-4999-8999-999999999999',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'Europe/Madrid',
@@ -57,53 +66,37 @@ const SESSION_ID = '66666666-6666-4666-8666-666666666666';
 const OTHER_SESSION_ID = '88888888-8888-4888-8888-888888888888';
 const INSTALLATION_ID = '77777777-7777-4777-8777-777777777777';
 
-const project = (id: string, name: string, props: Partial<ProjectProps> = {}) =>
-  ProjectEntity.create({
-    id,
-    props: {
-      organizationId: 'org-1',
-      name,
-      slug: name.toLowerCase().replace(/\s+/g, '-'),
-      archivedAt: null,
-      createdByUserId: 'owner-1',
-      repositories: [],
-      defaultHostId: null,
-      defaultAgent: null,
-      isUnassigned: false,
-      ...props,
-    },
-  });
-
 const WORKSPACE = [
-  project(WEBSITE_ID, 'Website'),
-  project(UNASSIGNED_ID, 'Unassigned', { isUnassigned: true }),
-  project(ARCHIVED_ID, 'Old site', { archivedAt: new Date('2026-09-01T00:00:00Z') }),
+  projectOf(WEBSITE_ID, 'Website'),
+  projectOf(UNASSIGNED_ID, 'Unassigned', { isUnassigned: true }),
+  projectOf(ARCHIVED_ID, 'Old site', { archivedAt: new Date('2026-09-01T00:00:00Z') }),
 ];
 
-/** A session as the tools read it: only its id, name, project and state. */
-const session = (props: { projectId?: string; state?: string; id?: string } = {}) =>
-  ({
+const session = (
+  props: { projectId?: string; state?: WorkSessionEntity['state']; id?: string } = {},
+) =>
+  sessionOf({
     id: props.id ?? SESSION_ID,
     name: 'Fix the sitemap',
     projectId: props.projectId ?? WEBSITE_ID,
     state: props.state ?? 'open',
-  }) as unknown as WorkSessionEntity;
+  });
 
 function setup(
   answers: { query?: (query: unknown) => unknown; command?: (command: unknown) => unknown } = {},
-  permission: 'auto' | 'full' = 'auto',
+  permission: BotToolContext['permission'] = 'auto',
 ) {
   const queryBus = {
     execute: vi.fn(async (query: unknown) => {
       if (answers.query) return answers.query(query);
-      if (query instanceof FindProjectsQuery) return WORKSPACE;
+      if (query instanceof FindProjectsQuery) return projectPageOf(WORKSPACE, query);
       return undefined;
     }),
   };
   const commandBus = { execute: vi.fn(async (command: unknown) => answers.command?.(command)) };
   const factory = new BotProjectToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
   );
   const context = contextOf(permission);
   const definition = (name: string) => {
@@ -116,7 +109,7 @@ function setup(
   const runApproved = (name: string, input: Record<string, unknown>) =>
     definition(name).runApproved(
       input,
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
   return { queryBus, commandBus, context, call, runApproved };
@@ -125,7 +118,7 @@ function setup(
 describe('BotProjectToolsFactory', () => {
   describe('create_project', () => {
     it('creates "local SEO" in the owner’s workspace and answers its id', async () => {
-      const { commandBus, call } = setup({ command: () => project(SEO_ID, 'local SEO') });
+      const { commandBus, call } = setup({ command: () => projectOf(SEO_ID, 'local SEO') });
 
       const result = await call('create_project', {
         name: 'local SEO',
@@ -157,12 +150,12 @@ describe('BotProjectToolsFactory', () => {
       expect(result.content).toContain(`Created project ${SEO_ID} "local SEO".`);
     });
 
-    // The regression: a bot created a project, then called start_session for
+    // The regression: a bot created a project, then called sessions_start for
     // its repository without project_id and was refused with no way forward.
-    it('tells the bot to carry the new id into start_session as project_id', async () => {
-      const { call } = setup({ command: () => project(SEO_ID, 'local SEO') });
+    it('tells the bot to carry the new id into sessions_start as project_id', async () => {
+      const { call } = setup({ command: () => projectOf(SEO_ID, 'local SEO') });
       const result = await call('create_project', { name: 'local SEO' });
-      expect(result.content).toContain(`pass project_id ${SEO_ID} to start_session`);
+      expect(result.content).toContain(`pass project_id ${SEO_ID} to sessions_start`);
     });
 
     it('refuses a name a project already has, ignoring case and spaces, and creates nothing', async () => {
@@ -172,6 +165,25 @@ describe('BotProjectToolsFactory', () => {
 
       expect(result.isError).toBe(true);
       expect(result.content).toContain(`A project named "website" already exists: ${WEBSITE_ID}`);
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    // What breaks this: the namesake looked for in a walk over the projects whose
+    // name holds its longest word, which stops after a thousand: a namesake past
+    // them is missed and a second "Website" is made.
+    it('finds a namesake past any walk of the projects, and creates nothing', async () => {
+      const drafts = Array.from(
+        { length: PROJECT_WALK_PAGES_MAX * PAGINATION.MAX_LIMIT },
+        (_, at) => projectOf(randomUUID(), `Website draft ${at}`),
+      );
+      const { commandBus, call } = setup({
+        query: (query) => projectPageOf([...drafts, ...WORKSPACE], query as FindProjectsQuery),
+      });
+
+      const result = await call('create_project', { name: 'Website' });
+
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain(`A project named "Website" already exists: ${WEBSITE_ID}`);
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
 
@@ -185,7 +197,7 @@ describe('BotProjectToolsFactory', () => {
     });
 
     it('makes a second project with the name only when the bot passes allow_same_name', async () => {
-      const { commandBus, call } = setup({ command: () => project(SEO_ID, 'Website') });
+      const { commandBus, call } = setup({ command: () => projectOf(SEO_ID, 'Website') });
 
       const result = await call('create_project', { name: 'Website', allow_same_name: true });
 
@@ -209,13 +221,13 @@ describe('BotProjectToolsFactory', () => {
       });
 
       expect(result.isError).toBe(true);
-      expect(result.content).toContain('repositories: breaks the rule its description gives');
+      expect(result.content).toContain("repositories: breaks the rule in that field's description");
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
 
     it('passes on the projects module’s refusal in words, such as a second Unassigned', async () => {
       const { call } = setup({
-        query: () => [],
+        query: (query) => projectPageOf([], query as FindProjectsQuery),
         command: () => {
           throw new AppError(ProjectErrors.NAME_RESERVED, { detail: 'reserved' });
         },
@@ -230,7 +242,9 @@ describe('BotProjectToolsFactory', () => {
 
   describe('update_project', () => {
     it('renames a project and clears a default, leaving the fields it was not given alone', async () => {
-      const { commandBus, call } = setup({ command: () => project(WEBSITE_ID, 'Marketing site') });
+      const { commandBus, call } = setup({
+        command: () => projectOf(WEBSITE_ID, 'Marketing site'),
+      });
 
       const result = await call('update_project', {
         project_id: WEBSITE_ID,
@@ -247,7 +261,7 @@ describe('BotProjectToolsFactory', () => {
     });
 
     it('refuses a rename onto another project’s name, but not a change of the project’s own case', async () => {
-      const { commandBus, call } = setup({ command: () => project(WEBSITE_ID, 'WEBSITE') });
+      const { commandBus, call } = setup({ command: () => projectOf(WEBSITE_ID, 'WEBSITE') });
 
       const clash = await call('update_project', { project_id: SEO_ID, name: 'website' });
       expect(clash.isError).toBe(true);
@@ -263,7 +277,7 @@ describe('BotProjectToolsFactory', () => {
 
       const result = await call('update_project', { project_id: WEBSITE_ID });
 
-      expect(result.content).toMatch(/^Invalid input: .*nothing to change/);
+      expect(result.content).toMatch(/^Invalid input: .*Nothing to change/);
       expect(queryBus.execute).not.toHaveBeenCalled();
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
@@ -294,7 +308,7 @@ describe('BotProjectToolsFactory', () => {
         }
         return WORKSPACE;
       },
-      command: () => project(WEBSITE_ID, 'Website', { archivedAt: new Date() }),
+      command: () => projectOf(WEBSITE_ID, 'Website', { archivedAt: new Date() }),
     });
 
     it.each(['ask', 'auto'] as const)(
@@ -373,7 +387,7 @@ describe('BotProjectToolsFactory', () => {
   describe('restore_project', () => {
     it('restores an archived project through the projects’ own command, without asking', async () => {
       const { commandBus, context, call } = setup({
-        command: () => ({ project: project(ARCHIVED_ID, 'Old site'), restored: true }),
+        command: () => ({ project: projectOf(ARCHIVED_ID, 'Old site'), restored: true }),
       });
 
       const result = await call('restore_project', { project_id: ARCHIVED_ID });
@@ -395,7 +409,7 @@ describe('BotProjectToolsFactory', () => {
 
       const result = await call('restore_project', { project_id: WEBSITE_ID });
 
-      expect(result.content).toContain('is not archived. Nothing changed.');
+      expect(result.content).toContain('is not archived, so nothing changed.');
     });
 
     it('says a project of another workspace is not found, as the projects module answers', async () => {
@@ -415,7 +429,10 @@ describe('BotProjectToolsFactory', () => {
   describe('move_session', () => {
     it('lists the session under the project, changing nothing else', async () => {
       const { queryBus, commandBus, call } = setup({
-        query: (query) => (query instanceof FindSessionQuery ? session() : WORKSPACE),
+        query: (query) =>
+          query instanceof FindSessionQuery
+            ? session()
+            : projectPageOf(WORKSPACE, query as FindProjectsQuery),
         command: () => ({ sessionId: SESSION_ID, hints: [] }),
       });
 
@@ -438,7 +455,10 @@ describe('BotProjectToolsFactory', () => {
 
     it('refuses a project the owner’s workspace does not hold, moving nothing', async () => {
       const { commandBus, call } = setup({
-        query: (query) => (query instanceof FindSessionQuery ? session() : WORKSPACE),
+        query: (query) =>
+          query instanceof FindSessionQuery
+            ? session()
+            : projectPageOf(WORKSPACE, query as FindProjectsQuery),
       });
 
       const result = await call('move_session', {
@@ -472,7 +492,10 @@ describe('BotProjectToolsFactory', () => {
 
     it('refuses an archived project, moving nothing', async () => {
       const { commandBus, call } = setup({
-        query: (query) => (query instanceof FindSessionQuery ? session() : WORKSPACE),
+        query: (query) =>
+          query instanceof FindSessionQuery
+            ? session()
+            : projectPageOf(WORKSPACE, query as FindProjectsQuery),
       });
 
       const result = await call('move_session', {
@@ -487,7 +510,10 @@ describe('BotProjectToolsFactory', () => {
 
     it('says a session already in the project is there, writing nothing', async () => {
       const { commandBus, call } = setup({
-        query: (query) => (query instanceof FindSessionQuery ? session() : WORKSPACE),
+        query: (query) =>
+          query instanceof FindSessionQuery
+            ? session()
+            : projectPageOf(WORKSPACE, query as FindProjectsQuery),
       });
 
       const result = await call('move_session', { session_id: SESSION_ID, project_id: WEBSITE_ID });
@@ -499,7 +525,10 @@ describe('BotProjectToolsFactory', () => {
 
     it('passes on the sessions module’s refusal of a closed session in words', async () => {
       const { call } = setup({
-        query: (query) => (query instanceof FindSessionQuery ? session() : WORKSPACE),
+        query: (query) =>
+          query instanceof FindSessionQuery
+            ? session()
+            : projectPageOf(WORKSPACE, query as FindProjectsQuery),
         command: () => {
           throw new AppError(SessionErrors.ALREADY_RESOLVED, { detail: 'closed' });
         },
@@ -513,7 +542,10 @@ describe('BotProjectToolsFactory', () => {
 
     it('runs without asking under Auto: a move stays inside Oppenheimer and can be put back', async () => {
       const { context, call } = setup({
-        query: (query) => (query instanceof FindSessionQuery ? session() : WORKSPACE),
+        query: (query) =>
+          query instanceof FindSessionQuery
+            ? session()
+            : projectPageOf(WORKSPACE, query as FindProjectsQuery),
         command: () => ({ sessionId: SESSION_ID, hints: [] }),
       });
 

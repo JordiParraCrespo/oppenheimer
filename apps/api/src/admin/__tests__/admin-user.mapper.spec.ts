@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AdminUserMapper } from '../admin-user.mapper';
+import { AdminUserMapper } from '../infrastructure/admin-user.mapper';
 
 describe('AdminUserMapper.toResponse', () => {
   it('maps a full Better Auth user record', () => {

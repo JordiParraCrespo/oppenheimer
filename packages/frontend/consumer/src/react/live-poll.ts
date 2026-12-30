@@ -5,7 +5,7 @@ import { useStreamCovers } from './workspace-stream-status';
  * Every poll the console runs against the API: how often it asks, and whether
  * it keeps asking while the tab is hidden. A query hook in this package spreads
  * {@link usePollWhile} with its query key; nothing else names an interval, and
- * a feature asks for the hook that already polls (`useHostPresence`). A poll
+ * an app asks for the hook that already polls (`useHostPresence`). A poll
  * stands down while the workspace event stream carries its fact, and only a
  * kind that says so (`streamCanCover: true`) whose read the stream announces
  * in full (`workspace-events.ts`): a new kind keeps polling until someone has
@@ -84,14 +84,13 @@ export const LIVE_POLL = {
   sessionPorts: { interval: 3000, inBackground: false },
   sessionWindows: { interval: 10_000, inBackground: false },
   /**
-   * The PR queue filling the parts of the rows it deferred. The rows are
-   * drawn from the first read; each poll fills a budget more, out of a cache
-   * that keeps what it has, until nothing is left unread. Not in the
-   * background: nobody is watching a page they left, and GitHub's budget is
-   * better spent on the page in front of someone. The stream has no event for
-   * "the read has stopped filling", so it never stands this poll down.
+   * The PR queue while a watched repository is still being read from GitHub
+   * whole (`syncing`): the API's reconciling read is queued as the repository
+   * is watched and takes seconds, and the rows land as it answers. Not in the
+   * background: nobody is watching a page they left. The stream has no event
+   * for "the read has finished", so it never stands this poll down.
    */
-  pullRequestsFilling: { interval: 4000, inBackground: false },
+  pullRequestsSyncing: { interval: 4000, inBackground: false },
   /**
    * A bot's dream after Settings → Memory's Tidy now, until a dream newer
    * than the ask lands (a few minutes at most: one with nothing to tidy
@@ -186,6 +185,32 @@ function intervalFor(kind: LivePollKind, queryHash: string): number {
   return now - began < poll.openingForMs ? poll.openingInterval : poll.interval;
 }
 
+/** The interval a query polls at while `active` holds, and `false` once it does not. */
+function intervalWhile<TData>(
+  kind: LivePollKind,
+  active: boolean | ((data: TData | undefined) => boolean),
+): Poll<TData>['refetchInterval'] {
+  const poll = LIVE_POLL[kind];
+  const opens = 'openingInterval' in poll;
+  // A poll with no opening phase stays a number, which is what it means: one
+  // pace, whoever asks.
+  const paced = (query: PollQuery<TData>) =>
+    opens ? intervalFor(kind, query.queryHash) : poll.interval;
+  if (typeof active === 'function') {
+    return (query) => {
+      if (!active(query.state.data)) {
+        // Settled: forget when it started, so the next thing this query
+        // waits on opens fast rather than continuing an old clock.
+        if (opens) askingSince.delete(query.queryHash);
+        return false;
+      }
+      return paced(query);
+    };
+  }
+  if (!active) return false;
+  return opens ? paced : poll.interval;
+}
+
 /**
  * The options that make a query poll as `kind` says, while `active` holds:
  * `true` for as long as the query is mounted, or a predicate over the rows the
@@ -198,31 +223,9 @@ export function pollWhile<TData>(
   kind: LivePollKind,
   active: boolean | ((data: TData | undefined) => boolean),
 ): Poll<TData> {
-  const poll = LIVE_POLL[kind];
-  const { inBackground } = poll;
-  const opens = 'openingInterval' in poll;
-  // A poll with no opening phase stays a number, which is what it means: one
-  // pace, whoever asks.
-  const paced = (query: PollQuery<TData>) =>
-    opens ? intervalFor(kind, query.queryHash) : poll.interval;
   return {
-    refetchInterval:
-      typeof active === 'function'
-        ? (query) => {
-            if (!active(query.state.data)) {
-              // Settled: forget when it started, so the next thing this query
-              // waits on opens fast rather than continuing an old clock.
-              if (opens) askingSince.delete(query.queryHash);
-              return false;
-            }
-            return paced(query);
-          }
-        : active
-          ? opens
-            ? paced
-            : poll.interval
-          : false,
-    refetchIntervalInBackground: inBackground,
+    refetchInterval: intervalWhile(kind, active),
+    refetchIntervalInBackground: LIVE_POLL[kind].inBackground,
   };
 }
 

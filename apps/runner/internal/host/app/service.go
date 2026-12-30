@@ -6,9 +6,11 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // Options configure the inventory service.
@@ -47,6 +49,27 @@ type Options struct {
 	// version takes `--remote-control` before the switch is turned on.
 	ClaudeHelp func(context.Context) (string, error)
 	Browsers   Browsers
+	// BotTurns runs bots' turns as Claude Code (`bot.turn`), found by
+	// AgentPath. Either nil refuses BotTurn.
+	BotTurns  BotTurnRunner
+	AgentPath func(ctx context.Context, command string) (string, error)
+	// BotHomes keeps bots' homes under git; BotState is the runner's side of
+	// each home (`~/.oppenheimer/bots`), where its git directory lives. A nil
+	// BotHomes lays homes out without history.
+	BotHomes BotHomeRepo
+	BotState string
+	// BotHomeVault keeps each home's bundle off the host after every
+	// commit, and gives one back to a host laying out a home it has not
+	// got: a home moves with its history. Nil keeps homes here only.
+	BotHomeVault BotHomeVault
+	// BotJobs runs bots' jobs; nil refuses them. RunnerPath is this binary,
+	// which a turn and a job call as `opp`.
+	BotJobs    BotJobProcesses
+	RunnerPath string
+	// Socket is the runner's local socket, handed to turns and jobs.
+	Socket string
+	// Now is the clock; nil is time.Now.
+	Now func() time.Time
 }
 
 // Service collects the host inventory.
@@ -72,6 +95,26 @@ type Service struct {
 	remoteControlPolicy RemoteControlPolicies
 	claudeHelp          func(context.Context) (string, error)
 	browsers            Browsers
+	botTurns            BotTurnRunner
+	agentPath           func(ctx context.Context, command string) (string, error)
+	// turning names the bots with a turn running here: one at a time each.
+	turning   map[string]bool
+	turningMu sync.Mutex
+	homeRepo  BotHomeRepo
+	botState  string
+	vault     BotHomeVault
+	// vaultMu sends one home's bundle at a time, so a later commit's never
+	// lands before an earlier one's.
+	vaultMu sync.Mutex
+	// homeNames are the bots' names by home, for `bots/README.md`.
+	homeNames map[string]string
+	jobs      BotJobProcesses
+	runner    string
+	socket    string
+	now       func() time.Time
+	// jobsMu keeps two starts from both passing the cap, and a watcher's
+	// write from crossing a cancel's.
+	jobsMu sync.Mutex
 }
 
 // New builds the service.
@@ -84,13 +127,28 @@ func New(opts Options) *Service {
 		computers: opts.ComputerPolicies, desktop: opts.Desktop,
 		desktopTurn:   make(chan struct{}, 1),
 		browserPolicy: opts.BrowserPolicies, remoteControlPolicy: opts.RemoteControlPolicies, claudeHelp: opts.ClaudeHelp, browsers: opts.Browsers,
+		botTurns: opts.BotTurns, agentPath: opts.AgentPath, turning: map[string]bool{},
+		homeRepo: opts.BotHomes, botState: opts.BotState, vault: opts.BotHomeVault,
+		jobs: opts.BotJobs, runner: opts.RunnerPath, socket: opts.Socket, now: now(opts.Now),
 	}
+}
+
+func now(clock func() time.Time) func() time.Time {
+	if clock == nil {
+		return time.Now
+	}
+	return clock
 }
 
 // Collect inspects the machine. It answers with whatever it could learn even
 // when something is missing, because "tmux is not installed" is a fact to
 // report, not an error to swallow the rest of the inventory for.
 func (s *Service) Collect(ctx context.Context) (domain.Facts, error) {
+	return s.CollectFor(ctx, s.workspace)
+}
+
+// CollectFor is Collect for a host whose sessions would live under workspace.
+func (s *Service) CollectFor(ctx context.Context, workspace string) (domain.Facts, error) {
 	platform, osVersion, err := s.prober.Platform(ctx)
 	if err != nil {
 		return domain.Facts{}, domain.ErrProbe.WithDetail("read the platform: %v", err).WithCause(err)
@@ -105,21 +163,16 @@ func (s *Service) Collect(ctx context.Context) (domain.Facts, error) {
 		User:          user,
 		Home:          home,
 		Root:          root,
-		WorkspacePath: s.workspace,
+		WorkspacePath: workspace,
 		CPUs:          cpus(),
 		RunnerVersion: s.version,
 	}
-	for _, name := range domain.ProbedTools {
-		tool := s.prober.Tool(ctx, name)
-		tool.Name = name
-		tool.Required = required(name)
-		facts.Tools = append(facts.Tools, tool)
-	}
-	if s.workspace != "" {
-		if free, err := s.prober.DiskFree(filepath.Clean(s.workspace)); err == nil {
+	facts.Tools = s.probeTools(ctx)
+	if workspace != "" {
+		if free, err := s.prober.DiskFree(filepath.Clean(workspace)); err == nil {
 			facts.DiskFreeBytes = free
 		}
-		if total, err := s.prober.DiskTotal(filepath.Clean(s.workspace)); err == nil {
+		if total, err := s.prober.DiskTotal(filepath.Clean(workspace)); err == nil {
 			facts.DiskTotalBytes = total
 		}
 	}
@@ -129,6 +182,32 @@ func (s *Service) Collect(ctx context.Context) (domain.Facts, error) {
 		facts.ClaudeAccount = s.account()
 	}
 	return facts, nil
+}
+
+// probesAtOnce is how many tools are asked for their version side by side:
+// most are Node programs, whose start keeps a core busy.
+const probesAtOnce = 4
+
+// probeTools asks for every tool of the inventory, in its order. A tool may
+// take a second to answer, and the control plane waits ten for the hello that
+// carries them all.
+func (s *Service) probeTools(ctx context.Context) []domain.Tool {
+	tools := make([]domain.Tool, len(domain.ProbedTools))
+	places := make(chan struct{}, probesAtOnce)
+	var probes sync.WaitGroup
+	for i, name := range domain.ProbedTools {
+		places <- struct{}{}
+		// What it is if asking for it meets a bug: not found.
+		tools[i].Name, tools[i].Required = name, required(name)
+		crash.GoIn(&probes, "asking for a tool's version", func() {
+			defer func() { <-places }()
+			tool := s.prober.Tool(ctx, name)
+			tool.Name, tool.Required = name, required(name)
+			tools[i] = tool
+		})
+	}
+	probes.Wait()
+	return tools
 }
 
 // Preflight collects the facts afresh, bypassing anything the prober cached,

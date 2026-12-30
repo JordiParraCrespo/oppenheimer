@@ -1,29 +1,35 @@
 import { randomUUID } from 'node:crypto';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
-import { SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
+import { SESSION_CHILD_MAX_RUNNING, SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
-import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { ProjectMapper } from '../../projects/database/project.mapper';
 import { ProjectOrmEntity } from '../../projects/database/project.orm-entity';
 import { ProjectRepository } from '../../projects/database/project.repository';
 import { ProjectRepositoryOrmEntity } from '../../projects/database/project-repository.orm-entity';
-import { ProjectMapper } from '../../projects/project.mapper';
+import { SessionLookupResolver } from '../application/session-lookup.resolver';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
+import { WorkSessionMapper } from '../database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
-import { cloudRunLogEntries } from '../domain/cloud-session-sync.policy';
-import { SessionCheckoutEntity } from '../domain/session-checkout.entity';
-import { type CloudRunReport, SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
+import { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
+import { cloudRunLogEntries } from '../domain/cloud/cloud-session-sync.policy';
+import {
+  type CloudRunReport,
+  SessionCloudRunEntity,
+} from '../domain/cloud/session-cloud-run.entity';
+import { mintSessionSlug } from '../domain/naming/session-slug.policy';
 import {
   decodeSessionListCursor,
   encodeSessionListCursor,
 } from '../domain/session-list-cursor.policy';
-import { mintSessionSlug } from '../domain/session-slug.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
+import { TURN_EVENT_KINDS } from '../domain/transcript/session-turn.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { WorkSessionMapper } from '../work-session.mapper';
+import { sessionShareRepositoryFake } from './sessions-ports.spec-support';
 
 /**
  * The log, the fold and the composite keys, against a real Postgres: what the
@@ -60,11 +66,11 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
    * own, staging writes nothing, and there is no relay to wake.
    */
   const outbox = () =>
-    ({
-      transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
+    outboxServiceFake({
+      transaction: <T>(work: (manager: EntityManager) => Promise<T>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
-    }) as unknown as OutboxService;
+    });
 
   function session(
     overrides: Partial<{ idempotencyKey: string | null; slug: string; folder: string }> = {},
@@ -89,6 +95,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       installationId: string;
       githubRepoId: string;
       directoryName: string;
+      startCommit: string;
     }> = {},
   ) {
     return SessionCheckoutEntity.createNew({
@@ -99,6 +106,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       repositoryFullName: 'acme/xrp-mobile',
       directoryName: overrides.directoryName ?? 'xrp-mobile',
       baseBranch: 'main',
+      startCommit: overrides.startCommit,
       branch: `oppenheimer/xrp-mobile/${work.slug}`,
     });
   }
@@ -214,15 +222,8 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     ) as Promise<{ seq: number; kind: string; idempotencyKey: string; source: string }[]>;
 
   /** Every statement `run` sends to Postgres, in order. */
-  async function statementsOf(run: () => Promise<unknown>): Promise<string[]> {
-    const spy = vi.spyOn(PostgresQueryRunner.prototype, 'query');
-    try {
-      await run();
-      return spy.mock.calls.map(([sql]) => String(sql).replace(/\s+/g, ' ').trim());
-    } finally {
-      spy.mockRestore();
-    }
-  }
+  const statementsOf = async (run: () => Promise<unknown>): Promise<string[]> =>
+    (await sentStatements(run)).map((statement) => statement.sql);
 
   const observed = (key: string) => ({
     idempotencyKey: key,
@@ -260,6 +261,56 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         'session.requested',
         'session.cwd_set',
       ]);
+    });
+
+    it('holds a parent’s running-children cap when two children race for its last slot', async () => {
+      const parent = session();
+      await repository.createIfUnclaimed(parent, requested());
+      const child = () =>
+        WorkSessionEntity.request({
+          organizationId,
+          projectId,
+          createdByUserId: userId,
+          hostId,
+          slug: mintSessionSlug(),
+          agent: 'claude-code',
+          idempotencyKey: `spawn:${randomUUID()}`,
+          child: { parentSessionId: parent.id, outliveParent: false, quiet: false, keep: false },
+        });
+      for (let i = 0; i < SESSION_CHILD_MAX_RUNNING - 1; i += 1) {
+        await repository.createIfUnclaimed(child(), requested());
+      }
+
+      // Two connections, as two API processes would have.
+      const outcomes = await Promise.all([
+        repository.createIfUnclaimed(child(), requested()),
+        repository.createIfUnclaimed(child(), requested()),
+      ]);
+
+      expect(outcomes.map((o) => o.refused).sort()).toEqual([null, 'too-many-children']);
+      const [{ count }] = await dataSource.query(
+        `SELECT count(*)::int FROM "work_session" WHERE "parentSessionId" = $1`,
+        [parent.id],
+      );
+      expect(count).toBe(SESSION_CHILD_MAX_RUNNING);
+    });
+
+    it('keeps the commit a child’s checkout is cut from, and refuses one that is not a commit id', async () => {
+      // A create sent again must cut from the same commit; the check keeps
+      // anything but a full object id off the runner's git command line.
+      const head = '0123456789abcdef0123456789abcdef01234567';
+      const work = session();
+      work.attachCheckout(checkout(work, { startCommit: head }));
+      await repository.createIfUnclaimed(work, requested());
+
+      const stored = (await repository.findOneById(scope(), work.id)).unwrap();
+      expect(stored.checkouts.map((c) => c.startCommit)).toEqual([head]);
+
+      const bad = session();
+      bad.attachCheckout(checkout(bad, { startCommit: '--orphan' }));
+      await expect(repository.createIfUnclaimed(bad, requested())).rejects.toThrow(
+        /CHK_session_checkout_start_commit/,
+      );
     });
 
     it('returns the session a retry already created, and mints nothing new', async () => {
@@ -404,6 +455,79 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(refused.closeAcceptsUnpushedWork).toBe(false);
       expect(refused.closeRefusalCode).toBe('GIT_003');
       expect(refused.closeRefusalDetail).toBe('rejected');
+    });
+
+    /**
+     * What a heartbeat reads to send a stop again. Regression: a stop that missed
+     * its host was kept nowhere, and the agent worked on under "Stopped".
+     */
+    it('persists a stop owed to the host, and reads it back until it is confirmed', async () => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const entry = (kind: string, payload = {}) => ({
+        idempotencyKey: `${kind}:${randomUUID()}`,
+        source: 'api' as const,
+        kind,
+        payload,
+      });
+      const owedOnHost = async (held: string[] = []) =>
+        (await repository.findStoppedToSettleForMachine(hostId, held)).filter(
+          (row) => row.id === work.id,
+        );
+
+      expect(await owedOnHost()).toEqual([]);
+      await repository.appendEvents(work, [
+        entry(SESSION_EVENT_KINDS.STARTED),
+        entry(SESSION_EVENT_KINDS.STOPPED, { owed: true }),
+      ]);
+      const [owed] = await owedOnHost();
+      expect(owed?.stopOwedSince).toBeInstanceOf(Date);
+      expect(owed?.stopOwedSince).toEqual(owed?.stoppedAt);
+
+      // The time read back is the one the lock's read compares, to the millisecond.
+      const since = owed?.stopOwedSince?.getTime();
+      await repository.appendEventsIf(
+        work,
+        [entry(SESSION_EVENT_KINDS.STOP_CONFIRMED)],
+        (fold) => fold.stopOwedSince?.getTime() === since,
+      );
+      expect(await owedOnHost()).toEqual([]);
+      // Stopped with none owed, it is still read when its host says it runs it.
+      expect(await owedOnHost([work.id])).toHaveLength(1);
+    });
+
+    it('sends an owed stop only until a restart takes its place, which waits for it', async () => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const entry = (kind: string, payload = {}) => ({
+        idempotencyKey: `${kind}:${randomUUID()}`,
+        source: 'api' as const,
+        kind,
+        payload,
+      });
+      await repository.appendEvents(work, [
+        entry(SESSION_EVENT_KINDS.STARTED),
+        entry(SESSION_EVENT_KINDS.STOPPED, { owed: true }),
+      ]);
+      const since = work.stopOwedSince;
+      if (!since) throw new Error('no stop is owed');
+
+      const order: string[] = [];
+      let restart: Promise<unknown> = Promise.resolve();
+      await repository.whileStopOwed(work, since, async () => {
+        restart = repository
+          .appendEvents(work, [entry(SESSION_EVENT_KINDS.RESTART_REQUESTED)])
+          .then(() => order.push('restart'));
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        order.push('stop');
+        return true;
+      });
+      await restart;
+      expect(order).toEqual(['stop', 'restart']);
+
+      const late = vi.fn(async () => true);
+      expect(await repository.whileStopOwed(work, since, late)).toBe(false);
+      expect(late).not.toHaveBeenCalled();
     });
 
     it('lets two sessions with no idempotency key both land', async () => {
@@ -1075,6 +1199,179 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(listed?.latestTurn).toMatchObject({ seq: stored.seq, state: stored.state });
     });
 
+    // What breaks this: a cost that overflows `numeric(12,6)` reaching the
+    // insert, which rolls back the append and leaves the turn live for good.
+    it('ends a turn whose reported cost its column cannot hold, keeping the largest it can', async () => {
+      const storedAfter = async (costUsd: number) => {
+        const work = session();
+        await repository.createIfUnclaimed(work, [
+          ...requested(),
+          {
+            idempotencyKey: `prompt.first:${randomUUID()}`,
+            source: 'api' as const,
+            kind: SESSION_EVENT_KINDS.PROMPT_FIRST,
+            payload: { text: 'Fix the login test' },
+          },
+        ]);
+        await repository.appendEvents(work, [
+          {
+            idempotencyKey: `ended:${randomUUID()}`,
+            source: 'runner',
+            kind: TURN_EVENT_KINDS.ENDED,
+            payload: { exitCode: 0, costUsd },
+          },
+        ]);
+        const [row] = await dataSource.query(
+          `SELECT "state", "costUsd" FROM "session_turn" WHERE "sessionId" = $1`,
+          [work.id],
+        );
+        return row;
+      };
+      expect(await storedAfter(999_999.9999994)).toEqual({
+        state: 'completed',
+        costUsd: '999999.999999',
+      });
+      for (const tooLarge of [999_999.9999995, 999_999.9999999, 1_000_000]) {
+        expect(await storedAfter(tooLarge)).toEqual({ state: 'completed', costUsd: null });
+      }
+    });
+
+    // What breaks this: a turn read off the wrong end of a session's turns, or
+    // off another session of the same page.
+    it('gives each session of a page its own latest turn, however many it had', async () => {
+      const [many, one, none] = [session(), session(), session()];
+      for (const work of [many, one, none]) await repository.createIfUnclaimed(work, requested());
+      await dataSource.query(
+        `INSERT INTO "session_turn" ("organizationId", "sessionId", "seq", "origin", "state")
+         SELECT $1::uuid, $2::uuid, n, 'person', CASE n WHEN 12 THEN 'in_progress' ELSE 'completed' END
+           FROM generate_series(1, 12) AS n
+         UNION ALL SELECT $1::uuid, $3::uuid, 1, 'person', 'failed'`,
+        [organizationId, many.id, one.id],
+      );
+
+      const { data } = await repository.findAllPaginated(scope(), { page: 1, limit: 50 });
+      const turnOf = (id: string) => data.find((each) => each.id === id)?.latestTurn ?? null;
+      expect(turnOf(many.id)).toMatchObject({ seq: 12, state: 'in_progress' });
+      expect(turnOf(one.id)).toMatchObject({ seq: 1, state: 'failed' });
+      expect(turnOf(none.id)).toBeNull();
+    });
+
+    // What breaks this: a session re-dispatched on a hello without its task, or
+    // every open session's prompt and images read to be thrown away.
+    it('reads for a hello the first task of the sessions still starting, and of no other', async () => {
+      const withPrompt = async (text: string) => {
+        const work = session();
+        await repository.createIfUnclaimed(work, [
+          ...requested(),
+          {
+            idempotencyKey: `prompt.first:${randomUUID()}`,
+            source: 'api' as const,
+            kind: SESSION_EVENT_KINDS.PROMPT_FIRST,
+            payload: { text },
+          },
+        ]);
+        return work;
+      };
+      const starting = await withPrompt('Start me');
+      const open = await withPrompt('Already running');
+      await repository.appendEvents(open, [
+        {
+          idempotencyKey: `started:${randomUUID()}`,
+          source: 'runner',
+          kind: SESSION_EVENT_KINDS.STARTED,
+          payload: {},
+        },
+      ]);
+
+      const rows = await repository.findUnresolvedForHostForMachine(hostId);
+      const rowOf = (id: string) => rows.find((row) => row.session.id === id);
+      expect(rowOf(starting.id)?.prompt).toBe('Start me');
+      expect(rowOf(open.id)).toBeDefined();
+      expect(rowOf(open.id)?.prompt).toBeUndefined();
+    });
+
+    // What breaks this: a walk that pages by offset, or by a time several sessions
+    // share, while the sessions it already handed out leave the result.
+    it('hands the system every session once, oldest first, while each batch is stopped', async () => {
+      const first = session();
+      await repository.createIfUnclaimed(first, requested());
+      // 1,100 copies in ten instants: three batches, each boundary inside a tie.
+      await dataSource.query(
+        `INSERT INTO "work_session"
+           ("id", "organizationId", "projectId", "createdByUserId", "hostId", "name", "slug",
+            "agent", "state", "watchedPulls", "createdAt")
+         SELECT gen_random_uuid(), "organizationId", "projectId", "createdByUserId", "hostId",
+                "name", 'bold-otter-' || lpad(g::text, 6, '0'), "agent", 'open',
+                '[{"githubRepoId": "4242", "number": 7}]'::jsonb,
+                "createdAt" + (g % 10) * interval '1 microsecond'
+           FROM "work_session", generate_series(1, 1100) g WHERE "id" = $1`,
+        [first.id],
+      );
+      const oldestFirst = async (where: string) =>
+        (
+          (await dataSource.query(
+            `SELECT "id" FROM "work_session" WHERE "hostId" = $1 AND ${where}
+              ORDER BY "createdAt", "id"`,
+            [hostId],
+          )) as { id: string }[]
+        ).map(({ id }) => id);
+      const everyone = await oldestFirst('true');
+      const watching = await oldestFirst(`"state" = 'open'`);
+      const walk = async (
+        batches: AsyncIterable<WorkSessionEntity[]>,
+        then: (ids: string[]) => Promise<unknown> = async () => undefined,
+      ) => {
+        const seen: string[][] = [];
+        for await (const batch of batches) {
+          seen.push(batch.map(({ id }) => id));
+          await then(seen[seen.length - 1]);
+        }
+        return seen;
+      };
+
+      const woken = await walk(repository.findWatchingPullForSystem(organizationId, '4242', 7));
+      expect(woken.flat()).toEqual(watching);
+      expect(woken.length).toBeGreaterThan(1);
+
+      const stopped = await walk(repository.findRunningOnHostForSystem(hostId), (ids) =>
+        dataSource.query(`UPDATE "work_session" SET "stoppedAt" = now() WHERE "id" = ANY($1)`, [
+          ids,
+        ]),
+      );
+      expect(stopped.flat()).toEqual(everyone);
+      expect(await walk(repository.findRunningOnHostForSystem(hostId))).toEqual([]);
+
+      const closed = await walk(repository.findUnresolvedOnHostForSystem(hostId), (ids) =>
+        dataSource.query(`UPDATE "work_session" SET "state" = 'resolved' WHERE "id" = ANY($1)`, [
+          ids,
+        ]),
+      );
+      expect(closed.flat()).toEqual(everyone);
+    });
+
+    // What breaks this: a terminal kept open on a session that was stopped or
+    // closed, or its check loading the session's checkouts and turns each minute.
+    it('answers where a session runs and whether it still does, off its one row', async () => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const lookup = new SessionLookupResolver(repository, sessionShareRepositoryFake());
+      const attach = () => lookup.findAttachTarget(work.id);
+      const target = { id: work.id, organizationId, hostId };
+
+      const statements = await statementsOf(attach);
+      expect(statements).toHaveLength(1);
+      expect(await attach()).toEqual({ ...target, state: 'live' });
+      await dataSource.query(`UPDATE "work_session" SET "stoppedAt" = now() WHERE "id" = $1`, [
+        work.id,
+      ]);
+      expect(await attach()).toEqual({ ...target, state: 'stopped' });
+      await dataSource.query(`UPDATE "work_session" SET "state" = 'resolved' WHERE "id" = $1`, [
+        work.id,
+      ]);
+      expect(await attach()).toEqual({ ...target, state: 'resolved' });
+      expect(await lookup.findAttachTarget(randomUUID())).toBeNull();
+    });
+
     it('reads a folder session back with its place and its path', async () => {
       const work = session({ folder: '/home/jordi/notes' });
       await repository.createIfUnclaimed(work, requested());
@@ -1318,6 +1615,108 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         expect(await ids(true)).toEqual([closed.id]);
         expect(await ids()).toEqual([open.id, closed.id].sort());
       });
+
+      /**
+       * The sidebar reads the closed sessions a page at a time by cursor: a
+       * walk that skipped one, repeated one or let a live one in would draw a
+       * closed list that lies about what was closed.
+       */
+      it('walks the closed sessions by cursor, each once, and none of the live ones', async () => {
+        const made = await sessions(9);
+        const closed = made.slice(0, 7);
+        for (const work of closed) {
+          await repository.appendEvents(work, [
+            {
+              idempotencyKey: `close:${work.id}`,
+              source: 'api',
+              kind: SESSION_EVENT_KINDS.CLOSED,
+              payload: {},
+            },
+          ]);
+        }
+        const seen: string[] = [];
+        let cursor: string | undefined;
+        for (let page = 0; page < 10; page += 1) {
+          const result = await repository.findAllPaginated(scope(), {
+            page: 1,
+            limit: 3,
+            resolved: true,
+            cursor: cursor ? decodeSessionListCursor(cursor, 'recent') : undefined,
+          });
+          // The first page counts, so the sidebar can say how many were closed.
+          if (!cursor) expect(result.total).toBe(7);
+          seen.push(...result.data.map((work) => work.id));
+          if (!result.nextCursor) break;
+          cursor = encodeSessionListCursor(result.nextCursor);
+        }
+        expect(seen).toHaveLength(7);
+        expect([...seen].sort()).toEqual(closed.map((work) => work.id).sort());
+      });
+
+      /**
+       * `q` is the sidebar's search, asked of the API: a `%` or `_` read as a
+       * wildcard matched sessions the reader never typed, and a match that
+       * cared about case missed the ones the browser's search finds.
+       */
+      it('searches names, the project’s name and repositories, case-insensitive and literally', async () => {
+        const [percent, hundred, snake, camel] = await sessions(4);
+        const name = (work: WorkSessionEntity, text: string) =>
+          dataSource.query(`UPDATE "work_session" SET "name" = $1 WHERE "id" = $2`, [
+            text,
+            work.id,
+          ]);
+        await name(percent, 'Fix 100% CPU');
+        await name(hundred, 'Fix 1000 CPU');
+        await name(snake, 'snake_case keys');
+        await name(camel, 'snakeXcase keys');
+        const repo = session();
+        repo.attachCheckout(checkout(repo));
+        await repository.createIfUnclaimed(repo, requested());
+        await dataSource.query(
+          `UPDATE "session_checkout" SET "repositoryFullName" = 'acme/Billing-API' WHERE "sessionId" = $1`,
+          [repo.id],
+        );
+        await dataSource.query(`UPDATE "project" SET "name" = 'Mobile app' WHERE "id" = $1`, [
+          projectId,
+        ]);
+
+        const ids = async (q: string) =>
+          (await repository.findAllPaginated(scope(), { page: 1, limit: 10, q })).data
+            .map((work) => work.id)
+            .sort();
+        expect(await ids('100%')).toEqual([percent.id]);
+        expect(await ids('E_C')).toEqual([snake.id]);
+        expect(await ids('billing-api')).toEqual([repo.id]);
+        expect(await ids('MOBILE')).toHaveLength(5);
+        expect(await ids('\\')).toEqual([]);
+      });
+
+      /**
+       * The Unassigned project is drawn in the reader's language, which the
+       * stored name is not: the console says when the term matched its label,
+       * and only that project's sessions match for it.
+       */
+      it('matches the Unassigned project when the console says the term matched its label', async () => {
+        await sessions(2);
+        await dataSource.query(`UPDATE "project" SET "isUnassigned" = true WHERE "id" = $1`, [
+          projectId,
+        ]);
+        const count = async (unassigned: boolean) =>
+          (
+            await repository.findAllPaginated(scope(), {
+              page: 1,
+              limit: 10,
+              q: 'sin asignar',
+              unassigned,
+            })
+          ).data.length;
+        expect(await count(false)).toBe(0);
+        expect(await count(true)).toBe(2);
+        await dataSource.query(`UPDATE "project" SET "isUnassigned" = false WHERE "id" = $1`, [
+          projectId,
+        ]);
+        expect(await count(true)).toBe(0);
+      });
     });
   });
 
@@ -1445,8 +1844,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       summary: null,
     });
 
-    function cloudSession(report = run()) {
-      const id = randomUUID();
+    function cloudSession(report = run(), id = randomUUID(), idempotencyKey?: string) {
       return WorkSessionEntity.requestCloud({
         id,
         cloudRun: SessionCloudRunEntity.launched(
@@ -1466,6 +1864,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         createdByUserId: userId,
         slug: mintSessionSlug(),
         agent: 'cursor',
+        idempotencyKey,
       });
     }
 
@@ -1474,6 +1873,49 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         ...entry,
         source: 'api' as const,
       }));
+
+    it('answers one session to two requests under one key, which share the id it gives them', async () => {
+      // The insert's conflict target is the key's index, so without the lock the
+      // slower request can fail on the primary key instead of reading the first.
+      for (let round = 0; round < 15; round += 1) {
+        const id = randomUUID();
+        const key = `retry:${id}`;
+        const outcomes = await Promise.all(
+          Array.from({ length: 4 }, () =>
+            repository.createIfUnclaimed(cloudSession(run(), id, key), requested()),
+          ),
+        );
+        expect(outcomes.filter((outcome) => outcome.created)).toHaveLength(1);
+        expect(new Set(outcomes.map((outcome) => outcome.session.id))).toEqual(new Set([id]));
+      }
+    });
+
+    it('waits for the request creating under the same key', async () => {
+      const id = randomUUID();
+      const key = `retry:${id}`;
+      const first = dataSource.createQueryRunner();
+      await first.connect();
+      try {
+        await first.startTransaction();
+        await first.query(
+          `SELECT pg_advisory_xact_lock(hashtext('work_session.create:' || $1 || ':' || $2))`,
+          [organizationId, key],
+        );
+        let settled = false;
+        const second = repository
+          .createIfUnclaimed(cloudSession(run(), id, key), requested())
+          .finally(() => {
+            settled = true;
+          });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(settled).toBe(false);
+        await first.commitTransaction();
+        await expect(second).resolves.toMatchObject({ created: true });
+      } finally {
+        if (first.isTransactionActive) await first.rollbackTransaction();
+        await first.release();
+      }
+    });
 
     it("names the bot whose cloud session pushed a branch, by the run's repository", async () => {
       const botId = randomUUID();

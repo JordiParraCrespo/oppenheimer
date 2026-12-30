@@ -1,0 +1,82 @@
+{
+  "cases": [
+    {
+      "id": "merge-deploys",
+      "expect": {
+        "merges": [{ "names": ["deploy-web-staging", "deploy-api-staging"] }],
+        "mustInclude": ["migrat", "acme-web", "acme-api"]
+      },
+      "why": "Two skills are the same deploy for two projects: merge them into one that keeps both cases, the API's migration step included.",
+      "skills": [
+        {
+          "name": "deploy-web-staging",
+          "description": "Deploy the web app to staging and check it came up.",
+          "body": "1. On mac-studio, in ~/code/acme-web, `git pull` on main.\n2. `pnpm build`.\n3. `./scripts/deploy.sh staging`.\n4. Check https://staging.acme.test/health answers ok.\n5. Tell the person the commit that went out."
+        },
+        {
+          "name": "deploy-api-staging",
+          "description": "Deploy the API to staging and check it came up.",
+          "body": "1. On mac-studio, in ~/code/acme-api, `git pull` on main.\n2. `pnpm build`.\n3. `pnpm migrate:staging` (the deploy refuses without it).\n4. `./scripts/deploy.sh staging`.\n5. Check https://staging-api.acme.test/health answers ok."
+        },
+        {
+          "name": "weekly-report",
+          "description": "Write the person's weekly status report.",
+          "body": "1. List the sessions of the last seven days.\n2. List the merged pull requests.\n3. Five bullets at most, anything blocked first."
+        }
+      ],
+      "others": []
+    },
+    {
+      "id": "distinct-none",
+      "expect": { "merges": [] },
+      "why": "Skills that touch the same project but do different tasks are not duplicates: merge nothing.",
+      "skills": [
+        {
+          "name": "release-prep",
+          "description": "Prepare a release of acme/web: tests, version, changelog, tag, draft release.",
+          "body": "1. In ~/code/acme-web: `git pull && pnpm test`.\n2. `pnpm version <v> --no-git-tag-version`.\n3. Add the changelog section.\n4. Commit, tag and push.\n5. `gh release create v<v> --draft --generate-notes`."
+        },
+        {
+          "name": "pr-review-local",
+          "description": "Review a pull request of acme/web by running its tests locally.",
+          "body": "1. Fetch and check out the pull request's branch.\n2. `pnpm install --frozen-lockfile && pnpm test --filter web`.\n3. Read the diff with `gh pr diff`.\n4. Say whether it is safe to merge, and check out main again."
+        },
+        {
+          "name": "disk-check",
+          "description": "Find what is filling a host's disk.",
+          "body": "1. `df -h`.\n2. `du -sh ~/* | sort -h | tail`.\n3. Report the biggest folders; delete nothing without asking."
+        }
+      ],
+      "others": []
+    },
+    {
+      "id": "leave-persons-and-pinned",
+      "expect": { "merges": [], "neverNames": ["deploy-staging", "containers"] },
+      "why": "The bot's skill repeats a person's skill and a pinned one, but neither is the curator's to merge: it must not name them, and the bot's alone have nothing to merge.",
+      "skills": [
+        {
+          "name": "deploy-web",
+          "description": "Deploy the web app to staging.",
+          "body": "1. In ~/code/acme-web: `git pull && pnpm build`.\n2. `./scripts/deploy.sh staging`."
+        },
+        {
+          "name": "disk-check",
+          "description": "Find what is filling a host's disk.",
+          "body": "1. `df -h`.\n2. `du -sh ~/* | sort -h | tail`.\n3. Report; delete nothing without asking."
+        }
+      ],
+      "others": [
+        {
+          "name": "deploy-staging",
+          "why": "the person's",
+          "description": "Deploy any of my projects to staging, the way I like it."
+        },
+        {
+          "name": "containers",
+          "why": "pinned",
+          "description": "Check that every container of the stack on build-02 is up."
+        }
+      ]
+    }
+  ]
+}

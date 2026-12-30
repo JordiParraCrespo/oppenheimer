@@ -1,9 +1,11 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
 import { UserEntity } from '../../../../users/domain/user.entity';
 import { Email } from '../../../../users/domain/value-objects/email.value-object';
+import { profileAuthFake } from '../../../__tests__/profile-ports.spec-support';
 import type { ProfileAuthPort } from '../../../infrastructure/profile-auth.port';
 import { ChangeEmailCommand } from '../change-email.command';
 import { ChangeEmailCommandHandler } from '../change-email.command-handler';
@@ -37,7 +39,7 @@ describe('ChangeEmailCommandHandler', () => {
   beforeEach(() => {
     users = { findOneById: vi.fn().mockResolvedValue(Some(makeUser())) };
     auth = { requestEmailChange: vi.fn().mockResolvedValue(undefined) };
-    handler = new ChangeEmailCommandHandler(users as UserRepositoryPort, auth as ProfileAuthPort);
+    handler = new ChangeEmailCommandHandler(userRepositoryFake(users), profileAuthFake(auth));
   });
 
   it('asks for a link to the new address, normalized', async () => {
@@ -60,7 +62,7 @@ describe('ChangeEmailCommandHandler', () => {
   });
 
   it('reports a missing profile', async () => {
-    users.findOneById = vi.fn().mockResolvedValue(None);
+    vi.mocked(users.findOneById).mockResolvedValue(None);
 
     const error = await handler
       .execute(new ChangeEmailCommand({ headers, userId: 'ghost', newEmail: 'a@b.example' }))

@@ -1,9 +1,10 @@
 'use client';
 
-import { ChevronDownIcon, ChevronUpIcon, FolderIcon, LayersIcon, PlayIcon, PlusIcon, TerminalIcon } from 'lucide-react';
+import { ArrowDownIcon, FolderIcon, LayersIcon, PlayIcon, PlusIcon, TerminalIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
+import { Button } from './button';
 import { Checkbox } from './checkbox';
 import { dragIgnore, SortableGroup } from './drag';
 import { Kbd } from './kbd';
@@ -27,9 +28,10 @@ import { variedWidth } from '../internal/varied-width';
  * - `TaskColumn`: the head (the status on `StatusDot`, the count in mono, a
  *   + to add)
  *   over a tray on the hover wash, 12px round, that tints toward the
- *   selected wash while a card would land in it. Its `foot` is the
- *   `TaskColumnAdd` button or a `TaskComposer`, and under it, in a column
- *   that folds some of its cards away (Done's older ones), `TaskColumnMore`.
+ *   selected wash while a card would land in it. Its `foot` follows the
+ *   cards: `TaskColumnLoadMore` while the column has cards not read yet (or
+ *   the failure of that read in its place), then `TaskColumnDivider`, then the
+ *   `TaskColumnAdd` button or a `TaskComposer`.
  * - `TaskCard`: the card in the tray — a round `Checkbox` (green when
  *   done, the title then struck and muted), the title, two lines of notes,
  *   the project and milestone, the due date in mono (red when overdue, full ink
@@ -69,7 +71,8 @@ function TaskBoard({ className, children, ...props }: React.ComponentProps<'div'
   return (
     <div
       data-slot="task-board"
-      className={cn('overflow-x-auto overscroll-x-contain [scrollbar-width:none]', className)}
+      // The padding is room for a column header's focus outline, which the scroll box would cut.
+      className={cn('-mt-1 overflow-x-auto overscroll-x-contain pt-1 [scrollbar-width:none]', className)}
       {...props}
     >
       <div className="grid auto-cols-[minmax(272px,1fr)] grid-flow-col items-start gap-3">{children}</div>
@@ -135,9 +138,9 @@ function TaskColumn({
   );
 }
 
-/** A quiet row at a column's foot, under its cards: Add task, and the fold. */
+/** A quiet row at a column's foot, under its cards: Add task. */
 const COLUMN_FOOT_ROW =
-  'flex h-(--control-h-md) items-center gap-2 rounded-sm px-2.5 text-sm text-fg-subtle outline-none transition-colors duration-fast ease-standard hover:bg-control-hover hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5';
+  'flex h-(--control-h-md) items-center gap-2 rounded-sm px-2.5 text-sm text-fg-subtle transition-colors duration-fast ease-standard hover:bg-control-hover hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5';
 
 /** The column's foot: "+ Add task", quiet until hovered. */
 function TaskColumnAdd({ className, children, ...props }: React.ComponentProps<'button'>) {
@@ -158,36 +161,52 @@ function TaskColumnAdd({ className, children, ...props }: React.ComponentProps<'
 }
 
 /**
- * The column's fold: "Show 52 older" while cards are folded away, "Hide
- * older" once they show, in the same quiet ink as "Add task" with a chevron
- * that points where the cards go. `expanded` says which, to the eye and to
- * assistive technology.
+ * The column's next page: "Load more" right after the last card read, on the
+ * card's own frame (its width, radius and padding) in a quiet ink, with an
+ * arrow down to where the cards will come. It is a `Button`, so `pending` and
+ * `pendingLabel` say a page is on its way.
  */
-function TaskColumnMore({
-  expanded = false,
+function TaskColumnLoadMore({
   className,
   children,
   ...props
-}: React.ComponentProps<'button'> & { expanded?: boolean }) {
-  const Icon = expanded ? ChevronUpIcon : ChevronDownIcon;
+}: Omit<React.ComponentProps<typeof Button>, 'variant' | 'size' | 'block'>) {
   return (
-    <button
-      type="button"
-      data-slot="task-column-more"
-      aria-expanded={expanded}
+    <Button
+      data-slot="task-column-load-more"
+      variant="ghost"
+      block
       className={cn(
-        COLUMN_FOOT_ROW,
+        'h-auto justify-start gap-2 rounded-md border-border-subtle py-3 pr-3 pl-2.5 font-normal text-fg-muted transition-colors hover:border-border hover:text-fg focus-visible:outline-2 focus-visible:outline-ring active:scale-100 [&_svg]:size-3.5',
         className,
       )}
       {...props}
     >
-      <Icon aria-hidden />
+      <ArrowDownIcon aria-hidden />
       {children}
-    </button>
+    </Button>
+  );
+}
+
+/** The hairline between a column's cards (and Load more) and its Add task. */
+function TaskColumnDivider({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="task-column-divider"
+      role="none"
+      className={cn('mx-1 h-px shrink-0 bg-border-subtle', className)}
+      {...props}
+    />
   );
 }
 
 type TaskDueTone = 'default' | 'soon' | 'overdue';
+
+const DUE_INK: Record<TaskDueTone, string> = {
+  overdue: 'text-danger',
+  soon: 'text-fg',
+  default: 'text-fg-muted',
+};
 
 type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
 
@@ -200,6 +219,29 @@ const PRIORITY_INK: Record<TaskPriority, string> = {
 };
 const BAR_X = [1.5, 6.5, 11.5] as const;
 const BAR_TOP = [9, 5.5, 2] as const;
+
+function PriorityShape({ priority }: { priority: TaskPriority | null }) {
+  if (priority === 'urgent') {
+    return (
+      <path
+        fillRule="evenodd"
+        d="M4 1h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3ZM7 4h2v5.5H7Zm0 6.75h2v2H7Z"
+      />
+    );
+  }
+  if (!priority) return BAR_X.map((x) => <rect key={x} x={x} y={7.25} width={3} height={1.5} rx={0.75} />);
+  return BAR_X.map((x, index) => (
+    <rect
+      key={x}
+      x={x}
+      y={BAR_TOP[index]}
+      width={3}
+      height={14 - BAR_TOP[index]}
+      rx={1}
+      opacity={index < LIT_BARS[priority] ? 1 : 0.3}
+    />
+  ));
+}
 
 /**
  * A task's priority, 16 by 16 on its own grid and sized by the caller
@@ -228,26 +270,7 @@ function TaskPriorityIcon({
       {...props}
     >
       {label ? <title>{label}</title> : null}
-      {priority === 'urgent' ? (
-        <path
-          fillRule="evenodd"
-          d="M4 1h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3ZM7 4h2v5.5H7Zm0 6.75h2v2H7Z"
-        />
-      ) : priority ? (
-        BAR_X.map((x, index) => (
-          <rect
-            key={x}
-            x={x}
-            y={BAR_TOP[index]}
-            width={3}
-            height={14 - BAR_TOP[index]}
-            rx={1}
-            opacity={index < LIT_BARS[priority] ? 1 : 0.3}
-          />
-        ))
-      ) : (
-        BAR_X.map((x) => <rect key={x} x={x} y={7.25} width={3} height={1.5} rx={0.75} />)
-      )}
+      <PriorityShape priority={priority} />
     </svg>
   );
 }
@@ -348,7 +371,7 @@ function TaskCard({
                 data-tone={dueTone}
                 className={cn(
                   'figures shrink-0 text-micro',
-                  dueTone === 'overdue' ? 'text-danger' : dueTone === 'soon' ? 'text-fg' : 'text-fg-muted',
+                  DUE_INK[dueTone],
                 )}
               >
                 {due}
@@ -365,7 +388,7 @@ function TaskCard({
           title={startLabel}
           onClick={onStart}
           {...dragIgnore}
-          className="absolute top-2 right-2 flex size-(--control-h-sm) items-center justify-center rounded-pill bg-hover-surface text-fg-muted opacity-0 outline-none transition-[opacity,background-color,color] duration-fast ease-standard group-hover/task:opacity-100 hover:bg-control-hover hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+          className="absolute top-2 right-2 flex size-(--control-h-sm) items-center justify-center rounded-pill bg-hover-surface text-fg-muted opacity-0 transition-[opacity,background-color,color] duration-fast ease-standard group-hover/task:opacity-100 hover:bg-control-hover hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
         >
           <PlayIcon className="size-3.5" aria-hidden />
         </button>
@@ -462,7 +485,7 @@ function TaskSessionChip({
       data-state={state}
       {...dragIgnore}
       className={cn(
-        'mt-0.5 flex h-(--control-h-sm) w-full min-w-0 items-center gap-[7px] rounded-sm bg-hover-surface px-2 text-left text-xs text-fg outline-none transition-colors duration-instant ease-standard hover:bg-control-hover focus-visible:outline-2 focus-visible:outline-ring',
+        'mt-0.5 flex h-(--control-h-sm) w-full min-w-0 items-center gap-[7px] rounded-sm bg-hover-surface px-2 text-left text-xs text-fg transition-colors duration-instant ease-standard hover:bg-control-hover focus-visible:outline-2 focus-visible:outline-ring',
         className,
       )}
       {...props}
@@ -566,5 +589,5 @@ function TaskMarquee({
   );
 }
 
-export { TASK_STATUS_STATE, TaskBoard, TaskCard, TaskCardSkeleton, TaskColumn, TaskColumnAdd, TaskColumnMore, TaskComposer, TaskMarquee, TaskPriorityIcon, TaskSelectionBar, TaskSessionChip };
+export { TASK_STATUS_STATE, TaskBoard, TaskCard, TaskCardSkeleton, TaskColumn, TaskColumnAdd, TaskColumnDivider, TaskColumnLoadMore, TaskComposer, TaskMarquee, TaskPriorityIcon, TaskSelectionBar, TaskSessionChip };
 export type { TaskDueTone, TaskPriority, TaskStatus };

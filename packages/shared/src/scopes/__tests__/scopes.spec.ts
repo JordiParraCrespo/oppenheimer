@@ -118,13 +118,13 @@ describe('the control plane’s scopes', () => {
     expect(grantableScopes(ability)).toContain('sessions:write');
   });
 
-  it.each([
+  it.each<[string, PermissionDefinition]>([
     ['a `Repository` reader', { action: 'read', subject: 'Repository' }],
     ['an `attach Session` holder', { action: 'attach', subject: 'Session' }],
   ])(
     'grants %s nothing past their profile and Inbox: no scope is backed by that rule',
     (_, rule) => {
-      const ability = defineAbilitiesFromPermissions([rule as unknown as PermissionDefinition]);
+      const ability = defineAbilitiesFromPermissions([rule]);
       expect(grantableScopes(ability)).toEqual(['profile:read', 'profile:write', ...INBOX]);
     },
   );

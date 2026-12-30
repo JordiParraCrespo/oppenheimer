@@ -22,8 +22,6 @@ const schema = z.object({
   schedulerBatch: positive,
 });
 
-export type AutomationsConfig = z.infer<typeof schema>;
-
 export const automationsConfig = registerAs('automations', () =>
   parseEnv('automations', schema, {
     maxRunsPerAutomationHour: 'AUTOMATIONS_MAX_RUNS_PER_AUTOMATION_HOUR',

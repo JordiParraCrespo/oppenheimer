@@ -1,5 +1,5 @@
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
-import { attentionBuckets } from '../domain/session-attention.policy';
+import { attentionBuckets } from '../domain/activity/session-attention.policy';
 
 /**
  * What a console may book as time on a session. Regression: a browser whose

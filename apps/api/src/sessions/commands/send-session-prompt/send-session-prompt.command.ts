@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { SessionPromptSender } from '../../domain/session-prompt.policy';
+import type { SessionPromptSender } from '../../domain/terminal/session-prompt.policy';
 
 export class SendSessionPromptCommand extends CommandBase {
   readonly scope: AccessScope;

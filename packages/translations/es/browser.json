@@ -166,6 +166,10 @@
         "more": "Más emoji",
         "yourReaction": "Tu reacción: {{emoji}}",
         "reactFailed": "No se pudo guardar la reacción"
+      },
+      "navigator": {
+        "label": "Mensajes de este chat",
+        "working": "Trabajando en ello"
       }
     },
     "search": {
@@ -178,14 +182,44 @@
       "noMatch": "Nada coincide con «{{query}}»."
     },
     "error": "Algo ha ido mal",
-    "comingToMobile": {
-      "title": "Próximamente en el móvil",
-      "pullRequests": "Revisa las pull requests que te necesitan."
-    },
     "projectFilter": {
       "label": "Proyecto",
       "all": "Todos los proyectos",
       "none": "Sin proyecto"
+    },
+    "projectPicker": {
+      "loading": "Cargando proyectos…",
+      "failed": "No se han podido cargar tus proyectos.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar",
+      "unread": "Proyecto no cargado"
+    },
+    "milestonePicker": {
+      "loading": "Cargando hitos…",
+      "failed": "No se han podido cargar tus hitos.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar",
+      "unread": "Hito no cargado"
+    },
+    "repositoryPicker": {
+      "failed": "No se han podido cargar tus repositorios.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar",
+      "branchesFailed": "No se han podido cargar las ramas.",
+      "branchesMore_one": "{{count}} rama más: escribe para acotar",
+      "branchesMore_many": "{{count}} ramas más: escribe para acotar",
+      "branchesMore_other": "{{count}} ramas más: escribe para acotar"
+    },
+    "botPicker": {
+      "unread": "Bot no cargado",
+      "loading": "Cargando bots…",
+      "failed": "No se han podido cargar tus bots.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar"
     },
     "visual": {
       "chart": "Gráfico",
@@ -346,9 +380,14 @@
       "VALIDATION_FAILED": "Algunos de los datos introducidos no son válidos.",
       "AUTH_001": "Inicia sesión para continuar.",
       "AUTH_002": "No tienes permiso para hacer eso.",
+      "AUTH_003": "Esa cuenta no tiene la sesión iniciada en este dispositivo. Vuelve a iniciar sesión en ella o cambia a otra cuenta.",
+      "AUTH_004": "No se pudo leer esa cuenta. Recarga la página.",
+      "AUTH_005": "Esta credencial pertenece a otra cuenta. Cambia a esa cuenta o usa su propio token.",
       "USER_001": "No se ha encontrado ese usuario.",
       "USER_002": "Ese nombre de usuario ya está en uso. Prueba con otro.",
       "USER_003": "Escribe tu dirección de correo exactamente para confirmar.",
+      "USER_004": "Esta cuenta aún no se puede eliminar: un espacio de trabajo de otra persona conserva sesiones o una conexión de GitHub que dependen de ella.",
+      "USER_005": "Solo un superadministrador puede cambiar la cuenta de otro superadministrador.",
       "TOKEN_001": "No se ha encontrado ese token de API.",
       "TOKEN_002": "No puedes conceder a un token más acceso del que tienes tú.",
       "TOKEN_003": "Ese token de API no es válido o ha caducado.",
@@ -379,6 +418,7 @@
       "ORG_014": "Esta organización ha alcanzado uno de sus límites.",
       "ORG_015": "No se ha podido completar esa solicitud.",
       "ORG_016": "Las organizaciones no están disponibles temporalmente. Inténtalo de nuevo.",
+      "ORG_017": "Esta organización todavía tiene sesiones, así que no se puede eliminar.",
       "ADMIN_001": "No se ha encontrado ese usuario.",
       "ADMIN_002": "Ya existe un usuario con ese correo electrónico.",
       "ADMIN_003": "Tu cuenta no puede realizar esa acción administrativa.",
@@ -387,6 +427,7 @@
       "ADMIN_006": "Ese usuario está baneado.",
       "ADMIN_007": "No se ha podido completar esa solicitud.",
       "ADMIN_008": "La administración de usuarios no está disponible temporalmente. Inténtalo de nuevo.",
+      "ADMIN_010": "Solo un superadministrador puede cambiar la cuenta de otro superadministrador.",
       "INVALID_EMAIL_OR_PASSWORD": "Correo electrónico o contraseña incorrectos.",
       "INVALID_EMAIL": "Esa dirección de correo electrónico no es válida.",
       "INVALID_PASSWORD": "Esa contraseña no es correcta.",
@@ -405,6 +446,7 @@
       "ROLE_006": "Ese rol pertenece a otra organización.",
       "ROLE_007": "A esta instalación le falta un rol de sistema que necesita. Ejecuta las migraciones de la base de datos.",
       "ROLE_008": "Cambia a una organización para crear un rol en ella.",
+      "ROLE_009": "Solo un superadministrador puede cambiar el rol de superadministrador.",
       "AUTHZ_002": "Hay un problema de configuración en el servidor. Inténtalo más tarde.",
       "AUTHZ_003": "El identificador de esa organización no es válido.",
       "AUTHZ_004": "Hay un problema de configuración en el servidor. Inténtalo más tarde.",
@@ -481,6 +523,12 @@
       "PROFILE_CLIENT_013": "No hemos podido eliminar tu cuenta. No se ha borrado nada.",
       "PROFILE_CLIENT_014": "No hemos podido cambiar Mostrar las sesiones en la app de Claude. Sigue como estaba.",
       "PROFILE_CLIENT_015": "No hemos podido cambiar el tiempo de inactividad. Sigue como estaba.",
+      "INBOX_CLIENT_007": "No se han podido cargar algunos informes. La Bandeja muestra los que sí.",
+      "AUTOMATIONS_CLIENT_010": "No se han podido cargar algunas ejecuciones fallidas. La Bandeja muestra las que sí.",
+      "AUTOMATIONS_CLIENT_011": "No se han podido cargar algunas automatizaciones programadas. El calendario muestra las ejecuciones de las que sí.",
+      "TASKS_CLIENT_013": "No se han podido cargar algunas tareas. Se muestran las que sí.",
+      "TASKS_CLIENT_014": "No se han podido cargar algunos hitos. Se muestran los que sí.",
+      "TASKS_CLIENT_015": "No se ha podido cargar el hito.",
       "FLAG_001": "Ese feature flag no existe.",
       "FLAG_002": "Esas reglas de segmentación no son válidas para este flag.",
       "FLAG_003": "Esta funcionalidad no está disponible en este momento.",
@@ -497,9 +545,11 @@
       "SESSIONS_019": "Un archivo adjunto caducó antes de que empezara la sesión. Vuelve a enviar para subirlo de nuevo.",
       "SESSIONS_020": "Tienes demasiados archivos en espera. Envía o quita alguno y vuelve a adjuntar.",
       "HOSTS_007": "No hay ningún archivo esperando para esa orden.",
-      "HOSTS_008": "El host no está conectado, así que su runner no se puede actualizar ahora. Busca actualizaciones por su cuenta al volver a conectarse.",
+      "HOSTS_008": "El host no está conectado ahora mismo. Su runner busca actualizaciones por su cuenta al volver a conectarse.",
       "HOSTS_009": "Alguien cambió este host mientras lo guardabas. Vuelve a cargarlo e inténtalo de nuevo.",
       "HOSTS_010": "No se pudo abrir el escritorio ahora mismo. Vuelve a intentarlo en un momento.",
+      "HOSTS_011": "El runner de este host es demasiado antiguo para comprobarlo. Actualiza el runner y vuelve a intentarlo.",
+      "HOSTS_012": "El host no respondió a la comprobación. Vuelve a intentarlo en un momento.",
       "ARTIFACTS_001": "Ese artefacto ya no está aquí. Recarga Artefactos.",
       "ARTIFACTS_002": "Este espacio de trabajo guarda 200 artefactos. Borra uno para hacer sitio.",
       "ARTIFACTS_003": "Este enlace no abre nada. Puede que se haya dejado de compartir o que la página se haya borrado.",
@@ -716,6 +766,10 @@
       "SESSIONS_062": "El runner de este host es demasiado antiguo para recibir sus ajustes desde aquí. Actualiza el runner del host.",
       "SESSIONS_063": "El host no respondió a tiempo. Vuelve a intentarlo.",
       "SESSIONS_064": "El host rechazó los ajustes.",
+      "SESSIONS_065": "Una sesión a esta profundidad no puede iniciar sesiones hijas.",
+      "SESSIONS_066": "Esta sesión ya tiene tantas sesiones hijas en marcha como puede.",
+      "SESSIONS_067": "No se pudo iniciar la sesión hija.",
+      "SESSIONS_068": "La sesión que pidió una sesión hija no está en marcha.",
       "BOTS_044": "Ese mensaje ya no está en este chat.",
       "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción.",
       "BOTS_046": "Ese formulario ya no está.",
@@ -725,7 +779,14 @@
       "BOTS_050": "Esa clave ya no está. Actualiza para ver las claves del proveedor.",
       "BOTS_051": "Ese seguimiento ya no está. Actualiza para ver los seguimientos del bot.",
       "BOTS_052": "Google Places está ocupado. Vuelve a intentarlo en un momento.",
-      "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento."
+      "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento.",
+      "BOTS_054": "El host del bot no pudo aplicar el cambio. Comprueba que está en línea y vuelve a intentarlo.",
+      "BOTS_055": "El archivo ya no está en la casa del bot.",
+      "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo.",
+      "PROJECTS_CLIENT_005": "No se han podido cargar algunos proyectos. Se muestran los que sí.",
+      "PROJECTS_CLIENT_006": "No se ha podido cargar ese proyecto.",
+      "BOTS_CLIENT_067": "No se han podido cargar algunos bots. Se muestran los que sí.",
+      "BOTS_CLIENT_068": "No se han podido cargar algunos grupos de bots. Se muestran los que sí."
     },
     "notFound": {
       "title": "Esta página no existe",
@@ -875,6 +936,21 @@
       "sending": "Enviando…",
       "sent": "Enviado a {{email}}. Abre el enlace que contiene y vuelve a intentarlo.",
       "failed": "No se pudo enviar el correo. Inténtalo de nuevo en un momento."
+    },
+    "deviceAccounts": {
+      "title": "Cuentas en este teléfono",
+      "add": "Añadir otra cuenta",
+      "full": "Cierra la sesión de una cuenta para añadir otra (5 como máximo en un teléfono).",
+      "signedOut": "Sesión cerrada. Vuelve a iniciarla",
+      "signInAgainAs": "Vuelve a iniciar sesión como {{email}}",
+      "switchTo": "Cambiar a {{name}}",
+      "signOutAll": "Cerrar sesión en todas las cuentas",
+      "signOutAllFailed": "No se pudo cerrar la sesión de todas las cuentas. Inténtalo de nuevo."
+    },
+    "addAccount": {
+      "title": "Añadir otra cuenta",
+      "description": "Inicia sesión con la cuenta que quieres añadir. Este dispositivo sigue con la sesión iniciada en las demás.",
+      "back": "Volver a la consola"
     }
   },
   "projects": {
@@ -934,7 +1010,11 @@
         "needsInput": "Necesita tu respuesta",
         "running": "En marcha",
         "idle": "Inactivo"
-      }
+      },
+      "loadMore": "Cargar más proyectos",
+      "loadingMore": "Cargando proyectos…",
+      "moreFailed": "No se han podido cargar más proyectos.",
+      "sessionsFailed": "No se pudieron cargar tus sesiones, así que ningún proyecto dice qué tiene en marcha."
     },
     "detail": {
       "back": "Proyectos",
@@ -970,7 +1050,6 @@
         "lastWeeks_one": "La última semana",
         "lastWeeks_many": "Las últimas {{count}} semanas",
         "lastWeeks_other": "Las últimas {{count}} semanas",
-        "custom": "Personalizado",
         "done": "Listo",
         "previousMonth": "Mes anterior",
         "nextMonth": "Mes siguiente",
@@ -1278,6 +1357,12 @@
       "markUnread": "Marcar como no leída",
       "markRead": "Marcar como leída",
       "unreadLabel": "No leída",
+      "showChildren_one": "Mostrar {{count}} sesión hija",
+      "showChildren_many": "Mostrar {{count}} de sesiones hijas",
+      "showChildren_other": "Mostrar {{count}} sesiones hijas",
+      "hideChildren_one": "Ocultar {{count}} sesión hija",
+      "hideChildren_many": "Ocultar {{count}} de sesiones hijas",
+      "hideChildren_other": "Ocultar {{count}} sesiones hijas",
       "mute": "Silenciar notificaciones",
       "unmute": "Activar notificaciones",
       "mutedLabel": "Notificaciones silenciadas",
@@ -1460,7 +1545,6 @@
       "inviteSubmit": "Invitar",
       "inviting": "Invitando…",
       "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
-      "live": "Compartida",
       "generalAccess": "Acceso general",
       "audiencesShort": {
         "people": "Solo invitados",
@@ -1536,7 +1620,8 @@
       },
       "loading": {
         "title": "Cargando la conversación",
-        "lead": "El historial del agente está llegando desde el host."
+        "lead": "El historial del agente está llegando desde el host.",
+        "sendLater": "Aún no se ha enviado: la conversación se está cargando. Tu mensaje se conserva; envíalo cuando haya cargado."
       },
       "empty": {
         "title": "Todavía no se ha dicho nada",
@@ -1581,7 +1666,6 @@
       "sending": "Enviando…",
       "copyReply": "Copiar respuesta",
       "thinking": "Pensando",
-      "plan": "Plan",
       "latest": "Ir a lo último",
       "earlier": "Cargando turnos anteriores",
       "truncated": "recortado en el host",
@@ -1670,6 +1754,9 @@
       },
       "thought": "Pensó",
       "thoughtFor": "Pensó {{seconds}} s",
+      "changesMore_one": "Mostrar {{count}} más",
+      "changesMore_other": "Mostrar {{count}} más",
+      "changesMore_many": "Mostrar {{count}} más",
       "changes_one": "{{count}} archivo cambiado",
       "changes_other": "{{count}} archivos cambiados",
       "changes_many": "{{count}} archivos cambiados",
@@ -1677,6 +1764,12 @@
         "waiting": "Esperando tu respuesta",
         "dismissed": "Descartaste las preguntas",
         "noAnswer": "No se pudo leer la respuesta"
+      },
+      "terminalWait": {
+        "title": "{{agent}} te está esperando",
+        "description": "El chat no puede mostrar lo que pide. Léelo y responde en el terminal.",
+        "open": "Abrir Terminal",
+        "dismiss": "Seguir escribiendo aquí"
       },
       "permission": {
         "command": "¿Ejecutar este comando?",
@@ -1689,6 +1782,7 @@
         "deny": "Denegar",
         "denyHint": "Detener y decirle a {{agent}} qué hacer en su lugar",
         "keys": "{{first}}–{{last}} para elegir · Esc para denegar",
+        "keysBack": "{{first}}–{{last}} para elegir · Esc para volver",
         "withNote": "Denegar con una nota",
         "note": "¿Qué debería hacer {{agent}} en su lugar?",
         "noteLabel": "Tu nota para {{agent}}",
@@ -1855,6 +1949,7 @@
         "search": "Buscar equipos…",
         "empty": "Ningún equipo coincide.",
         "offline": "sin conexión",
+        "pickedOffline": "{{host}} está sin conexión. Elige otro equipo o espera a que vuelva.",
         "noHost": "No hay ningún equipo conectado. Inicia el runner en una de tus máquinas, o ejecuta tú el comando de abajo.",
         "start": "Continuar en el equipo",
         "starting": "Iniciando…",
@@ -2327,6 +2422,14 @@
           "ended": "El bucle «{{prompt}}» terminó: el bot no dijo cuándo volver a ejecutarlo"
         },
         "checkBack": "Volví a revisar: {{about}}",
+        "job": {
+          "succeeded": "El trabajo {{name}} terminó en {{duration}}",
+          "failed": "El trabajo {{name}} falló (código {{code}}) tras {{duration}}",
+          "failedNoCode": "El trabajo {{name}} falló tras {{duration}}",
+          "cancelled": "El trabajo {{name}} se canceló tras {{duration}}",
+          "timed_out": "El trabajo {{name}} se detuvo tras 24 horas",
+          "lost": "El trabajo {{name}} se perdió al reiniciarse su host"
+        },
         "compaction": "Resumió el trabajo anterior para mantener su contexto pequeño · {{before}} → {{after}} tokens",
         "dream": {
           "dreamed": "Ordenó su memoria · {{before}} datos → {{after}}",
@@ -2440,6 +2543,12 @@
           "autoReview_one": "{{count}} revisión automática",
           "autoReview_other": "{{count}} revisiones automáticas",
           "autoReview_many": "{{count}} revisiones automáticas",
+          "skillReview_one": "{{count}} revisión de habilidades",
+          "skillReview_other": "{{count}} revisiones de habilidades",
+          "skillReview_many": "{{count}} revisiones de habilidades",
+          "skillCuration_one": "{{count}} orden de habilidades",
+          "skillCuration_other": "{{count}} órdenes de habilidades",
+          "skillCuration_many": "{{count}} órdenes de habilidades",
           "dream_one": "{{count}} orden de memoria",
           "dream_other": "{{count}} órdenes de memoria",
           "dream_many": "{{count}} órdenes de memoria",
@@ -2460,31 +2569,10 @@
         "waiting_one": "{{count}} novedad, cuando termines",
         "waiting_other": "{{count}} novedades, cuando termines",
         "waiting_many": "{{count}} novedades, cuando termines",
-        "activity": "Actividad · último día",
-        "nothingToday": "Nada en el último día",
-        "merged_one": "{{count}} pull request fusionada",
-        "merged_other": "{{count}} pull requests fusionadas",
-        "merged_many": "{{count}} pull requests fusionadas",
-        "pullRequests_one": "{{count}} novedad de pull request",
-        "pullRequests_other": "{{count}} novedades de pull requests",
-        "pullRequests_many": "{{count}} novedades de pull requests",
-        "sessionsDone_one": "{{count}} sesión terminada",
-        "sessionsDone_other": "{{count}} sesiones terminadas",
-        "sessionsDone_many": "{{count}} sesiones terminadas",
-        "sessionsNeedInput_one": "{{count}} sesión te necesita",
-        "sessionsNeedInput_other": "{{count}} sesiones te necesitan",
-        "sessionsNeedInput_many": "{{count}} sesiones te necesitan",
-        "checkBacks_one": "{{count}} revisión",
-        "checkBacks_other": "{{count}} revisiones",
-        "checkBacks_many": "{{count}} revisiones",
-        "routineRuns_one": "{{count}} ejecución de rutina",
-        "routineRuns_other": "{{count}} ejecuciones de rutinas",
-        "routineRuns_many": "{{count}} ejecuciones de rutinas",
-        "other_one": "{{count}} otra novedad",
-        "other_other": "{{count}} otras novedades",
-        "other_many": "{{count}} otras novedades",
         "watching": "Siguiendo",
-        "routines": "Rutinas",
+        "watchingMore_one": "{{count}} más",
+        "watchingMore_other": "{{count}} más",
+        "watchingMore_many": "{{count}} más",
         "paused": "En pausa",
         "feed": {
           "title": "Actividad",
@@ -2505,8 +2593,53 @@
           "loop": "Ejecución {{run}} del bucle",
           "goal": "Objetivo: continuación {{step}}"
         },
-        "loadFailed": "No se pudo cargar lo que sigue el bot ni cuándo se ejecutan sus rutinas."
-      }
+        "loadFailed": "No se pudo cargar la actividad del bot.",
+        "sessionsMore_one": "Mostrar {{count}} más",
+        "sessionsMore_other": "Mostrar {{count}} más",
+        "edit": "Editar {{name}}",
+        "tabs": {
+          "label": "Qué mostrar del bot",
+          "activity": "Actividad",
+          "permissions": "Permisos",
+          "memory": "Memoria",
+          "skills": "Habilidades"
+        },
+        "state": {
+          "working": "Trabajando",
+          "connected": "Conectado",
+          "offline": "Su equipo está desconectado"
+        },
+        "allRoutines": "Ver todas las rutinas",
+        "latest": "Lo último",
+        "allActivity": "Ver toda la actividad",
+        "changePermissions": "Cambiar permisos",
+        "noFacts": "Nada todavía. Dile en el chat algo que deba recordar.",
+        "addedByYou": "Añadido por ti",
+        "learned": "Aprendido por el bot",
+        "openMemory": "Abrir la memoria",
+        "noSkills": "Ninguna todavía. Pídele que guarde cómo hizo algo como una habilidad.",
+        "openSkills": "Abrir las habilidades",
+        "sessionCount_one": "{{count}} sesión",
+        "sessionCount_other": "{{count}} sesiones",
+        "sessionCount_many": "{{count}} sesiones",
+        "facts_one": "{{count}} cosa que recuerda",
+        "facts_other": "{{count}} cosas que recuerda",
+        "facts_many": "{{count}} cosas que recuerda",
+        "skills_one": "{{count}} habilidad",
+        "skills_other": "{{count}} habilidades",
+        "skills_many": "{{count}} habilidades",
+        "sessionsMore_many": "Mostrar {{count}} más",
+        "routines": "Rutinas"
+      },
+      "sessionLine_one": "{{count}} sesión",
+      "sessionLine_other": "{{count}} sesiones",
+      "sessionBeside": {
+        "label": "Sesión",
+        "back": "Volver a la actividad",
+        "close": "Cerrar la sesión lateral",
+        "openFull": "Abrir en su propia página"
+      },
+      "sessionLine_many": "{{count}} sesiones"
     },
     "settings": {
       "back": "Volver al chat",
@@ -2521,50 +2654,15 @@
         "permissions": "Permisos",
         "routines": "Rutinas",
         "homeHost": "Máquina principal",
-        "gateways": "Canales"
+        "gateways": "Canales",
+        "computer": "Ordenador"
       },
       "profile": {
         "title": "Perfil",
         "name": "Nombre",
         "description": "Descripción",
         "descriptionPlaceholder": "Qué hace, en una línea",
-        "color": "Color",
-        "colors": {
-          "mint": "Menta",
-          "tangerine": "Mandarina",
-          "snow": "Nieve",
-          "sky": "Cielo",
-          "lilac": "Lila",
-          "lemon": "Limón",
-          "coral": "Coral",
-          "moss": "Musgo"
-        },
-        "face": "Cara",
-        "faceHat": "Sombrero",
-        "faceEyes": "Ojos",
-        "faceMouth": "Boca",
-        "faceReset": "Usar su propia cara",
-        "faces": {
-          "hat": {
-            "fedora": "Fedora",
-            "porkpie": "Porkpie",
-            "bowler": "Bombín",
-            "tophat": "Chistera",
-            "cap": "Gorra",
-            "beanie": "Gorro"
-          },
-          "eyes": {
-            "dots": "Puntos",
-            "happy": "Contentos",
-            "wink": "Guiño",
-            "big": "Grandes"
-          },
-          "mouth": {
-            "smile": "Sonrisa",
-            "grin": "Risa",
-            "o": "Sorpresa"
-          }
-        },
+        "character": "Personaje",
         "group": "Grupo de la barra lateral",
         "groupHint": "Dónde aparece en la barra lateral de Empleados",
         "newGroup": "Nuevo grupo en la barra lateral",
@@ -2622,6 +2720,9 @@
         "reload": "Recargar",
         "history": "Historial de revisiones",
         "historyFailed": "No se ha podido cargar el historial de revisiones.",
+        "loadOlder": "Cargar revisiones anteriores",
+        "loadingOlder": "Cargando…",
+        "olderFailed": "No se han podido cargar las revisiones anteriores.",
         "loadFailed": "No se han podido cargar las instrucciones.",
         "you": "Tú",
         "bot": "Bot",
@@ -2707,13 +2808,27 @@
         "onlyBot": "Solo la usa el bot",
         "loadFailed": "No se pudieron cargar las habilidades.",
         "deleteFailed": "No se pudo borrar la habilidad.",
+        "pin": "Fijar {{name}}: el orden nunca la archiva ni la fusiona",
+        "unpin": "Dejar de fijar {{name}}",
+        "pinned": "Fijada",
+        "updateFailed": "No se pudo cambiar la habilidad.",
+        "allArchived": "Todas las habilidades están archivadas. Restaura una abajo o añade una nueva.",
+        "archived": {
+          "count_one": "Archivadas · {{count}}",
+          "count_many": "Archivadas · {{count}}",
+          "count_other": "Archivadas · {{count}}",
+          "hint": "Guardadas porque no se usaban o se fusionaron en otra habilidad. El bot ya no las ve, y siguen contando para sus 50.",
+          "meta": "Archivada el {{date}}",
+          "restore": "Restaurar",
+          "restoreNamed": "Restaurar {{name}}",
+          "restoring": "Restaurando…"
+        },
         "builtIn": {
           "count_one": "Integradas · {{count}}",
           "count_other": "Integradas · {{count}}",
           "count_many": "Integradas · {{count}}",
           "hint": "Oppenheimer se las da a todos los bots. Puedes leerlas, pero no cambiarlas ni borrarlas.",
           "meta": "Integrada en Oppenheimer",
-          "view": "Ver {{name}}",
           "readOnly": "Integrada en Oppenheimer, solo lectura"
         },
         "dialog": {
@@ -2742,6 +2857,9 @@
         "title": "Rutinas",
         "empty": "Las rutinas son tareas que este bot ejecuta según un horario o cuando pasa algo. Pídele en el chat que configure una.",
         "askInChat": "Pedir en el chat",
+        "loadMore": "Cargar más rutinas",
+        "loadingMore": "Cargando rutinas…",
+        "moreFailed": "No se han podido cargar más rutinas.",
         "schedule": "Horario · {{when}}",
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
@@ -2837,6 +2955,20 @@
           "loadFailed": "No se pudo leer cómo está la cuenta de Gmail de esta rutina."
         }
       },
+      "runtime": {
+        "title": "Dónde trabaja",
+        "oppenheimer": "En Oppenheimer",
+        "oppenheimerHint": "Sus turnos se ejecutan en Oppenheimer, con las herramientas de Oppenheimer.",
+        "host": "En su casa, en su host",
+        "hostHint": "Sus turnos se ejecutan como Claude Code en su propia carpeta allí, con la shell y los archivos de ese host, y las herramientas de Oppenheimer.",
+        "needsHost": "Elige primero un host.",
+        "needsProvider": "Solo los bots de Anthropic y GLM pueden trabajar en su host.",
+        "discard": "Cancelar",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "saved": "Guardado",
+        "failed": "No se pudo cambiar dónde trabaja el bot."
+      },
       "homeHost": {
         "title": "Máquina principal",
         "machines": "Máquinas",
@@ -2891,7 +3023,7 @@
         "preset": {
           "ask": "Las herramientas que dejas en su valor por defecto siguen Pedir aprobación: todo lo que sale de Oppenheimer pregunta antes.",
           "auto": "Las herramientas que dejas en su valor por defecto siguen Auto: todo lo que sale de Oppenheimer pasa antes por un revisor, que deja ejecutarse lo que pediste y te deja el resto a ti. Una herramienta que pones en Preguntar siempre pregunta.",
-          "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también las que siempre preguntan. Enviar correo, y lo que pones en Preguntar o pide una regla, siguen esperando tu sí."
+          "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también enviar correo y las que siempre preguntan. Solo lo que pones en Preguntar o pide una regla sigue esperando tu sí."
         },
         "decisions": {
           "allow": "Permitir",
@@ -2900,7 +3032,7 @@
         },
         "decisionFor": "Qué hace {{tool}}",
         "reset": "Por defecto",
-        "perCall": "Cada llamada pregunta: nunca se permite para siempre.",
+        "perCall": "Con Preguntar y Auto cada llamada pregunta: nunca se permite para siempre.",
         "groups": {
           "self": "Sí mismo",
           "sessions": "Sesiones y máquinas",
@@ -2957,6 +3089,9 @@
         "numberSettings": "Ajustes del número",
         "add": "Añadir chats",
         "noneHere": "Este bot aún no responde por nombre a ningún chat de este número.",
+        "more_one": "{{count}} más en la página del número",
+        "more_many": "{{count}} más en la página del número",
+        "more_other": "{{count}} más en la página del número",
         "group": "Grupo",
         "person": "Persona",
         "remove": "Quitar",
@@ -2973,6 +3108,7 @@
         "nowNone": "sin respuesta",
         "anotherBot": "otro bot",
         "noCandidates": "Ningún chat coincide.",
+        "firstOnly": "Se muestran los primeros {{shown}} de {{total}}. Busca por nombre o número para encontrar el resto.",
         "addCount_one": "Añadir {{count}} chat",
         "addCount_other": "Añadir {{count}} chats",
         "addCount_many": "Añadir {{count}} chats",
@@ -3037,6 +3173,46 @@
         "newCode": "Nuevo código",
         "copy": "Copiar",
         "copied": "Copiado"
+      },
+      "computer": {
+        "title": "Ordenador",
+        "failed": "No se pudo leer el ordenador del bot. Comprueba que su host está en línea y vuelve a intentarlo.",
+        "refresh": "Actualizar",
+        "refreshing": "Actualizando…",
+        "notOnHost": "Este bot no tiene ordenador",
+        "notOnHostBody": "Sus turnos se ejecutan en Oppenheimer, así que no guarda archivos en ninguna máquina. Haz que trabaje en su casa desde Máquina principal para darle uno.",
+        "openHomeHost": "Abrir Máquina principal",
+        "notLaidOut": "Aún no tiene casa",
+        "notLaidOutBody": "Su casa se crea en su primer turno en su host. Envíale un mensaje para empezar.",
+        "openChat": "Abrir el chat",
+        "hostOffline": "El host está desconectado",
+        "hostOfflineBody": "Inicia el runner en la máquina principal del bot y actualiza.",
+        "notSupported": "El runner aún no puede mostrar esto",
+        "notSupportedBody": "Actualiza el runner en la máquina principal del bot y actualiza.",
+        "jobs": "Trabajos",
+        "files": "Archivos",
+        "noJobs": "Aún no hay trabajos.",
+        "jobState": {
+          "running": "En marcha",
+          "succeeded": "Hecho",
+          "failed": "Falló",
+          "cancelled": "Detenido",
+          "timed_out": "Sin tiempo",
+          "lost": "Perdido"
+        },
+        "jobFailedWith": "Falló, código {{code}}",
+        "jobStarted": "Empezó hace {{age}}",
+        "jobStartedNow": "Empezó hace un momento",
+        "homeFolder": "Casa",
+        "truncated": "Se muestran los primeros 2.000 archivos y carpetas.",
+        "fileOf": "Leyendo el archivo en el host del bot…",
+        "logOf": "Leyendo el registro en el host del bot…",
+        "fileCut": "se muestran sus primeros 64 KB",
+        "logCut": "se muestran sus últimos 64 KB",
+        "fileFailed": "No se pudo leer el archivo.",
+        "binary": "Este archivo no es texto, así que no se puede mostrar aquí.",
+        "emptyFile": "El archivo está vacío.",
+        "emptyLog": "El trabajo aún no ha escrito nada."
       }
     },
     "delete": {
@@ -3090,7 +3266,12 @@
       "noRuns": "Todavía no hay ejecuciones.",
       "running": "En curso",
       "paused": "En pausa",
-      "loadFailed": "No se han podido cargar tus automatizaciones."
+      "loadFailed": "No se han podido cargar tus automatizaciones.",
+      "loadMore_one": "Cargar {{count}} más",
+      "loadMore_other": "Cargar {{count}} más",
+      "loadMore_many": "Cargar {{count}} más",
+      "loadingMore": "Cargando automatizaciones…",
+      "moreFailed": "No se han podido cargar más automatizaciones."
     },
     "page": {
       "tabs": {
@@ -3302,7 +3483,12 @@
     },
     "history": {
       "title": "Historial de ejecuciones",
-      "range": "Últimos 30 días",
+      "range": {
+        "today": "Hoy",
+        "yesterday": "Ayer",
+        "d7": "Últimos 7 días",
+        "d30": "Últimos 30 días"
+      },
       "succeeded": "Correctas",
       "failed": "Fallidas",
       "runs_one": "{{count}} ejecución",
@@ -3319,11 +3505,26 @@
       "automation": "Automatización",
       "time": "Hora",
       "allAutomations": "Todas las automatizaciones",
+      "automationsLoading": "Cargando automatizaciones…",
+      "automationsFailed": "No se pudieron cargar las automatizaciones.",
+      "projectsFailed": "No se pudieron cargar tus proyectos.",
+      "automationUnread": "Automatización no cargada",
+      "moreAutomations_one": "{{count}} más: escribe para acotar",
+      "moreAutomations_other": "{{count}} más: escribe para acotar",
+      "moreAutomations_many": "{{count}} más: escribe para acotar",
       "allProjects": "Todos los proyectos",
-      "window": {
-        "24h": "Últimas 24 horas",
-        "7d": "Últimos 7 días",
-        "30d": "Últimos 30 días"
+      "period": {
+        "label": "Periodo",
+        "today": "Hoy",
+        "yesterday": "Ayer",
+        "d7": "7 días",
+        "d30": "30 días",
+        "done": "Listo",
+        "previousMonth": "Mes anterior",
+        "nextMonth": "Mes siguiente",
+        "days_one": "{{count}} día",
+        "days_many": "{{count}} días",
+        "days_other": "{{count}} días"
       },
       "clear": "Borrar",
       "noMatch": "Ninguna ejecución coincide con estos filtros.",
@@ -3456,9 +3657,9 @@
     },
     "runClosed": {
       "title": "El turno de esta ejecución ha terminado",
-      "description": "Su trabajo está en {{branch}}. Al abrirla en el terminal, la sesión continúa donde la ejecución la dejó.",
-      "descriptionNoBranch": "Al abrirla en el terminal, la sesión continúa donde la ejecución la dejó.",
-      "open": "Abrir en el terminal",
+      "description": "Su trabajo está en {{branch}}. Al abrirla, la sesión continúa donde la ejecución la dejó.",
+      "descriptionNoBranch": "Al abrirla, la sesión continúa donde la ejecución la dejó.",
+      "open": "Abrir sesión",
       "opening": "Abriendo",
       "backToAutomation": "Volver a la automatización"
     },
@@ -3498,97 +3699,10 @@
     }
   },
   "pullRequests": {
-    "sidebar": {
-      "title": "Pull requests",
-      "views": "Vistas",
-      "queue": "Cola de PR",
-      "review": "Revisar",
-      "analytics": "Analítica",
-      "forReview": "Para revisar",
-      "searchReviews": "Buscar sesiones de revisión",
-      "clearSearch": "Borrar búsqueda"
-    },
-    "queue": {
-      "title": "Cola de PR",
-      "ready": "listas para fusionar",
-      "conflicts": "con conflictos",
-      "oldest": "la que más espera",
-      "reviewNext": "Revisar la siguiente",
-      "scopesLabel": "De quién son las pull requests",
-      "scopes": {
-        "all": "Todas",
-        "mine": "Mías",
-        "requested": "Revisiones pedidas",
-        "watching": "Seguidas"
-      },
-      "scopeHint": {
-        "all": "Todas las pull requests abiertas que sigues.",
-        "mine": "Abiertas por ti o por tus sesiones. Mira qué frena cada una y fusiónala.",
-        "requested": "Pull requests en las que alguien pidió tu revisión.",
-        "watching": "El resto: de otras personas, sin revisión pedida a ti."
-      },
-      "search": "Busca por título, repositorio, #número o autor",
-      "clearSearch": "Borrar la búsqueda",
-      "all": "Todas",
-      "noMatch": "Ninguna pull request coincide con «{{query}}».",
-      "emptyTitle": "No hay nada en esta vista",
-      "emptyHint": "Las pull requests que abren tus sesiones o tus compañeros llegan aquí con el carril ya elegido.",
-      "emptyWatchingTitle": "No sigues ningún repositorio",
-      "emptyWatchingHint": "Elige en Ajustes los repositorios que quieres observar. Sus pull requests abiertas aparecen aquí.",
-      "loadFailed": "No se pudieron cargar las pull requests.",
-      "notConnectedTitle": "Conecta GitHub para ver pull requests",
-      "notConnectedHint": "Instala la app de GitHub en la cuenta que tiene tus repositorios.",
-      "connect": "Conectar GitHub",
-      "range": "{{first}}–{{last}} de {{total}}",
-      "review": "Revisar",
-      "session": "Sesión",
-      "merged": "Fusionada",
-      "mergeFailed": "GitHub no la fusionó.",
-      "columns": {
-        "lane": "Carril",
-        "title": "Pull request",
-        "size": "Tamaño",
-        "checks": "Checks",
-        "conflicts": "Conflictos",
-        "waiting": "Esperando"
-      },
-      "previousPage": "Página anterior",
-      "nextPage": "Página siguiente",
-      "mergeButton": {
-        "merge": "Fusionar",
-        "confirm": "Confirmar la fusión",
-        "cancel": "Cancelar la fusión",
-        "confirmTitle": "Squash y merge en la rama base"
-      },
-      "repository": "Repositorio",
-      "allRepositories": "Todos los repositorios",
-      "noRepository": "Ningún repositorio coincide.",
-      "difficulty": "Dificultad",
-      "any": "Cualquiera",
-      "anyTime": "Cualquier espera",
-      "waits": {
-        "hour": "Menos de 1 h",
-        "day": "1 h – 1 día",
-        "older": "Más de 1 día"
-      },
-      "noFilterMatch": "Ninguna pull request coincide con estos filtros.",
-      "configureWatched": "Configurar repositorios observados"
-    },
     "lanes": {
       "deep": "A fondo",
       "medium": "Media",
       "quick": "Rápida"
-    },
-    "checks": {
-      "passing": "Pasan",
-      "failing": "Fallan",
-      "running": "En curso",
-      "none": "Sin checks",
-      "unavailable": "Checks no disponibles"
-    },
-    "conflicts": {
-      "none": "Sin conflictos",
-      "some": "Conflictos"
     },
     "blocker": {
       "draft": "Todavía es un borrador",
@@ -3610,135 +3724,14 @@
       "private": "Privado",
       "failed": "No se pudieron actualizar los repositorios seguidos.",
       "empty": "Añade un repositorio para seguir sus pull requests.",
-      "loadFailed": "No se pudieron cargar los repositorios observados."
-    },
-    "detail": {
-      "back": "Volver a la cola",
-      "backToDeck": "Volver a la revisión",
-      "viewLabel": "Vista",
-      "views": {
-        "description": "Descripción",
-        "changes": "Cambios",
-        "chat": "Chat"
-      },
-      "openOnGithub": "Abrir en GitHub",
-      "loadFailed": "No se pudo cargar la pull request.",
-      "state": {
-        "open": "Abierta",
-        "merged": "Fusionada",
-        "closed": "Cerrada",
-        "draft": "Borrador"
-      },
-      "into": "en",
-      "noDescription": "Sin descripción.",
-      "editOnGithub": "Editar en GitHub",
-      "checks": "Checks",
-      "noReviewers": "Nadie la ha revisado todavía.",
-      "reviewer": {
-        "approved": "Aprobada",
-        "changes_requested": "Pidió cambios",
-        "commented": "Comentó",
-        "requested": "Pedida"
-      },
-      "reviewsUnread": "GitHub no devolvió las revisiones en esta lectura.",
-      "rail": {
-        "mergeStatus": "Estado de la fusión",
-        "canMerge": "Se puede fusionar sin conflictos",
-        "conflicts": "Tiene conflictos con {{base}}",
-        "merged": "Fusionada en {{base}}",
-        "closed": "Cerrada sin fusionar",
-        "reviews": "Revisiones",
-        "checksSummary": "{{passed}} de {{total}} correctas",
-        "noChecks": "Sin comprobaciones",
-        "comments": "Comentarios",
-        "noComments": "Sin comentarios",
-        "commentCount_one": "{{count}} comentario",
-        "commentCount_other": "{{count}} comentarios",
-        "commentCount_many": "{{count}} comentarios",
-        "commentsFailed": "No se pudieron cargar los comentarios."
-      },
-      "ci": {
-        "next": "Siguiente: {{next}}",
-        "notLookedInto": "Sin revisar todavía",
-        "relation": {
-          "this_change": "Lo causa este cambio",
-          "unrelated": "No viene de este cambio",
-          "unclear": "Causa poco clara"
-        },
-        "flake": {
-          "flake": "Intermitente",
-          "real": "Falla siempre",
-          "unsure": "Sin reintentar"
-        },
-        "action": {
-          "fix_here": "Arreglar aquí",
-          "rerun": "Volver a ejecutar",
-          "fix_elsewhere": "Arreglar en otro sitio",
-          "ask": "Decides tú"
-        },
-        "confidence": {
-          "high": "Seguro",
-          "medium": "Bastante seguro",
-          "low": "Poco seguro"
-        }
-      }
-    },
-    "review": {
-      "submit": "Enviar revisión",
-      "title": "Decisión de revisión",
-      "verdicts": {
-        "comment": {
-          "label": "Comentar",
-          "description": "Publica tus comentarios sin veredicto."
-        },
-        "approve": {
-          "label": "Aprobar",
-          "description": "Aprueba en tu nombre. El merge lo haces tú después."
-        },
-        "approve_and_merge": {
-          "label": "Aprobar y hacer merge",
-          "description": "Aprueba en tu nombre y hace merge cuando pasen los checks obligatorios."
-        },
-        "request_changes": {
-          "label": "Pedir cambios",
-          "description": "Devuelve tus comentarios para que se corrijan."
-        }
-      },
-      "comment": "Comentario de la revisión",
-      "placeholder": "Deja un comentario",
-      "pending_one": "{{count}} comentario pendiente. Solo tú lo ves hasta que envíes.",
-      "pending_other": "{{count}} comentarios pendientes. Solo tú los ves hasta que envíes.",
-      "pending_many": "{{count}} comentarios pendientes. Solo tú los ves hasta que envíes.",
-      "postsAs": "Se publica como @{{login}}.",
-      "discard": "Descartar",
-      "close": "Cerrar",
-      "failed": "La revisión no se envió.",
-      "optional": "Opcional"
-    },
-    "changes": {
-      "layout": "Disposición",
-      "unified": "Unificada",
-      "split": "Dividida",
-      "files": "Archivos",
-      "viewed": "{{done}} / {{total}} vistos",
-      "filter": "Filtrar archivos",
-      "noPatch": "GitHub no muestra diff para este archivo.",
-      "loadFailed": "No se pudieron cargar los cambios.",
-      "empty": "Sin cambios.",
-      "pending": "Pendiente, se publica con tu revisión",
-      "posted": "Publicado en GitHub",
-      "discard": "Descartar",
-      "addToReview": "Añadir a la revisión",
-      "addSingle": "Añadir un comentario suelto",
-      "hint": "⌘⏎ lo añade a la revisión",
-      "commentPlaceholder": "Deja un comentario",
-      "cancel": "Cancelar",
-      "expand": "Expandir el archivo",
-      "collapse": "Contraer el archivo",
-      "markViewed": "Visto",
-      "comments_one": "{{count}} comentario",
-      "comments_other": "{{count}} comentarios",
-      "comments_many": "{{count}} comentarios"
+      "loadFailed": "No se pudieron cargar los repositorios observados.",
+      "loadMore": "Cargar más repositorios",
+      "loadingMore": "Cargando repositorios…",
+      "moreFailed": "No se han podido cargar más repositorios.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "searchFailed": "No se han podido buscar los repositorios."
     },
     "analytics": {
       "compared_one": "comparado con el día anterior · repositorios seguidos",
@@ -3841,53 +3834,11 @@
         "noneToMeasure": "Nada revisado que medir",
         "latest": "Últimas sesiones de revisión",
         "open": "Sigue abierta",
-        "capped": "Calculado con las {{count}} sesiones de revisión más recientes.",
+        "more_one": "Y {{count}} más en este periodo.",
+        "more_other": "Y {{count}} más en este periodo.",
+        "more_many": "Y {{count}} más en este periodo.",
         "empty": "No se revisó ninguna pull request en una sesión en este periodo. Inicia una desde la pestaña Chat de una pull request."
       }
-    },
-    "reviewSession": {
-      "start": "Iniciar sesión de revisión",
-      "starting": "Iniciando…",
-      "host": "Host",
-      "search": "Buscar hosts…",
-      "empty": "Ningún host coincide.",
-      "offline": "sin conexión",
-      "noHost": "No hay ningún host en línea. Arranca el runner en una de tus máquinas.",
-      "fork": "Viene de un fork, que una sesión todavía no puede descargar.",
-      "failed": "No se pudo iniciar la sesión de revisión.",
-      "title": "Revisa este pull request en una sesión",
-      "description": "Claude Code arranca en uno de tus hosts en un worktree de {{branch}}, lee el diff y empieza con dos o tres líneas. Luego pregúntale lo que quieras.",
-      "bar": "revisión · {{repository}} #{{number}}",
-      "close": "Mostrar el pull request",
-      "loadFailed": "No se pudo cargar la sesión de revisión.",
-      "listFailed": "No se pudieron cargar tus sesiones de revisión.",
-      "delete": "Eliminar sesión de revisión",
-      "deleteTitle": "¿Eliminar la sesión de revisión de #{{number}}?",
-      "deleteDescription": "La sesión se detiene, su worktree de {{branch}} se elimina del host y la transcripción desaparece. El pull request no se toca. La eliminación se detiene si la sesión tiene trabajo sin subir.",
-      "stopped": "Esta sesión de revisión se ha detenido. Al reiniciarla Claude Code vuelve con la conversación donde la dejó.",
-      "restart": "Reiniciar revisión",
-      "restarting": "Reiniciando…"
-    },
-    "deck": {
-      "title": "Revisar",
-      "position": "{{at}} de {{total}}",
-      "lookFirst": "Mira primero:",
-      "source": {
-        "model": "Resumen escrito por el modelo a partir de la descripción y el diff.",
-        "description": "De la descripción del autor."
-      },
-      "briefFailed": "No se pudo cargar el resumen.",
-      "waiting": "esperando",
-      "previous": "Anterior",
-      "next": "Siguiente",
-      "open": "Revisar a fondo",
-      "confirmMerge": "Pulsa otra vez para fusionar",
-      "held": "Aún no se puede fusionar: {{reason}}.",
-      "doneTitle": "Ese era el último",
-      "doneHint": "Has pasado por todos los pull requests de esta vista.",
-      "again": "Repasarlos otra vez",
-      "goneTitle": "Este ya no está en la cola",
-      "fromTop": "Seguir desde el principio"
     }
   },
   "tasks": {
@@ -3907,10 +3858,10 @@
       "title": "Tareas",
       "newTask": "Nueva tarea",
       "addTask": "Añadir tarea",
-      "showOlder_one": "Mostrar {{count}} anterior",
-      "showOlder_other": "Mostrar {{count}} anteriores",
-      "showOlder_many": "Mostrar {{count}} anteriores",
-      "hideOlder": "Ocultar anteriores",
+      "loadMore": "Cargar más",
+      "loadingMore": "Cargando…",
+      "moreFailed": "No se pudieron cargar más tareas.",
+      "countsFailed": "No se pudieron cargar los recuentos.",
       "addTo": "Añadir una tarea a {{column}}",
       "quickPlaceholder": "Título de la tarea",
       "filedUnder": "En {{name}}",
@@ -3985,6 +3936,7 @@
       "delete": "Eliminar hito",
       "deleteTitle": "¿Eliminar «{{name}}»?",
       "deleteDescription": "Sus tareas siguen en el tablero sin hito.",
+      "loadFailed": "No se pudo cargar este hito.",
       "saveFailed": "No se ha podido guardar el hito.",
       "deleteFailed": "No se ha podido eliminar el hito.",
       "deleting": "Eliminando…"
@@ -4074,6 +4026,7 @@
       "loadFailed": "No se han podido cargar la tarea, su proyecto o los hosts."
     },
     "filters": {
+      "projectsFailed": "No se pudieron cargar los proyectos por los que se filtra esta vista, así que no muestra tareas.",
       "milestone": "Hito",
       "anyMilestone": "Cualquier hito",
       "project": "Proyecto",
@@ -4447,6 +4400,49 @@
       "telegram": "Telegram",
       "search": "Buscar",
       "noMatch": "Nada coincide con «{{query}}»."
+    },
+    "problems": {
+      "failed": "No se pudo comprobar este host. Vuelve a intentarlo en un momento.",
+      "checkAgain": "Comprobar de nuevo",
+      "checking": "Comprobando…",
+      "severity": {
+        "fail": "Problema",
+        "warn": "Aviso"
+      },
+      "title": {
+        "DOCTOR_001": "No se pudo hacer una comprobación",
+        "DOCTOR_011": "Sigue en marcha un runner anterior",
+        "DOCTOR_012": "El runner no volverá a arrancar por su cuenta",
+        "DOCTOR_013": "El servicio del runner está parado",
+        "DOCTOR_014": "El runner se para cuando cierras la sesión del equipo",
+        "DOCTOR_015": "El runner falló esta semana",
+        "DOCTOR_030": "El runner no puede funcionar en este equipo",
+        "DOCTOR_031": "Falta una herramienta que todas las sesiones necesitan",
+        "DOCTOR_032": "No hay ningún agente de programación instalado",
+        "DOCTOR_033": "El disco está casi lleno",
+        "DOCTOR_034": "Las sesiones no tienen carpeta donde trabajar",
+        "DOCTOR_040": "Las sesiones no se están guardando",
+        "DOCTOR_041": "El archivo de una sesión estaba dañado",
+        "DOCTOR_042": "El runner no puede usar su propia carpeta",
+        "DOCTOR_050": "La última actualización falló",
+        "DOCTOR_051": "La última actualización se deshizo"
+      },
+      "fix": {
+        "DOCTOR_011": "En el equipo, ejecuta `oppenheimer-runner install` para pasar a la versión instalada.",
+        "DOCTOR_012": "En el equipo, ejecuta `oppenheimer-runner install`.",
+        "DOCTOR_013": "En el equipo, ejecuta `oppenheimer-runner install` para arrancarlo.",
+        "DOCTOR_014": "En el equipo, ejecuta `sudo loginctl enable-linger $USER`.",
+        "DOCTOR_015": "Se reinició y funciona. Para ayudar a corregir el fallo, ejecuta `oppenheimer-runner doctor --report informe.txt` en el equipo y envía el archivo.",
+        "DOCTOR_030": "Ejecútalo con un usuario normal en macOS, Debian o Ubuntu.",
+        "DOCTOR_032": "Inicia una sesión con el agente que quieras: te ofrece instalarlo.",
+        "DOCTOR_033": "Cierra las sesiones que ya no necesites o libera espacio en el equipo.",
+        "DOCTOR_034": "Da permiso de escritura en ella al usuario del runner, o elige otra carpeta con `oppenheimer-runner workspaces --set <carpeta>`.",
+        "DOCTOR_040": "Libera espacio y comprueba que el usuario del runner puede escribir ahí. Mientras no guarde, un reinicio olvida lo que cambió.",
+        "DOCTOR_041": "Comprueba que no falta ninguna de tus sesiones. El archivo dañado se conserva en el equipo.",
+        "DOCTOR_042": "Da al usuario del runner permiso para leer y escribir ahí.",
+        "DOCTOR_050": "La versión anterior sigue en marcha. Actualiza el runner desde el menú de este host para intentarlo otra vez.",
+        "DOCTOR_051": "La versión anterior está en marcha, y la próxima se instala sola."
+      }
     }
   },
   "inbox": {
@@ -4461,6 +4457,7 @@
       "bringBack": "Recuperar",
       "failed": "No se pudo cargar la bandeja.",
       "markFailed": "No se pudo guardar. Inténtalo de nuevo.",
+      "pullsSyncing": "Todavía se están leyendo las pull requests de GitHub. Puede que aún falten algunas.",
       "back": "Vuelve {{when}}",
       "unread": "{{count}} sin leer",
       "search": "Buscar en la bandeja",
@@ -4501,7 +4498,8 @@
       "session": "Sesiones",
       "run": "Automatizaciones",
       "report": "Informes",
-      "task": "Tareas"
+      "task": "Tareas",
+      "connection": "Conexiones"
     },
     "project": {
       "all": "Todos los proyectos",
@@ -4523,7 +4521,9 @@
       "run": "Automatización",
       "botNotice": "Bot",
       "report": "Informe",
-      "task": "Tarea"
+      "task": "Tarea",
+      "whatsapp": "WhatsApp",
+      "gmail": "Gmail"
     },
     "session": {
       "blockedShort": "{{name}} te está esperando",
@@ -4564,7 +4564,6 @@
       "readyShort": "Fusionar #{{number}} {{title}}",
       "readyTitle": "¿Fusionar #{{number}} · {{title}}?",
       "readyBody": "Nada lo bloquea: se puede fusionar ya.",
-      "open": "Abrir",
       "viewOnGithub": "Ver en GitHub",
       "merge": "Fusionar",
       "checks": {
@@ -4648,6 +4647,17 @@
       "start": "Empezar sesión",
       "today": "Poner para hoy",
       "planning": "Poniéndola para hoy…"
+    },
+    "whatsapp": {
+      "title": "{{name}} se ha desconectado de WhatsApp",
+      "body": "Tus bots no pueden leer ni responder en este número hasta que lo emparejes de nuevo. Escanea un código nuevo desde Ajustes.",
+      "bodyHostOffline": "Tus bots no pueden leer ni responder en este número hasta que lo emparejes de nuevo. Su host está desconectado: enciéndelo primero y luego escanea un código nuevo desde Ajustes.",
+      "open": "Emparejar de nuevo en Ajustes"
+    },
+    "gmail": {
+      "title": "{{name}} se ha desconectado de Gmail",
+      "body": "Google ya no acepta su acceso, así que tus bots no pueden leer ni enviar su correo. Vuelve a conectarla para devolverles el acceso.",
+      "open": "Abrir ajustes de correo"
     },
     "question": {
       "step": "Pregunta {{n}} de {{total}}",
@@ -4782,9 +4792,18 @@
     "rangeLabel": "Periodo",
     "ranges": {
       "today": "Hoy",
+      "yesterday": "Ayer",
       "d7": "7 días",
       "d30": "30 días",
       "d90": "90 días"
+    },
+    "picker": {
+      "done": "Listo",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "days_one": "{{count}} día",
+      "days_many": "{{count}} días",
+      "days_other": "{{count}} días"
     },
     "period": "Del {{from}} al {{to}}, frente a los {{days}} días anteriores",
     "periodOneDay": "{{from}}, frente al día anterior",
@@ -4848,7 +4867,8 @@
       "unnamedProject": "Proyecto no encontrado",
       "unnamedSession": "Sesión sin nombre",
       "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
-      "truncated": "Se muestran las {{count}} sesiones más atendidas. Los totales de arriba las cuentan todas."
+      "loadFailed": "No se pudo cargar la tabla.",
+      "namesFailed": "No se pudieron cargar los nombres de los proyectos."
     },
     "activity": {
       "title": "Actividad",
@@ -4879,7 +4899,6 @@
     "sessions": {
       "loadFailed": "No se pudieron cargar las cifras de las sesiones.",
       "periodNote": "El tiempo de los agentes sale de los estados que informan.",
-      "truncated": "Hubo más de {{count}} sesiones activas en este periodo. Estas cifras cuentan las {{count}} activas más recientes.",
       "notMeasured": "Sin datos",
       "empty": {
         "title": "No hay sesiones en este periodo",
@@ -4960,6 +4979,7 @@
         "tasks": "Tareas",
         "projects": "Proyectos",
         "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
+        "loadFailed": "No se pudo cargar la tabla.",
         "unnamedSession": "Sesión sin nombre",
         "unnamedProject": "Proyecto no encontrado"
       }
@@ -4990,7 +5010,6 @@
     "work": {
       "loadFailed": "No se pudieron cargar las estadísticas de trabajo. Recarga la página para intentarlo de nuevo.",
       "period": "Del {{from}} al {{to}}",
-      "capped": "Más de {{count}} tareas se movieron en estos días. Las cifras cuentan las primeras {{count}}.",
       "empty": {
         "title": "Ninguna tarea se movió en estos días",
         "description": "Aquí aparecen las tareas que creas, mueves, planificas y terminas en Plan. Elige un periodo más largo para ver trabajo anterior.",
@@ -5051,7 +5070,7 @@
         "target": "objetivo {{date}}",
         "noTarget": "sin objetivo",
         "noPace": "Nada completado en las últimas cuatro semanas",
-        "truncated": "Se muestran los primeros {{count}}, primero los retrasados."
+        "loadFailed": "No se pudieron cargar los hitos."
       },
       "todo": {
         "title": "La lista de Por hacer",
@@ -5255,7 +5274,7 @@
       "split": "Sesiones {{sessions}} · Bots {{bots}}",
       "botsLeftOut": "Los bots no tienen proyecto: quedan fuera.",
       "leftOut": "Fuera",
-      "percent": "{{value}} %",
+      "percent": "{{value}} %",
       "botTool": "{{tool}} · bot",
       "botMessages_one": "Bots: {{formatted}} mensaje en sus chats",
       "botMessages_other": "Bots: {{formatted}} mensajes en sus chats",
@@ -5268,10 +5287,18 @@
         "cacheHit": "Aciertos de caché",
         "cacheHitDetail": "Lecturas de caché como parte de la entrada",
         "perMessage": "Tokens por mensaje",
-        "perMessageDetail": "Entrada, caché y salida por respuesta del modelo en sesiones",
-        "botMessages": "Mensajes de bots",
-        "botMessagesDetail": "Mensajes en los chats de los bots. No son respuestas del modelo, así que se cuentan aparte.",
-        "notMeasured": "Sin medir"
+        "perMessageDetail": "Media por respuesta del modelo en sesiones",
+        "notMeasured": "Sin medir",
+        "shareOfInput": "Parte de la entrada",
+        "cacheHits": "En caché",
+        "none": "Ninguna sesión ni bot informó de tokens en este periodo.",
+        "restOfInput": "El resto de la entrada",
+        "part": {
+          "cached": "Leído de caché",
+          "written": "Escrito en caché",
+          "fresh": "Entrada nueva",
+          "output": "Salida"
+        }
       },
       "models": {
         "loadFailed": "No se pudieron cargar las cifras de los modelos. Recarga la página para intentarlo de nuevo.",
@@ -5323,6 +5350,7 @@
         "failuresNone": "Ninguna herramienta con suficientes llamadas informó de un fallo en este periodo.",
         "failedOf": "Fallaron {{errors}} de {{calls}} llamadas",
         "tableTitle": "Todas las herramientas",
+        "tableLoadFailed": "No se pudo cargar la tabla.",
         "failedUnknown": "Sin datos",
         "failedUnknownDetail": "Los agentes no dijeron qué llamadas fallaron",
         "weekOf": "Semana del {{date}}"
@@ -5525,6 +5553,9 @@
       "learnedHint": "Datos sobre ti que un bot guardó en un chat. Cada uno se queda con el bot que lo aprendió: cámbialo u olvídalo aquí y todos los bots leen el cambio.",
       "learnedEmpty": "Tus bots aún no han aprendido nada sobre ti.",
       "loadFailed": "No se pudo cargar lo que tus bots saben de ti.",
+      "loadOlder": "Cargar datos anteriores",
+      "loadingOlder": "Cargando…",
+      "olderFailed": "No se pudieron cargar los datos anteriores.",
       "aBot": "un bot"
     },
     "deleteAccount": {
@@ -5552,7 +5583,7 @@
         "label": "Vistas de proveedores de modelos",
         "providers": "Proveedores",
         "voice": "Voz",
-        "utility": "Títulos y resúmenes"
+        "utility": "Títulos"
       },
       "unavailable": "Este servidor aún no está preparado para guardar claves de proveedores (BOTS_PROVIDER_KEY), así que los bots no pueden responder.",
       "loadFailed": "No se pudieron cargar los proveedores de modelos.",
@@ -5673,16 +5704,16 @@
         }
       },
       "utility": {
-        "description": "El modelo que pone nombre a tus sesiones a partir de sus primeros mensajes y escribe el resumen de cada pull request en la revisión. Automático usa el modelo de este servidor. Uno de tus propios proveedores funciona con tu clave, así que tus mensajes y tu código solo van a ese proveedor. Desactivado no envía nada: las sesiones se nombran con las palabras de su mensaje y un pull request muestra su descripción.",
-        "title": "Títulos y resúmenes",
-        "meta": "Pone nombre a una sesión a partir de lo que escribiste y resume un pull request a partir de su título, su descripción y sus cambios.",
-        "providerLabel": "Proveedor de títulos y resúmenes",
-        "modelLabel": "Modelo de títulos y resúmenes",
+        "description": "El modelo que pone nombre a tus sesiones a partir de sus primeros mensajes. Automático usa el modelo de este servidor. Uno de tus propios proveedores funciona con tu clave, así que tus mensajes solo van a ese proveedor. Desactivado no envía nada: las sesiones se nombran con las palabras de su mensaje.",
+        "title": "Títulos de sesiones",
+        "meta": "Pone nombre a una sesión a partir de lo que escribiste.",
+        "providerLabel": "Proveedor de títulos",
+        "modelLabel": "Modelo de títulos",
         "automatic": "Automático: el modelo de este servidor",
         "automaticNone": "Automático: este servidor no tiene",
         "off": "Desactivado: no enviar nada",
-        "saveFailed": "No se pudo guardar con qué se hacen los títulos y resúmenes.",
-        "loadFailed": "No se pudo cargar con qué se hacen los títulos y resúmenes."
+        "saveFailed": "No se pudo guardar con qué se hacen los títulos.",
+        "loadFailed": "No se pudo cargar con qué se hacen los títulos."
       }
     },
     "cloudAgents": {
@@ -5748,7 +5779,10 @@
       "cancelScheduled": "Cancelar",
       "cancelScheduledLabel": "Cancelar «{{subject}}»",
       "cancellingScheduled": "Cancelando…",
-      "cancelScheduledFailed": "No se pudo cancelar. Puede que ya se haya enviado."
+      "cancelScheduledFailed": "No se pudo cancelar. Puede que ya se haya enviado.",
+      "loadLater": "Cargar envíos posteriores",
+      "loadingLater": "Cargando…",
+      "laterFailed": "No se pudieron cargar los envíos posteriores."
     },
     "whatsapp": {
       "title": "WhatsApp",
@@ -5835,7 +5869,6 @@
       "chats": {
         "title": "Chats",
         "linkMeta": "Elige qué bot responde a cada grupo y persona en este número, o ninguno.",
-        "manage": "Gestionar chats",
         "manageLabel": "Gestionar los chats de {{label}}",
         "pageTitle": "Número de WhatsApp",
         "goneTitle": "Este número ya no está vinculado.",
@@ -5884,6 +5917,7 @@
         "emptyTitle": "Este número aún no ha visto ningún chat",
         "emptyDescription": "Los grupos y las personas aparecen aquí cuando el número se conecta y lee sus grupos y contactos, o cuando alguien le escribe.",
         "noMatch": "Ningún chat coincide",
+        "clearFilters": "Quitar búsqueda y filtro",
         "range_one": "{{from}}–{{to}} de {{count}}",
         "range_other": "{{from}}–{{to}} de {{count}}",
         "range_many": "{{from}}–{{to}} de {{count}}",
@@ -6014,14 +6048,23 @@
     "automations": "Automatizaciones",
     "logOutFailed": "No se ha podido cerrar la sesión. Inténtalo de nuevo.",
     "plan": "Plan",
-    "pullRequests": "Pull requests",
     "employees": "Empleados",
     "account": "Cuenta",
-    "pullRequestsShort": "PRs",
     "inbox": "Bandeja",
     "employeesShort": "Bots",
     "automationsShort": "Autos",
-    "analytics": "Analíticas"
+    "analytics": "Analíticas",
+    "accountsTitle": "Cuentas",
+    "addAccount": "Añadir otra cuenta",
+    "addAccountLimit": "Cierra la sesión de una cuenta para añadir otra (como máximo {{max}} en un dispositivo).",
+    "signInAgain": "Volver a iniciar sesión",
+    "signOutAll": "Cerrar sesión en todas las cuentas",
+    "signOutAllFailed": "No se pudo cerrar la sesión en todas las cuentas. Inténtalo de nuevo.",
+    "switchAccountTitle": "¿Cambiar a {{name}}?",
+    "switchAccountDescription": "Se perderá el texto que no hayas guardado en esta página.",
+    "switchAccount": "Cambiar de cuenta",
+    "leavePageTitle": "¿Salir de esta página?",
+    "leavePage": "Salir de la página"
   },
   "language": {
     "label": "Idioma",
@@ -6115,38 +6158,16 @@
       "legalNavigation": "Información legal",
       "operator": "Operado por el propietario del espacio de trabajo."
     },
-    "home": {
-      "cta": "Entrar al espacio de trabajo",
-      "description": "Invita a compañeros, define roles y permisos y conecta las herramientas que usáis, todo desde un espacio de trabajo seguro.",
-      "eyebrow": "Espacio de trabajo para equipos",
-      "featuresTitle": "Lo que el espacio de trabajo aporta a tu equipo",
-      "google": {
-        "body": "Cuando inicias sesión con Google, usamos tu información básica de perfil para autenticarte y crear o vincular tu cuenta.",
-        "eyebrow": "Uso claro de los datos de Google",
-        "scope": "El inicio de sesión con Google solo solicita tu nombre, dirección de correo y foto de perfil. No lee Gmail, Google Drive ni ningún otro dato de Google. Las integraciones opcionales con Google requieren una autorización separada y explícita.",
-        "title": "El acceso con Google solo sirve para tu cuenta."
-      },
-      "privacyCta": "Cómo protegemos los datos",
-      "title": "Un espacio de trabajo para tu equipo, con el acceso adecuado para cada persona.",
-      "features": {
-        "team": {
-          "title": "Gestión del equipo",
-          "body": "Invita a miembros, ve quién está activo y mantén la plantilla en un solo sitio."
-        },
-        "access": {
-          "title": "Roles y permisos",
-          "body": "Da a cada rol exactamente lo que necesita y cámbialo sin desplegar nada."
-        },
-        "api": {
-          "title": "Acceso por API",
-          "body": "Crea claves de API con permisos acotados para que tus herramientas y automatizaciones trabajen junto al equipo."
-        }
-      }
-    },
     "navigation": {
+      "createAccount": "Crear cuenta",
+      "guide": "Guía de uso",
       "home": "Inicio",
+      "learn": "Aprender",
       "privacy": "Política de privacidad",
+      "product": "Producto",
+      "roadmap": "Hoja de ruta",
       "signIn": "Iniciar sesión",
+      "source": "Código en GitHub",
       "terms": "Términos del servicio"
     },
     "privacy": {
@@ -6330,6 +6351,10 @@
     "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
     "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
     "artifactDeleted": "Se ha eliminado «{{name}}».",
-    "artifactsDeleted": "{{n}} artefactos eliminados."
+    "artifactsDeleted": "{{n}} artefactos eliminados.",
+    "accountAdded": "Has iniciado sesión como {{email}}. Esta pestaña está ahora en esa cuenta.",
+    "accountAlreadyAdded": "{{email}} ya tenía la sesión iniciada en este dispositivo. Esta pestaña está ahora en esa cuenta.",
+    "accountFellBack": "Esa cuenta ya no tiene la sesión iniciada aquí. Esta pestaña está ahora en {{email}}.",
+    "accountSignedOut": "Has cerrado la sesión. Esta pestaña está ahora en {{email}}."
   }
 }

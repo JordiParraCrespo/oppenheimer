@@ -1,0 +1,40 @@
+
+
+ Sentence 0 says a distinct thing about
+ reduce. Sentence 1 says a distinct thing
+ about reduce. Sentence 2 says a distinct
+ thing about reduce. Sentence 3 says a
+ distinct thing about reduce. Sentence 4
+ says a distinct thing about reduce.
+ Sentence 5 says a distinct thing about
+ reduce. Sentence 6 says a distinct thing
+ about reduce. Sentence 7 says a distinct
+ thing about reduce.
+
+
+ Tidy
+
+
+╭──────────────────────────────────────────╮
+│   × rm -rf build                         │
+├─── Output ───────────────────────────────┤
+│ (no output, exit code 0)                 │
+╰─── ⏱️  84ms/5m ───────────────────────────╯
+
+ Tidied.
+
+
+ Ask me
+
+╭─ Ask ────────────────────────────────────╮
+│ Which currency first?                    │
+│ ❯ ○ Euro                                 │
+│   ○ Dollar                               │
+│   ○ Other: type your own                 │
+│                                          │
+│   Submit                                 │
+╰──────────────────────────────────────────╯
+
+  ⎋ Working…
+ ❓ 2s > ◒ stand-in > 🗑️  …/app ▶─8%──╎┃128K─
+╰─

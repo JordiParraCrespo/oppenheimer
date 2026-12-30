@@ -1,0 +1,40 @@
+
+─────────────────────────────────
+> hi
+
+  Hello. What shall I do?
+
+─────────────────────────────────
+> /compact
+
+───── Conversation compacted ──────
+        11 steps summarized
+
+> /model
+  ⎿  Exited /model command
+
+> /btw
+  ⎿  Usage: /btw <question>
+
+─────────────────────────────────
+> hi
+
+  Hello. What shall I do?
+
+─────────────────────────────────
+> /compact
+
+───── Conversation compacted ──────
+        4 steps summarized
+
+────────────────────────────────────
+>
+────────────────────────────────────
+Artifacts
+› wallet_plan.md   open
+
+Keyboard: ↑/↓ Navigate  p preview
+  enter open  ctrl+g open in editor
+  esc Dismiss
+
+                Gemini 4 Neon · high

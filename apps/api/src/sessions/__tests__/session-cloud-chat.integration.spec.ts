@@ -3,6 +3,11 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import {
+  planOf,
+  type SentStatement,
+  sentStatements,
+} from '../../__tests__/sent-statements.spec-support';
 import { DeriveAdoptedCloudSessionNames1796041841720 } from '../database/migrations/1796041841720-DeriveAdoptedCloudSessionNames';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import {
@@ -12,13 +17,13 @@ import {
 import { SessionCloudLineOrmEntity } from '../database/session-cloud-line.orm-entity';
 import { SessionCloudReplyOrmEntity } from '../database/session-cloud-reply.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
+import { WorkSessionMapper } from '../database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
 import { adoptedCloudEntries, adoptionKey } from '../domain/session-log-entry.factory';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { WorkSessionMapper } from '../work-session.mapper';
 
 /**
  * A cloud session's replies against the migrations: a reply is kept with its
@@ -488,6 +493,12 @@ describe('sessions: cloud chat replies (integration)', () => {
         extent: 25,
         conversation: null,
       });
+      // Breaks if the read, asked after every answer, walks the session's whole log.
+      const [read] = await sentStatements(() => sessions.findConversationNameMark(work));
+      expect(read?.sql).toMatch(/LIMIT 1$/);
+      expect(await planOf(dataSource, read as SentStatement)).toContain(
+        'IDX_work_session_event_named',
+      );
     });
 
     it('writes a conversation title only past the newest one, and never over a person’s name', async () => {

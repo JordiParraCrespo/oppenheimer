@@ -1,16 +1,21 @@
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { None, Some } from 'oxide.ts';
-import { BotCompletionResolver } from '../../../application/bot-completion.resolver';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
+import {
+  botMessageRepositoryFake,
+  botUsageRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botModelAccessResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { BotCompletionResolver } from '../../../application/turns/bot-completion.resolver';
+import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
 import type { BotConversationSummaryRepositoryPort } from '../../../database/bot-conversation-summary.repository.port';
 import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
-import { BotConversationSummaryEntity } from '../../../domain/bot-conversation-summary.entity';
+import { BotConversationSummaryEntity } from '../../../domain/memory/bot-conversation-summary.entity';
 import {
   BOT_SUMMARIZER_PROMPT,
   planSummary,
   type SummarizableMessage,
-} from '../../../domain/bot-summary.policy';
+} from '../../../domain/memory/bot-summary.policy';
 import { SummarizeBotConversationCommand } from '../summarize-bot-conversation.command';
 import { SummarizeBotConversationCommandHandler } from '../summarize-bot-conversation.command-handler';
 
@@ -81,9 +86,12 @@ function setup(
   } satisfies Pick<BotModelAccessResolver, 'ownModel'>;
   const handler = new SummarizeBotConversationCommandHandler(
     summaries,
-    messages as unknown as BotMessageRepositoryPort,
-    new BotCompletionResolver(engine, { recordCall: async () => undefined, findForBot: vi.fn() }),
-    access as unknown as BotModelAccessResolver,
+    botMessageRepositoryFake(messages),
+    new BotCompletionResolver(
+      engine,
+      botUsageRepositoryFake({ recordCall: async () => undefined }),
+    ),
+    botModelAccessResolverFake(access),
   );
   const run = () =>
     handler.execute(

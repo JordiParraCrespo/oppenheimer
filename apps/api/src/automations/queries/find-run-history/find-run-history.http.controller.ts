@@ -41,6 +41,19 @@ export class FindRunHistoryHttpController {
   @ApiQuery({ name: 'projectId', required: false, type: String, description: 'One project’s runs' })
   @ApiQuery({ name: 'days', required: false, type: Number, description: 'Default 30' })
   @ApiQuery({
+    name: 'from',
+    required: false,
+    type: String,
+    description:
+      'First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most',
+  })
+  @ApiQuery({
+    name: 'to',
+    required: false,
+    type: String,
+    description: 'Last day (`YYYY-MM-DD` in `timezone`), included',
+  })
+  @ApiQuery({
     name: 'timezone',
     required: false,
     type: String,

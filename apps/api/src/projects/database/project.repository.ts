@@ -1,7 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { likeContains } from '@oppenheimer/backend-core';
+import {
+  type KeysetCursor,
+  type KeysetOrder,
+  keysetAfter,
+  keysetPage,
+  OutboxService,
+  uniqueViolationOf,
+} from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository } from 'typeorm';
 import {
@@ -9,20 +17,36 @@ import {
   UNASSIGNED_PROJECT_NAME,
   UNASSIGNED_PROJECT_SLUG,
 } from '../domain/project.entity';
-import { ProjectMapper } from '../project.mapper';
 import { ProjectResource } from '../projects.resource';
+import { ProjectMapper } from './project.mapper';
 import { ProjectOrmEntity } from './project.orm-entity';
 import type {
   ArchiveOutcome,
   ProjectInsertOutcome,
+  ProjectListFilter,
+  ProjectListPage,
   ProjectRepositoryPort,
   RestoreOutcome,
 } from './project.repository.port';
 import { ProjectRepositoryOrmEntity } from './project-repository.orm-entity';
 
-/** Postgres' unique-violation class, and the constraint that guards a slug. */
-const UNIQUE_VIOLATION = '23505';
+/** The constraint that guards a slug. */
 const SLUG_CONSTRAINT = 'UQ_project_organization_slug';
+
+/** The settings held on the project's own row; its repositories are rows of their own. */
+const SETTING_COLUMNS = ['name', 'defaultHostId', 'defaultAgent'] as const;
+
+/** The list's order: newest first, the id breaking a tie, so `(createdAt, id)` is unique. */
+const PROJECT_ORDER: KeysetOrder = {
+  key: '"project"."createdAt"',
+  keyType: 'timestamptz',
+  id: '"project"."id"',
+  idType: 'uuid',
+  direction: 'DESC',
+};
+
+/** Keeps `IN (...)` valid when the caller asks for no id at all: no project has it. */
+const NO_ID = '00000000-0000-0000-0000-000000000000';
 
 /**
  * The reads carry no tenant clause of their own: extending
@@ -57,7 +81,7 @@ export class ProjectRepository
       entity.clearEvents();
       return 'inserted';
     } catch (error) {
-      if (isSlugConflict(error)) return 'slug-taken';
+      if (uniqueViolationOf(error) === SLUG_CONSTRAINT) return 'slug-taken';
       throw error;
     }
   }
@@ -74,20 +98,21 @@ export class ProjectRepository
       .getQueryAndParameters();
     const table = this.repository.metadata.tableName;
     const at = parameters.length;
+    // Only what this edit changed: a concurrent edit's settings stay as it wrote them.
+    const edited = entity.editedSettings;
+    const columns = SETTING_COLUMNS.filter((column) => edited.has(column));
+    const assignments = columns.map((column, index) => `"${column}" = $${at + 2 + index}, `);
 
     return this.outbox.transaction(async (manager) => {
       // TypeORM's Postgres driver returns `[rows, affectedCount]` for an UPDATE.
       const [updated]: [ProjectOrmEntity[], number] = await manager.query(
         `UPDATE "${table}"
-            SET "name" = $${at + 1},
-                "defaultHostId" = $${at + 2},
-                "defaultAgent" = $${at + 3},
-                "updatedAt" = now()
-          WHERE "id" = $${at + 4}
+            SET ${assignments.join('')}"updatedAt" = now()
+          WHERE "id" = $${at + 1}
             AND "archivedAt" IS NULL
             AND "id" IN (${reachable})
           RETURNING *`,
-        [...parameters, entity.name, entity.defaultHostId, entity.defaultAgent, entity.id],
+        [...parameters, entity.id, ...columns.map((column) => entity[column])],
       );
       // Nothing written, nothing announced.
       if (updated.length === 0) {
@@ -95,13 +120,16 @@ export class ProjectRepository
         return None;
       }
 
-      // The whole set, replaced: a project's repositories are configuration, and
-      // what a session checked out lives on the session's own rows.
-      await manager.getRepository(ProjectRepositoryOrmEntity).delete({ projectId: entity.id });
-      const repositories = await this.insertRepositories(manager, entity);
+      // The whole set, replaced when it was edited: a project's repositories are
+      // configuration, and what a session checked out lives on the session's own rows.
+      if (edited.has('repositories')) {
+        await manager.getRepository(ProjectRepositoryOrmEntity).delete({ projectId: entity.id });
+        await this.insertRepositories(manager, entity);
+      }
       await this.outbox.stageEvents(manager, entity.domainEvents);
       entity.clearEvents();
-      return Some(this.mapper.toDomain(updated[0], repositories));
+      const repositories = await this.repositoriesOf([entity.id], manager);
+      return Some(this.mapper.toDomain(updated[0], repositories.get(entity.id)));
     });
   }
 
@@ -188,15 +216,69 @@ export class ProjectRepository
     return this.mapper.toDomain(updated[0], repositories.get(project.id));
   }
 
-  async findAll(
+  async findPage(
     scope: AccessScope,
-    options: { includeArchived?: boolean } = {},
-  ): Promise<ProjectEntity[]> {
-    const query = this.scopedQuery(scope).orderBy('project.createdAt', 'DESC');
-    if (!options.includeArchived) query.andWhere('project.archivedAt IS NULL');
-    const records = await query.getMany();
-    const repositories = await this.repositoriesOf(records.map((record) => record.id));
-    return records.map((record) => this.mapper.toDomain(record, repositories.get(record.id)));
+    filter: ProjectListFilter,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<ProjectListPage> {
+    const query = this.scopedQuery(scope);
+    if (!filter.includeArchived) query.andWhere('project.archivedAt IS NULL');
+    if (filter.unassignedOnly) query.andWhere('project.isUnassigned = true');
+    if (filter.ids) query.andWhere('project.id IN (:...ids)', { ids: [...filter.ids, NO_ID] });
+    if (filter.names) {
+      // The empty name is no project's, so an empty list keeps none.
+      query.andWhere(
+        `REGEXP_REPLACE(REGEXP_REPLACE(LOWER(project.name), '^[[:space:]]+|[[:space:]]+$', '', 'g'),
+          '[[:space:]]+', ' ', 'g') IN (:...names)`,
+        { names: [...filter.names.map(readProjectName), ''] },
+      );
+    }
+    if (filter.slugs) {
+      // The console names the Unassigned project `unassigned` whatever its slug.
+      const unassigned = filter.slugs.includes(UNASSIGNED_PROJECT_SLUG);
+      query.andWhere(
+        `(project.slug IN (:...slugs)${unassigned ? ' OR project.isUnassigned = true' : ''})`,
+        { slugs: [...filter.slugs, ''] },
+      );
+    }
+    if (filter.q) {
+      const table = this.repository.manager.getRepository(ProjectRepositoryOrmEntity).metadata
+        .tableName;
+      query.andWhere(
+        `(project.name ILIKE :pattern
+          OR EXISTS (SELECT 1 FROM "${table}" "held"
+                      WHERE "held"."projectId" = project.id
+                        AND "held"."repositoryFullName" ILIKE :pattern)
+          ${filter.unassigned ? 'OR project.isUnassigned = true' : ''})`,
+        { pattern: likeContains(filter.q) },
+      );
+    }
+    const total = await query.clone().getCount();
+    query
+      .addSelect(`(${PROJECT_ORDER.key})::text`, 'sortKey')
+      .orderBy(PROJECT_ORDER.key, PROJECT_ORDER.direction)
+      .addOrderBy(PROJECT_ORDER.id, PROJECT_ORDER.direction)
+      // One more than asked for, so "is there another page" needs no second count.
+      .limit(limit + 1);
+    if (after) {
+      const predicate = keysetAfter(PROJECT_ORDER, after);
+      query.andWhere(predicate.sql, predicate.params);
+    }
+    const { entities, raw } = await query.getRawAndEntities<{ sortKey: string }>();
+    const page = keysetPage(
+      entities.map((record, index) => ({ record, sortKey: String(raw[index]?.sortKey) })),
+      limit,
+      (row) => ({ key: row.sortKey, id: row.record.id }),
+    );
+    const repositories = await this.repositoriesOf(page.items.map((row) => row.record.id));
+    return {
+      items: page.items.map((row) =>
+        this.mapper.toDomain(row.record, repositories.get(row.record.id)),
+      ),
+      total,
+      next: page.next,
+    };
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<ProjectEntity>> {
@@ -265,18 +347,14 @@ export class ProjectRepository
     return byProject;
   }
 
-  private async insertRepositories(
-    manager: EntityManager,
-    entity: ProjectEntity,
-  ): Promise<ProjectRepositoryOrmEntity[]> {
+  private async insertRepositories(manager: EntityManager, entity: ProjectEntity): Promise<void> {
     const records = this.mapper.toRepositoryRecords(entity);
-    if (records.length === 0) return [];
+    if (records.length === 0) return;
     await manager.getRepository(ProjectRepositoryOrmEntity).insert(records);
-    return records;
   }
 }
 
-function isSlugConflict(error: unknown): boolean {
-  const driver = error as { code?: string; constraint?: string };
-  return driver?.code === UNIQUE_VIOLATION && driver?.constraint === SLUG_CONSTRAINT;
+/** A project's name as the `names` filter compares it: any case, ends trimmed, runs of spaces as one. */
+function readProjectName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }

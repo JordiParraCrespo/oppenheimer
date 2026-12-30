@@ -21,8 +21,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import type { RoleEntity } from '../../domain/role.entity';
 import { RoleResponseDto } from '../../dtos/role.response.dto';
+import { RoleResponseMapper } from '../../dtos/roles-response.mapper';
 import { FindRoleByIdQuery } from '../../queries/find-role-by-id/find-role-by-id.query';
-import { RoleMapper } from '../../roles.mapper';
 import { UpdateRolePermissionsCommand } from './update-role-permissions.command';
 import { UpdateRolePermissionsRequest } from './update-role-permissions.request.dto';
 
@@ -35,15 +35,31 @@ export class UpdateRolePermissionsHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: RoleMapper,
+    private readonly mapper: RoleResponseMapper,
   ) {}
 
   @Put(':id/permissions')
   @Version('1')
   @CheckPolicies({ action: 'update', subject: 'Role' })
   @RequireScopes('roles:write')
-  @ApiOperation({ summary: "Replace a role's permission set" })
+  @ApiOperation({
+    summary: "Replace a role's permission set",
+    description:
+      'The rules sent become the whole set, for everyone who holds the role from their next request. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.',
+  })
   @ApiResponse({ status: 200, type: RoleResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'A rule is malformed, or its conditions use something the permission engine ignores',
+    code: 'VALIDATION_FAILED',
+  })
+  @ApiProblemResponse({
+    status: 403,
+    description:
+      'The rules take full access from a system role that has it, or grant more than the caller holds; the role is not the active organization’s to edit; or it is the superadmin role and the caller is not one',
+    code: ['ROLE_004', 'ROLE_005', 'ROLE_006', 'ROLE_009'],
+  })
   @ApiProblemResponse({ status: 404, description: 'Role not found', code: 'ROLE_001' })
   async updatePermissions(
     @Param('id', ParseUUIDPipe) id: string,

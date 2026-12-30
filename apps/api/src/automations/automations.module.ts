@@ -16,21 +16,21 @@ import { QueueModule } from '../queue/queue.module';
 import { UsersModule } from '../users/user.module';
 import { AutomationAccountErasure } from './application/automation-account-erasure.resolver';
 import { AutomationLimitsResolver } from './application/automation-limits.resolver';
+import { AutomationListingResolver } from './application/automation-listing.resolver';
 import { AutomationPlanFactory } from './application/automation-plan.factory';
-import type { AutomationRunTargetPort } from './application/automation-run-target.port';
-import { AutomationRunTargetRegistry } from './application/automation-run-target.registry';
-import { BotRoutineResolver } from './application/bot-routine.resolver';
-import { BranchSessionBotsResolver } from './application/branch-session-bots.resolver';
 import { ExternalEventReceivedDomainEventHandler } from './application/event-handlers/external-event-received.domain-event-handler';
 import { HostUnpairedPausesAutomationsDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
 import { PasswordResetRevokesWebhooksDomainEventHandler } from './application/event-handlers/password-reset.domain-event-handler';
 import { ProjectArchivedPausesAutomationsDomainEventHandler } from './application/event-handlers/project-archived.domain-event-handler';
 import { SlackAccessLostPausesRoutinesDomainEventHandler } from './application/event-handlers/slack-access-lost.domain-event-handler';
-import { OwnerScopeResolver } from './application/owner-scope.resolver';
-import { RoutineWebhookResolver } from './application/routine-webhook.resolver';
-import { RunDispatchResolver } from './application/run-dispatch.resolver';
-import { AutomationMapper } from './automation.mapper';
-import { AutomationRunMapper } from './automation-run.mapper';
+import { BotRoutineResolver } from './application/routines/bot-routine.resolver';
+import { RoutineWebhookResolver } from './application/routines/routine-webhook.resolver';
+import type { AutomationRunTargetPort } from './application/runs/automation-run-target.port';
+import { AutomationRunTargetRegistry } from './application/runs/automation-run-target.registry';
+import { OwnerScopeResolver } from './application/runs/owner-scope.resolver';
+import { RunDispatchResolver } from './application/runs/run-dispatch.resolver';
+import { AutomationWatchedSubjects } from './application/triggers/automation-watched-subjects.resolver';
+import { BranchSessionBotsResolver } from './application/triggers/branch-session-bots.resolver';
 import {
   AUTOMATION_REPOSITORY,
   AUTOMATION_RUN_REPOSITORY,
@@ -73,9 +73,11 @@ import { UpdateAutomationHttpController } from './commands/update-automation/upd
 import { UpdateAutomationSettingsCommandHandler } from './commands/update-automation-settings/update-automation-settings.command-handler';
 import { UpdateAutomationSettingsHttpController } from './commands/update-automation-settings/update-automation-settings.http.controller';
 import { UpdateBotRoutineHttpController } from './commands/update-bot-routine/update-bot-routine.http.controller';
+import { AutomationMapper } from './database/automation.mapper';
 import { AutomationOrmEntity } from './database/automation.orm-entity';
 import { AutomationRepository } from './database/automation.repository';
 import { AutomationRevisionOrmEntity } from './database/automation-revision.orm-entity';
+import { AutomationRunMapper } from './database/automation-run.mapper';
 import { AutomationRunOrmEntity } from './database/automation-run.orm-entity';
 import { AutomationRunRepository } from './database/automation-run.repository';
 import { AutomationSettingsOrmEntity } from './database/automation-settings.orm-entity';
@@ -84,6 +86,8 @@ import { AutomationTriggerOrmEntity } from './database/automation-trigger.orm-en
 import { AutomationTriggerSubjectOrmEntity } from './database/automation-trigger-subject.orm-entity';
 import { AutomationWebhookOrmEntity } from './database/automation-webhook.orm-entity';
 import { AutomationWebhookRepository } from './database/automation-webhook.repository';
+import { AutomationResponseMapper } from './dtos/automation-response.mapper';
+import { AutomationRunResponseMapper } from './dtos/automation-run-response.mapper';
 import { AutomationRetentionProcessor } from './infrastructure/automation-retention.processor';
 import { AutomationRunsProcessor } from './infrastructure/automation-runs.processor';
 import { AutomationSchedulesProcessor } from './infrastructure/automation-schedules.processor';
@@ -101,11 +105,11 @@ import { FindAutomationsQueryHandler } from './queries/find-automations/find-aut
 import { FindBotRoutineRefQueryHandler } from './queries/find-bot-routine-ref/find-bot-routine-ref.query-handler';
 import { FindBotRoutinesHttpController } from './queries/find-bot-routines/find-bot-routines.http.controller';
 import { FindBotRoutinesQueryHandler } from './queries/find-bot-routines/find-bot-routines.query-handler';
+import { FindEveryBotRoutineQueryHandler } from './queries/find-every-bot-routine/find-every-bot-routine.query-handler';
 import { FindRoutinesHttpController } from './queries/find-routines/find-routines.http.controller';
 import { FindRoutinesQueryHandler } from './queries/find-routines/find-routines.query-handler';
 import { FindRunHistoryHttpController } from './queries/find-run-history/find-run-history.http.controller';
 import { FindRunHistoryQueryHandler } from './queries/find-run-history/find-run-history.query-handler';
-import { FindWatchedSubjectsQueryHandler } from './queries/find-watched-subjects/find-watched-subjects.query-handler';
 import { PreviewTriggerHttpController } from './queries/preview-trigger/preview-trigger.http.controller';
 import { PreviewTriggerQueryHandler } from './queries/preview-trigger/preview-trigger.query-handler';
 
@@ -166,8 +170,8 @@ const queryHandlers: Provider[] = [
   PreviewTriggerQueryHandler,
   FindAutomationSettingsQueryHandler,
   FindBotRoutinesQueryHandler,
+  FindEveryBotRoutineQueryHandler,
   FindBotRoutineRefQueryHandler,
-  FindWatchedSubjectsQueryHandler,
   FindRoutinesQueryHandler,
 ];
 
@@ -210,11 +214,14 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     AutomationMapper,
+    AutomationResponseMapper,
     AutomationRunMapper,
+    AutomationRunResponseMapper,
     AutomationPlanFactory,
     BotRoutineResolver,
     RoutineWebhookResolver,
     AutomationLimitsResolver,
+    AutomationListingResolver,
     BranchSessionBotsResolver,
     OwnerScopeResolver,
     RunDispatchResolver,
@@ -229,6 +236,7 @@ const queryHandlers: Provider[] = [
     AutomationSchedulesProcessor,
     AutomationRetentionProcessor,
     ...UsersModule.contributeAccountErasure([AutomationAccountErasure]),
+    ...InboundEventsModule.contributeWatchedSubjects(AutomationWatchedSubjects),
     { provide: AUTOMATION_REPOSITORY, useClass: AutomationRepository },
     { provide: AUTOMATION_RUN_REPOSITORY, useClass: AutomationRunRepository },
     { provide: AUTOMATION_SETTINGS_REPOSITORY, useClass: AutomationSettingsRepository },

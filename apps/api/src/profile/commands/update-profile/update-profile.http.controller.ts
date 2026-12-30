@@ -7,9 +7,9 @@ import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { ProfileResponseDto } from '../../dtos/profile.response.dto';
+import { ProfileResponseMapper } from '../../dtos/profile-response.mapper';
 import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
 import { AVATAR_STORAGE } from '../../profile.di-tokens';
-import { ProfileMapper } from '../../profile.mapper';
 import { GetProfileQuery } from '../../queries/get-profile/get-profile.query';
 import { UpdateProfileCommand } from './update-profile.command';
 import { UpdateProfileRequest } from './update-profile.request.dto';
@@ -23,7 +23,7 @@ export class UpdateProfileHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: ProfileMapper,
+    private readonly mapper: ProfileResponseMapper,
     @Inject(AVATAR_STORAGE)
     private readonly avatars: AvatarStoragePort,
   ) {}
@@ -32,7 +32,11 @@ export class UpdateProfileHttpController {
   @NoPolicy('updates the caller’s own account')
   @Version('1')
   @RequireScopes('profile:write')
-  @ApiOperation({ summary: 'Update the current user’s profile' })
+  @ApiOperation({
+    summary: 'Update the current user’s profile',
+    description:
+      'Only the fields sent are written; the others keep their value. A username is unique across accounts.',
+  })
   @ApiResponse({ status: 200, type: ProfileResponseDto })
   @ApiProblemResponse({
     status: 404,

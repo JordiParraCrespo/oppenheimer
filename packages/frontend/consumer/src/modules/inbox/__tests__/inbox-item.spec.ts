@@ -1,11 +1,13 @@
 import type { SessionDecision } from '@oppenheimer/shared/schemas/session-decision';
 import { describe, expect, it } from 'vitest';
+import { taskEntity } from '../../../testing';
 import { AutomationRunEntity } from '../../automations/automation.entity';
 import {
   BotApprovalEntity,
   WorkspaceBotApprovalEntity,
   WorkspaceBotNoticeEntity,
 } from '../../bots/bot-conversation.entity';
+import { GmailConnectionEntity } from '../../mail/gmail-connection.entity';
 import { ProjectEntity } from '../../projects/project.entity';
 import { PullRequestEntity } from '../../pull-requests/pull-request.entity';
 import {
@@ -15,6 +17,10 @@ import {
   type SessionUnattended,
 } from '../../sessions/session.entity';
 import { TaskEntity } from '../../tasks/task.entity';
+import {
+  WhatsappAccountEntity,
+  type WhatsappAccountStatus,
+} from '../../whatsapp/whatsapp-account.entity';
 import {
   composeInbox,
   type InboxSources,
@@ -111,7 +117,7 @@ function approval(id: string, minutesAgo: number, sessionId: string | null = nul
     new BotApprovalEntity(
       id,
       't-1',
-      'start_session',
+      'sessions_start',
       'Start a session',
       'pending',
       null,
@@ -175,9 +181,9 @@ function run(id: string, minutesAgo: number, projectId: string | null = 'p-app')
     automationDeleted: false,
     projectId,
     status: 'failed',
-    outcome: 'failed' as never,
+    outcome: 'dispatched',
     skipReason: null,
-    cause: 'schedule' as never,
+    cause: 'schedule',
     causeSummary: { label: 'Schedule', text: 'Every night', eventType: 'schedule' },
     title: 'Audit',
     sessionId: null,
@@ -225,6 +231,8 @@ function sources(overrides: Partial<InboxSources> = {}): InboxSources {
     botNotices: [],
     reports: [],
     tasks: [],
+    whatsappAccounts: [],
+    gmailConnections: [],
     projects: [project('p-app', ['42']), project('p-web', ['42']), project('p-none', [], true)],
     ...overrides,
   };
@@ -680,26 +688,18 @@ describe('composeInbox: a task an agent made', () => {
       minutesAgo?: number;
     } = {},
   ) =>
-    new TaskEntity(
+    taskEntity({
       id,
       projectId,
-      null,
       status,
-      'a0',
-      `Task ${id}`,
-      '',
-      null,
-      null,
-      status === 'done' ? at(1) : null,
-      [],
-      at(minutesAgo),
-      at(minutesAgo),
-      null,
-      1,
-      null,
+      rank: 'a0',
+      title: `Task ${id}`,
+      completedAt: status === 'done' ? at(1) : null,
+      createdAt: at(minutesAgo),
+      updatedAt: at(minutesAgo),
       origin,
       triagedAt,
-    );
+    });
 
   it('lists one waiting for its person, by when it was made, under its project', () => {
     const view = composeInbox(sources({ tasks: [task('t-1')] }), [], NOW);
@@ -735,5 +735,79 @@ describe('composeInbox: a task an agent made', () => {
 describe('the session items', () => {
   it('leaves out a session that is not waiting', () => {
     expect(sessionItems([session('a', { state: 'working' })])).toEqual([]);
+  });
+});
+
+const UNCHECKED_WATCH = {
+  state: 'unchecked',
+  checkedAt: null,
+  failedAt: null,
+  failure: null,
+  historyResetAt: null,
+} as const;
+
+const number = (status: WhatsappAccountStatus, disconnectedAt: Date | null) =>
+  new WhatsappAccountEntity(
+    'wa-1',
+    'host-1',
+    'Shop',
+    status,
+    true,
+    '34600111222@s.whatsapp.net',
+    null,
+    null,
+    null,
+    null,
+    '2026-10-01T00:00:00Z',
+    null,
+    null,
+    null,
+    null,
+    null,
+    disconnectedAt,
+  );
+
+const gmail = (status: 'active' | 'revoked', disconnectedAt: Date | null) =>
+  new GmailConnectionEntity(
+    'gm-1',
+    'ana@gmail.test',
+    'Work',
+    status,
+    '2026-10-01T00:00:00Z',
+    UNCHECKED_WATCH,
+    disconnectedAt,
+  );
+
+const keysOf = (overrides: Partial<InboxSources>, marks: InboxMarkEntity[] = []) =>
+  composeInbox(sources(overrides), marks, NOW).open.map((item) => item.key);
+
+describe('composeInbox: a WhatsApp number or a Gmail account that dropped', () => {
+  it('lists each from the moment it dropped, and lets it go once it is back', () => {
+    expect(
+      keysOf({
+        whatsappAccounts: [number('logged_out', at(20))],
+        gmailConnections: [gmail('revoked', at(5))],
+      }),
+    ).toEqual([`gmail:gm-1:${at(5).toISOString()}`, `whatsapp:wa-1:${at(20).toISOString()}`]);
+    expect(
+      keysOf({
+        whatsappAccounts: [number('connected', null)],
+        gmailConnections: [gmail('active', null)],
+      }),
+    ).toEqual([]);
+  });
+
+  it('says nothing of a number never paired, nor of one being paired again', () => {
+    expect(keysOf({ whatsappAccounts: [number('unlinked', null)] })).toEqual([]);
+    expect(keysOf({ whatsappAccounts: [number('pairing', at(20))] })).toEqual([]);
+  });
+
+  it('comes back on the next drop, however the last one was marked', () => {
+    const done = mark(`whatsapp:wa-1:${at(20).toISOString()}`, 'done');
+    expect(keysOf({ whatsappAccounts: [number('logged_out', at(20))] }, [done])).toEqual([]);
+    const next = `whatsapp:wa-1:${at(2).toISOString()}`;
+    expect(keysOf({ whatsappAccounts: [number('logged_out', at(2))] }, [done])).toEqual([next]);
+    expect(inboxSubject(next)).toBe('whatsapp:wa-1');
+    expect(inboxSubject(`gmail:gm-1:${at(2).toISOString()}`)).toBe('gmail:gm-1');
   });
 });

@@ -1,0 +1,40 @@
+────────────────────────────────────────
+☤ Hermes
+Let me look. word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word
+────────────────────────────────────────
+
+⚠ Approval: rm -rf build → denied
+
+✗ $ rm -rf build  0.8s [You denied this command —
+it did not run.]
+─ 6.1s · 1:17 AM
+
+
+────────────────────────────────────────
+❯ slow
+────────────────────────────────────────
+
+────────────────────────────────────────
+☤ Hermes
+── ⠦ … word word word word word word word word...
+☤ why does this fail?
+❯ npm test
+1 failed
+fix it
+ ☤ hermes-stand-in · 51s · /tmp/hm/app (master)

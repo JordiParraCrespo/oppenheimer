@@ -21,6 +21,12 @@ export interface CurrentCredential {
   expiresAt: string | null;
 }
 
+/** One page of a list walked by cursor (`GET …/page`). */
+export interface ListPage<T> {
+  data: T[];
+  meta: { limit: number; nextCursor: string | null; total: number };
+}
+
 export interface PermissionCatalog {
   groups: PermissionGroup[];
   grantable: Scope[];
@@ -72,6 +78,24 @@ export interface Project {
   defaultHostId?: string | null;
   defaultAgent?: CodingAgentId | null;
   isUnassigned: boolean;
+}
+
+/** One page of `GET /bots`, in the Employees order. */
+export interface BotPage {
+  data: Bot[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
+/** One page of `GET /installations/:id/repositories`, in GitHub's order. */
+export interface RepositoryPage {
+  data: Repository[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
+/** One page of `GET /projects`, newest first; `nextCursor` asks for the next. */
+export interface ProjectPage {
+  data: Project[];
+  meta: { total: number; limit: number; nextCursor: string | null };
 }
 
 export interface Installation {
@@ -152,6 +176,12 @@ export interface Automation {
   createdAt: string;
 }
 
+/** One page of `GET /automations`, oldest first. */
+export interface AutomationPage {
+  data: Automation[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
 export interface Bot {
   id: string;
   name: string;
@@ -185,6 +215,12 @@ export interface BotApproval {
   status: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
 }
 
+/** One page of `GET /bots/:id/approvals`. */
+export interface BotApprovalPage {
+  data: BotApproval[];
+  meta: { limit: number; nextCursor: string | null };
+}
+
 export interface BotConversation {
   messages: BotMessage[];
   turns: BotTurn[];
@@ -205,4 +241,10 @@ export interface Task {
   version: number;
   sessions: unknown[];
   createdAt: string;
+}
+
+/** `GET /tasks`: one page in board order, and the cursor of the next (null on the last). */
+export interface TaskPage {
+  data: Task[];
+  meta: { total: number; limit: number; nextCursor: string | null };
 }

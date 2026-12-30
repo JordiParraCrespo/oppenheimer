@@ -1,5 +1,6 @@
 import type { DataSource, DataSourceOptions } from 'typeorm';
 import { describe, expect, it } from 'vitest';
+import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { bootDataSourceFactory, MIGRATOR_POOL_OPTIONS } from '../boot-migrations';
 
 /**
@@ -19,15 +20,24 @@ const APP_EXTRA = {
 function fakeDataSources() {
   const log: string[] = [];
   const created: DataSourceOptions[] = [];
-  const create = (options: DataSourceOptions) => {
+  const create = (options: DataSourceOptions): DataSource => {
     const index = created.push(options) - 1;
     const name = index === 0 && options.extra === MIGRATOR_POOL_OPTIONS ? 'migrator' : 'app';
     log.push(`${name}:new`);
-    return {
-      initialize: async () => log.push(`${name}:initialize`),
-      runMigrations: async () => log.push(`${name}:runMigrations`),
-      destroy: async () => log.push(`${name}:destroy`),
-    } as unknown as DataSource;
+    const dataSource: DataSource = dataSourceFake({
+      initialize: async () => {
+        log.push(`${name}:initialize`);
+        return dataSource;
+      },
+      runMigrations: async () => {
+        log.push(`${name}:runMigrations`);
+        return [];
+      },
+      destroy: async () => {
+        log.push(`${name}:destroy`);
+      },
+    });
+    return dataSource;
   };
   return { log, created, create };
 }
@@ -70,14 +80,21 @@ describe('bootDataSourceFactory', () => {
 
   it('closes the migrator even when a migration fails', async () => {
     const log: string[] = [];
-    const create = () =>
-      ({
-        initialize: async () => log.push('initialize'),
+    const create = (): DataSource => {
+      const dataSource: DataSource = dataSourceFake({
+        initialize: async () => {
+          log.push('initialize');
+          return dataSource;
+        },
         runMigrations: async () => {
           throw new Error('migration failed');
         },
-        destroy: async () => log.push('destroy'),
-      }) as unknown as DataSource;
+        destroy: async () => {
+          log.push('destroy');
+        },
+      });
+      return dataSource;
+    };
 
     await expect(bootDataSourceFactory(create)(options())).rejects.toThrow('migration failed');
     expect(log).toEqual(['initialize', 'destroy']);

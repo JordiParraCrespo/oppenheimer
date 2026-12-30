@@ -1,13 +1,14 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { SessionSortDto, SessionState } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
-import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
-import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
-import type { SessionLaunchFile } from '../domain/session-launch-file.types';
+import type { RecentFoldersPort } from '../application/recent-folders.port';
+import type { SessionCheckoutEntity } from '../domain/checkouts/session-checkout.entity';
+import type { SessionCloudRunEntity } from '../domain/cloud/session-cloud-run.entity';
+import type { SessionLaunchFile } from '../domain/launch/session-launch-file.types';
+import type { ConversationMark } from '../domain/naming/session-name.policy';
 import type { SessionListCursor } from '../domain/session-list-cursor.policy';
-import type { ConversationMark } from '../domain/session-name.policy';
 import type { SessionFold } from '../domain/session-state.policy';
-import type { SessionTurnFold } from '../domain/session-turn.policy';
+import type { SessionTurnFold } from '../domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import type { NewSessionEvent, WorkSessionEventEntity } from '../domain/work-session-event.entity';
 
@@ -37,7 +38,7 @@ export interface SessionAppendOutcome {
 export interface SessionCreateOutcome {
   session: WorkSessionEntity;
   created: boolean;
-  refused: 'project-archived' | 'host-unpaired' | null;
+  refused: 'project-archived' | 'host-unpaired' | 'too-many-children' | null;
 }
 
 export interface SessionFilters {
@@ -55,6 +56,10 @@ export interface SessionFilters {
   agent?: string;
   /** `false` leaves resolved sessions out, `true` keeps only them; absent, both. */
   resolved?: boolean;
+  /** The session search, `SESSION_SEARCH_FIELDS` in `@oppenheimer/shared`. */
+  q?: string;
+  /** With `q`: the term matched the reader's label for the Unassigned project. */
+  unassigned?: boolean;
   /** Last activity first by default. */
   sort?: SessionSortDto;
 }
@@ -80,8 +85,9 @@ export interface SessionEventPage {
 
 /**
  * A session on a host as the link's hello reconciliation reads it: the row, and
- * the first prompt if the log holds one — everything a re-dispatched
- * `session.create` needs.
+ * for one still `starting` the first prompt if the log holds one — everything a
+ * re-dispatched `session.create` needs. No other state is launched again, so
+ * theirs is not read.
  */
 export interface HostSessionRow {
   session: WorkSessionEntity;
@@ -90,7 +96,16 @@ export interface HostSessionRow {
   images?: SessionLaunchFile[];
 }
 
-/** What a search across the caller's sessions looks for (`search_sessions`). */
+/** What an attachment is checked against: where the session runs, and whether it still does. */
+export interface SessionAttachRow {
+  id: string;
+  organizationId: string;
+  hostId: string | null;
+  state: SessionState;
+  stoppedAt: Date | null;
+}
+
+/** What a search across the caller's sessions looks for (`sessions_list`). */
 export interface SessionSearchCriteria {
   /** Web-search syntax: `"exact phrase"`, `-excluded`, `OR`. */
   query: string;
@@ -118,12 +133,6 @@ export interface SessionSearchMatch {
   hits: SessionSearchHit[];
 }
 
-/** A folder a person ran sessions in on a host, and when they last started one there. */
-export interface RecentFolder {
-  path: string;
-  lastUsedAt: Date;
-}
-
 /**
  * Every person-facing read takes an {@link AccessScope}, so authorization is something
  * the compiler asks for, not something a handler remembers. Writes take the
@@ -138,37 +147,52 @@ export interface RecentFolder {
  * The children have no scoped reads: `session_checkout` and `work_session_event` are
  * read only through their session, keeping one tenant predicate instead of three.
  */
-export interface WorkSessionRepositoryPort {
+export interface WorkSessionRepositoryPort extends RecentFoldersPort {
   /**
    * Every unresolved session on a host (`starting`, `open` and `failed`, which a
    * person may delete too), unscoped: the host proved who it is.
+   *
+   * One read, never batches: a hello says what the host held when it was sent, and
+   * a session read later than that can have started since, which would look like
+   * one the host lost. What bounds it is what one machine keeps unresolved.
    */
   findUnresolvedForHostForMachine(hostId: string): Promise<HostSessionRow[]>;
+
+  /**
+   * The host's unresolved sessions with a stop still owed (`stopOwedSince`),
+   * and those that read stopped among the ones it says it runs, unscoped for
+   * the same reason. Read on every heartbeat, and nearly always empty.
+   */
+  findStoppedToSettleForMachine(
+    hostId: string,
+    heldSessionIds: readonly string[],
+  ): Promise<WorkSessionEntity[]>;
 
   /**
    * The sessions on a host whose agent is up — neither resolved nor stopped —
    * unscoped, because the caller is the host's own lifecycle rather than a
    * person: removing a machine stops whatever runs on it, whichever workspace
-   * started it.
+   * started it. In batches, oldest first: nothing caps how many a host holds.
    */
-  findRunningOnHostForSystem(hostId: string): Promise<WorkSessionEntity[]>;
+  findRunningOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]>;
 
   /**
    * Every session on a host not yet resolved, running or stopped, unscoped for
-   * the same reason: a removal that cleans the machine up closes them all.
+   * the same reason, and in batches too: a removal that cleans the machine up
+   * closes them all.
    */
-  findUnresolvedOnHostForSystem(hostId: string): Promise<WorkSessionEntity[]>;
+  findUnresolvedOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]>;
 
   /**
    * The open sessions in a workspace whose agent asked to be woken by this pull
-   * request (`pull.watched`), for a GitHub event on it. No person scopes a
-   * webhook; the workspace is the event's.
+   * request (`pull.watched`), for a GitHub event on it, in batches, oldest first.
+   * No person scopes a webhook; the workspace is the event's.
    */
   findWatchingPullForSystem(
     organizationId: string,
     githubRepoId: string,
     number: number,
-  ): Promise<WorkSessionEntity[]>;
+  ): AsyncIterable<WorkSessionEntity[]>;
 
   /**
    * The bots that started a session in this workspace on this repository's
@@ -189,6 +213,12 @@ export interface WorkSessionRepositoryPort {
    * answer is a count, never a row. A host with none is absent from the map.
    */
   countRunningByHost(hostIds: readonly string[]): Promise<Map<string, number>>;
+
+  /**
+   * How many of a session's children are running, by the same rule, for the
+   * cap on a spawn. Unscoped: the host that asks proved the parent is its own.
+   */
+  countRunningChildrenForMachine(parentSessionId: string): Promise<number>;
   /**
    * Delete every session of a workspace with its checkouts and log, in one
    * transaction. Only deleting the account that owns the workspace asks it:
@@ -197,12 +227,19 @@ export interface WorkSessionRepositoryPort {
   eraseWorkspace(organizationId: string): Promise<void>;
 
   /**
+   * Whether a session names `userId` as who started it, or ran on a host of
+   * theirs, whoever started it, in any workspace but `organizationIds`. Unscoped: it is asked for deleting the account.
+   */
+  namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean>;
+
+  /**
    * Insert the session, its checkouts and its first log entries in one transaction,
    * unless the caller's `Idempotency-Key` already created it or its project or host
    * went out from under it. `created: false, refused: null` is the retry after a
    * lost response and returns the existing session, never a second directory and
-   * branch. `refused` is the race a row lock decides: the project's archive or the
-   * host's unpair committed first.
+   * branch. `refused` is the race a lock decides: the project's archive or the
+   * host's unpair committed first, or a child's parent already runs
+   * `SESSION_CHILD_MAX_RUNNING` children.
    */
   createIfUnclaimed(
     session: WorkSessionEntity,
@@ -244,6 +281,18 @@ export interface WorkSessionRepositoryPort {
     events: NewSessionEvent[],
     holds: (fold: SessionFold, latestTurn: SessionTurnFold | null) => boolean,
   ): Promise<SessionAppendOutcome | null>;
+
+  /**
+   * Runs `send` under the session's lock, only while the stop owed since `since`
+   * still is, and says whether it was sent. A restart takes the owed stop's place under the
+   * same lock before it is sent to the host, so the stop it replaced never follows it
+   * there. `send` queues on the host's link and must not touch the session's row.
+   */
+  whileStopOwed(
+    session: WorkSessionEntity,
+    since: Date,
+    send: () => Promise<boolean>,
+  ): Promise<boolean>;
 
   /**
    * Records a title from the conversation, only while, under the session's
@@ -348,6 +397,13 @@ export interface WorkSessionRepositoryPort {
   findOneByIdForMachine(id: string): Promise<Option<WorkSessionEntity>>;
 
   /**
+   * `findOneByIdForMachine` for an attachment's repeated check, which asks once
+   * a minute for each open terminal: five columns of the row, with no checkouts
+   * and no turns. Unscoped for the same reason, and read fresh every time.
+   */
+  findAttachTargetForMachine(id: string): Promise<SessionAttachRow | null>;
+
+  /**
    * The session's first task, with the images it names, off its `prompt.first`
    * entry: what a retried start sends again. Empty when it has none. The
    * session is the authorization.
@@ -378,16 +434,4 @@ export interface WorkSessionRepositoryPort {
    * placeholder answering "none" would be fail-open on a destructive path.
    */
   countUnresolvedForProject(scope: AccessScope, projectId: string): Promise<number>;
-
-  /**
-   * The folder picker's recent folders: the distinct folders of `userId`'s own
-   * folder sessions on `hostId` that the caller can reach, last started first,
-   * at most `limit` (`IDX_work_session_recent_folders`).
-   */
-  findRecentFolders(
-    scope: AccessScope,
-    hostId: string,
-    userId: string,
-    limit: number,
-  ): Promise<RecentFolder[]>;
 }

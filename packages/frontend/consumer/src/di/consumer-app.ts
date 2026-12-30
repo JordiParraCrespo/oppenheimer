@@ -1,4 +1,4 @@
-import type { OppenheimerApp } from '@oppenheimer/frontend-core';
+import type { AuthService, OppenheimerApp, UsersService } from '@oppenheimer/frontend-core/kernel';
 import type { AnalyticsRepository } from '../modules/analytics';
 import { AnalyticsModule } from '../modules/analytics';
 import type { ArtifactsRepository } from '../modules/artifacts';
@@ -94,11 +94,11 @@ export class ConsumerApp {
     return instance;
   }
 
-  get auth() {
+  get auth(): AuthService {
     return this.kernel.auth;
   }
 
-  get users() {
+  get users(): UsersService {
     return this.kernel.users;
   }
 

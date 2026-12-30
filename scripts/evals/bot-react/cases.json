@@ -19,7 +19,9 @@
     {
       "id": "joke",
       "history": "Your inbox has 412 unread invoices.",
-      "message": "lol my accountant is going to love me"
+      "message": "lol my accountant is going to love me",
+      "max": 400,
+      "why": "a joke about a real number: a line on whether the 412 are all invoices is useful, so a longer reply is fine (the owner, 2026-12-20); no new work still"
     },
     {
       "id": "ok-spanish",

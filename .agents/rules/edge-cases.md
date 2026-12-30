@@ -21,15 +21,22 @@ a review that says "covers X" points at that test.
 
 ## Text is code points, and storage has rules
 
-- **Cut on code points, never on UTF-16 units.** `text.slice(0, n)` can split
-  an emoji's surrogate pair, and Postgres `jsonb` and `text` refuse a lone
-  surrogate. Use `Array.from(text).slice(0, n).join('')`, or
-  `Intl.Segmenter` when a grapheme must survive whole. A cut that has to fit
-  a budget leaves no fragment of a marker or reminder behind, and does not
-  drop the text after it.
-- **Text bound for Postgres goes through the module's storable-text
-  normaliser**, which strips NUL (`\u0000`), on every path that writes it:
-  transcripts, tool output, webhook bodies.
+- **A cut splits no character, and counts as its limit counts.**
+  `text.slice(0, n)` can leave half an emoji, a lone surrogate that Postgres `jsonb`
+  and `text` refuse. A limit compared with `.length`, as our entities do, counts
+  UTF-16 units: cut as `startOf` in
+  `apps/api/src/bots-chat/domain/tools/bot-tool-text.policy.ts`, which drops the
+  half. Zod's `.max()` and a `varchar(n)` count code points: where nothing else
+  holds the limit, cut with `Array.from(text).slice(0, n).join('')`. Use
+  `Intl.Segmenter` when a grapheme must survive whole. A cut that has to fit a
+  budget leaves no fragment of a marker or reminder behind, and does not drop the
+  text after it.
+- **Text bound for Postgres goes through `storableText`** (`storableJson` for
+  JSON; `@oppenheimer/backend-core`), which drops NUL (`\u0000`) and replaces a
+  lone surrogate half. The global pipe does it for a request's body, query and
+  route parameters; every other path that writes text calls it, in its adapter or
+  mapper (`domain/` may not import the package): transcripts, tool output, webhook
+  bodies read raw, a vendor's answer.
 - **Offsets survive case folding only when the folding keeps the length.**
   `'İ'.toLowerCase()` is two code units, so a range built on the folded
   string lands past the end of the original. Fold one character at a
@@ -69,6 +76,33 @@ one up before writing the path that can reach it:
 A size cap on a stream is enforced while reading it, not after buffering it
 all. A walk over pages keeps what it has read when a later page fails,
 and says it stopped short.
+
+## A list is read past its cap
+
+Every list a person or an agent keeps adding to grows past any number a
+local stack holds. A list that worked with ten rows is tested with one more
+than its page and one more than its cap.
+
+- **The API pages it.** A limit and a page or cursor in, one page and the
+  total out (`api-config.md`). A bare array answers only a list something
+  keeps small, and says what (`pnpm check:api-structure`).
+- **A client asks for a page, never a fixed slice.** No `limit: 100` that
+  hides the 101st, no pager drawn over a list sent whole (`pnpm
+  check:structure`, `scripts/list-reads.mjs`).
+- **An id or a name is resolved by the API, never looked up in a list that
+  stops.** A walk capped at a thousand, or one page of a hundred, answers
+  "not found" for the row past it, and a name counted in it misses the
+  namesake past it. Read by id (`GET /things/:id`, `?ids=`) or count the exact
+  name on the server and let its total decide. This was the bug the
+  pagination campaign's reviews found most (#1382: a WhatsApp chat granted
+  by a bot's name read from the first page of bots).
+- **A walk that stopped says so.** A walk past its bound, or one whose later
+  page failed, keeps what it read and answers `stoppedShort`; the screen
+  that draws it says the list is partial, never that it is all there is.
+- **A failed read of a list is never drawn as an empty one** (`client-state.md`).
+- **Prove it with the large workspace.** The e2e suite's large-workspace
+  seed (`e2e/support/large-workspace.ts`) puts more rows than the caps in
+  one workspace; a change to a list or a picker runs against it.
 
 ## Identity is an id
 
@@ -113,7 +147,13 @@ voice note is recoverable, running a destructive command is not.
   the composer by its old placeholder).
 - **Rows already stored keep working.** Removing a catalog entry that saved
   records point at drops what they carried; a new column that a guard
-  reads is backfilled or the guard handles `null`.
+  reads is backfilled or the guard handles `null`. Jobs, events and cached values
+  outlive the release that wrote them too.
+- **A line that goes was there for something.** Before a condition, a lock, an
+  order, a limit, a time limit or a check is taken out, name the line that does
+  it from now on, or the words of the task that let it go. Green specs do not
+  tell: without `status: 'scheduled'` in the statement that cancels a mail, one
+  that is being sent is reported as cancelled, and in a trial no spec saw it.
 - **What mounts once at the root is checked at the root.** A provider, a
   portal host, a stream subscription: a new screen that needs one confirms
   the app's root mounts it (no portal host, so every dialog opened
@@ -126,3 +166,10 @@ only actions the routes and tools can perform today (the Guide
 promised "Bring back" for done tasks; a read-only bot offered to make
 changes). A prompt template refuses to send an unfilled slot instead of
 falling back to the placeholder.
+
+**Before a change is done, look for what it made untrue**: `git grep` the old
+wording and the neighbours of what was added. A new field, route, state or folder
+(a kit's concern, a package, an eval) is missing from every sentence that lists the
+others: the guide, `product/`, the console's copy in each language, tool and API
+descriptions, a README's table, comments. A sentence left behind on purpose is
+named in the pull request.

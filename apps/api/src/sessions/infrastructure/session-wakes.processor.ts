@@ -3,9 +3,12 @@ import { Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Job } from 'bullmq';
-import type { SessionWake } from '../application/session-wakes.port';
+import type { SessionWake } from '../application/activity/session-wakes.port';
 import { DeliverSessionWakeCommand } from '../commands/deliver-session-wake/deliver-session-wake.command';
-import { SESSION_WAKE_SOURCES, type SessionWakeSource } from '../domain/session-prompt.policy';
+import {
+  SESSION_WAKE_SOURCES,
+  type SessionWakeSource,
+} from '../domain/terminal/session-prompt.policy';
 import { DELIVER_SESSION_WAKE_JOB } from './outbox-session-wakes.adapter';
 
 /**

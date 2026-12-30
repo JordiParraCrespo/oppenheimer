@@ -8,12 +8,17 @@
  * required only once it has something to hold, but what it may hold, and what
  * that file may be called, is fixed.
  *
- *  - a module's root carries its wiring and nothing else: the module, its
- *    mappers, its DI tokens, its CASL resource
+ *  - a module's root carries its wiring and nothing else: the module, its DI
+ *    tokens, its CASL resource
+ *  - a mapper is in the layer it serves: the one that reads and writes rows in
+ *    database/, the one that builds the answer in dtos/, a vendor's in
+ *    infrastructure/
+ *  - a module too large to read holds smaller ones in its `modules/`, each cut
+ *    like any other and holding none itself
  *  - every other file lives in one of the layer directories below, and its
  *    name says which layer it is in
  *  - a use case is a directory under commands/ or queries/, and every file in
- *    it is named after it
+ *    it is named after it, and so is its controller's class
  *  - there is no services/ bucket: a thing is domain logic, a port, an
  *    adapter, or a use case
  *  - an HTTP route is declared in a use-case controller, never anywhere else
@@ -22,12 +27,17 @@
  *    it imports no domain event, and it has a cap too
  *  - a response DTO is built in a mapper: nowhere else constructs one or
  *    casts a value into one
+ *  - a GET that answers a bare array names what keeps it small; a list the
+ *    workspace grows is paged
+ *  - time is worked out with `Time` and `Duration`: a raw `Date.now()` is read
+ *    only in the files named here, and never added to or subtracted from
  *
  * Run: pnpm check:api-structure
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { INNER, modulesIn } from '../packages/tsconfig/depcruise/api-modules.cjs';
 
 // `fileURLToPath`, not `new URL(...).pathname`: a pathname is URL-encoded, so a
 // checkout under a directory with a space in it resolves to `/Macintosh%20SSD/...`
@@ -51,12 +61,6 @@ let reportRoot = root;
 let errors = [];
 const fail = (path, kind, message) => errors.push({ path, kind, message });
 
-/**
- * Directories under `apps/api/src` that are not modules: configuration, the
- * seed, the schema history, and the test suites that span modules.
- */
-const NON_MODULES = new Set(['config', 'database', '__tests__']);
-
 const CONTROLLER_LINE_CAP = 110;
 const HANDLER_LINE_CAP = 120;
 const MAPPER_LINE_CAP = 300;
@@ -76,12 +80,24 @@ const DOMAIN_EVENT_IMPORT = /^\s*import\s[^;]*?from\s+['"][^'"]*\.domain-event['
  * The layer directories a module may have, each with the file names it may
  * hold and the sub-directories it may nest. `files` are matched against the
  * basename; a directory with no entry here does not exist as far as the
- * contract is concerned.
+ * contract is concerned (but `modules/`, which holds modules and no layer:
+ * `checkInner`), except in a `grouped` layer: that one may also sort its files
+ * into folders named for a capability, one level deep, each holding what the
+ * layer itself may hold.
  */
 const LAYERS = {
   domain: {
     what: 'the pure domain: aggregates, value objects, domain events, errors, and the rules and types that need nothing but them',
-    files: [/\.entity\.ts$/, /\.errors\.ts$/, /\.policy\.ts$/, /\.factory\.ts$/, /\.types\.ts$/],
+    files: [
+      /\.entity\.ts$/,
+      /\.errors\.ts$/,
+      /\.policy\.ts$/,
+      /\.factory\.ts$/,
+      /\.types\.ts$/,
+      // A table of facts and nothing that decides: what a policy reads, apart from it.
+      /\.data\.ts$/,
+    ],
+    grouped: true,
     dirs: {
       'value-objects': { files: [/\.value-object\.ts$/] },
       events: { files: [/\.domain-event\.ts$/] },
@@ -98,8 +114,8 @@ const LAYERS = {
     },
   },
   database: {
-    what: 'persistence: the ORM model, the repository port and its TypeORM adapter',
-    files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/],
+    what: 'persistence: the ORM model, the repository port, its TypeORM adapter, and the *.mapper.ts between rows and the domain',
+    files: [/\.orm-entity\.ts$/, /\.repository\.port\.ts$/, /\.repository\.ts$/, /\.mapper\.ts$/],
     dirs: {
       __tests__: { files: [/\.spec\.ts$/] },
       // The module's own migrations (apps/api/src/config/migration-paths.ts).
@@ -110,11 +126,12 @@ const LAYERS = {
     },
   },
   infrastructure: {
-    what: 'outbound adapters for everything that is not the database: the port, its adapter, and the wiring that external system needs',
+    what: 'outbound adapters for everything that is not the database: the port, its adapter, the *.mapper.ts that reads what the other system answers, and the wiring it needs',
     files: [
       /\.port\.ts$/,
       /\.adapter\.ts$/,
       /\.gateway\.ts$/,
+      /\.mapper\.ts$/,
       /\.processor\.ts$/,
       /\.config\.ts$/,
       /\.util\.ts$/,
@@ -127,6 +144,7 @@ const LAYERS = {
   application: {
     what: 'the work that needs ports but is not a use case: a *.factory.ts that builds something from them, a *.policy.ts that asserts a rule with them, a *.resolver.ts that answers what a request acts on, a *.registry.ts that collects what other modules contribute — and the *.port.ts another module injects one of them through',
     files: [/\.factory\.ts$/, /\.policy\.ts$/, /\.resolver\.ts$/, /\.registry\.ts$/, /\.port\.ts$/],
+    grouped: true,
     dirs: {
       'event-handlers': {
         what: 'what reacts to a domain event after it is committed',
@@ -136,8 +154,8 @@ const LAYERS = {
     },
   },
   dtos: {
-    what: 'the response contracts this module publishes',
-    files: [/\.response\.dto\.ts$/],
+    what: 'the response contracts this module publishes, and the *-response.mapper.ts that builds them',
+    files: [/\.response\.dto\.ts$/, /-response\.mapper\.ts$/],
     dirs: {},
   },
   guards: {
@@ -169,7 +187,6 @@ const LAYERS = {
 
 const ROOT_FILES = [
   { pattern: /\.module\.ts$/, what: 'the NestJS module' },
-  { pattern: /\.mapper\.ts$/, what: 'a mapper between domain, persistence and response' },
   { pattern: /\.di-tokens\.ts$/, what: 'the injection tokens the ports are bound to' },
   { pattern: /\.resource\.ts$/, what: 'the CASL resource this module owns' },
 ];
@@ -202,6 +219,83 @@ const DISSOLVED_DIRS = {
 
 const HTTP_METHOD = /^\s*@(Get|Post|Put|Patch|Delete|All|Head|Options)\s*\(/m;
 
+const CONTROLLER_CLASS = /^@Controller\([\s\S]*?^export class (\w+)/m;
+
+/**
+ * Whether a controller has the words of its slice in their order. Where another module took that
+ * name, it has its own module's in it: `FindAuthzCatalogHttpController` in `find-catalog`.
+ */
+const isNamedAfterSlice = (name, slice) =>
+  new RegExp(`^${slice.replaceAll('-', '.*')}.*HttpController$`, 'i').test(name);
+
+/** A response declared as a bare array: `type: [FooResponseDto]`. */
+const RESPONSE_DECORATOR = /@Api(?:Ok)?Response\s*\(/g;
+const DECLARES_ARRAY = /\btype:\s*\[|\bisArray:\s*true\b|\btype:\s*['"]array['"]/;
+/** What a list route says when it answers a bare array: what keeps the array small. */
+const BOUNDED_NOTE = /^\s*\/\/\s*Bounded:\s*(.*)$/;
+
+/**
+ * A `@Get` route that answers a bare array, and does not say why it cannot grow.
+ *
+ * A list the workspace grows is paged by the API (`PaginatedResponseDto`: a
+ * limit and a page or cursor in, `meta.total` out). A bare array is right only
+ * when something keeps it small, and the route names it on a
+ * `// Bounded: <why>` line among its decorators: a cap enforced on write, a
+ * catalog in code, a vendor's own page. Why: the Analytics sessions table drew
+ * a pager over a list the API sent whole and capped at 500, so it looked paged
+ * and was not, and nothing said so until a person counted the rows.
+ *
+ * Returns one problem per route, as `{ line, reason }`; a note with no reason
+ * is a problem too.
+ */
+export function unboundedListRoutes(source) {
+  const lines = source.split('\n');
+  const found = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*@Get\s*\(/.test(lines[i])) continue;
+    // The route's decorators: up to the member above (its closing brace) or the
+    // class line, and down to the method they decorate.
+    let start = i;
+    while (start > 0 && !/^\s{0,2}\}\s*$|^\s*(export\s+)?class\s/.test(lines[start - 1])) start--;
+    let end = i;
+    while (
+      end < lines.length - 1 &&
+      !/^\s{0,2}(?:(?:public|async)\s+)*[A-Za-z_]\w*\s*\(/.test(lines[end + 1])
+    )
+      end++;
+    const block = lines.slice(start, end + 1).join('\n');
+    const array = arrayResponseAt(block);
+    if (array === -1) continue;
+    const line = start + 1 + block.slice(0, array).split('\n').length - 1;
+    const note = lines
+      .slice(start, end + 1)
+      .map((text) => BOUNDED_NOTE.exec(text))
+      .find(Boolean);
+    if (!note) found.push({ line, reason: null });
+    else if (note[1].trim().length < 12) found.push({ line, reason: note[1].trim() });
+  }
+  return found;
+}
+
+/** Where in `block` a response decorator declares an array (`type: [X]`, `isArray: true`), or -1. */
+function arrayResponseAt(block) {
+  for (const match of block.matchAll(RESPONSE_DECORATOR)) {
+    let depth = 1;
+    let j = match.index + match[0].length;
+    while (j < block.length && depth > 0) {
+      if (block[j] === '(') depth++;
+      else if (block[j] === ')') depth--;
+      j++;
+    }
+    if (DECLARES_ARRAY.test(block.slice(match.index, j))) return match.index;
+  }
+  return -1;
+}
+
+/** The array answers as it always has, for readers older than the page served beside it. */
+const LIST_DEBT =
+  '; paged at the same path with /page, the array kept until no older reader is left';
+
 /**
  * Known violations, waiting on a refactor. Each entry names one file, one
  * *kind* of breach (see `errors` above), and the reason it is still owed: what
@@ -215,110 +309,181 @@ const HTTP_METHOD = /^\s*@(Get|Post|Put|Patch|Delete|All|Head|Options)\s*\(/m;
  */
 const LEDGER = [
   {
-    path: 'apps/api/src/pull-requests/pull-request.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'GitHub reads to the queue, the detail, files, comments, activity and analytics, with the review-requested and stale rules inline; those rules belong in a domain policy',
+    path: 'apps/api/src/bots-chat/queries/find-workspace-bot-approvals/find-workspace-bot-approvals.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `pending cards are one per bot, but any other status is a history cut at WORKSPACE_BOT_APPROVALS_MAX and the older ones cannot be listed${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/hosts/host.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the host, its inventory, vitals, network and timeline, plus the timeline cursor codec and capability probing; the cursor and the probes are not mapping',
+    path: 'apps/api/src/bots-chat/queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `one notice per bot, and a workspace's bots are not capped${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/hosts/host.mapper.ts',
-    kind: 'mapper-imports-domain-event',
-    reason:
-      '`toTimelineEntries` reads the events the aggregate raised in this request (`instanceof`) to answer the timeline without a re-read; it belongs on the entity, which knows its own events',
+    path: 'apps/api/src/inbox/queries/find-inbox-marks/find-inbox-marks.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `cut at the newest INBOX_MARKS_MAX (1,000); an older mark is reached only by key${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/automations/automation.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the automation, its revision, targets and triggers, the trigger subjects index and the workspace limits; the subjects and limits are rules, not mapping',
+    path: 'apps/api/src/admin/queries/list-user-sessions/list-user-sessions.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `every sign-in adds a session row, limited only by its expiry${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/bots-chat/bot-github-tool.mapper.ts',
-    kind: 'mapper-over-cap',
+    path: 'apps/api/src/api-tokens/queries/find-api-tokens/find-api-tokens.http.controller.ts',
+    kind: 'list-route-unbounded',
     reason:
-      'a bag of describe* functions that render GitHub reads as the bot reads them, with the limits beside them; a renderer, not a mapper, and wants a name and a layer of its own',
+      'active tokens are capped at 50 on write, but spent ones are cut at 50 (INACTIVE_TOKENS_LISTED) and the older ones cannot be listed' +
+      LIST_DEBT,
   },
   {
-    path: 'apps/api/src/bots-chat/bot-message.mapper.ts',
-    kind: 'mapper-over-cap',
+    path: 'apps/api/src/bots/queries/find-bot-memory/find-bot-memory.http.controller.ts',
+    kind: 'list-route-unbounded',
     reason:
-      'the message and the jsonb shapes it carries (mail drafts, subagent runs, images), each narrowed from unknown; the jsonb readers can move beside the entity',
+      "a bot's own facts stop at 500, but the list adds the person facts of every bot the owner made, and bots are not capped" +
+      LIST_DEBT,
   },
   {
-    path: 'apps/api/src/automations/automation-run.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the run, its read model and the session launch it asks for; the launch command and the cause summary are decisions, not mapping',
+    path: 'apps/api/src/calendar/queries/find-calendar-events/find-calendar-events.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `the window is at most 62 days, but nothing caps the events in it${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/bots-chat/bot-session-tool.mapper.ts',
-    kind: 'mapper-over-cap',
+    path: 'apps/api/src/cloud-agents/queries/find-cloud-agent-repositories/find-cloud-agent-repositories.http.controller.ts',
+    kind: 'list-route-unbounded',
     reason:
-      "plans a session from the bot's input and words the session for the bot; `planSession` and the decision answers are rules that want a policy",
+      "the vendor's repository list grows with the person's GitHub, and whether it caps its answer is unknown" +
+      LIST_DEBT,
   },
   {
-    path: 'apps/api/src/bots-chat/queries/find-bot-goal/find-bot-goal.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope (`{ goal }`) around the mapper's result; wants a mapper method that answers the envelope",
+    path: 'apps/api/src/feature-flags/queries/find-flag-segments/find-flag-segments.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `operators create segments with no cap${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/bots-chat/queries/find-bot-loop/find-bot-loop.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
+    path: 'apps/api/src/github/queries/find-github-token-reads/find-github-token-reads.http.controller.ts',
+    kind: 'list-route-unbounded',
     reason:
-      "an envelope around the mapper's result; wants a mapper method that answers the envelope",
+      "the repositories of every token a person added, tokens uncapped, each token's list cut at 1,000" +
+      LIST_DEBT,
   },
   {
-    path: 'apps/api/src/bots-chat/queries/find-bot-suggestion/find-bot-suggestion.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope around the mapper's result; wants a mapper method that answers the envelope",
+    path: 'apps/api/src/github/queries/find-github-tokens/find-github-tokens.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `no cap on the GitHub tokens a person adds${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/bots-chat/queries/find-pending-bot-question/find-pending-bot-question.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope around the mapper's result; wants a mapper method that answers the envelope",
+    path: 'apps/api/src/github/queries/find-installations/find-installations.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `no cap on GitHub App installations per workspace${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/github/commands/add-github-token/add-github-token.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "casts the handler's token read to the response DTO; the github module has no token mapper yet",
+    path: 'apps/api/src/hosts/queries/find-hosts/find-hosts.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `no cap on paired hosts, and include=unpaired adds every unpaired one${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/github/commands/check-github-token/check-github-token.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
+    path: 'apps/api/src/hosts/queries/find-pairing-tokens/find-pairing-tokens.http.controller.ts',
+    kind: 'list-route-unbounded',
     reason:
-      "casts the handler's token read to the response DTO; the github module has no token mapper yet",
+      'the cap counts unspent tokens only; spent, expired and revoked ones are listed and never purged' +
+      LIST_DEBT,
   },
   {
-    path: 'apps/api/src/github/commands/rename-github-token/rename-github-token.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "casts the handler's token read to the response DTO; the github module has no token mapper yet",
+    path: 'apps/api/src/organizations/queries/list-my-invitations/list-my-invitations.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `pending invitations from any number of organizations, and anyone can create one${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/telegram/commands/open-telegram-owner-link/open-telegram-owner-link.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason: 'builds the owner-link answer in the controller; wants a telegram mapper method',
+    path: 'apps/api/src/organizations/queries/list-my-workspaces/list-my-workspaces.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `the caller's teams across every organization they belong to${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/organizations/queries/list-organization-invitations/list-organization-invitations.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `no invitationLimit is set, and Better Auth's default was not confirmed${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/organizations/queries/list-organizations/list-organizations.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `allowUserToCreateOrganization with no organizationLimit${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/organizations/queries/list-workspaces/list-workspaces.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `teams are enabled with no maximumTeams${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/profile/queries/find-sessions/find-sessions.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `every unexpired session of the person, no cap${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/roles/queries/find-user-roles/find-user-roles.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `custom roles have no cap and an assignment has no maximum${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/slack/queries/find-slack-accounts/find-slack-accounts.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `one Slack account per bot, and bots are not capped${LIST_DEBT}`,
   },
 ];
+
+/**
+ * The files that read `Date.now()`, each with why `Time` is not the better
+ * read there. A file is listed for reading an instant, never for arithmetic.
+ */
+const IN_MEMORY = 'epoch numbers it keeps in memory and compares';
+const HANDS_ON = 'reads one instant and hands it to a rule that takes `now` as a number';
+const CLOCK_READS = {
+  'analytics/application/session-tab-sources.resolver.ts': HANDS_ON,
+  'analytics/queries/find-limit-analytics/find-limit-analytics.query-handler.ts': HANDS_ON,
+  'auth/infrastructure/better-auth-session-cache.adapter.ts':
+    'one instant shared by a comparison and a `Time` made from it',
+  'auth/infrastructure/device-sessions.adapter.ts': 'compares an expiry',
+  'bots-chat/application/sessions/bot-session-watch.resolver.ts':
+    'one instant shared by the watch and a `Time` made from it',
+  'bots/infrastructure/openai-chatgpt-auth.adapter.ts': HANDS_ON,
+  'database/new-migration.ts': "a migration's name carries the epoch milliseconds",
+  'feature-flags/application/event-handlers/flag-configuration-changed.domain-event-handler.ts':
+    "stands in for an event's missing epoch timestamp",
+  'github/application/credentials/github-user-grant.resolver.ts': 'compares an expiry',
+  'github/infrastructure/github-rest.adapter.ts':
+    "a JWT's claims and GitHub's `expires_in` are in seconds",
+  'outbox/infrastructure/backlog-metrics.adapter.ts': 'Prometheus takes epoch seconds',
+  'queue/infrastructure/bull-board.util.ts': IN_MEMORY,
+  'relay/infrastructure/browser-attach.gateway.ts': IN_MEMORY,
+  'relay/infrastructure/coalescing-sender.util.ts': IN_MEMORY,
+  'relay/infrastructure/preview-proxy.gateway.ts': IN_MEMORY,
+  'relay/infrastructure/telegram-link.processor.ts': IN_MEMORY,
+  'relay/infrastructure/whatsapp-link.processor.ts': IN_MEMORY,
+  'sessions/application/activity/session-interaction.resolver.ts': IN_MEMORY,
+  'sessions/application/event-handlers/session-wake-requested.domain-event-handler.ts': HANDS_ON,
+  'throttling/infrastructure/redis-auth-failure-limiter.adapter.ts': IN_MEMORY,
+};
+
+const CLOCK_READ = String.raw`(?:Date\s*\.\s*now\s*\(\s*\)|new\s+Date\s*(?:\(\s*\))?\s*\.\s*(?:getTime|valueOf)\s*\(\s*\))`;
+/** Dividing by a thousand is how epoch seconds are written, so it is no arithmetic. */
+const CLOCK_ARITHMETIC = new RegExp(
+  String.raw`${CLOCK_READ}\s*(?:[-+*%]|/(?!\s*1_?000\b))|[-+*/%]\s*${CLOCK_READ}`,
+);
+const CLOCK_READS_ONE = new RegExp(CLOCK_READ);
+
+/** Blank comments: prose may name `Date.now()`, and ` * Date.now()` is no product. */
+const withoutComments = (source) =>
+  source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+
 const tsFiles = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile());
 const subDirs = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
 const lineCount = (path) => readFileSync(path, 'utf8').split('\n').length;
 const rel = (path) => relative(reportRoot, path);
 
-function* walk(dir) {
+function* walk(dir, leftOut) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(path);
+    if (path === leftOut) continue;
+    if (entry.isDirectory()) yield* walk(path, leftOut);
     else yield path;
   }
 }
@@ -447,11 +612,35 @@ function checkSlices(dir, label, kind) {
   }
 }
 
+/**
+ * A name a layer's files may be sorted under: what they are about, in
+ * kebab-case. A bucket or a layer's name says nothing of that, and a name some
+ * layer keeps for a kind of file (`events`, `prompts`) means that kind
+ * wherever it stands: other checks skip or pick files by it.
+ */
+function isCapability(name) {
+  const kept = Object.values(LAYERS).some((layer) => layer.dirs && name in layer.dirs);
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && !DISSOLVED_DIRS[name] && !LAYERS[name] && !kept;
+}
+
 function checkLayer(dir, label, spec) {
   checkFiles(dir, label, spec.files, spec.what);
   for (const sub of subDirs(dir)) {
     const subSpec = spec.dirs[sub.name];
     const subLabel = `${label}/${sub.name}`;
+    if (!subSpec && spec.grouped && isCapability(sub.name)) {
+      const groupDir = join(dir, sub.name);
+      if (!requireNonEmpty(groupDir, subLabel)) continue;
+      checkFiles(groupDir, subLabel, spec.files, spec.what);
+      for (const deeper of subDirs(groupDir)) {
+        fail(
+          `${subLabel}/${deeper.name}`,
+          'layer-too-deep',
+          `${subLabel}/${deeper.name}: a capability folder holds files and no folders`,
+        );
+      }
+      continue;
+    }
     if (!subSpec) {
       const allowed = Object.keys(spec.dirs);
       fail(
@@ -513,9 +702,36 @@ function checkMapper(file) {
   }
 }
 
+/** Whether the module of this name is inside another one, and so holds none itself. */
+const isInner = (name) => name.includes(`/${INNER}/`);
+
+/** The `modules/` of a module: what is in it is a module, and is checked as one. */
+function checkInner(dir, label, holder) {
+  if (isInner(holder)) {
+    fail(
+      label,
+      'module-too-deep',
+      `${label}: a module inside another holds none itself. Put it beside this one, in the ${INNER}/ around both`,
+    );
+    return;
+  }
+  if (!requireNonEmpty(dir, label)) return;
+  for (const { name } of tsFiles(dir)) {
+    fail(
+      `${label}/${name}`,
+      'loose-file-among-modules',
+      `${label}/${name}: ${INNER}/ holds modules, one directory each, and no files`,
+    );
+  }
+}
+
+/**
+ * Checks one module, by its path under `src/`. What another module inside it holds is that one's.
+ */
 function checkModule(name) {
   const moduleDir = join(srcDir, name);
   const label = `${relative(reportRoot, srcDir)}/${name}`;
+  const inner = join(moduleDir, INNER);
 
   // Root: the module's wiring, and nothing that belongs to a layer.
   const rootFiles = tsFiles(moduleDir).map((e) => e.name);
@@ -524,7 +740,7 @@ function checkModule(name) {
     fail(
       label,
       'no-module-file',
-      `${label}: no *.module.ts — a directory under src/ is a module or it is not a directory`,
+      `${label}: no *.module.ts — a directory under src/ or in a module's ${INNER}/ is a module or it is not a directory`,
     );
   } else if (moduleFiles.length > 1) {
     fail(
@@ -534,13 +750,20 @@ function checkModule(name) {
     );
   }
   for (const file of rootFiles) {
-    if (file.endsWith('.mapper.ts')) checkMapper(join(moduleDir, file));
+    if (file.endsWith('.mapper.ts')) {
+      fail(
+        `${label}/${file}`,
+        'mapper-at-module-root',
+        `${label}/${file}: a mapper is in the layer it serves. The one between rows and the domain is database/*.mapper.ts, the one that builds the answer is dtos/*-response.mapper.ts, and the one that reads a vendor's answer is infrastructure/*.mapper.ts`,
+      );
+      continue;
+    }
     if (ROOT_FILES.some(({ pattern }) => pattern.test(file))) continue;
     if (file.endsWith('.mappers.ts')) {
       fail(
         `${label}/${file}`,
         'plural-mappers-file',
-        `${label}/${file}: one mapper per aggregate, named for it — ${file.replace(/\.mappers\.ts$/, '.mapper.ts')}, not a bag of functions`,
+        `${label}/${file}: one mapper per aggregate, named for it and in the layer it serves — database/${file.replace(/\.mappers\.ts$/, '.mapper.ts')}, not a bag of functions`,
       );
     } else if (file.endsWith('.service.ts')) {
       fail(
@@ -565,6 +788,10 @@ function checkModule(name) {
 
   for (const sub of subDirs(moduleDir)) {
     const subLabel = `${label}/${sub.name}`;
+    if (sub.name === INNER) {
+      checkInner(inner, subLabel, name);
+      continue;
+    }
     const dissolved = DISSOLVED_DIRS[sub.name];
     if (dissolved) {
       fail(subLabel, 'dissolved-directory', `${subLabel}: ${dissolved}`);
@@ -575,7 +802,7 @@ function checkModule(name) {
       fail(
         subLabel,
         'not-a-layer',
-        `${subLabel}: not a layer. A module holds ${Object.keys(LAYERS).join(', ')}`,
+        `${subLabel}: not a layer. A module holds ${Object.keys(LAYERS).join(', ')}${isInner(name) ? '' : `, and smaller modules in ${INNER}/`}`,
       );
       continue;
     }
@@ -585,8 +812,9 @@ function checkModule(name) {
   }
 
   // Routes, and the caps that keep a controller a controller.
-  for (const file of walk(moduleDir)) {
+  for (const file of walk(moduleDir, inner)) {
     if (!file.endsWith('.ts')) continue;
+    if (file.endsWith('.mapper.ts')) checkMapper(file);
     const source = readFileSync(file, 'utf8');
     if (!MAY_BUILD_RESPONSE.test(file) && RESPONSE_DTO_BUILT.test(source)) {
       fail(
@@ -596,6 +824,25 @@ function checkModule(name) {
       );
     }
     const inSlice = /\/(commands|queries)\/[^/]+\/[^/]+\.http\.controller\.ts$/.test(file);
+    if (inSlice) {
+      const name = source.match(CONTROLLER_CLASS)?.[1];
+      if (name && !isNamedAfterSlice(name, basename(file, '.http.controller.ts'))) {
+        fail(
+          rel(file),
+          'controller-not-named-after-slice',
+          `${rel(file)}: its class is called ${name}. The generated client names the operation after the class, so it has the words of its slice: FindHostsHttpController in find-hosts`,
+        );
+      }
+      for (const route of unboundedListRoutes(source)) {
+        fail(
+          rel(file),
+          'list-route-unbounded',
+          route.reason === null
+            ? `${rel(file)}:${route.line}: a GET answers a bare array. Page it (PaginatedResponseDto: a limit and a page or cursor in, meta.total out), or name what keeps it small on a \`// Bounded: <why>\` line among its decorators (a cap enforced on write, a catalog, a vendor's page)`
+            : `${rel(file)}:${route.line}: \`// Bounded: ${route.reason}\` names no reason; say what keeps the array small`,
+        );
+      }
+    }
     // A probe is not a use case. `/health` and `/ready` report on the process,
     // have no command or query behind them and never will, so the contract
     // gives them a shape of their own rather than pretending they owe a slice.
@@ -628,13 +875,50 @@ function checkModule(name) {
 }
 
 /**
+ * Arithmetic on a raw epoch number mixes units and says nothing of what it
+ * means, so a file that reads the clock that way is named in `CLOCK_READS`,
+ * and even there the reading is not added to. What a listed file does with a
+ * `now` it kept is a reviewer's to judge.
+ */
+function checkClock(dir, reads) {
+  const unread = new Set(Object.keys(reads));
+  for (const file of walk(dir)) {
+    if (!file.endsWith('.ts') || /\/__tests__\/|\.spec\.ts$|\/migrations\//.test(file)) continue;
+    const source = withoutComments(readFileSync(file, 'utf8'));
+    if (!CLOCK_READS_ONE.test(source)) continue;
+    const name = relative(dir, file);
+    if (CLOCK_ARITHMETIC.test(source)) {
+      fail(
+        rel(file),
+        'clock-arithmetic',
+        `${rel(file)}: arithmetic on Date.now(). Use \`Time.now().add(Duration.…)\` or \`.since(…)\`, and performance.now() for time that passes inside the process`,
+      );
+    }
+    if (!unread.delete(name) && !CLOCK_ARITHMETIC.test(source)) {
+      fail(
+        rel(file),
+        'clock-read-unlisted',
+        `${rel(file)}: reads Date.now(). Use \`Time.now()\`, or take \`now\` as an argument; a file that must have the number is named, with its reason, in CLOCK_READS in scripts/check-api-structure.mjs`,
+      );
+    }
+  }
+  for (const name of unread) {
+    fail(
+      `${rel(dir)}/${name}`,
+      'stale-clock-read',
+      `CLOCK_READS: ${name} no longer reads Date.now() — delete its entry in scripts/check-api-structure.mjs`,
+    );
+  }
+}
+
+/**
  * Check one source tree against the contract.
  *
  * Exported so the fixture suite can drive it over a tree it built, which is the
  * only way to assert on a violation the repository does not currently have.
  *
  * @param {string} dir the `src` directory to check
- * @param {{ root?: string, ledger?: Array<{path: string, kind: string}> }} [options]
+ * @param {{ root?: string, ledger?: Array<{path: string, kind: string}>, clockReads?: Record<string, string> }} [options]
  */
 export function checkApiStructure(dir, options = {}) {
   const previous = [srcDir, reportRoot];
@@ -642,11 +926,9 @@ export function checkApiStructure(dir, options = {}) {
   reportRoot = options.root ?? root;
   errors = [];
 
-  const modules = readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && !NON_MODULES.has(e.name))
-    .map((e) => e.name)
-    .sort();
+  const modules = modulesIn(dir);
   for (const name of modules) checkModule(name);
+  checkClock(dir, options.clockReads ?? CLOCK_READS);
 
   // Subtract the ledger, and hold the ledger to being current: an entry that no
   // longer describes a real violation is debt that has been paid and not

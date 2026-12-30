@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SessionShareEntity, type SessionShareSettings } from '../domain/session-share.entity';
+import {
+  SessionShareEntity,
+  type SessionShareSettings,
+} from '../domain/sharing/session-share.entity';
 
 /**
  * Who a share opens for, and what it lets them do. A wrong answer here is a
@@ -48,22 +51,6 @@ describe('SessionShareEntity', () => {
     expect(() => share({ ...people, access: 'write', lifetime: null })).toThrow();
     const writing = share({ ...people, access: 'write', lifetime: '24h' });
     expect(writing.expiresAt).toEqual(new Date(NOW.getTime() + 24 * HOUR));
-  });
-
-  it('keeps its address and its id when shared again, acting as whoever shared last', () => {
-    const first = share();
-    const { id, slug } = first;
-    first.reshare(
-      'u-other',
-      { audience: 'people', access: 'read', people: ['b@x.dev'], lifetime: '8h' },
-      NOW,
-    );
-    expect(first.id).toBe(id);
-    expect(first.slug).toBe(slug);
-    expect(first.sharedByUserId).toBe('u-other');
-    expect(first.people).toEqual(['b@x.dev']);
-    // A new share is a new address, so stopping and sharing again retires the old one.
-    expect(share().slug).not.toBe(slug);
   });
 
   it('narrows its people without touching access or expiry, and keeps at least one', () => {

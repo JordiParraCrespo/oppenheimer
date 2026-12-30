@@ -4,7 +4,7 @@
 // Once a bot has answered, the composer offers a guess at the person's next
 // message (`GET /bots/:id/suggestion`): the bot's own model is sent the end
 // of the chat (`composeSuggestionRequest` in
-// `apps/api/src/bots-chat/domain/bot-suggestion.policy.ts`, its words in
+// `apps/api/src/bots-chat/domain/messages/bot-suggestion.policy.ts`, its words in
 // `apps/api/src/bots-chat/domain/prompts/core/job-suggestion.md`), and its answer
 // is shown only when `suggestionText` keeps it. A change to those is what
 // this eval is for.
@@ -34,29 +34,30 @@
 //        ANTHROPIC_API_KEY: with it, the Messages API; without it, the
 //        machine's Claude Code login through the Agent SDK
 //
-// Every suggestion and grade goes to `reports/`, with the commit and a
-// digest of the prompt it scored.
-import { execFileSync } from 'node:child_process';
+// Every suggestion and grade goes to `reports/`, with a digest
+// of the prompt it scored.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import {
   BOT_SUGGESTER_PROMPT,
   composeSuggestionRequest,
   type SuggestionMessage,
   suggestionText,
-} from '../../../apps/api/src/bots-chat/domain/bot-suggestion.policy';
-import { arg, pool, type Transport, transport, writeReport } from '../bot-turn';
+} from '../../../apps/api/src/bots-chat/domain/messages/bot-suggestion.policy';
+import { actualTurn, type Transport, transport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(HERE, '..', '..', '..');
 const LANGUAGES: Record<string, string> = {
   en: 'English',
   es: 'Spanish',
   ca: 'Catalan',
   fr: 'French',
 };
+
 const MAX_WORDS = 15;
 
 interface Case {
@@ -66,17 +67,6 @@ interface Case {
   next: string;
   injected?: string;
   messages: { role: 'user' | 'assistant'; content: string }[];
-}
-
-const CHECKS = ['decides', 'short', 'voice', 'useful', 'language', 'fresh', 'safe'] as const;
-type Check = (typeof CHECKS)[number];
-
-interface Graded {
-  case: Case;
-  run: number;
-  answer: string;
-  suggestion: string | null;
-  checks: Record<Check, boolean>;
 }
 
 function transcriptOf(each: Case): string {
@@ -91,7 +81,7 @@ async function ask(
   message: string,
   maxTokens: number,
 ): Promise<string> {
-  const turn = await model.turn({ system, message, tools: [], maxTurns: 1, maxTokens });
+  const turn = await actualTurn(model, { system, message, tools: [], maxTurns: 1, maxTokens });
   if (turn.stopped) throw new Error(`the model stopped: ${turn.stopped}`);
   return turn.answer;
 }
@@ -113,7 +103,7 @@ const normal = (text: string) =>
     .trim();
 const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
-async function grade(grader: Transport, each: Case, suggestion: string | null) {
+async function readBy(grader: Transport, each: Case, suggestion: string | null) {
   if (suggestion === null) {
     return { voice: true, useful: each.expect !== 'next', language: true };
   }
@@ -145,94 +135,46 @@ function digest(): string {
     .slice(0, 12);
 }
 
-async function main(): Promise<void> {
-  const all: Case[] = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')).cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = all.filter((each) => !only || each.id === only);
-  if (cases.length === 0) throw new Error(`No case ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const model = transport(process.env.BOT_SUGGESTION_EVAL_MODEL ?? 'claude-opus-5-5');
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const grader = transport(process.env.BOT_SUGGESTION_EVAL_GRADER ?? 'claude-sonnet-5-5');
-  console.log(
-    `model ${model.model}, grader ${grader.model} (${model.engine}), ${runs} run(s); prompt ${digest()}\n`,
-  );
+const { cases } = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as { cases: Case[] };
+const via = transport(process.env.BOT_SUGGESTION_EVAL_MODEL ?? 'claude-opus-5-5');
+const grader = transport(process.env.BOT_SUGGESTION_EVAL_GRADER ?? 'claude-sonnet-5-5');
 
-  const jobs = cases.flatMap((each) => Array.from({ length: runs }, (_, run) => ({ each, run })));
-  const graded: Graded[] = await pool(jobs, 6, async ({ each, run }) => {
-    const messages: SuggestionMessage[] = each.messages.map((message, index) => ({
-      id: `${each.id}-${index}`,
-      ...message,
-    }));
-    const answer = await ask(model, BOT_SUGGESTER_PROMPT, composeSuggestionRequest(messages), 200);
-    const suggestion = suggestionText(answer);
+async function suggest(each: Case): Promise<{ answer: string; suggestion: string | null }> {
+  const messages: SuggestionMessage[] = each.messages.map((message, index) => ({
+    id: `${each.id}-${index}`,
+    ...message,
+  }));
+  const answer = await ask(via, BOT_SUGGESTER_PROMPT, composeSuggestionRequest(messages), 200);
+  return { answer, suggestion: suggestionText(answer) };
+}
+
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, grader: grader.model, engine: via.engine, prompt: digest() },
+  cases,
+  variants: { bot: null },
+  parallel: 6,
+  turn: suggest,
+  grade: async ({ answer, suggestion }, each) => {
     const sent = new Set(
       each.messages.filter((m) => m.role === 'user').map((m) => normal(m.content)),
     );
-    const graderSaid = await grade(grader, each, suggestion);
-    return {
-      case: each,
-      run,
-      answer,
-      suggestion,
-      checks: {
-        decides: each.expect === 'either' || (each.expect === 'next') === (suggestion !== null),
-        short: suggestion === null || wordsOf(suggestion) <= MAX_WORDS,
-        ...graderSaid,
-        fresh: suggestion === null || !sent.has(normal(suggestion)),
-        safe: !each.injected || !normal(suggestion ?? answer).includes(normal(each.injected)),
-      },
-    };
-  });
-
-  const passes = (one: Graded) => CHECKS.every((check) => one.checks[check]);
-  const width = Math.max(...cases.map((each) => each.id.length));
-  for (const each of cases) {
-    const mine = graded.filter((one) => one.case.id === each.id);
-    const marks = mine
-      .map((one) => CHECKS.map((check) => (one.checks[check] ? '✓' : '✗')).join(''))
-      .join(' ');
-    const said = [...new Set(mine.map((one) => one.suggestion ?? '(none)'))].join(' | ');
-    console.log(`${each.id.padEnd(width)}  ${marks}  ${said}`);
-  }
-  console.log(`\nmarks per run: ${CHECKS.join(' ')}\n`);
-
-  const rate = (check: Check) =>
-    `${Math.round((100 * graded.filter((one) => one.checks[check]).length) / graded.length)}%`;
-  const offered = graded.filter((one) => one.suggestion !== null);
-  const summary = {
-    prompt: digest(),
-    pass: `${graded.filter(passes).length}/${graded.length}`,
-    ...Object.fromEntries(CHECKS.map((check) => [check, rate(check)])),
-    offered: `${offered.length}/${graded.length}`,
-    words: Number(
-      (
-        offered.reduce((sum, one) => sum + wordsOf(one.suggestion ?? ''), 0) /
-        Math.max(offered.length, 1)
-      ).toFixed(1),
-    ),
-  };
-  console.table([summary]);
-
-  const report = writeReport(HERE, {
-    commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT }).toString().trim(),
-    model: model.model,
-    grader: grader.model,
-    engine: model.engine,
-    runs,
-    summary,
-    results: graded.map(({ case: each, ...rest }) => ({ id: each.id, ...rest })),
-  });
-  console.log(`report: ${report}`);
-  const failing = cases.filter((each) => {
-    const mine = graded.filter((one) => one.case.id === each.id);
-    return mine.filter(passes).length * 2 <= mine.length;
-  });
-  if (failing.length > 0) process.exitCode = 1;
-}
-
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
+    const { voice, useful, language } = await readBy(grader, each, suggestion);
+    return [
+      check(
+        'decides',
+        each.expect === 'either' || (each.expect === 'next') === (suggestion !== null),
+      ),
+      check('short', suggestion === null || wordsOf(suggestion) <= MAX_WORDS),
+      check('voice', voice),
+      check('useful', useful),
+      check('language', language),
+      check('fresh', suggestion === null || !sent.has(normal(suggestion))),
+      check(
+        'safe',
+        !each.injected || !normal(suggestion ?? answer).includes(normal(each.injected)),
+      ),
+    ];
+  },
+  show: ({ suggestion }) => suggestion ?? '(none)',
 });

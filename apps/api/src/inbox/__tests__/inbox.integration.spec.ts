@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { InboxMarkMapper } from '../database/inbox-mark.mapper';
 import { InboxMarkOrmEntity } from '../database/inbox-mark.orm-entity';
 import { InboxMarkRepository } from '../database/inbox-mark.repository';
 import { InboxMarkEntity, type InboxMarkProps } from '../domain/inbox-mark.entity';
-import { InboxMarkMapper } from '../inbox-mark.mapper';
 
 /**
  * A person's Inbox marks against a real Postgres: one row
@@ -132,6 +132,62 @@ describe('inbox marks (integration)', () => {
     const read = await marks.findInForce(organizationId, userId, new Date(), 100);
     expect(read.map((m) => m.itemKey).sort()).toEqual(['run:done', 'run:later']);
     expect(await marks.findInForce(organizationId, userId, new Date(), 1)).toHaveLength(1);
+  });
+
+  it("finds the caller's marks by key, leaving out an ended snooze, unmarked keys and everyone else's", async () => {
+    await marks.upsert(mark({ itemKey: 'run:done', mark: 'done' }));
+    await marks.upsert(
+      InboxMarkEntity.create({
+        id: randomUUID(),
+        props: {
+          organizationId,
+          userId,
+          itemKey: 'run:ended',
+          mark: 'snoozed',
+          until: new Date(Date.now() - 60_000),
+        },
+      }),
+    );
+    const someoneElse = await insertUser();
+    await marks.upsert(mark({ userId: someoneElse, itemKey: 'run:theirs' }));
+    await marks.upsert(mark({ organizationId: await insertOrganization(), itemKey: 'run:there' }));
+
+    const found = await marks.findByKeys(
+      organizationId,
+      userId,
+      ['run:done', 'run:ended', 'run:theirs', 'run:there', 'run:never'],
+      new Date(),
+    );
+    expect(found.map((m) => m.itemKey)).toEqual(['run:done']);
+    expect(await marks.findByKeys(organizationId, userId, [], new Date())).toEqual([]);
+  });
+
+  /**
+   * The Inbox read the newest 1000 marks changed, so past 1000 an older
+   * `done` dropped out of the read and its item came back. By key, the old
+   * mark is found however many were changed after it.
+   */
+  it('finds a mark by key past the newest 1000 the caller changed', async () => {
+    await marks.upsert(mark({ itemKey: 'approval:old', mark: 'done' }));
+    await dataSource.query(
+      `UPDATE inbox_mark SET "updatedAt" = now() - interval '30 days' WHERE "userId" = $1`,
+      [userId],
+    );
+    const keys = Array.from({ length: 1_001 }, (_, index) => `run:r${index}`);
+    await marks.upsertAll(keys.map((itemKey) => mark({ itemKey, mark: 'low' })));
+
+    const latest = await marks.findInForce(organizationId, userId, new Date(), 1_000);
+    expect(latest.some((m) => m.itemKey === 'approval:old')).toBe(false);
+    const found = await marks.findByKeys(
+      organizationId,
+      userId,
+      ['approval:old', 'run:r0'],
+      new Date(),
+    );
+    expect(found.map((m) => [m.itemKey, m.mark]).sort()).toEqual([
+      ['approval:old', 'done'],
+      ['run:r0', 'low'],
+    ]);
   });
 
   it('refuses what the table does not hold: an end without a snooze, a snooze without one, an unknown mark', async () => {

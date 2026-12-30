@@ -5,7 +5,7 @@ import type {
   ChatTurnStatus,
 } from '@oppenheimer/shared/schemas/chat-item';
 import { isoOf, toolItem } from '../../chat/chat-items';
-import type { ChatStep, ChatToolCall, ChatTurn } from './session-chat';
+import type { ChatStep, ChatToolCall, ChatTurn } from './session-chat-types';
 
 /**
  * A session's chat (`SessionChat`'s turns, read off Claude Code's

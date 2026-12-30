@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { likeContains } from '@oppenheimer/backend-core';
+import {
+  claimSend,
+  OutboxService,
+  type SendClaim,
+  type SendClaimStore,
+} from '@oppenheimer/backend-ddd';
 import { type EntityManager, Repository } from 'typeorm';
 import type {
   WhatsappChat,
@@ -9,13 +15,22 @@ import type {
   WhatsappMessageDraft,
   WhatsappStoredMessage,
 } from '../domain/whatsapp-message.types';
-import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
+import { WhatsappMessageMapper } from './whatsapp-message.mapper';
 import { WhatsappMessageOrmEntity } from './whatsapp-message.orm-entity';
 import type {
   WhatsappAccountRef,
   WhatsappMessageRepositoryPort,
   WhatsappMessagesOwed,
 } from './whatsapp-message.repository.port';
+import { WhatsappSendClaimOrmEntity } from './whatsapp-send-claim.orm-entity';
+
+/** What spends an account's daily share: the bots' own sends, not a reply to the owner. */
+const BOT_SENDS: SendClaimStore = {
+  claims: WhatsappSendClaimOrmEntity,
+  recordedSql: `SELECT count(*) FROM whatsapp_message
+    WHERE "organizationId" = $1 AND "accountId" = $2 AND "sentAt" >= $3
+      AND "sentByBotId" IS NOT NULL AND NOT "isReply"`,
+};
 
 @Injectable()
 export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort {
@@ -68,32 +83,47 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     });
   }
 
-  async recordBotSend(message: WhatsappMessageDraft): Promise<void> {
-    await this.repository
-      .createQueryBuilder()
-      .insert()
-      .into(WhatsappMessageOrmEntity)
-      .values(this.mapper.toPersistence(message))
-      .orUpdate(
-        ['sentByBotId', 'isReply', 'quotedId'],
-        ['organizationId', 'accountId', 'chatId', 'externalId'],
-      )
-      .execute();
+  async recordBotSend(message: WhatsappMessageDraft, claimId?: string): Promise<void> {
+    await this.repository.manager.transaction(async (manager) => {
+      await manager
+        .createQueryBuilder()
+        .insert()
+        .into(WhatsappMessageOrmEntity)
+        .values(this.mapper.toPersistence(message))
+        .orUpdate(
+          ['sentByBotId', 'isReply', 'quotedId'],
+          ['organizationId', 'accountId', 'chatId', 'externalId'],
+        )
+        .execute();
+      if (claimId) await manager.delete(WhatsappSendClaimOrmEntity, { id: claimId });
+    });
   }
 
-  async findByExternalId(
+  async findByExternalIds(
     account: WhatsappAccountRef,
-    chatId: string,
-    externalId: string,
-  ): Promise<WhatsappMessage | null> {
-    // UQ_whatsapp_message_external.
-    const record = await this.repository.findOneBy({
-      organizationId: account.organizationId,
-      accountId: account.accountId,
-      chatId,
-      externalId,
-    });
-    return record ? this.mapper.toDomain(record) : null;
+    messages: readonly Pick<WhatsappMessage, 'chatId' | 'externalId'>[],
+  ): Promise<WhatsappMessage[]> {
+    if (messages.length === 0) return [];
+    // One whole-key probe of `UQ_whatsapp_message_external` per message. The
+    // `LIMIT` keeps it one: as a plain join, a table not yet analyzed is planned
+    // as a hash of every message the account has.
+    const rows: WhatsappMessageOrmEntity[] = await this.repository.query(
+      `SELECT found.*
+         FROM (SELECT DISTINCT * FROM unnest($3::varchar[], $4::varchar[])) AS k("chatId", "externalId")
+        CROSS JOIN LATERAL (
+          SELECT m.* FROM whatsapp_message m
+           WHERE m."organizationId" = $1 AND m."accountId" = $2
+             AND m."chatId" = k."chatId" AND m."externalId" = k."externalId"
+           LIMIT 1
+        ) found`,
+      [
+        account.organizationId,
+        account.accountId,
+        messages.map((message) => message.chatId),
+        messages.map((message) => message.externalId),
+      ],
+    );
+    return rows.map((row) => this.mapper.toDomain(row));
   }
 
   async findById(account: WhatsappAccountRef, id: string): Promise<WhatsappMessage | null> {
@@ -133,25 +163,44 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     return rows[0]?.switchesToBotId ?? null;
   }
 
-  /** A batch picked through `IDX_whatsapp_message_account_sent`, deleted by `ctid`. */
+  /**
+   * The oldest batch, picked through `IDX_whatsapp_message_account_sent` and deleted
+   * by `ctid`. Messages of one instant go lowest `id` first, so the ones a batch
+   * leaves are the ones every read calls newer.
+   */
   async pruneBefore(account: WhatsappAccountRef, before: Date, limit: number): Promise<number> {
     const [, affected]: [unknown, number] = await this.repository.query(
       `DELETE FROM whatsapp_message WHERE ctid = ANY (ARRAY(
          SELECT ctid FROM whatsapp_message
           WHERE "organizationId" = $1 AND "accountId" = $2 AND "sentAt" < $3
+          ORDER BY "sentAt", id
           LIMIT $4))`,
       [account.organizationId, account.accountId, before, limit],
     );
     return affected;
   }
 
-  /** The batch past the newest `keep`, picked by a backward walk of `IDX_whatsapp_message_account_sent`. */
+  /**
+   * The batch past the newest `keep`, picked through
+   * `IDX_whatsapp_message_account_sent`. Whether there is one is asked first, off the
+   * index alone: every inbound batch asks, nearly none is past the cap, and picking
+   * `ctid`s fetches each of the `keep` rows it walks over. That question is a count,
+   * so only the pick breaks ties by `id`, which the index lacks.
+   */
   async pruneBeyond(account: WhatsappAccountRef, keep: number, limit: number): Promise<number> {
+    const past: unknown[] = await this.repository.query(
+      `SELECT 1 FROM whatsapp_message
+        WHERE "organizationId" = $1 AND "accountId" = $2
+        ORDER BY "sentAt" DESC
+        OFFSET $3 LIMIT 1`,
+      [account.organizationId, account.accountId, keep],
+    );
+    if (past.length === 0) return 0;
     const [, affected]: [unknown, number] = await this.repository.query(
       `DELETE FROM whatsapp_message WHERE ctid = ANY (ARRAY(
          SELECT ctid FROM whatsapp_message
           WHERE "organizationId" = $1 AND "accountId" = $2
-          ORDER BY "sentAt" DESC
+          ORDER BY "sentAt" DESC, id DESC
           OFFSET $3 LIMIT $4))`,
       [account.organizationId, account.accountId, keep, limit],
     );
@@ -160,22 +209,26 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
 
   async findChats(account: WhatsappAccountRef, limit: number): Promise<WhatsappChat[]> {
     // The newest row of each chat, then the chats by it: one pass over the
-    // account's slice of `IDX_whatsapp_message_account_sent`.
+    // account's messages, of the columns that decide, then each chat's one
+    // whole row by its key. The sort never carries a text or a transcript.
     const rows: Array<
       WhatsappMessageOrmEntity & { messageCount: string; lastName: string | null }
     > = await this.repository.query(
-      `SELECT * FROM (
-           SELECT DISTINCT ON ("chatId") m.*,
+      `SELECT m.*, newest."messageCount", newest."lastName" FROM (
+         SELECT * FROM (
+           SELECT DISTINCT ON ("chatId") id, "sentAt",
                   count(*) OVER (PARTITION BY "chatId") AS "messageCount",
                   (array_agg("chatName") FILTER (WHERE "chatName" IS NOT NULL)
-                     OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC
+                     OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC, id DESC
                            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))[1] AS "lastName"
-             FROM whatsapp_message m
+             FROM whatsapp_message
             WHERE "organizationId" = $1 AND "accountId" = $2
             ORDER BY "chatId", "sentAt" DESC, id DESC
          ) chats
-         ORDER BY "sentAt" DESC
-         LIMIT $3`,
+         ORDER BY "sentAt" DESC, id DESC
+         LIMIT $3) newest
+       JOIN whatsapp_message m ON m.id = newest.id
+       ORDER BY newest."sentAt" DESC, newest.id DESC`,
       [account.organizationId, account.accountId, limit],
     );
     return rows.map((row) => ({
@@ -217,7 +270,7 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
       .createQueryBuilder('message')
       .where('message.organizationId = :organizationId', account)
       .andWhere('message.accountId = :accountId', account)
-      .andWhere(`message.text ILIKE :pattern ESCAPE '\\'`, { pattern: `%${escapeLike(query)}%` })
+      .andWhere('message.text ILIKE :pattern', { pattern: likeContains(query) })
       .orderBy('message.sentAt', 'DESC')
       .addOrderBy('message.id', 'DESC')
       .limit(limit)
@@ -276,15 +329,12 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     );
   }
 
-  async countBotSendsSince(account: WhatsappAccountRef, since: Date): Promise<number> {
-    return this.repository
-      .createQueryBuilder('message')
-      .where('message.organizationId = :organizationId', account)
-      .andWhere('message.accountId = :accountId', account)
-      .andWhere('message.sentAt >= :since', { since })
-      .andWhere('message.sentByBotId IS NOT NULL')
-      .andWhere('NOT message.isReply')
-      .getCount();
+  async claimBotSend(account: WhatsappAccountRef, since: Date, cap: number): Promise<SendClaim> {
+    return claimSend(this.repository.manager, BOT_SENDS, account, since, cap);
+  }
+
+  async releaseBotSend(account: WhatsappAccountRef, claimId: string): Promise<void> {
+    await this.repository.manager.delete(WhatsappSendClaimOrmEntity, { ...account, id: claimId });
   }
 }
 
@@ -363,9 +413,4 @@ async function placesWithin(
       { botId: row.switchBotId ?? owed.answeringBotId, startsAt: row.startsAt },
     ]),
   );
-}
-
-/** `%`, `_` and the escape itself, taken literally in an `ILIKE`. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }

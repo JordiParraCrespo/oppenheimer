@@ -285,7 +285,7 @@ export function ControlRamp() {
       ))}
       <p className="w-full max-w-prose text-xs text-fg-subtle">
         One height ramp for every interactive element, so a Button, an Input and a ChipSelect sit on
-        a row without adjustment. Sidebar 264px, collapsed 60px; top bar 56px.
+        a row without adjustment. Sidebar 300px, collapsed 60px; top bar 56px.
       </p>
     </div>
   );

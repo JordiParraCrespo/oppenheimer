@@ -4,15 +4,15 @@ import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import type { BotGoalEnding } from '@oppenheimer/shared';
 import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
-import { BotGoalMapper } from '../bot-goal.mapper';
-import { BotMessageMapper } from '../bot-message.mapper';
-import type { BotGoalEntity } from '../domain/bot-goal.entity';
-import { GOAL_KEY_PREFIX } from '../domain/bot-goal.policy';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
-import type { BotRateLimit } from '../domain/bot-rate-limit.policy';
+import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import { GOAL_KEY_PREFIX } from '../domain/follow-ups/bot-goal.policy';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import type { BotRateLimit } from '../domain/turns/bot-rate-limit.policy';
+import { BotGoalMapper } from './bot-goal.mapper';
 import { BotGoalOrmEntity } from './bot-goal.orm-entity';
 import type { BotGoalRepositoryPort, GoalTurnSpend } from './bot-goal.repository.port';
 import { endGoalWithin } from './bot-ledger.repository';
+import { BotMessageMapper } from './bot-message.mapper';
 import { insertMessageWithin } from './bot-message.repository';
 
 @Injectable()

@@ -59,7 +59,7 @@ import {
   TerminalHostLinkDemo,
 } from '../components/host-link-demos';
 import { AgendaCalendarDemo, CalendarRailDemo, DatePickerDemo, MonthCalendarDemo, TodoListDemo } from '../components/calendar-demos';
-import { DiffDemo } from '../components/diff-demos';
+import { DiffDemo, ProseDemo } from '../components/diff-demos';
 import { ProjectCardsDemo } from '../components/project-demos';
 import { ArtifactCardsDemo } from '../components/artifact-demos';
 import { ChatSection } from '../components/chat-demos';
@@ -73,14 +73,13 @@ import {
   MilestoneTimelineDemo,
 } from '../components/plan-stats-demos';
 import { ShareSection } from '../components/share-demos';
-import { NumberStepperDemo, PillGroupDemo, SwitchDemo } from '../components/control-demos';
+import { PillGroupDemo, SwitchDemo } from '../components/control-demos';
 import { FigureTableDemo } from '../components/figure-table-demos';
 import { KpiTileDemo } from '../components/kpi-tile-demos';
 import { PullRequestAnalyticsDemo } from '../components/pr-analytics-demos';
-import { PullRequestDescriptionDemo, PullRequestQueueDemo } from '../components/pull-request-demos';
 import { DragPrimitivesDemo } from '../components/drag-demos';
 import { LauncherDemo } from '../components/launcher-demos';
-import { PlanDialogsDemo, SessionPaneHeaderDemo } from '../components/plan-dialog-demos';
+import { PlanDialogsDemo } from '../components/plan-dialog-demos';
 import { TaskBoardDemo, TaskPriorityIcons, TaskSelectionDemo, TaskStatusDots } from '../components/task-board-demos';
 import {
   AccountMenuDemo,
@@ -113,7 +112,6 @@ import {
   RunHistoryDemo,
   RoutineTableDemo,
   RunsListDemo,
-  TemplateGridDemo,
   FieldSelectGroupDemo,
   RoutineEditorDemo,
   RoutineItemsDemo,
@@ -151,7 +149,6 @@ const PROVIDER_MARKS = [
 const EMPTY_ARTS: EmptyArtName[] = [
   'inbox',
   'projects',
-  'pullRequests',
   'done',
   'automations',
   'milestones',
@@ -183,7 +180,7 @@ export default function Page() {
       <Spec
         id="type"
         title="Typography"
-        meta="SF Pro Text · SF Pro Display · SF Mono"
+        meta="Inter · the system mono"
         desc="One typeface doing every job. Display is the same family at 600 with tighter tracking, from 21px up. Tracking follows the inverse-size rule: the larger, the tighter. Weight never exceeds 600. Every number a human compares is mono and tabular."
       >
         <TypeLadder />
@@ -244,7 +241,7 @@ export default function Page() {
         id="wordmark"
         title="Wordmark · BrandMark"
         meta="wordmark.tsx · brand-mark.tsx"
-        desc="The name is the wordmark: SF Pro Display 600 at -0.032em. The mark is a white fedora on an ink tile, the same in both themes: the rail's top, beside the name on sign-in and the public pages, the favicons and the extension's icons."
+        desc="The name is the wordmark: Inter 600 at -0.032em. The mark is a white fedora on an ink tile, the same in both themes: the rail's top, beside the name on sign-in and the public pages, the favicons and the extension's icons."
         code={`<Wordmark />`}
       >
         <Swatch label="18px">
@@ -869,7 +866,7 @@ export default function Page() {
         id="radiogroup"
         title="RadioGroup"
         meta="radio-group.tsx"
-        desc="One value out of a few, each a row that says what it does: the 16px ring filling with the action blue's dot, the label, an optional line under it. The whole row picks and the chosen one rests on the selected wash. A review's verdict in ReviewDecision. RadioGroupCard draws the same pick as cards side by side (columns on the group), for two or three choices that each change what follows (a share's Can view / Can write): an icon, the label and a line, the chosen card on the action blue's border and the selected wash, tone danger turning the chosen card red for the one choice that hands a machine to somebody else. Two or three ways to read one pane are a SegmentedControl; a pick inside a menu is DropdownMenuRadioGroup."
+        desc="One value out of a few, each a row that says what it does: the 16px ring filling with the action blue's dot, the label, an optional line under it. The whole row picks and the chosen one rests on the selected wash. RadioGroupCard draws the same pick as cards side by side (columns on the group), for two or three choices that each change what follows (a share's Can view / Can write): an icon, the label and a line, the chosen card on the action blue's border and the selected wash, tone danger turning the chosen card red for the one choice that hands a machine to somebody else. Two or three ways to read one pane are a SegmentedControl; a pick inside a menu is DropdownMenuRadioGroup."
         code={`<RadioGroup value={verdict} onValueChange={setVerdict} aria-label="Verdict"><RadioGroupItem value="approve" label="Approve" description="…" /></RadioGroup>`}
       >
         <div className="flex w-full flex-col gap-6">
@@ -896,16 +893,6 @@ export default function Page() {
         code={`<PillGroup value={ttl} onValueChange={setTtl} aria-label="For how long"><PillGroupItem value="1h">1 hour</PillGroupItem><PillGroupItem value="7d" disabled>7 days</PillGroupItem></PillGroup>`}
       >
         <PillGroupDemo />
-      </Spec>
-
-      <Spec
-        id="numberstepper"
-        title="NumberStepper"
-        meta="number-stepper.tsx"
-        desc="A small bounded count a person nudges: Parallel sessions (1–8), Hop limit (1–6). Minus, the value in mono 28px wide, plus, on a pill track with 2px of inset; a button at its bound turns off, and the value stays typeable and steps with the arrow keys. A number with a unit and room to type is an Input."
-        code={`<NumberStepper value={parallel} onValueChange={setParallel} min={1} max={8} aria-label="Parallel sessions" />`}
-      >
-        <NumberStepperDemo />
       </Spec>
 
       <Spec
@@ -1268,22 +1255,6 @@ export default function Page() {
       </Spec>
 
       <Spec
-        id="sessionpane"
-        title="SessionPaneHeader"
-        meta="session-pane-header.tsx"
-        desc="The bar over a session's terminal, on the pane's card with a hairline under it: the session in mono, its run state on StatusDot, and on the right what drives it (agent, model, repository) in small mono. A session opened from a task leads with the way back to it, a quiet link with the task's title and a slash, no glyph. actions closes the bar on the right: a shared session's guest sees the access the share gives them and Leave there, with the wordmark leading. TerminalStatusBar is the terminal's own band along its bottom."
-        code={`<SessionPaneHeader
-  state="needs-input"
-  name="biometric-unlock"
-  stateLabel="Needs input"
-  meta="claude-code · opus 4.6 · xrp-mobile"
-  back={<SessionPaneBack render={<RouterLink to="/plan/tasks/$id" params={{ id }} />}>Biometric unlock on Android</SessionPaneBack>}
-/>`}
-      >
-        <SessionPaneHeaderDemo />
-      </Spec>
-
-      <Spec
         id="launcher"
         title="Launcher"
         meta="launcher.tsx"
@@ -1330,16 +1301,6 @@ export default function Page() {
       </Spec>
 
       <Spec
-        id="templates"
-        title="TemplateGrid"
-        meta="template-grid.tsx"
-        desc="Starting points under the routine table, filtered by category tabs. Each names its trigger in the meta line; Add opens the editor prefilled."
-        code={`<TemplateGrid><TemplateItem icon={<GitPullRequestIcon />} name="Pull request review" description="…" meta={<>…On pull request opened</>} action={<Button size="sm">Add</Button>} /></TemplateGrid>`}
-      >
-        <TemplateGridDemo />
-      </Spec>
-
-      <Spec
         id="routinesteps"
         title="RoutineSteps · InlineToken · TimeGrid"
         meta="routine-steps.tsx · inline-token.tsx · time-grid.tsx"
@@ -1371,9 +1332,9 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
 
       <Spec
         id="taskboard"
-        title="TaskBoard · MilestoneCard"
-        meta="task-board.tsx · milestone-card.tsx · page-header.tsx"
-        desc="Plan's tasks by status, on the drag layer. A column is a SortableGroup with its head (the status on StatusDot, the count in mono, a + to add) over a 12px tray on the hover wash that tints toward the selected wash while a card would land in it; its foot is Add task or the composer. A card has a round Checkbox (green when done, the title struck), the title, two lines of notes, the project and milestone, the due date in mono (red when overdue, full ink when due within a day), the linked session as a chip that opens it, and Start session on hover. A selected card (⌘/Ctrl- or Shift-clicked, to act on with others) takes the selected wash and a ring, and TaskSelectionBar floats at the viewport's foot with how many and what they can do together. The board is one row of however many columns it is given, as wide as its parent. A task's status reads on the run-state dots (TASK_STATUS_STATE: Not started idle, In progress running, In review pending, Done completed). Milestones sit above the board: a 4px bar of the share done, full ink and green at 100%, and the milestone's name is a toggle that narrows the board, its menu beside it. The page opens on PageHeaderRow at its display size. Drag cards within and across columns, check one off, add one, pick a milestone."
+        title="TaskBoard"
+        meta="task-board.tsx · page-header.tsx"
+        desc="Plan's tasks by status, on the drag layer. A column is a SortableGroup with its head (the status on StatusDot, the count in mono, a + to add) over a 12px tray on the hover wash that tints toward the selected wash while a card would land in it; its foot is Add task or the composer. A card has a round Checkbox (green when done, the title struck), the title, two lines of notes, the project and milestone, the due date in mono (red when overdue, full ink when due within a day), the linked session as a chip that opens it, and Start session on hover. A selected card (⌘/Ctrl- or Shift-clicked, to act on with others) takes the selected wash and a ring, and TaskSelectionBar floats at the viewport's foot with how many and what they can do together. The board is one row of however many columns it is given, as wide as its parent. A task's status reads on the run-state dots (TASK_STATUS_STATE: Not started idle, In progress running, In review pending, Done completed). The page opens on PageHeaderRow at its display size. Drag cards within and across columns, check one off, add one."
         code={`<DragProvider {...useSortableGroups(groups, setGroups, save)} overlay={(a) => <TaskCard title={titleOf(a.id)} />}>
   <TaskBoard>
     <TaskColumn id="todo" status="todo" label="Not started" count={4} items={groups.todo} onAdd={add} foot={<TaskColumnAdd onClick={add}>Add task</TaskColumnAdd>}>
@@ -1384,8 +1345,7 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
       ))}
     </TaskColumn>
   </TaskBoard>
-</DragProvider>
-<MilestoneCard name="Atlas public beta" meta="Atlas · Nov 16" done={1} total={4} countLabel="1 / 4 tasks" selected onSelect={pick} />`}
+</DragProvider>`}
         bare
       >
         <div className="flex w-full flex-col gap-6">
@@ -1545,46 +1505,24 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         <PlanDialogsDemo />
       </Spec>
 
-      <GroupHead>Pull requests</GroupHead>
+      <GroupHead>Code and GitHub</GroupHead>
 
       <Spec
-        id="prqueue"
-        title="PullRequestTable"
-        meta="pull-request-table.tsx"
-        desc="The queue of pull requests waiting on the reader, on the card. A row is its lane as a Badge (strong for Deep, soft for Medium and Quick), the title with repo #number in mono and who opened it (a session's bot glyph or a person's), a note when something holds it, the size as a DiffStat, checks and conflicts as StatusDot gate states (passing, blocked, waiting) and a word, the wait in mono (full ink once it is late), and the actions. The title is the row's button, stretched over it, so the actions are never inside it. The table reads its own width in three steps: from 1080px Size, Checks and Conflicts are columns; from 720px they fold into a line under the title and the actions keep their column; narrower, the actions wrap under the title. MergeButton asks once in place (Cancel, Confirm merge) and says why it is off while checks, conflicts or a code owner hold it. The page opens on PageHeaderRow display with Review next, the scopes are PillTabs with counts, the filters are a search, a ChipSelect of repositories with a count per row and the Difficulty, Checks and Waiting FacetSelects; the order is fixed (Deep first, then the longest wait), and the foot is RunsListFoot."
-        code={`<PullRequestTable>
-  <PullRequestTableHead />
-  <PullRequestRow lane={<Badge variant="strong">Deep</Badge>} title="Move session tokens to the runner keychain" reference="oppenheimer #482" author="Session · auth-hardening" additions={612} deletions={248} checks="passing" checksLabel="Passing" conflicts="passing" conflictsLabel="No conflicts" waiting="1d 3h" onOpen={open}
-    actions={<MergeButton confirming={confirming} onConfirmingChange={setConfirming} onMerge={merge} />} />
-</PullRequestTable>`}
-        bare
+        id="prose"
+        title="Prose"
+        meta="prose.tsx"
+        desc="Markdown someone wrote, rendered at reading measure: headings, paragraphs, lists, code. An artifact's page and a bot's built-in skill draw it on a Card."
+        code={`<Card><CardContent><Prose>{rendered}</Prose></CardContent></Card>`}
       >
-        <PullRequestQueueDemo />
-      </Spec>
-
-      <Spec
-        id="prdescription"
-        title="Description · ReviewDecision"
-        meta="pull-request-header.tsx · merge-path.tsx · review-decision.tsx · prose.tsx"
-        desc="One pull request, opened on its Description. The bar holds the two views (small PillTabs, Changes carrying its DiffStat), GitHub and Submit review, which opens ReviewDecision in a popover: the verdicts as a RadioGroup (Comment, Approve, Approve and merge, Request changes), the optional comment (the same field a diff's draft uses: ⌘↵ submits, Esc closes), what posts with it, Discard, and the primary named for the verdict. PullRequestHeader is the state (a StatusDot pill) and reference, the title at H2 and the branch head → base. MergePath is the status strip under it: the DiffStat and the file count, then Checks, Conflicts and Merge, each a dot in its state's colour with its word, and Review changes and a MergeButton on the right; it wraps on a narrow pane. Under it the author's markdown renders in Prose on a Card. The second frame is the same page held by a conflict."
-        code={`<PullRequestHeader state="active" stateLabel="Open" reference="oppenheimer #482" title="…" author="Session · auth-hardening" head="agent/auth-keychain" base="main" />
-<MergePath leading={<><DiffStat additions={612} deletions={248} /><span>4 files in 2 folders</span></>} steps={[{ id: 'checks', label: 'Checks', meta: 'All passing', state: 'done' }, …]} actions={…} />
-<Popover><PopoverTrigger render={<SubmitReviewButton count={2} />}>Submit review</PopoverTrigger><PopoverContent align="end"><ReviewDecision verdicts={…} verdict={v} onVerdictChange={setV} comment={c} onCommentChange={setC} submitLabel="Approve and merge" onSubmit={submit} /></PopoverContent></Popover>`}
-        bare
-      >
-        <PullRequestDescriptionDemo />
+        <ProseDemo />
       </Spec>
 
       <Spec
         id="diffview"
-        title="DiffView · DiffFileTree"
-        meta="diff-view.tsx · diff-file-tree.tsx · file-icon.tsx · diff-stat.tsx"
-        desc="A pull request's Changes on @pierre/diffs, the library DiffsHub runs on: Shiki highlighting, unified or split, long lines wrapped, hunks under their @@ line. A file is a DiffFile: its sticky header (fold chevron, the file's type mark, the path with its folder muted, comments, the DiffStat, Viewed) over its lines. Comments are annotations on one side of one line, drawn as a DiffComment (the review agent's bot glyph or a person's avatar) or a DiffCommentDraft; hovering a line number offers the blue + that starts one. Beside it, DiffFileTree on @pierre/trees: single-child folders flattened, each file's mark and DiffStat, a filter, and how many are viewed. The diff takes the app's theme as colorScheme rather than reading the OS. The marks are the trees' published icon set, which FileIcon draws anywhere else."
-        code={`<DiffFile>
-  <DiffFileHeader path={file.path} additions={318} deletions={40} comments={1} collapsed={collapsed} onCollapsedChange={setCollapsed} viewed={viewed} onViewedChange={setViewed} />
-  <DiffView patch={file.patch} layout="unified" colorScheme={theme} annotations={notes} onCommentLine={openDraft} renderAnnotation={({ metadata }) => <DiffComment bot author="Full-review agent" status="Pending">{metadata.text}</DiffComment>} />
-</DiffFile>
-<DiffFileTree files={files} selected={path} onSelect={scrollTo} viewed={1} />`}
+        title="DiffView"
+        meta="diff-view.tsx · file-icon.tsx · diff-stat.tsx"
+        desc="One file's diff on @pierre/diffs, the library DiffsHub runs on: Shiki highlighting, long lines wrapped, hunks under their @@ line, unchanged runs folded. A session's chat shows an edit with it, under the file's type mark (FileIcon, the published icon set of @pierre/trees), its path and its DiffStat. The diff takes the app's theme as colorScheme rather than reading the OS."
+        code={`<DiffView patch={file.patch} colorScheme={theme} />`}
         bare
       >
         <DiffDemo />

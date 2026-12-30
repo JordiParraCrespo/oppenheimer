@@ -1,7 +1,10 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import { botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
+import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
 import { SynthesizeSpeechCommand } from '../../../voice/commands/synthesize-speech/synthesize-speech.command';
 import { VoiceErrors } from '../../../voice/domain/voice.errors';
@@ -13,12 +16,19 @@ import type { WhatsappMessage } from '../../../whatsapp/domain/whatsapp-message.
 import { FindWhatsappAccountsQuery } from '../../../whatsapp/queries/find-whatsapp-accounts/find-whatsapp-accounts.query';
 import { FindWhatsappChatGrantsQuery } from '../../../whatsapp/queries/find-whatsapp-chat-grants/find-whatsapp-chat-grants.query';
 import { ReadWhatsappChatQuery } from '../../../whatsapp/queries/read-whatsapp-chat/read-whatsapp-chat.query';
-import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotToolContext } from '../bot-tool.factory';
-import { BotWhatsappAccountsResolver } from '../bot-whatsapp-accounts.resolver';
-import { BotWhatsappGrantToolsFactory } from '../bot-whatsapp-grant-tools.factory';
-import { BotWhatsappToolsFactory } from '../bot-whatsapp-tools.factory';
+import { botOf } from '../../__tests__/bot-entities.spec-support';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import {
+  type BotPermissions,
+  NO_PERMISSIONS,
+} from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotWhatsappAccountsResolver } from '../channels/bot-whatsapp-accounts.resolver';
+import { BotWhatsappGrantToolsFactory } from '../channels/bot-whatsapp-grant-tools.factory';
+import { BotWhatsappToolsFactory } from '../channels/bot-whatsapp-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * The WhatsApp tools as the model sees them: a number named by its name or id,
@@ -31,6 +41,7 @@ const context = (): BotToolContext => ({
   owner: emptyScope('owner-1', 'org-1'),
   organizationId: 'org-1',
   botId: 'bot-1',
+  conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'UTC',
@@ -88,10 +99,10 @@ const UNHEARD: WhatsappMessage = {
 };
 
 const OWN_BOTS = [
-  { id: 'bot-1', name: 'Juno', createdByUserId: 'owner-1' },
-  { id: 'bot-2', name: 'Shop', createdByUserId: 'owner-1' },
-  { id: 'bot-3', name: 'Shop', createdByUserId: 'someone-else' },
-] as unknown as BotEntity[];
+  botOf({ id: 'bot-1', name: 'Juno' }),
+  botOf({ id: 'bot-2', name: 'Shop' }),
+  botOf({ id: 'bot-3', name: 'Shop', createdByUserId: 'someone-else' }),
+];
 
 const FAMILY = WhatsappChatGrantEntity.allow({
   organizationId: 'org-1',
@@ -106,7 +117,13 @@ const FAMILY = WhatsappChatGrantEntity.allow({
 /** What the text-to-speech server hands back, as the voice module judged it. */
 const SPOKEN = { data: Buffer.from('OggS-spoken'), mimetype: 'audio/ogg; codecs=opus', seconds: 4 };
 
-function setup({ speaks = true }: { speaks?: boolean } = {}) {
+function setup({
+  speaks = true,
+  bots = OWN_BOTS,
+}: {
+  speaks?: boolean;
+  bots?: readonly BotEntity[];
+} = {}) {
   const query = vi.fn(async (asked: unknown) => {
     if (asked instanceof FindSpeechSynthesisQuery) return speaks;
     if (asked instanceof FindWhatsappAccountsQuery) return [{ account: SPARE, hostOnline: true }];
@@ -118,15 +135,15 @@ function setup({ speaks = true }: { speaks?: boolean } = {}) {
       };
     }
     if (asked instanceof FindWhatsappChatGrantsQuery) return [FAMILY];
-    if (asked instanceof FindBotsQuery) return OWN_BOTS;
+    if (asked instanceof FindBotsQuery) return botPageOf(bots, asked);
     throw new Error('unexpected query');
   });
   const command = vi.fn(async (sent: unknown): Promise<unknown> => {
     if (sent instanceof SynthesizeSpeechCommand) return SPOKEN;
     return sent instanceof AllowWhatsappChatCommand ? FAMILY.id : '3EB1';
   });
-  const queryBus = { execute: query } as unknown as QueryBus;
-  const commandBus = { execute: command } as unknown as CommandBus;
+  const queryBus = queryBusFake(query);
+  const commandBus = commandBusFake(command);
   const accounts = new BotWhatsappAccountsResolver(queryBus);
   const tools = [
     ...new BotWhatsappToolsFactory(queryBus, commandBus, accounts).definitions(),
@@ -234,6 +251,36 @@ describe('BotWhatsappToolsFactory', () => {
     expect(command).not.toHaveBeenCalled();
   });
 
+  // What breaks this: the bot named looked up among the first thousand of the
+  // owner's bots, so one past them is "not found", and a name two bots share
+  // across that line grants the chat to the one the list happened to hold.
+  it('finds the owner’s bot by id or name past any list, and refuses a name two bots share', async () => {
+    const late = '0d5f8a52-3c1e-4a8b-9a54-6f1f0b2f6a11';
+    const bots = [
+      OWN_BOTS[0],
+      ...Array.from({ length: BOTS_READ_MAX }, (_, at) =>
+        botOf({ id: `filler-${at}`, name: `Filler ${at}` }),
+      ),
+      botOf({ id: late, name: 'Late' }),
+      botOf({ id: 'bot-9', name: 'juno' }),
+    ];
+    const { command, tool } = setup({ bots });
+
+    const byId = await tool('allow_whatsapp_chat')
+      .bind(context())
+      .run({ chat: 'Family', bot: late }, { signal });
+    expect(byId.isError).toBeFalsy();
+    expect(command).toHaveBeenCalledWith(expect.objectContaining({ botId: late }));
+
+    command.mockClear();
+    const shared = await tool('allow_whatsapp_chat')
+      .bind(context())
+      .run({ chat: 'Family', bot: 'Juno' }, { signal });
+    expect(shared.isError).toBe(true);
+    expect(shared.content).toContain('Call again with its id');
+    expect(command).not.toHaveBeenCalled();
+  });
+
   it('sends to the chat it resolved, as the bot, under Full access', async () => {
     const { command, tool } = setup();
     const { content, isError } = await tool('send_whatsapp_message')
@@ -279,7 +326,10 @@ describe('BotWhatsappToolsFactory', () => {
   it('asks before sending under Auto, and sends nothing yet', async () => {
     const { command, tool } = setup();
     const ctx = context();
-    vi.mocked(ctx.approvals.request).mockResolvedValue({ approvalId: 'appr-1' } as never);
+    vi.mocked(ctx.approvals.request).mockResolvedValue({
+      status: 'requested',
+      approvalId: 'appr-1',
+    });
     await tool('send_whatsapp_message')
       .bind(ctx)
       .run({ chat: 'Marta', text: 'Tuesday works.' }, { signal });
@@ -408,7 +458,7 @@ describe('BotWhatsappToolsFactory', () => {
       };
       const { isError } = await tool('send_whatsapp_voice_note').runApproved(
         { chat: 'Marta', text: 'Tuesday works.', planned },
-        { ...context(), approvalId: 'appr-1' },
+        { ...context(), approvalId: 'appr-1', ...watch(approvedWriteFake()) },
         signal,
       );
       expect(isError).toBeFalsy();

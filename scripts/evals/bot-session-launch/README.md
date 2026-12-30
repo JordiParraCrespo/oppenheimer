@@ -2,14 +2,14 @@
 
 Does a bot start the session the person asked for? A bot once answered
 "I can't choose the model when I start a session. Each host uses whatever
-its Claude Code is set to." That was true then: `start_session` took no
+its Claude Code is set to." That was true then: `sessions_start` took no
 model. Since 2026-11-10 it takes everything the console's composer offers:
 `model` (a catalog id or a name such as "Opus 5.5"), `effort`, `permission`
-and `base_branch` (`product/design/bots/bots.md`, `start_session`).
+and `base_branch` (`sessions_start`).
 
 The unit specs prove the tool does the right thing with those fields
 (`apps/api/src/bots-chat/__tests__/bot-session-launch.policy.spec.ts`,
-`bot-session-tool.mapper.spec.ts`, `bot-session-tools.factory.spec.ts`).
+`bot-session-text.policy.spec.ts`, `bot-session-tools.factory.spec.ts`).
 This eval proves the other half, which only a model can: that a bot,
 reading the person's words through its real prompt and tools, passes them.
 
@@ -19,7 +19,7 @@ Each case in `cases.json` is one message. The runner, for each:
 
 1. clears the bot's conversation (`DELETE /v1/bots/:id/conversation`);
 2. sends the message (`POST /v1/bots/:id/messages`), as the chat does;
-3. waits for the turn's `start_session` Needs input card
+3. waits for the turn's `sessions_start` Needs input card
    (`GET /v1/bots/:id/approvals?status=pending`), or for the turn to end;
 4. grades the card, then answers it `stop`, so nothing ever starts.
 
@@ -42,7 +42,7 @@ You need a running API (`node scripts/stack/stack.mjs up`, or any
 deployment), and on it:
 
 - a bot whose model provider has a key, set to **Auto**, so
-  `start_session` raises a card instead of starting a session. A bot under
+  `sessions_start` raises a card instead of starting a session. A bot under
   Full access fails every case, by design;
 - a project the bot can see with at least one repository, and a home host
   for the bot or a default host on the project (it need not be online: the
@@ -64,8 +64,8 @@ for evals, not one whose chat you want to keep.
 
 It prints PASS or FAIL per case, with why, and writes everything the bot
 did to `reports/` (git-ignored). Run it again with `--repeat` after
-changing the bot's prompt (`bots-chat/domain/bot-prompt.policy.ts`) or
-`start_session`'s description, and on each provider and model bots run on:
+changing the bot's prompt (`bots-chat/domain/tools/bot-prompt.policy.ts`) or
+`sessions_start`'s description, and on each provider and model bots run on:
 a pass on one model says little about another.
 
 The grader itself is `run.test.mjs`, run by `pnpm ci:local` in the lint job.

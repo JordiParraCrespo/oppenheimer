@@ -1,0 +1,13 @@
+  ◆︎ Writing it.
+  ? WriteFile Writing to hello.txt ←
+
+   1 hi
+
+   Apply this change?
+
+   › 1. Yes, allow once
+     2. Yes, allow always
+     3. No, suggest changes (esc)
+
+
+  ⠏ Waiting for user confirmation...

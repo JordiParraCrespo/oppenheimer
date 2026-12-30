@@ -1,5 +1,5 @@
 // Package httpx is the thin HTTP toolkit every adapter builds on: a router
-// over the standard library mux with middleware groups, a handler type that
+// over the standard library mux with a middleware stack, a handler type that
 // returns errors, JSON helpers, and the cross-cutting middleware chain.
 //
 // It deliberately stays on net/http. Go 1.22 gave the standard mux method
@@ -23,8 +23,6 @@ type Middleware func(http.Handler) http.Handler
 type HandlerFunc func(w http.ResponseWriter, r *http.Request) error
 
 // Router registers HandlerFuncs on a standard mux with a middleware stack.
-// Groups share the parent's stack and add their own — the pattern chi users
-// know, on the stdlib mux.
 type Router struct {
 	mux        *http.ServeMux
 	problems   *problem.Writer
@@ -36,21 +34,9 @@ func NewRouter(problems *problem.Writer) *Router {
 	return &Router{mux: http.NewServeMux(), problems: problems}
 }
 
-// Use appends middleware applied to every route registered afterwards on
-// this router or its groups.
+// Use appends middleware applied to every route registered afterwards.
 func (r *Router) Use(mw ...Middleware) {
 	r.middleware = append(r.middleware, mw...)
-}
-
-// Group runs fn with a child router that inherits the current stack. Routes
-// the child registers land on the same mux.
-func (r *Router) Group(fn func(g *Router)) {
-	child := &Router{
-		mux:        r.mux,
-		problems:   r.problems,
-		middleware: append([]Middleware(nil), r.middleware...),
-	}
-	fn(child)
 }
 
 // Handle registers a standard handler on a `METHOD /pattern` route.

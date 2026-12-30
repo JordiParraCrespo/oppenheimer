@@ -4,8 +4,7 @@
 "@oppenheimer/translations": patch
 ---
 
-A linked WhatsApp number answers its owner
-(`product/design/channels/answering-on-telegram-and-whatsapp.md`, slice 3).
+A linked WhatsApp number answers its owner.
 
 - `@oppenheimer/api`: `PATCH /v1/whatsapp/accounts/{id}` chooses the
   number's default bot. `POST …/owner` names the owner's own number, which

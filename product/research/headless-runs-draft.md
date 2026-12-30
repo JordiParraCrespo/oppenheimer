@@ -4,7 +4,7 @@
 > #43, which was closed on 2026-10-10 without merging. It was drafted as
 > `versions/mvp/18-headless-runs.md` before automations moved into the
 > MVP. What governs is
-> [`design/automations/automations-architecture.md`](../design/automations/automations-architecture.md),
+> [`design/automations/automations-architecture.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/automations/automations-architecture.md),
 > which built on this draft; the note's own "Read with 16" says where.
 > Its
 > cross-references (`design/runner/runner.md` §14, `design/foundations/control-plane.md` §Cloud hosts and the like) point at

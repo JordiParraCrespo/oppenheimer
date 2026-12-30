@@ -4,9 +4,9 @@ import { Toggle as TogglePrimitive } from '@base-ui/react/toggle';
 import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group';
 import type * as React from 'react';
 
-import { BotFace, type BotFaceParts } from '../internal/bot-face';
 import { cn } from '../lib/utils';
 import { Avatar, AvatarFallback, AvatarImage, type AvatarRadius } from './avatar';
+import { Mascot, MascotFace, type MascotMood, type MascotName } from './mascot';
 
 type AvatarOption = {
   id: string;
@@ -18,7 +18,7 @@ type AvatarOption = {
   caption?: string;
 };
 
-/** The eight colours a bot's initials sit on (the export's `AV_COLORS`), by key. */
+/** The eight colours a bot can have (the export's `AV_COLORS`), by key: each is a character's. */
 const AVATAR_COLORS = ['mint', 'tangerine', 'snow', 'sky', 'lilac', 'lemon', 'coral', 'moss'] as const;
 type AvatarColor = (typeof AVATAR_COLORS)[number];
 
@@ -34,11 +34,23 @@ const AVATAR_COLOR_CLASS: Record<AvatarColor, string> = {
   moss: 'bg-avatar-moss',
 };
 
-/**
- * A bot's drawn face: its avatar colour, its id (which picks the hat, eyes
- * and mouth) and, when its owner picked one, the face it wears instead.
- */
-type BotFaceSpec = { color: AvatarColor; seed: string; parts?: BotFaceParts | null };
+/** The character that is each colour. */
+const AVATAR_MASCOT: Record<AvatarColor, MascotName> = {
+  mint: 'meitner',
+  tangerine: 'oppie',
+  snow: 'albert',
+  sky: 'bohr',
+  lilac: 'curie',
+  lemon: 'noether',
+  coral: 'feynman',
+  moss: 'wu',
+};
+
+/** A bot's face: its avatar colour, which is its character. */
+type BotFaceSpec = { color: AvatarColor };
+
+/** The size, in px, from which a whole character can be made out: smaller shows its face alone. */
+const WHOLE_MASCOT_FROM = 56;
 
 /**
  * A bot's avatar is a rounded square, not a pill, on the system's radius
@@ -53,20 +65,23 @@ function botAvatarRadius(size: number): AvatarRadius {
 }
 
 /**
- * A bot's face: its photo, or until one loads its drawn `face`, a hatted
- * face in its avatar colour that its id keeps the same (every bot, until
- * there is a set of photos we may use). Without `face`, the initials in ink
- * on the control fill: an avatar with no bot behind it yet.
+ * A bot's face: its photo, or until one loads the character its avatar colour
+ * is. Up to 44px that is the character's face, still unless it is given a
+ * `mood`; from 56px it is the whole character, moving (`Mascot`). Without `face`, the initials in
+ * ink on the control fill: an avatar with no bot behind it yet.
  */
 function BotAvatar({
   option,
   size,
   face,
+  mood,
   className,
 }: {
   option: Pick<AvatarOption, 'image' | 'initials'>;
   size: number;
   face?: BotFaceSpec;
+  /** What the bot is doing, which its character acts out. A small face with none is still. */
+  mood?: MascotMood;
   className?: string;
 }) {
   return (
@@ -84,78 +99,84 @@ function BotAvatar({
     >
       {option.image ? <AvatarImage src={option.image} alt="" /> : null}
       <AvatarFallback>
-        {face ? <BotFace seed={face.seed} color={face.color} parts={face.parts} /> : option.initials}
+        <AvatarFigure face={face} initials={option.initials} whole={size >= WHOLE_MASCOT_FROM} mood={mood} />
       </AvatarFallback>
     </Avatar>
   );
 }
 
+function AvatarFigure({
+  face,
+  initials,
+  whole,
+  mood,
+}: {
+  face?: BotFaceSpec;
+  initials: string;
+  whole: boolean;
+  mood?: MascotMood;
+}) {
+  if (!face) return initials;
+  const name = AVATAR_MASCOT[face.color];
+  return whole ? <Mascot name={name} mood={mood} /> : <MascotFace name={name} mood={mood} />;
+}
+
+/** One choice in a grid of photos: the photo over its caption, on the selected wash once picked. */
+const PHOTO_CELL =
+  'flex min-w-0 flex-col items-center gap-1.25 rounded-sm px-0.5 pt-2 pb-1.5 text-fg outline-none transition-colors duration-instant hover:bg-hover-surface focus-visible:ring-2 focus-visible:ring-ring data-pressed:bg-selected-surface data-pressed:hover:bg-selected-surface';
+
 /**
- * AvatarColorPicker — a bot's colour, on BotSettings' Profile: the 72px
- * initials on the current colour with the bot's name under it, then the eight
- * colours as 32px swatches in a row, the picked one ringed in ink with the
- * card's gap inside the ring. Arrow keys move through the row. A pick applies
- * at once; the caller saves it.
+ * BotCharacterPicker — which of the eight characters a bot is, on BotSettings'
+ * Profile: the 96px one it is now over the bot's name, then the eight as 40px
+ * faces over their names, the picked one on the selected wash as in
+ * `AvatarPicker`. A character is an avatar colour, which is what is picked.
+ * Arrow keys move through them. A pick applies at once; the caller saves it.
  */
-function AvatarColorPicker({
+function BotCharacterPicker({
   value,
   onValueChange,
   initials,
-  seed,
-  parts,
   name,
-  colorNames,
-  label = 'Colour',
+  characterNames,
+  label,
   disabled,
   className,
 }: {
   value: AvatarColor;
   onValueChange: (value: AvatarColor) => void;
   initials: string;
-  /** The bot's id, which picks the preview's face. */
-  seed: string;
-  /** The face it wears, when its owner picked one. */
-  parts?: BotFaceParts | null;
   /** The bot's name, under the preview. */
   name?: React.ReactNode;
-  /** Each colour's accessible name ("Mint"); the caller's language. */
-  colorNames: Record<AvatarColor, string>;
-  label?: string;
+  /** Each character's name ("Curie"). */
+  characterNames: Record<AvatarColor, string>;
+  /** The heading over the eight; the caller's language. */
+  label: string;
   disabled?: boolean;
   className?: string;
 }) {
   return (
-    <div data-slot="avatar-color-picker" className={cn('flex items-center gap-10', className)}>
+    <div data-slot="bot-character-picker" className={cn('flex flex-wrap items-start gap-x-10 gap-y-5', className)}>
       <div className="flex shrink-0 flex-col items-center gap-2">
-        <BotAvatar option={{ initials }} size={72} face={{ color: value, seed, parts }} />
+        <BotAvatar option={{ initials }} size={96} face={{ color: value }} />
         {name ? <span className="max-w-30 truncate text-[14px]">{name}</span> : null}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className="flex min-w-60 flex-1 flex-col gap-2">
         <span className="text-[12px] text-fg-muted">{label}</span>
         <ToggleGroupPrimitive
           value={[value]}
           disabled={disabled}
           onValueChange={(next) => {
-            const picked = next.find((v) => v !== value);
-            if (typeof picked === 'string' && (AVATAR_COLORS as readonly string[]).includes(picked)) {
-              onValueChange(picked as AvatarColor);
-            }
+            const picked = AVATAR_COLORS.find((color) => color !== value && next.includes(color));
+            if (picked) onValueChange(picked);
           }}
           aria-label={label}
-          className="flex flex-wrap gap-3"
+          className="grid grid-cols-4 gap-1"
         >
           {AVATAR_COLORS.map((color) => (
-            <TogglePrimitive
-              key={color}
-              value={color}
-              aria-label={colorNames[color]}
-              title={colorNames[color]}
-              className={cn(
-                'size-8 rounded-pill shadow-[inset_0_0_0_1px_var(--border-subtle)] outline-none transition-shadow duration-instant focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
-                'data-pressed:shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--fg)]',
-                AVATAR_COLOR_CLASS[color],
-              )}
-            />
+            <TogglePrimitive key={color} value={color} className={cn(PHOTO_CELL, 'disabled:opacity-50')}>
+              <BotAvatar option={{ initials }} size={40} face={{ color }} />
+              <span className="max-w-full truncate text-[11.5px] text-fg-muted">{characterNames[color]}</span>
+            </TogglePrimitive>
           ))}
         </ToggleGroupPrimitive>
       </div>
@@ -245,7 +266,7 @@ function AvatarPicker({
               value={option.id}
               aria-label={option.name}
               title={option.name}
-              className="flex min-w-0 flex-col items-center gap-1.25 rounded-sm px-0.5 pt-2 pb-1.5 text-fg outline-none transition-colors duration-instant hover:bg-hover-surface focus-visible:ring-2 focus-visible:ring-ring data-pressed:bg-selected-surface data-pressed:hover:bg-selected-surface"
+              className={PHOTO_CELL}
             >
               <BotAvatar option={option} size={wide ? 40 : 36} />
               {option.caption ? (
@@ -268,5 +289,5 @@ function AvatarPicker({
   );
 }
 
-export { AvatarColorPicker, AvatarPicker, BotAvatar };
-export type { AvatarColor, AvatarOption, BotFaceParts, BotFaceSpec };
+export { AvatarPicker, BotAvatar, BotCharacterPicker };
+export type { AvatarColor, AvatarOption, BotFaceSpec };

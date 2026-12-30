@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
-import { OnboardingHostScreen } from '@/features/hosts/screens/onboarding-host';
-import { hostStepSearchSchema } from '@/features/organizations/lib/onboarding-search';
+import { OnboardingHostScreen } from '@/hosts/screens/onboarding-host';
+import { hostStepSearchSchema } from '@/organizations/lib/onboarding-search';
 
 /**
  * Carries the installation Connect GitHub wrote, so Ready can name it whether

@@ -1,14 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type IQueryHandler, QueryBus, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
-import { SlackErrors } from '../../domain/slack.errors';
+import { SlackNotConfiguredError } from '../../application/slack-errors.factory';
+import { SlackAccountResponseMapper } from '../../dtos/slack-account-response.mapper';
 import type { SlackAppSetupResponseDto } from '../../dtos/slack-app-setup.response.dto';
 import type { SlackSealerPort } from '../../infrastructure/slack-sealer.port';
 import { SLACK_SEALER } from '../../slack.di-tokens';
-import { SlackAccountMapper } from '../../slack-account.mapper';
 import { FindSlackAppSetupQuery } from './find-slack-app-setup.query';
 
 /**
@@ -25,11 +24,11 @@ export class FindSlackAppSetupQueryHandler
     private readonly queryBus: QueryBus,
     private readonly config: ConfigService,
     @Inject(SLACK_SEALER) private readonly sealer: SlackSealerPort,
-    private readonly mapper: SlackAccountMapper,
+    private readonly mapper: SlackAccountResponseMapper,
   ) {}
 
   async execute({ scope, botId }: FindSlackAppSetupQuery): Promise<SlackAppSetupResponseDto> {
-    if (!this.sealer.isConfigured()) throw new AppError(SlackErrors.NOT_CONFIGURED);
+    if (!this.sealer.isConfigured()) throw new SlackNotConfiguredError();
     const bot = await this.queryBus.execute<FindBotQuery, BotEntity>(
       new FindBotQuery({ scope, botId }),
     );

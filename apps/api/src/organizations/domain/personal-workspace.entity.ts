@@ -3,7 +3,7 @@ import {
   type AggregateID,
   AggregateRoot,
   ArgumentNotProvidedException,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { PersonalWorkspaceProvisionedDomainEvent } from './events/personal-workspace-provisioned.domain-event';
 import { OrganizationSlug } from './value-objects/organization-slug.value-object';
 

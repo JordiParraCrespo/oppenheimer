@@ -9,11 +9,10 @@ import { FILE_ICON_SET, fileIconSprite } from '../internal/file-icon-set';
 /**
  * FileIcon — a file's type mark, from the path: the Go gopher's cyan for
  * `.go`, TypeScript's blue, YAML's red, a neutral page for anything the set
- * does not know. The marks are the published icon set `DiffFileTree` draws
- * (@pierre/trees, its `complete` set): the icon is a `<use>` of the set's
- * own sprite (with the marks `internal/file-icon-set` replaces), added to the document
- * once, and its hue is the type's `--file-icon-<type>` token, the map the
- * tree reads too.
+ * does not know. The marks are a published icon set (@pierre/trees, its
+ * `complete` set): the icon is a `<use>` of the set's own sprite (with the
+ * marks `internal/file-icon-set` replaces), added to the document once, and
+ * its hue is the type's `--file-icon-<type>` token.
  */
 
 const resolver = createFileTreeIconResolver(FILE_ICON_SET);

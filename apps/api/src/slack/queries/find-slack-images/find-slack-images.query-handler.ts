@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { loggedError } from '@oppenheimer/backend-core';
 import { SlackBotAppResolver } from '../../application/slack-bot-app.resolver';
 import { SlackLineResolver } from '../../application/slack-line.resolver';
 import { FindSlackImagesQuery, type SlackImageFetched } from './find-slack-images.query';
@@ -36,7 +37,7 @@ export class FindSlackImagesQueryHandler
             message: 'Could not fetch an image shared on Slack',
             accountId: account.id,
             fileId: image.id,
-            error: error instanceof Error ? error.message : String(error),
+            error: loggedError(error),
           });
           return null;
         }

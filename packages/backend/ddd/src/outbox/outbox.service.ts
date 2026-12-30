@@ -1,12 +1,15 @@
 import type { DataSource, EntityManager } from 'typeorm';
 import type { DomainEvent } from '../domain-event.base';
+import { loggedError } from '../logged-error';
+import { type OutboxBacklog, OutboxDeliveryRepository } from './outbox-delivery.repository';
+import type { OutboxLogger } from './outbox-log';
 import {
-  OUTBOX_TABLE,
   type OutboxChannel,
   type OutboxMessageRecord,
   OutboxMessageSchema,
-  type OutboxMessageStatus,
 } from './outbox-message';
+
+export type { OutboxBacklog };
 
 export interface OutboxServiceOptions {
   /** Attempts before a row is parked as `failed` for inspection. */
@@ -15,7 +18,7 @@ export interface OutboxServiceOptions {
   baseRetryDelayMs?: number;
   /** Ceiling for the exponential backoff. */
   maxRetryDelayMs?: number;
-  logger?: { warn(message: string): void };
+  logger?: OutboxLogger;
 }
 
 export interface StageJobParams {
@@ -39,6 +42,13 @@ export interface StageJobParams {
   availableAt?: Date;
 }
 
+/**
+ * Rows one `INSERT` of `stageJobs` carries. A row binds at most ten values and
+ * Postgres takes 65,535 per statement, so a chunk is far from either limit and
+ * a sweep's whole batch is one or two statements.
+ */
+const STAGE_CHUNK = 500;
+
 export interface ClaimOptions {
   batchSize?: number;
   /** Lease duration; a claim whose owner dies is reclaimable after this. */
@@ -61,14 +71,6 @@ const DEFAULT_BATCH_SIZE = 20;
 /** Lease a claim holds before another relay may take the row; the relay renews it while it delivers. */
 export const DEFAULT_LEASE_MS = 30_000;
 
-/** What `OutboxService.backlog()` reads, all from one snapshot. */
-export interface OutboxBacklog {
-  pending: number;
-  failed: number;
-  /** When the oldest pending row was staged; `null` when nothing is pending. */
-  oldestPendingAt: Date | null;
-}
-
 /**
  * Transactional outbox: side effects (domain events, queued jobs) are written
  * as rows **inside the same transaction** as the state change that owes them,
@@ -80,12 +82,17 @@ export interface OutboxBacklog {
  * and delivers them to their real destination (EventEmitter2 or BullMQ).
  * Leases expire, so work owned by a process that died is reclaimed rather
  * than stuck.
+ *
+ * This class owns the transaction, what was staged on it, the wake after its
+ * commit and the retry decision. What becomes of a row once it is stored (its
+ * lease, outcome, count and deletion) is `OutboxDeliveryRepository`'s SQL.
  */
 export class OutboxService {
   private readonly maxAttempts: number;
   private readonly baseRetryDelayMs: number;
   private readonly maxRetryDelayMs: number;
-  private readonly logger?: { warn(message: string): void };
+  private readonly logger?: OutboxLogger;
+  private readonly deliveries: OutboxDeliveryRepository;
   private drainer?: () => Promise<unknown>;
   /**
    * The managers of the transactions `transaction()` has open, each with
@@ -102,6 +109,7 @@ export class OutboxService {
     this.baseRetryDelayMs = options.baseRetryDelayMs ?? DEFAULT_BASE_RETRY_DELAY_MS;
     this.maxRetryDelayMs = options.maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS;
     this.logger = options.logger;
+    this.deliveries = new OutboxDeliveryRepository(dataSource);
   }
 
   /**
@@ -205,18 +213,25 @@ export class OutboxService {
    */
   async stageJob(manager: EntityManager, params: StageJobParams): Promise<void> {
     const repository = manager.getRepository(OutboxMessageSchema);
-    const row = this.buildRow({
-      channel: 'queue',
-      topic: params.queue,
-      eventName: params.jobName,
-      aggregateId: params.aggregateId ?? null,
-      payload: params.payload,
-      reason: params.reason,
-      correlationId: params.correlationId,
-      availableAt: params.availableAt,
-    });
     // Same `QueryDeepPartialEntity` cast as `stageEvents`.
-    await repository.insert(row as Parameters<typeof repository.insert>[0]);
+    await repository.insert(this.jobRow(params) as Parameters<typeof repository.insert>[0]);
+    this.markStaged(manager);
+  }
+
+  /**
+   * `stageJob` for many jobs, in one multi-row insert per `STAGE_CHUNK`: what a
+   * sweep that owes a job per row it claimed calls. All on the caller's
+   * transaction, so a chunk that fails takes the earlier ones, and the claim,
+   * back with it. No jobs stages nothing and wakes nothing.
+   */
+  async stageJobs(manager: EntityManager, jobs: readonly StageJobParams[]): Promise<void> {
+    if (jobs.length === 0) return;
+    const repository = manager.getRepository(OutboxMessageSchema);
+    for (let start = 0; start < jobs.length; start += STAGE_CHUNK) {
+      const rows = jobs.slice(start, start + STAGE_CHUNK).map((job) => this.jobRow(job));
+      // Same `QueryDeepPartialEntity` cast as `stageEvents`.
+      await repository.insert(rows as Parameters<typeof repository.insert>[0]);
+    }
     this.markStaged(manager);
   }
 
@@ -226,42 +241,16 @@ export class OutboxService {
   }
 
   /**
-   * Lease a batch of due rows for `owner`. A single `UPDATE … FROM (SELECT …
-   * FOR UPDATE SKIP LOCKED)` claims rows atomically: concurrent relays skip
-   * each other's rows instead of blocking or double-delivering, which is what
-   * makes the pattern safe under horizontal scaling. Rows whose previous
-   * lease (`lockedUntil`) lapsed are claimed again — lease expiry *is* the
-   * crash recovery. The attempt counter increments at claim time so a process
-   * that dies mid-delivery still consumes an attempt.
-   *
-   * The inner `SELECT` walks `IDX_outbox_message_pending` (`createdAt`,
-   * partial on `status = 'pending'`) in its `ORDER BY`, so it reads the oldest
-   * pending rows and stops at `LIMIT` instead of sorting the backlog. None of
-   * the columns this sets is indexed, so the lease update can be HOT.
+   * Lease a batch of due rows for `owner`, oldest first. Concurrent relays get
+   * disjoint rows, a row whose previous lease lapsed is claimed again (that is
+   * the crash recovery), and the claim itself consumes an attempt.
    */
   async claim(owner: string, options: ClaimOptions = {}): Promise<OutboxMessageRecord[]> {
-    const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
-    const leaseMs = options.leaseMs ?? DEFAULT_LEASE_MS;
-    // TypeORM returns `[rows, affectedCount]` for UPDATE on Postgres.
-    const [rows]: [OutboxMessageRecord[], number] = await this.dataSource.query(
-      `UPDATE "${OUTBOX_TABLE}" AS m
-       SET "lockedBy" = $1,
-           "lockedUntil" = now() + ($2::int * interval '1 millisecond'),
-           "attempts" = m."attempts" + 1
-       FROM (
-         SELECT "id" FROM "${OUTBOX_TABLE}"
-         WHERE "status" = 'pending'
-           AND "availableAt" <= now()
-           AND ("lockedUntil" IS NULL OR "lockedUntil" <= now())
-         ORDER BY "createdAt" ASC
-         LIMIT $3
-         FOR UPDATE SKIP LOCKED
-       ) AS due
-       WHERE m."id" = due."id"
-       RETURNING m.*`,
-      [owner, leaseMs, batchSize],
+    return this.deliveries.claim(
+      owner,
+      options.batchSize ?? DEFAULT_BATCH_SIZE,
+      options.leaseMs ?? DEFAULT_LEASE_MS,
     );
-    return rows;
   }
 
   /**
@@ -273,15 +262,7 @@ export class OutboxService {
    * alone and missing from the result.
    */
   async extendLease(owner: string, ids: readonly string[], leaseMs: number): Promise<string[]> {
-    if (ids.length === 0) return [];
-    const [rows]: [{ id: string }[], number] = await this.dataSource.query(
-      `UPDATE "${OUTBOX_TABLE}"
-       SET "lockedUntil" = now() + ($3::int * interval '1 millisecond')
-       WHERE "id" = ANY($1) AND "lockedBy" = $2 AND "status" = 'pending'
-       RETURNING "id"`,
-      [ids, owner, leaseMs],
-    );
-    return rows.map((row) => row.id);
+    return this.deliveries.extendLease(owner, ids, leaseMs);
   }
 
   /**
@@ -291,95 +272,45 @@ export class OutboxService {
    * is missing from the result (the same shape as `extendLease`).
    */
   async markProcessed(ids: readonly string[], owner?: string): Promise<string[]> {
-    if (ids.length === 0) return [];
-    // TypeORM returns `[rows, affectedCount]` for UPDATE on Postgres.
-    const [rows]: [{ id: string }[], number] = await this.dataSource.query(
-      `UPDATE "${OUTBOX_TABLE}"
-       SET "status" = 'processed', "processedAt" = now(), "lockedBy" = NULL, "lockedUntil" = NULL
-       WHERE "id" = ANY($1) AND ($2::varchar IS NULL OR "lockedBy" = $2::varchar)
-       RETURNING "id"`,
-      [ids, owner ?? null],
-    );
-    return rows.map((row) => row.id);
+    return this.deliveries.markProcessed(ids, owner);
   }
 
   /**
    * Delete up to `batch` delivered rows created before `cutoff`, and return how
    * many went. The retention job calls it in a loop until a batch comes back
-   * short. The batch is picked by `ctid` (the BRIN index on `createdAt` serves
-   * the range), so one call locks only its own rows. `pending` rows are owed
-   * and `failed` rows are the inspection trail; neither is ever deleted here.
+   * short. `pending` rows are owed and `failed` rows are the inspection trail;
+   * neither is ever deleted here.
    */
   async deleteProcessedBefore(cutoff: Date, batch: number): Promise<number> {
-    // TypeORM returns `[rows, affectedCount]` for DELETE on Postgres.
-    const [, affected]: [unknown, number] = await this.dataSource.query(
-      `DELETE FROM "${OUTBOX_TABLE}"
-        WHERE ctid = ANY (ARRAY(
-          SELECT ctid FROM "${OUTBOX_TABLE}"
-           WHERE "createdAt" < $1 AND "status" = 'processed'
-           LIMIT $2
-        ))`,
-      [cutoff, batch],
-    );
-    return affected ?? 0;
+    return this.deliveries.deleteProcessedBefore(cutoff, batch);
   }
 
   /**
-   * The outbox's backlog, read in one statement so its three numbers come
-   * from one snapshot: how many rows are owed (`pending`), how many are
-   * parked for a person (`failed`), and when the oldest **due** pending row
-   * became available (`null` when none is due yet). Future-scheduled rows
-   * (`"availableAt" > now()`) are intentionally excluded from `oldestPendingAt`
-   * so delayed jobs (stall checks, idle checks, wakes, follow-ups) do not age
-   * into stalled-delivery alerts before their scheduled time.
-   *
-   * Each part reads a partial index and nothing else:
-   * `IDX_outbox_message_pending` for the pending count and its oldest due row,
-   * `IDX_outbox_message_failed` for the parked count, so a sample costs what
-   * the backlog holds, not what the table holds.
+   * The outbox's backlog from one snapshot: how many rows are owed
+   * (`pending`), how many are parked for a person (`failed`), and when the
+   * oldest **due** pending row became available (`null` when none is due yet).
    */
   async backlog(): Promise<OutboxBacklog> {
-    const rows: { pending: number; failed: number; oldestPendingAt: Date | string | null }[] =
-      await this.dataSource.query(
-        `SELECT
-           (SELECT count(*)::int FROM "${OUTBOX_TABLE}" WHERE "status" = 'pending') AS "pending",
-           (SELECT count(*)::int FROM "${OUTBOX_TABLE}" WHERE "status" = 'failed') AS "failed",
-           (SELECT min("availableAt") FROM "${OUTBOX_TABLE}" WHERE "status" = 'pending' AND "availableAt" <= now()) AS "oldestPendingAt"`,
-      );
-    const row = rows[0];
-    return {
-      pending: row?.pending ?? 0,
-      failed: row?.failed ?? 0,
-      oldestPendingAt: row?.oldestPendingAt ? new Date(row.oldestPendingAt) : null,
-    };
+    return this.deliveries.backlog();
   }
 
   /**
    * Record a delivery failure. The row goes back to `pending` with an
    * exponential-backoff `availableAt` until `maxAttempts` is exhausted, then
    * parks as `failed` — kept, with its reason and last error, rather than
-   * dropped.
-   *
-   * The update is fenced on the claim `message` came from (its `lockedBy` and
-   * `attempts`): if that lease lapsed and another relay claimed the row since,
-   * this is a no-op, so a stale failure never releases the other relay's lease
-   * or rewinds its backoff.
+   * dropped. A failure from a claim that has since been lost changes nothing.
    */
   async markFailed(message: OutboxMessageRecord, error: string): Promise<void> {
     const exhausted = message.attempts >= this.maxAttempts;
-    const status: OutboxMessageStatus = exhausted ? 'failed' : 'pending';
     const delayMs = Math.min(
       this.baseRetryDelayMs * 2 ** Math.max(message.attempts - 1, 0),
       this.maxRetryDelayMs,
     );
-    await this.dataSource.query(
-      `UPDATE "${OUTBOX_TABLE}"
-       SET "status" = $2, "lastError" = $3, "lockedBy" = NULL, "lockedUntil" = NULL,
-           "availableAt" = now() + ($4::int * interval '1 millisecond')
-       WHERE "id" = $1 AND "attempts" = $5
-         AND ($6::varchar IS NULL OR "lockedBy" = $6::varchar)`,
-      [message.id, status, error, delayMs, message.attempts, message.lockedBy ?? null],
-    );
+    await this.deliveries.recordFailure(message, {
+      status: exhausted ? 'failed' : 'pending',
+      error,
+      delayMs,
+    });
   }
 
   /**
@@ -412,8 +343,23 @@ export class OutboxService {
   }
 
   private warnDrainFailed(error: unknown): void {
-    const message = error instanceof Error ? error.message : String(error);
-    this.logger?.warn(`Outbox drain failed; rows stay pending for the next poll: ${message}`);
+    this.logger?.warn({
+      message: 'Outbox drain failed; rows stay pending for the next poll',
+      error: loggedError(error),
+    });
+  }
+
+  private jobRow(params: StageJobParams) {
+    return this.buildRow({
+      channel: 'queue',
+      topic: params.queue,
+      eventName: params.jobName,
+      aggregateId: params.aggregateId ?? null,
+      payload: params.payload,
+      reason: params.reason,
+      correlationId: params.correlationId,
+      availableAt: params.availableAt,
+    });
   }
 
   private buildRow(row: {

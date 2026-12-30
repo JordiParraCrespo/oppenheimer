@@ -1,13 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
 import type { BotApprovalStatus } from '@oppenheimer/shared';
-import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
+import type { NamedBotApproval } from '../../database/bot-approval.repository.port';
 
 /** One approval of the workspace's, with the name of the bot that asked. */
-export interface WorkspaceBotApproval {
-  approval: BotApprovalEntity;
-  botName: string;
-}
+export type WorkspaceBotApproval = NamedBotApproval;
 
 export class FindWorkspaceBotApprovalsQuery extends QueryBase {
   constructor(

@@ -1,11 +1,13 @@
-import type { SessionActivityRow } from '../../sessions/domain/session-activity.policy';
+import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
+import type { SessionActivityRow } from '../../sessions/domain/activity/session-activity.policy';
+import { sumCosts } from '../../sessions/domain/usage/session-cost.policy';
 import type { AnalyticsSessionRow } from './analytics-report.policy';
 
 /** A session's row on the Sessions tab: its activity, your time on it, its cost, the tasks holding it. */
 export interface SessionTabRow extends SessionActivityRow {
   attendedSeconds: number;
-  /** Null when the meter reported no tokens for it, or none of its models has a price. */
-  costUsd: number | null;
+  /** Null when the meter reported no tokens for it, or none of its models has a price; else exact dollars. */
+  costUsd: string | null;
   taskIds: string[];
 }
 
@@ -19,8 +21,25 @@ export interface SessionTabGroup {
   restarts: number;
   pullsFollowed: number;
   attendedSeconds: number;
-  costUsd: number | null;
+  costUsd: string | null;
 }
+
+/** One row of the tab's table: a session, a task or a project, and its figures. */
+export interface SessionTabBreakdownRow extends SessionTabGroup {
+  /** The session's, task's or project's id. */
+  id: string;
+  /** The session's project, or the project the row is; null for a task, which spans them. */
+  projectId: string | null;
+}
+
+/** Waited on you first, then working, then by id, so a row sits on one page and one only. */
+const byWaited = (
+  a: { id: string; blockedSeconds: number | null; workingSeconds: number | null },
+  b: { id: string; blockedSeconds: number | null; workingSeconds: number | null },
+) =>
+  (b.blockedSeconds ?? -1) - (a.blockedSeconds ?? -1) ||
+  (b.workingSeconds ?? -1) - (a.workingSeconds ?? -1) ||
+  a.id.localeCompare(b.id);
 
 /**
  * The tab's rows: each session's activity with your attended time and its
@@ -45,12 +64,29 @@ export function sessionTabRows(
         taskIds: taskIdsOf.get(row.sessionId) ?? [],
       };
     })
-    .sort(
-      (a, b) =>
-        (b.blockedSeconds ?? -1) - (a.blockedSeconds ?? -1) ||
-        (b.workingSeconds ?? -1) - (a.workingSeconds ?? -1) ||
-        a.sessionId.localeCompare(b.sessionId),
-    );
+    .sort((a, b) => byWaited({ ...a, id: a.sessionId }, { ...b, id: b.sessionId }));
+}
+
+/**
+ * The tab's table grouped as asked, the rows that kept agents waiting on you
+ * first. A session in two tasks counts in both, so the task rows are not a
+ * split of the whole; a session in no task is in no task row.
+ */
+export function sessionTabBreakdown(
+  group: AnalyticsBreakdownGroup,
+  rows: readonly SessionTabRow[],
+): SessionTabBreakdownRow[] {
+  if (group === 'sessions') {
+    return rows
+      .map((row) => ({ ...sumGroup([row]), id: row.sessionId, projectId: row.projectId }))
+      .sort(byWaited);
+  }
+  const groups = rollUpSessionTab(rows, (row) =>
+    group === 'projects' ? [row.projectId] : row.taskIds,
+  );
+  return [...groups]
+    .map(([id, figures]) => ({ ...figures, id, projectId: group === 'projects' ? id : null }))
+    .sort(byWaited);
 }
 
 /**
@@ -108,6 +144,7 @@ function knownSum(values: readonly (number | null)[]): number | null {
 
 function sumGroup(rows: readonly SessionTabRow[]): SessionTabGroup {
   const known = (pick: (row: SessionTabRow) => number | null) => knownSum(rows.map(pick));
+  const costs = rows.map((row) => row.costUsd).filter((cost) => cost !== null);
   return {
     sessions: rows.length,
     durationSeconds: rows.reduce((sum, row) => sum + row.durationSeconds, 0),
@@ -116,6 +153,6 @@ function sumGroup(rows: readonly SessionTabRow[]): SessionTabGroup {
     restarts: rows.reduce((sum, row) => sum + row.restarts, 0),
     pullsFollowed: new Set(rows.flatMap((row) => row.pulls)).size,
     attendedSeconds: rows.reduce((sum, row) => sum + row.attendedSeconds, 0),
-    costUsd: known((row) => row.costUsd),
+    costUsd: costs.length === 0 ? null : sumCosts(costs),
   };
 }

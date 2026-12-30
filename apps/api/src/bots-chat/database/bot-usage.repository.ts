@@ -4,7 +4,7 @@ import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import type { BotModelCallPurpose, BotProvider, BotUsage } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
-import { type BotModelCall, botUsageOf, tokenCount } from '../domain/bot-usage.policy';
+import { type BotModelCall, botUsageOf, tokenCount } from '../domain/turns/bot-usage.policy';
 import { recordBackgroundCallWithin } from './bot-ledger.repository';
 import { BotModelCallOrmEntity } from './bot-model-call.orm-entity';
 import type { BotUsageRepositoryPort } from './bot-usage.repository.port';
@@ -56,6 +56,20 @@ export class BotUsageRepository
       });
       await recordBackgroundCallWithin(manager, call);
     });
+  }
+
+  async lastCallAt(
+    organizationId: string,
+    botId: string,
+    purpose: BotModelCallPurpose,
+  ): Promise<Date | null> {
+    // IDX_bot_model_call_bot, scanned backwards to the newest of the purpose.
+    const row = await this.repository.findOne({
+      where: { organizationId, botId, purpose },
+      order: { createdAt: 'DESC' },
+      select: { createdAt: true },
+    });
+    return row?.createdAt ?? null;
   }
 
   async findForBot(organizationId: string, botId: string): Promise<BotUsage> {

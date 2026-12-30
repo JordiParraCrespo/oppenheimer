@@ -167,6 +167,8 @@ export interface GmailSearchRequest {
 export class GmailGrantRevokedError extends Error {}
 export class GmailProviderError extends Error {}
 export class GmailNotFoundError extends Error {}
+/** A match whose bounded read ended before it could say whether each message matched. */
+export class GmailMatchIncompleteError extends GmailProviderError {}
 
 /**
  * Gmail, through the person's own grant.
@@ -267,7 +269,10 @@ export interface GmailProviderPort {
   ): Promise<GmailMessageSummary[]>;
   /**
    * Which of `among` a Gmail query matches: its results are read page by page
-   * until each of them is found or the results end. Nothing else is read.
+   * until each of them is found or the results end, at most ten pages; one
+   * still unseen then is asked of the seconds around when Gmail received it.
+   * Throws `GmailMatchIncompleteError` when a message is still unsettled, so
+   * a read past its budget is never answered as no match.
    */
   matchingIds(grant: GmailCallGrant, query: string, among: readonly string[]): Promise<string[]>;
   /** Best effort: a grant Google already dropped is not an error. */

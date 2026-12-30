@@ -1,4 +1,4 @@
-import type { AppError } from '@oppenheimer/frontend-core';
+import { type AppError, assignProps } from '@oppenheimer/frontend-core/kernel';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type {
   AutomationPausedReason,
@@ -11,16 +11,39 @@ import type {
   BotAuthor,
   BotAvatarColor,
   BotDocumentName,
-  BotFace,
   BotMemoryScope,
   BotMemoryTier,
   BotPermission,
   BotProvider,
+  BotRuntime,
   BotSection,
   BotUrgentChannel,
 } from '@oppenheimer/shared/schemas/bot';
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
 import type { AutomationStatus, AutomationTrigger } from '../automations/automation.entity';
+
+/** What a {@link BotEntity} is made from: the fields with a default are optional. */
+export type BotEntityProps = Pick<
+  BotEntity,
+  | 'id'
+  | 'name'
+  | 'description'
+  | 'avatarColor'
+  | 'groupId'
+  | 'position'
+  | 'homeHostId'
+  | 'provider'
+  | 'model'
+  | 'effort'
+  | 'permission'
+  | 'learnAutomatically'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'lastActivityAt'
+> &
+  Partial<
+    Pick<BotEntity, 'lastMessagePreview' | 'sections' | 'unread' | 'urgentNoticesTo' | 'runtime'>
+  >;
 
 /**
  * A bot as the console needs it: who it is, where it sits in the Employees
@@ -29,43 +52,45 @@ import type { AutomationStatus, AutomationTrigger } from '../automations/automat
  * {@link BotMemoryFactEntity}).
  */
 export class BotEntity {
-  constructor(
-    public readonly id: string,
-    public readonly name: string,
-    public readonly description: string,
-    public readonly avatarColor: BotAvatarColor,
-    /** Its sidebar group; `null` is Ungrouped. */
-    public readonly groupId: string | null,
-    /** Its order inside its group, from 0. */
-    public readonly position: number,
-    /** The host its turns run on; `null` until one is chosen. */
-    public readonly homeHostId: string | null,
-    /** Who answers it: Anthropic, GLM or OpenAI. */
-    public readonly provider: BotProvider,
-    /** A model id its provider offers; `null` runs the provider's default. */
-    public readonly model: string | null,
-    public readonly effort: SessionEffort | null,
-    public readonly permission: BotPermission,
-    public readonly learnAutomatically: boolean,
-    public readonly createdAt: Date,
-    public readonly updatedAt: Date,
-    /** When it last changed; from the chat slice, its last message. */
-    public readonly lastActivityAt: Date,
-    /** The start of its last message; `null` before the first. */
-    public readonly lastMessagePreview: string | null = null,
-    /** The console sections whose sidebar lists it beside Employees, in catalog order. */
-    public readonly sections: BotSection[] = [],
-    /** The face its owner picked; `null` wears the one its id picks. */
-    public readonly avatarFace: BotFace | null = null,
-    /** Whether its chat has a message newer than the person last read it, on any device. */
-    public readonly unread: boolean = false,
-    /** Where its urgent notices also go, in its owner's own chat there; `null` for the Inbox alone. */
-    public readonly urgentNoticesTo: BotUrgentChannel | null = null,
-  ) {}
+  readonly id!: string;
+  readonly name!: string;
+  readonly description!: string;
+  readonly avatarColor!: BotAvatarColor;
+  /** Its sidebar group; `null` is Ungrouped. */
+  readonly groupId!: string | null;
+  /** Its order inside its group, from 0. */
+  readonly position!: number;
+  /** The host its turns run on; `null` until one is chosen. */
+  readonly homeHostId!: string | null;
+  /** Who answers it: Anthropic, GLM or OpenAI. */
+  readonly provider!: BotProvider;
+  /** A model id its provider offers; `null` runs the provider's default. */
+  readonly model!: string | null;
+  readonly effort!: SessionEffort | null;
+  readonly permission!: BotPermission;
+  readonly learnAutomatically!: boolean;
+  readonly createdAt!: Date;
+  readonly updatedAt!: Date;
+  /** When it last changed; from the chat slice, its last message. */
+  readonly lastActivityAt!: Date;
+  /** The start of its last message; `null` before the first. */
+  readonly lastMessagePreview: string | null = null;
+  /** The console sections whose sidebar lists it beside Employees, in catalog order. */
+  readonly sections: BotSection[] = [];
+  /** Whether its chat has a message newer than the person last read it, on any device. */
+  readonly unread: boolean = false;
+  /** Where its urgent notices also go, in its owner's own chat there; `null` for the Inbox alone. */
+  readonly urgentNoticesTo: BotUrgentChannel | null = null;
+  /** Where its owner's turns run: in Oppenheimer, or as Claude Code in its home on its home host. */
+  readonly runtime: BotRuntime = 'oppenheimer';
 
-  /** What its avatar draws: its colour, its id (which picks a face) and the face it was given. */
-  get face(): { color: BotAvatarColor; seed: string; parts: BotFace | null } {
-    return { color: this.avatarColor, seed: this.id, parts: this.avatarFace };
+  constructor(props: BotEntityProps) {
+    assignProps(this, props);
+  }
+
+  /** What its avatar draws: its colour, which is its character. */
+  get face(): { color: BotAvatarColor } {
+    return { color: this.avatarColor };
   }
 
   /**
@@ -163,23 +188,25 @@ export class BotMemoryFactEntity {
 }
 
 /**
- * What the reader's bots know about them (Settings → Memory): what they wrote
- * about themselves, in every bot's prompt and never changed by a bot, and every
- * fact about them a bot of theirs keeps, newest first, each changed on the bot
- * that keeps it.
+ * What the reader wrote about themselves for their bots (Settings → Memory,
+ * About you): in every bot's prompt, and never changed by a bot.
  */
-export class PersonMemoryEntity {
-  constructor(
-    public readonly about: string,
-    /** When `about` was last saved; `null` when it never was. */
-    public readonly aboutUpdatedAt: Date | null,
-    public readonly facts: readonly BotMemoryFactEntity[],
-  ) {}
+export interface PersonAbout {
+  about: string;
+  /** When it was last saved; `null` when it never was. */
+  updatedAt: Date | null;
+}
 
-  /** The same memory with the text as it was just saved. */
-  withAbout(about: string, updatedAt: Date | null): PersonMemoryEntity {
-    return new PersonMemoryEntity(about, updatedAt, this.facts);
-  }
+/**
+ * One page of the facts about the reader that a bot of theirs keeps (Settings
+ * → Memory, What your bots learned), newest first, each changed on the bot
+ * that keeps it; and how many there are in all.
+ */
+export interface PersonFactPage {
+  facts: BotMemoryFactEntity[];
+  /** The cursor of the older facts; null on the last page. */
+  nextCursor: string | null;
+  total: number;
 }
 
 /**
@@ -203,7 +230,16 @@ export class BotSkillEntity {
     public readonly source: BotAuthor,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
+    /** The person keeps it out of the curator's merges and archiving. */
+    public readonly pinned = false,
+    /** When it was archived: not listed to the bot, not runnable; null while in use. */
+    public readonly archivedAt: Date | null = null,
   ) {}
+
+  /** Put away by the curator or the person: Settings lists it apart, with Restore. */
+  get archived(): boolean {
+    return this.archivedAt !== null;
+  }
 
   /** What the composer's `/` menu inserts. */
   get command(): string {
@@ -220,8 +256,14 @@ export interface CreateBotSkillInput {
   modelInvocable?: boolean;
 }
 
-/** A change to a skill; what is left out stays. */
-export type UpdateBotSkillInput = Partial<CreateBotSkillInput>;
+/**
+ * A change to a skill; what is left out stays. `pinned` keeps it out of the
+ * curator; `archived` puts it away or brings it back.
+ */
+export type UpdateBotSkillInput = Partial<CreateBotSkillInput> & {
+  pinned?: boolean;
+  archived?: boolean;
+};
 
 /** A change to a fact: its words, its tier or its scope; what is left out stays. */
 export interface UpdateBotFactInput {
@@ -235,8 +277,6 @@ export interface UpdateBotInput {
   name?: string;
   description?: string;
   avatarColor?: BotAvatarColor;
-  /** `null` goes back to the face its id picks. */
-  avatarFace?: BotFace | null;
   groupId?: string | null;
   position?: number;
   homeHostId?: string | null;
@@ -248,6 +288,7 @@ export interface UpdateBotInput {
   learnAutomatically?: boolean;
   /** `null` keeps urgent notices in the Inbox alone. */
   urgentNoticesTo?: BotUrgentChannel | null;
+  runtime?: BotRuntime;
   /** The whole set; `[]` shows it in Employees only. */
   sections?: BotSection[];
 }
@@ -393,6 +434,11 @@ export class BotRoutineEntity {
     public readonly pausedReason: AutomationPausedReason | null = null,
   ) {}
 
+  /** When its triggers run it next; null while they are paused or have no run ahead. */
+  get comingRunAt(): Date | null {
+    return this.isPaused ? null : this.nextRunAt;
+  }
+
   /** Paused for a reason someone has to fix first, not by a person's switch. */
   get pausedForAReason(): boolean {
     return this.pausedReason !== null && this.pausedReason !== 'user';
@@ -432,4 +478,40 @@ export interface BotFollowUp {
   status: 'active' | 'completed' | 'cancelled' | 'expired';
   /** When the next check, or the expiry, is due; null once it ended. */
   nextCheckAt: Date | null;
+}
+
+/** What `findFollowUps` asks for: one status, and how many of its newest. */
+export interface BotFollowUpsQuery {
+  status?: BotFollowUp['status'];
+  limit?: number;
+}
+
+/**
+ * The newest of a bot's follow-ups in one status, and how many it has in
+ * that status: the panel draws a few and says how many more.
+ */
+export interface BotFollowUpPage {
+  followUps: BotFollowUp[];
+  total: number;
+}
+
+/** One page of a document's history, newest first, and where the next one starts. */
+export interface BotRevisionPage {
+  revisions: BotDocumentRevisionEntity[];
+  /** The cursor of the older revisions; null on the last page. */
+  nextCursor: string | null;
+}
+
+/** One page of the bots (or of the bot groups) a search keeps, and how many it keeps in all. */
+export interface BotListPage<TRow> {
+  items: TRow[];
+  total: number;
+  /** The next page's number; null on the last. */
+  next: number | null;
+}
+
+/** Every bot (or bot group) a walk read, and why it ended before the last page (`null` when it did not). */
+export interface BotListWalk<TRow> {
+  items: TRow[];
+  stoppedShort: Error | null;
 }

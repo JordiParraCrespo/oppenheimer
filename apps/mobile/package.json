@@ -16,7 +16,7 @@
     "test": "vitest run --passWithNoTests",
     "clean": "rm -rf .expo node_modules",
     "postinstall": "npx tailwindcss -i ./global.css -o ./node_modules/.cache/nativewind/global.css",
-    "arch": "depcruise app features lib --config .dependency-cruiser.cjs"
+    "arch": "depcruise app features lib --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@better-auth/expo": "1.6.25",
@@ -79,7 +79,7 @@
     "react-native-svg": "15.15.4",
     "react-native-worklets": "0.11.3",
     "reflect-metadata": "^0.2.2",
-    "zod": "^3.25.76"
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

@@ -1,0 +1,20 @@
+diff --git a/apps/docs/docs/errors.md b/apps/docs/docs/errors.md
+index 155df00a..cda4afbc 100644
+--- a/apps/docs/docs/errors.md
++++ b/apps/docs/docs/errors.md
+@@ -400,7 +400,6 @@ session asks.
+ | `GITHUB_021` <a id="github_021" /> | GitHub tokens are not configured on this server                | 503  |
+ | `GITHUB_022` <a id="github_022" /> | This repository is read through your token; act on it on GitHub | 409  |
+ | `GITHUB_023` <a id="github_023" /> | None of your GitHub tokens opens this repository               | 404  |
+-| `GITHUB_024` <a id="github_024" /> | GitHub's status page could not be read                         | 502  |
+ 
+ `GITHUB_001` is also returned for an installation that exists but belongs to
+ another workspace; distinguishing the two would confirm the id.
+@@ -489,7 +488,6 @@ on a repository read through a token: those happen on GitHub. `GITHUB_023`
+ means no token of the person's that GitHub still accepts opens the
+ repository, or a pin names a token that does not open it.
+ 
+-`GITHUB_024` comes from `GET /github/status`, which reads GitHub's public
+ status page (githubstatus.com): the page did not answer, or answered with
+ something that is not a status. It means GitHub's status is unknown, not that
+ GitHub is fine or down. The answer, this one included, is kept for a minute,

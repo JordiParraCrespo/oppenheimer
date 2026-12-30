@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { absoluteUrlSchema, uuidSchema } from './scalars.js';
 
 /**
  * Mail: a person's own Gmail accounts, worked by their bots. A connection is
@@ -34,7 +35,7 @@ export type GmailWatchState = (typeof GMAIL_WATCH_STATES)[number];
  * `connectionId`, reconnect that one (Google's account chooser opens on it).
  */
 export const startGmailConnectionSchema = z.object({
-  connectionId: z.string().uuid().optional(),
+  connectionId: uuidSchema.optional(),
 });
 
 export type StartGmailConnectionDto = z.infer<typeof startGmailConnectionSchema>;
@@ -54,16 +55,27 @@ export const updateGmailConnectionSchema = z.object({
 
 export type UpdateGmailConnectionDto = z.infer<typeof updateGmailConnectionSchema>;
 
-/** One of the caller's Gmail accounts, as Settings lists it. Never the token. */
-export const gmailConnectionSchema = z.object({
-  id: z.string().uuid(),
-  accountEmail: z.string(),
-  label: z.string(),
-  status: z.enum(['active', 'revoked']),
-  connectedAt: z.string(),
-});
+/** The most sends one page of `GET /mail/scheduled` holds. */
+export const SCHEDULED_MAIL_PAGE_MAX = 100;
+/** How many sends a page holds unless `limit` says otherwise. */
+export const SCHEDULED_MAIL_PAGE_DEFAULT = 50;
 
-export type GmailConnection = z.infer<typeof gmailConnectionSchema>;
+/**
+ * `GET /mail/scheduled?limit=&cursor=`: one page of the caller's scheduled
+ * sends still waiting, soonest first. `cursor` is the previous page's
+ * `meta.nextCursor`, opaque; the walk goes by `(scheduledFor, id)`, so a send
+ * scheduled or cancelled between two pages is neither skipped nor read twice.
+ */
+export const findScheduledMailSchema = z.object({
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(SCHEDULED_MAIL_PAGE_MAX)
+    .default(SCHEDULED_MAIL_PAGE_DEFAULT),
+  cursor: z.string().min(1).max(512).optional(),
+});
+export type FindScheduledMailDto = z.infer<typeof findScheduledMailSchema>;
 
 /**
  * Sending and drafts. A bot never sends to more than this many people at once,
@@ -98,7 +110,7 @@ const sourcedAttachmentSchema = z.discriminatedUnion('source', [
     ...fileFacts,
   }),
   /** An image the person sent in the bot's chat, by its attachment id. */
-  z.object({ source: z.literal('chat'), attachmentId: z.string().uuid(), ...fileFacts }),
+  z.object({ source: z.literal('chat'), attachmentId: uuidSchema, ...fileFacts }),
 ]);
 
 /**
@@ -135,7 +147,7 @@ export const MAIL_PLAN_BODY_MAX = 100_000;
  */
 export const mailPlanSchema = z.object({
   kind: z.enum(MAIL_PLAN_KINDS),
-  connectionId: z.string().uuid(),
+  connectionId: uuidSchema,
   accountEmail: z.string(),
   from: z.object({ email: z.string(), name: z.string().nullable() }),
   to: z.array(z.string()).max(MAIL_RECIPIENTS_MAX),
@@ -176,7 +188,7 @@ export const MAIL_DRAFT_CARD_BODY_MAX = 5_000;
 export const botMailDraftSchema = z.object({
   saved: z.enum(['created', 'updated']),
   draftId: z.string().min(1),
-  link: z.string().url(),
+  link: absoluteUrlSchema,
   mail: mailPlanSchema,
 });
 

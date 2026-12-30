@@ -346,6 +346,14 @@
         "ended": "Loop “{{prompt}}” ended: the bot did not say when to run next"
       },
       "checkBack": "Checked back on: {{about}}",
+      "job": {
+        "succeeded": "Job {{name}} finished in {{duration}}",
+        "failed": "Job {{name}} failed (exit {{code}}) after {{duration}}",
+        "failedNoCode": "Job {{name}} failed after {{duration}}",
+        "cancelled": "Job {{name}} was cancelled after {{duration}}",
+        "timed_out": "Job {{name}} was stopped after 24 hours",
+        "lost": "Job {{name}} was lost when its host restarted"
+      },
       "compaction": "Summarized earlier work to keep its context small · {{before}} → {{after}} tokens",
       "dream": {
         "dreamed": "Tidied its memory · {{before}} facts → {{after}}",
@@ -450,6 +458,10 @@
         "ruleReview_other": "{{count}} rule reviews",
         "autoReview_one": "{{count}} auto review",
         "autoReview_other": "{{count}} auto reviews",
+        "skillReview_one": "{{count}} skill review",
+        "skillReview_other": "{{count}} skill reviews",
+        "skillCuration_one": "{{count}} skill tidy",
+        "skillCuration_other": "{{count}} skill tidies",
         "dream_one": "{{count}} memory tidy",
         "dream_other": "{{count}} memory tidies",
         "suggestion_one": "{{count}} suggested reply",
@@ -467,24 +479,9 @@
       "working": "Working on an update",
       "waiting_one": "{{count}} update, after you're done",
       "waiting_other": "{{count}} updates, after you're done",
-      "activity": "Activity · last day",
-      "nothingToday": "Nothing in the last day",
-      "merged_one": "{{count}} pull request merged",
-      "merged_other": "{{count}} pull requests merged",
-      "pullRequests_one": "{{count}} pull request update",
-      "pullRequests_other": "{{count}} pull request updates",
-      "sessionsDone_one": "{{count}} session done",
-      "sessionsDone_other": "{{count}} sessions done",
-      "sessionsNeedInput_one": "{{count}} session needs input",
-      "sessionsNeedInput_other": "{{count}} sessions need input",
-      "checkBacks_one": "{{count}} check-back",
-      "checkBacks_other": "{{count}} check-backs",
-      "routineRuns_one": "{{count}} routine run",
-      "routineRuns_other": "{{count}} routine runs",
-      "other_one": "{{count}} other update",
-      "other_other": "{{count}} other updates",
       "watching": "Watching",
-      "routines": "Routines",
+      "watchingMore_one": "{{count}} more",
+      "watchingMore_other": "{{count}} more",
       "paused": "Paused",
       "feed": {
         "title": "Activity",
@@ -505,7 +502,47 @@
         "loop": "Loop run {{run}}",
         "goal": "Goal: continuation {{step}}"
       },
-      "loadFailed": "Could not load what the bot watches and when its routines run."
+      "loadFailed": "Could not load the bot's activity.",
+      "sessionsMore_one": "Show {{count}} more",
+      "sessionsMore_other": "Show {{count}} more",
+      "edit": "Edit {{name}}",
+      "tabs": {
+        "label": "What to show about the bot",
+        "activity": "Activity",
+        "permissions": "Permissions",
+        "memory": "Memory",
+        "skills": "Skills"
+      },
+      "state": {
+        "working": "Working",
+        "connected": "Connected",
+        "offline": "Its host is offline"
+      },
+      "sessionCount_one": "{{count}} session",
+      "sessionCount_other": "{{count}} sessions",
+      "allRoutines": "See all routines",
+      "latest": "Latest",
+      "allActivity": "See all activity",
+      "changePermissions": "Change permissions",
+      "facts_one": "{{count}} thing it remembers",
+      "facts_other": "{{count}} things it remembers",
+      "noFacts": "Nothing yet. Tell it something to remember in the chat.",
+      "addedByYou": "Added by you",
+      "learned": "Learned by the bot",
+      "openMemory": "Open memory",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skills",
+      "noSkills": "None yet. Ask it to save how it did something as a skill.",
+      "openSkills": "Open skills",
+      "routines": "Routines"
+    },
+    "sessionLine_one": "{{count}} session",
+    "sessionLine_other": "{{count}} sessions",
+    "sessionBeside": {
+      "label": "Session",
+      "back": "Back to activity",
+      "close": "Close session",
+      "openFull": "Open on its own page"
     }
   },
   "settings": {
@@ -521,50 +558,15 @@
       "permissions": "Permissions",
       "routines": "Routines",
       "homeHost": "Home host",
-      "gateways": "Gateways"
+      "gateways": "Gateways",
+      "computer": "Computer"
     },
     "profile": {
       "title": "Profile",
       "name": "Name",
       "description": "Description",
       "descriptionPlaceholder": "What it does, in a line",
-      "color": "Colour",
-      "colors": {
-        "mint": "Mint",
-        "tangerine": "Tangerine",
-        "snow": "Snow",
-        "sky": "Sky",
-        "lilac": "Lilac",
-        "lemon": "Lemon",
-        "coral": "Coral",
-        "moss": "Moss"
-      },
-      "face": "Face",
-      "faceHat": "Hat",
-      "faceEyes": "Eyes",
-      "faceMouth": "Mouth",
-      "faceReset": "Use its own face",
-      "faces": {
-        "hat": {
-          "fedora": "Fedora",
-          "porkpie": "Porkpie",
-          "bowler": "Bowler",
-          "tophat": "Top hat",
-          "cap": "Cap",
-          "beanie": "Beanie"
-        },
-        "eyes": {
-          "dots": "Dots",
-          "happy": "Happy",
-          "wink": "Wink",
-          "big": "Wide"
-        },
-        "mouth": {
-          "smile": "Smile",
-          "grin": "Grin",
-          "o": "Surprised"
-        }
-      },
+      "character": "Character",
       "group": "Sidebar group",
       "groupHint": "Where it appears in the Employees sidebar",
       "newGroup": "New group in the sidebar",
@@ -620,6 +622,9 @@
       "reload": "Reload",
       "history": "Revision history",
       "historyFailed": "Could not load the revision history.",
+      "loadOlder": "Load older revisions",
+      "loadingOlder": "Loading…",
+      "olderFailed": "Could not load the older revisions.",
       "loadFailed": "Could not load the instructions.",
       "you": "You",
       "bot": "Bot",
@@ -702,12 +707,25 @@
       "onlyBot": "Only the bot uses it",
       "loadFailed": "Could not load the skills.",
       "deleteFailed": "Could not delete the skill.",
+      "pin": "Pin {{name}}: tidying never archives or merges it",
+      "unpin": "Unpin {{name}}",
+      "pinned": "Pinned",
+      "updateFailed": "Could not change the skill.",
+      "allArchived": "Every skill is archived. Restore one below, or add a new one.",
+      "archived": {
+        "count_one": "Archived · {{count}}",
+        "count_other": "Archived · {{count}}",
+        "hint": "Put away because they went unused or were merged into another skill. The bot no longer sees them, and they still count toward its 50.",
+        "meta": "Archived {{date}}",
+        "restore": "Restore",
+        "restoreNamed": "Restore {{name}}",
+        "restoring": "Restoring…"
+      },
       "builtIn": {
         "count_one": "Built in · {{count}}",
         "count_other": "Built in · {{count}}",
         "hint": "Oppenheimer gives these to every bot. You can read them, but not change or delete them.",
         "meta": "Built into Oppenheimer",
-        "view": "View {{name}}",
         "readOnly": "Built into Oppenheimer, read-only"
       },
       "dialog": {
@@ -736,6 +754,9 @@
       "title": "Routines",
       "empty": "Routines are tasks this bot runs on a schedule or when something happens. Ask it in chat to set one up.",
       "askInChat": "Ask in chat",
+      "loadMore": "Load more routines",
+      "loadingMore": "Loading routines…",
+      "moreFailed": "Could not load more routines.",
       "schedule": "Schedule · {{when}}",
       "github": "GitHub · {{when}}",
       "gmail": "Gmail · {{when}}",
@@ -831,6 +852,20 @@
         "loadFailed": "Could not read how this routine's Gmail account is doing."
       }
     },
+    "runtime": {
+      "title": "Where it works",
+      "oppenheimer": "In Oppenheimer",
+      "oppenheimerHint": "Its turns run in Oppenheimer, with Oppenheimer’s tools.",
+      "host": "In its home on its home host",
+      "hostHint": "Its turns run as Claude Code in its own folder there, with that host’s shell and files, and Oppenheimer’s tools.",
+      "needsHost": "Pick a home host first.",
+      "needsProvider": "Only Anthropic and GLM bots can work on their host.",
+      "discard": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "failed": "Could not change where the bot works."
+    },
     "homeHost": {
       "title": "Home host",
       "machines": "Machines",
@@ -881,7 +916,7 @@
       "preset": {
         "ask": "Tools you leave on their default follow Ask for approval: anything that reaches outside Oppenheimer asks first.",
         "auto": "Tools you leave on their default follow Auto: anything that reaches outside Oppenheimer goes to a reviewer first, which lets what you asked for run and leaves the rest to you. A tool you set to Ask always asks.",
-        "full": "Tools you leave on their default follow Full access: they run without asking, the ones that always ask included. Sending mail, and what you set to Ask or a rule asks for, still wait for your yes."
+        "full": "Tools you leave on their default follow Full access: they run without asking, sending mail and the ones that always ask included. Only what you set to Ask or a rule asks for still waits for your yes."
       },
       "decisions": {
         "allow": "Allow",
@@ -890,7 +925,7 @@
       },
       "decisionFor": "What {{tool}} does",
       "reset": "Default",
-      "perCall": "Every call asks: it is never allowed for good.",
+      "perCall": "Under Ask and Auto every call asks: it is never allowed for good.",
       "groups": {
         "self": "Itself",
         "sessions": "Sessions and hosts",
@@ -947,6 +982,8 @@
       "numberSettings": "Number settings",
       "add": "Add chats",
       "noneHere": "This bot answers no chat by name on this number yet.",
+      "more_one": "{{count}} more on the number’s page",
+      "more_other": "{{count}} more on the number’s page",
       "group": "Group",
       "person": "Person",
       "remove": "Remove",
@@ -963,6 +1000,7 @@
       "nowNone": "not answered",
       "anotherBot": "another bot",
       "noCandidates": "No chat matches.",
+      "firstOnly": "Showing the first {{shown}} of {{total}}. Search by name or number to find the rest.",
       "addCount_one": "Add {{count}} chat",
       "addCount_other": "Add {{count}} chats",
       "telegramTitle": "Telegram · {{name}}",
@@ -1026,6 +1064,46 @@
       "newCode": "New code",
       "copy": "Copy",
       "copied": "Copied"
+    },
+    "computer": {
+      "title": "Computer",
+      "failed": "Couldn’t read the bot’s computer. Check that its host is online and try again.",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing…",
+      "notOnHost": "This bot has no computer",
+      "notOnHostBody": "Its turns run in Oppenheimer, so it keeps no files on a machine. Make it work in its home under Home host to give it one.",
+      "openHomeHost": "Open Home host",
+      "notLaidOut": "No home yet",
+      "notLaidOutBody": "Its home is made on its first turn on its host. Send it a message to start one.",
+      "openChat": "Open the chat",
+      "hostOffline": "The host is offline",
+      "hostOfflineBody": "Start the runner on the bot’s home host, then refresh.",
+      "notSupported": "The runner can’t show this yet",
+      "notSupportedBody": "Update the runner on the bot’s home host, then refresh.",
+      "jobs": "Jobs",
+      "files": "Files",
+      "noJobs": "No jobs yet.",
+      "jobState": {
+        "running": "Running",
+        "succeeded": "Done",
+        "failed": "Failed",
+        "cancelled": "Stopped",
+        "timed_out": "Timed out",
+        "lost": "Lost"
+      },
+      "jobFailedWith": "Failed, exit {{code}}",
+      "jobStarted": "Started {{age}} ago",
+      "jobStartedNow": "Started just now",
+      "homeFolder": "Home",
+      "truncated": "Showing the first 2,000 files and folders.",
+      "fileOf": "Reading the file on the bot’s host…",
+      "logOf": "Reading the log on the bot’s host…",
+      "fileCut": "showing its first 64 KB",
+      "logCut": "showing its last 64 KB",
+      "fileFailed": "Couldn’t read the file.",
+      "binary": "This file isn’t text, so it can’t be shown here.",
+      "emptyFile": "The file is empty.",
+      "emptyLog": "The job hasn’t written anything yet."
     }
   },
   "delete": {

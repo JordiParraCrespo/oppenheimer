@@ -47,7 +47,7 @@ const schema = z
     if (config.nodeEnv !== 'production') return;
     if (config.password === 'oppenheimer' || config.password.trim() === '') {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['password'],
         message: 'must be set to a password of its own in production, not the development default',
       });

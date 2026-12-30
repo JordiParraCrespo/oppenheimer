@@ -11,7 +11,7 @@ import {
   routineActivityLine,
   routineFailureLineId,
   routineFailureOf,
-} from '../domain/bot-routine.policy';
+} from '../domain/follow-ups/bot-routine.policy';
 
 function activity(overrides: Partial<RoutineActivity> = {}): RoutineActivity {
   return {

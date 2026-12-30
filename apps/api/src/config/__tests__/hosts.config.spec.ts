@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hostsAreConfigured, hostsConfig } from '../hosts.config';
 
@@ -8,10 +8,6 @@ function withEnv(values: Record<string, string | undefined>) {
     vi.stubEnv(key, value);
   }
   return hostsConfig();
-}
-
-function config(values: Record<string, unknown>): ConfigService {
-  return { get: (key: string) => values[key] } as unknown as ConfigService;
 }
 
 const ED25519_KEY = generateKeyPairSync('ed25519')
@@ -78,13 +74,13 @@ describe('hostsAreConfigured', () => {
   };
 
   it('is true only when a machine could actually pair', () => {
-    expect(hostsAreConfigured(config(complete))).toBe(true);
+    expect(hostsAreConfigured(new ConfigService(complete))).toBe(true);
   });
 
   it('is false when any of the three is missing', () => {
     for (const key of Object.keys(complete)) {
       const partial = { ...complete, [key]: undefined };
-      expect(hostsAreConfigured(config(partial)), `without ${key}`).toBe(false);
+      expect(hostsAreConfigured(new ConfigService(partial)), `without ${key}`).toBe(false);
     }
   });
 });

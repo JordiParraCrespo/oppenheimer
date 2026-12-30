@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotLoopResolver } from '../../application/bot-loop.resolver';
+import { BotLoopResolver } from '../../application/follow-ups/bot-loop.resolver';
 import { BOT_LOOP_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotLoopRepositoryPort } from '../../database/bot-loop.repository.port';
 import { ClearBotLoopCommand } from './clear-bot-loop.command';

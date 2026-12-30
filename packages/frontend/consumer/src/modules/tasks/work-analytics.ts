@@ -13,6 +13,12 @@ export interface WorkDuration {
   count: number;
 }
 
+/** A page of the open milestones over the Work tab's range: `page` is 1-based. */
+export interface WorkMilestonesQuery extends WorkAnalyticsQuery {
+  page: number;
+  limit: number;
+}
+
 export interface WorkStageWeek {
   /** The Monday that opens the week. */
   weekStart: string;
@@ -34,6 +40,17 @@ export interface WorkMilestone {
   projectedDate: string | null;
   late: boolean;
   pacePerWeek: number;
+}
+
+/** One page of the open milestones, late ones first, with where it sits in the whole. */
+export interface WorkMilestonePage {
+  rows: WorkMilestone[];
+  /** Open milestones in all, every page. */
+  total: number;
+  /** The page answered: the last one when the page asked for is past the end. */
+  page: number;
+  limit: number;
+  pages: number;
 }
 
 export interface WorkTodoDay {
@@ -71,8 +88,6 @@ export interface WorkAnalytics {
   to: string;
   days: string[];
   weeks: string[];
-  /** More tasks qualified than one read follows; the figures are of the first ones. */
-  truncated: boolean;
   tiles: {
     completed: number;
     created: number;
@@ -87,8 +102,8 @@ export interface WorkAnalytics {
   completedByPersonByDay: number[];
   completedByAgentByDay: number[];
   stages: WorkStageWeek[];
-  milestones: WorkMilestone[];
-  milestonesTruncated: boolean;
+  /** Milestones with tasks not all done, whatever the range; listed a page at a time on their own. */
+  openMilestones: number;
   /** The first day TODO days were logged; `null` for none yet. */
   todoMeasuredFrom: string | null;
   todo: WorkTodoDay[];

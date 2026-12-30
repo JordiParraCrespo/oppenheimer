@@ -1,17 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { MODEL_PROVIDER_CATALOG } from '@oppenheimer/shared';
-import { ModelProviderResolver } from '../../application/model-provider.resolver';
+import { BotChatgptSignInOnlyError } from '../../application/bot-errors.factory';
+import { ModelProviderResolver } from '../../application/model-access/model-provider.resolver';
 import { MODEL_PROVIDER_CREDENTIAL_REPOSITORY, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
-import { BotErrors } from '../../domain/bots.errors';
 import {
   keyHintOf,
   ModelProviderCredentialEntity,
-} from '../../domain/model-provider-credential.entity';
+} from '../../domain/model-access/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../../infrastructure/provider-key-sealer.port';
 import { PutModelProviderCredentialCommand } from './put-model-provider-credential.command';
 
@@ -40,7 +39,7 @@ export class PutModelProviderCredentialCommandHandler
   }: PutModelProviderCredentialCommand): Promise<AggregateID> {
     const known = this.providers.provider(provider);
     if (MODEL_PROVIDER_CATALOG[known].auth !== 'api_key') {
-      throw new AppError(BotErrors.CHATGPT_SIGN_IN_ONLY);
+      throw new BotChatgptSignInOnlyError();
     }
     requireTenant(scope);
     this.providers.assertConfigured();

@@ -7,10 +7,13 @@ you own (later: a VM), get sessions on it, each a git worktree with a tmux
 terminal running Claude Code or Codex, streamed to the browser through a
 control plane. The codebase is a Turborepo + pnpm monorepo started from the
 Flama full-stack starter. The MVP is `apps/api` (control plane), `apps/web`
-(the console), `apps/runner` (the host agent), `apps/docs` and `e2e`; that is
-what `pnpm dev:mvp` starts. Beyond the MVP are `apps/web-showcase`, the
-gallery of the web design system, `apps/extension`, a Chrome extension
+(the console), `apps/runner` (the host agent), `apps/docs` and `e2e`;
+`pnpm dev:mvp` starts the API and the console. Beyond the MVP are
+`apps/web-showcase`, the gallery of the web design system, `apps/landing`, the
+public landing page (Astro, static), `apps/extension`, a Chrome extension
 that tracks your Claude Code cloud sessions and tells you which need you,
+`apps/desktop`, the console in an Electron window with a direct line to the
+runner on the same machine,
 `apps/mobile`, the Expo app for 0.5 (a shell so far: sign-in and the tabs), and
 `apps/cli` and `apps/mcp`: `opp` and the MCP server, through which people,
 scripts and agents on other hosts drive the same API (0.6).
@@ -24,26 +27,25 @@ lifecycle from the host. `apps/runner/README.md` says what works today.
 
 ## Product notes
 
-All research and decisions live in `product/`; start with `product/README.md`.
+`product/` holds decisions and research; start with `product/README.md`.
 
-- How the product works is `product/design/`, one folder per area (its
-  README is the index); the MVP's scope is
-  `product/design/foundations/scope.md`. What comes next is
-  `product/roadmap.md`. `product/archive/` holds the pre-MVP planning notes,
-  superseded and kept for history; `product/research/` decides nothing.
+- How the product works is in the code, and in the `README.md`,
+  `ARCHITECTURE.md` and `AGENTS.md` beside it. The design notes that were in
+  `product/design/` were removed on 2026-12-28; read them in git history at
+  `5c71d9427`. What comes next is `product/roadmap.md`. `product/archive/`
+  holds the pre-MVP planning notes, superseded and kept for history;
+  `product/research/` decides nothing.
 - Workspaces are personal: the Better Auth `organization` row is the one
   workspace, created at sign-up with the account as its single owner. No
-  roster, invitations or teams in the console (`product/design/foundations/auth.md`;
-  `AUTHORIZATION.md` is the starter's kernel design, kept as history).
-- When a decision changes, update the note that made it and add a dated
-  line to `product/decisions.md`. Do not silently
-  rewrite history in earlier notes. `product/brief.html` is regenerated from
-  the notes; keep it in sync when a note changes. `scripts/check-product-sync.mjs`
-  fails a branch whose notes changed without both; an edit that changes no
-  decision says so in a commit trailer, `Product-Sync: <why>`.
-- The runner is `product/design/runner/runner.md` and
-  `…/runner-install-and-update.md`; the wire is
-  `product/design/foundations/protocol.md`.
+  roster, invitations or teams in the console (`AUTHORIZATION.md` is the
+  starter's kernel design, kept as history).
+- When a decision changes, add a dated line to `product/decisions.md`; never
+  rewrite an earlier line. Keep `product/brief.html` in sync.
+  `scripts/check-product-sync.mjs` fails a branch that changes the roadmap or
+  the archive without both; an edit that changes no decision says so in a
+  commit trailer, `Product-Sync: <why>`.
+- The runner is `apps/runner/README.md` and `apps/runner/ARCHITECTURE.md`; the
+  wire is `packages/shared/src/protocol/`.
 
 ## Monorepo map
 
@@ -51,48 +53,50 @@ All research and decisions live in `product/`; start with `product/README.md`.
 apps/        api (NestJS control plane) · web (Vite + TanStack Router console)
              runner (Go host agent) · docs (Docusaurus) · extension (Chrome)
              web-showcase (Next.js gallery of the design system) · mobile (Expo)
+             landing (Astro landing page, scaffolded with astro-ignite)
+             desktop (Electron window on the console, released like the runner)
              cli (`opp`, commander) · mcp (MCP server, stdio + Streamable HTTP)
-packages/    shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
+packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on nothing)
+             shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
-             translations (i18n JSON)
-             backend/  agents authz cache core ddd email error-reporting i18n llm queue storage
+             evals-sdk (runs an eval: cases, checks, judges, one version against another)
+             mascots (the bots' plush characters: clips, stills and the Blender scripts; no React)
+             translations (i18n JSON) · math (exact numbers and money; depends on nothing)
+             backend/  agents authz cache core ddd email error-reporting i18n llm storage
              frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
                        api-client (generated) · design-system/web (shadcn/ui + Base UI + Tailwind v4)
                        design-system/mobile (NativeWind + rn-primitives)
-             go/       core config httpx auth health ws postgres selfupdate execx
+             go/       core httpx ws selfupdate execx
 deploy/dev/  the dev deployment (README is the runbook) · docker/ Compose · .github/
 ```
 
 Who uses whom:
 
 ```
-tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/*
-backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
-translations → web, frontend/web, api (email copy via backend/i18n)
-design-system/web → web, web-showcase, frontend/web
+tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/* · math → api, shared, backend/i18n
+agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
+mascots → design-system/web · translations → web, landing, desktop, frontend/web, api (email copy via backend/i18n)
+design-system/web → web, web-showcase, landing, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web
-frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → every go module · go/* → runner
-http-client → cli, mcp
+frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → go/httpx · go/* → runner
+http-client → cli, mcp · evals-sdk → scripts/evals
 ```
 
 Each app and package has a `README.md` (purpose, exports, usage) and an
 `AGENTS.md` (the rules an agent needs there). Every `CLAUDE.md` in the repo is
 a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
 
-<!-- oppenheimer:begin starter -->
-Every app above except `api` is optional. `scripts/starter/features.json`
-lists them with the paths and marked config blocks that go with each one, and
-`/starter-init` is the skill that turns the starter into a project: a short
-dialog about what the user is building, a proposal of what to keep, then
-`scripts/starter/prune.mjs` removes the rest and the skill rewrites the prose.
-When you add a file that mentions an optional app (CI, compose,
-`.env.example`, a sidebar), wrap the lines in `# oppenheimer:begin <id>` /
-`# oppenheimer:end <id>`; `pnpm starter:check` fails otherwise.
-<!-- oppenheimer:end starter -->
-
 ## Hard rules
 
+- **Read the rules before you write.** The table in "Where to read more" is not
+  background: before the first edit, open every file whose row matches what you
+  are about to touch, whole, and again when the work reaches a new area (its
+  specs, the console). They load by themselves only in some tools and only for
+  some reads.
+- **A rule is held by the strongest thing that can hold it**: a check that
+  fails or, where a script cannot see it, its text alone
+  (`scripts/practices/README.md`).
 - **CI is local.** No git hooks and no CI on pull requests. The pipeline is
   `scripts/ci/plan.mjs`, run by `pnpm ci:local` (`scripts/ci/local.mjs`), its
   jobs side by side and stopping at the first failure; what it selects is
@@ -146,25 +150,57 @@ When you add a file that mentions an optional app (CI, compose,
   (`@shadcn/lint` through oxlint, design-system rules only).
 - Shared types and Zod schemas go in `packages/shared`, never duplicated in
   an app. A new API endpoint needs Swagger decorators and `@RequireScopes`,
-  then `pnpm generate:api-client`. A new error code needs a row in
-  `apps/docs/docs/errors.md`. New copy goes in `packages/translations`.
+  then `pnpm generate:api-client`. A new error code of the API or the runner needs
+  a row in `apps/docs/docs/errors.md`; a client's own (`INBOX_CLIENT_001`), which
+  no answer carries, does not. New copy goes in `packages/translations`.
 - A test names the behavior it protects and the regression that breaks it,
   lives at the owner boundary, and needs no test-only production seam.
-<!-- oppenheimer:begin web -->
 - A library that holds module state installs once for `apps/web`: the list
   is `singletons` in `apps/web/package.json`, held by `pnpm check:singletons`.
-<!-- oppenheimer:end web -->
+
+## Before you call it done
+
+Two steps, on what the branch changes. They find what agents here most often
+leave wrong while every other check is green.
+
+1. **Read your own diff once more**, against the list below.
+2. **Run the practices**: `node scripts/check-practices.mjs --changed`. Each one
+   says what to write instead. A ledger counts the breaches from before and only
+   shrinks: never raise one.
+
+What to look for in the diff:
+
+- **Each piece is with its owner.** A module asks another through a port, a
+  command or an event, never by writing its tables. A decision is in `domain/`:
+  a repository, listener or mapper that compares a status, a date or an amount
+  asks it there. What two clients show is worked out once, by the API.
+- **Each new rule has a spec, and so does the way to it**: a field the handler
+  passes on, the scope of a query, an expiry test, a limit in a schema, the
+  mapper's list of what was left out. A rule in `domain/` has a spec of its own,
+  not only an integration test around it.
+- **Nothing still describes the old behaviour.** `git grep` the old wording and the
+  neighbours of what you added: endpoint summaries, MCP and bot tool descriptions,
+  the guide, `product/`, the copy in each language, the comment above the code you
+  moved.
+- **What you took out is not missed.** For each line that refused, narrowed,
+  locked, ordered, limited or cleaned up something: name the line that does it
+  now, or the words of the task that let it go.
+- **The happy path is not the only one tried**: the second of two requests at
+  once, a hundred items in a loop of queries, one item that fails in a batch, a
+  value that is missing.
 
 ## Where to read more
 
-Rules in `.agents/rules/` load on their own for the paths in their
-frontmatter; this is the index.
+This is the index of `.agents/rules/` and the longer documents. Some tools load
+a rule by the paths in its frontmatter; open it yourself all the same.
 
 | When you are… | Read |
 | --- | --- |
-| writing anything in `apps/api` | `apps/api/ARCHITECTURE.md` (Domain-Driven Hexagon), `nestjs-architecture.md` (slices, CQRS, errors as RFC 7807, events), `nestjs-di.md`, `api-config.md` (config, controllers, Swagger, rate limits); a new module is `/scaffold-module` |
+| writing any TypeScript or a script | `readable-code.md` (branches, named values, closed sets, comments, reuse) |
+| writing anything in `apps/api` | `apps/api/CONTRIBUTING.md` (each kind of piece, with the file to copy), `apps/api/ARCHITECTURE.md` (Domain-Driven Hexagon), `nestjs-architecture.md` (slices, CQRS, errors as RFC 7807, events), `nestjs-di.md`, `api-config.md` (config, controllers, Swagger, rate limits); a new module is `/scaffold-module` |
 | touching a table, an entity or a migration | `database-design.md`, `typeorm.md`; a new table is `/design-database` |
 | writing or pruning a backend test | `testing-backend.md`; the value bar is `/test-audit` |
+| writing a test of the console or of a frontend package, or a change there that needs one | `testing-frontend.md` |
 | building a `packages/backend/*` package | `backend-packages.md` (exports, pluggable vs library) |
 | guarding a route | `rbac-roles.md` (roles), `scopes-and-credentials.md` (API tokens, OAuth clients, a scope grants no more than its name) |
 | handling text, input, limits, ids, schedules, or removing anything | `edge-cases.md` (where most review-found bugs came from) |
@@ -172,8 +208,9 @@ frontmatter; this is the index.
 | adding or reading a feature flag | `feature-flags.md` |
 | calling a system we do not run | `integrations.md` (rate-limit budgets); a new vendor is `/integrate-provider` and `provider-integrations.md` |
 | writing Go (`apps/runner`, `packages/go`) | `go.md`, `apps/runner/ARCHITECTURE.md`, `packages/go/README.md` |
+| writing anything in `apps/cli`, `apps/mcp`, `apps/extension`, `apps/desktop` or `packages/agents-sdk` | the `AGENTS.md` there |
 | adding a coding agent a session can run, or changing how one launches, is typed into or reads in the chat | `/add-coding-agent` |
-| placing frontend code | `frontend-architecture.md`, `packages/frontend/ARCHITECTURE.md`, `apps/web/ARCHITECTURE.md`; a new screen is `/scaffold-feature`, a review is `/frontend-audit` |
+| placing frontend code | `frontend-architecture.md`, `packages/frontend/ARCHITECTURE.md` and the one of the app or kit (`apps/web`, `apps/mobile`, `packages/frontend/{web,mobile}`); a new screen is `/scaffold-feature`, a review is `/frontend-audit` |
 | writing markup or styles | `frontend-ui.md` and the design system's `AGENTS.md` |
 | deciding what a screen shows, says and how it answers (hierarchy, states, feedback, keyboard, copy that reads as generated) | the `/interface-design` skill; the standard is `interface-design.md` |
 | building a form | `forms.md` |
@@ -204,7 +241,7 @@ rule with a cited line:
 ## Commands
 
 ```bash
-pnpm dev | pnpm dev:mvp   # Start all apps | the MVP
+pnpm dev | pnpm dev:mvp   # Start all apps | the API and the console
 pnpm build                # Build everything
 pnpm test                 # Unit tests
 pnpm test:integration     # Integration tests (needs Docker)
@@ -212,19 +249,14 @@ pnpm check                # Biome lint + format
 pnpm arch                 # Architecture boundaries (dependency-cruiser), API and frontend
 pnpm check:structure      # Frontend layout contract
 pnpm check:flags          # Feature flags: none past expiry, none declared but unread
+pnpm check:practices      # The written rules a script can see (scripts/practices/)
 pnpm check:duplication    # Copied code under its budget (scripts/duplication-budget.json)
-# oppenheimer:begin web
 pnpm check:singletons     # One installed copy of each React singleton for apps/web (pnpm-lock.yaml)
-# oppenheimer:end web
 pnpm docker:dev           # Start Postgres + Redis
 pnpm ci:local             # CI, locally: what the branch touches (--all for everything, --dirty to lint uncommitted work)
-# oppenheimer:begin e2e
 node scripts/stack/stack.mjs up [--web]  # The stack the e2e suites run against (e2e/README.md)
-# oppenheimer:end e2e
 pnpm generate:api-client  # Regenerate the typed API client (no database needed)
-# oppenheimer:begin docs
 pnpm generate:guide       # Bundle the docs site's user guide for the bots, after editing apps/docs/docs/guide
-# oppenheimer:end docs
 ```
 
 `package.json` lists the rest (`check:compiler`, `check:unused`,

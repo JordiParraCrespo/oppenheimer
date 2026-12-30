@@ -11,7 +11,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
 import { GmailConnectionResponseDto } from '../../dtos/gmail-connection.response.dto';
-import { GmailConnectionMapper } from '../../gmail-connection.mapper';
+import { GmailConnectionResponseMapper } from '../../dtos/gmail-connection-response.mapper';
 import { FindGmailConnectionsQuery } from './find-gmail-connections.query';
 
 @ApiTags('Mail')
@@ -23,7 +23,7 @@ import { FindGmailConnectionsQuery } from './find-gmail-connections.query';
 export class FindGmailConnectionsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: GmailConnectionMapper,
+    private readonly mapper: GmailConnectionResponseMapper,
   ) {}
 
   @Get('gmail/connections')
@@ -35,12 +35,14 @@ export class FindGmailConnectionsHttpController {
     description:
       'Every Gmail account the caller connected for their bots, oldest first (five at most): its address, its name, and whether Google still honours it.',
   })
+  // Bounded: at most GMAIL_ACCOUNTS_MAX (5) per person, checked on connect
   @ApiResponse({ status: 200, type: [GmailConnectionResponseDto] })
   async find(@CurrentAccessScope() scope: AccessScope): Promise<GmailConnectionResponseDto[]> {
     const connections = await this.queryBus.execute<
       FindGmailConnectionsQuery,
       GmailConnectionEntity[]
     >(new FindGmailConnectionsQuery({ scope }));
-    return connections.map((connection) => this.mapper.toResponse(connection));
+    const now = new Date();
+    return connections.map((connection) => this.mapper.toResponse(connection, now));
   }
 }

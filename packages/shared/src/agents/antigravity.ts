@@ -7,7 +7,7 @@
  * of agy 1.5.15's own binary, and is not yet watched in a live session.
  */
 
-import type { CodingAgentDefinition } from './catalog.js';
+import type { CodingAgentDefinition } from './definition.js';
 import { GEMINI_4_LEVELS, GEMINI_FLASH_LEVELS, levels } from './effort-levels.js';
 import { BRACKETED_INPUT } from './typed-input.js';
 

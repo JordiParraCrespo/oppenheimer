@@ -3,6 +3,8 @@ export {
   ActivityFeed,
   ActivityFeedRow,
   ActivityPanel,
+  ActivityPanelHead,
+  ActivityPanelMore,
   ActivityPanelRow,
   ActivityPanelSection,
   ActivityPanelText,
@@ -27,25 +29,19 @@ export {
   AlertTitle,
 } from './components/alert';
 export { ArtifactCard, ArtifactCardGrid, ArtifactCardSkeleton } from './components/artifact-card';
-export type { AvatarGradient, AvatarRadius } from './components/avatar';
+export type { AvatarRadius } from './components/avatar';
 export {
-  AVATAR_GRADIENTS,
   Avatar,
-  AvatarBadge,
   AvatarFallback,
-  AvatarGroup,
-  AvatarGroupCount,
   AvatarImage,
 } from './components/avatar';
 export type {
   AvatarColor,
   AvatarOption,
-  BotFaceParts,
   BotFaceSpec,
 } from './components/avatar-picker';
-export { AvatarColorPicker, AvatarPicker, BotAvatar } from './components/avatar-picker';
+export { AvatarPicker, BotAvatar, BotCharacterPicker } from './components/avatar-picker';
 export { Badge, badgeVariants } from './components/badge';
-export { BotFacePicker } from './components/bot-face-picker';
 export { BotFaceItem, BotFaces } from './components/bot-faces';
 export { BotItem, BotItemSkeleton, BotList, SortableBotItem } from './components/bot-item';
 export type { BrandGlyphName } from './components/brand-glyph';
@@ -65,7 +61,6 @@ export type { CalloutTone } from './components/callout';
 export { Callout } from './components/callout';
 export {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -168,6 +163,8 @@ export {
   ChatImageViewer,
   ChatImageViewerImage,
 } from './components/chat-image';
+export type { ChatNavigatorItem } from './components/chat-navigator';
+export { ChatNavigator, ChatNavigatorPreview } from './components/chat-navigator';
 export type { ChatErrorLabels } from './components/chat-status';
 export {
   ChatErrorAction,
@@ -250,7 +247,6 @@ export {
   CommandItem,
   CommandItemIcon,
   CommandList,
-  CommandSeparator,
   CommandShortcut,
 } from './components/command';
 export type { CommandRowSurface } from './components/command-row';
@@ -278,24 +274,13 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogHero,
-  DialogHeroPlate,
   DialogOverlay,
   DialogPortal,
   DialogTitle,
   DialogTrigger,
 } from './components/dialog';
-export type { DiffTreeFile } from './components/diff-file-tree';
-export { DiffFileTree } from './components/diff-file-tree';
 export { DiffStat, diffStatParts } from './components/diff-stat';
-export type { DiffAnnotation, DiffLayout } from './components/diff-view';
-export {
-  DiffComment,
-  DiffCommentDraft,
-  DiffFile,
-  DiffFileHeader,
-  DiffView,
-} from './components/diff-view';
+export { DiffView } from './components/diff-view';
 export { Disclosure, DisclosurePanel, DisclosureTrigger } from './components/disclosure';
 export type {
   DragData,
@@ -307,7 +292,6 @@ export type {
 } from './components/drag';
 export {
   DragProvider,
-  DropSlot,
   dragIgnore,
   SortableGroup,
   SortableItem,
@@ -328,7 +312,6 @@ export {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuPaneItem,
-  DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -381,8 +364,8 @@ export {
   FigureTableRowSkeleton,
 } from './components/figure-table';
 export { FileIcon } from './components/file-icon';
-export type { HostCardOffline, HostCardStatus } from './components/host-card';
-export { HostCard, HostCardSkeleton } from './components/host-card';
+export type { HostCardOffline, HostCardProblem, HostCardStatus } from './components/host-card';
+export { HostCard, HostCardProblems, HostCardSkeleton } from './components/host-card';
 export type { HostLinkForm, HostLinkLabels, HostLinkPhase } from './components/host-link';
 export { HostLinkChrome } from './components/host-link';
 export type { IconButtonProps } from './components/icon-button';
@@ -404,11 +387,11 @@ export {
   InboxMessageBody,
   InboxMessageChoices,
   InboxMessageFacts,
+  InboxPosition,
   InboxQuestion,
   InboxQuestionOption,
   InboxQuestionOptions,
   InboxQuestionSteps,
-  InboxQuestions,
   InboxSelectionHead,
   InboxSnoozedRow,
   type InboxSwipe,
@@ -434,8 +417,8 @@ export type { KpiFamily } from './components/kpi-tile';
 export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
-export { MergePath } from './components/merge-path';
-export { MilestoneCard, MilestoneGrid } from './components/milestone-card';
+export type { MascotMood, MascotName } from './components/mascot';
+export { Mascot, MascotFace } from './components/mascot';
 export type {
   MilestoneTimelineControls,
   TimelineMilestone,
@@ -448,7 +431,6 @@ export type {
   CalendarEntryKind,
 } from './components/month-calendar';
 export { CALENDAR_KIND_ACCENT, CalendarEntry, MonthCalendar } from './components/month-calendar';
-export { NumberStepper } from './components/number-stepper';
 export {
   PageHeader,
   PageHeaderMeta,
@@ -486,14 +468,6 @@ export {
   ProjectTaskRow,
 } from './components/project-overview';
 export { Prose } from './components/prose';
-export { PullRequestHeader } from './components/pull-request-header';
-export {
-  MergeButton,
-  PullRequestRow,
-  PullRequestRowSkeleton,
-  PullRequestTable,
-  PullRequestTableHead,
-} from './components/pull-request-table';
 export { RadioGroup, RadioGroupCard, RadioGroupItem } from './components/radio-group';
 export { RAIL_BAR_CLEARANCE, Rail, RailItem, RailMark, SortableRailItem } from './components/rail';
 export type { RepositoryAddOption } from './components/repository-add-field';
@@ -510,8 +484,6 @@ export type {
   RepositoryScope,
 } from './components/repository-select';
 export { RepositorySelect } from './components/repository-select';
-export type { ReviewVerdict } from './components/review-decision';
-export { ReviewDecision, SubmitReviewButton } from './components/review-decision';
 export type { RoutineCardLabels } from './components/routine-card';
 export { RoutineCard } from './components/routine-card';
 export type { RoutineRunState } from './components/routine-item';
@@ -545,20 +517,20 @@ export type { SearchListOption } from './components/search-list';
 export { SearchList } from './components/search-list';
 export { SegmentedControl, SegmentedControlItem } from './components/segmented-control';
 export { Separator } from './components/separator';
-export type { SessionRename } from './components/session-item';
+export type { SessionFold, SessionRename } from './components/session-item';
 export {
   SessionItem,
   SessionItemSkeleton,
   SessionList,
   SortableSessionItem,
 } from './components/session-item';
-export { SessionPaneBack, SessionPaneHeader } from './components/session-pane-header';
 export {
   SettingsAddRow,
   SettingsForm,
   SettingsGroup,
   SettingsHeading,
   SettingsListRow,
+  SettingsListRowOpen,
   SettingsListRowSkeleton,
   SettingsRow,
   SettingsSaveRow,
@@ -583,22 +555,14 @@ export {
   SidebarEmptyRow,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
-  SidebarGroupCount,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInput,
   SidebarInset,
   SidebarListHead,
   SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarProjectGroup,
   SidebarProjectHeader,
   SidebarProvider,
@@ -634,19 +598,14 @@ export {
   TaskCardSkeleton,
   TaskColumn,
   TaskColumnAdd,
-  TaskColumnMore,
+  TaskColumnDivider,
+  TaskColumnLoadMore,
   TaskComposer,
   TaskMarquee,
   TaskPriorityIcon,
   TaskSelectionBar,
   TaskSessionChip,
 } from './components/task-board';
-export {
-  TemplateGrid,
-  TemplateItem,
-  TemplateTile,
-  TemplateTiles,
-} from './components/template-grid';
 export type { TerminalHostLink, TerminalLinkState, TerminalTone } from './components/terminal';
 export {
   Terminal,
@@ -674,7 +633,9 @@ export { useControlled } from './hooks/use-controlled';
 export { useCopy } from './hooks/use-copy';
 export { useDebouncedCallback } from './hooks/use-debounced-callback';
 export { useDebouncedValue } from './hooks/use-debounced-value';
+export { useElement } from './hooks/use-element';
 export { useFileDrag } from './hooks/use-file-drag';
+export { useGlobalEvent } from './hooks/use-global-event';
 export { useIsMobile } from './hooks/use-mobile';
 export { useNow } from './hooks/use-now';
 export { useRowMenu } from './hooks/use-row-menu';

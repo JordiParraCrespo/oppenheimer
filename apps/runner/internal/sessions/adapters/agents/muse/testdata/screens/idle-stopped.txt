@@ -1,0 +1,40 @@
+
+  Terminal background not detected, so colors assume a dark background. If text is hard to read, open /theme and set
+  Terminal background to light.
+
+
+❯ Fix the wallet
+
+
+  Read README.md
+
+◆ Done: sum starts at 0.
+
+
+❯ Explain
+
+
+◆ Sentence 0 says a distinct thing about reduce. Sentence 1 says a distinct thing about reduce. Sentence 2 says a
+  distinct thing about reduce. Sentence 3 says a distinct thing about reduce. Sentence 4 says a distinct thing about
+  reduce. Sentence 5 says a distinct thing about reduce. Sentence 6 says a distinct thing about reduce. Sentence 7 says
+  a distinct thing about reduce. Sentence 8 says a distinct thing about reduce. Sentence 9 says a distinct thing about
+  reduce. Sentence 10 says a distinct thing about reduce.
+
+  Model interrupted to submit steer instructions.
+
+
+❯ And then this
+
+
+◆ Sentence 0 says a distinct thing about reduce. Sentence 1 says a distinct thing about reduce. Sentence 2 says a
+  distinct thing about reduce. Sentence 3 says a distinct thing about reduce. Sentence 4 says a distinct thing about
+  reduce. Sentence 5 says a distinct thing about reduce. Sentence 6 says a distinct thing about reduce. Sentence 7 says
+  a distinct thing about reduce. Sentence 8 says a distinct thing about reduce. Sentence 9 says a distinct thing about
+  reduce. Sentence 10 says a distinct thing about reduce. Sentence 11 says a distinct thing about reduce.
+
+◆ Interrupted
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  muse-spark-1.3 · high · /tmp/muse/work/app · Launch overrides                                         interrupting run

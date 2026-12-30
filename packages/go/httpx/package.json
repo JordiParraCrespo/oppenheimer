@@ -2,7 +2,7 @@
   "name": "@oppenheimer/go-httpx",
   "version": "0.1.1",
   "private": true,
-  "description": "net/http router with middleware groups, JSON helpers and server lifecycle",
+  "description": "net/http router with a middleware stack, JSON helpers and server lifecycle",
   "scripts": {
     "build": "go build ./...",
     "lint": "golangci-lint run ./...",

@@ -1,8 +1,17 @@
 name: Release
 
+# The release pull request is written from the pending changesets and the
+# packages' versions. A push that changes neither would rebuild it as it was.
 on:
   push:
     branches: [main]
+    paths:
+      - '.changeset/**'
+      - '**/package.json'
+      - '**/CHANGELOG.md'
+      - pnpm-workspace.yaml
+      - .github/workflows/release.yml
+  workflow_dispatch:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
@@ -17,10 +26,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      # Without setup-node's pnpm cache: these VMs take a minute to download and
+      # unpack that gigabyte, longer than pnpm takes to fetch the packages.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Create Release Pull Request
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1

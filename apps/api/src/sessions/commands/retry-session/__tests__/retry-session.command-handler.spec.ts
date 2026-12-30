@@ -1,12 +1,18 @@
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
-import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
-import type { SessionLaunchSpecFactory } from '../../../application/session-launch.factory';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
+import { sessionLaunchSpecFactoryFake } from '../../../__tests__/sessions-collaborators.spec-support';
+import {
+  type SessionDispatchFake,
+  sessionDispatchFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { RetrySessionCommand } from '../retry-session.command';
@@ -69,13 +75,9 @@ function project() {
 }
 
 describe('RetrySessionCommandHandler', () => {
-  let sessions: {
-    findOneById: ReturnType<typeof vi.fn>;
-    appendEventsIf: ReturnType<typeof vi.fn>;
-    findFirstPrompt: ReturnType<typeof vi.fn>;
-  };
-  let dispatch: { create: ReturnType<typeof vi.fn> };
-  let launches: { build: ReturnType<typeof vi.fn> };
+  let sessions: WorkSessionRepositoryFake;
+  let dispatch: SessionDispatchFake;
+  let launches: ReturnType<typeof sessionLaunchSpecFactoryFake>;
   let handler: RetrySessionCommandHandler;
 
   function given(work: WorkSessionEntity) {
@@ -84,24 +86,30 @@ describe('RetrySessionCommandHandler', () => {
   }
 
   beforeEach(() => {
-    sessions = {
-      findOneById: vi.fn(),
-      appendEventsIf: vi.fn().mockResolvedValue({}),
-      findFirstPrompt: vi.fn().mockResolvedValue({ prompt: 'Bot tool parameter limits' }),
-    };
-    const projects = {
+    // `findOneById` answers only once a test says which session it holds (`given`).
+    sessions = workSessionRepositoryFake({
+      appendEventsIf: async () => ({ accepted: [], rejected: [], appended: [] }),
+      findFirstPrompt: async () => ({ prompt: 'Bot tool parameter limits' }),
+    });
+    const projects = projectLookupFake({
       findOneById: vi.fn().mockResolvedValue(Some(project())),
-    } as unknown as ProjectLookupPort;
-    const hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
-    dispatch = { create: vi.fn().mockResolvedValue({ delivered: true, hints: [] }) };
-    launches = { build: vi.fn().mockResolvedValue({ prompt: 'Bot tool parameter limits' }) };
+    });
+    const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+    dispatch = sessionDispatchFake({ create: async () => ({ delivered: true, hints: [] }) });
+    launches = sessionLaunchSpecFactoryFake({
+      build: async () => ({
+        organizationSlug: 'acme',
+        workspaceId: 'org-acme',
+        prompt: 'Bot tool parameter limits',
+      }),
+    });
     handler = new RetrySessionCommandHandler(
-      new SessionLoaderResolver(sessions as unknown as WorkSessionRepositoryPort),
-      sessions as unknown as WorkSessionRepositoryPort,
+      new SessionLoaderResolver(sessions),
+      sessions,
       projects,
-      hosts as unknown as HostAccessPort,
-      dispatch as unknown as SessionDispatchPort,
-      launches as unknown as SessionLaunchSpecFactory,
+      hosts,
+      dispatch,
+      launches,
     );
   });
 

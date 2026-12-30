@@ -24,14 +24,6 @@ const (
 	pageWindowMax = 64 << 20
 )
 
-// turnCutter is a chatSource whose transcript can be cut at a turn's
-// opening: every line reads on its own, and a person's message tells where
-// a turn starts. Claude Code's is; a source with a transcriber that carries
-// state from line to line is not, and sends its whole history.
-type turnCutter interface {
-	opensTurn(line []byte) bool
-}
-
 // pageStart is where the page of a transcript that ends at end begins: the
 // line that opens its turns-th turn from the end, read back from there at
 // most one read's worth (`followReadMax`). With fewer turns in that read,
@@ -122,8 +114,8 @@ func (f *follower) askOlder(before int64) {
 	}
 	t := f.fresh()
 	for _, line := range bytes.Split(bytes.TrimSuffix(data, []byte{'\n'}), []byte{'\n'}) {
-		for _, entry := range t.line(line, f.entryMax) {
-			if len(entry) <= f.entryMax {
+		for _, entry := range t.Line(line, f.EntryMax) {
+			if len(entry) <= f.EntryMax {
 				f.older.pending = append(f.older.pending, string(entry))
 			}
 		}
@@ -136,17 +128,13 @@ func (f *follower) askOlder(before int64) {
 // offered again on the next check.
 func (f *follower) flushOlder() {
 	for f.older.asked {
-		n, size := 0, 0
-		for n < len(f.older.pending) && n < f.batchMax && (n == 0 || size+len(f.older.pending[n]) <= chatBatchBytes) {
-			size += len(f.older.pending[n])
-			n++
-		}
+		n := f.Fits(f.older.pending)
 		batch := app.ChatBatch{Older: app.HistoryMore, Entries: f.older.pending[:n]}
 		last := n == len(f.older.pending)
 		if last {
 			batch.Older, batch.Before = app.HistoryEnd, f.older.before
 		}
-		if f.emit(batch) != nil {
+		if f.Emit(batch) != nil {
 			return
 		}
 		f.older.pending = f.older.pending[n:]

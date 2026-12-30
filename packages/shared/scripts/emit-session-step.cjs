@@ -1,34 +1,22 @@
-#!/usr/bin/env node
 /**
  * Write the runner's `session.step` vocabulary from the shared schema.
  *
  * `src/protocol/session-step.ts` is the source 01 points at for the steps a
  * runner logs while it starts a session. The runner writes them in Go; rather
  * than a hand-kept twin that drifts the first time a step is added, the Go file
- * is generated here as part of `pnpm --filter @oppenheimer/shared build`, like
+ * is generated here as part of `pnpm --filter @oppenheimer/shared generate`, like
  * the launch catalog, and committed. `session-step.spec.ts` fails when the
  * committed file is stale.
  */
-const { writeFileSync } = require('node:fs');
-const { join, relative } = require('node:path');
 
+const { runnerPath } = require('./emitter.cjs');
 const {
   SESSION_STEP_EVENT_KIND,
   SESSION_START_STEPS,
   SESSION_STEP_STATUSES,
 } = require('../dist/protocol/session-step.js');
 
-const outputPath = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  'apps',
-  'runner',
-  'internal',
-  'link',
-  'session_step.gen.go',
-);
+const outputPath = runnerPath('link', 'session_step.gen.go');
 
 const exported = (prefix, value) => prefix + value[0].toUpperCase() + value.slice(1);
 
@@ -74,22 +62,6 @@ function render() {
   ].join('\n');
 }
 
-// Only when run: `require()` must not rewrite the committed file, or the spec
-// that compares it with render() would compare a fresh render with itself.
-if (require.main === module) {
-  const output = render();
-  if (process.argv.includes('--check')) {
-    const { readFileSync } = require('node:fs');
-    if (readFileSync(outputPath, 'utf8') !== output) {
-      console.error(
-        `${relative(process.cwd(), outputPath)} is stale; run pnpm --filter @oppenheimer/shared build`,
-      );
-      process.exit(1);
-    }
-    process.exit(0);
-  }
-  writeFileSync(outputPath, output, 'utf8');
-  console.log(`runner session.step vocabulary written to ${relative(process.cwd(), outputPath)}`);
-}
+const outputs = () => [[outputPath, render()]];
 
-module.exports = { render, outputPath };
+module.exports = { outputs, render, outputPath };

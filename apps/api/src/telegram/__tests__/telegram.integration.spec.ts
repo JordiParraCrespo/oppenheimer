@@ -3,14 +3,16 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { TelegramAccountMapper } from '../database/telegram-account.mapper';
 import { TelegramAccountOrmEntity } from '../database/telegram-account.orm-entity';
 import { TelegramAccountRepository } from '../database/telegram-account.repository';
+import { TelegramMessageMapper } from '../database/telegram-message.mapper';
 import { TelegramMessageOrmEntity } from '../database/telegram-message.orm-entity';
 import { TelegramMessageRepository } from '../database/telegram-message.repository';
+import { TelegramSendClaimOrmEntity } from '../database/telegram-send-claim.orm-entity';
 import { hashTelegramOwnerCode, TelegramAccountEntity } from '../domain/telegram-account.entity';
 import type { TelegramMessageDraft } from '../domain/telegram-message.types';
-import { TelegramAccountMapper } from '../telegram-account.mapper';
-import { TelegramMessageMapper } from '../telegram-message.mapper';
 
 /**
  * Telegram's two tables against a real Postgres, built by the migrations: a
@@ -45,7 +47,7 @@ describe('telegram (integration)', () => {
     dataSource = new DataSource({
       type: 'postgres',
       url: db.url,
-      entities: [TelegramAccountOrmEntity, TelegramMessageOrmEntity],
+      entities: [TelegramAccountOrmEntity, TelegramMessageOrmEntity, TelegramSendClaimOrmEntity],
       synchronize: false,
     });
     await dataSource.initialize();
@@ -132,8 +134,12 @@ describe('telegram (integration)', () => {
   });
 
   it('holds one Telegram bot per host', async () => {
-    await accounts.insert(telegramBot(ana));
-    await expect(accounts.insert(telegramBot(ben))).rejects.toThrow(/UQ_telegram_account_host/);
+    const landed = await Promise.all(
+      [telegramBot(ana), telegramBot(ben)].map((one) => accounts.insert(one)),
+    );
+    expect([...landed].sort()).toEqual([false, true]);
+    const holder = landed[0] ? ana : ben;
+    expect((await accounts.findByHostForSystem(hostId)).unwrap().userId).toBe(holder);
   });
 
   it('keeps the host’s report across a save', async () => {
@@ -151,6 +157,30 @@ describe('telegram (integration)', () => {
       botId: '7012345678',
       username: 'shop_helper_bot',
       displayName: 'Shop helper',
+    });
+  });
+
+  // What breaks this: a report, or a new token, writing back what it only read of
+  // the other: the label just typed, or the bot's name just learned.
+  it('keeps the label of a reconnect and the name of a report that land at once', async () => {
+    const mine = telegramBot(ana);
+    await accounts.insert(mine);
+    const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
+    const [reporting, reconnecting] = [await read(), await read()];
+
+    reconnecting.reconnect('Support');
+    await accounts.saveReconnect(reconnecting);
+    reporting.report({ state: 'connected', botId: '7012345678', username: 'shop_helper_bot' });
+    await accounts.save(reporting);
+    expect(await read()).toMatchObject({ label: 'Support', status: 'connected' });
+
+    reconnecting.reconnect('Sales');
+    await accounts.saveReconnect(reconnecting);
+    expect(await read()).toMatchObject({
+      label: 'Sales',
+      status: 'connecting',
+      botId: '7012345678',
+      username: 'shop_helper_bot',
     });
   });
 
@@ -192,6 +222,64 @@ describe('telegram (integration)', () => {
     });
   });
 
+  // What breaks this: the day's sends counted before a send is written down, so
+  // sends made at once are each counted without the others and all go.
+  it('lets no more sends through at once than the day has left', async () => {
+    const mine = telegramBot(ana);
+    await accounts.insert(mine);
+    const ref = { organizationId, accountId: mine.id };
+    const since = new Date(Date.now() - 60_000);
+
+    const claims = await Promise.all(
+      Array.from({ length: 8 }, () => messages.claimBotSend(ref, since, 3)),
+    );
+
+    expect(claims.filter((claim) => claim.outcome === 'claimed')).toHaveLength(3);
+    expect(await messages.claimBotSend(ref, since, 3)).toEqual({
+      outcome: 'over_cap',
+      sentInWindow: 3,
+    });
+  });
+
+  // What breaks this: a send counted twice once it went, a refused one that keeps
+  // its place, or one nobody answered for that holds it past the day.
+  it('counts a send once, gives a refused one’s place back, and forgets a claim past the window', async () => {
+    const mine = telegramBot(ana);
+    await accounts.insert(mine);
+    const ref = { organizationId, accountId: mine.id };
+    const botId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO bot ("id", "organizationId", "name") VALUES ($1, $2, 'Juno')`,
+      [botId, organizationId],
+    );
+    const since = new Date(Date.now() - 60_000);
+    const claimed = async () => {
+      const claim = await messages.claimBotSend(ref, since, 2);
+      if (claim.outcome !== 'claimed') throw new Error('no place left');
+      return claim.claimId;
+    };
+
+    await messages.recordBotSend(
+      message(mine, { externalId: '71', fromBot: true, sentByBotId: botId, sentAt: new Date() }),
+      await claimed(),
+    );
+    await messages.releaseBotSend(ref, await claimed());
+    const unanswered = await claimed();
+    expect(await messages.claimBotSend(ref, since, 2)).toEqual({
+      outcome: 'over_cap',
+      sentInWindow: 2,
+    });
+
+    await dataSource.query(
+      `UPDATE telegram_send_claim SET "createdAt" = now() - interval '2 minutes' WHERE id = $1`,
+      [unanswered],
+    );
+    await claimed();
+    expect(
+      await dataSource.query(`SELECT id FROM telegram_send_claim WHERE id = $1`, [unanswered]),
+    ).toEqual([]);
+  });
+
   it('stores a message the host sends twice once, and marks a bot’s send recorded twice once', async () => {
     const mine = telegramBot(ana);
     await accounts.insert(mine);
@@ -210,7 +298,10 @@ describe('telegram (integration)', () => {
 
     const kept = await messages.findInChat(ref, once.chatId, 10, null);
     expect(kept).toHaveLength(2);
-    expect(await messages.countBotSendsSince(ref, new Date(Date.now() - 60_000))).toBe(1);
+    expect(await messages.claimBotSend(ref, new Date(Date.now() - 60_000), 1)).toEqual({
+      outcome: 'over_cap',
+      sentInWindow: 1,
+    });
   });
 
   it('lists chats newest first with their last message and the name last seen', async () => {
@@ -344,6 +435,159 @@ describe('telegram (integration)', () => {
     );
     expect(count).toBe(0);
   });
+
+  // Telegram dates a message to the second, so many share an instant. What breaks this:
+  // an ORDER BY that stops at `sentAt`, which leaves the plan and the order the
+  // rows were stored in to say which message is kept and which chat is listed.
+  // Each case stores the same rows both ways round.
+  describe.each(['lowest id first', 'highest id first'])(
+    'messages of one instant, stored %s',
+    (stored) => {
+      const instant = new Date('2026-06-01T12:00:00Z');
+
+      /** `count` ids in ascending order, told apart from every other test's. */
+      function idsOf(count: number): string[] {
+        const prefix = randomUUID().slice(0, 24);
+        return Array.from({ length: count }, (_, n) => `${prefix}${String(n).padStart(12, '0')}`);
+      }
+
+      /** Stores one row per override, its id the next in order; answers the ids. */
+      async function store(
+        account: TelegramAccountEntity,
+        overrides: Partial<TelegramMessageDraft>[],
+      ): Promise<string[]> {
+        const ids = idsOf(overrides.length);
+        const mapper = new TelegramMessageMapper();
+        const rows = overrides.map((override, n) => ({
+          ...mapper.toPersistence(message(account, { sentAt: instant, ...override })),
+          id: ids[n],
+        }));
+        if (stored === 'highest id first') rows.reverse();
+        await dataSource.getRepository(TelegramMessageOrmEntity).insert(rows);
+        return ids;
+      }
+
+      async function keptOf(accountId: string): Promise<string[]> {
+        const rows: { id: string }[] = await dataSource.query(
+          `SELECT id FROM telegram_message WHERE "accountId" = $1 ORDER BY id`,
+          [accountId],
+        );
+        return rows.map((row) => row.id);
+      }
+
+      async function twoAccounts() {
+        const mine = telegramBot(ana);
+        const other = telegramBot(ana, await insertHost(ana));
+        await accounts.insert(mine);
+        await accounts.insert(other);
+        return { mine, other, ref: { organizationId, accountId: mine.id } };
+      }
+
+      /** The same Telegram bot, asked for from a workspace that does not hold it. */
+      const elsewhere = (ref: { accountId: string }) => ({ ...ref, organizationId: randomUUID() });
+
+      it('keeps the highest ids past the cap, a batch at a time, in that account alone', async () => {
+        const { mine, other, ref } = await twoAccounts();
+        const ids = await store(
+          mine,
+          Array.from({ length: 12 }, () => ({})),
+        );
+        const others = await store(
+          other,
+          Array.from({ length: 12 }, () => ({})),
+        );
+        const newest = ids.slice(-5);
+
+        expect(await messages.pruneBeyond(elsewhere(ref), 5, 3)).toBe(0);
+        expect(await keptOf(mine.id)).toEqual(ids);
+
+        const deleted: number[] = [];
+        const sent = await sentStatements(async () => {
+          deleted.push(await messages.pruneBeyond(ref, 5, 3));
+        });
+        expect(sent).toHaveLength(2);
+        expect(await planOf(dataSource, sent[1])).toContain('IDX_telegram_message_account_sent');
+        expect(await keptOf(mine.id)).toEqual(expect.arrayContaining(newest));
+        for (let batch = 0; batch < 3; batch++) deleted.push(await messages.pruneBeyond(ref, 5, 3));
+
+        expect(deleted).toEqual([3, 3, 1, 0]);
+        expect(await keptOf(mine.id)).toEqual(newest);
+        expect(await keptOf(other.id)).toEqual(others);
+      });
+
+      it('deletes what is too old from the lowest id up, a batch at a time, in that account alone', async () => {
+        const { mine, other, ref } = await twoAccounts();
+        const ids = await store(
+          mine,
+          Array.from({ length: 7 }, () => ({})),
+        );
+        const others = await store(
+          other,
+          Array.from({ length: 7 }, () => ({})),
+        );
+        const after = new Date(instant.getTime() + 1);
+
+        expect(await messages.pruneBefore(ref, instant, 3)).toBe(0);
+        expect(await messages.pruneBefore(elsewhere(ref), after, 3)).toBe(0);
+        const sent = await sentStatements(async () => {
+          expect(await messages.pruneBefore(ref, after, 3)).toBe(3);
+        });
+        expect(sent).toHaveLength(1);
+        expect(await planOf(dataSource, sent[0])).toContain('IDX_telegram_message_account_sent');
+        expect(await keptOf(mine.id)).toEqual(ids.slice(3));
+        expect(await messages.pruneBefore(ref, after, 3)).toBe(3);
+        expect(await keptOf(mine.id)).toEqual(ids.slice(6));
+        expect(await messages.pruneBefore(ref, after, 3)).toBe(1);
+        expect(await keptOf(other.id)).toEqual(others);
+      });
+
+      it('lists the chats of the highest last ids, the same on every read, in that account alone', async () => {
+        const { mine, other, ref } = await twoAccounts();
+        const chatOf = (n: number) => String(500 - n);
+        const ids = await store(
+          mine,
+          Array.from({ length: 9 }, (_, n) => ({ chatId: chatOf(n) })),
+        );
+        await store(other, [{ chatId: chatOf(100) }]);
+
+        const read = async (limit: number) =>
+          (await messages.findChats(ref, limit)).map((chat) => [chat.chatId, chat.last.id]);
+        const newestFirst = ids.map((id, n) => [chatOf(n), id]).reverse();
+
+        const sent = await sentStatements(async () => {
+          expect(await read(4)).toEqual(newestFirst.slice(0, 4));
+        });
+        expect(sent).toHaveLength(1);
+        expect(await read(4)).toEqual(newestFirst.slice(0, 4));
+        expect(await read(9)).toEqual(newestFirst);
+        expect(await messages.findChats(elsewhere(ref), 9)).toEqual([]);
+      });
+
+      it('takes a chat’s last message and its name and @username from the highest id that has one', async () => {
+        const { mine, ref } = await twoAccounts();
+        const chatId = '700';
+        const ids = await store(mine, [
+          { chatId, senderId: chatId, senderUsername: 'older_handle', chatName: 'Older name' },
+          { chatId, senderId: chatId, senderUsername: 'newer_handle', chatName: 'Newer name' },
+          { chatId, senderId: chatId, senderUsername: null, chatName: null, text: 'last' },
+        ]);
+        const expected = {
+          chatName: 'Newer name',
+          handle: 'newer_handle',
+          messageCount: 3,
+          last: { id: ids[2], text: 'last' },
+        };
+
+        expect(await messages.findChats(ref, 10)).toMatchObject([expected]);
+        const one = await sentStatements(async () => {
+          expect((await messages.findChat(ref, chatId)).unwrap()).toMatchObject(expected);
+        });
+        expect(one).toHaveLength(1);
+        expect((await messages.findChat(elsewhere(ref), chatId)).isNone()).toBe(true);
+      });
+    },
+  );
+
   async function ownerRow(id: string) {
     const [row]: {
       ownerTelegramId: string | null;

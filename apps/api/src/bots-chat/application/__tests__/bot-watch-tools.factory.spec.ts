@@ -5,66 +5,59 @@
  * task the bot hands off owed its stall check. The upsert itself is the
  * integration suite's.
  */
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { UnwatchSessionTerminalCommand } from '../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import { WatchSessionTerminalCommand } from '../../../sessions/commands/watch-session-terminal/watch-session-terminal.command';
 import { SessionErrors } from '../../../sessions/domain/sessions.errors';
+import type { TurnState } from '../../../sessions/domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
+import { botSubscriptionRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import {
+  sessionOf,
+  sessionTurnOf,
+  subscriptionOf,
+} from '../../__tests__/bot-entities.spec-support';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import { BotSubscriptionEntity } from '../../domain/bot-subscription.entity';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import type { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
 import {
   BOT_STALL_CHECK_DELAY_MS,
   BOT_SUBSCRIPTIONS_PER_BOT,
-  requestedCheckNumber,
-} from '../../domain/bot-subscription.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+} from '../../domain/subscriptions/bot-subscription.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotStallChecksPort } from '../../infrastructure/bot-stall-checks.port';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotSessionWaitResolver } from '../bot-session-wait.resolver';
-import { BotSessionWatchResolver } from '../bot-session-watch.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
-import { BotWatchToolsFactory } from '../bot-watch-tools.factory';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotSessionWaitResolver } from '../sessions/bot-session-wait.resolver';
+import { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
+import { BotWatchToolsFactory } from '../subscriptions/bot-watch-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const owner = emptyScope('owner-1', 'org-1');
 const SESSION = '33333333-3333-4333-8333-333333333333';
 
-function liveSession(state: string, seq = 1, isResolved = false) {
-  return {
+function liveSession(state: TurnState, seq = 1, isResolved = false) {
+  return sessionOf({
     id: SESSION,
     name: 'Research',
-    isResolved,
-    latestTurn: { seq, state },
-  } as unknown as WorkSessionEntity;
+    state: isResolved ? 'resolved' : 'open',
+    latestTurn: sessionTurnOf(seq, state),
+  });
 }
 
 function stored(
   overrides: { resourceId?: string; wakes?: number; until?: 'task' | 'closed' } = {},
 ) {
-  return BotSubscriptionEntity.create({
-    id: 'sub-1',
-    createdAt: new Date('2026-10-22T10:00:00Z'),
-    props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      resourceKind: 'session',
-      resourceId: overrides.resourceId ?? SESSION,
-      originTurnId: 'turn-1',
-      purpose: 'research',
-      until: overrides.until ?? 'task',
-      watchedTurn: overrides.until === 'closed' ? null : 1,
-      credentialScopes: null,
-      timeZone: 'UTC',
-      lastTurn: null,
-      lastState: null,
-      wakes: overrides.wakes ?? 0,
-      version: 1,
-    },
+  const until = overrides.until ?? 'task';
+  return subscriptionOf({
+    resourceId: overrides.resourceId ?? SESSION,
+    until,
+    watchedTurn: until === 'closed' ? null : 1,
+    wakes: overrides.wakes ?? 0,
   });
 }
 
@@ -96,7 +89,7 @@ function setup(
       return typeof read === 'function' ? read() : read;
     }),
   };
-  const repository = subscriptions as unknown as BotSubscriptionRepositoryPort;
+  const repository = botSubscriptionRepositoryFake(subscriptions);
   const commands = {
     execute: vi.fn(async (command: unknown) =>
       command instanceof WatchSessionTerminalCommand
@@ -110,20 +103,20 @@ function setup(
   const resolver = new BotSessionWatchResolver(
     repository,
     stallChecks,
-    queries as unknown as QueryBus,
-    commands as unknown as CommandBus,
-    new BotSubscriptionMapper(),
+    queryBusFake(queries.execute),
+    commandBusFake(commands.execute),
   );
   const factory = new BotWatchToolsFactory(
     resolver,
     repository,
-    new BotSessionWaitResolver(queries as unknown as QueryBus),
+    new BotSessionWaitResolver(queryBusFake(queries.execute)),
   );
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const context: BotToolContext = {
     owner,
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'Europe/Madrid',
@@ -238,9 +231,11 @@ describe('BotWatchToolsFactory', () => {
       lastTurn: null,
       lastState: null,
     });
-    const [wake] = commands.execute.mock.calls[0] as unknown as [WakeSubscribedBotCommand];
+    const [wake] = commands.execute.mock.calls[0];
     expect(wake).toBeInstanceOf(WakeSubscribedBotCommand);
-    expect(wake.subscriptionId).toBe(subscriptions.subscribe.mock.calls[0][0].id);
+    expect(wake).toMatchObject({
+      subscriptionId: subscriptions.subscribe.mock.calls[0][0].id,
+    });
   });
 
   // What breaks this: a prompt whose task finished before the watch was
@@ -258,7 +253,7 @@ describe('BotWatchToolsFactory', () => {
       lastTurn: null,
       lastState: null,
     });
-    const [wake] = commands.execute.mock.calls[0] as unknown as [WakeSubscribedBotCommand];
+    const [wake] = commands.execute.mock.calls[0];
     expect(wake).toBeInstanceOf(WakeSubscribedBotCommand);
   });
 
@@ -277,6 +272,7 @@ describe('BotWatchToolsFactory', () => {
       sessionId: SESSION,
       turn: 1,
       check: 1,
+      look: expect.objectContaining({ step: -1 }),
     });
     expect(sent.turn).toBe(3);
     expect(firstAt.getTime()).toBeGreaterThanOrEqual(before + BOT_STALL_CHECK_DELAY_MS);
@@ -284,42 +280,34 @@ describe('BotWatchToolsFactory', () => {
 
   // What breaks this: a bot that watches a session it did not start (the
   // person's, another bot's) hears nothing until the task ends, and an agent
-  // gone quiet half way sits unseen; or it says "I'll look again in 20
-  // minutes" and nothing wakes it then.
-  it('owes a watched running task its regular looks, and the one look the bot asked for', async () => {
+  // gone quiet half way sits unseen.
+  it('owes a watched running task its looks, from the session as it is now', async () => {
     const { stallChecks, call } = setup({ read: liveSession('in_progress', 2) });
     const before = Date.now();
-    const result = await call('watch_session', { session_id: SESSION, check_in_minutes: 20 });
-    const [[regular, regularAt], [asked, askedAt]] = stallChecks.schedule.mock.calls;
-    expect(regular).toMatchObject({ turn: 2, check: 1 });
-    expect(regularAt.getTime()).toBeGreaterThanOrEqual(before + BOT_STALL_CHECK_DELAY_MS);
-    expect(asked).toMatchObject({ turn: 2, check: requestedCheckNumber(askedAt) });
-    expect(askedAt.getTime()).toBeGreaterThanOrEqual(before + 20 * 60_000);
-    expect(result.content).toContain('and once in 20 minutes, as you asked');
+    const result = await call('watch_session', { session_id: SESSION });
+    const [[first, firstAt]] = stallChecks.schedule.mock.calls;
+    expect(stallChecks.schedule).toHaveBeenCalledTimes(1);
+    expect(first).toMatchObject({ turn: 2, check: 1, look: { step: -1 } });
+    expect(firstAt.getTime()).toBeGreaterThanOrEqual(before + BOT_STALL_CHECK_DELAY_MS);
+    expect(result.content).toContain('when something moved');
   });
 
   // What breaks this: a watch until the session closes names no task, so
   // its running task got no looks and was reported as not running.
   it('owes the running task of a watch until the session closes its looks too', async () => {
     const { stallChecks, call } = setup({ read: liveSession('in_progress', 4) });
-    const result = await call('watch_session', {
-      session_id: SESSION,
-      until: 'closed',
-      check_in_minutes: 15,
-    });
-    expect(stallChecks.schedule.mock.calls.map(([check]) => check.turn)).toEqual([4, 4]);
-    expect(result.content).toContain('and once in 15 minutes, as you asked');
+    await call('watch_session', { session_id: SESSION, until: 'closed' });
+    expect(stallChecks.schedule.mock.calls.map(([check]) => check.turn)).toEqual([4]);
   });
 
-  it('owes no look at a task that is not running, and says the asked-for one was not set', async () => {
+  it('owes no look at a task that is not running', async () => {
     const waiting = setup({ read: liveSession('requires_action', 2) });
     await waiting.call('watch_session', { session_id: SESSION });
     expect(waiting.stallChecks.schedule).not.toHaveBeenCalled();
 
     const ended = setup({ read: liveSession('completed', 3) });
-    const result = await ended.call('watch_session', { session_id: SESSION, check_in_minutes: 10 });
+    await ended.call('watch_session', { session_id: SESSION });
     expect(ended.stallChecks.schedule).not.toHaveBeenCalled();
-    expect(result.content).toContain('no look was set');
   });
 
   // What breaks this: a bot that unblocks a session and is never told how
@@ -385,12 +373,12 @@ describe('BotWatchToolsFactory', () => {
     );
   });
 
-  it("says when start_session's watch could not be stored rather than throw", async () => {
+  it("says when sessions_start's watch could not be stored rather than throw", async () => {
     const { resolver, context, subscriptions, commands, stallChecks } = setup();
 
     subscriptions.subscribe.mockRejectedValueOnce(new Error('connection reset'));
     expect(await resolver.follow(context, SESSION, 'first_task')).toBe(
-      'It could not be watched (connection reset); read it later with get_session.',
+      'It could not be watched (connection reset), so nothing will wake you for it. Read it now with get_session, and use check_back if you must come back to it.',
     );
     expect(commands.execute).not.toHaveBeenCalled();
     expect(stallChecks.schedule).not.toHaveBeenCalled();
@@ -456,12 +444,16 @@ describe('wait_for_session', () => {
     expect((await waiting).content).toMatch(/still working after 9s/);
   });
 
-  it('refuses a fourth wait in one turn, reading nothing', async () => {
+  // What breaks this: a turn idling on a session minute after minute instead
+  // of ending and being woken (#1352: 60 seconds, once a turn).
+  it('refuses a second wait in one turn, reading nothing, and a wait past 60 seconds', async () => {
     const { call, queries } = setup({ read: liveSession('completed') });
-    for (let i = 0; i < 3; i++) await call('wait_for_session', { session_id: SESSION });
-    const fourth = await call('wait_for_session', { session_id: SESSION });
-    expect(fourth.isError).toBe(true);
-    expect(fourth.content).toContain('watch_session');
-    expect(queries.execute).toHaveBeenCalledTimes(3);
+    const long = await call('wait_for_session', { session_id: SESSION, seconds: 61 });
+    expect(long.isError).toBe(true);
+    await call('wait_for_session', { session_id: SESSION });
+    const second = await call('wait_for_session', { session_id: SESSION });
+    expect(second.isError).toBe(true);
+    expect(second.content).toContain('watch_session');
+    expect(queries.execute).toHaveBeenCalledTimes(1);
   });
 });

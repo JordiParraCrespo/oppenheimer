@@ -15,6 +15,12 @@ function MessageList({ className, ...props }: React.ComponentProps<typeof Scroll
   return <ScrollView className={cn('min-h-0 flex-1', className)} {...props} />;
 }
 
+/** The open message has to read as open whether or not it is also unread. */
+function rowSurface(selected: boolean, unread: boolean): string | undefined {
+  if (selected) return 'bg-focus-ring';
+  return unread ? 'bg-card' : undefined;
+}
+
 /**
  * MessageListItem — one message: unread dot, avatar, sender over subject over
  * preview, and the time with its indicator icons on the right.
@@ -54,9 +60,7 @@ function MessageListItem({
       aria-selected={selected}
       className={cn(
         'w-full flex-row items-center gap-3 border-b border-border-subtle px-4 py-3 active:bg-surface-hover',
-        // Branched rather than stacked: the open message has to read as open
-        // whether or not it is also unread.
-        selected ? 'bg-focus-ring' : unread ? 'bg-card' : undefined,
+        rowSurface(selected, unread),
         className,
       )}
       {...props}

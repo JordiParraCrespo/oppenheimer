@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 /** Response contract for a workspace (Better Auth team) inside an organization. */
 export class WorkspaceResponseDto {
@@ -31,3 +32,6 @@ export class WorkspaceMemberResponseDto {
   @ApiProperty()
   createdAt!: Date;
 }
+
+/** One page of workspaces, oldest first. */
+export class WorkspacePageResponseDto extends ListPageResponseDto(WorkspaceResponseDto) {}

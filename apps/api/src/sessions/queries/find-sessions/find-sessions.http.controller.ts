@@ -12,6 +12,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { SessionResponseFactory } from '../../application/session-response.factory';
 import type { SessionListPage } from '../../database/work-session.repository.port';
+import { ApiSessionSearchQueries } from '../../decorators/api-session-search-queries.decorator';
 import { PaginatedSessionsResponseDto } from '../../dtos/session.response.dto';
 import { FindSessionsQuery } from './find-sessions.query';
 import { FindSessionsRequest } from './find-sessions.request.dto';
@@ -70,13 +71,7 @@ export class FindSessionsHttpController {
     type: Number,
     description: 'A live checkout of it',
   })
-  @ApiQuery({
-    name: 'resolved',
-    required: false,
-    enum: ['true', 'false'],
-    description:
-      '`false` leaves resolved sessions out (the console’s list, which draws only the open ones), `true` keeps only them. Absent, both.',
-  })
+  @ApiSessionSearchQueries()
   @ApiQuery({ name: 'agent', required: false, enum: codingAgentSchema.options })
   @ApiQuery({ name: 'sort', required: false, enum: SESSION_SORTS, description: 'Default `recent`' })
   @ApiResponse({ status: 200, type: PaginatedSessionsResponseDto })

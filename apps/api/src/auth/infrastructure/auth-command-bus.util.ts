@@ -1,5 +1,6 @@
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import { loggedStack } from '@oppenheimer/backend-core';
 import type { CommandBase } from '@oppenheimer/backend-ddd';
 
 const logger = new Logger('AuthHooks');
@@ -13,6 +14,12 @@ const logger = new Logger('AuthHooks');
  * `auth` (the seed) leaves it unset and does sign-up's side effects itself.
  */
 let commandBus: CommandBus | undefined;
+
+/** What a failed dispatch is logged with: the account by its id, never its address. */
+interface AuthHookDispatch {
+  description: string;
+  userId: string;
+}
 
 /**
  * Run one of the app's use cases from a Better Auth hook.
@@ -30,13 +37,13 @@ let commandBus: CommandBus | undefined;
  */
 export async function dispatchFromAuthHook(
   command: CommandBase,
-  context: { description: string; email?: string; userId?: string },
+  context: AuthHookDispatch,
 ): Promise<void> {
-  const account = { email: context.email, userId: context.userId };
+  const owed = { task: context.description, userId: context.userId };
   if (!commandBus) {
     logger.debug({
-      message: `No command bus registered; the caller must ${context.description} itself`,
-      ...account,
+      message: 'No command bus registered; the caller must do this itself',
+      ...owed,
     });
     return;
   }
@@ -44,10 +51,7 @@ export async function dispatchFromAuthHook(
   try {
     await commandBus.execute(command);
   } catch (error) {
-    logger.error(
-      { message: `Could not ${context.description}`, ...account },
-      error instanceof Error ? error.stack : String(error),
-    );
+    logger.error({ message: 'A use case an auth hook owed failed', ...owed }, loggedStack(error));
   }
 }
 
@@ -64,13 +68,13 @@ export async function dispatchFromAuthHook(
  */
 export async function dispatchFromAuthHookOrFail(
   command: CommandBase,
-  context: { description: string; email?: string; userId?: string },
+  context: AuthHookDispatch,
 ): Promise<void> {
-  const account = { email: context.email, userId: context.userId };
+  const owed = { task: context.description, userId: context.userId };
   if (!commandBus) {
     logger.error({
-      message: `No command bus registered; cannot ${context.description}`,
-      ...account,
+      message: 'No command bus registered; an auth hook cannot do this',
+      ...owed,
     });
     throw new Error(`No command bus registered; cannot ${context.description}`);
   }
@@ -78,10 +82,7 @@ export async function dispatchFromAuthHookOrFail(
   try {
     await commandBus.execute(command);
   } catch (error) {
-    logger.error(
-      { message: `Could not ${context.description}`, ...account },
-      error instanceof Error ? error.stack : String(error),
-    );
+    logger.error({ message: 'A use case an auth hook owed failed', ...owed }, loggedStack(error));
     throw error;
   }
 }
@@ -89,17 +90,18 @@ export async function dispatchFromAuthHookOrFail(
 /**
  * Hands the running application's `CommandBus` to the hooks, and takes it back
  * when the module goes away — otherwise a test that rebuilds the module leaves
- * the variable above pointing at a `CommandBus` whose injector is gone.
+ * the variable above pointing at a `CommandBus` whose injector is gone. After
+ * the HTTP server closed, so a sign-up still being answered has its hooks run.
  */
 @Injectable()
-export class AuthCommandBusBridge implements OnModuleInit, OnModuleDestroy {
+export class AuthCommandBusBridge implements OnModuleInit, OnApplicationShutdown {
   constructor(private readonly bus: CommandBus) {}
 
   onModuleInit(): void {
     commandBus = this.bus;
   }
 
-  onModuleDestroy(): void {
+  onApplicationShutdown(): void {
     if (commandBus === this.bus) commandBus = undefined;
   }
 }

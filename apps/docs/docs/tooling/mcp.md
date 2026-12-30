@@ -16,6 +16,10 @@ opp tokens create --name "Claude" --permissions hosts:read,projects:read,session
 opp --token <that token> mcp install --client claude-code
 ```
 
+A server is one account. For two, register two entries side by side, each
+with its own token and name (`opp --profile acme mcp install --client
+claude-code --name oppenheimer-acme`); `apps/mcp/README.md` shows the config.
+
 `pnpm --filter @oppenheimer/mcp start:http` serves the same tools over
 Streamable HTTP on `/mcp`, one server for many users, each request on its own
 credential. Signing in remote clients through OAuth (the console's consent

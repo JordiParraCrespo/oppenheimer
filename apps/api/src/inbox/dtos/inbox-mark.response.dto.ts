@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { INBOX_MARKS, type InboxMark } from '@oppenheimer/shared';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 /** What the person did to one occurrence of an Inbox item. */
 export class InboxMarkResponseDto {
@@ -23,3 +24,6 @@ export class InboxMarkResponseDto {
   @ApiProperty({ type: String, format: 'date-time', description: 'When the mark was last set.' })
   updatedAt!: string;
 }
+
+/** One page of a person’s marks, the newest changed first. */
+export class InboxMarkPageResponseDto extends ListPageResponseDto(InboxMarkResponseDto) {}

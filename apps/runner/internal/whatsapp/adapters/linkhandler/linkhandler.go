@@ -10,12 +10,13 @@ package linkhandler
 import (
 	"context"
 	"encoding/base64"
-	"log/slog"
+	"fmt"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
@@ -62,24 +63,16 @@ func New(device *app.Service, port link.Port) *Handler {
 	return h
 }
 
-// Start opens the device on the daemon's context, off the caller's
-// goroutine.
-func (h *Handler) Start(logger *slog.Logger) {
+// Run keeps the device open until ctx ends. A host that offers none has
+// nothing to run.
+func (h *Handler) Run(ctx context.Context) error {
 	if h.device == nil {
-		return
+		return nil
 	}
-	go func() {
-		if err := h.device.Start(h.port.Life()); err != nil {
-			logger.Error("whatsapp: the device store could not be opened; WhatsApp is off on this host", slog.Any("error", err))
-		}
-	}()
-}
-
-func (h *Handler) Types() []string {
-	return []string{
-		link.TypeWhatsappLink, link.TypeWhatsappUnlink, link.TypeWhatsappSend, link.TypeWhatsappAck,
-		link.TypeWhatsappMediaGet, link.TypeWhatsappSendVoice, link.TypeWhatsappReact,
+	if err := h.device.Run(ctx); err != nil {
+		return fmt.Errorf("the device store could not be opened; WhatsApp is off on this host: %w", err)
 	}
+	return nil
 }
 
 func (h *Handler) Capabilities() []string {
@@ -98,15 +91,13 @@ func (h *Handler) LinkUp() {
 	if h.device == nil {
 		return
 	}
-	go h.device.LinkUp(h.port.Life())
+	crash.Go("telling a new link of WhatsApp", func() { h.device.LinkUp(h.port.Life()) })
 }
 
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypeWhatsappLink:
-		var m link.WhatsappLink
-		if msg.Decode(&m) == nil {
-			h.port.Run(lanePair, func() {
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.WhatsappLink) {
+			h.port.Run(lanePair, m, func() {
 				if h.device == nil {
 					h.port.Fail(m.CommandID, domain.ErrNotConnected.WithDetail("this host offers no WhatsApp device"))
 					return
@@ -115,11 +106,9 @@ func (h *Handler) Handle(msg link.Message) {
 					h.port.Fail(m.CommandID, err)
 				}
 			})
-		}
-	case link.TypeWhatsappUnlink:
-		var m link.WhatsappUnlink
-		if msg.Decode(&m) == nil {
-			h.port.Run(laneSend, func() {
+		}),
+		link.On(func(m link.WhatsappUnlink) {
+			h.port.Run(laneSend, m, func() {
 				if h.device == nil {
 					_ = h.port.Send(link.WhatsappState{Type: link.TypeWhatsappState, State: string(domain.StateUnlinked)})
 					return
@@ -128,32 +117,24 @@ func (h *Handler) Handle(msg link.Message) {
 					h.port.Fail(m.CommandID, err)
 				}
 			})
-		}
-	case link.TypeWhatsappSend:
-		var m link.WhatsappSend
-		if msg.Decode(&m) == nil {
-			h.port.Run(laneSend, func() { h.send(m) })
-		}
-	case link.TypeWhatsappSendVoice:
-		var m link.WhatsappSendVoice
-		if msg.Decode(&m) == nil {
-			h.port.Run(laneSend, func() { h.sendVoice(m) })
-		}
-	case link.TypeWhatsappReact:
-		var m link.WhatsappReact
-		if msg.Decode(&m) == nil {
-			h.port.Run(laneSend, func() { h.react(m) })
-		}
-	case link.TypeWhatsappAck:
-		var m link.WhatsappAck
-		if msg.Decode(&m) == nil && h.device != nil {
-			h.port.Run(laneAck, func() { h.device.Ack(h.port.Life(), m.Keys) })
-		}
-	case link.TypeWhatsappMediaGet:
-		var m link.WhatsappMediaGet
-		if msg.Decode(&m) == nil {
-			h.port.Run(laneMedia, func() { h.media(m) })
-		}
+		}),
+		link.On(func(m link.WhatsappSend) {
+			h.port.Run(laneSend, m, func() { h.send(m) })
+		}),
+		link.On(func(m link.WhatsappSendVoice) {
+			h.port.Run(laneSend, m, func() { h.sendVoice(m) })
+		}),
+		link.On(func(m link.WhatsappReact) {
+			h.port.Run(laneSend, m, func() { h.react(m) })
+		}),
+		link.On(func(m link.WhatsappAck) {
+			if h.device != nil {
+				h.port.Run(laneAck, m, func() { h.device.Ack(h.port.Life(), m.Keys) })
+			}
+		}),
+		link.On(func(m link.WhatsappMediaGet) {
+			h.port.Run(laneMedia, m, func() { h.media(m) })
+		}),
 	}
 }
 

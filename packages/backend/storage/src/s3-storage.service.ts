@@ -1,12 +1,14 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  NoSuchKey,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Injectable } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { StoredFileMissingError } from './storage.errors';
 import { StorageService } from './storage.service';
 
 @Injectable()
@@ -45,8 +47,15 @@ export class S3StorageService extends StorageService {
   }
 
   async download(key: string): Promise<Buffer> {
-    const object = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
-    if (!object.Body) throw new Error(`Nothing is stored under ${key}`);
+    const object = await this.s3
+      .send(new GetObjectCommand({ Bucket: this.bucket, Key: key }))
+      .catch((error: unknown) => {
+        // By name, not by a 404: a bucket that does not exist is a 404 too, and
+        // that is a deployment to fix, not a file that is gone.
+        if (error instanceof NoSuchKey) throw new StoredFileMissingError(key, { cause: error });
+        throw error;
+      });
+    if (!object.Body) throw new StoredFileMissingError(key);
     return Buffer.from(await object.Body.transformToByteArray());
   }
 

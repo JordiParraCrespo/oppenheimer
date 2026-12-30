@@ -2,8 +2,9 @@
 /**
  * What a model is told is prose in `domain/prompts/`, not a string in the code
  * (`apps/api/AGENTS.md`, "What a model is told is prose"). This holds it: in
- * an API module that has prompt files, a sentence written as a string literal
- * fails, unless the ledger below says why it is not for a model.
+ * an API module that has prompt files, and in those inside it, a sentence
+ * written as a string literal fails, unless the ledger below says why it is
+ * not for a model.
  *
  * A sentence is a literal (a string, a template, or a list of them joined by
  * a literal) whose own words number at least four and its characters at
@@ -27,6 +28,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { modulesIn } from '../packages/tsconfig/depcruise/api-modules.cjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const API_SRC = join(root, 'apps/api/src');
@@ -40,7 +42,22 @@ const MIN_CHARS = 28;
  */
 export const LEDGER = [
   {
-    file: 'bots-chat/domain/weather-places-es.policy.ts',
+    file: 'bots-chat/application/skills/bot-skill-curation-log.factory.ts',
+    starts: 'A skill curation write was refused',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
+    file: 'bots-chat/application/messages/bot-suggestion-log.factory.ts',
+    starts: 'No suggestion for the composer',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
+    file: 'sessions/application/cloud/cloud-reply-log.factory.ts',
+    starts: 'A host could not send a cloud reply',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
+    file: 'bots-chat/modules/places/domain/spanish-municipalities.data.ts',
     why: "Spain's municipality names, data a place is looked up in, not words for a model",
   },
   {
@@ -57,151 +74,156 @@ export const LEDGER = [
     why: "why a run was skipped, kept on the run's row for whoever reads it",
   },
   {
-    file: 'bots-chat/domain/bot-built-in.policy.ts',
+    file: 'bots-chat/domain/tools/bot-built-in.policy.ts',
     why: "the API routes behind each built-in command, for a client's developer",
   },
   {
-    file: 'bots-chat/domain/bot-channel-turn.policy.ts',
+    file: 'bots-chat/domain/channels/bot-channel-turn.policy.ts',
     starts: 'Done, with nothing to say here.',
     why: 'sent to the person on Telegram or WhatsApp, not to a model',
   },
   {
-    file: 'bots-chat/domain/bot-channel-turn.policy.ts',
+    file: 'bots-chat/domain/channels/bot-channel-turn.policy.ts',
     starts: 'Sorry, I can’t answer that right now.',
     why: 'sent to a contact on WhatsApp when their turn failed, not to a model',
   },
   {
-    file: 'bots-chat/domain/bot-channel-turn.policy.ts',
+    file: 'bots-chat/domain/channels/bot-channel-turn.policy.ts',
     starts: 'Waiting for your approval in Oppenheimer:',
     why: 'sent to the person on Telegram, WhatsApp or Slack with the console link, not to a model',
   },
   {
-    file: 'bots-chat/domain/bot-approval.entity.ts',
+    file: 'bots-chat/domain/channels/bot-channel-turn.policy.ts',
+    starts: 'Waiting for your answers in Oppenheimer:',
+    why: 'sent to the person on Telegram, WhatsApp or Slack with the console link, not to a model',
+  },
+  {
+    file: 'bots-chat/domain/approvals/bot-approval.entity.ts',
     starts: 'expired: the owner wrote',
     why: "the reason on an approval's domain event, for whoever reads the outbox",
   },
   {
-    file: 'bots-chat/domain/bot-goal.entity.ts',
+    file: 'bots-chat/domain/follow-ups/bot-goal.entity.ts',
     starts: 'The bot said the goal is met.',
     why: "a goal's stored claim when the bot gave no words",
   },
   {
-    file: 'bots-chat/domain/bot-turn.entity.ts',
+    file: 'bots-chat/domain/turns/bot-turn.entity.ts',
     starts: 'The turn was interrupted.',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/domain/bot-rule-review.policy.ts',
+    file: 'bots-chat/domain/approvals/bot-rule-review.policy.ts',
     starts: 'Auto-approved by your rule',
     why: "a step's line in the chat, for the person",
   },
   {
-    file: 'bots-chat/domain/bot-rule-review.policy.ts',
+    file: 'bots-chat/domain/approvals/bot-rule-review.policy.ts',
     starts: 'Your rules could not be checked',
     why: "an approval card's note, for the person",
   },
   {
-    file: 'bots-chat/domain/bot-auto-review.policy.ts',
+    file: 'bots-chat/domain/approvals/bot-auto-review.policy.ts',
     starts: 'Auto could not review',
     why: "an approval card's note, for the person",
   },
   {
-    file: 'bots-chat/domain/bot-auto-review.policy.ts',
+    file: 'bots-chat/domain/approvals/bot-auto-review.policy.ts',
     starts: 'Auto cannot read all',
     why: "an approval card's note, for the person",
   },
   {
-    file: 'bots-chat/domain/bot-session-activity.policy.ts',
+    file: 'bots-chat/domain/sessions/bot-session-activity.policy.ts',
     starts: 'that follow-up never reached the host',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",
   },
   {
-    file: 'bots-chat/domain/bot-session-activity.policy.ts',
+    file: 'bots-chat/domain/sessions/bot-session-activity.policy.ts',
     starts: 'the pending decision was answered',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",
   },
   {
-    file: 'bots-chat/domain/bot-session-activity.policy.ts',
+    file: 'bots-chat/domain/sessions/bot-session-activity.policy.ts',
     starts: 'the agent no longer waits on a decision',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",
   },
   {
-    file: 'bots-chat/domain/bot-session-wait.policy.ts',
+    file: 'bots-chat/domain/sessions/bot-session-wait.policy.ts',
     starts: 'had its task expire',
     why: 'one phrase of a table of short ones for how a task ended; the table stays whole',
   },
   {
-    file: 'bots-chat/application/bot-session-search.policy.ts',
+    file: 'bots-chat/application/sessions/bot-session-search.policy.ts',
     starts: 'question or permission asked',
     why: "one of a table of short labels for a session's activity",
   },
   {
-    file: 'bots-chat/application/bot-turn-failure-report.policy.ts',
+    file: 'bots-chat/application/turns/bot-turn-failure-report.policy.ts',
     starts: 'The turn ended without saying why',
     why: 'a failure report for the error tracker',
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'The turn ended without saying how',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'Stopped: the model sent nothing',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'Stopped: the turn kept repeating',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'Stopped: the turn made',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'Stopped at the step limit',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'The turn could not be saved',
     why: "a storage error's message",
   },
   {
-    file: 'bots-chat/application/bot-cloud-session.policy.ts',
+    file: 'bots-chat/application/sessions/bot-cloud-session.policy.ts',
     starts: 'Start a   cloud session',
     why: "the line on the person's approval card for a cloud session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/application/sessions/bot-session-text.policy.ts',
     starts: ', and hear back when it ends',
     why: "part of the line on the person's approval card for a session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/application/sessions/bot-session-text.policy.ts',
     starts: ', even with work never pushed',
     why: "part of the line on the person's approval card for closing a session",
   },
   {
-    file: 'bots-chat/bot-session-tool.mapper.ts',
+    file: 'bots-chat/application/sessions/bot-session-text.policy.ts',
     starts: 'Close the session "',
     why: "the line on the person's approval card for closing a session",
   },
   {
-    file: 'sessions/application/cloud-follow-up.resolver.ts',
+    file: 'sessions/application/cloud/cloud-follow-up.resolver.ts',
     starts: 'The agent moved on before the prompt could be sent.',
     why: "a refusal the API answers a person or client with, not a model's words",
   },
   {
-    file: 'sessions/application/session-prompt-typer.resolver.ts',
+    file: 'sessions/application/terminal/session-prompt-typer.resolver.ts',
     starts: 'The agent moved on before the prompt could be sent.',
     why: "a refusal the API answers a person or client with, not a model's words",
   },
   {
-    file: 'sessions/application/require-launchable-host.policy.ts',
+    file: 'sessions/application/launch/require-launchable-host.policy.ts',
     why: 'why a host cannot start a session, in the refusal the console shows',
   },
   {
@@ -213,23 +235,23 @@ export const LEDGER = [
     why: "the reason in a runner's acknowledgement, read by the runner's code",
   },
   {
-    file: 'sessions/domain/session-decision.policy.ts',
+    file: 'sessions/domain/transcript/session-decision.policy.ts',
     why: "refusals of an answer to a session's decision, for the person or client who sent it",
   },
   {
-    file: 'sessions/domain/session-prompt.policy.ts',
+    file: 'sessions/domain/terminal/session-prompt.policy.ts',
     why: 'why a prompt cannot be sent now, in the refusal its sender gets',
   },
   {
-    file: 'sessions/domain/session-terminal-watch.entity.ts',
+    file: 'sessions/domain/terminal/session-terminal-watch.entity.ts',
     why: "why a watch's pattern is refused, for the client that set it",
   },
   {
-    file: 'sessions/domain/session-transcript.policy.ts',
+    file: 'sessions/domain/transcript/session-transcript.policy.ts',
     why: 'what each redaction rule catches, a description for whoever reads the table',
   },
   {
-    file: 'sessions/domain/session-wake.policy.ts',
+    file: 'sessions/domain/activity/session-wake.policy.ts',
     starts: 'gh pr view',
     why: 'a shell command the wake hands the agent, filled into its prompt, not a sentence',
   },
@@ -286,6 +308,23 @@ function isSentence(node) {
 
 const NOT_WORDS_CALLS = /(logger\.|console\.|\.query$|^promptText$)/;
 const NOT_WORDS_NEW = /(Exception$|^Error$|^AppError$|^RegExp$|^Logger$|DomainEvent$)/;
+/** Where a module's named `AppError` classes are built, whatever each is called. */
+const NAMED_ERRORS_MODULE = /-errors\.factory$/;
+
+/** Whether the file imports the class, or the raiser, from a module's error factory. */
+function isFromErrorFactory(name, source) {
+  return source.statements.some((statement) => {
+    if (!ts.isImportDeclaration(statement)) return false;
+    if (!NAMED_ERRORS_MODULE.test(statement.moduleSpecifier.text)) return false;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) return false;
+    return bindings.elements.some((element) => element.name.text === name);
+  });
+}
+
+const isExceptionClass = (name, source) =>
+  NOT_WORDS_NEW.test(name) || isFromErrorFactory(name, source);
+
 const COMPARISONS = new Set([
   ts.SyntaxKind.EqualsEqualsEqualsToken,
   ts.SyntaxKind.ExclamationEqualsEqualsToken,
@@ -342,7 +381,15 @@ const NOT_WORDS = [
     name: "an exception's message, a pattern or a domain event",
     direct: true,
     is: (parent, _child, source) =>
-      ts.isNewExpression(parent) && NOT_WORDS_NEW.test(parent.expression.getText(source)),
+      ts.isNewExpression(parent) && isExceptionClass(parent.expression.getText(source), source),
+  },
+  {
+    name: 'a catalog error chosen while running',
+    direct: true,
+    is: (parent, child, source) =>
+      ts.isCallExpression(parent) &&
+      parent.expression !== child &&
+      isFromErrorFactory(parent.expression.getText(source), source),
   },
   {
     name: "a log line, a query or a prompt's id",
@@ -458,23 +505,21 @@ export function check(files, ledger = LEDGER) {
   return { outstanding, stale: ledger.filter((entry) => !used.has(entry)) };
 }
 
-/** The API modules that keep their words for a model in prompt files. */
-function modulesWithPrompts() {
-  return readdirSync(API_SRC, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter((name) => existsSync(join(API_SRC, name, 'domain/prompts')))
-    .sort();
+/** The modules of `src` that keep their words for a model in prompt files. */
+const modulesWithPrompts = (src) =>
+  modulesIn(src).filter((name) => existsSync(join(src, name, 'domain/prompts')));
+
+/** The files of those modules under `src`. One in a module inside another is among both's, and comes once. */
+export function filesToRead(src) {
+  const paths = modulesWithPrompts(src).flatMap((name) => filesOf(join(src, name)));
+  return [...new Set(paths)].map((path) => relative(src, path));
 }
 
 function main() {
-  const modules = modulesWithPrompts();
-  const files = modules.flatMap((name) =>
-    filesOf(join(API_SRC, name)).map((path) => ({
-      file: relative(API_SRC, path),
-      text: readFileSync(path, 'utf8'),
-    })),
-  );
+  const files = filesToRead(API_SRC).map((file) => ({
+    file,
+    text: readFileSync(join(API_SRC, file), 'utf8'),
+  }));
   if (process.argv.includes('--excused')) {
     for (const { file, text } of files) {
       for (const { line, place, text: words } of excusedIn(text, file)) {
@@ -488,7 +533,7 @@ function main() {
   const { outstanding, stale } = check(files);
   if (!outstanding.length && !stale.length) {
     console.log(
-      `Prompt strings: ${files.length} files of ${modules.join(', ')} hold no sentence outside the ledger's ${LEDGER.length} entries.`,
+      `Prompt strings: ${files.length} files of ${modulesWithPrompts(API_SRC).join(', ')} hold no sentence outside the ledger's ${LEDGER.length} entries.`,
     );
     return;
   }

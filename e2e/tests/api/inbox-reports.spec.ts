@@ -8,6 +8,12 @@ const PNG = Buffer.from(
   'base64',
 );
 
+/** One page of `GET /inbox/reports`. */
+interface Page {
+  data: { id: string }[];
+  meta: { limit: number; nextCursor: string | null };
+}
+
 /**
  * A token as an unattended agent holds it: pinned to the owner's workspace,
  * since a token acts inside a workspace only when it names exactly one.
@@ -49,7 +55,7 @@ test.describe('Inbox reports', () => {
     expect(report.images).toHaveLength(1);
 
     const listed = await owner.get('/api/v1/inbox/reports');
-    expect(((await listed.json()) as { id: string }[]).map((item) => item.id)).toContain(report.id);
+    expect(((await listed.json()) as Page).data.map((item) => item.id)).toContain(report.id);
 
     const picture = await owner.get(
       `/api/v1/inbox/reports/${report.id}/images/${report.images[0].id}/content`,
@@ -68,9 +74,52 @@ test.describe('Inbox reports', () => {
       answer: 'Fix it, with a test at phone width.',
     });
     const open = await owner.get('/api/v1/inbox/reports');
-    expect(((await open.json()) as { id: string }[]).map((item) => item.id)).not.toContain(
-      report.id,
-    );
+    expect(((await open.json()) as Page).data.map((item) => item.id)).not.toContain(report.id);
+  });
+
+  /**
+   * Past 100 open reports the older ones became unreachable: the list was the
+   * newest 100. It pages by cursor now, and the walk reaches every one, even
+   * with a report answered between two pages.
+   */
+  test('walks every open report by cursor, page after page', async () => {
+    const { api: owner } = await signedUpContext('reports-walk', { verified: true });
+    const sent: string[] = [];
+    for (let index = 0; index < 5; index++) {
+      const posted = await owner.post('/api/v1/inbox/reports', {
+        multipart: { title: `Report ${index}` },
+      });
+      expect(posted.status(), await posted.text()).toBe(201);
+      sent.push(((await posted.json()) as { id: string }).id);
+    }
+
+    const first = (await (
+      await owner.get('/api/v1/inbox/reports', { params: { limit: 2 } })
+    ).json()) as Page;
+    expect(first.data.map((item) => item.id)).toEqual([sent[4], sent[3]]);
+    expect(first.meta).toMatchObject({ limit: 2, nextCursor: expect.any(String) });
+    // Answered between pages: the walk neither skips nor repeats the rest.
+    const answered = await owner.post(`/api/v1/inbox/reports/${sent[4]}/answer`, {
+      data: { text: 'Seen.' },
+    });
+    expect(answered.status(), await answered.text()).toBe(200);
+
+    const seen = first.data.map((item) => item.id);
+    let cursor = first.meta.nextCursor;
+    while (cursor) {
+      const page = (await (
+        await owner.get('/api/v1/inbox/reports', { params: { limit: 2, cursor } })
+      ).json()) as Page;
+      seen.push(...page.data.map((item) => item.id));
+      cursor = page.meta.nextCursor;
+    }
+    expect(seen).toEqual([...sent].reverse());
+
+    const crossed = await owner.get('/api/v1/inbox/reports', {
+      params: { status: 'answered', cursor: first.meta.nextCursor as string },
+      failOnStatusCode: false,
+    });
+    expect(crossed.status()).toBe(400);
   });
 
   test('the agent that asked cannot answer its own report', async () => {

@@ -1,4 +1,5 @@
 import type { SessionGroup } from '@oppenheimer/shared';
+import { Time } from '@oppenheimer/shared/time';
 import type { SessionFold } from './session-state.policy';
 
 /**
@@ -67,5 +68,5 @@ function isReady(fold: SessionFold): boolean {
 
 function secondsSince(at: Date | null, now: Date): number {
   if (at === null) return 0;
-  return Math.max(0, (now.getTime() - at.getTime()) / 1000);
+  return Math.max(0, Time.fromDate(now).since(Time.fromDate(at)).toSeconds());
 }

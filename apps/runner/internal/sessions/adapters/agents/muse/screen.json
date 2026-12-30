@@ -1,0 +1,102 @@
+{
+  "schema": "oppenheimer.manifest/v1",
+  "agent": "muse",
+  "version": "2026.12.24.1",
+  "minEngine": 1,
+  "notes": "Watched against Muse Code 1.5.5 in tmux on 2026-12-24 at 120 and 44 columns, and some at 110, 50 and 36: the folder it asks to trust, the first run's colors, its sign-in, a turn waiting, writing, running a command, reviewing an approval by itself, queued and stopped, the approval of a command, and a question. The title has a spinner through a turn, and also while a dialog waits, so the dialog is read first.",
+  "rules": [
+    {
+      "id": "sign-in",
+      "state": "blocked",
+      "priority": 1050,
+      "region": "screen",
+      "any": ["(?mi)^open this page to sign in:\\s*$"],
+      "note": "The launcher's own sign-in (`Open this page to sign in:`). Read off the launcher script, not watched."
+    },
+    {
+      "id": "setup",
+      "state": "blocked",
+      "priority": 1040,
+      "region": "bottom:4",
+      "any": [
+        "(?m)^\\s*Use Up/Down or 1/2, then Enter",
+        "(?m)^\\s*↓↑ to select · Esc to quit",
+        "(?m)^\\s*Waiting for approval…\\s*\\n\\s*Esc cancel",
+        "(?m)^\\s*↑↓ choose · Enter save",
+        "(?m)^\\s*Enter validate & save · Esc back"
+      ],
+      "note": "Before the first turn: the folder to trust, how to sign in, the browser's answer, the colors."
+    },
+    {
+      "id": "approval",
+      "state": "blocked",
+      "priority": 1000,
+      "region": "bottom:8",
+      "any": ["(?m)^\\S*.*defaults in /permissions\\s*\\n──", "(?m)^⟩ \\d\\. .*"],
+      "note": "The approval of a command or of a network call: its last line, cut from the left in a narrow pane, or the choice under the cursor when a short pane leaves that line out."
+    },
+    {
+      "id": "approval-over-tasks",
+      "state": "blocked",
+      "priority": 1000,
+      "region": "bottom:60",
+      "any": [
+        "(?m)^\\S*.*defaults in /permissions\\s*\\n──.*(\\n(main\\b|[├└│] ).*)*(\\n[^─\\n].*){0,4}\\z",
+        "(?m)^⟩ \\d\\. .*(\\n[^─\\n].*)*\\n──.*(\\n(main\\b|[├└│] ).*)*(\\n[^─\\n].*){0,4}\\z"
+      ],
+      "note": "The same approval over the list of what runs in the background, which sits under it and pushes it up."
+    },
+    {
+      "id": "question",
+      "state": "blocked",
+      "priority": 990,
+      "region": "bottom:60",
+      "any": [
+        "(?m)^  Enter to (select|toggle) · (.*\\n){1,5}──",
+        "(?m)^  Review answers before submit ·(.*\\n){2,14}──.*\\n❯"
+      ],
+      "note": "The keys of a question, one or several answers, and the review before several are sent, over the rule of the prompt: in a short pane the prompt shows only the last row of a draft."
+    },
+    {
+      "id": "title-working",
+      "state": "working",
+      "priority": 970,
+      "region": "title",
+      "any": ["^[\\x{2801}-\\x{28FF}] "],
+      "note": "A turn under way."
+    },
+    {
+      "id": "working",
+      "state": "working",
+      "priority": 960,
+      "region": "bottom:60",
+      "any": [
+        "(?m)^◆ .*\\(([\\dhms ]+ · )?(esc to interrupt\\)|esc to i\\S*)\\s*$",
+        "(?m)^◆ Compacting context( \\(.*)?\\s*\\n──"
+      ],
+      "note": "The status line over the prompt; compacting has no title and no key to stop it."
+    },
+    {
+      "id": "menu",
+      "state": "unknown",
+      "priority": 850,
+      "region": "bottom:2",
+      "any": [
+        "(?mi)\\besc (go back|cancel|to close|close)\\b",
+        "(?m)^\\s*(↑↓ move|up/down move - |enter (details|use) - )"
+      ],
+      "note": "A menu open outside a turn: it takes the keys a message would send, and does not say whether anything waits."
+    },
+    {
+      "id": "prompt",
+      "state": "idle",
+      "priority": 800,
+      "region": "bottom:60",
+      "any": [
+        "(?m)^──.*\\n[❯!].*(\\n[^─\\n].*)*\\n──.*(\\n(main\\b|[├└│] ).*)*(\\n[^─\\n].*){0,4}\\z",
+        "(?m)^──.*\\n[❯!].*(\\n[^─\\n].*)*\\z"
+      ],
+      "note": "The prompt under its rule, with a draft of any height, over the list of what runs in the background and the footer, once nothing above says otherwise."
+    }
+  ]
+}

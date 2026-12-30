@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { CHAT_ENTRY_MAX_BYTES } from './link.js';
 import { commandIdSchema, sessionIdSchema } from './primitives.js';
 
@@ -93,7 +93,7 @@ export type TranscriptReadMessage = z.infer<typeof transcriptReadSchema>;
  * `continues`, the byte of the text it starts at; every piece but the last is
  * `truncated`. The control plane joins them back where each starts where the
  * text so far ends, and keeps one after a gap (a piece past the page's
- * bounds) apart, cut (`session-transcript.mapper.ts`).
+ * bounds) apart, cut (`transcript-entries.factory.ts`).
  */
 export const transcriptPageSchema = z.object({
   type: z.literal('transcript.page'),

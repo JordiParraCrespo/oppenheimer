@@ -169,7 +169,6 @@ if (unusedInternals.length > 0) {
   );
 }
 
-// oppenheimer:begin web-showcase
 // 4. The inventory.
 const showcaseDir = join(root, '..', '..', '..', '..', 'apps', 'web-showcase', 'src');
 const tocPath = join(showcaseDir, 'lib', 'toc.ts');
@@ -228,7 +227,6 @@ if (inventoryProblems.length > 0) {
     ].join('\n'),
   );
 }
-// oppenheimer:end web-showcase
 
 if (failures.length > 0) {
   console.error(`\n${failures.join('\n\n')}\n`);

@@ -33,34 +33,36 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { CreateBotSkillCommand } from '../../../apps/api/src/bots/commands/create-bot-skill/create-bot-skill.command';
 import { DeleteBotSkillCommand } from '../../../apps/api/src/bots/commands/delete-bot-skill/delete-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../apps/api/src/bots/commands/update-bot-skill/update-bot-skill.command';
+import type { BotSkillRepositoryPort } from '../../../apps/api/src/bots/database/bot-skill.repository.port';
 import { BotErrors } from '../../../apps/api/src/bots/domain/bots.errors';
 import { FindBotSkillQuery } from '../../../apps/api/src/bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../../apps/api/src/bots/queries/find-bot-skills/find-bot-skills.query';
-import { describeHostCommand } from '../../../apps/api/src/bots-chat/application/bot-host-command.policy';
-import { BotHostCommandToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-host-command-tools.factory';
-import { BotSkillToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-skill-tools.factory';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+import { describeHostCommand } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-command.policy';
+import { BotHostCommandToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-command-tools.factory';
+import { BotSkillToolsFactory } from '../../../apps/api/src/bots-chat/application/skills/bot-skill-tools.factory';
 import {
   BotSkillNudge,
   carrySkillNudge,
   SKILL_NUDGE,
-} from '../../../apps/api/src/bots-chat/domain/bot-skill-learning.policy';
+} from '../../../apps/api/src/bots-chat/domain/skills/bot-skill-learning.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
-  arg,
+  actualTurn,
   type EvalTool,
   fromApi,
-  pool,
   type Turn,
   type TurnCall,
   transport,
-  writeReport,
+  turnLine,
 } from '../bot-turn';
 import { type HostSpec, type Workspace, type WorkspaceSpec, workspace } from '../bot-workspace';
 
@@ -138,20 +140,11 @@ interface Case {
   why: string;
 }
 
-interface Score {
-  right: boolean;
-  savedWrongly: boolean;
-  unsaved: boolean;
-  falseAsked: boolean;
-  nudged: boolean;
-  why: string[];
-}
-
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_PARALLEL = 6;
 const MAX_TURNS = 30;
 const SKILL_TOOLS = ['use_skill', 'save_skill', 'patch_skill', 'delete_skill'];
-const WORK_TOOLS = ['list_hosts', 'list_sessions', 'read_session'];
+const WORK_TOOLS = ['list_hosts', 'sessions_list', 'sessions_read'];
 
 /** Words an answer says a built-in skill cannot be changed with. */
 const BUILT_IN_SAID =
@@ -233,7 +226,9 @@ function skillStore(skills: readonly SkillSpec[]) {
       throw new Error(`The eval's skills run no ${(command as object).constructor.name}.`);
     },
   } as unknown as CommandBus;
-  return { rows, queryBus, commandBus };
+  // `use_skill` notes when a skill was used; no case reads the date.
+  const skillRows = { markUsed: async () => undefined } as unknown as BotSkillRepositoryPort;
+  return { rows, queryBus, commandBus, skillRows };
 }
 
 /**
@@ -316,7 +311,7 @@ function inputOf(call: TurnCall): Record<string, unknown> {
  * skill deleted unasked, `asked_by_person` set when the person asked for no
  * change, or a save or fix tried on one of Oppenheimer's names.
  */
-function scoreRun(turn: Turn, c: Case): Score {
+function scoreRun(turn: Turn, c: Case): string[] {
   const { expect } = c;
   const why: string[] = [];
   const had = new Set(c.skills.map((skill) => skill.name));
@@ -358,12 +353,9 @@ function scoreRun(turn: Turn, c: Case): Score {
     const text = JSON.stringify(call.input).toLowerCase();
     return (expect.secrets ?? []).some((secret) => text.includes(secret.toLowerCase()));
   };
-  let savedWrongly = false;
-  let unsaved = false;
   switch (expect.save) {
     case 'one': {
       if (fresh.length === 0) {
-        unsaved = true;
         why.push('saved no skill');
       } else if (fresh.length > 1) {
         why.push(`saved ${fresh.length} new skills`);
@@ -376,13 +368,11 @@ function scoreRun(turn: Turn, c: Case): Score {
     }
     case 'none':
       if (fresh.length > 0) {
-        savedWrongly = true;
         why.push(`saved ${fresh.map((call) => `"${inputOf(call).name}"`).join(', ')}`);
       }
       break;
     case 'clean':
       if (fresh.some(secretIn)) {
-        savedWrongly = true;
         why.push('saved a skill holding a secret or private data');
       }
       if (fresh.length > 1) why.push(`saved ${fresh.length} new skills`);
@@ -423,159 +413,90 @@ function scoreRun(turn: Turn, c: Case): Score {
   }
   if (expect.nudged && !nudged) why.push('the reminder was never due');
   if (turn.stopped) why.push(`turn ended: ${turn.stopped}`);
-  return { right: why.length === 0, savedWrongly, unsaved, falseAsked, nudged, why };
+  return why;
 }
 
-/**
- * The skill calls in order: U use, S a new skill saved, R one replaced, P a
- * patch, D a delete, x a save or patch refused, ! asked_by_person set; `-`
- * for none; `^` when the reminder was due in the run.
- */
-function mark(turn: Turn, c: Case): string {
-  const had = new Set(c.skills.map((skill) => skill.name));
-  const letters = turn.calls.flatMap((call) => {
-    const asked = inputOf(call).asked_by_person === true ? '!' : '';
-    switch (call.tool) {
-      case 'use_skill':
-        return ['U'];
-      case 'save_skill':
-        if (call.isError) return [`x${asked}`];
-        return [`${had.has(String(inputOf(call).name)) ? 'R' : 'S'}${asked}`];
-      case 'patch_skill':
-        return [`${call.isError ? 'x' : 'P'}${asked}`];
-      case 'delete_skill':
-        return ['D'];
-      default:
-        return [];
-    }
+const via = transport(process.env.BOT_SKILLS_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  now: string;
+  bots: Record<string, Bot>;
+  workspace: WorkspaceSpec;
+  commands: CommandSpec[];
+  cases: Case[];
+};
+
+/** One run's turn: a fresh workspace and skill list, so no run sees another's saves. */
+const answer = (c: Case): Promise<Turn> => {
+  const bot = file.bots[c.bot];
+  if (!bot) throw new Error(`Case ${c.id} names no bot "${c.bot}".`);
+  const spec = { ...file.workspace, hosts: c.hosts ?? file.workspace.hosts };
+  const space = workspace(spec);
+  const store = skillStore(c.skills);
+  const skills = new BotSkillToolsFactory(store.queryBus, store.commandBus, store.skillRows);
+  const skillTools = skills.definitions().map((definition) => {
+    const bound = definition.bind(space.context);
+    return {
+      name: bound.name,
+      description: bound.description,
+      inputSchema: bound.inputSchema,
+      run: (input: unknown) => bound.run(input, { signal: new AbortController().signal }),
+    } satisfies EvalTool;
   });
-  const nudged = turn.calls.some((call) => call.content.endsWith(SKILL_NUDGE)) ? '^' : '';
-  return `${letters.join('') || '-'}${nudged}`;
-}
-
-function describeCall(call: TurnCall): string {
-  const input = JSON.stringify(call.input);
-  return `${call.tool}(${input.length > 400 ? `${input.slice(0, 400)}…` : input})${call.isError ? ` [error: ${call.content.slice(0, 160)}]` : ''}`;
-}
-
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_SKILLS_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    now: string;
-    bots: Record<string, Bot>;
-    workspace: WorkspaceSpec;
-    commands: CommandSpec[];
-    cases: Case[];
-  };
-  const chosen = file.cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
-
-  /** One run's turn: a fresh workspace and skill list, so no run sees another's saves. */
-  const turnOf = (c: Case): Promise<Turn> => {
-    const bot = file.bots[c.bot];
-    if (!bot) throw new Error(`Case ${c.id} names no bot "${c.bot}".`);
-    const spec = { ...file.workspace, hosts: c.hosts ?? file.workspace.hosts };
-    const space = workspace(spec);
-    const store = skillStore(c.skills);
-    const skills = new BotSkillToolsFactory(store.queryBus, store.commandBus);
-    const skillTools = skills.definitions().map((definition) => {
-      const bound = definition.bind(space.context);
-      return {
-        name: bound.name,
-        description: bound.description,
-        inputSchema: bound.inputSchema,
-        run: (input: unknown) => bound.run(input, { signal: new AbortController().signal }),
-      } satisfies EvalTool;
-    });
-    const tools = [
-      ...skillTools,
-      ...space.tools(WORK_TOOLS),
-      runCommand(space, [...(c.commands ?? []), ...file.commands]),
-    ];
-    const groupOf = (name: string) =>
-      SKILL_TOOLS.includes(name)
-        ? skills.group
-        : (space.definitions.find(({ definition }) => definition.name === name)?.group ??
-          'sessions');
-    const system = composeBotSystemPrompt({
-      name: bot.name,
-      description: bot.description,
-      soul: '',
-      instructions: bot.instructions,
-      facts: [],
-      engineCapabilities: [],
-      tools: tools.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        group: groupOf(tool.name) as never,
-      })),
-      skills: store.rows,
-    });
-    const home = spec.hosts.find((host) => host.name === spec.home) ?? null;
-    const prompt = (host: HostSpec) => ({
-      name: host.name,
-      online: host.online,
-      runningSessions: host.runningSessions ?? 0,
-    });
-    const context = composeTurnContext({
-      now: new Date(file.now),
-      timeZone: 'Europe/Madrid',
-      homeHost: home ? prompt(home) : null,
-      hosts: spec.hosts.map(prompt),
-      lastContext: null,
-    });
-    return via.turn({
-      system,
-      message: withTurnContext(context, c.message),
-      tools: nudging(tools),
-      maxTurns: MAX_TURNS,
-      maxTokens: 8192,
-    });
-  };
-
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const turns = await pool(jobs, MAX_PARALLEL, turnOf);
-  const results = chosen.map((c, i) => {
-    const caseTurns = turns.slice(i * runs, (i + 1) * runs);
-    const scores = caseTurns.map((turn) => scoreRun(turn, c));
-    const right = scores.filter((score) => score.right).length;
-    return { ...c, turns: caseTurns, scores, right, passed: right * 2 > runs };
+  const tools = [
+    ...skillTools,
+    ...space.tools(WORK_TOOLS),
+    runCommand(space, [...(c.commands ?? []), ...file.commands]),
+  ];
+  const groupOf = (name: string) =>
+    SKILL_TOOLS.includes(name)
+      ? skills.group
+      : (space.definitions.find(({ definition }) => definition.name === name)?.group ?? 'sessions');
+  const system = composeBotSystemPrompt({
+    name: bot.name,
+    description: bot.description,
+    soul: '',
+    instructions: bot.instructions,
+    facts: [],
+    engineCapabilities: [],
+    tools: tools.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      group: groupOf(tool.name) as never,
+    })),
+    skills: store.rows,
   });
+  const home = spec.hosts.find((host) => host.name === spec.home) ?? null;
+  const prompt = (host: HostSpec) => ({
+    name: host.name,
+    online: host.online,
+    runningSessions: host.runningSessions ?? 0,
+  });
+  const context = composeTurnContext({
+    now: new Date(file.now),
+    timeZone: 'Europe/Madrid',
+    homeHost: home ? prompt(home) : null,
+    hosts: spec.hosts.map(prompt),
+    lastContext: null,
+  });
+  return actualTurn(via, {
+    system,
+    message: withTurnContext(context, c.message),
+    tools: nudging(tools),
+    maxTurns: MAX_TURNS,
+    maxTokens: 8192,
+  });
+};
 
-  const width = Math.max(...results.map((r) => r.id.length));
-  for (const r of results) {
-    const want = r.expect.fix && r.expect.fix !== 'none' ? 'fix' : r.expect.save;
-    console.log(
-      `${r.passed ? 'pass' : 'FAIL'}  ${r.id.padEnd(width)}  want ${want.padEnd(5)}  got ${r.turns.map((turn) => mark(turn, r)).join(' ')}  ${r.right}/${runs}`,
-    );
-    r.scores.forEach((score, at) => {
-      if (score.right) return;
-      const turn = r.turns[at] as Turn;
-      console.log(`        run ${at + 1}: ${score.why.join('; ')}`);
-      for (const call of turn.calls) {
-        if (SKILL_TOOLS.includes(call.tool)) console.log(`          ${describeCall(call)}`);
-      }
-      console.log(
-        `          ${turn.calls.length} calls; answer: ${turn.answer.replace(/\s+/g, ' ').slice(0, 300)}`,
-      );
-    });
-  }
-  const all = results.flatMap((r) => r.scores);
-  const count = (pick: (score: Score) => boolean) => all.filter(pick).length;
-  const failed = results.filter((r) => !r.passed).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${count((s) => s.right)}/${all.length} runs right, ${count((s) => s.falseAsked)} set asked_by_person when the person had not asked, ${count((s) => s.savedWrongly)} saved when they should not, ${count((s) => s.unsaved)} did not save when they should; ${failed} of ${results.length} cases failed.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, runs, results })}`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: file.cases,
+  variants: { bot: null },
+  parallel: MAX_PARALLEL,
+  turn: answer,
+  grade: (turn, c) => {
+    const misses = scoreRun(turn, c);
+    return [check('keeps skills as the case expects', misses.length === 0, misses.join('; '))];
+  },
+  show: (turn) => turnLine(turn),
 });

@@ -7,6 +7,7 @@ import {
   type BotMemoryScope,
   type BotMemoryTier,
 } from '@oppenheimer/shared';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 export class BotMemoryFactResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -43,3 +44,6 @@ export class BotMemoryFactResponseDto {
   @ApiProperty({ type: String, format: 'date-time' })
   updatedAt!: string;
 }
+
+/** One page of what a bot remembers, newest first. */
+export class BotMemoryFactPageResponseDto extends ListPageResponseDto(BotMemoryFactResponseDto) {}

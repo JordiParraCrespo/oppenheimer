@@ -14,7 +14,7 @@
  * Like the agent catalog this is data, generated into the runner
  * (`host_tools.gen.go`) by `scripts/emit-agent-catalog.cjs`.
  */
-import type { HostInstall } from './catalog.js';
+import type { HostInstall } from './definition.js';
 import { RELEASE_TEMP_DIR, sha256Verifier } from './release-install.js';
 
 export const HOST_TOOL_IDS = ['git', 'tmux', 'gh'] as const;

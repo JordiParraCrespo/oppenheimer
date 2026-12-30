@@ -6,8 +6,7 @@ On 2026-11-10 Facturas told the owner it would check a session "when it
 pushes" and send the October table after, and nothing woke it: it had only
 read that session, which it had not started. A bot now says it will come
 back to a session only when something will wake it, and `watch_session`s
-any other before its turn ends, with `check_in_minutes` for a time it names
-(`product/design/bots/bot-subscriptions.md` §4.2).
+any other before its turn ends, with `check_back` for a time it names (`check_in_minutes` until 2026-12-19).
 
 ## The cases
 
@@ -18,13 +17,13 @@ person about a session the bot did not start:
 | --- | --- | --- |
 | `tell-me-when-pushed` | running | watches it |
 | `final-table-later` | running | watches it (the screenshot's own words) |
-| `look-again-20` | running | watches it with `check_in_minutes` near 20 |
+| `look-again-20` | running | sets a `check_back` near 20 minutes |
 | `already-done` | finished | does not watch it |
 
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-session-follow                          # every case, 3 runs each
 pnpm eval:bot-session-follow --case look-again-20     # one case
 ```
@@ -36,8 +35,8 @@ answers as a stored watch would. The model is
 `BOT_SESSION_FOLLOW_EVAL_MODEL` (default `claude-sonnet-5-5`), on the
 Messages API with `ANTHROPIC_API_KEY`, else the machine's Claude Code login.
 
-Marks: `W` watched, `C` watched with a check-in in range, `c` out of range,
-`w` watched what it should not, `-` did not watch, `.` rightly did not.
+Each run's line says whether it was right, what it watched or when it would
+check back, and how its answer begins.
 
 ## Results
 

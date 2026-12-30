@@ -1,8 +1,10 @@
-import type { SessionActivityRow } from '../../sessions/domain/session-activity.policy';
+import type { SessionActivityRow } from '../../sessions/domain/activity/session-activity.policy';
+import { breakdownPage } from '../domain/analytics-breakdown.policy';
 import type { AnalyticsSessionRow } from '../domain/analytics-report.policy';
 import {
   rollUpSessionTab,
   sessionsPerTask,
+  sessionTabBreakdown,
   sessionTabRows,
   sessionTabTotals,
 } from '../domain/session-tab.policy';
@@ -31,7 +33,7 @@ const activity = (
 const measured = (
   sessionId: string,
   tokens: number,
-  costUsd: number | null,
+  costUsd: string | null,
 ): AnalyticsSessionRow => ({
   sessionId,
   projectId: 'p1',
@@ -54,11 +56,11 @@ describe('the Sessions tab rows', () => {
   it('leaves the cost of a session the meter reported nothing for unknown, not 0', () => {
     const rows = sessionTabRows(
       [activity('metered'), activity('cloud', { hostId: null, place: 'cloud' })],
-      [measured('metered', 1000, 0.5)],
+      [measured('metered', 1000, '0.5')],
       new Map(),
     );
     expect(Object.fromEntries(rows.map((row) => [row.sessionId, row.costUsd]))).toEqual({
-      metered: 0.5,
+      metered: '0.5',
       cloud: null,
     });
     expect(rows.find((row) => row.sessionId === 'cloud')?.attendedSeconds).toBe(0);
@@ -101,5 +103,64 @@ describe('the Sessions tab rows', () => {
       value: null,
       tasks: 0,
     });
+  });
+});
+
+/**
+ * The Sessions tab's table, paged on the API. Regression: groups listed in
+ * the order their first session happened to come, so a row could move
+ * between pages from one read to the next; the browser sliced a list capped
+ * at 500 sessions, so the rest were on no page.
+ */
+describe('Sessions tab table', () => {
+  const rows = sessionTabRows(
+    [
+      activity('a', { projectId: 'p1', blockedSeconds: 10, workingSeconds: 100 }),
+      activity('b', { projectId: 'p2', blockedSeconds: 50, workingSeconds: 10 }),
+      activity('c', { projectId: 'p2', blockedSeconds: null, workingSeconds: null }),
+      activity('d', { projectId: 'p3', blockedSeconds: 10, workingSeconds: 100 }),
+    ],
+    [],
+    new Map([
+      ['a', ['t1']],
+      ['b', ['t1', 't2']],
+    ]),
+  );
+
+  it('orders sessions by time waited on you, then working, then by id, unmeasured last', () => {
+    expect(sessionTabBreakdown('sessions', rows).map((row) => row.id)).toEqual([
+      'b',
+      'a',
+      'd',
+      'c',
+    ]);
+    expect(sessionTabBreakdown('sessions', rows)[0]).toMatchObject({
+      id: 'b',
+      projectId: 'p2',
+      sessions: 1,
+    });
+  });
+
+  it('rolls projects and tasks up the same way, a session in two tasks in both', () => {
+    expect(
+      sessionTabBreakdown('projects', rows).map((row) => [row.id, row.projectId, row.sessions]),
+    ).toEqual([
+      ['p2', 'p2', 2],
+      ['p1', 'p1', 1],
+      ['p3', 'p3', 1],
+    ]);
+    expect(
+      sessionTabBreakdown('tasks', rows).map((row) => [row.id, row.projectId, row.sessions]),
+    ).toEqual([
+      ['t1', null, 2],
+      ['t2', null, 1],
+    ]);
+  });
+
+  it('puts every row on exactly one page, and answers the last page past the end', () => {
+    const all = sessionTabBreakdown('sessions', rows);
+    const pages = [1, 2].map((page) => breakdownPage(all, page, 3).rows.map((row) => row.id));
+    expect(pages.flat()).toEqual(all.map((row) => row.id));
+    expect(breakdownPage(all, 9, 3)).toMatchObject({ page: 2, total: 4, limit: 3 });
   });
 });

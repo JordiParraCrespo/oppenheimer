@@ -22,9 +22,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotApprovalMapper } from '../../bot-approval.mapper';
-import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
+import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import { BotApprovalResponseDto } from '../../dtos/bot-approval.response.dto';
+import { BotApprovalResponseMapper } from '../../dtos/bot-approval-response.mapper';
 import { FindBotApprovalQuery } from '../../queries/find-bot-approval/find-bot-approval.query';
 import { DecideBotApprovalCommand } from './decide-bot-approval.command';
 import { DecideBotApprovalRequest } from './decide-bot-approval.request.dto';
@@ -39,7 +39,7 @@ export class DecideBotApprovalHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotApprovalMapper,
+    private readonly mapper: BotApprovalResponseMapper,
   ) {}
 
   @Post(':id/approvals/:approvalId/decision')

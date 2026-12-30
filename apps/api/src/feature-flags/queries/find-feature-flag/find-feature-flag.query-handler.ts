@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { isFeatureFlagKey } from '@oppenheimer/shared/feature-flags';
+import { FeatureFlagUnknownFlagError } from '../../application/feature-flag-errors.factory';
 import type { FeatureFlagRepositoryPort } from '../../database/feature-flag.repository.port';
-import { FeatureFlagErrors } from '../../domain/feature-flags.errors';
 import { FEATURE_FLAG_REPOSITORY } from '../../feature-flags.di-tokens';
 import type { FeatureFlagView } from '../find-feature-flags/find-feature-flags.query';
 import { FindFeatureFlagQuery } from './find-feature-flag.query';
@@ -19,7 +18,7 @@ export class FindFeatureFlagQueryHandler
 
   async execute(query: FindFeatureFlagQuery): Promise<FeatureFlagView> {
     if (!isFeatureFlagKey(query.key)) {
-      throw new AppError(FeatureFlagErrors.UNKNOWN_FLAG, {
+      throw new FeatureFlagUnknownFlagError({
         detail: `No flag "${query.key}" is declared in the catalog.`,
         extensions: { flag: query.key },
       });

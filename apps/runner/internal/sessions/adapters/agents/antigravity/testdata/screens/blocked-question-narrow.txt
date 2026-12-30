@@ -1,0 +1,40 @@
+     ▀▀▀▀▀▀       Gemini API key
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (High)
+   ▄▀▀    ▀▀▄     /home/dev/src/app
+  ▄▀▀      ▀▀▄
+
+─────────────────────────────────────────
+> hi there
+
+  Hello. What shall I do?
+
+─────────────────────────────────────────
+> Fix the wallet
+
+▸ Thought for 1s
+
+  I'll look at the wallet first.
+
+● Explored 1 file (wallet.js)
+● Ran (node -e "require('./src/m...) failed
+● Edited 3 files (ctrl+o to expand)
+
+  Done: sum starts at 0, so an empty
+  wallet adds up.
+
+─────────────────────────────────────────
+> Ask me
+
+? Which currency first?
+
+Question
+────────────────────────────────────────────
+
+Question 1/1: Which currency first?
+
+> 1. Euro
+  2. Dollar
+  3. Write-in...
+
+  ↑/↓ Navigate · enter Select · esc Skip
+esc to cancel   ⚑ 1 needs you · alt+[ agents

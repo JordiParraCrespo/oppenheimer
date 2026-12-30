@@ -1,11 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  BotAnswersOnTelegramError,
+  BotAnswersOnWhatsappError,
+} from '../../application/bot-errors.factory';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotRepositoryPort } from '../../database/bot.repository.port';
-import { BotErrors } from '../../domain/bots.errors';
 import { DeleteBotCommand } from './delete-bot.command';
 
 /**
@@ -25,8 +27,8 @@ export class DeleteBotCommandHandler implements ICommandHandler<DeleteBotCommand
     const bot = await this.lookup.bot(scope, botId);
     const outcome = await this.bots.delete(bot);
     if (outcome !== 'deleted') {
-      const { error, setting } = BOUND[outcome.boundTo];
-      throw new AppError(error, {
+      const { BotAnswersError, setting } = BOUND[outcome.boundTo];
+      throw new BotAnswersError({
         detail: `Choose another bot, or none, to answer there in ${setting}, then delete it.`,
         extensions: { botId },
       });
@@ -37,6 +39,6 @@ export class DeleteBotCommandHandler implements ICommandHandler<DeleteBotCommand
 
 /** What each channel that holds a bot answers a delete with, and where it is changed. */
 const BOUND = {
-  telegram: { error: BotErrors.ANSWERS_ON_TELEGRAM, setting: 'Settings → Telegram' },
-  whatsapp: { error: BotErrors.ANSWERS_ON_WHATSAPP, setting: 'Settings → WhatsApp' },
+  telegram: { BotAnswersError: BotAnswersOnTelegramError, setting: 'Settings → Telegram' },
+  whatsapp: { BotAnswersError: BotAnswersOnWhatsappError, setting: 'Settings → WhatsApp' },
 } as const;

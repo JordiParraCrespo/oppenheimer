@@ -1,18 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ClientFeatureFlagKey } from '@oppenheimer/shared/feature-flags';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { ANALYTICS_EVENTS } from '../../analytics/analytics.events';
-import type { AnalyticsService } from '../../analytics/analytics.service';
+import { AnalyticsService } from '../../analytics/analytics.service';
+import { NoopAnalyticsClient } from '../../analytics/noop-analytics.client';
 import { type AuthStore, createAuthStore } from '../../auth/auth.state';
 import type { FeatureFlagsRepository } from '../feature-flags.repository';
 import { FeatureFlagsService } from '../feature-flags.service';
 
-// The shipped catalog holds one ops flag; exposure is only recorded for
-// experiments, so the test gives the catalog one.
+// Exposure is only recorded for experiments and the shipped catalog holds
+// none, so the test makes one of its flags an experiment.
 vi.mock('@oppenheimer/shared/feature-flags/catalog', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@oppenheimer/shared/feature-flags/catalog')>();
   return {
     ...actual,
-    getFlagDefinition: (key: string) =>
-      key === 'checkout_copy'
+    getFlagDefinition: (key: ClientFeatureFlagKey) =>
+      key === 'visual_html'
         ? {
             description: 'x',
             kind: 'experiment',
@@ -23,24 +25,27 @@ vi.mock('@oppenheimer/shared/feature-flags/catalog', async (importOriginal) => {
             variants: ['control', 'bold'],
             defaultValue: 'control',
           }
-        : actual.getFlagDefinition(key as never),
+        : actual.getFlagDefinition(key),
   };
 });
 
 describe('FeatureFlagsService', () => {
-  let repository: { get: ReturnType<typeof vi.fn> };
-  let analytics: { capture: ReturnType<typeof vi.fn> };
+  let repository: { get: Mock<FeatureFlagsRepository['get']> };
+  let analytics: AnalyticsService;
   let service: FeatureFlagsService;
   let auth: AuthStore;
 
   beforeEach(() => {
-    repository = { get: vi.fn().mockResolvedValue({ version: 'v1', flags: {} }) };
-    analytics = { capture: vi.fn() };
+    repository = {
+      get: vi.fn<FeatureFlagsRepository['get']>().mockResolvedValue({ version: 'v1', flags: {} }),
+    };
+    analytics = new AnalyticsService(new NoopAnalyticsClient());
+    vi.spyOn(analytics, 'capture');
     auth = createAuthStore();
     service = new FeatureFlagsService(
-      repository as unknown as FeatureFlagsRepository,
+      repository,
       { platform: 'ios', appVersion: '2.1.0' },
-      analytics as unknown as AnalyticsService,
+      analytics,
       auth,
     );
   });
@@ -56,23 +61,23 @@ describe('FeatureFlagsService', () => {
   });
 
   it('records an experiment exposure once per variant', () => {
-    service.recordExposure('checkout_copy' as never, 'bold');
-    service.recordExposure('checkout_copy' as never, 'bold');
-    service.recordExposure('checkout_copy' as never, 'control');
+    service.recordExposure('visual_html', 'bold');
+    service.recordExposure('visual_html', 'bold');
+    service.recordExposure('visual_html', 'control');
 
     expect(analytics.capture).toHaveBeenCalledTimes(2);
     expect(analytics.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.FEATURE_FLAG_EXPOSED, {
-      flag: 'checkout_copy',
+      flag: 'visual_html',
       variant: 'bold',
     });
   });
 
   it('records the same variant again for the next person to sign in', () => {
     auth.setState({ isAuthenticated: true });
-    service.recordExposure('checkout_copy' as never, 'bold');
+    service.recordExposure('visual_html', 'bold');
     auth.setState({ isAuthenticated: false });
     auth.setState({ isAuthenticated: true });
-    service.recordExposure('checkout_copy' as never, 'bold');
+    service.recordExposure('visual_html', 'bold');
     expect(analytics.capture).toHaveBeenCalledTimes(2);
   });
 

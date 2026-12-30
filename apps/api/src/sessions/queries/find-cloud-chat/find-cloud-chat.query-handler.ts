@@ -1,12 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { SessionNoCloudChatError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
-import { hasCloudChat } from '../../domain/cloud-chat.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
+import { hasCloudChat } from '../../domain/cloud/cloud-chat.policy';
 import type { CloudChatResponseDto } from '../../dtos/session-cloud-chat.response.dto';
-import { SessionCloudChatMapper } from '../../session-cloud-chat.mapper';
+import { SessionCloudChatResponseMapper } from '../../dtos/session-cloud-chat-response.mapper';
 import { SESSION_CLOUD_CHAT_REPOSITORY } from '../../sessions.di-tokens';
 import { FindCloudChatQuery } from './find-cloud-chat.query';
 
@@ -32,7 +31,7 @@ export class FindCloudChatQueryHandler
   async execute(query: FindCloudChatQuery): Promise<CloudChatResponseDto> {
     const session = await this.loader.find(query.scope, query.sessionId);
     if (!hasCloudChat(session)) {
-      throw new AppError(SessionErrors.NO_CLOUD_CHAT, {
+      throw new SessionNoCloudChatError({
         detail: `Session ${session.slug} is not a Claude Code cloud session`,
       });
     }
@@ -44,6 +43,6 @@ export class FindCloudChatQueryHandler
       this.chat.findLines(session.id, query.from, query.limit),
       this.chat.findReplies(session.organizationId, session.id, MAX_REPLIES),
     ]);
-    return SessionCloudChatMapper.toChat(query.from, source, before, lines, replies);
+    return SessionCloudChatResponseMapper.toChat(query.from, source, before, lines, replies);
   }
 }

@@ -1,7 +1,7 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { ProjectPlanSummary } from '@oppenheimer/shared/plan';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { ProjectEntity } from '../../../projects/domain/project.entity';
 import { FindProjectsQuery } from '../../../projects/queries/find-projects/find-projects.query';
 import { CreateTaskCommand } from '../../../tasks/commands/create-task/create-task.command';
@@ -11,10 +11,11 @@ import { TaskEntity, type TaskProps } from '../../../tasks/domain/task.entity';
 import { FindPlanSummaryQuery } from '../../../tasks/queries/find-plan-summary/find-plan-summary.query';
 import { FindTaskQuery } from '../../../tasks/queries/find-task/find-task.query';
 import { FindTasksQuery } from '../../../tasks/queries/find-tasks/find-tasks.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotPlanToolsFactory } from '../bot-plan-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { projectPageOf } from '../../__tests__/project-page.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotPlanToolsFactory } from '../projects/bot-plan-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The project and plan tools a bot reads and writes through: each dispatches
@@ -29,12 +30,14 @@ const context: BotToolContext = {
   owner,
   organizationId: 'org-1',
   botId: '99999999-9999-4999-8999-999999999999',
+  conversationId: '99999999-9999-4999-8999-999999999999',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'Europe/Madrid',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
@@ -45,10 +48,10 @@ const OTHER_TASK_ID = '44444444-4444-4444-8444-444444444444';
 
 function setup(answers: { query?: (query: unknown) => unknown; command?: () => unknown }) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answers.query?.(query)) };
-  const commandBus = { execute: vi.fn(async () => answers.command?.()) };
+  const commandBus = { execute: vi.fn(async (_command: unknown) => answers.command?.()) };
   const factory = new BotPlanToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
@@ -71,6 +74,8 @@ const task = (props: Partial<TaskProps> & { id?: string } = {}) =>
       notes: '',
       dueDate: null,
       dueTime: null,
+      focusDate: null,
+      offTodo: false,
       priority: null,
       completedAt: null,
       blockedReason: null,
@@ -78,6 +83,8 @@ const task = (props: Partial<TaskProps> & { id?: string } = {}) =>
       version: 3,
       idempotencyKey: null,
       createdByUserId: 'owner-1',
+      origin: 'person',
+      triagedAt: new Date('2026-10-15T08:00:00Z'),
       sessions: [],
       ...props,
     },
@@ -109,13 +116,39 @@ const project = (name: string) =>
   });
 
 describe('BotPlanToolsFactory', () => {
-  it('lists the owner’s tasks in a column, with their versions, and says how many were left out', async () => {
+  it('asks the database for the projects a search keeps, a page at a time, and says how many were left out', async () => {
     const { queryBus, call } = setup({
-      query: () => [
-        task({ status: 'doing', priority: 'urgent', blockedReason: 'Needs the copy approved' }),
-        task({ id: OTHER_TASK_ID, status: 'doing', dueDate: '2026-10-20', dueTime: '09:30' }),
-        task({ id: MILESTONE_ID, status: 'done' }),
-      ],
+      query: () => ({ items: [project('Website')], total: 140, next: null }),
+    });
+
+    const result = await call('list_projects', { query: '50%_off', limit: 1 });
+
+    const asked = queryBus.execute.mock.calls[0]?.[0] as FindProjectsQuery;
+    expect(asked).toBeInstanceOf(FindProjectsQuery);
+    expect(asked.filter).toEqual({ includeArchived: false, q: '50%_off' });
+    expect(asked.limit).toBe(1);
+    expect(result.content).toContain('Projects (1)');
+    expect(result.content).toContain('(1 of 140 shown. Narrow with query, or raise limit.)');
+  });
+
+  it('refuses a limit past the API’s page, asking nothing', async () => {
+    const { queryBus, call } = setup({});
+
+    const result = await call('list_projects', { limit: 101 });
+
+    expect(result.isError).toBe(true);
+    expect(queryBus.execute).not.toHaveBeenCalled();
+  });
+
+  it('asks the database for one page of the owner’s tasks in a column, and says how many were left out', async () => {
+    const { queryBus, call } = setup({
+      query: () => ({
+        items: [
+          task({ status: 'doing', priority: 'urgent', blockedReason: 'Needs the copy approved' }),
+        ],
+        total: 2,
+        next: { status: 'doing', rank: 'V' },
+      }),
     });
 
     const result = await call('list_tasks', { project_id: PROJECT_ID, status: 'doing', limit: 1 });
@@ -123,7 +156,8 @@ describe('BotPlanToolsFactory', () => {
     const query = queryBus.execute.mock.calls[0][0] as FindTasksQuery;
     expect(query).toBeInstanceOf(FindTasksQuery);
     expect(query.scope).toBe(owner);
-    expect(query.filter).toMatchObject({ projectId: PROJECT_ID });
+    expect(query.filter).toMatchObject({ projectId: PROJECT_ID, statuses: ['doing'] });
+    expect(query.limit).toBe(1);
     expect(result.content).toContain(
       `${TASK_ID} "Write the release notes" [In progress; v3; project ${PROJECT_ID}; milestone none; no due date; priority urgent; blocked: Needs the copy approved]`,
     );
@@ -132,7 +166,7 @@ describe('BotPlanToolsFactory', () => {
   });
 
   it('says in words that no task matches, rather than an empty list', async () => {
-    const { call } = setup({ query: () => [] });
+    const { call } = setup({ query: () => ({ items: [], total: 0, next: null }) });
     expect((await call('list_tasks', {})).content).toBe('No tasks match.');
   });
 
@@ -220,7 +254,7 @@ describe('BotPlanToolsFactory', () => {
     const empty = await call('update_task', { task_id: TASK_ID, expected_version: 3 });
     const unversioned = await call('update_task', { task_id: TASK_ID, title: 'New' });
     expect(empty.isError).toBe(true);
-    expect(empty.content).toContain('nothing to change');
+    expect(empty.content).toContain('Nothing to change');
     expect(unversioned.isError).toBe(true);
     expect(unversioned.content).toContain('expected_version');
     expect(commandBus.execute).not.toHaveBeenCalled();
@@ -299,7 +333,8 @@ describe('BotPlanToolsFactory', () => {
       status: 'needs_input',
     };
     const { queryBus, call } = setup({
-      query: (query) => (query instanceof FindProjectsQuery ? [project('Website')] : [summary]),
+      query: (query) =>
+        query instanceof FindProjectsQuery ? projectPageOf([project('Website')], query) : [summary],
     });
 
     try {
@@ -339,5 +374,28 @@ describe('BotPlanToolsFactory', () => {
     expect(result.isError).toBe(true);
     expect(result.content).toMatch(/^Invalid input: project_id/);
     expect(queryBus.execute).not.toHaveBeenCalled();
+  });
+
+  // The legend was written by hand in three fragments and could drift from
+  // the names the console shows; it is now read from COLUMN_NAMES.
+  it('names every column by its status and the name the console shows', () => {
+    const factory = new BotPlanToolsFactory(queryBusFake(), commandBusFake());
+    const schemas = JSON.stringify(
+      ['list_tasks', 'create_task', 'move_task'].map(
+        (name) =>
+          factory
+            .definitions()
+            .find((d) => d.name === name)
+            ?.bind(context).inputSchema,
+      ),
+    );
+    for (const pair of [
+      'todo (Not started)',
+      'doing (In progress)',
+      'review (In review)',
+      'done (Done)',
+    ]) {
+      expect(schemas.split(pair).length - 1).toBe(3);
+    }
   });
 });

@@ -15,6 +15,10 @@ import {
 } from '../agents/effort-levels.js';
 import type { GithubEventType } from '../automations/catalog.js';
 import { isValidTimeZone } from '../automations/schedule.js';
+import { PAGINATION } from '../constants/index.js';
+import { Duration } from '../time/index.js';
+import { listPageSchema } from './pagination.schema.js';
+import { instantSchema, uuidSchema } from './scalars.js';
 import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
 
 /**
@@ -25,8 +29,9 @@ import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from 
  */
 
 /**
- * The eight colours an avatar is drawn on (the design's `AV_COLORS`), by key:
- * an avatar is the bot's drawn face on one of them, never a photograph.
+ * The eight colours an avatar can have (the design's `AV_COLORS`), by key. The
+ * colour is the bot's character ({@link BOT_CHARACTERS}): that is what its
+ * avatar shows, never a photograph.
  */
 export const BOT_AVATAR_COLORS = [
   'mint',
@@ -40,10 +45,22 @@ export const BOT_AVATAR_COLORS = [
 ] as const;
 export type BotAvatarColor = (typeof BOT_AVATAR_COLORS)[number];
 
+/** The character each colour is, by its name: the plush scientists of `@oppenheimer/mascots`. */
+export const BOT_CHARACTERS = {
+  mint: 'Meitner',
+  tangerine: 'Oppie',
+  snow: 'Albert',
+  sky: 'Bohr',
+  lilac: 'Curie',
+  lemon: 'Noether',
+  coral: 'Feynman',
+  moss: 'Wu',
+} as const satisfies Record<BotAvatarColor, string>;
+
 /**
- * A bot's drawn face, part by part: the hat it wears, its eyes and its mouth
- * (the design system's `BotFace` draws each). A bot with no face of its own
- * picked takes the one its id draws.
+ * The face a bot was drawn with before it had a character: a hat, eyes and a
+ * mouth. Still stored and answered for the clients that send it; the console
+ * no longer draws it.
  */
 export const BOT_FACE_HATS = ['fedora', 'porkpie', 'bowler', 'tophat', 'cap', 'beanie'] as const;
 export const BOT_FACE_EYES = ['dots', 'happy', 'wink', 'big'] as const;
@@ -76,7 +93,7 @@ export type BotPermission = (typeof BOT_PERMISSIONS)[number];
  * lists the bots that name it under a Bots heading. A bot names none until its
  * owner, or the section's plus that made it, puts it there.
  */
-export const BOT_SECTIONS = ['sessions', 'automations', 'plan', 'pulls'] as const;
+export const BOT_SECTIONS = ['sessions', 'automations', 'plan'] as const;
 export type BotSection = (typeof BOT_SECTIONS)[number];
 
 /** Who wrote a document revision or a memory fact: a person, or the bot through its tools. */
@@ -133,7 +150,7 @@ export const BOT_MEMORY_LOG_IN_PROMPT_CHARS = 2_000;
  */
 export const BOT_DREAM_FACTS_MIN = 8;
 export const BOT_DREAM_WRITES_MIN = 10;
-export const BOT_DREAM_INTERVAL_MS = 24 * 60 * 60 * 1000;
+export const BOT_DREAM_INTERVAL_MS = Duration.days(1).toMilliseconds();
 /** The longest note a dream leaves on what it changed. */
 export const BOT_DREAM_NOTE_MAX = 300;
 
@@ -166,8 +183,9 @@ export interface BotMemoryDreamState {
  * facts their bots learned about them.
  */
 export const PERSON_ABOUT_MAX = 4_000;
-/** The most revisions one read returns, newest first. */
+/** The most revisions one page of `GET /bots/:id/documents/:name/revisions` holds. */
 export const BOT_REVISIONS_PAGE_MAX = 100;
+/** How many revisions a page holds unless `limit` says otherwise. */
 export const BOT_REVISIONS_PAGE_DEFAULT = 50;
 
 /**
@@ -194,7 +212,8 @@ It is yours to evolve: as you learn who you are, update it with \`edit_soul\`, a
 `;
 
 export function botSoulFor(name: string): string {
-  return BOT_SOUL_TEMPLATE.replace('{name}', name);
+  // A function: `replace` reads `$$`, `$&` and `$'` in a string as patterns.
+  return BOT_SOUL_TEMPLATE.replace('{name}', () => name);
 }
 
 /**
@@ -519,7 +538,6 @@ export const botFaceSchema = z.object({
   eyes: z.enum(BOT_FACE_EYES),
   mouth: z.enum(BOT_FACE_MOUTHS),
 });
-export const botDocumentNameSchema = z.enum(BOT_DOCUMENT_NAMES);
 export const botPermissionSchema = z.enum(BOT_PERMISSIONS);
 export const botSectionSchema = z.enum(BOT_SECTIONS);
 /** A set of sections: each at most once, in any order. */
@@ -536,15 +554,15 @@ const positionSchema = z.number().int().min(0).max(10_000);
 
 /**
  * `POST /bots`. Everything is optional: a blank bot takes the next first
- * name the workspace does not have (a physicist's, at random: "Feynman", "Curie"…), on the next avatar colour, ungrouped, with no
+ * name the workspace does not have (a physicist's, at random: "Feynman", "Curie"…), on the colour its name or its turn gives, ungrouped, with no
  * home host until one is chosen.
  */
 export const createBotSchema = z.object({
   name: botNameSchema.optional(),
   description: botDescriptionSchema.optional(),
   avatarColor: botAvatarColorSchema.optional(),
-  groupId: z.string().uuid().nullable().optional(),
-  homeHostId: z.string().uuid().nullable().optional(),
+  groupId: uuidSchema.nullable().optional(),
+  homeHostId: uuidSchema.nullable().optional(),
   /**
    * Unless named, the workspace's default provider (Settings → Model providers),
    * else the one it stored a key for first, else Anthropic. The model is then
@@ -564,6 +582,27 @@ export const BOT_URGENT_CHANNELS = ['telegram', 'whatsapp', 'slack'] as const;
 export type BotUrgentChannel = (typeof BOT_URGENT_CHANNELS)[number];
 
 /**
+ * Where a bot's owner turns run:
+ * `oppenheimer`, the engine in the API, or `host`, one headless Claude Code
+ * run in the bot's home folder on its home host. A contact's turn runs in
+ * the API whichever it is.
+ */
+export const BOT_RUNTIMES = ['oppenheimer', 'host'] as const;
+export type BotRuntime = (typeof BOT_RUNTIMES)[number];
+
+/**
+ * The providers whose bots can run on their host: Claude Code speaks
+ * Anthropic's API, and GLM's. A bot on another provider saved to `host` runs
+ * its turns in Oppenheimer.
+ */
+export const BOT_HOST_PROVIDERS = ['anthropic', 'glm'] as const;
+
+/** Whether a bot on `provider` can run its turns on its host. */
+export function botProviderRunsOnHost(provider: string): boolean {
+  return (BOT_HOST_PROVIDERS as readonly string[]).includes(provider);
+}
+
+/**
  * `PATCH /bots/:id`. A field left out is unchanged; `null` clears what can be
  * cleared. A `position` places the bot at that index inside its group (the new
  * one when `groupId` moves it), and the others close up around it; a move with
@@ -573,11 +612,11 @@ export const updateBotSchema = z.object({
   name: botNameSchema.optional(),
   description: botDescriptionSchema.optional(),
   avatarColor: botAvatarColorSchema.optional(),
-  /** The face it wears; `null` goes back to the one its id draws. */
+  /** The drawn face from before characters; the console no longer shows it. */
   avatarFace: botFaceSchema.nullable().optional(),
-  groupId: z.string().uuid().nullable().optional(),
+  groupId: uuidSchema.nullable().optional(),
   position: positionSchema.optional(),
-  homeHostId: z.string().uuid().nullable().optional(),
+  homeHostId: uuidSchema.nullable().optional(),
   /** Who answers the bot. A change of provider resets the model to that provider's default. */
   provider: botProviderSchema.optional(),
   /** A model id the provider's catalog lists; `null` is the provider's default. */
@@ -588,6 +627,8 @@ export const updateBotSchema = z.object({
   learnAutomatically: z.boolean().optional(),
   /** Where its urgent notices also go, beside the Inbox; `null` for the Inbox alone. */
   urgentNoticesTo: z.enum(BOT_URGENT_CHANNELS).nullable().optional(),
+  /** Where its owner turns run; `host` needs a home host on the Anthropic or GLM provider. */
+  runtime: z.enum(BOT_RUNTIMES).optional(),
   /** The whole set of sections it shows in; `[]` shows it in Employees only. */
   sections: botSectionsSchema.optional(),
 });
@@ -617,14 +658,21 @@ export const updateBotDocumentSchema = z.object({
 });
 export type UpdateBotDocumentDto = z.infer<typeof updateBotDocumentSchema>;
 
-/** `GET /bots/:id/documents/:name/revisions`: newest first, at most `limit`. */
+/**
+ * `GET /bots/:id/documents/:name/revisions?limit=&cursor=`: one page of a
+ * document's revisions, newest first. `cursor` is the previous page's
+ * `meta.nextCursor`, opaque, for the same document; the walk goes by
+ * revision number, so a revision written between two pages is neither
+ * skipped nor read twice.
+ */
 export const findBotDocumentRevisionsSchema = z.object({
   limit: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1)
     .max(BOT_REVISIONS_PAGE_MAX)
     .default(BOT_REVISIONS_PAGE_DEFAULT),
+  cursor: z.string().min(1).max(512).optional(),
 });
 export type FindBotDocumentRevisionsDto = z.infer<typeof findBotDocumentRevisionsSchema>;
 
@@ -658,7 +706,7 @@ export const BOT_TURN_STATUSES = ['queued', 'running', 'completed', 'cancelled',
 export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
 
 /** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
-export const BOT_TURN_IDLE_LIMIT_MS = 5 * 60_000;
+export const BOT_TURN_IDLE_LIMIT_MS = Duration.minutes(5).toMilliseconds();
 
 /**
  * Why a failed turn failed, as a kind the chat can act on: whether sending it
@@ -727,7 +775,7 @@ export const BOT_TURN_FAILURE_RETRIES: Readonly<Record<BotTurnFailure, boolean>>
 };
 
 /**
- * Which of a bot's waiting turns runs first (`BotQueueLanes`): yours, then what
+ * Which of a bot's waiting turns runs first: yours, then what
  * other bots sent it, then work nobody waits on. Within a lane, the oldest
  * first.
  */
@@ -1150,6 +1198,55 @@ export const BOT_FOLLOW_UP_STATE_MAX = 300;
 /** The longest evidence a check that found the condition met records. */
 export const BOT_FOLLOW_UP_EVIDENCE_MAX = 500;
 
+/** The most follow-ups one page of `GET /bots/:id/follow-ups` holds, and how many it holds unless asked. */
+export const BOT_FOLLOW_UPS_PAGE_MAX = 50;
+
+/**
+ * `GET /bots/:id/follow-ups?status=&limit=&cursor=`: one page of a bot's
+ * follow-ups, newest first, every status unless one is named. `cursor` is
+ * the previous page's `meta.nextCursor`, opaque, for the same `status`.
+ */
+export const findBotFollowUpsSchema = z.object({
+  status: z.enum(BOT_FOLLOW_UP_STATUSES).optional(),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(BOT_FOLLOW_UPS_PAGE_MAX)
+    .default(BOT_FOLLOW_UPS_PAGE_MAX),
+  cursor: z.string().min(1).max(512).optional(),
+});
+export type FindBotFollowUpsDto = z.infer<typeof findBotFollowUpsSchema>;
+
+/** Where a bot's job on its host ended up (`opp job start`). */
+export const BOT_JOB_EVENT_STATES = [
+  'succeeded',
+  'failed',
+  'cancelled',
+  'timed_out',
+  'lost',
+] as const;
+export type BotJobState = (typeof BOT_JOB_EVENT_STATES)[number];
+
+/**
+ * A job the bot started on its host ended: the line that opens the turn it
+ * wakes the bot with, in the conversation of the turn that started it.
+ */
+export interface BotJobEvent {
+  kind: 'job';
+  /** The job's id on its host (`j` and 12 hex digits). */
+  jobId: string;
+  name: string;
+  /** Its command as one line. */
+  command: string;
+  state: BotJobState;
+  /** Null when it never exited on its own (lost, ended for its time, cancelled). */
+  exitCode: number | null;
+  durationMs: number;
+  /** The paths it moved into place in the bot's home. */
+  published: string[];
+}
+
 /**
  * A bot checking back on something it delegated or waits on, from its own
  * `check_back` call: one line opening the
@@ -1202,6 +1299,8 @@ export const BOT_MODEL_CALL_PURPOSES = [
   'dream',
   'suggestion',
   'auto_review',
+  'skill_review',
+  'skill_curation',
 ] as const;
 export type BotModelCallPurpose = (typeof BOT_MODEL_CALL_PURPOSES)[number];
 
@@ -1410,7 +1509,7 @@ export const botSubagentProgressSchema = z.object({
   state: z.enum(BOT_SUBAGENT_PROGRESS_STATES),
   toolCalls: z.array(z.string()),
   /** Null while it waits for a slot. */
-  startedAt: z.string().datetime().nullable(),
+  startedAt: instantSchema.nullable(),
   /** Null until it has ended. */
   durationMs: z.number().int().nonnegative().nullable(),
 });
@@ -1474,28 +1573,9 @@ export type BotMessageEvent =
   | BotGoalEvent
   | BotLoopEvent
   | BotCheckBackEvent
+  | BotJobEvent
   | BotDreamEvent
   | BotCompactionEvent;
-
-/** The kinds of event, for a reader that checks one before trusting its fields. */
-export const BOT_MESSAGE_EVENT_KINDS = [
-  'approval',
-  'question',
-  'form',
-  'routine',
-  'bot_message',
-  'bot_reply',
-  'session',
-  'pull_request',
-  'github_ask',
-  'task',
-  'goal',
-  'loop',
-  'check_back',
-  'dream',
-  'compaction',
-] as const;
-export type BotMessageEventKind = (typeof BOT_MESSAGE_EVENT_KINDS)[number];
 
 /**
  * A message's length in characters: room for a pasted log or file of a
@@ -1537,7 +1617,7 @@ export interface BotAttachment {
 export const sendBotMessageSchema = z
   .object({
     content: z.string().trim().max(BOT_MESSAGE_MAX).default(''),
-    attachmentIds: z.array(z.string().uuid()).max(BOT_MESSAGE_IMAGES_MAX).default([]),
+    attachmentIds: z.array(uuidSchema).max(BOT_MESSAGE_IMAGES_MAX).default([]),
     /**
      * The sender's IANA time zone, from their browser. The turn tells the bot
      * the time there, so "tomorrow at 9" means the sender's 9. UTC when absent.
@@ -1567,13 +1647,13 @@ export type SendBotMessageDto = z.infer<typeof sendBotMessageSchema>;
  */
 export const findBotConversationSchema = z.object({
   limit: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1)
     .max(BOT_CONVERSATION_PAGE_MAX)
     .default(BOT_CONVERSATION_PAGE_DEFAULT),
   /** A message of the chat, the oldest the reader holds: the page ends just before it. */
-  before: z.string().uuid().optional(),
+  before: uuidSchema.optional(),
 });
 export type FindBotConversationDto = z.infer<typeof findBotConversationSchema>;
 
@@ -1873,7 +1953,7 @@ function isFormNumber(text: string): boolean {
  * within its bounds, an option it lists, an address, a day. The API decides
  * again on what is sent; this is what lets the form say so before.
  */
-function formFieldInputSchema(field: BotFormField): z.ZodType<string, z.ZodTypeDef, string> {
+function formFieldInputSchema(field: BotFormField): z.ZodType<string, string> {
   const base = z.string().trim();
   const filled = field.required ? base.min(1) : base;
   switch (field.kind) {
@@ -1910,7 +1990,7 @@ function formFieldInputSchema(field: BotFormField): z.ZodType<string, z.ZodTypeD
 /** A form's inputs as the person fills them: one entry of words per field id. */
 export function botFormInputSchema(
   spec: BotFormSpec,
-): z.ZodObject<Record<string, z.ZodType<string, z.ZodTypeDef, string>>> {
+): z.ZodObject<Record<string, z.ZodType<string, string>>> {
   return z.object(
     Object.fromEntries(spec.fields.map((field) => [field.id, formFieldInputSchema(field)])),
   );
@@ -2010,14 +2090,25 @@ export function namedBotApprovalDecision({
 export const denyBotApprovalSchema = decideBotApprovalSchema.pick({ note: true });
 export type DenyBotApprovalDto = z.infer<typeof denyBotApprovalSchema>;
 
-/** `GET /bots/:id/approvals`: newest first, every status unless one is named. */
+/** The most approvals one page of `GET /bots/:id/approvals` holds, and how many it holds unless asked. */
+export const BOT_APPROVALS_PAGE_MAX = 50;
+
+/**
+ * `GET /bots/:id/approvals?status=&limit=&cursor=`: one page of a bot's
+ * approvals, newest first, every status unless one is named. `cursor` is the
+ * previous page's `meta.nextCursor`, opaque, for the same `status`.
+ */
 export const findBotApprovalsSchema = z.object({
   status: z.enum(BOT_APPROVAL_STATUSES).optional(),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(BOT_APPROVALS_PAGE_MAX)
+    .default(BOT_APPROVALS_PAGE_MAX),
+  cursor: z.string().min(1).max(512).optional(),
 });
 export type FindBotApprovalsDto = z.infer<typeof findBotApprovalsSchema>;
-
-/** The most approvals one read returns, newest first. */
-export const BOT_APPROVALS_PAGE_MAX = 50;
 
 /**
  * `GET /bot-approvals`: the workspace's approvals across its bots, in one
@@ -2028,7 +2119,18 @@ export const findWorkspaceBotApprovalsSchema = z.object({
 });
 export type FindWorkspaceBotApprovalsDto = z.infer<typeof findWorkspaceBotApprovalsSchema>;
 
-/** The most approvals the workspace read returns, newest first. */
+/** `GET /bot-approvals/page`: the same status, walked by cursor. */
+export const findWorkspaceBotApprovalsPageSchema = findWorkspaceBotApprovalsSchema.extend(
+  listPageSchema.shape,
+);
+export type FindWorkspaceBotApprovalsPageDto = z.infer<typeof findWorkspaceBotApprovalsPageSchema>;
+
+/**
+ * The most approvals the workspace read returns, newest first, in a status
+ * other than `pending`: those are a history no client lists. `pending` has no
+ * cap, since a bot holds one pending approval at most (`UQ_bot_approval_pending`),
+ * so the read is bounded by the bots the caller may read.
+ */
 export const WORKSPACE_BOT_APPROVALS_MAX = 100;
 
 /**
@@ -2039,17 +2141,14 @@ export const WORKSPACE_BOT_APPROVALS_MAX = 100;
  */
 export const BOT_NOTICE_TEXT_MAX = 500;
 
-/** The most notices the workspace read (`GET /bot-notices`) returns, newest first. */
-export const WORKSPACE_BOT_NOTICES_MAX = 50;
-
 /** One bot's latest notice, as the workspace read answers it. */
 export const workspaceBotNoticeSchema = z.object({
-  id: z.string().uuid(),
-  botId: z.string().uuid(),
+  id: uuidSchema,
+  botId: uuidSchema,
   botName: z.string(),
   text: z.string().min(1).max(BOT_NOTICE_TEXT_MAX),
   /** When it came. */
-  at: z.string().datetime(),
+  at: instantSchema,
 });
 export type WorkspaceBotNotice = z.infer<typeof workspaceBotNoticeSchema>;
 
@@ -2154,6 +2253,29 @@ export const updatePersonAboutSchema = z.object({
 });
 export type UpdatePersonAboutDto = z.infer<typeof updatePersonAboutSchema>;
 
+/** The most facts one page of `GET /bot-memory/person/facts` holds. */
+export const PERSON_FACTS_PAGE_MAX = 100;
+/** How many facts a page holds unless `limit` says otherwise. */
+export const PERSON_FACTS_PAGE_DEFAULT = 50;
+
+/**
+ * `GET /bot-memory/person/facts?limit=&cursor=`: one page of the facts about
+ * the caller that any bot of theirs keeps, newest first. `cursor` is the
+ * previous page's `meta.nextCursor`, opaque; the walk goes by
+ * `(createdAt, id)`, so a fact saved or forgotten between two pages is
+ * neither skipped nor read twice.
+ */
+export const findPersonFactsSchema = z.object({
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(PERSON_FACTS_PAGE_MAX)
+    .default(PERSON_FACTS_PAGE_DEFAULT),
+  cursor: z.string().min(1).max(512).optional(),
+});
+export type FindPersonFactsDto = z.infer<typeof findPersonFactsSchema>;
+
 /** The most UTF-16 code units a reaction holds: the longest family or flag sequence, with room. */
 export const BOT_REACTION_MAX = 32;
 
@@ -2177,3 +2299,28 @@ export const reactToBotMessageSchema = z.object({
   emoji: z.string().refine(isReactionEmoji, { message: 'A reaction is one emoji' }).nullable(),
 });
 export type ReactToBotMessageDto = z.infer<typeof reactToBotMessageSchema>;
+
+/** The page `GET /bots` and `GET /bot-groups` answer when asked for no size. */
+export const BOTS_PAGE_SIZE = 50;
+/** The longest `q` `GET /bots` and `GET /bot-groups` take: a name is at most this long. */
+export const BOTS_QUERY_MAX = 200;
+
+/**
+ * `GET /bots` and `GET /bot-groups`: one page of the workspace's bots in the
+ * Employees order (or of its groups, in sidebar order), by page number, as a
+ * reorder can move a row between pages. `q` keeps those whose name holds the
+ * term, case-insensitive and literally (`%` and `_` are letters, not
+ * wildcards).
+ */
+export const listBotsQuerySchema = z.object({
+  // A NUL can come in a query string and Postgres refuses it in a text parameter.
+  q: z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', ''))
+    .pipe(z.string().trim().max(BOTS_QUERY_MAX))
+    .optional(),
+  page: z.coerce.number<number>().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number<number>().int().min(1).max(PAGINATION.MAX_LIMIT).default(BOTS_PAGE_SIZE),
+});
+
+export type ListBotsQueryDto = z.infer<typeof listBotsQuerySchema>;

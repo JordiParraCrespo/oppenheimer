@@ -2,4 +2,4 @@
 
 <!-- fragment: owner-lacks-permission -->
 
-Not run: {{tool}} needs the "{{permissionName}}" permission ({{scope}}), and the person you act for does not have it in this workspace. Nothing was done. Tell them they need that permission granted to them by whoever manages roles in the workspace, and that you can do it once it is. Do not try to do it another way, and do not call {{tool}} again in this turn.
+Not run: {{tool}} needs the "{{permissionName}}" permission ({{scope}}), and the person you act for does not have it in this workspace. Nothing was done. Tell them it must be granted to them by whoever manages roles in the workspace, and that you can do it once it is. Do not try another way, and do not call {{tool}} again in this turn.

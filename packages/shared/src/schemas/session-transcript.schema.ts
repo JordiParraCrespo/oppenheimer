@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { absoluteUrlSchema, instantSchema } from './scalars.js';
 
 /**
  * A session's conversation, as its agent wrote it, read a page at a time
@@ -86,7 +87,7 @@ export const listSessionTranscriptQuerySchema = z.object({
   /** Where the last page ended (`nextCursor`); omit to start where `from` says. */
   cursor: z.string().min(1).max(SESSION_TRANSCRIPT_CURSOR_MAX).optional(),
   limit: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1)
     .max(SESSION_TRANSCRIPT_PAGE_MAX)
@@ -112,7 +113,7 @@ export type SessionTranscriptPart = z.infer<typeof sessionTranscriptPartSchema>;
 export const sessionTranscriptEntrySchema = z.object({
   /** The agent's own id for the line, when it has one. */
   id: z.string().nullable(),
-  at: z.string().datetime().nullable(),
+  at: instantSchema.nullable(),
   role: z.enum(SESSION_TRANSCRIPT_ROLES),
   parts: z.array(sessionTranscriptPartSchema),
 });
@@ -124,7 +125,7 @@ export const sessionTranscriptPageSchema = z.object({
   /** The host's own code or words for a refusal, when there is one. */
   detail: z.string().nullable(),
   /** Where the conversation can be read instead, for a session at its vendor. */
-  vendorUrl: z.string().url().nullable(),
+  vendorUrl: absoluteUrlSchema.nullable(),
   entries: z.array(sessionTranscriptEntrySchema),
   /** Pass as `cursor` for what follows; null when nothing could be read. */
   nextCursor: z.string().nullable(),

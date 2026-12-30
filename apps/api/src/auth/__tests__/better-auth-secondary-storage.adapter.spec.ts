@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import type Redis from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import {
   betterAuthSecondaryStorage,
   bindSessionStore,
@@ -12,24 +12,24 @@ const TOKEN = 'Xk3live-session-token-value';
 const hashed = (key: string) => `ba:${createHash('sha256').update(key).digest('hex')}`;
 
 function fakeRedis() {
-  return {
+  return redisFake({
     get: vi.fn().mockResolvedValue(null),
     set: vi.fn().mockResolvedValue('OK'),
     del: vi.fn().mockResolvedValue(1),
-  };
+  });
 }
 
 describe('Better Auth secondary storage', () => {
   let redis: ReturnType<typeof fakeRedis>;
-  let binding: { onModuleDestroy(): void };
+  let binding: { onApplicationShutdown(): void };
 
   beforeEach(() => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     redis = fakeRedis();
-    binding = bindSessionStore(redis as unknown as Redis);
+    binding = bindSessionStore(redis);
   });
 
-  afterEach(() => binding.onModuleDestroy());
+  afterEach(() => binding.onApplicationShutdown());
 
   it('keys every entry by a SHA-256 digest under ba:, never the raw token', async () => {
     await betterAuthSecondaryStorage.set(TOKEN, '{}', 60);
@@ -88,7 +88,7 @@ describe('Better Auth secondary storage', () => {
   });
 
   it('is absent until bound, and after the binding is released', async () => {
-    binding.onModuleDestroy();
+    binding.onApplicationShutdown();
 
     await expect(betterAuthSecondaryStorage.get(TOKEN)).resolves.toBeNull();
     await betterAuthSecondaryStorage.set(TOKEN, '{}', 60);
@@ -101,12 +101,27 @@ describe('Better Auth secondary storage', () => {
 
   it('keeps a newer binding when an older one is released', async () => {
     const newer = fakeRedis();
-    const second = bindSessionStore(newer as unknown as Redis);
+    const second = bindSessionStore(newer);
 
-    binding.onModuleDestroy();
+    binding.onApplicationShutdown();
     await betterAuthSecondaryStorage.get(TOKEN);
 
     expect(newer.get).toHaveBeenCalled();
-    second.onModuleDestroy();
+    second.onApplicationShutdown();
+  });
+
+  it('warns once per fault it works around, never with the token it keys by', async () => {
+    redis.get.mockRejectedValueOnce(new Error('redis down'));
+    redis.set.mockRejectedValueOnce(new Error('redis down'));
+    const warn = vi.mocked(Logger.prototype.warn);
+    warn.mockClear();
+
+    await betterAuthSecondaryStorage.get(TOKEN);
+    await betterAuthSecondaryStorage.set(TOKEN, '{}', 60);
+
+    expect(warn.mock.calls).toStrictEqual([
+      [{ message: 'Session store read failed; answering from the database', error: 'redis down' }],
+      [{ message: 'Session store write failed', error: 'redis down' }],
+    ]);
   });
 });

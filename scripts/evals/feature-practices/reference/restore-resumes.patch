@@ -1,0 +1,743 @@
+diff --git a/.changeset/project-restore-resumes-automations.md b/.changeset/project-restore-resumes-automations.md
+new file mode 100644
+index 00000000..a48aceb0
+--- /dev/null
++++ b/.changeset/project-restore-resumes-automations.md
+@@ -0,0 +1,10 @@
++---
++'@oppenheimer/api': minor
++'@oppenheimer/api-client': patch
++'@oppenheimer/shared': patch
++---
++
++Restoring a project resumes the automations its archive paused, each schedule
++from its next slot. Automations a person paused, or that were paused for any
++other reason, stay paused, and so does one moved to another project while its
++own was archived. `restore_project` and `archive_project` tell the bot so.
+diff --git a/.changeset/project-restore.md b/.changeset/project-restore.md
+index 11bddb64..2917da55 100644
+--- a/.changeset/project-restore.md
++++ b/.changeset/project-restore.md
+@@ -6,6 +6,6 @@
+ An archived project can be restored. `POST /v1/projects/{id}/restore`
+ (`restoreProject` in the client) brings the same row back with its slug, so
+ nothing is reissued, and announces `project.changed`; restoring an active
+-project changes nothing. The automations its archive paused stay paused.
++project changes nothing.
+ A bot does it with `restore_project`, which runs like the other project
+ writes, and `archive_project` no longer says an archive is final.
+diff --git a/apps/api/openapi.json b/apps/api/openapi.json
+index 62f609c3..ad4aaaaa 100644
+--- a/apps/api/openapi.json
++++ b/apps/api/openapi.json
+@@ -11420,7 +11420,7 @@
+     },
+     "/api/v1/projects/{id}/restore": {
+       "post": {
+-        "description": "Brings an archived project back with its slug, so sessions can be started in it again. Restoring an active project changes nothing. The automations its archive paused stay paused.",
++        "description": "Brings an archived project back with its slug, so sessions can be started in it again. Restoring an active project changes nothing. The automations its archive paused resume, each schedule from its next slot; those paused by a person or for another reason stay paused.",
+         "operationId": "restoreProject",
+         "parameters": [
+           {
+diff --git a/apps/api/src/automations/__tests__/automation-domain.spec.ts b/apps/api/src/automations/__tests__/automation-domain.spec.ts
+index 8b330caf..8254397d 100644
+--- a/apps/api/src/automations/__tests__/automation-domain.spec.ts
++++ b/apps/api/src/automations/__tests__/automation-domain.spec.ts
+@@ -96,6 +96,20 @@ describe('the automation aggregate', () => {
+     expect(entity.nextRunAt()?.toISOString()).toBe('2026-10-06T07:00:00.000Z');
+   });
+ 
++  it('waits for a person once moved out of the archived project that paused it', () => {
++    const entity = automation();
++    entity.pause('project_archived', now);
++    entity.reviseSession({ projectId: 'project-1' }, 'user-1', now);
++    expect(entity.pausedReason).toBe('project_archived');
++    entity.reviseSession({ projectId: 'project-2' }, 'user-1', now);
++    expect(entity.pausedReason).toBe('user');
++
++    const unpaired = automation();
++    unpaired.pause('host_unpaired', now);
++    unpaired.reviseSession({ projectId: 'project-2' }, 'user-1', now);
++    expect(unpaired.pausedReason).toBe('host_unpaired');
++  });
++
+   it('makes a new revision only for what a run executes', () => {
+     const entity = automation();
+     entity.change({ name: 'Renamed', triggers: [daily(6)] }, now);
+diff --git a/apps/api/src/automations/__tests__/automations.integration.spec.ts b/apps/api/src/automations/__tests__/automations.integration.spec.ts
+index 878e209d..03398206 100644
+--- a/apps/api/src/automations/__tests__/automations.integration.spec.ts
++++ b/apps/api/src/automations/__tests__/automations.integration.spec.ts
+@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
+ import { ConfigService } from '@nestjs/config';
+ import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
+ import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/shared/automations';
+-import { Some } from 'oxide.ts';
++import { None, Some } from 'oxide.ts';
+ import { DataSource, type EntityManager } from 'typeorm';
+ import { useTestDatabase } from '../../__tests__/integration-services';
+ import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
+@@ -11,9 +11,13 @@ import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-sup
+ import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+ import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
+ import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
++import { projectLookupFake } from '../../projects/__tests__/projects-ports.spec-support';
++import { ProjectEntity } from '../../projects/domain/project.entity';
+ import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
+ import { BranchSessionBotsResolver } from '../application/branch-session-bots.resolver';
+ import { PasswordResetRevokesWebhooksDomainEventHandler } from '../application/event-handlers/password-reset.domain-event-handler';
++import { ProjectArchivedPausesAutomationsDomainEventHandler } from '../application/event-handlers/project-archived.domain-event-handler';
++import { ProjectRestoredResumesAutomationsDomainEventHandler } from '../application/event-handlers/project-restored.domain-event-handler';
+ import { AutomationMapper } from '../automation.mapper';
+ import { AutomationRunMapper } from '../automation-run.mapper';
+ import { FireDueSchedulesCommand } from '../commands/fire-due-schedules/fire-due-schedules.command';
+@@ -1719,5 +1723,37 @@ describe('automations: firing under the caps, and the runs list (integration)',
+         [],
+       );
+     });
++
++    it('stores the next slot again when a restore resumes what the archive paused, and only that', async () => {
++      const report = await createAutomation([hourly(0)]);
++      const read = async (id: string) => (await automations.findOneByIdForSystem(id)).unwrap();
++      const byHand = await read((await createAutomation([hourly(30)])).id);
++      byHand.pause('user', new Date());
++      await automations.save(byHand, byHand.version);
++      const event = { aggregateId: projectId, organizationId };
++
++      await new ProjectArchivedPausesAutomationsDomainEventHandler(
++        automations,
++        projectLookupFake({ findOneById: async () => None }),
++      ).handle(event);
++      expect((await read(report.id)).pausedReason).toBe('project_archived');
++      expect((await read(report.id)).nextRunAt()).toBeNull();
++
++      const restored = ProjectEntity.createNew({
++        organizationId,
++        name: 'Atlas',
++        slug: 'atlas',
++        repositories: [],
++      });
++      await new ProjectRestoredResumesAutomationsDomainEventHandler(
++        automations,
++        projectLookupFake({ findOneById: async () => Some(restored) }),
++      ).handle(event);
++
++      expect((await read(report.id)).isPaused).toBe(false);
++      expect((await read(report.id)).nextRunAt()?.getTime()).toBeGreaterThan(Date.now());
++      expect((await read(byHand.id)).pausedReason).toBe('user');
++      expect((await read(byHand.id)).nextRunAt()).toBeNull();
++    });
+   });
+ });
+diff --git a/apps/api/src/automations/__tests__/project-restored.domain-event-handler.spec.ts b/apps/api/src/automations/__tests__/project-restored.domain-event-handler.spec.ts
+new file mode 100644
+index 00000000..d3aa6217
+--- /dev/null
++++ b/apps/api/src/automations/__tests__/project-restored.domain-event-handler.spec.ts
+@@ -0,0 +1,95 @@
++import { AUTOMATION_PAUSED_REASONS } from '@oppenheimer/shared/automations';
++import { None, Some } from 'oxide.ts';
++import { describe, expect, it } from 'vitest';
++import { projectLookupFake } from '../../projects/__tests__/projects-ports.spec-support';
++import { ProjectEntity } from '../../projects/domain/project.entity';
++import { ProjectRestoredResumesAutomationsDomainEventHandler } from '../application/event-handlers/project-restored.domain-event-handler';
++import type { AutomationEntity } from '../domain/automation.entity';
++import type { AutomationPausedReason } from '../domain/automation.types';
++import { sessionAutomation } from './automation-rows.spec-support';
++import { automationRepositoryFake } from './automations-ports.spec-support';
++
++/**
++ * Restoring a project resumes what its archive paused, and nothing else. What
++ * breaks this: a morning report that stays silent after the restore, one a person
++ * paused that starts running, or a late delivery that starts work in a project
++ * archived again. Synthetic data.
++ */
++const EVENT = { aggregateId: 'project-1', organizationId: 'org-1' };
++
++function pausedFor(reason: AutomationPausedReason, id?: string) {
++  const automation = sessionAutomation({}, id);
++  automation.pause(reason, new Date());
++  return automation;
++}
++
++function setup(
++  found: AutomationEntity[],
++  { archivedAgain = false, conflicts }: { archivedAgain?: boolean; conflicts?: string } = {},
++) {
++  const project = ProjectEntity.createNew({
++    organizationId: 'org-1',
++    name: 'Apollo',
++    slug: 'apollo',
++    repositories: [],
++  });
++  const automations = automationRepositoryFake({
++    findLiveInProjectForSystem: async () => found,
++    save: async ({ id }) => (id === conflicts ? 'conflict' : 'saved'),
++  });
++  const projects = projectLookupFake({
++    findOneById: async () => (archivedAgain ? None : Some(project)),
++  });
++  return {
++    handler: new ProjectRestoredResumesAutomationsDomainEventHandler(automations, projects),
++    automations,
++  };
++}
++
++describe('ProjectRestoredResumesAutomationsDomainEventHandler', () => {
++  it('resumes what the archive paused, once however often it is delivered', async () => {
++    const report = pausedFor('project_archived');
++    const { handler, automations } = setup([report]);
++    expect(report.nextRunAt()).toBeNull();
++
++    await handler.handle(EVENT);
++    await handler.handle(EVENT);
++
++    expect(report.isPaused).toBe(false);
++    expect(report.nextRunAt()?.getTime()).toBeGreaterThan(Date.now());
++    expect(automations.save).toHaveBeenCalledTimes(1);
++  });
++
++  it.each(AUTOMATION_PAUSED_REASONS.filter((reason) => reason !== 'project_archived'))(
++    'leaves one paused for %s as it is',
++    async (reason) => {
++      const automation = pausedFor(reason);
++      const { handler, automations } = setup([automation]);
++
++      await handler.handle(EVENT);
++
++      expect(automation.pausedReason).toBe(reason);
++      expect(automations.save).not.toHaveBeenCalled();
++    },
++  );
++
++  it('resumes nothing when the project was archived again before the delivery', async () => {
++    const automation = pausedFor('project_archived');
++    const { handler, automations } = setup([automation], { archivedAgain: true });
++
++    await handler.handle(EVENT);
++
++    expect(automation.isPaused).toBe(true);
++    expect(automations.save).not.toHaveBeenCalled();
++  });
++
++  it('resumes the rest when one was edited underneath, and fails so the event is delivered again', async () => {
++    const { handler, automations } = setup(
++      [pausedFor('project_archived', 'a1'), pausedFor('project_archived', 'a2')],
++      { conflicts: 'a1' },
++    );
++
++    await expect(handler.handle(EVENT)).rejects.toMatchObject({ code: 'AUTOMATIONS_003' });
++    expect(automations.save.mock.calls.map(([{ id }]) => id)).toEqual(['a1', 'a2']);
++  });
++});
+diff --git a/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts b/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
+new file mode 100644
+index 00000000..3dc61c6f
+--- /dev/null
++++ b/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
+@@ -0,0 +1,66 @@
++import { Inject, Injectable, Logger } from '@nestjs/common';
++import { OnEvent } from '@nestjs/event-emitter';
++import { emptyScope } from '@oppenheimer/backend-authz';
++import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
++import { ProjectRestoredDomainEvent } from '../../../projects/domain/events/project-restored.domain-event';
++import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
++import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
++import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
++import { AutomationVersionConflictError } from '../automation-errors.factory';
++
++/**
++ * Restoring a project resumes the automations its archive paused, each schedule
++ * from its next slot. The stored reason tells them apart: one paused by a person,
++ * or for anything else, stays paused. One that cannot be saved does not hold back
++ * the rest; its failure is thrown after them, and the next delivery reads it again.
++ *
++ * A delivery can come after the project was archived again: it resumes nothing.
++ */
++@Injectable()
++export class ProjectRestoredResumesAutomationsDomainEventHandler {
++  private readonly logger = new Logger(ProjectRestoredResumesAutomationsDomainEventHandler.name);
++
++  constructor(
++    @Inject(AUTOMATION_REPOSITORY)
++    private readonly automations: AutomationRepositoryPort,
++    @Inject(PROJECT_LOOKUP)
++    private readonly projects: ProjectLookupPort,
++  ) {}
++
++  @OnEvent(ProjectRestoredDomainEvent.name, { suppressErrors: false })
++  async handle(
++    event: Pick<ProjectRestoredDomainEvent, 'aggregateId' | 'organizationId'>,
++  ): Promise<void> {
++    // Every member of a workspace sees its projects, so no person has to be named.
++    const scope = emptyScope('', event.organizationId);
++    if ((await this.projects.findOneById(scope, event.aggregateId)).isNone()) return;
++    const now = new Date();
++    const affected = await this.automations.findLiveInProjectForSystem(
++      event.organizationId,
++      event.aggregateId,
++    );
++    let resumed = 0;
++    const failures: unknown[] = [];
++    for (const automation of affected) {
++      if (automation.pausedReason !== 'project_archived') continue;
++      automation.resume(now);
++      try {
++        // Not `saveForSystem`, which drops a lost race: nothing else would resume this one.
++        if ((await this.automations.save(automation, automation.version)) === 'conflict') {
++          throw new AutomationVersionConflictError();
++        }
++        resumed += 1;
++      } catch (error) {
++        failures.push(error);
++      }
++    }
++    if (resumed > 0) {
++      this.logger.log({
++        message: 'resumed the automations of a restored project',
++        projectId: event.aggregateId,
++        resumed,
++      });
++    }
++    if (failures.length > 0) throw failures[0];
++  }
++}
+diff --git a/apps/api/src/automations/automations.module.ts b/apps/api/src/automations/automations.module.ts
+index f84b0bf5..60cf2a1a 100644
+--- a/apps/api/src/automations/automations.module.ts
++++ b/apps/api/src/automations/automations.module.ts
+@@ -27,6 +27,7 @@ import { ExternalEventReceivedDomainEventHandler } from './application/event-han
+ import { HostUnpairedPausesAutomationsDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
+ import { PasswordResetRevokesWebhooksDomainEventHandler } from './application/event-handlers/password-reset.domain-event-handler';
+ import { ProjectArchivedPausesAutomationsDomainEventHandler } from './application/event-handlers/project-archived.domain-event-handler';
++import { ProjectRestoredResumesAutomationsDomainEventHandler } from './application/event-handlers/project-restored.domain-event-handler';
+ import { SlackAccessLostPausesRoutinesDomainEventHandler } from './application/event-handlers/slack-access-lost.domain-event-handler';
+ import { OwnerScopeResolver } from './application/owner-scope.resolver';
+ import { RoutineWebhookResolver } from './application/routine-webhook.resolver';
+@@ -226,6 +227,7 @@ const queryHandlers: Provider[] = [
+     ExternalEventReceivedDomainEventHandler,
+     HostUnpairedPausesAutomationsDomainEventHandler,
+     ProjectArchivedPausesAutomationsDomainEventHandler,
++    ProjectRestoredResumesAutomationsDomainEventHandler,
+     SlackAccessLostPausesRoutinesDomainEventHandler,
+     PasswordResetRevokesWebhooksDomainEventHandler,
+     AutomationRunsProcessor,
+diff --git a/apps/api/src/automations/domain/automation.entity.ts b/apps/api/src/automations/domain/automation.entity.ts
+index ada7f21b..4b00db9f 100644
+--- a/apps/api/src/automations/domain/automation.entity.ts
++++ b/apps/api/src/automations/domain/automation.entity.ts
+@@ -281,7 +281,9 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
+ 
+   /**
+    * Edit a session automation's own part. A change to anything a run
+-   * executes is the next revision; the project is edited in place.
++   * executes is the next revision; the project is edited in place. One its old
++   * project's archive paused stays paused, now for a person to resume: a
++   * restore of the new project did not pause it and must not start it.
+    */
+   reviseSession(changes: SessionChanges, by: string, now: Date): void {
+     this.assertLive();
+@@ -294,7 +296,11 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
+         ? nextSessionRevision(target.revision, changes.revision, by, now)
+         : target.revision;
+     this.revised = this.revised || revision !== target.revision;
+-    this.props.target = { ...target, projectId: changes.projectId ?? target.projectId, revision };
++    const projectId = changes.projectId ?? target.projectId;
++    if (projectId !== target.projectId && this.props.pausedReason === 'project_archived') {
++      this.props.pausedReason = 'user';
++    }
++    this.props.target = { ...target, projectId, revision };
+     this.touch();
+   }
+ 
+diff --git a/apps/api/src/bots-chat/application/__tests__/bot-project-tools.factory.spec.ts b/apps/api/src/bots-chat/application/__tests__/bot-project-tools.factory.spec.ts
+index eb78ba10..b05e0767 100644
+--- a/apps/api/src/bots-chat/application/__tests__/bot-project-tools.factory.spec.ts
++++ b/apps/api/src/bots-chat/application/__tests__/bot-project-tools.factory.spec.ts
+@@ -398,7 +398,7 @@ describe('BotProjectToolsFactory', () => {
+       expect(command.scope).toBe(owner);
+       expect(command.projectId).toBe(ARCHIVED_ID);
+       expect(result.content).toContain(`Restored project ${ARCHIVED_ID} "Old site"`);
+-      expect(result.content).toContain('automations its archive paused are still paused');
++      expect(result.content).toContain('automations its archive paused are resuming');
+       expect(context.approvals.request).not.toHaveBeenCalled();
+     });
+ 
+diff --git a/apps/api/src/bots-chat/application/bot-project-tools.factory.ts b/apps/api/src/bots-chat/application/bot-project-tools.factory.ts
+index dd5e4efa..a77b15f2 100644
+--- a/apps/api/src/bots-chat/application/bot-project-tools.factory.ts
++++ b/apps/api/src/bots-chat/application/bot-project-tools.factory.ts
+@@ -79,8 +79,7 @@ const allowSameNameInput = z
+  * nothing new, a project another workspace owns is not found. Making, changing,
+  * restoring and moving stay inside Oppenheimer and can be put back, so they run
+  * under Auto; archiving stops work from being started and pauses
+- * automations that a restore leaves paused, so it asks every time, under every
+- * preset.
++ * the project's automations, so it asks every time, under every preset.
+  */
+ @Injectable()
+ export class BotProjectToolsFactory implements BotToolArea {
+@@ -225,7 +224,7 @@ export class BotProjectToolsFactory implements BotToolArea {
+       },
+       summarize: async (input, context) => {
+         const project = await this.project(context, input.project_id);
+-        return `Archive the project "${project.name}" (${project.slug}). Nothing new can go in it and its automations are paused; a restore brings it back, but not its automations`;
++        return `Archive the project "${project.name}" (${project.slug}). Nothing new can go in it and its automations are paused; a restore brings it back and resumes them`;
+       },
+       run: async (input, context) => {
+         const project = await this.commandBus.execute<ArchiveProjectCommand, ProjectEntity>(
+diff --git a/apps/api/src/bots-chat/domain/prompts/plan/tools-projects.md b/apps/api/src/bots-chat/domain/prompts/plan/tools-projects.md
+index 9ba348b1..d2559b7e 100644
+--- a/apps/api/src/bots-chat/domain/prompts/plan/tools-projects.md
++++ b/apps/api/src/bots-chat/domain/prompts/plan/tools-projects.md
+@@ -84,7 +84,7 @@ Nothing to change: pass at least one of name, repositories, default_host_id or d
+ 
+ Archives a project: nothing new starts or lists in it, and its automations pause.
+ 
+-Archives a project. Nothing new can be started or listed in it, its automations are paused, and its tasks and closed sessions stay where they are. It is refused while the project has sessions that are not closed: move them with move_session, or close them first. Projects are never deleted; archiving is what the console calls deleting. It asks the person first, on every call, unless their permissions let it run, so make sure in the chat that they mean it. restore_project brings it back with its name and slug, but its automations stay paused until the person resumes them.
++Archives a project. Nothing new can be started or listed in it, its automations are paused, and its tasks and closed sessions stay where they are. It is refused while the project has sessions that are not closed: move them with move_session, or close them first. Projects are never deleted; archiving is what the console calls deleting. It asks the person first, on every call, unless their permissions let it run, so make sure in the chat that they mean it. restore_project brings it back with its name and slug, and resumes the automations the archive paused.
+ 
+ Limits: none.
+ 
+@@ -112,7 +112,7 @@ Archived project {{id}} "{{name}}". Its tasks and past sessions stay listed unde
+ 
+ Brings an archived project back, so work can start in it again.
+ 
+-Restores an archived project (list_projects with include_archived shows them). Work can be started and listed in it again, with its name, slug, repositories, tasks and past sessions as they were. The automations its archive paused stay paused until the person resumes them: say so, and point the person at them (list_automations with its project_id). Restoring an active project changes nothing. When the person names an archived project loosely and more than one fits, ask which.
++Restores an archived project (list_projects with include_archived shows them). Work can be started and listed in it again, with its name, slug, repositories, tasks and past sessions as they were. The automations its archive paused resume, each schedule from its next slot; ones the person paused, or that were paused for another reason, stay paused (list_automations with its project_id shows which). Restoring an active project changes nothing. When the person names an archived project loosely and more than one fits, ask which.
+ 
+ Limits: none.
+ 
+@@ -126,7 +126,7 @@ Project {{id}} "{{name}}" is not archived, so nothing changed. Work can already
+ 
+ <!-- fragment: restore-project-restored-project-work -->
+ 
+-Restored project {{id}} "{{name}}"; work can be started in it again. The automations its archive paused are still paused.
++Restored project {{id}} "{{name}}"; work can be started in it again. The automations its archive paused are resuming; any paused for another reason stay paused.
+ {{describeProjectInFull}}
+ 
+ <!-- fragment: move-session -->
+diff --git a/apps/api/src/bots-chat/domain/prompts/prompts.gen.ts b/apps/api/src/bots-chat/domain/prompts/prompts.gen.ts
+index 2f963f99..12b6f84d 100644
+--- a/apps/api/src/bots-chat/domain/prompts/prompts.gen.ts
++++ b/apps/api/src/bots-chat/domain/prompts/prompts.gen.ts
+@@ -3222,16 +3222,16 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
+   "plan/tools-projects.update-project-default-host-id": "The host a new session is offered (from list_hosts), or null to clear. Default unchanged.",
+   "plan/tools-projects.update-project-default-agent": "The agent a new session is offered, or null to clear. Default unchanged.",
+   "plan/tools-projects.update-project-message": "Nothing to change: pass at least one of name, repositories, default_host_id or default_agent.",
+-  "plan/tools-projects.archive-project": "Archives a project: nothing new starts or lists in it, and its automations pause.\n\nArchives a project. Nothing new can be started or listed in it, its automations are paused, and its tasks and closed sessions stay where they are. It is refused while the project has sessions that are not closed: move them with move_session, or close them first. Projects are never deleted; archiving is what the console calls deleting. It asks the person first, on every call, unless their permissions let it run, so make sure in the chat that they mean it. restore_project brings it back with its name and slug, but its automations stay paused until the person resumes them.\n\nLimits: none.",
++  "plan/tools-projects.archive-project": "Archives a project: nothing new starts or lists in it, and its automations pause.\n\nArchives a project. Nothing new can be started or listed in it, its automations are paused, and its tasks and closed sessions stay where they are. It is refused while the project has sessions that are not closed: move them with move_session, or close them first. Projects are never deleted; archiving is what the console calls deleting. It asks the person first, on every call, unless their permissions let it run, so make sure in the chat that they mean it. restore_project brings it back with its name and slug, and resumes the automations the archive paused.\n\nLimits: none.",
+   "plan/tools-projects.archive-project-project-id": "The project to archive (from list_projects). Required.",
+   "plan/tools-projects.archive-unassigned": "The Unassigned project is where work with no project goes, so it cannot be archived. Nothing changed.",
+   "plan/tools-projects.archive-already-archived": "Project \"{{name}}\" is already archived. Nothing changed; restore_project brings it back.",
+   "plan/tools-projects.archive-open-sessions": "Project \"{{name}}\" still has sessions that are not closed: {{listed}}. Nothing was archived. Ask the person whether to move them to another project (move_session) or close them first.",
+   "plan/tools-projects.archive-project-archived-project-tasks": "Archived project {{id}} \"{{name}}\". Its tasks and past sessions stay listed under it; list_projects shows it only with include_archived.",
+-  "plan/tools-projects.restore-project": "Brings an archived project back, so work can start in it again.\n\nRestores an archived project (list_projects with include_archived shows them). Work can be started and listed in it again, with its name, slug, repositories, tasks and past sessions as they were. The automations its archive paused stay paused until the person resumes them: say so, and point the person at them (list_automations with its project_id). Restoring an active project changes nothing. When the person names an archived project loosely and more than one fits, ask which.\n\nLimits: none.",
++  "plan/tools-projects.restore-project": "Brings an archived project back, so work can start in it again.\n\nRestores an archived project (list_projects with include_archived shows them). Work can be started and listed in it again, with its name, slug, repositories, tasks and past sessions as they were. The automations its archive paused resume, each schedule from its next slot; ones the person paused, or that were paused for another reason, stay paused (list_automations with its project_id shows which). Restoring an active project changes nothing. When the person names an archived project loosely and more than one fits, ask which.\n\nLimits: none.",
+   "plan/tools-projects.restore-project-project-id": "An archived project id, from list_projects with include_archived. Required.",
+   "plan/tools-projects.restore-not-archived": "Project {{id}} \"{{name}}\" is not archived, so nothing changed. Work can already be started in it.",
+-  "plan/tools-projects.restore-project-restored-project-work": "Restored project {{id}} \"{{name}}\"; work can be started in it again. The automations its archive paused are still paused.\n{{describeProjectInFull}}",
++  "plan/tools-projects.restore-project-restored-project-work": "Restored project {{id}} \"{{name}}\"; work can be started in it again. The automations its archive paused are resuming; any paused for another reason stay paused.\n{{describeProjectInFull}}",
+   "plan/tools-projects.move-session": "Moves a session to another project, or to Unassigned.\n\nMoves a session to another project, or to Unassigned when project_id is null. Only the project it is filed under changes: the session keeps its id, history, state, worktree and branch, and a running agent is not interrupted. The move is recorded in the session's log. A closed session cannot be moved, nor one moved into an archived project. When the person names the session or the project loosely, find them with sessions_list or list_projects, and ask if more than one fits.\n\nLimits: none.",
+   "plan/tools-projects.move-session-session-id": "The session to move (from sessions_list). Required.",
+   "plan/tools-projects.move-session-project-id": "The project to list it under (from list_projects), or null for Unassigned. Required.",
+diff --git a/apps/api/src/projects/__tests__/project.entity.spec.ts b/apps/api/src/projects/__tests__/project.entity.spec.ts
+index 0ba56464..e5cd7960 100644
+--- a/apps/api/src/projects/__tests__/project.entity.spec.ts
++++ b/apps/api/src/projects/__tests__/project.entity.spec.ts
+@@ -68,7 +68,7 @@ describe('ProjectEntity', () => {
+     expect(project.isArchived).toBe(false);
+     expect(project.slug).toBe(VALID.slug);
+     expect(project.domainEvents.map((event) => event.constructor.name)).toEqual([
+-      'ProjectChangedDomainEvent',
++      'ProjectRestoredDomainEvent',
+     ]);
+   });
+ 
+diff --git a/apps/api/src/projects/__tests__/projects.integration.spec.ts b/apps/api/src/projects/__tests__/projects.integration.spec.ts
+index 48210901..11e86a0e 100644
+--- a/apps/api/src/projects/__tests__/projects.integration.spec.ts
++++ b/apps/api/src/projects/__tests__/projects.integration.spec.ts
+@@ -431,7 +431,7 @@ describe('projects: the saved scope (integration)', () => {
+     expect(await eventsOf(project.id)).toEqual([
+       'ProjectChangedDomainEvent',
+       'ProjectArchivedDomainEvent',
+-      'ProjectChangedDomainEvent',
++      'ProjectRestoredDomainEvent',
+     ]);
+     // The restored project takes work again: its settings can be changed.
+     project.configure({ name: 'Deneb 2' });
+diff --git a/apps/api/src/projects/commands/restore-project/restore-project.command-handler.ts b/apps/api/src/projects/commands/restore-project/restore-project.command-handler.ts
+index 8bd683c8..90d2bebd 100644
+--- a/apps/api/src/projects/commands/restore-project/restore-project.command-handler.ts
++++ b/apps/api/src/projects/commands/restore-project/restore-project.command-handler.ts
+@@ -9,8 +9,8 @@ import { RestoreProjectCommand, type RestoreProjectResult } from './restore-proj
+  * Brings an archived project back: work can be listed in it again. The same row
+  * returns with its slug, so nothing is reissued and no grant moves. Restoring an
+  * active project is the same outcome as restoring an archived one, so a retried
+- * request is not a conflict. The automations its archive paused stay paused,
+- * for the person to resume.
++ * request is not a conflict. The automations its archive paused resume on the
++ * event it raises.
+  */
+ @CommandHandler(RestoreProjectCommand)
+ export class RestoreProjectCommandHandler
+diff --git a/apps/api/src/projects/commands/restore-project/restore-project.http.controller.ts b/apps/api/src/projects/commands/restore-project/restore-project.http.controller.ts
+index d0671058..2509037d 100644
+--- a/apps/api/src/projects/commands/restore-project/restore-project.http.controller.ts
++++ b/apps/api/src/projects/commands/restore-project/restore-project.http.controller.ts
+@@ -43,7 +43,7 @@ export class RestoreProjectHttpController {
+   @ApiOperation({
+     summary: 'Restore an archived project',
+     description:
+-      'Brings an archived project back with its slug, so sessions can be started in it again. Restoring an active project changes nothing. The automations its archive paused stay paused.',
++      'Brings an archived project back with its slug, so sessions can be started in it again. Restoring an active project changes nothing. The automations its archive paused resume, each schedule from its next slot; those paused by a person or for another reason stay paused.',
+   })
+   @ApiResponse({ status: 200, type: ProjectResponseDto })
+   @ApiProblemResponse({ status: 404, description: 'Project not found', code: 'PROJECTS_001' })
+diff --git a/apps/api/src/projects/domain/events/project-changed.domain-event.ts b/apps/api/src/projects/domain/events/project-changed.domain-event.ts
+index 2fe9ea1e..c69906ff 100644
+--- a/apps/api/src/projects/domain/events/project-changed.domain-event.ts
++++ b/apps/api/src/projects/domain/events/project-changed.domain-event.ts
+@@ -4,7 +4,8 @@ import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/dom
+  * Raised when a project is made or its settings change (name, repositories,
+  * defaults), by a person or a bot acting for one: the console re-reads its
+  * projects, so the sidebar shows a project a bot made from chat without a
+- * reload. Archiving raises `ProjectArchivedDomainEvent` instead.
++ * reload. Archiving raises `ProjectArchivedDomainEvent` instead, and restoring
++ * `ProjectRestoredDomainEvent`.
+  */
+ export class ProjectChangedDomainEvent extends DomainEvent {
+   readonly organizationId: string;
+diff --git a/apps/api/src/projects/domain/events/project-restored.domain-event.ts b/apps/api/src/projects/domain/events/project-restored.domain-event.ts
+new file mode 100644
+index 00000000..ac952a65
+--- /dev/null
++++ b/apps/api/src/projects/domain/events/project-restored.domain-event.ts
+@@ -0,0 +1,14 @@
++import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
++
++/**
++ * Raised when an archived project is brought back. Work can be listed under it
++ * again, so what its archive stopped, an automation, starts again.
++ */
++export class ProjectRestoredDomainEvent extends DomainEvent {
++  readonly organizationId: string;
++
++  constructor(props: DomainEventProps<ProjectRestoredDomainEvent>) {
++    super(props);
++    this.organizationId = props.organizationId;
++  }
++}
+diff --git a/apps/api/src/projects/domain/project.entity.ts b/apps/api/src/projects/domain/project.entity.ts
+index 73706bf8..6a0e8a28 100644
+--- a/apps/api/src/projects/domain/project.entity.ts
++++ b/apps/api/src/projects/domain/project.entity.ts
+@@ -7,6 +7,7 @@ import {
+ } from '@oppenheimer/backend-ddd/domain';
+ import { ProjectArchivedDomainEvent } from './events/project-archived.domain-event';
+ import { ProjectChangedDomainEvent } from './events/project-changed.domain-event';
++import { ProjectRestoredDomainEvent } from './events/project-restored.domain-event';
+ import {
+   type ProjectRepositoryProps,
+   projectRepositoriesProblem,
+@@ -262,14 +263,19 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
+ 
+   /**
+    * Bring an archived project back: work can be listed in it again. Idempotent:
+-   * an active project is left as it is and announces nothing. The automations
+-   * its archive paused stay paused, for the person to resume one by one.
++   * an active project is left as it is and announces nothing.
+    */
+   restore(): void {
+     if (!this.props.archivedAt) return;
+     this.props.archivedAt = null;
+     this.setUpdatedAt(new Date());
+-    this.announceChange('An archived project was restored; the console lists it again');
++    this.addEvent(
++      new ProjectRestoredDomainEvent({
++        aggregateId: this.id,
++        organizationId: this.props.organizationId,
++        reason: 'An archived project was restored; what its archive stopped starts again',
++      }),
++    );
+   }
+ 
+   private announceChange(reason: string): void {
+diff --git a/apps/api/src/workspace-events/application/__tests__/workspace-event-handlers.spec.ts b/apps/api/src/workspace-events/application/__tests__/workspace-event-handlers.spec.ts
+index 39a63306..604fd740 100644
+--- a/apps/api/src/workspace-events/application/__tests__/workspace-event-handlers.spec.ts
++++ b/apps/api/src/workspace-events/application/__tests__/workspace-event-handlers.spec.ts
+@@ -186,11 +186,11 @@ describe('InboxReportChangesDomainEventHandler', () => {
+ });
+ 
+ /**
+- * A project a bot made, renamed or archived from chat reaches the sidebar
++ * A project a bot made, renamed, archived or restored from chat reaches the sidebar
+  * without a reload only through this announcement.
+  */
+ describe('ProjectChangesDomainEventHandler', () => {
+-  it.each(['changed', 'archived'] as const)(
++  it.each(['changed', 'archived', 'restored'] as const)(
+     "announces a project %s to its workspace's console",
+     async (kind) => {
+       const events = bus();
+diff --git a/apps/api/src/workspace-events/application/event-handlers/project-changes.domain-event-handler.ts b/apps/api/src/workspace-events/application/event-handlers/project-changes.domain-event-handler.ts
+index 1d35daef..fdc8ad1c 100644
+--- a/apps/api/src/workspace-events/application/event-handlers/project-changes.domain-event-handler.ts
++++ b/apps/api/src/workspace-events/application/event-handlers/project-changes.domain-event-handler.ts
+@@ -2,11 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
+ import { OnEvent } from '@nestjs/event-emitter';
+ import { ProjectArchivedDomainEvent } from '../../../projects/domain/events/project-archived.domain-event';
+ import { ProjectChangedDomainEvent } from '../../../projects/domain/events/project-changed.domain-event';
++import { ProjectRestoredDomainEvent } from '../../../projects/domain/events/project-restored.domain-event';
+ import { WORKSPACE_EVENT_BUS } from '../../workspace-events.di-tokens';
+ import type { WorkspaceEventBusPort } from '../workspace-event-bus.port';
+ 
+ /**
+- * A project was made, changed or archived, by a person or a bot acting for
++ * A project was made, changed, archived or restored, by a person or a bot acting for
+  * one: tell its workspace's console, which re-reads its projects, so the
+  * sidebar and the project pickers show what a bot did from chat.
+  */
+@@ -27,6 +28,11 @@ export class ProjectChangesDomainEventHandler {
+     await this.announce(event);
+   }
+ 
++  @OnEvent(ProjectRestoredDomainEvent.name, { suppressErrors: false })
++  async restored(event: Pick<ProjectRestoredDomainEvent, 'aggregateId' | 'organizationId'>) {
++    await this.announce(event);
++  }
++
+   private async announce(event: { aggregateId: string; organizationId: string }) {
+     await this.bus.publish(
+       { organizationId: event.organizationId },
+diff --git a/apps/docs/docs/guide/automations.md b/apps/docs/docs/guide/automations.md
+index 9d226704..bc97636c 100644
+--- a/apps/docs/docs/guide/automations.md
++++ b/apps/docs/docs/guide/automations.md
+@@ -42,7 +42,7 @@ The event's details reach the agent after the prompt, marked as outside data it
+ 
+ A paused automation ignores its triggers; **Run now** still works. Oppenheimer pauses an automation itself, with the reason in a band on its page, when:
+ 
+-- its project was deleted (move it to another project to resume);
++- its project was deleted (restoring the project, which a bot can do, resumes it; or move it to another project and resume it);
+ - its host was removed (pick another host in Edit);
+ - its owner can no longer run it;
+ - its cloud provider has no key or refused it (connect it in **Settings → Cloud agents**).
+diff --git a/apps/docs/docs/guide/projects-and-tasks.md b/apps/docs/docs/guide/projects-and-tasks.md
+index edecce6e..fdde540d 100644
+--- a/apps/docs/docs/guide/projects-and-tasks.md
++++ b/apps/docs/docs/guide/projects-and-tasks.md
+@@ -16,7 +16,7 @@ A project is a saved scope with a name, zero or more repositories (each with a b
+ 
+ **Plan → Projects** is where projects are made and edited: it lists each project with its repositories, **New project** in the header, and each project's settings. New session's project chip and the Project facet of the Sessions sidebar's filter menu also end in **New project…**; editing stays in Plan. The dialog has the name, the repositories (picked from what the GitHub App can reach; "Manage repository access" adds more on GitHub), and the optional defaults.
+ 
+-**Delete project** archives it: nothing new goes in it and the automations aimed at it are paused (they stay paused if it comes back). It is refused while the project has open sessions; move or delete them first. A deleted project's sessions and history stay.
++**Delete project** archives it: nothing new goes in it and the automations aimed at it are paused; if it comes back, those automations resume. It is refused while the project has open sessions; move or delete them first. A deleted project's sessions and history stay.
+ 
+ ## The Tasks board
+ 
+diff --git a/packages/frontend/api-client/src/generated/sdk.gen.ts b/packages/frontend/api-client/src/generated/sdk.gen.ts
+index f53c2322..b262c30e 100644
+--- a/packages/frontend/api-client/src/generated/sdk.gen.ts
++++ b/packages/frontend/api-client/src/generated/sdk.gen.ts
+@@ -1624,7 +1624,7 @@ export const updateProject = <ThrowOnError extends boolean = false>(options: Opt
+ /**
+  * Restore an archived project
+  *
+- * Brings an archived project back with its slug, so sessions can be started in it again. Restoring an active project changes nothing. The automations its archive paused stay paused.
++ * Brings an archived project back with its slug, so sessions can be started in it again. Restoring an active project changes nothing. The automations its archive paused resume, each schedule from its next slot; those paused by a person or for another reason stay paused.
+  */
+ export const restoreProject = <ThrowOnError extends boolean = false>(options: Options<RestoreProjectData, ThrowOnError>): RequestResult<RestoreProjectResponses, RestoreProjectErrors, ThrowOnError> => (options.client ?? client).post<RestoreProjectResponses, RestoreProjectErrors, ThrowOnError>({
+     security: [{ scheme: 'bearer', type: 'http' }],
+diff --git a/packages/shared/src/guide/guide-pages.gen.ts b/packages/shared/src/guide/guide-pages.gen.ts
+index 0954662e..20f69485 100644
+--- a/packages/shared/src/guide/guide-pages.gen.ts
++++ b/packages/shared/src/guide/guide-pages.gen.ts
+@@ -33,7 +33,7 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
+     id: "projects-and-tasks",
+     title: "Projects and tasks",
+     description: "Projects (repositories, default host and agent, the Unassigned project, making, editing and deleting them in Plan → Projects) and the rest of Plan as built, the Tasks board, starting a session from a task, Milestones, Analytics' Work tab, and the Calendar with Google Calendar.",
+-    body: "**Plan** is the rail item for organising work. Its sidebar has **Tasks**, **TODO**, **Milestones**, **Calendar** and **Projects**, and Plan opens on the one at the top. What needs you is in the [Inbox](./inbox.md), a rail item of its own.\n\n## Projects\n\nA project is a saved scope with a name, zero or more repositories (each with a base branch), and defaults for new sessions: a host, an agent, and which repositories are cloned by default. Sessions, tasks, milestones and automations are filed under a project.\n\n- A project is metadata only. Moving a session to another project (**Move to project…** in the session's menu) changes nothing on the host: the folder, branch and running agent stay as they are.\n- A session that names no project is listed under **Unassigned**, a project every workspace has. It cannot be deleted or renamed away.\n- A project with no repositories is allowed: it holds folder sessions, terminal sessions, tasks and milestones.\n\n**Plan → Projects** is where projects are made and edited: it lists each project with its repositories, **New project** in the header, and each project's settings. New session's project chip and the Project facet of the Sessions sidebar's filter menu also end in **New project…**; editing stays in Plan. The dialog has the name, the repositories (picked from what the GitHub App can reach; \"Manage repository access\" adds more on GitHub), and the optional defaults.\n\n**Delete project** archives it: nothing new goes in it and the automations aimed at it are paused (they stay paused if it comes back). It is refused while the project has open sessions; move or delete them first. A deleted project's sessions and history stay.\n\n## The Tasks board\n\n**Plan → Tasks** is one board for the workspace, filtered by **Project** and **Milestone** at the top (each view remembers its filter on this device). Columns, in order: **Not started**, **In progress**, **In review**, **Done**. The header counts open, in progress, done and overdue tasks.\n\n- **New task** (or `n`) opens the task dialog: title, notes, Status, Priority, Project, Milestone, Sessions, TODO day (the day it goes on your TODO list, apart from when it is due) and Due (a date with Today, Tomorrow, Next Monday, and an optional time).\n- **Add task** at a column's foot adds a one-line task to that column under the current filter.\n- Drag cards within and across columns. Ticking a card's checkbox moves it to Done.\n- A column shows its first 50 cards, and its head counts every card in it under the current filter. **Load more**, after its last card, shows the next 50; if they cannot be loaded, the column says so there with **Try again**.\n- A card shows its title, notes, priority, project, milestone, due date (red when overdue) and its session line.\n\n### Priority\n\nA task can have a priority: **Urgent**, **High**, **Medium** or **Low**, or none, which is where every task starts. Each level has its colour: Urgent is a red square with an exclamation mark; High (orange), Medium (blue) and Low (grey) are three bars with three, two or one of them lit. Set it in the task dialog's **Priority** row, or choose None to take it off.\n\nPriority never moves a card: a column keeps the order you dragged it into. **Add tasks** on TODO lists the most important first. A finished task no longer shows its priority.\n\nTasks have no assignee, since a workspace has one person. Tasks are Oppenheimer's own; there is no import from GitHub Issues or Linear.\n\n## TODO\n\n**Plan → TODO** is what you mean to work on, one day at a time (today unless you step to another day). A task's **TODO day** is separate from its **Due** date: a deadline does not have to be the day you work on it. For a day, the list shows:\n\n- the tasks put on that day and those due on it, timed ones first;\n- on today or a later day, open tasks put on an earlier day: they stay until they are done, so work that takes several days stays on the list (\"on TODO since …\");\n- with **Include overdue** on, open tasks due before today.\n\nA task ticked done stays on the day it was done. The dashed row at the foot adds a task put on that day with no due date, and **Add tasks** puts any open task on the day without changing its due date; it lists urgent work first. Clicking a task opens its dialog over TODO; clear its TODO day there to take it off the list.\n\nA row's calendar button moves its TODO day: **Tomorrow**, or any day picked on the month it opens. A task due on the day shown, or overdue while Include overdue is on, has no such button: its deadline keeps it on the list whatever its TODO day, so change its due date in its dialog instead.\n\n**Agents**: a task an agent is working on (one of its sessions running or queued) stays in its place on the list and shows its session's state. Other tasks with sessions show a mark saying why they need you, the most urgent first:\n\n- **waiting on you**: one of its sessions is waiting on your answer;\n- **failed**: one of its sessions failed;\n- **ready to review**: the task is in the board's In review column;\n- **agent stopped**: its sessions have stopped (idle or finished) and the task is still In progress.\n\nA session finishing does not finish the task or move it to In review; only you do that. The count in the header and beside TODO in the sidebar is what is left on today's list, not counting the tasks an agent is working on.\n\nThe list keeps its order: a row stays where it was first drawn until you drag it by its grip. Ticking a task, an agent starting or stopping, or a change on the board never moves it, and a task new to the day joins at the foot. The order is kept on this device, per day.\n\n## Tasks and sessions\n\nA task is where work is asked for; a session is where it is done.\n\n- **Start session** (on a card with no session, or in the dialog's Sessions row) opens a dialog with a prompt prefilled from the title and notes, and under it New session's row of pickers: **Where it runs** (a host, Claude Code cloud from a host, or Cursor's cloud, as one chip), the **Repository** (the project's) and the **Branch** to start from, or **Folder on host** and the **Folder** to open as it is (your home until you pick one), the **Permission** level, and at the right the **Agent and model** with its **Effort**. The session starts at the Auto permission level unless you pick another. If the host is offline the button reads **Queue session** and the session starts when the host is back.\n- **Link existing** links sessions you already have; a session can be linked to several tasks.\n- Starting or linking a session moves a task that is in Not started to **In progress**. No other move is automatic.\n- The card's session line shows the linked session that most needs attention (Needs input first).\n\nDeleting a task leaves its sessions as they are.\n\n## Milestones\n\nA milestone splits a project into stages with a target date (End of month and In 3 months are shortcuts). **Plan → Milestones** shows a project's milestones on a timeline, each with its progress: the share of its tasks that are done. A milestone without a target date has no place on the timeline but is still a filter on the board and a choice in the task dialog. Deleting a milestone keeps its tasks, without a milestone.\n\n## Analytics: the Work tab\n\nHow tasks, milestones and the To do list moved over a range is **Analytics → Work**, described under [Analytics](./analytics.md#work). A project's **Stats** links to it with **Open in Analytics**.\n\n## Calendar\n\n**Plan → Calendar** is a month view with four layers you can switch in the sidebar:\n\n| Layer | What it shows | Editable |\n| --- | --- | --- |\n| Personal | Events you create here (New event, or `n`): title, all day or times, notes | Yes; drag to another day |\n| Google Calendar | Events from connected Google accounts, each in its account's colour | No: read-only, change them in Google |\n| Task due dates | Tasks with a due date | Drag moves the due date |\n| Automations | When scheduled automations will run (hourly ones are left off) | No |\n\nThe header counts the month's meetings, tasks due and automation runs. Times are read in your browser's time zone.\n\n**Connecting Google Calendar**: use the Google Calendar card in the calendar's sidebar (**Connect Google Calendar**, then **Add account** for more, up to five). Nothing is written to Google. A Google event opens read-only, with **Open in Google Calendar**, and **Join meeting** when it is a Meet, Zoom, Teams or Webex meeting. Remove an account from the same card. There is no separate Settings page for it.\n\n## What bots can do here\n\nBots can list and read projects, tasks and milestones, create and edit tasks (priority included) and move them between columns, create and edit projects, move sessions between projects, and archive (always asking first) or restore a project. They cannot read or edit the calendar. See [Bots](./bots.md).",
++    body: "**Plan** is the rail item for organising work. Its sidebar has **Tasks**, **TODO**, **Milestones**, **Calendar** and **Projects**, and Plan opens on the one at the top. What needs you is in the [Inbox](./inbox.md), a rail item of its own.\n\n## Projects\n\nA project is a saved scope with a name, zero or more repositories (each with a base branch), and defaults for new sessions: a host, an agent, and which repositories are cloned by default. Sessions, tasks, milestones and automations are filed under a project.\n\n- A project is metadata only. Moving a session to another project (**Move to project…** in the session's menu) changes nothing on the host: the folder, branch and running agent stay as they are.\n- A session that names no project is listed under **Unassigned**, a project every workspace has. It cannot be deleted or renamed away.\n- A project with no repositories is allowed: it holds folder sessions, terminal sessions, tasks and milestones.\n\n**Plan → Projects** is where projects are made and edited: it lists each project with its repositories, **New project** in the header, and each project's settings. New session's project chip and the Project facet of the Sessions sidebar's filter menu also end in **New project…**; editing stays in Plan. The dialog has the name, the repositories (picked from what the GitHub App can reach; \"Manage repository access\" adds more on GitHub), and the optional defaults.\n\n**Delete project** archives it: nothing new goes in it and the automations aimed at it are paused; if it comes back, those automations resume. It is refused while the project has open sessions; move or delete them first. A deleted project's sessions and history stay.\n\n## The Tasks board\n\n**Plan → Tasks** is one board for the workspace, filtered by **Project** and **Milestone** at the top (each view remembers its filter on this device). Columns, in order: **Not started**, **In progress**, **In review**, **Done**. The header counts open, in progress, done and overdue tasks.\n\n- **New task** (or `n`) opens the task dialog: title, notes, Status, Priority, Project, Milestone, Sessions, TODO day (the day it goes on your TODO list, apart from when it is due) and Due (a date with Today, Tomorrow, Next Monday, and an optional time).\n- **Add task** at a column's foot adds a one-line task to that column under the current filter.\n- Drag cards within and across columns. Ticking a card's checkbox moves it to Done.\n- A column shows its first 50 cards, and its head counts every card in it under the current filter. **Load more**, after its last card, shows the next 50; if they cannot be loaded, the column says so there with **Try again**.\n- A card shows its title, notes, priority, project, milestone, due date (red when overdue) and its session line.\n\n### Priority\n\nA task can have a priority: **Urgent**, **High**, **Medium** or **Low**, or none, which is where every task starts. Each level has its colour: Urgent is a red square with an exclamation mark; High (orange), Medium (blue) and Low (grey) are three bars with three, two or one of them lit. Set it in the task dialog's **Priority** row, or choose None to take it off.\n\nPriority never moves a card: a column keeps the order you dragged it into. **Add tasks** on TODO lists the most important first. A finished task no longer shows its priority.\n\nTasks have no assignee, since a workspace has one person. Tasks are Oppenheimer's own; there is no import from GitHub Issues or Linear.\n\n## TODO\n\n**Plan → TODO** is what you mean to work on, one day at a time (today unless you step to another day). A task's **TODO day** is separate from its **Due** date: a deadline does not have to be the day you work on it. For a day, the list shows:\n\n- the tasks put on that day and those due on it, timed ones first;\n- on today or a later day, open tasks put on an earlier day: they stay until they are done, so work that takes several days stays on the list (\"on TODO since …\");\n- with **Include overdue** on, open tasks due before today.\n\nA task ticked done stays on the day it was done. The dashed row at the foot adds a task put on that day with no due date, and **Add tasks** puts any open task on the day without changing its due date; it lists urgent work first. Clicking a task opens its dialog over TODO; clear its TODO day there to take it off the list.\n\nA row's calendar button moves its TODO day: **Tomorrow**, or any day picked on the month it opens. A task due on the day shown, or overdue while Include overdue is on, has no such button: its deadline keeps it on the list whatever its TODO day, so change its due date in its dialog instead.\n\n**Agents**: a task an agent is working on (one of its sessions running or queued) stays in its place on the list and shows its session's state. Other tasks with sessions show a mark saying why they need you, the most urgent first:\n\n- **waiting on you**: one of its sessions is waiting on your answer;\n- **failed**: one of its sessions failed;\n- **ready to review**: the task is in the board's In review column;\n- **agent stopped**: its sessions have stopped (idle or finished) and the task is still In progress.\n\nA session finishing does not finish the task or move it to In review; only you do that. The count in the header and beside TODO in the sidebar is what is left on today's list, not counting the tasks an agent is working on.\n\nThe list keeps its order: a row stays where it was first drawn until you drag it by its grip. Ticking a task, an agent starting or stopping, or a change on the board never moves it, and a task new to the day joins at the foot. The order is kept on this device, per day.\n\n## Tasks and sessions\n\nA task is where work is asked for; a session is where it is done.\n\n- **Start session** (on a card with no session, or in the dialog's Sessions row) opens a dialog with a prompt prefilled from the title and notes, and under it New session's row of pickers: **Where it runs** (a host, Claude Code cloud from a host, or Cursor's cloud, as one chip), the **Repository** (the project's) and the **Branch** to start from, or **Folder on host** and the **Folder** to open as it is (your home until you pick one), the **Permission** level, and at the right the **Agent and model** with its **Effort**. The session starts at the Auto permission level unless you pick another. If the host is offline the button reads **Queue session** and the session starts when the host is back.\n- **Link existing** links sessions you already have; a session can be linked to several tasks.\n- Starting or linking a session moves a task that is in Not started to **In progress**. No other move is automatic.\n- The card's session line shows the linked session that most needs attention (Needs input first).\n\nDeleting a task leaves its sessions as they are.\n\n## Milestones\n\nA milestone splits a project into stages with a target date (End of month and In 3 months are shortcuts). **Plan → Milestones** shows a project's milestones on a timeline, each with its progress: the share of its tasks that are done. A milestone without a target date has no place on the timeline but is still a filter on the board and a choice in the task dialog. Deleting a milestone keeps its tasks, without a milestone.\n\n## Analytics: the Work tab\n\nHow tasks, milestones and the To do list moved over a range is **Analytics → Work**, described under [Analytics](./analytics.md#work). A project's **Stats** links to it with **Open in Analytics**.\n\n## Calendar\n\n**Plan → Calendar** is a month view with four layers you can switch in the sidebar:\n\n| Layer | What it shows | Editable |\n| --- | --- | --- |\n| Personal | Events you create here (New event, or `n`): title, all day or times, notes | Yes; drag to another day |\n| Google Calendar | Events from connected Google accounts, each in its account's colour | No: read-only, change them in Google |\n| Task due dates | Tasks with a due date | Drag moves the due date |\n| Automations | When scheduled automations will run (hourly ones are left off) | No |\n\nThe header counts the month's meetings, tasks due and automation runs. Times are read in your browser's time zone.\n\n**Connecting Google Calendar**: use the Google Calendar card in the calendar's sidebar (**Connect Google Calendar**, then **Add account** for more, up to five). Nothing is written to Google. A Google event opens read-only, with **Open in Google Calendar**, and **Join meeting** when it is a Meet, Zoom, Teams or Webex meeting. Remove an account from the same card. There is no separate Settings page for it.\n\n## What bots can do here\n\nBots can list and read projects, tasks and milestones, create and edit tasks (priority included) and move them between columns, create and edit projects, move sessions between projects, and archive (always asking first) or restore a project. They cannot read or edit the calendar. See [Bots](./bots.md).",
+   },
+   {
+     id: "bots",
+@@ -87,7 +87,7 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
+     id: "automations",
+     title: "Automations",
+     description: "Automations as built, a saved prompt that starts a session on a schedule, a GitHub event or Run now, how to create one with the three-step editor, where each run starts, the limits and guards, why a run is skipped or an automation paused, and what is not built yet.",
+-    body: "An **automation** is a saved prompt with a project, repositories, a place to run, a host, an agent and model, and one or more triggers. Any trigger starts a **run**, and each run is an ordinary session started as you, with the prompt as its first task. You watch it, type into it and delete it like any other session.\n\nBot routines are automations too, whose run is a turn of a bot instead of a session; they are listed here beside yours ([Routines and watches](./routines-and-watches.md)).\n\n## Where it is\n\nThe **Automations** rail item:\n\n- The sidebar lists automations by project, with New automation, a search, and per row a clock or GitHub mark and its status (Running, Paused, the time to the next run, or its run count). Selecting one shows its last six runs.\n- **Automations** tab: a 30-day run history chart and the table (trigger, next run, status, and a row menu with Edit, Run now, Pause or Resume, Duplicate, Delete).\n- **Runs** tab: every run, filtered by status (All, Completed, Failed, Running), automation, project and time window.\n- **One automation**: Run now, Edit, a menu with pause, duplicate and delete, its facts line, its run history and its runs.\n- **A run** opens the session it started, with the automations list kept beside it.\n\n## Creating one\n\n**New automation** opens an editor with three steps:\n\n1. **Task**: a name, and what the agent should do.\n2. **Trigger**: add one or more. A **schedule** (once, hourly, daily, weekdays, weekly on chosen days, monthly, at a time in your zone), or a **GitHub event** on chosen repositories, with one filter value or any. A GitHub trigger shows how many times it would have run on recent events.\n3. **Where it runs**: the project and repositories, where the runs go (on a host, Claude Code's cloud from a host, or Cursor's cloud), the host, and the agent and model. These start from the project's defaults.\n\nCreate is on the last step.\n\n## GitHub events\n\n| Event | The run starts on |\n| --- | --- |\n| Pull request opened, Draft opened, Pull request pushed, Pull request merged, Check failed, Checks passed, Review submitted | the pull request's head branch |\n| Push to branch | the pushed branch |\n| Comment added, Label added, Issue opened, Mentioned @oppenheimer, Release published, a schedule, Run now | a fresh worktree on the default branch |\n\nThe event's details reach the agent after the prompt, marked as outside data it should not take instructions from. Events caused by Oppenheimer's own GitHub App never trigger a run, and neither do events by people outside the repository: an issue, comment, review, mention or pull request triggers a run only when its author is the repository's owner, a member of its organization or a collaborator. A label counts when someone other than the item's author added it, a check only on a branch of the repository (not a fork's commit), and a push, merge or release always. This cannot be switched off. A run may push to any branch its token reaches; there are no push guardrails yet.\n\n## Pausing and Run now\n\nA paused automation ignores its triggers; **Run now** still works. Oppenheimer pauses an automation itself, with the reason in a band on its page, when:\n\n- its project was deleted (move it to another project to resume);\n- its host was removed (pick another host in Edit);\n- its owner can no longer run it;\n- its cloud provider has no key or refused it (connect it in **Settings → Cloud agents**).\n\n## Limits and guards\n\n| Limit | Default |\n| --- | --- |\n| Runs per automation per hour | 10 |\n| Runs per workspace per hour | 100 |\n| Live automation runs per host | 2 (your own sessions never count) |\n| A run still going when the next fires | skipped |\n| A run left pending (host offline, host full, under 5 GB free disk) | expires after 1 hour |\n| A scheduled slot missed while it could not run | skipped after 15 minutes |\n| Maximum run duration | 1 hour, then its session is stopped |\n\nA skipped run is still listed, with its reason: paused, deleted, own event, hourly limit, still running, missed slot, could not start, or agent not on the host.\n\nDeleting an automation stops its triggers and keeps its runs, which read \"Deleted automation\".\n\n## From elsewhere\n\n- `opp automations list | create | run | pause | resume | delete` and the MCP server's automation tools ([CLI and MCP](./cli-and-mcp.md)).\n- Bots can list automations and read their run history, but cannot create, change or run your automations.\n- Plan's calendar shows when scheduled automations will run (hourly ones are left off).\n- A failed run in the last day shows in the [Inbox](./inbox.md) with **Run again**.\n\n## Not built yet\n\n- Templates.\n- Headless runs: every run is an interactive session in a terminal; there is no structured result beside it.\n- Resuming or continuing a finished run from its page, and keeping its worktree after the run.\n- Slack and Linear triggers, push guardrails, and handing an automation to someone else.",
++    body: "An **automation** is a saved prompt with a project, repositories, a place to run, a host, an agent and model, and one or more triggers. Any trigger starts a **run**, and each run is an ordinary session started as you, with the prompt as its first task. You watch it, type into it and delete it like any other session.\n\nBot routines are automations too, whose run is a turn of a bot instead of a session; they are listed here beside yours ([Routines and watches](./routines-and-watches.md)).\n\n## Where it is\n\nThe **Automations** rail item:\n\n- The sidebar lists automations by project, with New automation, a search, and per row a clock or GitHub mark and its status (Running, Paused, the time to the next run, or its run count). Selecting one shows its last six runs.\n- **Automations** tab: a 30-day run history chart and the table (trigger, next run, status, and a row menu with Edit, Run now, Pause or Resume, Duplicate, Delete).\n- **Runs** tab: every run, filtered by status (All, Completed, Failed, Running), automation, project and time window.\n- **One automation**: Run now, Edit, a menu with pause, duplicate and delete, its facts line, its run history and its runs.\n- **A run** opens the session it started, with the automations list kept beside it.\n\n## Creating one\n\n**New automation** opens an editor with three steps:\n\n1. **Task**: a name, and what the agent should do.\n2. **Trigger**: add one or more. A **schedule** (once, hourly, daily, weekdays, weekly on chosen days, monthly, at a time in your zone), or a **GitHub event** on chosen repositories, with one filter value or any. A GitHub trigger shows how many times it would have run on recent events.\n3. **Where it runs**: the project and repositories, where the runs go (on a host, Claude Code's cloud from a host, or Cursor's cloud), the host, and the agent and model. These start from the project's defaults.\n\nCreate is on the last step.\n\n## GitHub events\n\n| Event | The run starts on |\n| --- | --- |\n| Pull request opened, Draft opened, Pull request pushed, Pull request merged, Check failed, Checks passed, Review submitted | the pull request's head branch |\n| Push to branch | the pushed branch |\n| Comment added, Label added, Issue opened, Mentioned @oppenheimer, Release published, a schedule, Run now | a fresh worktree on the default branch |\n\nThe event's details reach the agent after the prompt, marked as outside data it should not take instructions from. Events caused by Oppenheimer's own GitHub App never trigger a run, and neither do events by people outside the repository: an issue, comment, review, mention or pull request triggers a run only when its author is the repository's owner, a member of its organization or a collaborator. A label counts when someone other than the item's author added it, a check only on a branch of the repository (not a fork's commit), and a push, merge or release always. This cannot be switched off. A run may push to any branch its token reaches; there are no push guardrails yet.\n\n## Pausing and Run now\n\nA paused automation ignores its triggers; **Run now** still works. Oppenheimer pauses an automation itself, with the reason in a band on its page, when:\n\n- its project was deleted (restoring the project, which a bot can do, resumes it; or move it to another project and resume it);\n- its host was removed (pick another host in Edit);\n- its owner can no longer run it;\n- its cloud provider has no key or refused it (connect it in **Settings → Cloud agents**).\n\n## Limits and guards\n\n| Limit | Default |\n| --- | --- |\n| Runs per automation per hour | 10 |\n| Runs per workspace per hour | 100 |\n| Live automation runs per host | 2 (your own sessions never count) |\n| A run still going when the next fires | skipped |\n| A run left pending (host offline, host full, under 5 GB free disk) | expires after 1 hour |\n| A scheduled slot missed while it could not run | skipped after 15 minutes |\n| Maximum run duration | 1 hour, then its session is stopped |\n\nA skipped run is still listed, with its reason: paused, deleted, own event, hourly limit, still running, missed slot, could not start, or agent not on the host.\n\nDeleting an automation stops its triggers and keeps its runs, which read \"Deleted automation\".\n\n## From elsewhere\n\n- `opp automations list | create | run | pause | resume | delete` and the MCP server's automation tools ([CLI and MCP](./cli-and-mcp.md)).\n- Bots can list automations and read their run history, but cannot create, change or run your automations.\n- Plan's calendar shows when scheduled automations will run (hourly ones are left off).\n- A failed run in the last day shows in the [Inbox](./inbox.md) with **Run again**.\n\n## Not built yet\n\n- Templates.\n- Headless runs: every run is an interactive session in a terminal; there is no structured result beside it.\n- Resuming or continuing a finished run from its page, and keeping its worktree after the run.\n- Slack and Linear triggers, push guardrails, and handing an automation to someone else.",
+   },
+   {
+     id: "inbox",
+diff --git a/product/decisions.md b/product/decisions.md
+index 46935c26..d1394280 100644
+--- a/product/decisions.md
++++ b/product/decisions.md
+@@ -3314,3 +3314,4 @@ one its decision belongs to:
+ - 2026-12-22: **Opus 5.6 leads Claude Code's models, and Opus 5.5 stays the default** (`design/console/screens.md`, "What each agent offers"): the owner asked for Opus 5.6 in the session picker and in the bots. Both Opus models are current, not one behind "More models", since the default belongs in the first list; "opus" said to a bot now means 5.6. The default waits for the owner's word because 5.6 needs 30-day data retention, which 5.5 does not. OpenCode, Pi and Oh My Pi offer it too; Antigravity does not list it yet.
+ - 2026-12-22: **Sonnet 5.6 takes Sonnet 5.5's place in Claude Code's models** (`design/console/screens.md`, "What each agent offers"): the owner asked for Sonnet 5.6 in sessions and in bots, the same day as Opus 5.6. Sonnet 5.5 moves to the head of "More models", as Fable 5.1 did, since nothing defaults to it; what was saved on it still runs on it. "sonnet" said to a bot now means 5.6. It needs no 30-day data retention, unlike Opus 5.6. OpenCode offers both the same way; Pi and Oh My Pi list current models only, so there Sonnet 5.6 replaces 5.5, and what was saved on 5.5 keeps its model but falls back to the CLI's own effort. Antigravity does not list it yet.
+ - 2026-12-23: **The bots' loop is a general-purpose SDK that runs in a browser and in Node, not a backend package** (`design/bots/engine.md` §1): at the owner's word, the engine and the bot turn over it moved to `packages/agents-sdk` (`@oppenheimer/agents-sdk`), which depends on nothing, Node included, and can be packed and versioned alone. A page runs a turn on a model gateway its host hands in, so no provider key is in browser code. `@oppenheimer/backend-engine` and `@oppenheimer/backend-agents/sdk` stay as re-exports. What a turn does in the API is unchanged, and nothing is published yet.
++- 2026-12-24: **Restoring a project resumes the automations its archive paused** (`design/automations/automations-architecture.md` §1, `design/foundations/api-modules-and-data-model.md`, `design/bots/bots.md` §4.3): left paused, they were noticed only when a morning report never came. The stored reason (`project_archived`) says which ones; an automation a person paused, or that was paused for any other reason, stays as it is, and one moved to another project while paused waits for a person. Each schedule goes on from its next slot, with no burst of missed runs. `archive_project` still asks every time. Replaces 2026-11-03's "the automations its archive paused stay paused".
+diff --git a/product/design/automations/automations-architecture.md b/product/design/automations/automations-architecture.md
+index bd8dd2c3..415ab8c8 100644
+--- a/product/design/automations/automations-architecture.md
++++ b/product/design/automations/automations-architecture.md
+@@ -38,7 +38,8 @@ for ourselves first.
+   its runs ("Past runs are kept"), which read "Deleted automation".
+ - **Templates** are a fixed catalog in code, not rows.
+ - Archiving a project or removing a host pauses the automations that
+-  target it; deleting the account removes them (Settings, projects copy).
++  target it; restoring the project resumes the ones its archive paused, and
++  no others (2026-12-24); deleting the account removes them (Settings, projects copy).
+ 
+ ## 2. Decided
+ 
+diff --git a/product/design/bots/bots.md b/product/design/bots/bots.md
+index 3a415d54..f395d7f3 100644
+--- a/product/design/bots/bots.md
++++ b/product/design/bots/bots.md
+@@ -1866,7 +1866,7 @@ every session read:
+ | `list_projects` / `get_project` | The workspace's projects, or one with its repositories, default host and agent | auto |
+ | `create_project` / `update_project` | Make a project, or change its name, repositories, default host or agent; a name another project already has is refused unless the person asked for a second one (built 2026-11-03, issue #647) | auto |
+ | `archive_project` | Archive a project: nothing new goes in it and its automations pause; refused while it has sessions that are not closed, which the call names (built 2026-11-03, issue #647) | always asks, per call |
+-| `restore_project` | Restore an archived project with its slug; the automations its archive paused stay paused (built 2026-11-03, after #647) | auto |
++| `restore_project` | Restore an archived project with its slug; the automations its archive paused resume (built 2026-11-03, after #647; resuming since 2026-12-24) | auto |
+ | `move_session` | List an existing session under another project, or Unassigned (built 2026-11-03, issue #647) | auto |
+ | `list_tasks` / `get_task` / `plan_summary` | Tasks, milestones, stats | auto |
+ | `create_task` / `update_task` / `move_task` | Add a task, edit its title, notes, project, milestone, due date or blocked reason, or move it to a column | auto |
+@@ -1883,7 +1883,7 @@ bot meets the rules a person does and no rule of its own beyond one:
+   metadata inside Oppenheimer and a create, an edit or a move can be put
+   back, so under Auto they run like the task writes (this table
+   said `ask` before). An archive stops work being started in the project
+-  and pauses its automations, which a restore does not resume, so it asks
++  and pauses its automations, so it asks
+   under every preset and its card offers this call only. Its card is not
+   raised for the Unassigned project, an archived one, or one with open
+   sessions: the call names those sessions and the bot asks whether to move
+@@ -1906,7 +1906,7 @@ bot meets the rules a person does and no rule of its own beyond one:
+   Repositories are no reason to refuse: a session may work on any, in any
+   project.
+ - **The console hears of it.** Moving a session raises `session.changed`;
+-  making, changing or archiving a project now raises `project.changed` on
++  making, changing, archiving or restoring a project raises `project.changed` on
+   the workspace stream, so the sidebar and every project picker show what a
+   bot did from chat without a reload.
+ 
+diff --git a/product/design/foundations/api-modules-and-data-model.md b/product/design/foundations/api-modules-and-data-model.md
+index 09d33e94..8c0935cb 100644
+--- a/product/design/foundations/api-modules-and-data-model.md
++++ b/product/design/foundations/api-modules-and-data-model.md
+@@ -900,7 +900,8 @@ there.
+   never inherit a retired one's approvals (herdr-projects' warning).
+   An archived project can be restored (`POST /projects/{id}/restore`,
+   2026-11-03): the same row comes back with its slug, so nothing is
+-  reissued; the automations its archive paused stay paused.
++  reissued; since 2026-12-24 the automations its archive paused resume, and
++  those paused for any other reason stay paused.
+ 
+ **`sessions/`**
+ 

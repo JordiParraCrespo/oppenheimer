@@ -1,9 +1,8 @@
 'use client';
 
-import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
+import { useFeatureFlag, useSubscription } from '@oppenheimer/frontend-core/react';
 import type { WorkspaceEvent } from '@oppenheimer/shared/workspace-events';
 import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { CONSUMER_CONFIG } from '../config';
 import { artifactsKeys } from './artifacts.keys';
 import { automationsKeys } from './automations.keys';
@@ -11,10 +10,11 @@ import { botsKeys } from './bots.keys';
 import { useConsumerApp } from './context';
 import { hostsKeys } from './hosts.keys';
 import { inboxKeys } from './inbox.keys';
+import { mailKeys } from './mail.keys';
 import { projectsKeys } from './projects.keys';
-import { pullRequestsKeys } from './pull-requests.keys';
 import { sessionsKeys } from './sessions.keys';
 import { tasksKeys } from './tasks.keys';
+import { whatsappKeys } from './whatsapp.keys';
 import { setWorkspaceStream } from './workspace-stream-status';
 
 /**
@@ -38,15 +38,13 @@ type RefreshTable = { readonly [T in WorkspaceEvent['type']]: readonly Refresh<E
 /**
  * What a session's change touches. The detail's prefix holds its start log.
  * A host's status and running count are read from its sessions, so the host
- * list moves with them, and so does For review: a review session is a
- * session, and a close its host refused puts it back there.
+ * list moves with them.
  */
 const SESSION_CHANGED: readonly Refresh<{ id: string }>[] = [
   { prefix: sessionsKeys.details(), key: (e) => sessionsKeys.detail(e.id), announcesEvery: true },
   { prefix: sessionsKeys.lists(), announcesEvery: true },
   // Presence is a heartbeat the stream does not carry.
   { prefix: hostsKeys.lists(), announcesEvery: false },
-  { prefix: pullRequestsKeys.reviewSessions(), announcesEvery: false },
 ];
 
 /**
@@ -92,7 +90,16 @@ const REFRESHES: RefreshTable = {
   // A project made, changed or archived, a bot's included: the sidebar and
   // every picker read the one list. The Unassigned project is provisioned
   // without it, so the list keeps its own refetches.
-  'project.changed': [{ prefix: projectsKeys.lists(), announcesEvery: false }],
+  'project.changed': [
+    { prefix: projectsKeys.lists(), announcesEvery: false },
+    // The overview's read of one project, and the gone state it says when the
+    // project is deleted elsewhere.
+    {
+      prefix: projectsKeys.details(),
+      key: (e) => projectsKeys.detail(e.id),
+      announcesEvery: false,
+    },
+  ],
   // Raising, deciding, expiring and running an approval each raise it: the
   // Inbox's list across bots, and the bot's own cards, which its chat also
   // hears on the bot's stream.
@@ -128,6 +135,10 @@ const REFRESHES: RefreshTable = {
   'inboxMark.changed': [{ prefix: inboxKeys.marks(), announcesEvery: true }],
   // A report posted and a report answered each raise it: the Inbox's open reports.
   'inboxReport.changed': [{ prefix: inboxKeys.reports(), announcesEvery: true }],
+  // A number or a Gmail account dropped, or came back: the Inbox's items and
+  // Settings. Pairing codes and renames are not announced.
+  'whatsappAccount.changed': [{ prefix: whatsappKeys.accounts(), announcesEvery: false }],
+  'gmailConnection.changed': [{ prefix: mailKeys.connections(), announcesEvery: false }],
   'artifact.changed': [
     { prefix: artifactsKeys.list(), announcesEvery: true },
     {
@@ -228,8 +239,7 @@ export function useWorkspaceEvents(workspaceId: string | undefined): void {
   const enabled = useFeatureFlag('workspace_event_stream');
 
   // Subscribes to the API's event stream, an outside system, while the flag and a workspace hold.
-  useEffect(() => {
-    if (!enabled || !workspaceId) return;
+  useSubscription(enabled && workspaceId ? workspaceId : null, () => {
     const stream = app.organizations.openEvents();
     let live = false;
     const offStatus = stream.onStatus((status) => {
@@ -247,5 +257,5 @@ export function useWorkspaceEvents(workspaceId: string | undefined): void {
       stream.dispose();
       setWorkspaceStream(queryClient, false, covers);
     };
-  }, [app, queryClient, enabled, workspaceId]);
+  });
 }

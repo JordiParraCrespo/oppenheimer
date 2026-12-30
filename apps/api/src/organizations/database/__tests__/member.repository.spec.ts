@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
+import { UserOrmEntity } from '../../../users/database/user.orm-entity';
+import { MemberOrmEntity } from '../member.orm-entity';
 import { MemberRepository } from '../member.repository';
 
 /** A query builder that records what it was asked and answers `row`. */
@@ -13,6 +16,17 @@ function builderAnswering(row: unknown) {
   }
   builder.getRawOne = vi.fn().mockResolvedValue(row);
   return { builder, calls };
+}
+
+/** The repository whose one members query is `builder`; the accounts are never read. */
+function repositoryOver(builder: object) {
+  const members = ormRepositoryFake(MemberOrmEntity, {
+    createQueryBuilder: vi.fn().mockReturnValue(builder),
+  });
+  return {
+    repository: new MemberRepository(members, ormRepositoryFake(UserOrmEntity, {})),
+    members,
+  };
 }
 
 const row = {
@@ -33,8 +47,7 @@ const row = {
 describe('MemberRepository.findMembership', () => {
   it('reads the member row in exactly that organization joined to its account, in one query', async () => {
     const { builder, calls } = builderAnswering(row);
-    const members = { createQueryBuilder: vi.fn().mockReturnValue(builder) };
-    const repository = new MemberRepository(members as never, {} as never);
+    const { repository, members } = repositoryOver(builder);
 
     const found = await repository.findMembership('org-b', 'u1');
 
@@ -68,12 +81,7 @@ describe('MemberRepository.findMembership', () => {
 
   it('answers None for someone who is not a member there', async () => {
     const { builder } = builderAnswering(undefined);
-    const repository = new MemberRepository(
-      {
-        createQueryBuilder: vi.fn().mockReturnValue(builder),
-      } as never,
-      {} as never,
-    );
+    const { repository } = repositoryOver(builder);
 
     expect((await repository.findMembership('org-b', 'u1')).isNone()).toBe(true);
   });

@@ -130,6 +130,26 @@ export type UserSessionResponseDto = {
     expiresAt: string;
 };
 
+export type ListPageMetaDto = {
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor` for the rows after this page. Null on the last page.
+     */
+    nextCursor: string | null;
+    /**
+     * Rows the whole list holds now, on every page alike.
+     */
+    total: number;
+};
+
+export type UserSessionPageResponseDto = {
+    data: Array<UserSessionResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type ChangePasswordRequest = {
     currentPassword: string;
     newPassword: string;
@@ -198,6 +218,31 @@ export type UpdateUserRequest = {
 
 export type DeleteOwnAccountRequest = {
     confirmation: string;
+};
+
+export type DeviceAccountWorkspaceResponseDto = {
+    name: string;
+    slug: string;
+};
+
+export type DeviceAccountResponseDto = {
+    userId: string;
+    name: string;
+    email: string;
+    image: string | null;
+    workspace: DeviceAccountWorkspaceResponseDto | null;
+    /**
+     * The account a request without the `X-Oppenheimer-Account` header acts as (the main session cookie’s).
+     */
+    isDefault: boolean;
+    /**
+     * Its session on this device has expired: listed so it can be signed in again; naming it answers AUTH_003.
+     */
+    sessionExpired: boolean;
+};
+
+export type DeviceAccountsResponseDto = {
+    accounts: Array<DeviceAccountResponseDto>;
 };
 
 export type ResourceActionDto = {
@@ -329,6 +374,11 @@ export type ApiTokenResponseDto = {
     lastUsedAt: string | null;
     revokedAt: string | null;
     createdAt: string;
+};
+
+export type ApiTokenPageResponseDto = {
+    data: Array<ApiTokenResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type ScopePolicyDto = {
@@ -486,6 +536,11 @@ export type UpdateRolePermissionsRequest = {
     }>;
 };
 
+export type UserRolePageResponseDto = {
+    data: Array<RoleResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type AssignUserRolesRequest = {
     roleIds: Array<string>;
 };
@@ -508,6 +563,30 @@ export type OrganizationResponseDto = {
         [key: string]: unknown;
     } | null;
     createdAt: string;
+};
+
+export type OrganizationPageMetaDto = {
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor` for the rows after this page. Null on the last page.
+     */
+    nextCursor: string | null;
+    /**
+     * Rows the whole list holds now, on every page alike.
+     */
+    total: number;
+    /**
+     * The organization the session has selected, on every page alike: the list is ordered by age, not with it first. Null when none is, or when the credential may not see it.
+     */
+    activeOrganizationId: string | null;
+};
+
+export type OrganizationPageResponseDto = {
+    data: Array<OrganizationResponseDto>;
+    meta: OrganizationPageMetaDto;
 };
 
 export type CheckSlugRequest = {
@@ -603,12 +682,22 @@ export type InviteMemberRequest = {
     teamId?: string;
 };
 
+export type InvitationPageResponseDto = {
+    data: Array<InvitationResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type WorkspaceResponseDto = {
     id: string;
     name: string;
     organizationId: string;
     createdAt: string;
     updatedAt: string | null;
+};
+
+export type WorkspacePageResponseDto = {
+    data: Array<WorkspaceResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type CreateWorkspaceRequest = {
@@ -662,6 +751,11 @@ export type InstallationResponseDto = {
     updatedAt: string;
 };
 
+export type InstallationPageResponseDto = {
+    data: Array<InstallationResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type InstallStartResponseDto = {
     /**
      * The GitHub App’s installation page, with `state` already on it. Send the browser here.
@@ -702,6 +796,31 @@ export type RepositoryResponseDto = {
     pushedAt: string | null;
 };
 
+export type CappedRepositoryListMetaDto = {
+    /**
+     * Rows `q` keeps, across every page.
+     */
+    total: number;
+    page: number;
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Pages `q` fills at this `limit`.
+     */
+    totalPages: number;
+    /**
+     * GitHub lists more than the ten thousand rows this API reads: `total` counts the ones read, and one that is missing may still exist.
+     */
+    stoppedShort: boolean;
+};
+
+export type RepositoryPageResponseDto = {
+    data: Array<RepositoryResponseDto>;
+    meta: CappedRepositoryListMetaDto;
+};
+
 export type RepositoryBranchResponseDto = {
     name: string;
     commitSha: string;
@@ -713,6 +832,11 @@ export type RepositoryBranchResponseDto = {
      * Whether this is the repository’s default branch.
      */
     isDefault: boolean;
+};
+
+export type RepositoryBranchPageResponseDto = {
+    data: Array<RepositoryBranchResponseDto>;
+    meta: CappedRepositoryListMetaDto;
 };
 
 export type GithubTokenRepositoryDto = {
@@ -756,10 +880,19 @@ export type GithubTokenResponseDto = {
      */
     usable: boolean;
     /**
-     * What the token opened when it was last checked, archived ones aside.
+     * What the token opened when it was last checked, archived ones aside. A check reads the thousand pushed to last.
      */
     repositories: Array<GithubTokenRepositoryDto>;
+    /**
+     * The token opens more than the thousand repositories a check reads: one missing from `repositories` may still be one it opens.
+     */
+    stoppedShort: boolean;
     createdAt: string;
+};
+
+export type GithubTokenPageResponseDto = {
+    data: Array<GithubTokenResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type GithubTokenReadsResponseDto = {
@@ -777,6 +910,31 @@ export type GithubTokenReadsResponseDto = {
      * Whether the caller pinned that token to this repository.
      */
     pinned: boolean;
+};
+
+export type GithubTokenReadsMetaDto = {
+    /**
+     * Rows `q` keeps, across every page.
+     */
+    total: number;
+    page: number;
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Pages `q` fills at this `limit`.
+     */
+    totalPages: number;
+    /**
+     * One of the tokens opens more than the thousand repositories a check reads: `total` counts the ones read, and one that is missing may still be opened.
+     */
+    stoppedShort: boolean;
+};
+
+export type GithubTokenReadsPageResponseDto = {
+    data: Array<GithubTokenReadsResponseDto>;
+    meta: GithubTokenReadsMetaDto;
 };
 
 export type AddGithubTokenRequest = {
@@ -920,6 +1078,11 @@ export type HostResponseDto = {
     updatedAt: string;
 };
 
+export type HostPageResponseDto = {
+    data: Array<HostResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type PairingTokenResponseDto = {
     id: string;
     /**
@@ -946,6 +1109,11 @@ export type PairingTokenResponseDto = {
      */
     redeemedHostId?: string | null;
     createdAt: string;
+};
+
+export type PairingTokenPageResponseDto = {
+    data: Array<PairingTokenResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type PairingTokenStatusResponseDto = {
@@ -1107,6 +1275,37 @@ export type HostTimelinePageResponseDto = {
     next?: string | null;
 };
 
+export type HostFindingResponseDto = {
+    /**
+     * What was looked at, in a word or two.
+     */
+    check: string;
+    /**
+     * `fail` keeps the host from being used or loses something; `warn` does not yet.
+     */
+    status: 'ok' | 'warn' | 'fail';
+    /**
+     * Names the problem for good, whatever its words; null when the check is `ok`.
+     */
+    code: string | null;
+    /**
+     * One sentence, in the runner’s English.
+     */
+    says: string;
+    /**
+     * What to do about it, or that there is nothing to do; null when the check is `ok`.
+     */
+    fix: string | null;
+    /**
+     * When it began or happened; null when the runner gives no time.
+     */
+    since: string | null;
+};
+
+export type HostDiagnosisResponseDto = {
+    findings: Array<HostFindingResponseDto>;
+};
+
 export type RenameHostRequest = {
     name: string;
 };
@@ -1149,7 +1348,7 @@ export type AdminCreateUserRequest = {
     email: string;
     name: string;
     password?: string;
-    role?: string | Array<string>;
+    role?: 'superadmin' | 'admin' | 'user' | Array<'superadmin' | 'admin' | 'user'>;
 };
 
 export type RevokeSessionRequest = {
@@ -1168,7 +1367,7 @@ export type AdminUpdateUserRequest = {
 };
 
 export type SetUserRoleRequest = {
-    role: string | Array<string>;
+    role: 'superadmin' | 'admin' | 'user' | Array<'superadmin' | 'admin' | 'user'>;
 };
 
 export type BanUserRequest = {
@@ -1183,6 +1382,11 @@ export type AdminSessionResponseDto = {
     ipAddress: string | null;
     userAgent: string | null;
     createdAt: string;
+};
+
+export type AdminSessionPageResponseDto = {
+    data: Array<AdminSessionResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type SetUserPasswordRequest = {
@@ -1253,6 +1457,11 @@ export type FlagSegmentResponseDto = {
     usedBy: Array<string>;
     updatedBy: string | null;
     updatedAt: string;
+};
+
+export type FlagSegmentPageResponseDto = {
+    data: Array<FlagSegmentResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type CreateFlagSegmentRequest = {
@@ -1451,6 +1660,26 @@ export type ProjectResponseDto = {
     isUnassigned: boolean;
     createdAt: string;
     updatedAt: string;
+};
+
+export type ProjectPageMetaDto = {
+    /**
+     * How many projects match the filters in all.
+     */
+    total: number;
+    /**
+     * Projects per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type ProjectPageResponseDto = {
+    data: Array<ProjectResponseDto>;
+    meta: ProjectPageMetaDto;
 };
 
 export type CreateProjectRequest = {
@@ -1696,7 +1925,7 @@ export type SessionAgentReportResponseDto = {
     /**
      * What a blocked agent waits on, when it said.
      */
-    kind: 'permission' | 'question' | 'auth';
+    kind: 'permission' | 'question' | 'auth' | null;
     /**
      * How far along a working or blocked agent says it is.
      */
@@ -1750,7 +1979,7 @@ export type SessionResponseDto = {
      */
     agent: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | 'cursor';
     /**
-     * Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/design/sessions/session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).
+     * Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written, or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).
      */
     place: 'worktree' | 'folder' | 'cloud';
     /**
@@ -1763,7 +1992,7 @@ export type SessionResponseDto = {
     cloudSessionId?: string | null;
     launch: SessionLaunchResponseDto;
     /**
-     * The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/design/foundations/control-plane.md`).
+     * The derived group the sidebar dot shows, computed from the row by `sessionGroup`.
      */
     state: 'working' | 'waiting-on-you' | 'ready-for-review' | 'landing' | 'idle' | 'resolved';
     /**
@@ -1777,7 +2006,7 @@ export type SessionResponseDto = {
     agentSessionId?: string | null;
     lastEventAt?: string | null;
     /**
-     * When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/design/console/inbox.md` §3).
+     * When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox).
      */
     observedSince?: string | null;
     /**
@@ -1801,6 +2030,10 @@ export type SessionResponseDto = {
      * The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted.
      */
     botId: string | null;
+    /**
+     * The session whose agent started this one (`runner sessions run`), which the console lists it under. Null for a session a person, a bot, a script or an automation started, and once that session’s row is gone.
+     */
+    parentSessionId: string | null;
     /**
      * The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.
      */
@@ -2008,7 +2241,7 @@ export type SessionTranscriptPageResponseDto = {
      * `complete`: the page’s range, whole. `partial`: read, but something in it was cut or left out on the host. `unsupported`: this session’s conversation cannot be read here (`reason`, `vendorUrl`). `unavailable`: not now (the host is offline or did not answer).
      */
     status: 'complete' | 'partial' | 'unsupported' | 'unavailable';
-    reason: 'cloud_vendor' | 'agent_keeps_none' | 'runner_too_old' | 'host_offline' | 'timed_out' | 'host_refused';
+    reason: 'cloud_vendor' | 'agent_keeps_none' | 'runner_too_old' | 'host_offline' | 'timed_out' | 'host_refused' | null;
     /**
      * The host’s code for a refusal.
      */
@@ -2051,23 +2284,6 @@ export type SessionTranscriptPageResponseDto = {
 export type IssueAttachTicketRequest = {
     window?: number;
     target?: 'terminal' | 'device';
-};
-
-export type IssueSessionPreviewRequest = {
-    port: number;
-    path?: string;
-    embed?: boolean;
-};
-
-export type SessionPreviewResponseDto = {
-    /**
-     * Where the preview opens: the port's own origin under the deployment's preview domain, carrying a single-use ticket that lives 60 seconds. Open it in the Browser tab's frame or a tab of its own; the origin keeps the reader in a cookie of its own from there.
-     */
-    url: string;
-    /**
-     * The ticket in `url` is refused after this.
-     */
-    expiresAt: string;
 };
 
 export type SetSessionSharePeopleRequest = {
@@ -2266,7 +2482,7 @@ export type CloudChatReplyResponseDto = {
     /**
      * How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session; `browser`, the browser extension posted it on claude.ai as its author, which the session runs at once. Null while it waits.
      */
-    deliveredVia?: 'hook' | 'host' | 'browser';
+    deliveredVia?: 'hook' | 'host' | 'browser' | null;
 };
 
 export type CloudChatResponseDto = {
@@ -2336,138 +2552,6 @@ export type SetSessionVisibilityRequest = {
 
 export type MoveSessionRequest = {
     projectId: string;
-};
-
-export type HostFolderEntryResponseDto = {
-    /**
-     * The directory’s name.
-     */
-    name: string;
-    /**
-     * Its absolute path on the host: the listed folder joined with the name.
-     */
-    path: string;
-    /**
-     * The branch its checkout is on, when it is a git repository.
-     */
-    branch?: string | null;
-};
-
-export type HostRecentFolderResponseDto = {
-    /**
-     * Its absolute path on the host.
-     */
-    path: string;
-    /**
-     * When the caller last started a session in it.
-     */
-    lastUsedAt: string;
-};
-
-export type HostFoldersResponseDto = {
-    /**
-     * The directory listed, absolute and cleaned.
-     */
-    path: string;
-    /**
-     * Its parent; null at the root.
-     */
-    parent?: string | null;
-    /**
-     * The home directory of the user the runner runs as, so a client can show `~`.
-     */
-    home: string;
-    /**
-     * The listed directory’s own branch, when it is a git repository.
-     */
-    branch?: string | null;
-    entries: Array<HostFolderEntryResponseDto>;
-    /**
-     * More directories were there than `entries` carries.
-     */
-    truncated: boolean;
-    /**
-     * The folders of the caller’s own folder sessions on this host, newest first, at most eight.
-     */
-    recent: Array<HostRecentFolderResponseDto>;
-};
-
-export type HostPreferencesResponseDto = {
-    /**
-     * `default`, `off`, or minutes or hours (`90m`, `4h`).
-     */
-    idleStop: string;
-    agentUpdates: 'default' | 'on' | 'off';
-    whatsapp: 'default' | 'on' | 'off';
-    telegram: 'default' | 'on' | 'off';
-    /**
-     * `default`, `full`, or pixels from 160 to 4096.
-     */
-    deviceScreenWidth: string;
-    releaseChannel: 'stable' | 'beta';
-    /**
-     * Set by the runner’s environment on the host; this API cannot change them.
-     */
-    pinned: Array<'idleStop' | 'agentUpdates' | 'whatsapp' | 'telegram' | 'deviceScreenWidth'>;
-    /**
-     * Whether the runner is restarting to apply the change this answers.
-     */
-    restarting: boolean;
-};
-
-export type UpdateHostPreferencesRequest = {
-    idleStop?: string;
-    agentUpdates?: 'default' | 'on' | 'off';
-    whatsapp?: 'default' | 'on' | 'off';
-    telegram?: 'default' | 'on' | 'off';
-    deviceScreenWidth?: string;
-    releaseChannel?: 'stable' | 'beta';
-};
-
-export type HostFoundFolderResponseDto = {
-    /**
-     * Its absolute path on the host.
-     */
-    path: string;
-    /**
-     * The branch its checkout is on, when it is a git repository.
-     */
-    branch?: string | null;
-};
-
-export type HostFolderSearchResponseDto = {
-    /**
-     * The directory searched under.
-     */
-    path: string;
-    /**
-     * The home directory of the user the runner runs as, so a client can show `~`.
-     */
-    home: string;
-    entries: Array<HostFoundFolderResponseDto>;
-    /**
-     * The search stopped at its bounds or found more than `entries` carries: a longer name narrows it.
-     */
-    truncated: boolean;
-};
-
-export type SessionPortDto = {
-    port: number;
-    /**
-     * The command listening on it.
-     */
-    process?: string;
-};
-
-export type SessionPortsResponseDto = {
-    /**
-     * `listed`: `ports` is what the session listens on now. `host_offline`: the host has no link. `not_supported`: its runner cannot list ports.
-     */
-    state: 'listed' | 'host_offline' | 'not_supported';
-    /**
-     * The TCP ports the session’s own processes listen on, from 1024 up, in order.
-     */
-    ports: Array<SessionPortDto>;
 };
 
 export type SessionWindowAgentMissingDto = {
@@ -2621,11 +2705,11 @@ export type BotResponseDto = {
     name: string;
     description: string;
     /**
-     * The colour its face is drawn in.
+     * Its avatar colour, which is the character it is: Meitner (mint), Oppie (tangerine), Albert (snow), Bohr (sky), Curie (lilac), Noether (lemon), Feynman (coral) or Wu (moss).
      */
     avatarColor: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
     /**
-     * The face its owner picked; null wears the one its id picks.
+     * A drawn face picked before bots were characters; null when none was. The console no longer shows it.
      */
     avatarFace: BotFaceDto | null;
     /**
@@ -2665,13 +2749,17 @@ export type BotResponseDto = {
      */
     learnAutomatically: boolean;
     /**
+     * Where its owner turns run: `oppenheimer`, in the API, or `host`, as Claude Code in its own folder on its home host.
+     */
+    runtime: 'oppenheimer' | 'host';
+    /**
      * Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.
      */
-    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack';
+    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack' | null;
     /**
      * The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.
      */
-    sections: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
+    sections: Array<'sessions' | 'automations' | 'plan'>;
     createdAt: string;
     updatedAt: string;
     /**
@@ -2688,6 +2776,27 @@ export type BotResponseDto = {
     unread: boolean;
 };
 
+export type BotListMetaDto = {
+    /**
+     * Rows `q` keeps, across every page.
+     */
+    total: number;
+    page: number;
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Pages `q` fills at this `limit`.
+     */
+    totalPages: number;
+};
+
+export type BotPageResponseDto = {
+    data: Array<BotResponseDto>;
+    meta: BotListMetaDto;
+};
+
 export type CreateBotRequest = {
     name?: string;
     description?: string;
@@ -2695,7 +2804,7 @@ export type CreateBotRequest = {
     groupId?: string | null;
     homeHostId?: string | null;
     provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
-    sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
+    sections?: Array<'sessions' | 'automations' | 'plan'>;
 };
 
 export type UpdateBotRequest = {
@@ -2716,7 +2825,8 @@ export type UpdateBotRequest = {
     permission?: 'ask' | 'auto' | 'full';
     learnAutomatically?: boolean;
     urgentNoticesTo?: 'telegram' | 'whatsapp' | 'slack' | null;
-    sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
+    runtime?: 'oppenheimer' | 'host';
+    sections?: Array<'sessions' | 'automations' | 'plan'>;
 };
 
 export type BotDocumentResponseDto = {
@@ -2761,6 +2871,22 @@ export type BotDocumentRevisionResponseDto = {
     createdAt: string;
 };
 
+export type BotDocumentRevisionPageMetaDto = {
+    /**
+     * Revisions per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, for the same document, for the older revisions after this page. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type BotDocumentRevisionPageResponseDto = {
+    data: Array<BotDocumentRevisionResponseDto>;
+    meta: BotDocumentRevisionPageMetaDto;
+};
+
 export type BotMemoryFactResponseDto = {
     id: string;
     content: string;
@@ -2784,6 +2910,11 @@ export type BotMemoryFactResponseDto = {
     updatedAt: string;
 };
 
+export type BotMemoryFactPageResponseDto = {
+    data: Array<BotMemoryFactResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type PersonAboutResponseDto = {
     /**
      * What the person wrote about themselves; empty when nothing was written.
@@ -2795,15 +2926,24 @@ export type PersonAboutResponseDto = {
     updatedAt: string | null;
 };
 
-export type PersonMemoryResponseDto = {
+export type PersonFactPageMetaDto = {
     /**
-     * In every one of the person's bots' system prompt; the bots never change it.
+     * Facts per page, as asked for.
      */
-    about: PersonAboutResponseDto;
+    limit: number;
     /**
-     * Every fact about the person (`scope: person`) that any of their bots keeps, newest first. Each is changed on the bot that keeps it (`botId`).
+     * Send it back as `cursor` for the older facts after this page. Null on the last page.
      */
-    facts: Array<BotMemoryFactResponseDto>;
+    nextCursor: string | null;
+    /**
+     * How many facts about you your bots keep in all, on every page alike.
+     */
+    total: number;
+};
+
+export type PersonFactPageResponseDto = {
+    data: Array<BotMemoryFactResponseDto>;
+    meta: PersonFactPageMetaDto;
 };
 
 export type UpdatePersonAboutRequest = {
@@ -2848,8 +2988,88 @@ export type BotSkillResponseDto = {
      * Who wrote it last.
      */
     source: 'user' | 'bot';
+    /**
+     * The person keeps it out of the curator's merges and archiving.
+     */
+    pinned: boolean;
+    /**
+     * When it was archived: not listed to the bot, not runnable. Null while in use.
+     */
+    archivedAt: string | null;
+    /**
+     * When the bot read it or the person ran it last; null for never.
+     */
+    lastUsedAt: string | null;
     createdAt: string;
     updatedAt: string;
+};
+
+export type BotComputerEntryDto = {
+    /**
+     * Relative to the home, `/`-separated; a folder’s ends in `/`.
+     */
+    path: string;
+    /**
+     * A file’s size; 0 for a folder.
+     */
+    bytes: number;
+    modifiedAt: string;
+};
+
+export type BotComputerJobDto = {
+    id: string;
+    /**
+     * What the bot called it.
+     */
+    name: string;
+    /**
+     * The command line it runs, as the bot gave it.
+     */
+    command: string;
+    state: 'running' | 'succeeded' | 'failed' | 'cancelled' | 'timed_out' | 'lost';
+    startedAt: string;
+    endedAt: string | null;
+    exitCode: number | null;
+    /**
+     * Why it ended the way it did, when the host said; else empty.
+     */
+    reason: string;
+};
+
+export type BotComputerResponseDto = {
+    /**
+     * `not_on_host`: the bot’s turns do not run on a host. `not_laid_out`: its home is made on its first turn there. `host_offline`, `not_supported` (a runner from before this read): the host could not be asked. Only `listed` carries entries and jobs.
+     */
+    state: 'listed' | 'not_on_host' | 'not_laid_out' | 'host_offline' | 'not_supported';
+    /**
+     * The home host.
+     */
+    hostId: string | null;
+    entries: Array<BotComputerEntryDto>;
+    /**
+     * More entries than the list carries were left out.
+     */
+    truncated: boolean;
+    /**
+     * Newest first.
+     */
+    jobs: Array<BotComputerJobDto>;
+};
+
+export type BotComputerFileResponseDto = {
+    /**
+     * Empty for a file that is not text.
+     */
+    text: string;
+    /**
+     * The whole file’s size.
+     */
+    bytes: number;
+    /**
+     * The text is a part: the start of a file, the end of a log.
+     */
+    truncated: boolean;
+    binary: boolean;
 };
 
 export type CreateBotSkillRequest = {
@@ -2866,6 +3086,8 @@ export type UpdateBotSkillRequest = {
     body?: string;
     userInvocable?: boolean;
     modelInvocable?: boolean;
+    pinned?: boolean;
+    archived?: boolean;
 };
 
 export type BotGroupResponseDto = {
@@ -2877,6 +3099,11 @@ export type BotGroupResponseDto = {
     position: number;
     createdAt: string;
     updatedAt: string;
+};
+
+export type BotGroupPageResponseDto = {
+    data: Array<BotGroupResponseDto>;
+    meta: BotListMetaDto;
 };
 
 export type CreateBotGroupRequest = {
@@ -2923,7 +3150,7 @@ export type ModelProviderCredentialResponseDto = {
 };
 
 export type UtilityModelResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
     model: string | null;
     /**
      * The bot providers the workspace holds a credential for.
@@ -3031,6 +3258,180 @@ export type CloudAgentModelResponseDto = {
 
 export type CloudAgentRepositoryResponseDto = {
     url: string;
+};
+
+export type CloudAgentRepositoryPageMetaDto = {
+    /**
+     * Repositories the vendor reaches, across every page.
+     */
+    total: number;
+    page: number;
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Pages the whole answer fills at this `limit`.
+     */
+    totalPages: number;
+    /**
+     * The vendor has more repositories than it answered: `total` counts the ones read, and one that is missing may still be reachable.
+     */
+    stoppedShort: boolean;
+};
+
+export type CloudAgentRepositoryPageResponseDto = {
+    data: Array<CloudAgentRepositoryResponseDto>;
+    meta: CloudAgentRepositoryPageMetaDto;
+};
+
+export type UpdateHostPreferencesRequest = {
+    idleStop?: string;
+    agentUpdates?: 'default' | 'on' | 'off';
+    whatsapp?: 'default' | 'on' | 'off';
+    telegram?: 'default' | 'on' | 'off';
+    deviceScreenWidth?: string;
+    releaseChannel?: 'stable' | 'beta';
+};
+
+export type HostPreferencesResponseDto = {
+    /**
+     * `default`, `off`, or minutes or hours (`90m`, `4h`).
+     */
+    idleStop: string;
+    agentUpdates: 'default' | 'on' | 'off';
+    whatsapp: 'default' | 'on' | 'off';
+    telegram: 'default' | 'on' | 'off';
+    /**
+     * `default`, `full`, or pixels from 160 to 4096.
+     */
+    deviceScreenWidth: string;
+    releaseChannel: 'stable' | 'beta';
+    /**
+     * Set by the runner’s environment on the host; this API cannot change them.
+     */
+    pinned: Array<'idleStop' | 'agentUpdates' | 'whatsapp' | 'telegram' | 'deviceScreenWidth'>;
+    /**
+     * Whether the runner is restarting to apply the change this answers.
+     */
+    restarting: boolean;
+};
+
+export type HostFolderEntryResponseDto = {
+    /**
+     * The directory’s name.
+     */
+    name: string;
+    /**
+     * Its absolute path on the host: the listed folder joined with the name.
+     */
+    path: string;
+    /**
+     * The branch its checkout is on, when it is a git repository.
+     */
+    branch?: string | null;
+};
+
+export type HostRecentFolderResponseDto = {
+    /**
+     * Its absolute path on the host.
+     */
+    path: string;
+    /**
+     * When the caller last started a session in it.
+     */
+    lastUsedAt: string;
+};
+
+export type HostFoldersResponseDto = {
+    /**
+     * The directory listed, absolute and cleaned.
+     */
+    path: string;
+    /**
+     * Its parent; null at the root.
+     */
+    parent?: string | null;
+    /**
+     * The home directory of the user the runner runs as, so a client can show `~`.
+     */
+    home: string;
+    /**
+     * The listed directory’s own branch, when it is a git repository.
+     */
+    branch?: string | null;
+    entries: Array<HostFolderEntryResponseDto>;
+    /**
+     * More directories were there than `entries` carries.
+     */
+    truncated: boolean;
+    /**
+     * The folders of the caller’s own folder sessions on this host, newest first, at most eight.
+     */
+    recent: Array<HostRecentFolderResponseDto>;
+};
+
+export type HostFoundFolderResponseDto = {
+    /**
+     * Its absolute path on the host.
+     */
+    path: string;
+    /**
+     * The branch its checkout is on, when it is a git repository.
+     */
+    branch?: string | null;
+};
+
+export type HostFolderSearchResponseDto = {
+    /**
+     * The directory searched under.
+     */
+    path: string;
+    /**
+     * The home directory of the user the runner runs as, so a client can show `~`.
+     */
+    home: string;
+    entries: Array<HostFoundFolderResponseDto>;
+    /**
+     * The search stopped at its bounds or found more than `entries` carries: a longer name narrows it.
+     */
+    truncated: boolean;
+};
+
+export type SessionPortDto = {
+    port: number;
+    /**
+     * The command listening on it.
+     */
+    process?: string;
+};
+
+export type SessionPortsResponseDto = {
+    /**
+     * `listed`: `ports` is what the session listens on now. `host_offline`: the host has no link. `not_supported`: its runner cannot list ports.
+     */
+    state: 'listed' | 'host_offline' | 'not_supported';
+    /**
+     * The TCP ports the session’s own processes listen on, from 1024 up, in order.
+     */
+    ports: Array<SessionPortDto>;
+};
+
+export type IssueSessionPreviewRequest = {
+    port: number;
+    path?: string;
+    embed?: boolean;
+};
+
+export type SessionPreviewResponseDto = {
+    /**
+     * Where the preview opens: the port's own origin under the deployment's preview domain, carrying a single-use ticket that lives 60 seconds. Open it in the Browser tab's frame or a tab of its own; the origin keeps the reader in a cookie of its own from there.
+     */
+    url: string;
+    /**
+     * The ticket in `url` is refused after this.
+     */
+    expiresAt: string;
 };
 
 export type AutomationRepositoryResponseDto = {
@@ -3224,6 +3625,49 @@ export type AutomationResponseDto = {
     updatedAt: string;
 };
 
+export type AutomationListMetaDto = {
+    /**
+     * Rows the filters keep, status included, across every page.
+     */
+    total: number;
+    /**
+     * 1-based page answered.
+     */
+    page: number;
+    /**
+     * Rows per page.
+     */
+    limit: number;
+    totalPages: number;
+};
+
+export type AutomationStatusCountsDto = {
+    all: number;
+    /**
+     * Not paused: their triggers fire.
+     */
+    active: number;
+    paused: number;
+};
+
+export type AutomationFacetsDto = {
+    /**
+     * The projects (automations) or bots (routines) some live row belongs to.
+     */
+    owners: Array<string>;
+    /**
+     * The trigger sources some live row uses, in the catalog’s order.
+     */
+    sources: Array<'schedule' | 'github' | 'gmail' | 'webhook' | 'slack'>;
+};
+
+export type AutomationPageResponseDto = {
+    data: Array<AutomationResponseDto>;
+    meta: AutomationListMetaDto;
+    counts: AutomationStatusCountsDto;
+    facets: AutomationFacetsDto;
+};
+
 export type BotRoutineRunResponseDto = {
     id: string;
     status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
@@ -3291,6 +3735,13 @@ export type BotRoutineResponseDto = {
     webhook?: RoutineWebhookResponseDto | null;
     createdAt: string;
     updatedAt: string;
+};
+
+export type RoutinePageResponseDto = {
+    data: Array<BotRoutineResponseDto>;
+    meta: AutomationListMetaDto;
+    counts: AutomationStatusCountsDto;
+    facets: AutomationFacetsDto;
 };
 
 export type CreateAutomationRequest = {
@@ -3542,10 +3993,8 @@ export type RunStatusCountsResponseDto = {
 };
 
 export type AutomationRunPageResponseDto = {
-    items: Array<AutomationRunResponseDto>;
-    total: number;
-    page: number;
-    limit: number;
+    data: Array<AutomationRunResponseDto>;
+    meta: AutomationListMetaDto;
     /**
      * Per status tab, under the same facets but not the status filter.
      */
@@ -3593,6 +4042,11 @@ export type UpdateAutomationSettingsRequest = {
     staleTtlSeconds?: number | null;
     missedGraceSeconds?: number | null;
     maxRunSeconds?: number | null;
+};
+
+export type BotRoutinePageResponseDto = {
+    data: Array<BotRoutineResponseDto>;
+    meta: AutomationListMetaDto;
 };
 
 export type UpdateBotRoutineRequest = {
@@ -3704,6 +4158,26 @@ export type TaskResponseDto = {
     updatedAt: string;
 };
 
+export type TaskListPageMetaDto = {
+    /**
+     * How many tasks match the filters in all.
+     */
+    total: number;
+    /**
+     * Tasks per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type TaskListPageResponseDto = {
+    data: Array<TaskResponseDto>;
+    meta: TaskListPageMetaDto;
+};
+
 export type CreateTaskRequest = {
     title: string;
     notes?: string;
@@ -3732,7 +4206,8 @@ export type UpdateTaskRequest = {
 
 export type MoveTaskRequest = {
     status: 'todo' | 'doing' | 'review' | 'done';
-    afterTaskId: string | null;
+    afterTaskId?: string | null;
+    position?: 'end';
     expectedVersion?: number;
 };
 
@@ -3821,6 +4296,26 @@ export type MilestoneResponseDto = {
      */
     version: number;
     createdAt: string;
+};
+
+export type MilestonePageMetaDto = {
+    /**
+     * How many milestones match the filters in all.
+     */
+    total: number;
+    /**
+     * Milestones per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type MilestonePageResponseDto = {
+    data: Array<MilestoneResponseDto>;
+    meta: MilestonePageMetaDto;
 };
 
 export type CreateMilestoneRequest = {
@@ -3915,7 +4410,7 @@ export type PlanStatsResponseDto = {
     previousFrom?: string | null;
     previousTo?: string | null;
     /**
-     * Projects with any activity in the period.
+     * Projects with any activity in the period, the most tasks completed first, then by id.
      */
     projects: Array<PlanStatsProjectDto>;
     /**
@@ -3952,7 +4447,7 @@ export type WorkCostPerCompletedDto = {
     /**
      * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.
      */
-    reason?: 'none_completed' | 'not_measured' | 'no_price';
+    reason?: 'none_completed' | 'not_measured' | 'no_price' | null;
 };
 
 export type WorkTilesDto = {
@@ -3990,27 +4485,6 @@ export type WorkStageWeekDto = {
      * How many moves out of a column the week’s medians are of.
      */
     moves: number;
-};
-
-export type WorkMilestoneDto = {
-    milestoneId: string;
-    name: string;
-    projectId: string;
-    done: number;
-    total: number;
-    targetDate?: string | null;
-    /**
-     * When it reaches 100% at the last four weeks’ pace; null with no pace.
-     */
-    projectedDate?: string | null;
-    /**
-     * Projected past its target, or its target passed with work left.
-     */
-    late: boolean;
-    /**
-     * Tasks completed per week over the last four weeks.
-     */
-    pacePerWeek: number;
 };
 
 export type WorkTodoDayDto = {
@@ -4073,10 +4547,6 @@ export type WorkAnalyticsResponseDto = {
      * The Mondays of the weeks the range touches.
      */
     weeks: Array<string>;
-    /**
-     * More tasks qualified than one read follows; the figures are of the first ones only.
-     */
-    truncated: boolean;
     tiles: WorkTilesDto;
     /**
      * Per day, in the order of `days`.
@@ -4089,10 +4559,9 @@ export type WorkAnalyticsResponseDto = {
      */
     stages: Array<WorkStageWeekDto>;
     /**
-     * Open milestones, late ones first.
+     * Milestones with tasks not all done, whatever the range; `GET /plan/analytics/milestones` lists them a page at a time.
      */
-    milestones: Array<WorkMilestoneDto>;
-    milestonesTruncated: boolean;
+    openMilestones: number;
     /**
      * The first day TODO days were logged in the workspace; null for none yet.
      */
@@ -4100,6 +4569,186 @@ export type WorkAnalyticsResponseDto = {
     todo: Array<WorkTodoDayDto>;
     projects: Array<WorkRowDto>;
     milestoneRows: Array<WorkRowDto>;
+};
+
+export type WorkMilestoneDto = {
+    milestoneId: string;
+    name: string;
+    projectId: string;
+    done: number;
+    total: number;
+    targetDate?: string | null;
+    /**
+     * When it reaches 100% at the last four weeks’ pace; null with no pace.
+     */
+    projectedDate?: string | null;
+    /**
+     * Projected past its target, or its target passed with work left.
+     */
+    late: boolean;
+    /**
+     * Tasks completed per week over the last four weeks.
+     */
+    pacePerWeek: number;
+};
+
+export type WorkMilestonesMetaDto = {
+    /**
+     * Open milestones in all, across every page.
+     */
+    total: number;
+    /**
+     * 1-based page answered; the last one when the one asked for is past the end.
+     */
+    page: number;
+    /**
+     * Milestones per page.
+     */
+    limit: number;
+    totalPages: number;
+};
+
+export type WorkMilestonesResponseDto = {
+    data: Array<WorkMilestoneDto>;
+    meta: WorkMilestonesMetaDto;
+};
+
+export type TaskColumnPageMetaDto = {
+    /**
+     * How many tasks the whole column holds under the same filters: the column’s count.
+     */
+    total: number;
+    /**
+     * Tasks per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, for the same column, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type TaskColumnPageResponseDto = {
+    data: Array<TaskResponseDto>;
+    meta: TaskColumnPageMetaDto;
+};
+
+export type TaskCountsResponseDto = {
+    /**
+     * Tasks not done: every column but Done.
+     */
+    open: number;
+    /**
+     * Tasks in progress.
+     */
+    doing: number;
+    /**
+     * Tasks done.
+     */
+    done: number;
+    /**
+     * Open tasks due before `today`. A task due on `today` is not overdue.
+     */
+    overdue: number;
+};
+
+export type ProjectTaskTallyDto = {
+    total: number;
+    done: number;
+    projectId: string;
+};
+
+export type MilestoneTaskTallyDto = {
+    total: number;
+    done: number;
+    milestoneId: string;
+};
+
+export type TaskBreakdownResponseDto = {
+    /**
+     * Every task of the workspace.
+     */
+    total: number;
+    /**
+     * One row per project that holds a task.
+     */
+    projects: Array<ProjectTaskTallyDto>;
+    /**
+     * One row per milestone that holds a task.
+     */
+    milestones: Array<MilestoneTaskTallyDto>;
+};
+
+export type AnalyticsBreakdownRowDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made, and on the range’s totals the bots’.
+     */
+    toolCalls: number;
+    /**
+     * The session, task or project.
+     */
+    id: string;
+    /**
+     * A session's name or a task's title; null for a project, which clients name.
+     */
+    name?: string | null;
+    /**
+     * The project a session or a project row is; null for a task, which spans them.
+     */
+    projectId?: string | null;
+    /**
+     * Sessions counted; 1 for a session.
+     */
+    sessions: number;
+};
+
+export type AnalyticsBreakdownMetaDto = {
+    /**
+     * Rows in the whole breakdown, across all pages.
+     */
+    total: number;
+    /**
+     * 1-based page answered; the last one when the one asked for is past the end.
+     */
+    page: number;
+    /**
+     * Rows per page.
+     */
+    limit: number;
+    totalPages: number;
+};
+
+export type AnalyticsBreakdownResponseDto = {
+    data: Array<AnalyticsBreakdownRowDto>;
+    meta: AnalyticsBreakdownMetaDto;
 };
 
 export type AnalyticsTotalsDto = {
@@ -4275,130 +4924,6 @@ export type AnalyticsToolDto = {
     previousCalls?: number | null;
 };
 
-export type AnalyticsSessionDto = {
-    /**
-     * Seconds the tab was in front, focused, with input within your idle threshold.
-     */
-    attendedSeconds: number;
-    /**
-     * Seconds a session’s tab was in front.
-     */
-    openSeconds: number;
-    /**
-     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
-     */
-    tokens: number;
-    /**
-     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
-     */
-    costUsd?: number | null;
-    /**
-     * Input plus output tokens of models the price table has no row for.
-     */
-    unpricedTokens: number;
-    /**
-     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
-     */
-    fiveHourPercent?: number | null;
-    /**
-     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
-     */
-    sevenDayPercent?: number | null;
-    /**
-     * Tool calls the agents made, and on the range’s totals the bots’.
-     */
-    toolCalls: number;
-    sessionId: string;
-    name: string;
-    projectId: string;
-    agent: string;
-    /**
-     * The tasks that hold the session.
-     */
-    taskIds: Array<string>;
-};
-
-export type AnalyticsProjectDto = {
-    /**
-     * Seconds the tab was in front, focused, with input within your idle threshold.
-     */
-    attendedSeconds: number;
-    /**
-     * Seconds a session’s tab was in front.
-     */
-    openSeconds: number;
-    /**
-     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
-     */
-    tokens: number;
-    /**
-     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
-     */
-    costUsd?: number | null;
-    /**
-     * Input plus output tokens of models the price table has no row for.
-     */
-    unpricedTokens: number;
-    /**
-     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
-     */
-    fiveHourPercent?: number | null;
-    /**
-     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
-     */
-    sevenDayPercent?: number | null;
-    /**
-     * Tool calls the agents made, and on the range’s totals the bots’.
-     */
-    toolCalls: number;
-    projectId: string;
-    /**
-     * Sessions counted.
-     */
-    sessions: number;
-};
-
-export type AnalyticsTaskDto = {
-    /**
-     * Seconds the tab was in front, focused, with input within your idle threshold.
-     */
-    attendedSeconds: number;
-    /**
-     * Seconds a session’s tab was in front.
-     */
-    openSeconds: number;
-    /**
-     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
-     */
-    tokens: number;
-    /**
-     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
-     */
-    costUsd?: number | null;
-    /**
-     * Input plus output tokens of models the price table has no row for.
-     */
-    unpricedTokens: number;
-    /**
-     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
-     */
-    fiveHourPercent?: number | null;
-    /**
-     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
-     */
-    sevenDayPercent?: number | null;
-    /**
-     * Tool calls the agents made, and on the range’s totals the bots’.
-     */
-    toolCalls: number;
-    taskId: string;
-    title: string;
-    /**
-     * Sessions counted.
-     */
-    sessions: number;
-};
-
 export type AnalyticsResponseDto = {
     from: string;
     to: string;
@@ -4441,27 +4966,57 @@ export type AnalyticsResponseDto = {
      */
     tools: Array<AnalyticsToolDto>;
     /**
-     * Most attended first, then most expensive; at most 500.
-     */
-    sessions: Array<AnalyticsSessionDto>;
-    /**
-     * Whether more sessions counted than `sessions` lists.
-     */
-    sessionsTruncated: boolean;
-    /**
-     * Most attended first.
-     */
-    projects: Array<AnalyticsProjectDto>;
-    /**
-     * Most attended first.
-     */
-    tasks: Array<AnalyticsTaskDto>;
-    /**
      * The range before; null without `compare=true`.
      */
     previous?: AnalyticsTotalsDto | null;
     previousFrom?: string | null;
     previousTo?: string | null;
+};
+
+export type SessionAnalyticsBreakdownRowDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * The session, task or project.
+     */
+    id: string;
+    /**
+     * A session's name or a task's title; null for a project, which clients name.
+     */
+    name?: string | null;
+    /**
+     * The project a session or a project row is; null for a task, which spans them.
+     */
+    projectId?: string | null;
+    /**
+     * Sessions counted; 1 for a session.
+     */
+    sessions: number;
+};
+
+export type SessionAnalyticsBreakdownResponseDto = {
+    data: Array<SessionAnalyticsBreakdownRowDto>;
+    meta: AnalyticsBreakdownMetaDto;
 };
 
 export type SessionAnalyticsTotalsDto = {
@@ -4572,95 +5127,6 @@ export type SessionHostCountDto = {
     workingSeconds: number;
 };
 
-export type SessionAnalyticsSessionDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    sessionId: string;
-    name: string;
-    projectId: string;
-    hostId?: string | null;
-    agent: string;
-    place: 'worktree' | 'folder' | 'cloud';
-    origin: 'person' | 'automation' | 'review' | 'bot';
-    taskIds: Array<string>;
-    failedStarts: number;
-};
-
-export type SessionAnalyticsProjectDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    projectId: string;
-    sessions: number;
-};
-
-export type SessionAnalyticsTaskDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    taskId: string;
-    title: string;
-    sessions: number;
-};
-
 export type SessionAnalyticsResponseDto = {
     from: string;
     to: string;
@@ -4670,10 +5136,6 @@ export type SessionAnalyticsResponseDto = {
      * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
      */
     days: Array<string>;
-    /**
-     * More sessions lived in the range than one read takes; the figures cover the most recently active.
-     */
-    truncated: boolean;
     totals: SessionAnalyticsTotalsDto;
     /**
      * Seconds working per day.
@@ -4702,9 +5164,39 @@ export type SessionAnalyticsResponseDto = {
      * Cloud sessions run on no host and are not here.
      */
     hosts: Array<SessionHostCountDto>;
-    sessions: Array<SessionAnalyticsSessionDto>;
-    projects: Array<SessionAnalyticsProjectDto>;
-    tasks: Array<SessionAnalyticsTaskDto>;
+};
+
+export type ToolAnalyticsToolDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
+    /**
+     * An agent’s tool in a session, or a bot’s own.
+     */
+    source: 'sessions' | 'bots';
+    /**
+     * As called; an agent’s MCP tool keeps `mcp__server__tool`.
+     */
+    tool: string;
+    /**
+     * The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s.
+     */
+    server?: string | null;
+    /**
+     * Calls in the range before; 0 for a tool that appeared.
+     */
+    previousCalls: number;
+};
+
+export type ToolAnalyticsBreakdownResponseDto = {
+    data: Array<ToolAnalyticsToolDto>;
+    meta: AnalyticsBreakdownMetaDto;
 };
 
 export type ToolAnalyticsTotalsDto = {
@@ -4756,7 +5248,7 @@ export type ToolCallsByDayDto = {
     bots?: Array<number> | null;
 };
 
-export type ToolAnalyticsToolDto = {
+export type ToolAnalyticsFailingToolDto = {
     calls: number;
     /**
      * Calls whose result was an error; null when no agent behind them said.
@@ -4779,17 +5271,13 @@ export type ToolAnalyticsToolDto = {
      */
     server?: string | null;
     /**
-     * In the order of `days`.
-     */
-    callsByDay: Array<number>;
-    /**
-     * Reported failures, in the order of `days`.
-     */
-    errorsByDay: Array<number>;
-    /**
      * Calls in the range before; 0 for a tool that appeared.
      */
     previousCalls: number;
+    /**
+     * Failures over the calls whose agent reported them, 0 to 1.
+     */
+    rate: number;
 };
 
 export type ToolAnalyticsServerDto = {
@@ -4836,9 +5324,13 @@ export type ToolAnalyticsResponseDto = {
      */
     errorsByDay: Array<number>;
     /**
-     * Most calls first.
+     * At most 8 tools whose calls grew most against the range before, a tool that appeared by all its calls. Every tool is `GET /analytics/tools/breakdown`.
      */
-    tools: Array<ToolAnalyticsToolDto>;
+    grown: Array<ToolAnalyticsToolDto>;
+    /**
+     * At most 8 tools by the share of their reported calls that failed, of those with at least 5 reported calls and a failure.
+     */
+    failing: Array<ToolAnalyticsFailingToolDto>;
     /**
      * Most calls first.
      */
@@ -4881,7 +5373,7 @@ export type LimitPaceDto = {
     /**
      * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.
      */
-    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale';
+    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale' | null;
     usedPercent?: number | null;
     /**
      * Epoch milliseconds.
@@ -5013,7 +5505,7 @@ export type BotAnalyticsWokeDto = {
 
 export type BotAnalyticsEndingDto = {
     status: 'completed' | 'cancelled' | 'failed';
-    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other';
+    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other' | null;
     turns: number;
 };
 
@@ -5362,11 +5854,11 @@ export type BotTaskEventResponseDto = {
     /**
      * The column it left, for a move, a completion or a reopening.
      */
-    from: 'todo' | 'doing' | 'review' | 'done';
+    from: 'todo' | 'doing' | 'review' | 'done' | null;
     /**
      * The column it is in after the change; null once deleted.
      */
-    to: 'todo' | 'doing' | 'review' | 'done';
+    to: 'todo' | 'doing' | 'review' | 'done' | null;
 };
 
 export type BotGoalEventResponseDto = {
@@ -5441,6 +5933,35 @@ export type BotCheckBackEventResponseDto = {
      * Set on the turn that tells the person a follow-up expired; absent on a look.
      */
     ended?: 'expired';
+};
+
+export type BotJobEventResponseDto = {
+    kind: 'job';
+    /**
+     * The job's id on its host.
+     */
+    jobId: string;
+    /**
+     * The job's name, as the bot gave it.
+     */
+    name: string;
+    /**
+     * Its command as one line.
+     */
+    command: string;
+    state: 'succeeded' | 'failed' | 'cancelled' | 'timed_out' | 'lost';
+    /**
+     * Null when it never exited on its own (lost, ended for its time, cancelled).
+     */
+    exitCode: number | null;
+    /**
+     * How long it ran, in milliseconds.
+     */
+    durationMs: number;
+    /**
+     * The paths it moved into place in the bot's home.
+     */
+    published: Array<string>;
 };
 
 export type BotDreamEventResponseDto = {
@@ -5531,7 +6052,7 @@ export type BotToolStepResponseDto = {
     output: string | null;
     isError: boolean;
     /**
-     * The session the call started (`start_session`); null for any other call.
+     * The session the call started (`sessions_start`); null for any other call.
      */
     sessionId: string | null;
     /**
@@ -5588,7 +6109,7 @@ export type BotMessageResponseDto = {
     /**
      * What an event says happened, by `kind`; null on every other role.
      */
-    event: BotApprovalEventResponseDto | BotQuestionEventResponseDto | BotFormEventResponseDto | BotRoutineEventResponseDto | BotPeerMessageEventResponseDto | BotPeerReplyEventResponseDto | BotSessionEventResponseDto | BotPullRequestEventResponseDto | BotGithubAskEventResponseDto | BotTaskEventResponseDto | BotGoalEventResponseDto | BotLoopEventResponseDto | BotCheckBackEventResponseDto | BotDreamEventResponseDto | BotCompactionEventResponseDto | null;
+    event: BotApprovalEventResponseDto | BotQuestionEventResponseDto | BotFormEventResponseDto | BotRoutineEventResponseDto | BotPeerMessageEventResponseDto | BotPeerReplyEventResponseDto | BotSessionEventResponseDto | BotPullRequestEventResponseDto | BotGithubAskEventResponseDto | BotTaskEventResponseDto | BotGoalEventResponseDto | BotLoopEventResponseDto | BotCheckBackEventResponseDto | BotJobEventResponseDto | BotDreamEventResponseDto | BotCompactionEventResponseDto | null;
     /**
      * The images a message of yours carries, in the order attached; read each from `GET /bots/:id/attachments/:attachmentId/content`. Empty on every other role.
      */
@@ -5726,7 +6247,7 @@ export type BotFollowUpResponseDto = {
     /**
      * What the newest check found; `unverified` when it could not read the source.
      */
-    lastOutcome: 'unchanged' | 'changed' | 'done' | 'unverified';
+    lastOutcome: 'unchanged' | 'changed' | 'done' | 'unverified' | null;
     /**
      * The newest state a check verified; a check that could not verify leaves it. Null while none could.
      */
@@ -5740,8 +6261,24 @@ export type BotFollowUpResponseDto = {
     endedAt: string | null;
 };
 
-export type BotFollowUpListResponseDto = {
-    items: Array<BotFollowUpResponseDto>;
+export type BotFollowUpPageMetaDto = {
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+    /**
+     * How many follow-ups the bot has in the asked `status` (all of them when none is), on every page alike.
+     */
+    total: number;
+};
+
+export type BotFollowUpPageResponseDto = {
+    data: Array<BotFollowUpResponseDto>;
+    meta: BotFollowUpPageMetaDto;
 };
 
 export type BotGoalPauseReason = 'blocked' | 'usage_limit' | 'no_progress' | 'budget' | 'stopped' | 'failed';
@@ -5878,7 +6415,7 @@ export type BotUsageBackgroundResponseDto = {
     /**
      * Why the bot called its model outside a turn: a goal's review, the conversation's summary, a review of the owner's rules, or a dream of its memory.
      */
-    purpose: 'goal_review' | 'summary' | 'rule_review' | 'dream' | 'suggestion' | 'auto_review';
+    purpose: 'goal_review' | 'summary' | 'rule_review' | 'dream' | 'suggestion' | 'auto_review' | 'skill_review' | 'skill_curation';
     calls: number;
 };
 
@@ -5900,33 +6437,6 @@ export type BotUsageResponseDto = {
      */
     models: Array<BotUsageModelResponseDto>;
     background: Array<BotUsageBackgroundResponseDto>;
-};
-
-export type PlacesSkuUsageResponseDto = {
-    /**
-     * What Google bills the call as: a search (Text Search Pro), a place without hours (Place Details Pro), a place with hours (Place Details Enterprise).
-     */
-    sku: 'text_search_pro' | 'place_details_pro' | 'place_details_enterprise';
-    /**
-     * Calls made this month.
-     */
-    used: number;
-    /**
-     * Calls free a month: the most Oppenheimer makes.
-     */
-    free: number;
-};
-
-export type PlacesUsageResponseDto = {
-    /**
-     * The billing month, on Pacific time.
-     */
-    month: string;
-    /**
-     * When the next month's free calls start.
-     */
-    resetsAt: string;
-    skus: Array<PlacesSkuUsageResponseDto>;
 };
 
 export type BotMemoryDreamResponseDto = {
@@ -5965,7 +6475,7 @@ export type BotApprovalResponseDto = {
      */
     turnId: string;
     /**
-     * The tool, as the bot knows it (`start_session`).
+     * The tool, as the bot knows it (`sessions_start`).
      */
     tool: string;
     /**
@@ -6020,6 +6530,22 @@ export type BotApprovalResponseDto = {
     createdAt: string;
 };
 
+export type BotListPageMetaDto = {
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type BotApprovalPageResponseDto = {
+    data: Array<BotApprovalResponseDto>;
+    meta: BotListPageMetaDto;
+};
+
 export type WorkspaceBotApprovalResponseDto = {
     id: string;
     /**
@@ -6027,7 +6553,7 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     turnId: string;
     /**
-     * The tool, as the bot knows it (`start_session`).
+     * The tool, as the bot knows it (`sessions_start`).
      */
     tool: string;
     /**
@@ -6094,6 +6620,11 @@ export type WorkspaceBotApprovalResponseDto = {
     sessionId: string | null;
 };
 
+export type WorkspaceBotApprovalPageResponseDto = {
+    data: Array<WorkspaceBotApprovalResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type BotActivityResponseDto = {
     /**
      * The bots with a turn queued or running, in no order.
@@ -6126,6 +6657,11 @@ export type WorkspaceBotNoticeResponseDto = {
      * When it came.
      */
     at: string;
+};
+
+export type WorkspaceBotNoticePageResponseDto = {
+    data: Array<WorkspaceBotNoticeResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type DecideBotApprovalRequest = {
@@ -6269,7 +6805,7 @@ export type BotPendingFormResponseDto = {
 
 export type SubmitBotFormRequest = {
     values: {
-        [key: string]: string | number | unknown;
+        [key: string]: string | number | null;
     };
 };
 
@@ -6460,6 +6996,11 @@ export type CalendarEventResponseDto = {
     meetingUrl?: string | null;
 };
 
+export type CalendarEventPageResponseDto = {
+    data: Array<CalendarEventResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type CreateCalendarEventRequest = {
     title: string;
     notes?: string;
@@ -6556,6 +7097,10 @@ export type GoogleCalendarAccountReadResponseDto = {
      * `revoked`: Google dropped the grant, reconnect it. `error`: Google did not answer for it this time.
      */
     status: 'ok' | 'revoked' | 'error';
+    /**
+     * The account has more events in the range than one read takes: the latest ones are missing. Ask for fewer days.
+     */
+    stoppedShort: boolean;
 };
 
 export type GoogleCalendarEventsResponseDto = {
@@ -6591,6 +7136,10 @@ export type GmailConnectionResponseDto = {
      * `revoked` when Google dropped the grant: the account offers Reconnect.
      */
     status: 'active' | 'revoked';
+    /**
+     * When Google dropped the grant. Null while the account is active.
+     */
+    disconnectedAt: string | null;
     /**
      * When it was first connected.
      */
@@ -6640,6 +7189,22 @@ export type ScheduledMailResponseDto = {
     botId: string | null;
 };
 
+export type ScheduledMailPageMetaDto = {
+    /**
+     * Sends per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor` for the later sends after this page. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type ScheduledMailPageResponseDto = {
+    data: Array<ScheduledMailResponseDto>;
+    meta: ScheduledMailPageMetaDto;
+};
+
 export type WhatsappAccountResponseDto = {
     id: string;
     /**
@@ -6675,6 +7240,10 @@ export type WhatsappAccountResponseDto = {
      * Why the device is logged out or unlinked, in the host’s words.
      */
     statusReason: string | null;
+    /**
+     * When the paired number was lost (logged out, or unlinked on its host). Null while it is linked, and for a number never paired.
+     */
+    disconnectedAt: string | null;
     /**
      * The caller’s Oppenheimer bot that answers them on this number by default; null while none does. "Name: …" in the chat switches to another of their bots.
      */
@@ -6770,6 +7339,72 @@ export type WhatsappChatRouteResponseDto = {
      * How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`.
      */
     health: 'ok' | 'unanswered' | 'stopped';
+    /**
+     * The owner’s own chat with the number, listed first among people: always answered by the number’s default bot, never routed (`grant` is null).
+     */
+    isOwner: boolean;
+};
+
+export type WhatsappChatTabCountsDto = {
+    group: number;
+    person: number;
+};
+
+export type WhatsappChatBotCountDto = {
+    botId: string;
+    count: number;
+};
+
+export type WhatsappChatByCountsDto = {
+    all: number;
+    /**
+     * Answered by a bot of their own, or by the default while the number has one.
+     */
+    answered: number;
+    none: number;
+    /**
+     * Answered by the number’s default bot.
+     */
+    default: number;
+    /**
+     * Each bot that answers at least one by name; a bot not listed answers none.
+     */
+    bots: Array<WhatsappChatBotCountDto>;
+};
+
+export type WhatsappChatFacetsDto = {
+    tabCounts: WhatsappChatTabCountsDto;
+    byCounts: WhatsappChatByCountsDto;
+    /**
+     * Every chat of the number, nothing narrowed.
+     */
+    count: number;
+    /**
+     * Of `count`, those answered at all.
+     */
+    answeredCount: number;
+};
+
+export type WhatsappChatRoutesMetaDto = {
+    /**
+     * The narrowed chats in all, across every page.
+     */
+    total: number;
+    /**
+     * 1-based page answered; the last one when the one asked for is past the end.
+     */
+    page: number;
+    /**
+     * Chats per page.
+     */
+    limit: number;
+    totalPages: number;
+    facets: WhatsappChatFacetsDto;
+};
+
+export type WhatsappChatRoutesResponseDto = {
+    data: Array<WhatsappChatRouteResponseDto>;
+    meta: WhatsappChatRoutesMetaDto;
 };
 
 export type RouteWhatsappChatsRequest = {
@@ -6894,6 +7529,11 @@ export type SlackAccountResponseDto = {
     linkedAt: string;
 };
 
+export type SlackAccountPageResponseDto = {
+    data: Array<SlackAccountResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type SlackAppSetupResponseDto = {
     /**
      * The address Slack sends the app’s events to: this bot’s.
@@ -6977,7 +7617,7 @@ export type PullRequestRowDto = {
     /**
      * Why `checks` is `unavailable`; null when GitHub showed them.
      */
-    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
+    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed' | null;
     /**
      * What GitHub did not give on this read: unread files make the lane size-only, unread reviews leave the review gate pending.
      */
@@ -6989,13 +7629,23 @@ export type PullRequestRowDto = {
     /**
      * What holds it, or null when it can merge.
      */
-    blocker?: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required';
+    blocker: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required' | null;
     /**
      * Seconds since it was opened.
      */
     waitingSeconds: number;
     draft: boolean;
     htmlUrl: string;
+};
+
+export type PullRequestQueuePageMetaDto = {
+    /**
+     * Pull requests the scope, lane and search keep, across every page.
+     */
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
 };
 
 export type PullRequestScopeCountsDto = {
@@ -7026,13 +7676,14 @@ export type UnreadableRepositoryDto = {
 };
 
 export type PullRequestQueueResponseDto = {
+    data: Array<PullRequestRowDto>;
+    meta: PullRequestQueuePageMetaDto;
     /**
-     * Longest wait first.
+     * Every scope under the search, whatever the page asks for.
      */
-    items: Array<PullRequestRowDto>;
     scopes: PullRequestScopeCountsDto;
     /**
-     * Within the scope asked for.
+     * Within the scope asked for, under the search, whatever lane the page narrows to.
      */
     lanes: PullRequestLaneCountsDto;
     /**
@@ -7046,13 +7697,17 @@ export type PullRequestQueueResponseDto = {
      */
     viewerLogin?: string | null;
     /**
-     * Watched repositories this read could not fully answer.
+     * What GitHub did not give on the reads behind the stored pull requests.
      */
     unreadable: Array<UnreadableRepositoryDto>;
     /**
-     * Some rows still have parts nobody has read: the next read fills more. Ask again while this is true.
+     * A watched repository has not been read from GitHub whole yet, so its pull requests may be missing: not an empty queue. Ask again while this is true.
      */
-    filling: boolean;
+    syncing: boolean;
+    /**
+     * When the least recently read of the watched repositories was last read from GitHub whole; null while one is syncing or none is watched.
+     */
+    syncedAt: string | null;
 };
 
 export type AnalyticsFigureDto = {
@@ -7225,11 +7880,7 @@ export type AnalyticsReviewSessionsDto = {
      */
     p75Hours?: number | null;
     /**
-     * False when more started than one read takes; the figures count the newest.
-     */
-    complete: boolean;
-    /**
-     * The newest ten.
+     * The newest ten; `started` says how many there are in all.
      */
     latest: Array<AnalyticsReviewSessionDto>;
 };
@@ -7274,7 +7925,7 @@ export type PullRequestAnalyticsResponseDto = {
      */
     waiting: Array<AnalyticsWaitingDto>;
     /**
-     * False when more pull requests closed in the window than one read takes in full; the figures then count the most recently closed.
+     * False when more pull requests closed in the window than one read takes in full, or a repository has more open than are listed; the figures then count the most recent ones.
      */
     complete: boolean;
     unreadable: Array<UnreadableRepositoryDto>;
@@ -7301,316 +7952,54 @@ export type WatchedRepositoryDto = {
     watching: boolean;
 };
 
-export type ReviewSessionDto = {
-    sessionId: string;
+export type WatchedRepositoryPageMetaDto = {
     /**
-     * The installation that reaches the repository.
+     * Repositories the filter keeps, across every page.
      */
-    installationId: string;
-    githubRepoId: number;
-    number: number;
-    /**
-     * As it was when the session started.
-     */
-    repository: string;
-    /**
-     * The pull request’s title when the session started.
-     */
-    title: string;
-    headRef: string;
-    hostId: string;
-    /**
-     * The session’s stored lifecycle.
-     */
-    state: 'starting' | 'open' | 'failed';
-    createdAt: string;
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+};
+
+export type WatchedRepositoryPageDto = {
+    data: Array<WatchedRepositoryDto>;
+    meta: WatchedRepositoryPageMetaDto;
 };
 
 export type SetRepositoryWatchRequest = {
     watching: boolean;
 };
 
-export type PullRequestFailingCheckDto = {
-    /**
-     * The check run’s name, or the commit status’s context.
-     */
-    name: string;
-    /**
-     * Where its log or details are.
-     */
-    url: string | null;
-    /**
-     * Its one-line result.
-     */
-    title: string | null;
-    /**
-     * The start of its summary.
-     */
-    summary: string | null;
-};
-
-export type PullRequestChecksDto = {
-    state: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
-    total: number;
-    passed: number;
-    failed: number;
-    pending: number;
-    /**
-     * The checks that failed on the head; empty when none did or they were not read.
-     */
-    failing: Array<PullRequestFailingCheckDto>;
-};
-
-export type CiFindingResponseDto = {
-    id: string;
-    /**
-     * The check, as GitHub names it.
-     */
-    check: string;
-    /**
-     * The head commit it failed on.
-     */
-    headSha: string;
-    /**
-     * Why it failed.
-     */
-    rootCause: string;
-    /**
-     * `this_change`: the pull request caused it; `unrelated`: it fails without it.
-     */
-    relation: 'this_change' | 'unrelated' | 'unclear';
-    flake: 'flake' | 'real' | 'unsure';
-    action: 'fix_here' | 'rerun' | 'fix_elsewhere' | 'ask';
-    /**
-     * The action in words.
-     */
-    next: string;
-    confidence: 'high' | 'medium' | 'low';
-    /**
-     * What it rests on: log lines, files, runs.
-     */
-    evidence: Array<string>;
-    /**
-     * The bot that recorded it; null when a person did, or the bot is gone.
-     */
-    recordedByBotId: string | null;
-    updatedAt: string;
-};
-
-export type PullRequestGateDto = {
-    id: 'checks' | 'conflicts' | 'merge';
-    state: 'done' | 'failed' | 'pending';
-};
-
-export type PullRequestReviewerDto = {
-    login: string;
-    state: 'approved' | 'changes_requested' | 'commented' | 'requested';
-};
-
-export type PullRequestDetailResponseDto = {
-    /**
-     * The installation that reaches the repository; null for one read through your own GitHub tokens.
-     */
-    installationId: string | null;
-    githubRepoId: number;
-    repository: string;
-    number: number;
-    title: string;
-    /**
-     * A GitHub login.
-     */
-    author: string;
-    /**
-     * A session’s when its branch is one a session pushed.
-     */
-    authorKind: 'session' | 'person';
-    headRef: string;
-    /**
-     * The head commit this read saw. A merge that names it is refused once newer commits land; a new push is a new wait in the Inbox.
-     */
-    headSha: string;
-    scope: 'mine' | 'requested' | 'watching';
-    lane: 'deep' | 'medium' | 'quick';
-    laneReason: PullRequestLaneReasonDto;
-    additions: number;
-    deletions: number;
-    /**
-     * `unavailable`: GitHub would not show them, and `checksRefusal` says why.
-     */
-    checks: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
-    /**
-     * Why `checks` is `unavailable`; null when GitHub showed them.
-     */
-    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
-    /**
-     * What GitHub did not give on this read: unread files make the lane size-only, unread reviews leave the review gate pending.
-     */
-    unread: Array<'files' | 'reviews'>;
-    /**
-     * False on a conflict with the base; true while GitHub is still computing it.
-     */
-    mergeable: boolean;
-    /**
-     * What holds it, or null when it can merge.
-     */
-    blocker?: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required';
-    /**
-     * Seconds since it was opened.
-     */
-    waitingSeconds: number;
-    draft: boolean;
-    htmlUrl: string;
-    /**
-     * The description, as written (Markdown).
-     */
-    body: string;
-    baseRef: string;
-    /**
-     * Whether the head branch is in another repository (a fork), which a session cannot check out yet.
-     */
-    fromFork: boolean;
-    state: 'open' | 'merged' | 'closed';
-    changedFiles: number;
-    /**
-     * The top-level directories it touches, most files first.
-     */
-    folders: Array<string>;
-    checkCounts: PullRequestChecksDto;
-    /**
-     * What the failing checks on the head came to, one per check that was looked into; empty when none was.
-     */
-    ciFindings: Array<CiFindingResponseDto>;
-    gates: Array<PullRequestGateDto>;
-    reviewers: Array<PullRequestReviewerDto>;
-    viewerLogin?: string | null;
-};
-
-export type PullRequestFileDto = {
-    path: string;
-    previousPath?: string | null;
-    status: string;
-    additions: number;
-    deletions: number;
-    /**
-     * The unified diff; null for a binary file or one GitHub will not show.
-     */
-    patch?: string | null;
-};
-
-export type PullRequestBriefImageDto = {
-    /**
-     * The picture’s `https` address, as the description wrote it.
-     */
-    url: string;
-    /**
-     * Its alternative text; empty when the author gave none.
-     */
-    alt: string;
-};
-
-export type PullRequestBriefResponseDto = {
-    /**
-     * The head commit the brief was written for.
-     */
-    headSha: string;
-    /**
-     * `model`: written by the deployment’s language model from the description and the diff. `description`: taken from the author’s own description, when no model is configured or it did not answer.
-     */
-    source: 'model' | 'description';
-    /**
-     * One sentence: what the pull request changes.
-     */
-    headline: string;
-    points: Array<string>;
-    /**
-     * The riskiest part, or where to start reading; null when nothing stands out.
-     */
-    lookFirst: string | null;
-    /**
-     * The pictures in the description, in the order written.
-     */
-    images: Array<PullRequestBriefImageDto>;
-};
-
-export type PullRequestCommentDto = {
-    id: number;
-    path: string;
-    line?: number | null;
-    side: 'LEFT' | 'RIGHT';
-    body: string;
-    author: string;
-    /**
-     * Whether the author is the repository’s owner, a member or a collaborator (false: anyone else); null when GitHub did not say.
-     */
-    authorIsInsider?: boolean | null;
-    createdAt: string;
-};
-
-export type PullRequestActivityItemDto = {
-    id: string;
-    kind: 'comment' | 'commit' | 'review' | 'event';
-    /**
-     * A GitHub login; a commit’s author name.
-     */
-    author: string;
-    /**
-     * For a comment or a review: whether its author is the repository’s owner, a member or a collaborator (false: anyone else); null when GitHub did not say or for a commit or event.
-     */
-    authorIsInsider?: boolean | null;
-    at: string;
-    /**
-     * Markdown, or a commit message.
-     */
-    body?: string | null;
-    state?: 'approved' | 'changes_requested' | 'commented' | 'dismissed';
-    sha?: string | null;
-    event?: 'review_requested' | 'merged' | 'closed' | 'reopened' | 'ready_for_review' | 'convert_to_draft' | 'head_ref_force_pushed';
-    subject?: string | null;
-};
-
-export type SubmitPullRequestReviewRequest = {
-    verdict: 'comment' | 'approve' | 'approve_and_merge' | 'request_changes';
-    body?: string;
-    comments?: Array<{
-        path: string;
-        line: number;
-        side?: 'LEFT' | 'RIGHT';
-        body: string;
-    }>;
-};
-
-export type ReviewSubmittedResponseDto = {
-    /**
-     * Merged now; false for a comment, a change request, an approval alone, or an approve-and-merge GitHub would not merge yet.
-     */
-    merged: boolean;
-    /**
-     * Approve and merge only: GitHub will merge it once its required checks pass. False when the repository does not allow auto-merge, so it waits.
-     */
-    autoMerge: boolean;
-};
-
-export type AddPullRequestCommentRequest = {
-    path: string;
-    line: number;
-    side?: 'LEFT' | 'RIGHT';
-    body: string;
-};
-
 export type MergePullRequestRequest = {
     method?: 'squash' | 'merge' | 'rebase';
 };
 
-export type StartReviewSessionRequest = {
-    hostId: string;
+export type PlacesSkuUsageResponseDto = {
+    /**
+     * What Google bills the call as: a search (Text Search Pro), a place without hours (Place Details Pro), a place with hours (Place Details Enterprise).
+     */
+    sku: 'text_search_pro' | 'place_details_pro' | 'place_details_enterprise';
+    /**
+     * Calls made this month.
+     */
+    used: number;
+    /**
+     * Calls free a month: the most Oppenheimer makes.
+     */
+    free: number;
 };
 
-export type ReviewSessionStartedResponseDto = {
-    sessionId: string;
+export type PlacesUsageResponseDto = {
     /**
-     * What the control plane could not do just now: `host_offline` when the session waits for its host.
+     * The billing month, on Pacific time.
      */
-    hints: Array<string>;
+    month: string;
+    /**
+     * When the next month's free calls start.
+     */
+    resetsAt: string;
+    skus: Array<PlacesSkuUsageResponseDto>;
 };
 
 export type VoiceTranscriptionResponseDto = {
@@ -7650,17 +8039,6 @@ export type VoiceSettingsAvailableDto = {
 };
 
 export type VoiceSettingsResponseDto = {
-    transcriptionProvider: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key';
-    transcriptionModel: string | null;
-    synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key';
-    synthesisModel: string | null;
-    synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off';
-    polishModel: string | null;
-    available: VoiceSettingsAvailableDto;
-};
-
-export type UpdateVoiceSettingsRequest = {
     transcriptionProvider: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key' | null;
     transcriptionModel: string | null;
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
@@ -7668,6 +8046,17 @@ export type UpdateVoiceSettingsRequest = {
     synthesisVoice: string | null;
     polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
     polishModel: string | null;
+    available: VoiceSettingsAvailableDto;
+};
+
+export type UpdateVoiceSettingsRequest = {
+    transcriptionProvider?: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key' | null;
+    transcriptionModel?: string | null;
+    synthesisProvider?: 'openai' | 'elevenlabs' | 'speech_key' | null;
+    synthesisModel?: string | null;
+    synthesisVoice?: string | null;
+    polishProvider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
+    polishModel?: string | null;
 };
 
 export type InboxMarkResponseDto = {
@@ -7684,6 +8073,15 @@ export type InboxMarkResponseDto = {
      * When the mark was last set.
      */
     updatedAt: string;
+};
+
+export type InboxMarkPageResponseDto = {
+    data: Array<InboxMarkResponseDto>;
+    meta: ListPageMetaDto;
+};
+
+export type LookupInboxMarksRequest = {
+    itemKeys: Array<string>;
 };
 
 export type PutInboxMarkRequest = {
@@ -7733,6 +8131,22 @@ export type InboxReportResponseDto = {
     answer: string | null;
     answeredAt: string | null;
     createdAt: string;
+};
+
+export type InboxReportPageMetaDto = {
+    /**
+     * Reports per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type InboxReportPageResponseDto = {
+    data: Array<InboxReportResponseDto>;
+    meta: InboxReportPageMetaDto;
 };
 
 export type AnswerInboxReportRequest = {
@@ -8059,6 +8473,41 @@ export type FindProfileSessionsResponses = {
 
 export type FindProfileSessionsResponse = FindProfileSessionsResponses[keyof FindProfileSessionsResponses];
 
+export type FindProfileSessionsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/profile/sessions/page';
+};
+
+export type FindProfileSessionsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindProfileSessionsPageError = FindProfileSessionsPageErrors[keyof FindProfileSessionsPageErrors];
+
+export type FindProfileSessionsPageResponses = {
+    200: UserSessionPageResponseDto;
+};
+
+export type FindProfileSessionsPageResponse = FindProfileSessionsPageResponses[keyof FindProfileSessionsPageResponses];
+
 export type RevokeProfileSessionData = {
     body?: never;
     path: {
@@ -8158,6 +8607,10 @@ export type ChangeEmailErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * PROFILE_001 — Profile not found
+     */
+    404: ProblemDetailsDto;
+    /**
      * RATE_001 — Rate limit reached
      */
     429: ProblemDetailsDto;
@@ -8192,6 +8645,10 @@ export type DeleteOwnAccountErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
+     */
+    409: ProblemDetailsDto;
     /**
      * RATE_001 — Rate limit reached
      */
@@ -8274,21 +8731,21 @@ export type FindUsersData = {
     path?: never;
     query?: {
         /**
-         * Search by name or email; `%` and `_` match literally
+         * Page number (default: 1)
          */
-        search?: string;
-        /**
-         * Filter by role name
-         */
-        role?: string;
+        page?: number;
         /**
          * Items per page (default: 20, max: 100)
          */
         limit?: number;
         /**
-         * Page number (default: 1)
+         * Filter by role name
          */
-        page?: number;
+        role?: string;
+        /**
+         * Search by name or email; `%` and `_` match literally
+         */
+        search?: string;
     };
     url: '/api/v1/users';
 };
@@ -8379,6 +8836,8 @@ export type DeleteUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
+     * USER_005 — The account is a superadmin’s and the caller is not one
+     *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
@@ -8386,6 +8845,10 @@ export type DeleteUserErrors = {
      * USER_001 — User not found
      */
     404: ProblemDetailsDto;
+    /**
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
+     */
+    409: ProblemDetailsDto;
 };
 
 export type DeleteUserError = DeleteUserErrors[keyof DeleteUserErrors];
@@ -8441,6 +8904,8 @@ export type UpdateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
+     * USER_005 — The account is a superadmin’s and the caller is not one
+     *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
@@ -8457,6 +8922,87 @@ export type UpdateUserResponses = {
 };
 
 export type UpdateUserResponse = UpdateUserResponses[keyof UpdateUserResponses];
+
+export type ListDeviceAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/device-accounts';
+};
+
+export type ListDeviceAccountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type ListDeviceAccountsError = ListDeviceAccountsErrors[keyof ListDeviceAccountsErrors];
+
+export type ListDeviceAccountsResponses = {
+    200: DeviceAccountsResponseDto;
+};
+
+export type ListDeviceAccountsResponse = ListDeviceAccountsResponses[keyof ListDeviceAccountsResponses];
+
+export type SignOutDeviceAccountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/device-accounts/sign-out';
+};
+
+export type SignOutDeviceAccountErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type SignOutDeviceAccountError = SignOutDeviceAccountErrors[keyof SignOutDeviceAccountErrors];
+
+export type SignOutDeviceAccountResponses = {
+    200: DeviceAccountsResponseDto;
+};
+
+export type SignOutDeviceAccountResponse = SignOutDeviceAccountResponses[keyof SignOutDeviceAccountResponses];
+
+export type SignOutAllDeviceAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/device-accounts/sign-out-all';
+};
+
+export type SignOutAllDeviceAccountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type SignOutAllDeviceAccountsError = SignOutAllDeviceAccountsErrors[keyof SignOutAllDeviceAccountsErrors];
+
+export type SignOutAllDeviceAccountsResponses = {
+    /**
+     * Every account on this device signed out
+     */
+    204: void;
+};
+
+export type SignOutAllDeviceAccountsResponse = SignOutAllDeviceAccountsResponses[keyof SignOutAllDeviceAccountsResponses];
 
 export type FindAuthzCatalogData = {
     body?: never;
@@ -8489,18 +9035,22 @@ export type FindAccessGrantsData = {
     path?: never;
     query?: {
         /**
-         * Items per page (default: 20, max: 100)
-         */
-        limit?: number;
-        /**
          * Page number (default: 1)
          */
         page?: number;
+        /**
+         * Items per page (default: 20, max: 100)
+         */
+        limit?: number;
     };
     url: '/api/v1/access-grants';
 };
 
 export type FindAccessGrantsErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -8529,6 +9079,8 @@ export type CreateAccessGrantData = {
 export type CreateAccessGrantErrors = {
     /**
      * GRANT_003 — The named principal does not belong to this organization
+     *
+     * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
     /**
@@ -8537,6 +9089,8 @@ export type CreateAccessGrantErrors = {
     401: ProblemDetailsDto;
     /**
      * GRANT_002 — An access grant cannot exceed the granter's own access
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -8559,6 +9113,10 @@ export type RevokeAccessGrantData = {
 };
 
 export type RevokeAccessGrantErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -8652,6 +9210,8 @@ export type CreateApiTokenErrors = {
      * TOKEN_010 / TOKEN_002 / TOKEN_008 — The caller’s email address is not verified, requested scopes exceed the caller’s own permissions, or the caller is not a member of a requested organization
      *
      * FLAG_003 — The "api_token_creation" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -8671,6 +9231,45 @@ export type CreateApiTokenResponses = {
 };
 
 export type CreateApiTokenResponse = CreateApiTokenResponses[keyof CreateApiTokenResponses];
+
+export type FindApiTokensPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+        /**
+         * `usable`: still authenticates. `spent`: revoked or expired. Both unless asked.
+         */
+        state?: 'usable' | 'spent';
+    };
+    url: '/api/v1/tokens/page';
+};
+
+export type FindApiTokensPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindApiTokensPageError = FindApiTokensPageErrors[keyof FindApiTokensPageErrors];
+
+export type FindApiTokensPageResponses = {
+    200: ApiTokenPageResponseDto;
+};
+
+export type FindApiTokensPageResponse = FindApiTokensPageResponses[keyof FindApiTokensPageResponses];
 
 export type FindGrantablePermissionsData = {
     body?: never;
@@ -8738,17 +9337,17 @@ export type FindRolesData = {
     path?: never;
     query?: {
         /**
-         * Search by role name or description; `%` and `_` match literally
+         * Page number (default: 1)
          */
-        search?: string;
+        page?: number;
         /**
          * Items per page (default: 20, max: 100)
          */
         limit?: number;
         /**
-         * Page number (default: 1)
+         * Search by role name or description; `%` and `_` match literally
          */
-        page?: number;
+        search?: string;
     };
     url: '/api/v1/roles';
 };
@@ -8781,7 +9380,7 @@ export type CreateRoleData = {
 
 export type CreateRoleErrors = {
     /**
-     * ROLE_008 — No active organization, and the caller cannot create a global role
+     * VALIDATION_FAILED / ROLE_008 — A rule is malformed or its conditions use something the permission engine ignores; or there is no active organization, and the caller cannot create a global role
      */
     400: ProblemDetailsDto;
     /**
@@ -8789,6 +9388,8 @@ export type CreateRoleErrors = {
      */
     401: ProblemDetailsDto;
     /**
+     * ROLE_005 — The role grants more than the caller holds
+     *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
@@ -8821,7 +9422,9 @@ export type DeleteRoleErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ROLE_003 — System roles cannot be deleted
+     * ROLE_003 / ROLE_006 — A system role, or a role that is not the active organization’s to delete
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -8879,10 +9482,16 @@ export type UpdateRoleData = {
 
 export type UpdateRoleErrors = {
     /**
+     * VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
     /**
+     * ROLE_004 / ROLE_005 / ROLE_006 / ROLE_009 — The rules take full access from a system role that has it, or grant more than the caller holds; the role is not the active organization’s to edit; or it is the superadmin role and the caller is not one
+     *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
@@ -8911,10 +9520,16 @@ export type UpdateRolePermissionsData = {
 
 export type UpdateRolePermissionsErrors = {
     /**
+     * VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
     /**
+     * ROLE_004 / ROLE_005 / ROLE_006 / ROLE_009 — The rules take full access from a system role that has it, or grant more than the caller holds; the role is not the active organization’s to edit; or it is the superadmin role and the caller is not one
+     *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
@@ -8942,6 +9557,10 @@ export type FindUserRolesData = {
 };
 
 export type FindUserRolesErrors = {
+    /**
+     * The user id is not a UUID
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -8975,7 +9594,9 @@ export type AssignUserRolesErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ROLE_005 — Assigning a role that grants more than the caller holds
+     * ROLE_005 / USER_005 — Assigning a role that grants more than the caller holds, or changing the roles of a superadmin without being one
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -8991,6 +9612,47 @@ export type AssignUserRolesResponses = {
 };
 
 export type AssignUserRolesResponse = AssignUserRolesResponses[keyof AssignUserRolesResponses];
+
+export type FindUserRolesPageData = {
+    body?: never;
+    path: {
+        userId: string;
+    };
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/users/{userId}/roles/page';
+};
+
+export type FindUserRolesPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindUserRolesPageError = FindUserRolesPageErrors[keyof FindUserRolesPageErrors];
+
+export type FindUserRolesPageResponses = {
+    200: UserRolePageResponseDto;
+};
+
+export type FindUserRolesPageResponse = FindUserRolesPageResponses[keyof FindUserRolesPageResponses];
 
 export type ListOrganizationsData = {
     body?: never;
@@ -9072,6 +9734,55 @@ export type CreateOrganizationResponses = {
 
 export type CreateOrganizationResponse = CreateOrganizationResponses[keyof CreateOrganizationResponses];
 
+export type ListOrganizationsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/organizations/page';
+};
+
+export type ListOrganizationsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ORG_003 / ORG_004 — The caller is not a member of the organization, or their org role does not allow this
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ORG_001 — The organization does not exist, or is not visible to the caller
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ORG_002 / ORG_014 — The slug is taken, or an organization limit has been reached
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ORG_016 — The organization service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListOrganizationsPageError = ListOrganizationsPageErrors[keyof ListOrganizationsPageErrors];
+
+export type ListOrganizationsPageResponses = {
+    200: OrganizationPageResponseDto;
+};
+
+export type ListOrganizationsPageResponse = ListOrganizationsPageResponses[keyof ListOrganizationsPageResponses];
+
 export type CheckSlugData = {
     body: CheckSlugRequest;
     path?: never;
@@ -9107,7 +9818,7 @@ export type CheckSlugErrors = {
 export type CheckSlugError = CheckSlugErrors[keyof CheckSlugErrors];
 
 export type CheckSlugResponses = {
-    200: SlugAvailabilityResponseDto;
+    201: SlugAvailabilityResponseDto;
 };
 
 export type CheckSlugResponse = CheckSlugResponses[keyof CheckSlugResponses];
@@ -9137,7 +9848,7 @@ export type DeleteOrganizationErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * ORG_002 / ORG_014 — The slug is taken, or an organization limit has been reached
+     * ORG_017 — It still holds sessions; nothing was deleted
      */
     409: ProblemDetailsDto;
     /**
@@ -9275,7 +9986,7 @@ export type SetActiveOrganizationErrors = {
 export type SetActiveOrganizationError = SetActiveOrganizationErrors[keyof SetActiveOrganizationErrors];
 
 export type SetActiveOrganizationResponses = {
-    200: OrganizationResponseDto;
+    201: OrganizationResponseDto;
 };
 
 export type SetActiveOrganizationResponse = SetActiveOrganizationResponses[keyof SetActiveOrganizationResponses];
@@ -9321,13 +10032,13 @@ export type ListMembersData = {
     };
     query?: {
         /**
-         * Role facet: keep members holding any of these assigned roles; repeat the parameter to select several
-         */
-        roleIds?: Array<string>;
-        /**
          * Filter by member name, email, organization role or assigned role name
          */
         search?: string;
+        /**
+         * Role facet: keep members holding any of these assigned roles; repeat the parameter to select several
+         */
+        roleIds?: string | Array<string>;
     };
     url: '/api/v1/organizations/{orgId}/members';
 };
@@ -9530,7 +10241,7 @@ export type LeaveOrganizationErrors = {
 export type LeaveOrganizationError = LeaveOrganizationErrors[keyof LeaveOrganizationErrors];
 
 export type LeaveOrganizationResponses = {
-    200: MemberResponseDto;
+    201: MemberResponseDto;
 };
 
 export type LeaveOrganizationResponse = LeaveOrganizationResponses[keyof LeaveOrganizationResponses];
@@ -9623,6 +10334,57 @@ export type InviteMemberResponses = {
 
 export type InviteMemberResponse = InviteMemberResponses[keyof InviteMemberResponses];
 
+export type ListOrganizationInvitationsPageData = {
+    body?: never;
+    path: {
+        orgId: string;
+    };
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/organizations/{orgId}/invitations/page';
+};
+
+export type ListOrganizationInvitationsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ORG_003 — The caller is not a member of the organization
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ORG_001 — The organization does not exist, or is not visible to the caller
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ORG_010 / ORG_006 / ORG_014 — That user is already invited or already a member, or an invitation limit was reached
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ORG_016 — The organization service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListOrganizationInvitationsPageError = ListOrganizationInvitationsPageErrors[keyof ListOrganizationInvitationsPageErrors];
+
+export type ListOrganizationInvitationsPageResponses = {
+    200: InvitationPageResponseDto;
+};
+
+export type ListOrganizationInvitationsPageResponse = ListOrganizationInvitationsPageResponses[keyof ListOrganizationInvitationsPageResponses];
+
 export type ListMyInvitationsData = {
     body?: never;
     path?: never;
@@ -9662,6 +10424,55 @@ export type ListMyInvitationsResponses = {
 };
 
 export type ListMyInvitationsResponse = ListMyInvitationsResponses[keyof ListMyInvitationsResponses];
+
+export type ListMyInvitationsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/invitations/page';
+};
+
+export type ListMyInvitationsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ORG_009 / ORG_004 / ORG_011 — The invitation was issued to another account, the caller may not manage invitations, or their email is unverified
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ORG_008 — The invitation does not exist or is no longer retrievable
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ORG_010 / ORG_006 / ORG_014 — That user is already invited or already a member, or an invitation limit was reached
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ORG_016 — The organization service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListMyInvitationsPageError = ListMyInvitationsPageErrors[keyof ListMyInvitationsPageErrors];
+
+export type ListMyInvitationsPageResponses = {
+    200: InvitationPageResponseDto;
+};
+
+export type ListMyInvitationsPageResponse = ListMyInvitationsPageResponses[keyof ListMyInvitationsPageResponses];
 
 export type GetInvitationData = {
     body?: never;
@@ -9742,7 +10553,7 @@ export type AcceptInvitationErrors = {
 export type AcceptInvitationError = AcceptInvitationErrors[keyof AcceptInvitationErrors];
 
 export type AcceptInvitationResponses = {
-    200: InvitationResponseDto;
+    201: InvitationResponseDto;
 };
 
 export type AcceptInvitationResponse = AcceptInvitationResponses[keyof AcceptInvitationResponses];
@@ -9784,7 +10595,7 @@ export type RejectInvitationErrors = {
 export type RejectInvitationError = RejectInvitationErrors[keyof RejectInvitationErrors];
 
 export type RejectInvitationResponses = {
-    200: InvitationResponseDto;
+    201: InvitationResponseDto;
 };
 
 export type RejectInvitationResponse = RejectInvitationResponses[keyof RejectInvitationResponses];
@@ -9826,7 +10637,7 @@ export type CancelInvitationErrors = {
 export type CancelInvitationError = CancelInvitationErrors[keyof CancelInvitationErrors];
 
 export type CancelInvitationResponses = {
-    200: InvitationResponseDto;
+    201: InvitationResponseDto;
 };
 
 export type CancelInvitationResponse = CancelInvitationResponses[keyof CancelInvitationResponses];
@@ -9870,6 +10681,55 @@ export type ListMyWorkspacesResponses = {
 };
 
 export type ListMyWorkspacesResponse = ListMyWorkspacesResponses[keyof ListMyWorkspacesResponses];
+
+export type ListMyWorkspacesPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/workspaces/mine/page';
+};
+
+export type ListMyWorkspacesPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ORG_003 / ORG_004 — The caller is not a member, or their org role does not allow managing workspaces
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ORG_013 / ORG_014 — A workspace with that name exists, or a workspace limit was reached
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ORG_016 — The organization service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListMyWorkspacesPageError = ListMyWorkspacesPageErrors[keyof ListMyWorkspacesPageErrors];
+
+export type ListMyWorkspacesPageResponses = {
+    200: WorkspacePageResponseDto;
+};
+
+export type ListMyWorkspacesPageResponse = ListMyWorkspacesPageResponses[keyof ListMyWorkspacesPageResponses];
 
 export type ListWorkspacesData = {
     body?: never;
@@ -9952,6 +10812,60 @@ export type CreateWorkspaceResponses = {
 };
 
 export type CreateWorkspaceResponse = CreateWorkspaceResponses[keyof CreateWorkspaceResponses];
+
+export type ListWorkspacesPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+        organizationId?: string;
+    };
+    url: '/api/v1/workspaces/page';
+};
+
+export type ListWorkspacesPageErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ORG_003 / ORG_004 — The caller is not a member, or their org role does not allow managing workspaces
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ORG_013 / ORG_014 — A workspace with that name exists, or a workspace limit was reached
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ORG_016 — The organization service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListWorkspacesPageError = ListWorkspacesPageErrors[keyof ListWorkspacesPageErrors];
+
+export type ListWorkspacesPageResponses = {
+    200: WorkspacePageResponseDto;
+};
+
+export type ListWorkspacesPageResponse = ListWorkspacesPageResponses[keyof ListWorkspacesPageResponses];
 
 export type DeleteWorkspaceData = {
     body?: never;
@@ -10074,7 +10988,7 @@ export type SetActiveWorkspaceErrors = {
 export type SetActiveWorkspaceError = SetActiveWorkspaceErrors[keyof SetActiveWorkspaceErrors];
 
 export type SetActiveWorkspaceResponses = {
-    200: WorkspaceResponseDto;
+    201: WorkspaceResponseDto;
 };
 
 export type SetActiveWorkspaceResponse = SetActiveWorkspaceResponses[keyof SetActiveWorkspaceResponses];
@@ -10250,8 +11164,14 @@ export type ConnectInstallationErrors = {
     401: ProblemDetailsDto;
     /**
      * GITHUB_004 — The authorizing account is not the installation’s account or an owner of its organization, or GitHub does not list the installation for it
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 — The installation was disconnected while it was being connected; connect it again
+     */
+    404: ProblemDetailsDto;
     /**
      * GITHUB_003 — Another workspace already holds that installation
      */
@@ -10273,6 +11193,41 @@ export type ConnectInstallationResponses = {
 };
 
 export type ConnectInstallationResponse = ConnectInstallationResponses[keyof ConnectInstallationResponses];
+
+export type FindInstallationsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/installations/page';
+};
+
+export type FindInstallationsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindInstallationsPageError = FindInstallationsPageErrors[keyof FindInstallationsPageErrors];
+
+export type FindInstallationsPageResponses = {
+    200: InstallationPageResponseDto;
+};
+
+export type FindInstallationsPageResponse = FindInstallationsPageResponses[keyof FindInstallationsPageResponses];
 
 export type StartInstallationData = {
     body?: never;
@@ -10313,7 +11268,24 @@ export type ListInstallationRepositoriesData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Only the repositories whose full name (`owner/name`) holds this, case-insensitive and literally. At most 200 characters.
+         */
+        q?: string;
+        /**
+         * Only these repositories, by GitHub’s ids, comma-separated: at most 50. One the installation does not cover is left out.
+         */
+        ids?: string;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Repositories per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+    };
     url: '/api/v1/installations/{id}/repositories';
 };
 
@@ -10351,7 +11323,7 @@ export type ListInstallationRepositoriesErrors = {
 export type ListInstallationRepositoriesError = ListInstallationRepositoriesErrors[keyof ListInstallationRepositoriesErrors];
 
 export type ListInstallationRepositoriesResponses = {
-    200: Array<RepositoryResponseDto>;
+    200: RepositoryPageResponseDto;
 };
 
 export type ListInstallationRepositoriesResponse = ListInstallationRepositoriesResponses[keyof ListInstallationRepositoriesResponses];
@@ -10362,7 +11334,20 @@ export type ListRepositoryBranchesData = {
         id: string;
         githubRepoId: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Only the branches whose name holds this, case-insensitive and literally. At most 200 characters.
+         */
+        q?: string;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Branches per page: 100 unless asked, at most 100.
+         */
+        limit?: number;
+    };
     url: '/api/v1/installations/{id}/repositories/{githubRepoId}/branches';
 };
 
@@ -10400,7 +11385,7 @@ export type ListRepositoryBranchesErrors = {
 export type ListRepositoryBranchesError = ListRepositoryBranchesErrors[keyof ListRepositoryBranchesErrors];
 
 export type ListRepositoryBranchesResponses = {
-    200: Array<RepositoryBranchResponseDto>;
+    200: RepositoryBranchPageResponseDto;
 };
 
 export type ListRepositoryBranchesResponse = ListRepositoryBranchesResponses[keyof ListRepositoryBranchesResponses];
@@ -10524,6 +11509,49 @@ export type AddGithubTokenResponses = {
 
 export type AddGithubTokenResponse = AddGithubTokenResponses[keyof AddGithubTokenResponses];
 
+export type FindGithubTokensPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/github/tokens/page';
+};
+
+export type FindGithubTokensPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_019 — No such token of yours
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_021 — This server has no key to keep GitHub tokens with
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindGithubTokensPageError = FindGithubTokensPageErrors[keyof FindGithubTokensPageErrors];
+
+export type FindGithubTokensPageResponses = {
+    200: GithubTokenPageResponseDto;
+};
+
+export type FindGithubTokensPageResponse = FindGithubTokensPageResponses[keyof FindGithubTokensPageResponses];
+
 export type FindGithubTokenReadsData = {
     body?: never;
     path?: never;
@@ -10557,6 +11585,49 @@ export type FindGithubTokenReadsResponses = {
 };
 
 export type FindGithubTokenReadsResponse = FindGithubTokenReadsResponses[keyof FindGithubTokenReadsResponses];
+
+export type FindGithubTokenReadsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Repositories per page: 20 unless asked, at most 100.
+         */
+        limit?: number;
+    };
+    url: '/api/v1/github/tokens/repositories/page';
+};
+
+export type FindGithubTokenReadsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_019 — No such token of yours
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_021 — This server has no key to keep GitHub tokens with
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindGithubTokenReadsPageError = FindGithubTokenReadsPageErrors[keyof FindGithubTokenReadsPageErrors];
+
+export type FindGithubTokenReadsPageResponses = {
+    200: GithubTokenReadsPageResponseDto;
+};
+
+export type FindGithubTokenReadsPageResponse = FindGithubTokenReadsPageResponses[keyof FindGithubTokenReadsPageResponses];
 
 export type UnpinGithubTokenData = {
     body?: never;
@@ -10788,6 +11859,45 @@ export type FindHostsResponses = {
 
 export type FindHostsResponse = FindHostsResponses[keyof FindHostsResponses];
 
+export type FindHostsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Add the hosts that were removed.
+         */
+        include?: 'unpaired';
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/hosts/page';
+};
+
+export type FindHostsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindHostsPageError = FindHostsPageErrors[keyof FindHostsPageErrors];
+
+export type FindHostsPageResponses = {
+    200: HostPageResponseDto;
+};
+
+export type FindHostsPageResponse = FindHostsPageResponses[keyof FindHostsPageResponses];
+
 export type FindPairingTokensData = {
     body?: never;
     path?: never;
@@ -10828,6 +11938,8 @@ export type MintPairingTokenErrors = {
     401: ProblemDetailsDto;
     /**
      * TOKEN_010 — The caller’s email address is not verified
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -10851,6 +11963,41 @@ export type MintPairingTokenResponses = {
 };
 
 export type MintPairingTokenResponse = MintPairingTokenResponses[keyof MintPairingTokenResponses];
+
+export type FindPairingTokensPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/hosts/pairing/page';
+};
+
+export type FindPairingTokensPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindPairingTokensPageError = FindPairingTokensPageErrors[keyof FindPairingTokensPageErrors];
+
+export type FindPairingTokensPageResponses = {
+    200: PairingTokenPageResponseDto;
+};
+
+export type FindPairingTokensPageResponse = FindPairingTokensPageResponses[keyof FindPairingTokensPageResponses];
 
 export type RevokePairingTokenData = {
     body?: never;
@@ -11119,7 +12266,10 @@ export type FindHostTimelineData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        before?: string;
+        limit?: number;
+    };
     url: '/api/v1/hosts/{id}/timeline';
 };
 
@@ -11146,6 +12296,48 @@ export type FindHostTimelineResponses = {
 
 export type FindHostTimelineResponse = FindHostTimelineResponses[keyof FindHostTimelineResponses];
 
+export type FindHostDiagnosisData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/diagnosis';
+};
+
+export type FindHostDiagnosisErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * HOSTS_011 — Runner too old
+     *
+     * HOSTS_008 — The host is not connected
+     */
+    409: ProblemDetailsDto;
+    /**
+     * HOSTS_012 — No answer
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindHostDiagnosisError = FindHostDiagnosisErrors[keyof FindHostDiagnosisErrors];
+
+export type FindHostDiagnosisResponses = {
+    200: HostDiagnosisResponseDto;
+};
+
+export type FindHostDiagnosisResponse = FindHostDiagnosisResponses[keyof FindHostDiagnosisResponses];
+
 export type IssueDesktopTicketData = {
     body?: never;
     path: {
@@ -11162,6 +12354,8 @@ export type IssueDesktopTicketErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "host_desktop" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -11282,7 +12476,7 @@ export type ListUsersErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11326,7 +12520,7 @@ export type CreateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11370,7 +12564,7 @@ export type StopImpersonatingErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11392,7 +12586,7 @@ export type StopImpersonatingErrors = {
 export type StopImpersonatingError = StopImpersonatingErrors[keyof StopImpersonatingErrors];
 
 export type StopImpersonatingResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type StopImpersonatingResponse = StopImpersonatingResponses[keyof StopImpersonatingResponses];
@@ -11416,7 +12610,7 @@ export type RevokeUserSessionErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11438,7 +12632,7 @@ export type RevokeUserSessionErrors = {
 export type RevokeUserSessionError = RevokeUserSessionErrors[keyof RevokeUserSessionErrors];
 
 export type RevokeUserSessionResponses = {
-    200: AdminSuccessResponseDto;
+    201: AdminSuccessResponseDto;
 };
 
 export type RevokeUserSessionResponse = RevokeUserSessionResponses[keyof RevokeUserSessionResponses];
@@ -11462,7 +12656,7 @@ export type RemoveUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11472,7 +12666,7 @@ export type RemoveUserErrors = {
      */
     404: ProblemDetailsDto;
     /**
-     * ADMIN_002 — A user with that email already exists
+     * USER_004 — A workspace that stays still has sessions or a GitHub connection of theirs
      */
     409: ProblemDetailsDto;
     /**
@@ -11508,7 +12702,7 @@ export type GetUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11554,7 +12748,7 @@ export type AdminUpdateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11600,7 +12794,7 @@ export type SetUserRoleErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11622,7 +12816,7 @@ export type SetUserRoleErrors = {
 export type SetUserRoleError = SetUserRoleErrors[keyof SetUserRoleErrors];
 
 export type SetUserRoleResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type SetUserRoleResponse = SetUserRoleResponses[keyof SetUserRoleResponses];
@@ -11646,7 +12840,7 @@ export type BanUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11668,7 +12862,7 @@ export type BanUserErrors = {
 export type BanUserError = BanUserErrors[keyof BanUserErrors];
 
 export type BanUserResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type BanUserResponse = BanUserResponses[keyof BanUserResponses];
@@ -11692,7 +12886,7 @@ export type UnbanUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11714,7 +12908,7 @@ export type UnbanUserErrors = {
 export type UnbanUserError = UnbanUserErrors[keyof UnbanUserErrors];
 
 export type UnbanUserResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type UnbanUserResponse = UnbanUserResponses[keyof UnbanUserResponses];
@@ -11738,7 +12932,7 @@ export type ImpersonateUserErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11760,7 +12954,7 @@ export type ImpersonateUserErrors = {
 export type ImpersonateUserError = ImpersonateUserErrors[keyof ImpersonateUserErrors];
 
 export type ImpersonateUserResponses = {
-    200: AdminUserResponseDto;
+    201: AdminUserResponseDto;
 };
 
 export type ImpersonateUserResponse = ImpersonateUserResponses[keyof ImpersonateUserResponses];
@@ -11784,7 +12978,7 @@ export type ListUserSessionsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11811,6 +13005,61 @@ export type ListUserSessionsResponses = {
 
 export type ListUserSessionsResponse = ListUserSessionsResponses[keyof ListUserSessionsResponses];
 
+export type ListUserSessionsPageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/admin/users/{id}/sessions/page';
+};
+
+export type ListUserSessionsPageErrors = {
+    /**
+     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ADMIN_001 — The user does not exist
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ADMIN_002 — A user with that email already exists
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ADMIN_008 — The admin service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListUserSessionsPageError = ListUserSessionsPageErrors[keyof ListUserSessionsPageErrors];
+
+export type ListUserSessionsPageResponses = {
+    200: AdminSessionPageResponseDto;
+};
+
+export type ListUserSessionsPageResponse = ListUserSessionsPageResponses[keyof ListUserSessionsPageResponses];
+
 export type RevokeUserSessionsData = {
     body?: never;
     path: {
@@ -11830,7 +13079,7 @@ export type RevokeUserSessionsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11852,7 +13101,7 @@ export type RevokeUserSessionsErrors = {
 export type RevokeUserSessionsError = RevokeUserSessionsErrors[keyof RevokeUserSessionsErrors];
 
 export type RevokeUserSessionsResponses = {
-    200: AdminSuccessResponseDto;
+    201: AdminSuccessResponseDto;
 };
 
 export type RevokeUserSessionsResponse = RevokeUserSessionsResponses[keyof RevokeUserSessionsResponses];
@@ -11876,7 +13125,7 @@ export type SetUserPasswordErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 / ADMIN_010 — The account may not perform this administrative action, it targets the caller themselves or, for anyone but a superadmin, a superadmin, or the target is banned
      *
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
@@ -11898,7 +13147,7 @@ export type SetUserPasswordErrors = {
 export type SetUserPasswordError = SetUserPasswordErrors[keyof SetUserPasswordErrors];
 
 export type SetUserPasswordResponses = {
-    200: AdminSuccessResponseDto;
+    201: AdminSuccessResponseDto;
 };
 
 export type SetUserPasswordResponse = SetUserPasswordResponses[keyof SetUserPasswordResponses];
@@ -11907,11 +13156,11 @@ export type GetClientFeatureFlagsData = {
     body?: never;
     path?: never;
     query?: {
+        platform?: 'web' | 'ios' | 'android';
         /**
          * Client build, semver
          */
         appVersion?: string;
-        platform?: 'web' | 'ios' | 'android';
     };
     url: '/api/v1/feature-flags';
 };
@@ -11926,10 +13175,10 @@ export type FindFlagChangesData = {
     body?: never;
     path?: never;
     query?: {
-        limit?: number;
         page?: number;
-        subjectKey?: string;
+        limit?: number;
         subjectType?: 'flag' | 'segment';
+        subjectKey?: string;
     };
     url: '/api/v1/feature-flags/changes';
 };
@@ -11996,6 +13245,10 @@ export type CreateFlagSegmentErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * FLAG_004 — Someone deleted the segment as it was made
+     */
+    404: ProblemDetailsDto;
+    /**
      * FLAG_005 — Segment key taken
      */
     409: ProblemDetailsDto;
@@ -12012,6 +13265,41 @@ export type CreateFlagSegmentResponses = {
 };
 
 export type CreateFlagSegmentResponse = CreateFlagSegmentResponses[keyof CreateFlagSegmentResponses];
+
+export type FindFlagSegmentsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/feature-flags/segments/page';
+};
+
+export type FindFlagSegmentsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindFlagSegmentsPageError = FindFlagSegmentsPageErrors[keyof FindFlagSegmentsPageErrors];
+
+export type FindFlagSegmentsPageResponses = {
+    200: FlagSegmentPageResponseDto;
+};
+
+export type FindFlagSegmentsPageResponse = FindFlagSegmentsPageResponses[keyof FindFlagSegmentsPageResponses];
 
 export type DeleteFlagSegmentData = {
     body?: never;
@@ -12124,7 +13412,14 @@ export type EvaluateFeatureFlagData = {
     path: {
         key: string;
     };
-    query?: never;
+    query?: {
+        userId?: string;
+        organizationId?: string;
+        email?: string;
+        platformRole?: string;
+        platform?: 'web' | 'ios' | 'android' | 'server';
+        appVersion?: string;
+    };
     url: '/api/v1/feature-flags/admin/{key}/evaluate';
 };
 
@@ -12258,7 +13553,31 @@ export type FindProjectsData = {
         /**
          * Include retired projects. They are left out by default: a retired project keeps its slug for ever, so the listing would otherwise fill with rows nobody can put work in.
          */
-        includeArchived?: boolean;
+        includeArchived?: 'true' | 'false';
+        /**
+         * Only the projects whose name, or one of whose repositories’ `owner/repo`, holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.
+         */
+        unassigned?: 'true' | 'false';
+        /**
+         * Only the projects with these slugs, comma-separated, 50 at most; `unassigned` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.
+         */
+        slugs?: string;
+        /**
+         * Only the projects with these ids, comma-separated, 100 at most.
+         */
+        ids?: string;
+        /**
+         * The previous page’s `meta.nextCursor`.
+         */
+        cursor?: string;
+        /**
+         * Projects per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
     };
     url: '/api/v1/projects';
 };
@@ -12277,7 +13596,7 @@ export type FindProjectsErrors = {
 export type FindProjectsError = FindProjectsErrors[keyof FindProjectsErrors];
 
 export type FindProjectsResponses = {
-    200: Array<ProjectResponseDto>;
+    200: ProjectPageResponseDto;
 };
 
 export type FindProjectsResponse = FindProjectsResponses[keyof FindProjectsResponses];
@@ -12291,6 +13610,8 @@ export type CreateProjectData = {
 
 export type CreateProjectErrors = {
     /**
+     * TENANT_001 — No active workspace
+     *
      * PROJECTS_006 — The repository list is not one a project can hold
      */
     400: ProblemDetailsDto;
@@ -12308,6 +13629,8 @@ export type CreateProjectErrors = {
     404: ProblemDetailsDto;
     /**
      * PROJECTS_009 — The name is the Unassigned project’s, in some locale
+     *
+     * PROJECTS_007 — No address is free for a project of that name
      */
     409: ProblemDetailsDto;
     /**
@@ -12489,7 +13812,7 @@ export type FindSharedSessionErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * SESSIONS_023 — Not shared with you
+     * SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it
      */
     403: ProblemDetailsDto;
     /**
@@ -12523,7 +13846,7 @@ export type IssueSharedAttachTicketErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * SESSIONS_023 — Not shared with you
+     * SESSIONS_023 / TOKEN_005 — Not shared with you, or the credential’s scopes do not allow it
      */
     403: ProblemDetailsDto;
     /**
@@ -12553,42 +13876,50 @@ export type FindSessionsData = {
     path?: never;
     query?: {
         /**
-         * Default `recent`
+         * Page number (default: 1). Ignored when `cursor` is sent.
          */
-        sort?: 'recent' | 'oldest' | 'name';
-        agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
-        /**
-         * `false` leaves resolved sessions out (the console’s list, which draws only the open ones), `true` keeps only them. Absent, both.
-         */
-        resolved?: 'true' | 'false';
-        /**
-         * A live checkout of it
-         */
-        githubRepoId?: number;
-        /**
-         * The stored lifecycle, not the derived group.
-         */
-        state?: 'starting' | 'open' | 'failed' | 'resolved';
-        /**
-         * One host’s sessions
-         */
-        hostId?: string;
-        /**
-         * One project’s sessions
-         */
-        projectId?: string;
+        page?: number;
         /**
          * Sessions per page
          */
         limit?: number;
         /**
+         * One project’s sessions
+         */
+        projectId?: string;
+        /**
+         * One host’s sessions
+         */
+        hostId?: string;
+        /**
+         * The stored lifecycle, not the derived group.
+         */
+        state?: 'starting' | 'open' | 'failed' | 'resolved';
+        /**
+         * A live checkout of it
+         */
+        githubRepoId?: number;
+        agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
+        /**
+         * Default `recent`
+         */
+        sort?: 'recent' | 'oldest' | 'name';
+        /**
          * Opaque: the previous page’s `meta.nextCursor`, for the same `sort`. Walks without counting, and a session is never returned twice in one walk.
          */
         cursor?: string;
         /**
-         * Page number (default: 1). Ignored when `cursor` is sent.
+         * `false` keeps the live set, every session not closed (the console’s sidebar reads it whole); `true` keeps only the closed ones, which the sidebar reads a page at a time by `cursor`. Absent, both.
          */
-        page?: number;
+        resolved?: 'true' | 'false';
+        /**
+         * Only the sessions whose name, project name or a checkout’s `owner/repo` holds it, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * With `q`: `true` when the term matches the label the reader sees for the Unassigned project, so its sessions match too. That label is in the reader’s language, which only the client knows.
+         */
+        unassigned?: 'true' | 'false';
     };
     url: '/api/v1/sessions';
 };
@@ -12627,6 +13958,10 @@ export type CreateSessionData = {
 
 export type CreateSessionErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -12645,7 +13980,7 @@ export type CreateSessionErrors = {
      *
      * SESSIONS_011 / SESSIONS_025 / SESSIONS_048 — The host's runner predates the agent or a launch option it asks for
      *
-     * SESSIONS_006 — That project is archived
+     * SESSIONS_006 — The project is archived
      */
     409: ProblemDetailsDto;
     /**
@@ -12685,6 +14020,10 @@ export type StartCloudSessionData = {
 
 export type StartCloudSessionErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -12693,7 +14032,7 @@ export type StartCloudSessionErrors = {
      */
     403: ProblemDetailsDto;
     /**
-     * GITHUB_010 — That repository is not one this GitHub installation covers
+     * GITHUB_010 / SESSIONS_001 — The installation covers no such repository, or the vendor has no such agent
      */
     404: ProblemDetailsDto;
     /**
@@ -12733,6 +14072,8 @@ export type UploadSessionAttachmentData = {
 
 export type UploadSessionAttachmentErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     *
      * SESSIONS_015 — No file attached
      */
     400: ProblemDetailsDto;
@@ -12775,13 +14116,13 @@ export type FindSessionEventsData = {
     };
     query?: {
         /**
-         * Entries per page
-         */
-        limit?: number;
-        /**
          * Read on from this `seq`. Omit for the start of the log.
          */
         afterSeq?: number;
+        /**
+         * Entries per page
+         */
+        limit?: number;
     };
     url: '/api/v1/sessions/{id}/events';
 };
@@ -12816,17 +14157,17 @@ export type FindSessionTranscriptData = {
     };
     query?: {
         /**
-         * Without `cursor`: `latest` (default) or `start`. Ignored beside `cursor`.
+         * A page’s `nextCursor`. Omit for the latest turns.
          */
-        from?: 'latest' | 'start';
+        cursor?: string;
         /**
          * Entries per page
          */
         limit?: number;
         /**
-         * A page’s `nextCursor`. Omit for the latest turns.
+         * Without `cursor`: `latest` (default) or `start`. Ignored beside `cursor`.
          */
-        cursor?: string;
+        from?: 'latest' | 'start';
     };
     url: '/api/v1/sessions/{id}/transcript';
 };
@@ -12907,56 +14248,6 @@ export type IssueAttachTicketResponses = {
 };
 
 export type IssueAttachTicketResponse = IssueAttachTicketResponses[keyof IssueAttachTicketResponses];
-
-export type IssueSessionPreviewData = {
-    body: IssueSessionPreviewRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/sessions/{id}/previews';
-};
-
-export type IssueSessionPreviewErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * FLAG_003 — The "session_browser_preview" feature is switched off for the caller
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     *
-     * SESSIONS_001 — Session not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_005 — That session is closed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * RATE_001 — Rate limit reached
-     */
-    429: ProblemDetailsDto;
-    /**
-     * SESSIONS_035 — Previews are not configured
-     */
-    501: ProblemDetailsDto;
-    /**
-     * SESSIONS_008 — A ticket could not be issued
-     */
-    503: ProblemDetailsDto;
-};
-
-export type IssueSessionPreviewError = IssueSessionPreviewErrors[keyof IssueSessionPreviewErrors];
-
-export type IssueSessionPreviewResponses = {
-    201: SessionPreviewResponseDto;
-};
-
-export type IssueSessionPreviewResponse = IssueSessionPreviewResponses[keyof IssueSessionPreviewResponses];
 
 export type SetSessionSharePeopleData = {
     body: SetSessionSharePeopleRequest;
@@ -13076,6 +14367,8 @@ export type PutSessionShareErrors = {
     403: ProblemDetailsDto;
     /**
      * HOSTS_001 — Host not found
+     *
+     * SESSIONS_021 — Sharing was stopped before this answered
      *
      * SESSIONS_001 — Session not found
      */
@@ -13229,6 +14522,8 @@ export type SendSessionPromptErrors = {
     401: ProblemDetailsDto;
     /**
      * SESSIONS_050 — Only the person who launched a cloud session can follow it up
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -13380,6 +14675,10 @@ export type RecordCloudEventsData = {
 
 export type RecordCloudEventsErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13414,6 +14713,10 @@ export type ClaimCloudRepliesData = {
 
 export type ClaimCloudRepliesErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13446,6 +14749,10 @@ export type ReleaseCloudReplyData = {
 
 export type ReleaseCloudReplyErrors = {
     /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -13473,6 +14780,10 @@ export type ConfirmCloudReplyData = {
 };
 
 export type ConfirmCloudReplyErrors = {
+    /**
+     * SESSIONS_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -13574,13 +14885,13 @@ export type FindCloudChatData = {
     };
     query?: {
         /**
-         * Lines at most
-         */
-        limit?: number;
-        /**
          * The number of the first line to read: a read’s `next`; absent, the copy’s first line (`start`)
          */
         from?: number;
+        /**
+         * Lines at most
+         */
+        limit?: number;
     };
     url: '/api/v1/sessions/{id}/cloud-chat';
 };
@@ -14092,246 +15403,6 @@ export type MoveSessionResponses = {
 
 export type MoveSessionResponse = MoveSessionResponses[keyof MoveSessionResponses];
 
-export type FindHostFoldersData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: {
-        /**
-         * An absolute path on the host. Omit for the home directory.
-         */
-        path?: string;
-    };
-    url: '/api/v1/hosts/{id}/folders';
-};
-
-export type FindHostFoldersErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * SESSIONS_030 — Not readable
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 / SESSIONS_028 — Host or folder not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_026 — Runner cannot list
-     */
-    409: ProblemDetailsDto;
-    /**
-     * SESSIONS_029 — Not a folder
-     */
-    422: ProblemDetailsDto;
-    /**
-     * SESSIONS_027 — The host is offline
-     */
-    503: ProblemDetailsDto;
-    /**
-     * SESSIONS_031 — No answer in time
-     */
-    504: ProblemDetailsDto;
-};
-
-export type FindHostFoldersError = FindHostFoldersErrors[keyof FindHostFoldersErrors];
-
-export type FindHostFoldersResponses = {
-    200: HostFoldersResponseDto;
-};
-
-export type FindHostFoldersResponse = FindHostFoldersResponses[keyof FindHostFoldersResponses];
-
-export type FindHostPreferencesData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/hosts/{id}/preferences';
-};
-
-export type FindHostPreferencesErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_062 — Runner too old
-     */
-    409: ProblemDetailsDto;
-    /**
-     * SESSIONS_064 — The host refused
-     */
-    422: ProblemDetailsDto;
-    /**
-     * SESSIONS_061 — The host is offline
-     */
-    503: ProblemDetailsDto;
-    /**
-     * SESSIONS_063 — No answer in time
-     */
-    504: ProblemDetailsDto;
-};
-
-export type FindHostPreferencesError = FindHostPreferencesErrors[keyof FindHostPreferencesErrors];
-
-export type FindHostPreferencesResponses = {
-    200: HostPreferencesResponseDto;
-};
-
-export type FindHostPreferencesResponse = FindHostPreferencesResponses[keyof FindHostPreferencesResponses];
-
-export type UpdateHostPreferencesData = {
-    body: UpdateHostPreferencesRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/hosts/{id}/preferences';
-};
-
-export type UpdateHostPreferencesErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_062 — Runner too old
-     */
-    409: ProblemDetailsDto;
-    /**
-     * SESSIONS_064 — The host refused
-     */
-    422: ProblemDetailsDto;
-    /**
-     * SESSIONS_061 — The host is offline
-     */
-    503: ProblemDetailsDto;
-    /**
-     * SESSIONS_063 — No answer in time
-     */
-    504: ProblemDetailsDto;
-};
-
-export type UpdateHostPreferencesError = UpdateHostPreferencesErrors[keyof UpdateHostPreferencesErrors];
-
-export type UpdateHostPreferencesResponses = {
-    200: HostPreferencesResponseDto;
-};
-
-export type UpdateHostPreferencesResponse = UpdateHostPreferencesResponses[keyof UpdateHostPreferencesResponses];
-
-export type SearchHostFoldersData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query: {
-        /**
-         * Part of a folder’s name.
-         */
-        q: string;
-    };
-    url: '/api/v1/hosts/{id}/folders/search';
-};
-
-export type SearchHostFoldersErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * SESSIONS_030 — Not readable
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 / SESSIONS_028 — Host or home not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_026 — Runner cannot search
-     */
-    409: ProblemDetailsDto;
-    /**
-     * SESSIONS_027 — The host is offline
-     */
-    503: ProblemDetailsDto;
-    /**
-     * SESSIONS_031 — No answer in time
-     */
-    504: ProblemDetailsDto;
-};
-
-export type SearchHostFoldersError = SearchHostFoldersErrors[keyof SearchHostFoldersErrors];
-
-export type SearchHostFoldersResponses = {
-    200: HostFolderSearchResponseDto;
-};
-
-export type SearchHostFoldersResponse = SearchHostFoldersResponses[keyof SearchHostFoldersResponses];
-
-export type FindSessionPortsData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/sessions/{id}/ports';
-};
-
-export type FindSessionPortsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * FLAG_003 — The "session_browser_preview" feature is switched off for the caller
-     */
-    403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     *
-     * SESSIONS_001 — Session not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * SESSIONS_005 — That session is closed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * SESSIONS_031 — No answer in time
-     */
-    504: ProblemDetailsDto;
-};
-
-export type FindSessionPortsError = FindSessionPortsErrors[keyof FindSessionPortsErrors];
-
-export type FindSessionPortsResponses = {
-    200: SessionPortsResponseDto;
-};
-
-export type FindSessionPortsResponse = FindSessionPortsResponses[keyof FindSessionPortsResponses];
-
 export type FindSessionWindowsData = {
     body?: never;
     path: {
@@ -14539,10 +15610,89 @@ export type CloseSessionWindowResponses = {
 
 export type CloseSessionWindowResponse = CloseSessionWindowResponses[keyof CloseSessionWindowResponses];
 
+export type FindBotHomeData = {
+    body?: never;
+    path: {
+        botId: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/self/bots/{botId}/home';
+};
+
+export type FindBotHomeErrors = {
+    /**
+     * HOSTS_005 — No valid host assertion was presented
+     */
+    401: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot works on this host
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotHomeError = FindBotHomeErrors[keyof FindBotHomeErrors];
+
+export type FindBotHomeResponses = {
+    /**
+     * The git bundle of the home
+     */
+    200: unknown;
+    /**
+     * No home was kept for the bot
+     */
+    204: void;
+};
+
+export type FindBotHomeResponse = FindBotHomeResponses[keyof FindBotHomeResponses];
+
+export type KeepBotHomeData = {
+    body?: never;
+    path: {
+        botId: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/self/bots/{botId}/home';
+};
+
+export type KeepBotHomeErrors = {
+    /**
+     * HOSTS_005 — No valid host assertion was presented
+     */
+    401: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot works on this host
+     */
+    404: ProblemDetailsDto;
+};
+
+export type KeepBotHomeError = KeepBotHomeErrors[keyof KeepBotHomeErrors];
+
+export type KeepBotHomeResponses = {
+    /**
+     * The bundle is kept
+     */
+    204: void;
+};
+
+export type KeepBotHomeResponse = KeepBotHomeResponses[keyof KeepBotHomeResponses];
+
 export type FindBotsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Only the bots whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Bots per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+    };
     url: '/api/v1/bots';
 };
 
@@ -14560,7 +15710,7 @@ export type FindBotsErrors = {
 export type FindBotsError = FindBotsErrors[keyof FindBotsErrors];
 
 export type FindBotsResponses = {
-    200: Array<BotResponseDto>;
+    200: BotPageResponseDto;
 };
 
 export type FindBotsResponse = FindBotsResponses[keyof FindBotsResponses];
@@ -14589,6 +15739,8 @@ export type CreateBotErrors = {
      * HOSTS_001 — Host not found
      *
      * BOTS_003 — Bot group not found
+     *
+     * BOTS_001 — The bot was deleted before it could be read back
      */
     404: ProblemDetailsDto;
 };
@@ -14841,6 +15993,8 @@ export type UpdateBotDocumentErrors = {
     404: ProblemDetailsDto;
     /**
      * BOTS_006 — The document was changed since it was loaded
+     *
+     * BOTS_054 — The bot works on its host, and its host could not take the change
      */
     409: ProblemDetailsDto;
 };
@@ -14860,10 +16014,8 @@ export type FindBotDocumentRevisionsData = {
         name: 'soul' | 'instructions';
     };
     query?: {
-        /**
-         * At most 100; 50 unless asked.
-         */
         limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/bots/{id}/documents/{name}/revisions';
 };
@@ -14888,7 +16040,7 @@ export type FindBotDocumentRevisionsErrors = {
 export type FindBotDocumentRevisionsError = FindBotDocumentRevisionsErrors[keyof FindBotDocumentRevisionsErrors];
 
 export type FindBotDocumentRevisionsResponses = {
-    200: Array<BotDocumentRevisionResponseDto>;
+    200: BotDocumentRevisionPageResponseDto;
 };
 
 export type FindBotDocumentRevisionsResponse = FindBotDocumentRevisionsResponses[keyof FindBotDocumentRevisionsResponses];
@@ -15035,14 +16187,59 @@ export type CreateBotMemoryFactResponses = {
 
 export type CreateBotMemoryFactResponse = CreateBotMemoryFactResponses[keyof CreateBotMemoryFactResponses];
 
-export type FindPersonMemoryData = {
+export type FindBotMemoryPageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/bots/{id}/memory/page';
+};
+
+export type FindBotMemoryPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotMemoryPageError = FindBotMemoryPageErrors[keyof FindBotMemoryPageErrors];
+
+export type FindBotMemoryPageResponses = {
+    200: BotMemoryFactPageResponseDto;
+};
+
+export type FindBotMemoryPageResponse = FindBotMemoryPageResponses[keyof FindBotMemoryPageResponses];
+
+export type FindPersonAboutData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/v1/bot-memory/person';
+    url: '/api/v1/bot-memory/person/about';
 };
 
-export type FindPersonMemoryErrors = {
+export type FindPersonAboutErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15053,13 +16250,13 @@ export type FindPersonMemoryErrors = {
     403: ProblemDetailsDto;
 };
 
-export type FindPersonMemoryError = FindPersonMemoryErrors[keyof FindPersonMemoryErrors];
+export type FindPersonAboutError = FindPersonAboutErrors[keyof FindPersonAboutErrors];
 
-export type FindPersonMemoryResponses = {
-    200: PersonMemoryResponseDto;
+export type FindPersonAboutResponses = {
+    200: PersonAboutResponseDto;
 };
 
-export type FindPersonMemoryResponse = FindPersonMemoryResponses[keyof FindPersonMemoryResponses];
+export type FindPersonAboutResponse = FindPersonAboutResponses[keyof FindPersonAboutResponses];
 
 export type UpdatePersonAboutData = {
     body: UpdatePersonAboutRequest;
@@ -15069,6 +16266,10 @@ export type UpdatePersonAboutData = {
 };
 
 export type UpdatePersonAboutErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15086,6 +16287,35 @@ export type UpdatePersonAboutResponses = {
 };
 
 export type UpdatePersonAboutResponse = UpdatePersonAboutResponses[keyof UpdatePersonAboutResponses];
+
+export type FindPersonFactsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/api/v1/bot-memory/person/facts';
+};
+
+export type FindPersonFactsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindPersonFactsError = FindPersonFactsErrors[keyof FindPersonFactsErrors];
+
+export type FindPersonFactsResponses = {
+    200: PersonFactPageResponseDto;
+};
+
+export type FindPersonFactsResponse = FindPersonFactsResponses[keyof FindPersonFactsResponses];
 
 export type DeleteBotMemoryFactData = {
     body?: never;
@@ -15225,6 +16455,130 @@ export type CreateBotSkillResponses = {
 
 export type CreateBotSkillResponse = CreateBotSkillResponses[keyof CreateBotSkillResponses];
 
+export type FindBotComputerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/computer';
+};
+
+export type FindBotComputerErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_056 — The host did not answer
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindBotComputerError = FindBotComputerErrors[keyof FindBotComputerErrors];
+
+export type FindBotComputerResponses = {
+    200: BotComputerResponseDto;
+};
+
+export type FindBotComputerResponse = FindBotComputerResponses[keyof FindBotComputerResponses];
+
+export type FindBotComputerFileData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * Relative to the home, `/`-separated
+         */
+        path: string;
+    };
+    url: '/api/v1/bots/{id}/computer/file';
+};
+
+export type FindBotComputerFileErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_055 — No such file
+     *
+     * HOSTS_001 — Host not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_056 — The host could not be read
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindBotComputerFileError = FindBotComputerFileErrors[keyof FindBotComputerFileErrors];
+
+export type FindBotComputerFileResponses = {
+    200: BotComputerFileResponseDto;
+};
+
+export type FindBotComputerFileResponse = FindBotComputerFileResponses[keyof FindBotComputerFileResponses];
+
+export type FindBotJobLogData = {
+    body?: never;
+    path: {
+        id: string;
+        jobId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/computer/jobs/{jobId}/log';
+};
+
+export type FindBotJobLogErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_055 — No such job
+     *
+     * HOSTS_001 — Host not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_056 — The host could not be read
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindBotJobLogError = FindBotJobLogErrors[keyof FindBotJobLogErrors];
+
+export type FindBotJobLogResponses = {
+    200: BotComputerFileResponseDto;
+};
+
+export type FindBotJobLogResponse = FindBotJobLogResponses[keyof FindBotJobLogResponses];
+
 export type DeleteBotSkillData = {
     body?: never;
     path: {
@@ -15298,7 +16652,20 @@ export type UpdateBotSkillResponse = UpdateBotSkillResponses[keyof UpdateBotSkil
 export type FindBotGroupsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Only the groups whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Groups per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+    };
     url: '/api/v1/bot-groups';
 };
 
@@ -15316,7 +16683,7 @@ export type FindBotGroupsErrors = {
 export type FindBotGroupsError = FindBotGroupsErrors[keyof FindBotGroupsErrors];
 
 export type FindBotGroupsResponses = {
-    200: Array<BotGroupResponseDto>;
+    200: BotGroupPageResponseDto;
 };
 
 export type FindBotGroupsResponse = FindBotGroupsResponses[keyof FindBotGroupsResponses];
@@ -16063,10 +17430,389 @@ export type FindCloudAgentRepositoriesResponses = {
 
 export type FindCloudAgentRepositoriesResponse = FindCloudAgentRepositoriesResponses[keyof FindCloudAgentRepositoriesResponses];
 
+export type FindCloudAgentRepositoriesPageData = {
+    body?: never;
+    path: {
+        provider: 'cursor';
+    };
+    query?: {
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Repositories per page: 20 unless asked, at most 100.
+         */
+        limit?: number;
+    };
+    url: '/api/v1/cloud-agents/providers/{provider}/repositories/page';
+};
+
+export type FindCloudAgentRepositoriesPageErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_011 — No such provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_004 — The caller has no key stored for that provider
+     */
+    409: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_005 / CLOUD_AGENTS_010 — The provider refused the stored key, or the request as asked
+     */
+    422: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_007 — The provider's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_006 — The provider did not answer
+     */
+    502: ProblemDetailsDto;
+};
+
+export type FindCloudAgentRepositoriesPageError = FindCloudAgentRepositoriesPageErrors[keyof FindCloudAgentRepositoriesPageErrors];
+
+export type FindCloudAgentRepositoriesPageResponses = {
+    200: CloudAgentRepositoryPageResponseDto;
+};
+
+export type FindCloudAgentRepositoriesPageResponse = FindCloudAgentRepositoriesPageResponses[keyof FindCloudAgentRepositoriesPageResponses];
+
+export type FindHostPreferencesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/preferences';
+};
+
+export type FindHostPreferencesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_062 — Runner too old
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_064 — The host refused
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_061 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_063 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindHostPreferencesError = FindHostPreferencesErrors[keyof FindHostPreferencesErrors];
+
+export type FindHostPreferencesResponses = {
+    200: HostPreferencesResponseDto;
+};
+
+export type FindHostPreferencesResponse = FindHostPreferencesResponses[keyof FindHostPreferencesResponses];
+
+export type UpdateHostPreferencesData = {
+    body: UpdateHostPreferencesRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/preferences';
+};
+
+export type UpdateHostPreferencesErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_062 — Runner too old
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_064 — The host refused
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_061 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_063 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type UpdateHostPreferencesError = UpdateHostPreferencesErrors[keyof UpdateHostPreferencesErrors];
+
+export type UpdateHostPreferencesResponses = {
+    200: HostPreferencesResponseDto;
+};
+
+export type UpdateHostPreferencesResponse = UpdateHostPreferencesResponses[keyof UpdateHostPreferencesResponses];
+
+export type FindHostFoldersData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * An absolute path on the host. Omit for the home directory.
+         */
+        path?: string;
+    };
+    url: '/api/v1/hosts/{id}/folders';
+};
+
+export type FindHostFoldersErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * SESSIONS_030 — Not readable
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 / SESSIONS_028 — Host or folder not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_026 — Runner cannot list
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_029 — Not a folder
+     */
+    422: ProblemDetailsDto;
+    /**
+     * SESSIONS_027 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_031 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindHostFoldersError = FindHostFoldersErrors[keyof FindHostFoldersErrors];
+
+export type FindHostFoldersResponses = {
+    200: HostFoldersResponseDto;
+};
+
+export type FindHostFoldersResponse = FindHostFoldersResponses[keyof FindHostFoldersResponses];
+
+export type SearchHostFoldersData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * Part of a folder’s name.
+         */
+        q: string;
+    };
+    url: '/api/v1/hosts/{id}/folders/search';
+};
+
+export type SearchHostFoldersErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * SESSIONS_030 — Not readable
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 / SESSIONS_028 — Host or home not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_026 — Runner cannot search
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_027 — The host is offline
+     */
+    503: ProblemDetailsDto;
+    /**
+     * SESSIONS_031 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type SearchHostFoldersError = SearchHostFoldersErrors[keyof SearchHostFoldersErrors];
+
+export type SearchHostFoldersResponses = {
+    200: HostFolderSearchResponseDto;
+};
+
+export type SearchHostFoldersResponse = SearchHostFoldersResponses[keyof SearchHostFoldersResponses];
+
+export type FindSessionPortsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/ports';
+};
+
+export type FindSessionPortsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "session_browser_preview" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     *
+     * SESSIONS_001 — Session not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_005 — That session is closed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * SESSIONS_031 — No answer in time
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindSessionPortsError = FindSessionPortsErrors[keyof FindSessionPortsErrors];
+
+export type FindSessionPortsResponses = {
+    200: SessionPortsResponseDto;
+};
+
+export type FindSessionPortsResponse = FindSessionPortsResponses[keyof FindSessionPortsResponses];
+
+export type IssueSessionPreviewData = {
+    body: IssueSessionPreviewRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/previews';
+};
+
+export type IssueSessionPreviewErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "session_browser_preview" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     *
+     * SESSIONS_001 — Session not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * SESSIONS_005 — That session is closed
+     */
+    409: ProblemDetailsDto;
+    /**
+     * RATE_001 — Rate limit reached
+     */
+    429: ProblemDetailsDto;
+    /**
+     * SESSIONS_035 — Previews are not configured
+     */
+    501: ProblemDetailsDto;
+    /**
+     * SESSIONS_008 — A ticket could not be issued
+     */
+    503: ProblemDetailsDto;
+};
+
+export type IssueSessionPreviewError = IssueSessionPreviewErrors[keyof IssueSessionPreviewErrors];
+
+export type IssueSessionPreviewResponses = {
+    201: SessionPreviewResponseDto;
+};
+
+export type IssueSessionPreviewResponse = IssueSessionPreviewResponses[keyof IssueSessionPreviewResponses];
+
 export type FindAutomationsData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
+         * `active` is not paused. Default `all`
+         */
+        status?: 'all' | 'active' | 'paused';
+        /**
+         * Only the ones with a trigger of this source
+         */
+        trigger?: 'schedule' | 'github' | 'gmail' | 'webhook' | 'slack';
+        /**
+         * Text in the name (or, for an automation, its project’s), case-insensitive; at most 200 characters
+         */
+        q?: string;
         /**
          * One project’s automations
          */
@@ -16089,7 +17835,7 @@ export type FindAutomationsErrors = {
 export type FindAutomationsError = FindAutomationsErrors[keyof FindAutomationsErrors];
 
 export type FindAutomationsResponses = {
-    200: Array<AutomationResponseDto>;
+    200: AutomationPageResponseDto;
 };
 
 export type FindAutomationsResponse = FindAutomationsResponses[keyof FindAutomationsResponses];
@@ -16102,6 +17848,10 @@ export type CreateAutomationData = {
 };
 
 export type CreateAutomationErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16139,7 +17889,32 @@ export type CreateAutomationResponse = CreateAutomationResponses[keyof CreateAut
 export type FindRoutinesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
+         * `active` is not paused. Default `all`
+         */
+        status?: 'all' | 'active' | 'paused';
+        /**
+         * Only the ones with a trigger of this source
+         */
+        trigger?: 'schedule' | 'github' | 'gmail' | 'webhook' | 'slack';
+        /**
+         * Text in the name (or, for an automation, its project’s), case-insensitive; at most 200 characters
+         */
+        q?: string;
+        /**
+         * One bot’s routines
+         */
+        botId?: string;
+    };
     url: '/api/v1/automations/routines';
 };
 
@@ -16157,7 +17932,7 @@ export type FindRoutinesErrors = {
 export type FindRoutinesError = FindRoutinesErrors[keyof FindRoutinesErrors];
 
 export type FindRoutinesResponses = {
-    200: Array<BotRoutineResponseDto>;
+    200: RoutinePageResponseDto;
 };
 
 export type FindRoutinesResponse = FindRoutinesResponses[keyof FindRoutinesResponses];
@@ -16170,6 +17945,10 @@ export type PreviewTriggerData = {
 };
 
 export type PreviewTriggerErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16210,6 +17989,10 @@ export type DeleteAutomationErrors = {
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_003 — Someone else changed the automation
+     */
+    409: ProblemDetailsDto;
 };
 
 export type DeleteAutomationError = DeleteAutomationErrors[keyof DeleteAutomationErrors];
@@ -16314,6 +18097,10 @@ export type PauseAutomationErrors = {
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_003 — Someone else changed the automation
+     */
+    409: ProblemDetailsDto;
 };
 
 export type PauseAutomationError = PauseAutomationErrors[keyof PauseAutomationErrors];
@@ -16346,6 +18133,10 @@ export type ResumeAutomationErrors = {
      * AUTOMATIONS_001 — Automation not found
      */
     404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_003 — Someone else changed the automation
+     */
+    409: ProblemDetailsDto;
     /**
      * AUTOMATIONS_016 — A routine on Slack channels its bot’s Slack app can no longer read stays paused
      */
@@ -16435,29 +18226,41 @@ export type FindAutomationRunsData = {
     path?: never;
     query?: {
         /**
-         * Default 10
+         * One automation’s runs
          */
-        limit?: number;
-        /**
-         * From 1
-         */
-        page?: number;
-        /**
-         * Default `30d`
-         */
-        window?: '24h' | '7d' | '30d';
-        /**
-         * Comma-separated, any of queued, running, completed, failed, cancelled, skipped, expired. Default: every status but skipped and expired
-         */
-        status?: string;
+        automationId?: string;
         /**
          * One project’s runs
          */
         projectId?: string;
         /**
-         * One automation’s runs
+         * Comma-separated, any of queued, running, completed, failed, cancelled, skipped, expired. Default: every status but skipped and expired
          */
-        automationId?: string;
+        status?: string;
+        /**
+         * Default `30d`
+         */
+        window?: '24h' | '7d' | '30d';
+        /**
+         * First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`
+         */
+        from?: string;
+        /**
+         * Last day, included; at most 90 days after `from`
+         */
+        to?: string;
+        /**
+         * The IANA zone `from` and `to` are days in. Default UTC
+         */
+        timeZone?: string;
+        /**
+         * From 1, at most 1000000
+         */
+        page?: number;
+        /**
+         * Default 10, at most 100
+         */
+        limit?: number;
     };
     url: '/api/v1/automation-runs';
 };
@@ -16486,21 +18289,29 @@ export type FindRunHistoryData = {
     path?: never;
     query?: {
         /**
-         * The viewer’s IANA zone, whose midnights split the days. Default `UTC`
+         * One automation’s runs
          */
-        timezone?: string;
-        /**
-         * Default 30
-         */
-        days?: number;
+        automationId?: string;
         /**
          * One project’s runs
          */
         projectId?: string;
         /**
-         * One automation’s runs
+         * Default 30
          */
-        automationId?: string;
+        days?: number;
+        /**
+         * First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most
+         */
+        from?: string;
+        /**
+         * Last day (`YYYY-MM-DD` in `timezone`), included
+         */
+        to?: string;
+        /**
+         * The viewer’s IANA zone, whose midnights split the days. Default `UTC`
+         */
+        timezone?: string;
     };
     url: '/api/v1/automation-runs/history';
 };
@@ -16565,6 +18376,10 @@ export type FindAutomationSettingsData = {
 
 export type FindAutomationSettingsErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16591,6 +18406,10 @@ export type UpdateAutomationSettingsData = {
 
 export type UpdateAutomationSettingsErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -16613,11 +18432,28 @@ export type FindBotRoutinesData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
+         * `created` (default): oldest first. `next`: only the ones with a run coming or paused, the soonest run first, the paused last
+         */
+        order?: 'created' | 'next';
+    };
     url: '/api/v1/bots/{id}/routines';
 };
 
 export type FindBotRoutinesErrors = {
+    /**
+     * VALIDATION_FAILED — `order`, `page` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -16631,7 +18467,7 @@ export type FindBotRoutinesErrors = {
 export type FindBotRoutinesError = FindBotRoutinesErrors[keyof FindBotRoutinesErrors];
 
 export type FindBotRoutinesResponses = {
-    200: Array<BotRoutineResponseDto>;
+    200: BotRoutinePageResponseDto;
 };
 
 export type FindBotRoutinesResponse = FindBotRoutinesResponses[keyof FindBotRoutinesResponses];
@@ -16659,6 +18495,10 @@ export type DeleteBotRoutineErrors = {
      * AUTOMATIONS_001 — Routine not found
      */
     404: ProblemDetailsDto;
+    /**
+     * AUTOMATIONS_003 — Someone else changed the automation
+     */
+    409: ProblemDetailsDto;
 };
 
 export type DeleteBotRoutineError = DeleteBotRoutineErrors[keyof DeleteBotRoutineErrors];
@@ -16797,6 +18637,8 @@ export type IssueRoutineWebhookErrors = {
     401: ProblemDetailsDto;
     /**
      * TOKEN_010 — The caller’s email address is not verified
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -16881,6 +18723,8 @@ export type StreamWorkspaceEventsErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "workspace_event_stream" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -16899,25 +18743,61 @@ export type FindTasksData = {
     path?: never;
     query?: {
         /**
-         * Due on or before this day.
+         * Only this project’s tasks.
          */
-        dueTo?: string;
-        /**
-         * Due on or after this day.
-         */
-        dueFrom?: string;
-        /**
-         * Only the tasks this session is on.
-         */
-        sessionId?: string;
+        projectId?: string;
         /**
          * Only this milestone’s tasks.
          */
         milestoneId?: string;
         /**
-         * Only this project’s tasks.
+         * Only the tasks this session is on.
          */
-        projectId?: string;
+        sessionId?: string;
+        /**
+         * Due on or after this day.
+         */
+        dueFrom?: string;
+        /**
+         * Due on or before this day.
+         */
+        dueTo?: string;
+        /**
+         * Only these columns: `todo`, `doing`, `review`, `done`, separated by commas.
+         */
+        status?: string;
+        /**
+         * `true` for the tasks waiting on a person (a blocked reason set), `false` for the rest.
+         */
+        blocked?: 'true' | 'false';
+        /**
+         * `true` for the tasks waiting on a person or in progress, a project page’s; `false` for the rest.
+         */
+        blockedOrDoing?: 'true' | 'false';
+        /**
+         * `true` for the tasks an agent made that their person has not taken up and that are not done: the Inbox’s.
+         */
+        awaitingTriage?: 'true' | 'false';
+        /**
+         * The tasks To do may list on this day: on it or due on it, put on an earlier day and still open (or ticked done that day), due before it and overdue (or ticked done that day); never one taken off To do. Needs `today` and `timeZone`.
+         */
+        todoDay?: string;
+        /**
+         * The reader’s day, with `todoDay`: what is open from an earlier day comes along only from today on.
+         */
+        today?: string;
+        /**
+         * The reader’s zone as an IANA name (an offset such as `+05:30` is refused), with `todoDay`: what “ticked done that day” is read in.
+         */
+        timeZone?: string;
+        /**
+         * Tasks per page: 50 unless asked, at most 200.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`.
+         */
+        cursor?: string;
     };
     url: '/api/v1/tasks';
 };
@@ -16936,7 +18816,7 @@ export type FindTasksErrors = {
 export type FindTasksError = FindTasksErrors[keyof FindTasksErrors];
 
 export type FindTasksResponses = {
-    200: Array<TaskResponseDto>;
+    200: TaskListPageResponseDto;
 };
 
 export type FindTasksResponse = FindTasksResponses[keyof FindTasksResponses];
@@ -16955,6 +18835,10 @@ export type CreateTaskData = {
 };
 
 export type CreateTaskErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -17347,6 +19231,22 @@ export type FindMilestonesData = {
          * Only this project’s milestones.
          */
         projectId?: string;
+        /**
+         * Only these projects’ milestones: a comma-separated list of ids, at most 50.
+         */
+        projectIds?: string;
+        /**
+         * Only the milestones whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * The previous page’s `meta.nextCursor`.
+         */
+        cursor?: string;
+        /**
+         * Milestones per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
     };
     url: '/api/v1/milestones';
 };
@@ -17365,7 +19265,7 @@ export type FindMilestonesErrors = {
 export type FindMilestonesError = FindMilestonesErrors[keyof FindMilestonesErrors];
 
 export type FindMilestonesResponses = {
-    200: Array<MilestoneResponseDto>;
+    200: MilestonePageResponseDto;
 };
 
 export type FindMilestonesResponse = FindMilestonesResponses[keyof FindMilestonesResponses];
@@ -17384,6 +19284,10 @@ export type CreateMilestoneData = {
 };
 
 export type CreateMilestoneErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -17448,6 +19352,38 @@ export type DeleteMilestoneResponses = {
 
 export type DeleteMilestoneResponse = DeleteMilestoneResponses[keyof DeleteMilestoneResponses];
 
+export type FindMilestoneData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/milestones/{id}';
+};
+
+export type FindMilestoneErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_002 — Milestone not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindMilestoneError = FindMilestoneErrors[keyof FindMilestoneErrors];
+
+export type FindMilestoneResponses = {
+    200: MilestoneResponseDto;
+};
+
+export type FindMilestoneResponse = FindMilestoneResponses[keyof FindMilestoneResponses];
+
 export type UpdateMilestoneData = {
     body: UpdateMilestoneRequest;
     path: {
@@ -17490,11 +19426,11 @@ export type FindPlanStatsData = {
     body?: never;
     path?: never;
     query: {
-        compare?: 'true' | 'false';
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        compare?: 'true' | 'false';
     };
     url: '/api/v1/plan/stats';
 };
@@ -17526,10 +19462,10 @@ export type FindWorkAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/plan/analytics';
 };
@@ -17557,15 +19493,195 @@ export type FindWorkAnalyticsResponses = {
 
 export type FindWorkAnalyticsResponse = FindWorkAnalyticsResponses[keyof FindWorkAnalyticsResponses];
 
+export type FindWorkMilestonesData = {
+    body?: never;
+    path?: never;
+    query: {
+        page?: number;
+        /**
+         * At most 50.
+         */
+        limit?: number;
+        from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+    };
+    url: '/api/v1/plan/analytics/milestones';
+};
+
+export type FindWorkMilestonesErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkMilestonesError = FindWorkMilestonesErrors[keyof FindWorkMilestonesErrors];
+
+export type FindWorkMilestonesResponses = {
+    200: WorkMilestonesResponseDto;
+};
+
+export type FindWorkMilestonesResponse = FindWorkMilestonesResponses[keyof FindWorkMilestonesResponses];
+
+export type FindTaskColumnData = {
+    body?: never;
+    path: {
+        status: 'todo' | 'doing' | 'review' | 'done';
+    };
+    query?: {
+        /**
+         * Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.
+         */
+        projectIds?: string;
+        /**
+         * Only this milestone’s tasks.
+         */
+        milestoneId?: string;
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/api/v1/plan/columns/{status}';
+};
+
+export type FindTaskColumnErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Not a status, a filter out of bounds, or a cursor this column did not issue
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTaskColumnError = FindTaskColumnErrors[keyof FindTaskColumnErrors];
+
+export type FindTaskColumnResponses = {
+    200: TaskColumnPageResponseDto;
+};
+
+export type FindTaskColumnResponse = FindTaskColumnResponses[keyof FindTaskColumnResponses];
+
+export type FindTaskCountsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.
+         */
+        projectIds?: string;
+        milestoneId?: string;
+        today: string;
+    };
+    url: '/api/v1/plan/counts';
+};
+
+export type FindTaskCountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTaskCountsError = FindTaskCountsErrors[keyof FindTaskCountsErrors];
+
+export type FindTaskCountsResponses = {
+    200: TaskCountsResponseDto;
+};
+
+export type FindTaskCountsResponse = FindTaskCountsResponses[keyof FindTaskCountsResponses];
+
+export type FindTaskBreakdownData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/plan/breakdown';
+};
+
+export type FindTaskBreakdownErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTaskBreakdownError = FindTaskBreakdownErrors[keyof FindTaskBreakdownErrors];
+
+export type FindTaskBreakdownResponses = {
+    200: TaskBreakdownResponseDto;
+};
+
+export type FindTaskBreakdownResponse = FindTaskBreakdownResponses[keyof FindTaskBreakdownResponses];
+
+export type FindAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        page?: number;
+        limit?: number;
+        from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        group: 'sessions' | 'tasks' | 'projects';
+    };
+    url: '/api/v1/analytics/breakdown';
+};
+
+export type FindAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindAnalyticsBreakdownError = FindAnalyticsBreakdownErrors[keyof FindAnalyticsBreakdownErrors];
+
+export type FindAnalyticsBreakdownResponses = {
+    200: AnalyticsBreakdownResponseDto;
+};
+
+export type FindAnalyticsBreakdownResponse = FindAnalyticsBreakdownResponses[keyof FindAnalyticsBreakdownResponses];
+
 export type FindAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        compare?: 'true' | 'false';
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        compare?: 'true' | 'false';
     };
     url: '/api/v1/analytics';
 };
@@ -17593,14 +19709,52 @@ export type FindAnalyticsResponses = {
 
 export type FindAnalyticsResponse = FindAnalyticsResponses[keyof FindAnalyticsResponses];
 
+export type FindSessionAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        page?: number;
+        limit?: number;
+        from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        group: 'sessions' | 'tasks' | 'projects';
+    };
+    url: '/api/v1/analytics/sessions/breakdown';
+};
+
+export type FindSessionAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindSessionAnalyticsBreakdownError = FindSessionAnalyticsBreakdownErrors[keyof FindSessionAnalyticsBreakdownErrors];
+
+export type FindSessionAnalyticsBreakdownResponses = {
+    200: SessionAnalyticsBreakdownResponseDto;
+};
+
+export type FindSessionAnalyticsBreakdownResponse = FindSessionAnalyticsBreakdownResponses[keyof FindSessionAnalyticsBreakdownResponses];
+
 export type FindSessionAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/analytics/sessions';
 };
@@ -17628,14 +19782,51 @@ export type FindSessionAnalyticsResponses = {
 
 export type FindSessionAnalyticsResponse = FindSessionAnalyticsResponses[keyof FindSessionAnalyticsResponses];
 
+export type FindToolAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        page?: number;
+        limit?: number;
+        from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+    };
+    url: '/api/v1/analytics/tools/breakdown';
+};
+
+export type FindToolAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindToolAnalyticsBreakdownError = FindToolAnalyticsBreakdownErrors[keyof FindToolAnalyticsBreakdownErrors];
+
+export type FindToolAnalyticsBreakdownResponses = {
+    200: ToolAnalyticsBreakdownResponseDto;
+};
+
+export type FindToolAnalyticsBreakdownResponse = FindToolAnalyticsBreakdownResponses[keyof FindToolAnalyticsBreakdownResponses];
+
 export type FindToolAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/analytics/tools';
 };
@@ -17667,9 +19858,9 @@ export type FindLimitAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
     };
     url: '/api/v1/analytics/limits';
 };
@@ -17701,9 +19892,9 @@ export type FindBotAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
     };
     url: '/api/v1/analytics/bots';
 };
@@ -17807,13 +19998,13 @@ export type FindBotConversationData = {
     };
     query?: {
         /**
-         * A message of this chat, the oldest the reader holds: the page is the messages just older than it.
-         */
-        before?: string;
-        /**
          * How many messages; 100 when absent.
          */
         limit?: number;
+        /**
+         * A message of this chat, the oldest the reader holds: the page is the messages just older than it.
+         */
+        before?: string;
     };
     url: '/api/v1/bots/{id}/conversation';
 };
@@ -18153,7 +20344,11 @@ export type FindBotFollowUpsData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        status?: 'active' | 'completed' | 'cancelled' | 'expired';
+        limit?: number;
+        cursor?: string;
+    };
     url: '/api/v1/bots/{id}/follow-ups';
 };
 
@@ -18175,7 +20370,7 @@ export type FindBotFollowUpsErrors = {
 export type FindBotFollowUpsError = FindBotFollowUpsErrors[keyof FindBotFollowUpsErrors];
 
 export type FindBotFollowUpsResponses = {
-    200: BotFollowUpListResponseDto;
+    200: BotFollowUpPageResponseDto;
 };
 
 export type FindBotFollowUpsResponse = FindBotFollowUpsResponses[keyof FindBotFollowUpsResponses];
@@ -18310,36 +20505,6 @@ export type FindBotUsageResponses = {
 };
 
 export type FindBotUsageResponse = FindBotUsageResponses[keyof FindBotUsageResponses];
-
-export type FindPlacesUsageData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/places-usage';
-};
-
-export type FindPlacesUsageErrors = {
-    /**
-     * TENANT_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type FindPlacesUsageError = FindPlacesUsageErrors[keyof FindPlacesUsageErrors];
-
-export type FindPlacesUsageResponses = {
-    200: PlacesUsageResponseDto;
-};
-
-export type FindPlacesUsageResponse = FindPlacesUsageResponses[keyof FindPlacesUsageResponses];
 
 export type FindBotMemoryDreamData = {
     body?: never;
@@ -18477,6 +20642,8 @@ export type FindBotApprovalsData = {
     };
     query?: {
         status?: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
+        limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/bots/{id}/approvals';
 };
@@ -18499,7 +20666,7 @@ export type FindBotApprovalsErrors = {
 export type FindBotApprovalsError = FindBotApprovalsErrors[keyof FindBotApprovalsErrors];
 
 export type FindBotApprovalsResponses = {
-    200: Array<BotApprovalResponseDto>;
+    200: BotApprovalPageResponseDto;
 };
 
 export type FindBotApprovalsResponse = FindBotApprovalsResponses[keyof FindBotApprovalsResponses];
@@ -18531,6 +20698,42 @@ export type FindWorkspaceBotApprovalsResponses = {
 };
 
 export type FindWorkspaceBotApprovalsResponse = FindWorkspaceBotApprovalsResponses[keyof FindWorkspaceBotApprovalsResponses];
+
+export type FindWorkspaceBotApprovalsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/bot-approvals/page';
+};
+
+export type FindWorkspaceBotApprovalsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkspaceBotApprovalsPageError = FindWorkspaceBotApprovalsPageErrors[keyof FindWorkspaceBotApprovalsPageErrors];
+
+export type FindWorkspaceBotApprovalsPageResponses = {
+    200: WorkspaceBotApprovalPageResponseDto;
+};
+
+export type FindWorkspaceBotApprovalsPageResponse = FindWorkspaceBotApprovalsPageResponses[keyof FindWorkspaceBotApprovalsPageResponses];
 
 export type FindBotActivityData = {
     body?: never;
@@ -18583,6 +20786,41 @@ export type FindWorkspaceBotNoticesResponses = {
 };
 
 export type FindWorkspaceBotNoticesResponse = FindWorkspaceBotNoticesResponses[keyof FindWorkspaceBotNoticesResponses];
+
+export type FindWorkspaceBotNoticesPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/bot-notices/page';
+};
+
+export type FindWorkspaceBotNoticesPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkspaceBotNoticesPageError = FindWorkspaceBotNoticesPageErrors[keyof FindWorkspaceBotNoticesPageErrors];
+
+export type FindWorkspaceBotNoticesPageResponses = {
+    200: WorkspaceBotNoticePageResponseDto;
+};
+
+export type FindWorkspaceBotNoticesPageResponse = FindWorkspaceBotNoticesPageResponses[keyof FindWorkspaceBotNoticesPageResponses];
 
 export type DecideBotApprovalData = {
     body: DecideBotApprovalRequest;
@@ -19089,6 +21327,8 @@ export type FindArtifactsErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "artifacts" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -19121,6 +21361,8 @@ export type DeleteArtifactErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "artifacts" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -19160,6 +21402,8 @@ export type FindArtifactErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "artifacts" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -19196,6 +21440,8 @@ export type UnshareArtifactErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "artifacts" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -19235,6 +21481,8 @@ export type ShareArtifactErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "artifact_sharing" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -19286,13 +21534,13 @@ export type FindCalendarEventsData = {
     path?: never;
     query: {
         /**
-         * The last day, included.
-         */
-        to: string;
-        /**
          * The first day.
          */
         from: string;
+        /**
+         * The last day, included.
+         */
+        to: string;
     };
     url: '/api/v1/calendar/events';
 };
@@ -19329,6 +21577,10 @@ export type CreateCalendarEventData = {
 
 export type CreateCalendarEventErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19345,6 +21597,53 @@ export type CreateCalendarEventResponses = {
 };
 
 export type CreateCalendarEventResponse = CreateCalendarEventResponses[keyof CreateCalendarEventResponses];
+
+export type FindCalendarEventsPageData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The first day.
+         */
+        from: string;
+        /**
+         * The last day, included.
+         */
+        to: string;
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/calendar/events/page';
+};
+
+export type FindCalendarEventsPageErrors = {
+    /**
+     * CALENDAR_003 — Range too wide
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindCalendarEventsPageError = FindCalendarEventsPageErrors[keyof FindCalendarEventsPageErrors];
+
+export type FindCalendarEventsPageResponses = {
+    200: CalendarEventPageResponseDto;
+};
+
+export type FindCalendarEventsPageResponse = FindCalendarEventsPageResponses[keyof FindCalendarEventsPageResponses];
 
 export type DeleteCalendarEventData = {
     body?: never;
@@ -19404,6 +21703,10 @@ export type UpdateCalendarEventErrors = {
      * CALENDAR_001 — Event not found
      */
     404: ProblemDetailsDto;
+    /**
+     * GENERIC.VERSION_CONFLICT — The times changed twice while this was being saved; nothing was written
+     */
+    409: ProblemDetailsDto;
 };
 
 export type UpdateCalendarEventError = UpdateCalendarEventErrors[keyof UpdateCalendarEventErrors];
@@ -19449,6 +21752,10 @@ export type StartGoogleCalendarConnectionData = {
 
 export type StartGoogleCalendarConnectionErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19483,6 +21790,8 @@ export type ConnectGoogleCalendarData = {
 
 export type ConnectGoogleCalendarErrors = {
     /**
+     * TENANT_001 — No active workspace
+     *
      * CALENDAR_006 — Google refused
      *
      * CALENDAR_005 — State rejected
@@ -19544,6 +21853,9 @@ export type RemoveGoogleCalendarConnectionErrors = {
 export type RemoveGoogleCalendarConnectionError = RemoveGoogleCalendarConnectionErrors[keyof RemoveGoogleCalendarConnectionErrors];
 
 export type RemoveGoogleCalendarConnectionResponses = {
+    /**
+     * Removed, or not one of the caller’s
+     */
     204: void;
 };
 
@@ -19554,17 +21866,17 @@ export type FindGoogleCalendarEventsData = {
     path?: never;
     query: {
         /**
-         * The IANA zone to read Google’s times in.
+         * The first day.
          */
-        timeZone: string;
+        from: string;
         /**
          * The last day, included.
          */
         to: string;
         /**
-         * The first day.
+         * The IANA zone to read Google’s times in.
          */
-        from: string;
+        timeZone: string;
     };
     url: '/api/v1/calendar/google/events';
 };
@@ -19635,6 +21947,10 @@ export type StartGmailConnectionData = {
 
 export type StartGmailConnectionErrors = {
     /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19669,6 +21985,8 @@ export type ConnectGmailData = {
 
 export type ConnectGmailErrors = {
     /**
+     * TENANT_001 — No active workspace
+     *
      * MAIL_006 — Google refused
      *
      * MAIL_005 — State rejected
@@ -19730,6 +22048,9 @@ export type RemoveGmailConnectionErrors = {
 export type RemoveGmailConnectionError = RemoveGmailConnectionErrors[keyof RemoveGmailConnectionErrors];
 
 export type RemoveGmailConnectionResponses = {
+    /**
+     * Disconnected, or not one of the caller’s
+     */
     204: void;
 };
 
@@ -19773,7 +22094,10 @@ export type UpdateGmailConnectionResponse = UpdateGmailConnectionResponses[keyof
 export type FindScheduledMailData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        limit?: number;
+        cursor?: string;
+    };
     url: '/api/v1/mail/scheduled';
 };
 
@@ -19791,7 +22115,7 @@ export type FindScheduledMailErrors = {
 export type FindScheduledMailError = FindScheduledMailErrors[keyof FindScheduledMailErrors];
 
 export type FindScheduledMailResponses = {
-    200: Array<ScheduledMailResponseDto>;
+    200: ScheduledMailPageResponseDto;
 };
 
 export type FindScheduledMailResponse = FindScheduledMailResponses[keyof FindScheduledMailResponses];
@@ -19866,6 +22190,10 @@ export type LinkWhatsappData = {
 
 export type LinkWhatsappErrors = {
     /**
+     * WHATSAPP_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19874,6 +22202,8 @@ export type LinkWhatsappErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * WHATSAPP_001 — The number was unlinked again meanwhile
+     *
      * HOSTS_001 — No such host of the caller’s
      */
     404: ProblemDetailsDto;
@@ -19910,6 +22240,10 @@ export type RemoveWhatsappAccountData = {
 };
 
 export type RemoveWhatsappAccountErrors = {
+    /**
+     * The id is not a UUID
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20161,6 +22495,8 @@ export type AllowWhatsappChatErrors = {
     /**
      * BOTS_001 — No such bot of the caller’s
      *
+     * WHATSAPP_016 — The chat was removed again meanwhile
+     *
      * WHATSAPP_010 — No such chat
      *
      * WHATSAPP_001 — No such linked number
@@ -20194,7 +22530,26 @@ export type FindWhatsappChatRoutesData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        page?: number;
+        /**
+         * At most 100.
+         */
+        limit?: number;
+        tab?: 'group' | 'person';
+        /**
+         * `all` (the default), `answered`, `none`, `default`, or a bot’s id.
+         */
+        by?: 'all' | 'answered' | 'none' | 'default' | string;
+        /**
+         * A bot whose chats, and the owner’s own, are left out, counts and all.
+         */
+        except?: string;
+        /**
+         * Words, each to be found, case aside; at most 200 characters.
+         */
+        q?: string;
+    };
     url: '/api/v1/whatsapp/accounts/{id}/chats';
 };
 
@@ -20216,7 +22571,7 @@ export type FindWhatsappChatRoutesErrors = {
 export type FindWhatsappChatRoutesError = FindWhatsappChatRoutesErrors[keyof FindWhatsappChatRoutesErrors];
 
 export type FindWhatsappChatRoutesResponses = {
-    200: Array<WhatsappChatRouteResponseDto>;
+    200: WhatsappChatRoutesResponseDto;
 };
 
 export type FindWhatsappChatRoutesResponse = FindWhatsappChatRoutesResponses[keyof FindWhatsappChatRoutesResponses];
@@ -20389,6 +22744,10 @@ export type LinkTelegramData = {
 
 export type LinkTelegramErrors = {
     /**
+     * TELEGRAM_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20397,6 +22756,8 @@ export type LinkTelegramErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * TELEGRAM_001 — The Telegram bot was disconnected again meanwhile
+     *
      * HOSTS_001 — No such host of the caller’s
      */
     404: ProblemDetailsDto;
@@ -20472,6 +22833,10 @@ export type RemoveTelegramAccountData = {
 };
 
 export type RemoveTelegramAccountErrors = {
+    /**
+     * The id is not a UUID
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -20574,6 +22939,8 @@ export type ConnectSlackErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * SLACK_001 — The Slack app was disconnected again meanwhile
+     *
      * BOTS_001 — No such bot of yours
      */
     404: ProblemDetailsDto;
@@ -20606,6 +22973,45 @@ export type ConnectSlackResponses = {
 };
 
 export type ConnectSlackResponse = ConnectSlackResponses[keyof ConnectSlackResponses];
+
+export type FindSlackAccountsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+        /**
+         * Only this bot’s app.
+         */
+        botId?: string;
+    };
+    url: '/api/v1/slack/accounts/page';
+};
+
+export type FindSlackAccountsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindSlackAccountsPageError = FindSlackAccountsPageErrors[keyof FindSlackAccountsPageErrors];
+
+export type FindSlackAccountsPageResponses = {
+    200: SlackAccountPageResponseDto;
+};
+
+export type FindSlackAccountsPageResponse = FindSlackAccountsPageResponses[keyof FindSlackAccountsPageResponses];
 
 export type FindSlackAppSetupData = {
     body?: never;
@@ -20695,6 +23101,10 @@ export type RemoveSlackAccountData = {
 
 export type RemoveSlackAccountErrors = {
     /**
+     * The id is not a UUID
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -20717,9 +23127,25 @@ export type FindPullRequestsData = {
     path?: never;
     query?: {
         /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
          * Whose queue, or `all`; default `all`
          */
         scope?: 'all' | 'mine' | 'requested' | 'watching';
+        /**
+         * Only this lane; the counts stay the scope’s
+         */
+        lane?: 'deep' | 'medium' | 'quick';
+        /**
+         * Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters
+         */
+        q?: string;
     };
     url: '/api/v1/pulls';
 };
@@ -20774,17 +23200,17 @@ export type FindPullRequestAnalyticsData = {
     path?: never;
     query?: {
         /**
-         * Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.
+         * Default `month`
          */
-        projectId?: string;
+        range?: 'today' | 'week' | 'month' | 'quarter';
         /**
          * The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.
          */
         timeZone?: string;
         /**
-         * Default `month`
+         * Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.
          */
-        range?: 'today' | 'week' | 'month' | 'quarter';
+        projectId?: string;
     };
     url: '/api/v1/pulls/analytics';
 };
@@ -20837,7 +23263,24 @@ export type FindPullRequestAnalyticsResponse = FindPullRequestAnalyticsResponses
 export type FindWatchedRepositoriesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
+         * Only the watched repositories, or only the others
+         */
+        watching?: 'true' | 'false';
+        /**
+         * Text in `owner/repo`
+         */
+        q?: string;
+    };
     url: '/api/v1/pulls/repositories';
 };
 
@@ -20881,62 +23324,10 @@ export type FindWatchedRepositoriesErrors = {
 export type FindWatchedRepositoriesError = FindWatchedRepositoriesErrors[keyof FindWatchedRepositoriesErrors];
 
 export type FindWatchedRepositoriesResponses = {
-    200: Array<WatchedRepositoryDto>;
+    200: WatchedRepositoryPageDto;
 };
 
 export type FindWatchedRepositoriesResponse = FindWatchedRepositoriesResponses[keyof FindWatchedRepositoriesResponses];
-
-export type FindReviewSessionsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/pulls/review-sessions';
-};
-
-export type FindReviewSessionsErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindReviewSessionsError = FindReviewSessionsErrors[keyof FindReviewSessionsErrors];
-
-export type FindReviewSessionsResponses = {
-    200: Array<ReviewSessionDto>;
-};
-
-export type FindReviewSessionsResponse = FindReviewSessionsResponses[keyof FindReviewSessionsResponses];
 
 export type SetRepositoryWatchData = {
     body: SetRepositoryWatchRequest;
@@ -20995,419 +23386,6 @@ export type SetRepositoryWatchResponses = {
 };
 
 export type SetRepositoryWatchResponse = SetRepositoryWatchResponses[keyof SetRepositoryWatchResponses];
-
-export type FindPullRequestData = {
-    body?: never;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}';
-};
-
-export type FindPullRequestErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestError = FindPullRequestErrors[keyof FindPullRequestErrors];
-
-export type FindPullRequestResponses = {
-    200: PullRequestDetailResponseDto;
-};
-
-export type FindPullRequestResponse = FindPullRequestResponses[keyof FindPullRequestResponses];
-
-export type FindPullRequestFilesData = {
-    body?: never;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/files';
-};
-
-export type FindPullRequestFilesErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestFilesError = FindPullRequestFilesErrors[keyof FindPullRequestFilesErrors];
-
-export type FindPullRequestFilesResponses = {
-    200: Array<PullRequestFileDto>;
-};
-
-export type FindPullRequestFilesResponse = FindPullRequestFilesResponses[keyof FindPullRequestFilesResponses];
-
-export type FindPullRequestBriefData = {
-    body?: never;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/brief';
-};
-
-export type FindPullRequestBriefErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestBriefError = FindPullRequestBriefErrors[keyof FindPullRequestBriefErrors];
-
-export type FindPullRequestBriefResponses = {
-    200: PullRequestBriefResponseDto;
-};
-
-export type FindPullRequestBriefResponse = FindPullRequestBriefResponses[keyof FindPullRequestBriefResponses];
-
-export type FindPullRequestCommentsData = {
-    body?: never;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/comments';
-};
-
-export type FindPullRequestCommentsErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestCommentsError = FindPullRequestCommentsErrors[keyof FindPullRequestCommentsErrors];
-
-export type FindPullRequestCommentsResponses = {
-    200: Array<PullRequestCommentDto>;
-};
-
-export type FindPullRequestCommentsResponse = FindPullRequestCommentsResponses[keyof FindPullRequestCommentsResponses];
-
-export type AddPullRequestCommentData = {
-    body: AddPullRequestCommentRequest;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/comments';
-};
-
-export type AddPullRequestCommentErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_012 / GITHUB_014 / GITHUB_022 — No GitHub user token to act with, GitHub would not merge yet, or the repository is read through your own token
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type AddPullRequestCommentError = AddPullRequestCommentErrors[keyof AddPullRequestCommentErrors];
-
-export type AddPullRequestCommentResponses = {
-    204: void;
-};
-
-export type AddPullRequestCommentResponse = AddPullRequestCommentResponses[keyof AddPullRequestCommentResponses];
-
-export type FindPullRequestActivityData = {
-    body?: never;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/activity';
-};
-
-export type FindPullRequestActivityErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_008 — The installation is suspended or no longer installed
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type FindPullRequestActivityError = FindPullRequestActivityErrors[keyof FindPullRequestActivityErrors];
-
-export type FindPullRequestActivityResponses = {
-    200: Array<PullRequestActivityItemDto>;
-};
-
-export type FindPullRequestActivityResponse = FindPullRequestActivityResponses[keyof FindPullRequestActivityResponses];
-
-export type SubmitPullRequestReviewData = {
-    body: SubmitPullRequestReviewRequest;
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
-    query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/reviews';
-};
-
-export type SubmitPullRequestReviewErrors = {
-    /**
-     * PULLS_001 — No active workspace
-     */
-    400: ProblemDetailsDto;
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-    /**
-     * GITHUB_001 / GITHUB_010 / GITHUB_013 / GITHUB_023 — The installation, the repository or the pull request is not there, or none of your tokens opens the repository
-     */
-    404: ProblemDetailsDto;
-    /**
-     * GITHUB_012 / GITHUB_014 / GITHUB_022 — No GitHub user token to act with, GitHub would not merge yet, or the repository is read through your own token
-     */
-    409: ProblemDetailsDto;
-    /**
-     * GITHUB_015 — GitHub's rate limit was reached; try again after Retry-After
-     *
-     * GITHUB_015 — GitHub asked to wait; `retryAfterSeconds` says how long
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * GITHUB_002 — The GitHub App is not configured on this server
-     */
-    503: ProblemDetailsDto;
-};
-
-export type SubmitPullRequestReviewError = SubmitPullRequestReviewErrors[keyof SubmitPullRequestReviewErrors];
-
-export type SubmitPullRequestReviewResponses = {
-    200: ReviewSubmittedResponseDto;
-};
-
-export type SubmitPullRequestReviewResponse = SubmitPullRequestReviewResponses[keyof SubmitPullRequestReviewResponses];
 
 export type MergePullRequestData = {
     body: MergePullRequestRequest;
@@ -21468,29 +23446,16 @@ export type MergePullRequestResponses = {
 
 export type MergePullRequestResponse = MergePullRequestResponses[keyof MergePullRequestResponses];
 
-export type StartReviewSessionData = {
-    body: StartReviewSessionRequest;
-    headers?: {
-        /**
-         * Send one. A retry after a lost response returns the session already started.
-         */
-        'Idempotency-Key'?: string;
-    };
-    path: {
-        githubRepoId: number;
-        number: number;
-        /**
-         * The installation that reaches the repository, or `tokens` for one read through your own GitHub tokens.
-         */
-        installationId: string;
-    };
+export type FindPlacesUsageData = {
+    body?: never;
+    path?: never;
     query?: never;
-    url: '/api/v1/pulls/{installationId}/{githubRepoId}/{number}/review-session';
+    url: '/api/v1/places-usage';
 };
 
-export type StartReviewSessionErrors = {
+export type FindPlacesUsageErrors = {
     /**
-     * PULLS_001 — No active workspace
+     * TENANT_001 — No active workspace
      */
     400: ProblemDetailsDto;
     /**
@@ -21501,35 +23466,15 @@ export type StartReviewSessionErrors = {
      * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
-    /**
-     * HOSTS_001 — Host not found
-     */
-    404: ProblemDetailsDto;
-    /**
-     * PULLS_002 / GITHUB_022 — The pull request comes from a fork, or its repository is read through your own token
-     */
-    409: ProblemDetailsDto;
-    /**
-     * RATE_001 / GITHUB_015 — Rate limit
-     */
-    429: ProblemDetailsDto;
-    /**
-     * GITHUB_009 — GitHub could not be reached or rejected the request
-     */
-    502: ProblemDetailsDto;
-    /**
-     * SESSIONS_016 — The host is offline
-     */
-    503: ProblemDetailsDto;
 };
 
-export type StartReviewSessionError = StartReviewSessionErrors[keyof StartReviewSessionErrors];
+export type FindPlacesUsageError = FindPlacesUsageErrors[keyof FindPlacesUsageErrors];
 
-export type StartReviewSessionResponses = {
-    201: ReviewSessionStartedResponseDto;
+export type FindPlacesUsageResponses = {
+    200: PlacesUsageResponseDto;
 };
 
-export type StartReviewSessionResponse = StartReviewSessionResponses[keyof StartReviewSessionResponses];
+export type FindPlacesUsageResponse = FindPlacesUsageResponses[keyof FindPlacesUsageResponses];
 
 export type TranscribeVoiceData = {
     body: {
@@ -21561,6 +23506,8 @@ export type TranscribeVoiceErrors = {
     401: ProblemDetailsDto;
     /**
      * FLAG_003 — The "voice_dictation" feature is switched off for the caller
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -21698,7 +23645,7 @@ export type FindInboxMarksErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -21710,6 +23657,75 @@ export type FindInboxMarksResponses = {
 };
 
 export type FindInboxMarksResponse = FindInboxMarksResponses[keyof FindInboxMarksResponses];
+
+export type FindInboxMarksPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/inbox/marks/page';
+};
+
+export type FindInboxMarksPageErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindInboxMarksPageError = FindInboxMarksPageErrors[keyof FindInboxMarksPageErrors];
+
+export type FindInboxMarksPageResponses = {
+    200: InboxMarkPageResponseDto;
+};
+
+export type FindInboxMarksPageResponse = FindInboxMarksPageResponses[keyof FindInboxMarksPageResponses];
+
+export type LookupInboxMarksData = {
+    body: LookupInboxMarksRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/inbox/marks/lookup';
+};
+
+export type LookupInboxMarksErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type LookupInboxMarksError = LookupInboxMarksErrors[keyof LookupInboxMarksErrors];
+
+export type LookupInboxMarksResponses = {
+    200: Array<InboxMarkResponseDto>;
+};
+
+export type LookupInboxMarksResponse = LookupInboxMarksResponses[keyof LookupInboxMarksResponses];
 
 export type DeleteInboxMarkData = {
     body?: never;
@@ -21735,7 +23751,7 @@ export type DeleteInboxMarkErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -21775,7 +23791,7 @@ export type PutInboxMarkErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -21811,7 +23827,7 @@ export type PutInboxMarksErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -21833,6 +23849,8 @@ export type FindInboxReportsData = {
     path?: never;
     query?: {
         status?: 'open' | 'answered';
+        limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/inbox/reports';
 };
@@ -21847,7 +23865,7 @@ export type FindInboxReportsErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
 };
@@ -21855,7 +23873,7 @@ export type FindInboxReportsErrors = {
 export type FindInboxReportsError = FindInboxReportsErrors[keyof FindInboxReportsErrors];
 
 export type FindInboxReportsResponses = {
-    200: Array<InboxReportResponseDto>;
+    200: InboxReportPageResponseDto;
 };
 
 export type FindInboxReportsResponse = FindInboxReportsResponses[keyof FindInboxReportsResponses];
@@ -21889,7 +23907,7 @@ export type PostInboxReportErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -21937,7 +23955,7 @@ export type FindInboxReportErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -21974,7 +23992,7 @@ export type ReadInboxReportImageErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**
@@ -22011,7 +24029,7 @@ export type AnswerInboxReportErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * FLAG_003 — The "inbox" feature is switched off for the caller
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
      */
     403: ProblemDetailsDto;
     /**

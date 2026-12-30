@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * The prefix is plural because the Go runner owns `HOST_00x` and `PAIR_00x` in
@@ -80,5 +80,17 @@ export const HostErrors = {
     code: 'HOSTS_010',
     message: 'A desktop ticket could not be issued',
     httpStatus: 503,
+  },
+  /** The runner on the host is from before `host.diagnose`. */
+  DIAGNOSIS_UNSUPPORTED: {
+    code: 'HOSTS_011',
+    message: 'The runner on the host is too old to check it',
+    httpStatus: 409,
+  },
+  /** The runner took the question and gave no diagnosis: none in time, or a failure. */
+  DIAGNOSIS_UNANSWERED: {
+    code: 'HOSTS_012',
+    message: 'The host did not answer the check',
+    httpStatus: 504,
   },
 } as const satisfies Record<string, ErrorDefinition>;

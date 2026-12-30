@@ -1,5 +1,9 @@
 import { AppError } from '@oppenheimer/backend-core';
-import { GithubErrors } from '../domain/github.errors';
+import {
+  GithubPullRequestNotFoundError,
+  GithubRateLimitedError,
+  GithubUpstreamFailedError,
+} from '../application/github-errors.factory';
 import {
   checkRunOutcome,
   checksOf,
@@ -28,9 +32,10 @@ export const OPEN_PULLS_PAGES = 2;
  * about three of the installation's 5,000 GraphQL points an hour, against
  * one REST request for the listing and four per pull request before.
  */
-export const OPEN_PULLS_QUERY = `query($owner: String!, $name: String!, $after: String) {
+function openPullsQuery(orderBy: string): string {
+  return `query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
-    pullRequests(first: ${OPEN_PULLS_PAGE}, after: $after, states: OPEN, orderBy: { field: UPDATED_AT, direction: DESC }) {
+    pullRequests(first: ${OPEN_PULLS_PAGE}, after: $after, states: OPEN, orderBy: ${orderBy}) {
       pageInfo { hasNextPage endCursor }
       nodes {
         id number title url body isDraft state merged mergedAt closedAt createdAt updatedAt
@@ -62,6 +67,18 @@ export const OPEN_PULLS_QUERY = `query($owner: String!, $name: String!, $after: 
     }
   }
 }`;
+}
+
+/** Newest update first: what a view of the open pull requests reads, the first pages of it. */
+export const OPEN_PULLS_QUERY = openPullsQuery('{ field: UPDATED_AT, direction: DESC }');
+
+/**
+ * Oldest first, for the stored queue's walk over every open pull request. A
+ * walk can take more than one pass, resuming at a cursor, so its order must
+ * not move under it: a pull request updated mid-walk would jump ahead of the
+ * cursor in update order and be missed, and then removed as no longer listed.
+ */
+export const OPEN_PULLS_WALK_QUERY = openPullsQuery('{ field: CREATED_AT, direction: ASC }');
 
 interface Page<T> {
   pageInfo?: { hasNextPage?: boolean };
@@ -293,10 +310,11 @@ function refusalOfType(type: string | undefined): GithubRefusal {
 /** An answer with something this read cannot place: GitHub failing, so the caller falls back. */
 function unplaced(what: string, errors: GraphError[]): AppError {
   if (errors.some((error) => error.type === 'RATE_LIMITED')) {
-    return new AppError(GithubErrors.RATE_LIMITED, { detail: describe(errors) });
+    return new GithubRateLimitedError({ upstreamMessage: describe(errors) });
   }
-  return new AppError(GithubErrors.UPSTREAM_FAILED, {
-    detail: `GitHub answered the open pull requests with ${what}: ${describe(errors)}`,
+  return new GithubUpstreamFailedError({
+    detail: `GitHub answered the open pull requests with ${what}.`,
+    upstreamMessage: describe(errors),
     extensions: { upstreamStatus: 200 },
   });
 }
@@ -307,19 +325,20 @@ function describe(errors: GraphError[]): string {
 
 /** A read that came back with no repository, in the codes the REST listing's refusals had. */
 function refusedRead(errors: GraphError[]): AppError {
-  const detail =
-    errors.map((error) => error.message ?? error.type ?? 'unknown').join('; ') ||
-    'GitHub answered with no repository.';
+  const refused = {
+    detail: 'GitHub answered with no repository.',
+    upstreamMessage: errors.length > 0 ? describe(errors) : undefined,
+  };
   const types = errors.map((error) => error.type);
-  if (types.includes('RATE_LIMITED')) return new AppError(GithubErrors.RATE_LIMITED, { detail });
+  if (types.includes('RATE_LIMITED')) return new GithubRateLimitedError(refused);
   if (types.includes('NOT_FOUND')) {
-    return new AppError(GithubErrors.PULL_REQUEST_NOT_FOUND, {
-      detail,
+    return new GithubPullRequestNotFoundError({
+      ...refused,
       extensions: { upstreamStatus: 404 },
     });
   }
-  return new AppError(GithubErrors.UPSTREAM_FAILED, {
-    detail,
+  return new GithubUpstreamFailedError({
+    ...refused,
     extensions: { upstreamStatus: types.includes('FORBIDDEN') ? 403 : 200 },
   });
 }

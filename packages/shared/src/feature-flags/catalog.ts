@@ -208,20 +208,6 @@ export const FEATURE_FLAGS = {
     bucketBy: 'user',
   },
   /**
-   * The Inbox: one place for what needs you, and the marks a person leaves on
-   * its items. Gates the rail item and the `/v1/inbox/marks` routes while it
-   * settles.
-   */
-  inbox: {
-    description: 'Show the Inbox: what needs you, one item at a time, with done, low and snooze.',
-    kind: 'release',
-    owner: 'console',
-    type: 'boolean',
-    defaultValue: true,
-    client: true,
-    expiresAt: '2026-12-31',
-  },
-  /**
    * Artifacts: pages a bot builds and keeps in the workspace. The kill switch
    * for the whole surface: the `publish_artifact` tool, the `/v1/artifacts`
    * routes and the rail item. Whether an HTML artifact runs is `visual_html`'s.
@@ -246,6 +232,25 @@ export const FEATURE_FLAGS = {
     type: 'boolean',
     defaultValue: true,
     client: true,
+  },
+  /**
+   * Which loop runs a bot's turns in the API: the provider's agent SDK
+   * (`sdk`), or Oppenheimer's own (`own`, `@oppenheimer/agents-sdk`).
+   * Bots move workspace by workspace, by
+   * targeting this flag, while the own loop grows its missing parts
+   * (compaction, retries, its own tools); a turn on a Claude subscription's
+   * token or on the bot's host stays where it runs whatever this says.
+   * Removed once every provider has moved and the SDK path is deleted.
+   */
+  bot_engine: {
+    description: "Run bots' turns on the provider's agent SDK or on Oppenheimer's own loop.",
+    kind: 'release',
+    owner: 'bots',
+    type: 'variant',
+    variants: ['sdk', 'own'],
+    defaultValue: 'sdk',
+    client: false,
+    expiresAt: '2027-06-30',
   },
 } as const satisfies Record<string, FlagDefinition>;
 

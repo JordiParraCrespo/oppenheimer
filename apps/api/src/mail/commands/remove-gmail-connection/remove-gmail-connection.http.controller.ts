@@ -40,7 +40,7 @@ export class RemoveGmailConnectionHttpController {
       'Revokes that account’s grant at Google and forgets it; no bot can reach it after. An id that is not one of the caller’s does nothing.',
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The connection.' })
-  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 204, description: 'Disconnected, or not one of the caller’s' })
   async remove(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

@@ -20,7 +20,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { GithubTokenProblemResponses } from '../../decorators/github-token-problem-responses.decorator';
 import { GithubTokenResponseDto } from '../../dtos/github-token.response.dto';
-import { FindGithubTokensQuery } from '../../queries/find-github-tokens/find-github-tokens.query';
+import { FindGithubTokenQuery } from '../../queries/find-github-token/find-github-token.query';
 import { RenameGithubTokenCommand } from './rename-github-token.command';
 import { RenameGithubTokenRequest } from './rename-github-token.request.dto';
 
@@ -41,7 +41,11 @@ export class RenameGithubTokenHttpController {
   @Version('1')
   @CheckPolicies({ action: 'update', subject: 'PullRequest' })
   @RequireScopes('pulls:write')
-  @ApiOperation({ summary: 'Give one of your GitHub tokens another label' })
+  @ApiOperation({
+    summary: 'Give one of your GitHub tokens another label',
+    description:
+      'Only the label changes: the token, what it opens and the repositories pinned to it stay.',
+  })
   @ApiBody({ type: RenameGithubTokenRequest })
   @ApiResponse({ status: 200, type: GithubTokenResponseDto })
   @ApiProblemResponse({
@@ -57,9 +61,6 @@ export class RenameGithubTokenHttpController {
     await this.commandBus.execute(
       new RenameGithubTokenCommand({ userId: scope.userId, tokenId, label: body.label }),
     );
-    const [token] = await this.queryBus.execute<FindGithubTokensQuery, GithubTokenResponseDto[]>(
-      new FindGithubTokensQuery({ userId: scope.userId, tokenId }),
-    );
-    return token as GithubTokenResponseDto;
+    return this.queryBus.execute(new FindGithubTokenQuery({ userId: scope.userId, tokenId }));
   }
 }

@@ -40,7 +40,7 @@ export class RemoveGoogleCalendarConnectionHttpController {
       'Revokes that account’s grant at Google and forgets it; its colour is free for the next account. An id that is not one of the caller’s does nothing.',
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The connection.' })
-  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 204, description: 'Removed, or not one of the caller’s' })
   async remove(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

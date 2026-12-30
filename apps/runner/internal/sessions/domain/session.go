@@ -35,9 +35,10 @@ type State string
 // lifecycle.
 const (
 	// StateCreating is a session whose create is still running: its store,
-	// worktree or tmux session may not exist yet. It is only ever held in
-	// memory, never saved and never reported, so a runner that dies
-	// mid-create leaves no record claiming a session it never finished.
+	// worktree or tmux session may not exist yet. It is saved with what the
+	// create needs to be finished (Session.Unfinished), since the runner may
+	// die mid-create, and never listed or reported: nothing claims a session
+	// that was never finished.
 	StateCreating State = "creating"
 	StateStarting State = "starting"
 	StateWorking  State = "working"
@@ -150,6 +151,26 @@ func (a Agent) Command() string {
 	return launchCatalog[a.CatalogID()].command
 }
 
+// ConfigDirEnv is the variable that moves the agent's home, its login
+// included (the catalog's `configDirEnv`): what gives each account on a
+// machine a login of its own. "" for an agent that has none.
+func (a Agent) ConfigDirEnv() string {
+	return launchCatalog[a.CatalogID()].configDirEnv
+}
+
+// AgentsWithHomes is every agent whose home a variable moves, in a stable
+// order.
+func AgentsWithHomes() []Agent {
+	var out []Agent
+	for agent := range agentCatalogIDs {
+		if agent.ConfigDirEnv() != "" {
+			out = append(out, agent)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // AgentFromCatalogID maps a catalog agent id onto this runner's agent.
 func AgentFromCatalogID(id string) (Agent, bool) {
 	for agent, catalogID := range agentCatalogIDs {
@@ -206,6 +227,20 @@ type Session struct {
 	// which owns nothing in the work folder.
 	AccountID   string `json:"accountId,omitempty"`
 	WorkspaceID string `json:"workspaceId,omitempty"`
+	// Owner is the account whose identity's link the session belongs to,
+	// recorded when it is created and never changed: what it reports, and
+	// what may drive it, is that account's only (AccountSessions). Empty is
+	// a session an older runner made, until the runner claims it.
+	Owner string `json:"owner,omitempty"`
+	// GitAuthor is who the session's commits are by, as the control plane
+	// named its creator; zero leaves the machine's own git configuration.
+	GitAuthor GitAuthor `json:"gitAuthor,omitzero"`
+	// OwnHomes is whether the session's agents run on its account's own
+	// homes rather than the system ones, decided when it is created and
+	// never changed: a session made before its account had homes of its own
+	// keeps reading and resuming the conversation it left in the system
+	// homes.
+	OwnHomes bool `json:"ownHomes,omitempty"`
 	// Dir is a worktree session's own folder,
 	// `<work folder>/<account>/<workspace>/sessions.noindex/<slug>`, which holds its
 	// marker and its checkout. Empty for a folder session.
@@ -250,6 +285,8 @@ type Session struct {
 	// Dirty records that the worktree had uncommitted changes when it was
 	// closed, so the console can say so instead of silently dropping work.
 	Dirty bool `json:"dirty,omitempty"`
+	// Unpushed records that closing the session could not push its branch.
+	Unpushed bool `json:"unpushed,omitempty"`
 	// PromptReported records that the first message was read off the
 	// agent's transcript and handed to the link as `prompt.first`, so a
 	// runner that restarts never reports it a second time.
@@ -263,11 +300,39 @@ type Session struct {
 	Quiet         bool   `json:"quiet,omitempty"`
 	// Keep brings the session back on its own after a reboot (app/keep.go).
 	Keep bool `json:"keep,omitempty"`
+	// Unfinished is what finishing the session's create takes beyond the
+	// session itself, while it is `creating`; nil once it landed. It is
+	// replaced whole, never edited.
+	Unfinished *Unfinished `json:"unfinished,omitempty"`
+}
+
+// Unfinished is the part of a create that only making the session needs.
+type Unfinished struct {
+	// Existing checks out Branch as it is instead of creating it.
+	Existing bool `json:"existing,omitempty"`
+	// WorkspaceSlug is recorded in the workspace folder's marker.
+	WorkspaceSlug string `json:"workspaceSlug,omitempty"`
+	// Sources is where each checkout comes from, in Session.Checkouts' order.
+	Sources []Source `json:"sources,omitempty"`
+	// Files are the paths of the first task's files, already on this host:
+	// the control plane hands each over once.
+	Files []string `json:"files,omitempty"`
+	// Stopped is set by a stop: the create sent again, by a control plane that
+	// has not heard of it yet, makes nothing. Only a restart does.
+	Stopped bool `json:"stopped,omitempty"`
+}
+
+// Source is what one checkout is fetched from and cut from.
+type Source struct {
+	// Remote holds no credential: git's helper answers for it.
+	Remote      string `json:"remote,omitempty"`
+	StartCommit string `json:"startCommit,omitempty"`
 }
 
 var (
 	ErrRepoName     = errors.New("repository must be owner/name")
 	ErrBranchName   = errors.New("branch name is not usable")
+	ErrCommitName   = errors.New("start commit is not a full commit id")
 	ErrUnknownAgent = errors.New("unknown agent")
 	ErrNotLive      = errors.New("session is not running")
 	ErrClosed       = errors.New("session is closed")
@@ -420,6 +485,27 @@ func (s Session) WithState(state State, now time.Time) Session {
 	return s
 }
 
+// GitAuthor is who a session's commits are by: a name, and an e-mail when
+// the control plane knows a verified one.
+type GitAuthor struct {
+	Name  string `json:"name"`
+	Email string `json:"email,omitempty"`
+}
+
+// Env is git's author and committer as the session's environment sets
+// them; nil for none. Without a verified e-mail the address is set empty,
+// never left to the machine's own configuration: on a machine several
+// accounts paired, that address can be another account's.
+func (g GitAuthor) Env() map[string]string {
+	if g.Name == "" {
+		return nil
+	}
+	return map[string]string{
+		"GIT_AUTHOR_NAME": g.Name, "GIT_COMMITTER_NAME": g.Name,
+		"GIT_AUTHOR_EMAIL": g.Email, "GIT_COMMITTER_EMAIL": g.Email,
+	}
+}
+
 // ID generation: 12 random characters, lowercase base32 without padding, so a
 // session id is unguessable and still fits a tmux session name, a
 // branch name and a directory name without quoting.
@@ -472,6 +558,19 @@ func ValidateBranch(branch string) error {
 		strings.HasSuffix(branch, "/"),
 		strings.HasSuffix(branch, ".lock"):
 		return fmt.Errorf("%w: %q", ErrBranchName, branch)
+	}
+	return nil
+}
+
+// commitPattern is a full object name, SHA-1 or SHA-256: what `git rev-parse
+// HEAD` prints. Nothing shorter is taken, so it can never be read as a branch,
+// and it starts with no `-`, so it can never be read as an option.
+var commitPattern = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// ValidateCommit refuses what is not a full commit id.
+func ValidateCommit(commit string) error {
+	if !commitPattern.MatchString(commit) {
+		return fmt.Errorf("%w: %q", ErrCommitName, commit)
 	}
 	return nil
 }

@@ -13,7 +13,7 @@ import { FireEventTriggersCommand } from '../../commands/fire-event-triggers/fir
 export class ExternalEventReceivedDomainEventHandler {
   constructor(private readonly commandBus: CommandBus) {}
 
-  @OnEvent(ExternalEventReceivedDomainEvent.name)
+  @OnEvent(ExternalEventReceivedDomainEvent.name, { suppressErrors: false })
   async handle(
     event: Pick<
       ExternalEventReceivedDomainEvent,

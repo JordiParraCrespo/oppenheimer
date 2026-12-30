@@ -8,6 +8,14 @@ import * as React from 'react';
 
 import { cn } from '../lib/utils';
 
+const NAV = {
+  surface:
+    'shrink-0 border-sidebar-border bg-sidebar/72 text-sidebar-foreground backdrop-blur-[20px] backdrop-saturate-[1.8]',
+  strip:
+    'no-scrollbar flex w-full items-center gap-1 overflow-x-auto overscroll-x-contain border-b px-3 py-2',
+  rail: 'md:w-[264px] md:flex-col md:items-stretch md:overflow-visible md:border-r md:border-b-0 md:pt-[18px] md:pb-0',
+};
+
 /**
  * SettingsNav — the plain sidebar of the Settings pages: a way back to
  * the console on top, then eyebrow-labelled groups (Account, Workspace)
@@ -17,23 +25,15 @@ import { cn } from '../lib/utils';
  * page, blurred.
  *
  * It has two layouts, and the width picks one with no script or re-render:
- * the `STRIP` under 768px, where there is no room for a column beside the
+ * the `strip` under 768px, where there is no room for a column beside the
  * page (the same rows side by side on one line that scrolls sideways, the
  * current row scrolled into view and the row past the edge cut off to say
  * there is more, the group labels dropped, the hairline under it), and the
- * `RAIL` from 768px. A wrapping strip cost a phone three lines of a bot's
+ * `rail` from 768px. A wrapping strip cost a phone three lines of a bot's
  * eight pages before the page began. Each part
  * below names its two layouts the same way. The parent puts the nav above
  * the page or beside it (`SettingsShell`).
  */
-const NAV = {
-  surface:
-    'shrink-0 border-sidebar-border bg-sidebar/72 text-sidebar-foreground backdrop-blur-[20px] backdrop-saturate-[1.8]',
-  strip:
-    'no-scrollbar flex w-full items-center gap-1 overflow-x-auto overscroll-x-contain border-b px-3 py-2',
-  rail: 'md:w-[264px] md:flex-col md:items-stretch md:overflow-visible md:border-r md:border-b-0 md:pt-[18px] md:pb-0',
-};
-
 function SettingsNav({ className, ...props }: React.ComponentProps<'nav'>) {
   return <nav data-slot="settings-nav" className={cn(NAV.surface, NAV.strip, NAV.rail, className)} {...props} />;
 }
@@ -83,7 +83,7 @@ function SettingsNavItem({
       {
         type: 'button',
         className: cn(
-          'flex h-8 w-auto shrink-0 items-center gap-2.5 rounded-nav px-2.5 md:w-full md:shrink text-left text-operate text-fg no-underline outline-none transition-colors duration-instant ease-standard hover:bg-sidebar-item-hover hover:no-underline focus-visible:outline-2 focus-visible:outline-ring data-active:bg-sidebar-item-active data-active:font-medium [&_svg:not([class*=size-])]:size-[15px]',
+          'flex h-8 w-auto shrink-0 items-center gap-2.5 rounded-nav px-2.5 md:w-full md:shrink text-left text-operate text-fg no-underline transition-colors duration-instant ease-standard hover:bg-sidebar-item-hover hover:no-underline focus-visible:outline-2 focus-visible:outline-ring data-active:bg-sidebar-item-active data-active:font-medium [&_svg:not([class*=size-])]:size-[15px]',
           className,
         ),
         children: (

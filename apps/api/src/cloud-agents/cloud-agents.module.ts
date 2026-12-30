@@ -8,7 +8,6 @@ import { CloudAgentResolver } from './application/cloud-agent.resolver';
 import { CloudAgentProviderRegistry } from './application/cloud-agent-provider.registry';
 import { CloudRunsResolver } from './application/cloud-runs.resolver';
 import { CursorCloudAgentResolver } from './application/cursor-cloud-agent.resolver';
-import { CloudAgentCredentialMapper } from './cloud-agent-credential.mapper';
 import {
   CLOUD_AGENT_CREDENTIAL_REPOSITORY,
   CLOUD_RUNS,
@@ -20,14 +19,19 @@ import { PutCloudAgentCredentialCommandHandler } from './commands/put-cloud-agen
 import { PutCloudAgentCredentialHttpController } from './commands/put-cloud-agent-credential/put-cloud-agent-credential.http.controller';
 import { RemoveCloudAgentCredentialCommandHandler } from './commands/remove-cloud-agent-credential/remove-cloud-agent-credential.command-handler';
 import { RemoveCloudAgentCredentialHttpController } from './commands/remove-cloud-agent-credential/remove-cloud-agent-credential.http.controller';
+import { CloudAgentCredentialMapper } from './database/cloud-agent-credential.mapper';
 import { CloudAgentCredentialOrmEntity } from './database/cloud-agent-credential.orm-entity';
 import { CloudAgentCredentialRepository } from './database/cloud-agent-credential.repository';
+import { CloudAgentCredentialResponseMapper } from './dtos/cloud-agent-credential-response.mapper';
+import { CloudAgentRepositoryResponseMapper } from './dtos/cloud-agent-repository-response.mapper';
 
 import { CursorCloudAgentsGateway } from './infrastructure/cursor-cloud-agents.gateway';
 import { FindCloudAgentModelsHttpController } from './queries/find-cloud-agent-models/find-cloud-agent-models.http.controller';
 import { FindCloudAgentModelsQueryHandler } from './queries/find-cloud-agent-models/find-cloud-agent-models.query-handler';
 import { FindCloudAgentRepositoriesHttpController } from './queries/find-cloud-agent-repositories/find-cloud-agent-repositories.http.controller';
 import { FindCloudAgentRepositoriesQueryHandler } from './queries/find-cloud-agent-repositories/find-cloud-agent-repositories.query-handler';
+import { FindCloudAgentRepositoriesPageHttpController } from './queries/find-cloud-agent-repositories-page/find-cloud-agent-repositories-page.http.controller';
+import { FindCloudAgentRepositoriesPageQueryHandler } from './queries/find-cloud-agent-repositories-page/find-cloud-agent-repositories-page.query-handler';
 import { FindCloudAgentStatusHttpController } from './queries/find-cloud-agent-status/find-cloud-agent-status.http.controller';
 import { FindCloudAgentStatusQueryHandler } from './queries/find-cloud-agent-status/find-cloud-agent-status.query-handler';
 
@@ -37,6 +41,7 @@ const httpControllers = [
   RemoveCloudAgentCredentialHttpController,
   FindCloudAgentModelsHttpController,
   FindCloudAgentRepositoriesHttpController,
+  FindCloudAgentRepositoriesPageHttpController,
 ];
 
 const commandHandlers: Provider[] = [
@@ -48,6 +53,7 @@ const queryHandlers: Provider[] = [
   FindCloudAgentStatusQueryHandler,
   FindCloudAgentModelsQueryHandler,
   FindCloudAgentRepositoriesQueryHandler,
+  FindCloudAgentRepositoriesPageQueryHandler,
 ];
 
 /**
@@ -70,6 +76,8 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     CloudAgentCredentialMapper,
+    CloudAgentCredentialResponseMapper,
+    CloudAgentRepositoryResponseMapper,
     CloudAgentResolver,
     CursorCloudAgentResolver,
     // The vendors, in the order the console lists them. A new one is a

@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
+import { SessionTerminalWatchMapper } from '../database/session-terminal-watch.mapper';
 import { SessionTerminalWatchOrmEntity } from '../database/session-terminal-watch.orm-entity';
 import { SessionTerminalWatchRepository } from '../database/session-terminal-watch.repository';
+import { WorkSessionMapper } from '../database/work-session.mapper';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
-import { SessionTerminalWatchEntity } from '../domain/session-terminal-watch.entity';
+import { SessionTerminalWatchEntity } from '../domain/terminal/session-terminal-watch.entity';
 import { WorkSessionEntity } from '../domain/work-session.entity';
-import { SessionTerminalWatchMapper } from '../session-terminal-watch.mapper';
-import { WorkSessionMapper } from '../work-session.mapper';
 
 /**
  * The terminal watch repository's own SQL, against the migrations: the cap
@@ -31,11 +31,11 @@ describe('sessions: terminal watches (integration)', () => {
   let userId: string;
 
   const outbox = () =>
-    ({
-      transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
+    outboxServiceFake({
+      transaction: <T>(work: (manager: EntityManager) => Promise<T>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
-    }) as unknown as OutboxService;
+    });
 
   async function liveSession(): Promise<WorkSessionEntity> {
     const work = WorkSessionEntity.request({

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // The limits of one `browser.page`, as packages/shared's browserPageSchema
@@ -46,13 +47,13 @@ func (h *Handler) browserAct(ctx context.Context, m link.BrowserAct) {
 	}
 	left := link.BrowserPage{
 		Type: link.TypeBrowserPage, CommandID: m.CommandID,
-		URL: cutTo(page.URL, 2048), Title: page.Title, MoreElements: page.MoreElements,
+		URL: wiretext.Fit(page.URL, 2048), Title: page.Title, MoreElements: page.MoreElements,
 		Text: page.Text, TextTruncated: page.TextTruncated, Closed: page.Closed,
 		Snapshot: page.Snapshot, HandedOff: page.HandedOff, Submitted: page.Submitted,
 	}
 	for _, element := range page.Elements {
 		left.Elements = append(left.Elements, link.BrowserPageElements{
-			Ref: element.Ref, Role: cutTo(element.Role, 32), Name: element.Name, Value: element.Value,
+			Ref: element.Ref, Role: wiretext.Fit(element.Role, 32), Name: element.Name, Value: element.Value,
 			Consequential: element.Consequential,
 		})
 	}
@@ -92,12 +93,4 @@ func fitBrowserPage(page *link.BrowserPage, limit int) bool {
 			return false
 		}
 	}
-}
-
-// cutTo keeps the first max bytes of text: the link's schema bounds it.
-func cutTo(text string, max int) string {
-	if len(text) <= max {
-		return text
-	}
-	return text[:max]
 }

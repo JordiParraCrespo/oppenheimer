@@ -1,7 +1,10 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { IncomingMessage, ServerResponse } from 'node:http';
+import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pino from 'pino';
+import type { Options } from 'pino-http';
 import { describe, expect, it, vi } from 'vitest';
 import { buildPinoHttpOptions, recordErrorCode } from '../pino-http-options';
 
@@ -10,6 +13,15 @@ type SerializerFn = (value: Record<string, unknown>) => Record<string, unknown>;
 function serializers() {
   const options = buildPinoHttpOptions();
   return options.serializers as Record<string, SerializerFn>;
+}
+
+/** One request and its response, as pino-http is handed them. */
+function exchange(url = '/', statusCode = 200) {
+  const req = new IncomingMessage(new Socket());
+  req.url = url;
+  const res = new ServerResponse(req);
+  res.statusCode = statusCode;
+  return { req, res };
 }
 
 describe('buildPinoHttpOptions', () => {
@@ -75,29 +87,23 @@ describe('buildPinoHttpOptions', () => {
   });
 
   it('uses the correlation id as the request id and echoes it on the response', () => {
-    const genReqId = buildPinoHttpOptions().genReqId as unknown as (
-      req: Record<string, unknown>,
-      res: { setHeader: (name: string, value: string) => void },
-    ) => string;
-    const setHeader = vi.fn();
+    const { req, res } = exchange();
+    req.headers['x-correlation-id'] = 'client-id';
 
-    const id = genReqId({ headers: { 'x-correlation-id': 'client-id' } }, { setHeader });
+    const id = buildPinoHttpOptions().genReqId?.(req, res);
 
     expect(id).toBe('client-id');
-    expect(setHeader).toHaveBeenCalledWith('x-correlation-id', 'client-id');
+    expect(res.getHeader('x-correlation-id')).toBe('client-id');
   });
 
   it('replaces an invalid inbound correlation id with a fresh UUID', () => {
-    const genReqId = buildPinoHttpOptions().genReqId as unknown as (
-      req: Record<string, unknown>,
-      res: { setHeader: (name: string, value: string) => void },
-    ) => string;
-    const setHeader = vi.fn();
+    const { req, res } = exchange();
+    req.headers['x-correlation-id'] = 'x'.repeat(16_000);
 
-    const id = genReqId({ headers: { 'x-correlation-id': 'x'.repeat(16_000) } }, { setHeader });
+    const id = buildPinoHttpOptions().genReqId?.(req, res);
 
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(setHeader).toHaveBeenCalledWith('x-correlation-id', id);
+    expect(res.getHeader('x-correlation-id')).toBe(id);
   });
 
   it('only enables pretty transport when asked to', () => {
@@ -138,39 +144,39 @@ describe('buildPinoHttpOptions', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  type LevelFn = (req: { url?: string }, res: { statusCode: number }, err?: Error) => string;
+  /** The level a request to `url` that was answered with `statusCode` is logged at. */
+  function levelOf(options: Options, url: string, statusCode: number, err?: Error) {
+    const { req, res } = exchange(url, statusCode);
+    return options.customLogLevel?.(req, res, err);
+  }
 
   // A refused request logged at info is invisible to `{level="warn"}`: the
   // dev server's 5,600 404s an afternoon read as routine traffic.
   it('logs a request at the level its outcome deserves', () => {
-    const levelOf = buildPinoHttpOptions().customLogLevel as unknown as LevelFn;
+    const options = buildPinoHttpOptions();
 
-    expect(levelOf({ url: '/api/v1/hosts' }, { statusCode: 200 })).toBe('info');
-    expect(levelOf({ url: '/api/v1/hosts' }, { statusCode: 404 })).toBe('warn');
-    expect(levelOf({ url: '/api/v1/hosts' }, { statusCode: 503 })).toBe('error');
-    expect(levelOf({ url: '/api/v1/hosts' }, { statusCode: 200 }, new Error('x'))).toBe('error');
+    expect(levelOf(options, '/api/v1/hosts', 200)).toBe('info');
+    expect(levelOf(options, '/api/v1/hosts', 404)).toBe('warn');
+    expect(levelOf(options, '/api/v1/hosts', 503)).toBe('error');
+    expect(levelOf(options, '/api/v1/hosts', 200, new Error('x'))).toBe('error');
   });
 
   it('drops a quiet path only while it succeeds', () => {
-    const levelOf = buildPinoHttpOptions({ quietPaths: ['/api/v1/health'] })
-      .customLogLevel as unknown as LevelFn;
+    const options = buildPinoHttpOptions({ quietPaths: ['/api/v1/health'] });
 
-    expect(levelOf({ url: '/api/v1/health' }, { statusCode: 200 })).toBe('silent');
-    expect(levelOf({ url: '/api/v1/health?probe=1' }, { statusCode: 200 })).toBe('silent');
-    expect(levelOf({ url: '/api/v1/health' }, { statusCode: 503 })).toBe('error');
-    expect(levelOf({ url: '/api/v1/health/capabilities' }, { statusCode: 200 })).toBe('info');
+    expect(levelOf(options, '/api/v1/health', 200)).toBe('silent');
+    expect(levelOf(options, '/api/v1/health?probe=1', 200)).toBe('silent');
+    expect(levelOf(options, '/api/v1/health', 503)).toBe('error');
+    expect(levelOf(options, '/api/v1/health/capabilities', 200)).toBe('info');
   });
 
   it('carries the problem code the response answered with', () => {
-    const props = buildPinoHttpOptions().customProps as unknown as (
-      req: object,
-      res: object,
-    ) => Record<string, unknown>;
-    const res = {};
+    const { customProps } = buildPinoHttpOptions();
+    const { req, res } = exchange();
 
-    expect(props({}, res)).toEqual({});
+    expect(customProps?.(req, res)).toEqual({});
     recordErrorCode(res, 'SESS_014');
-    expect(props({}, res)).toEqual({ errorCode: 'SESS_014' });
+    expect(customProps?.(req, res)).toEqual({ errorCode: 'SESS_014' });
   });
 
   // Nest's loggers pass `{ message, ...fields }`; written as is, half the
@@ -190,5 +196,40 @@ describe('buildPinoHttpOptions', () => {
     expect(lines[0]).not.toHaveProperty('message');
     expect(lines[1]).toMatchObject({ msg: 'plain', hostId: 'h2' });
     expect(lines[2]).toMatchObject({ err: { message: 'boom' } });
+  });
+
+  // `logger.error(record, stack)` is how a fault is logged; read as pino's
+  // text, the stack became the line's `msg` and the record's own was lost.
+  it('keeps the text of a record logged with a stack, and the stack under err', () => {
+    const lines: Record<string, unknown>[] = [];
+    const logger = pino(
+      { hooks: buildPinoHttpOptions().hooks },
+      { write: (line: string) => lines.push(JSON.parse(line)) },
+    );
+    const stack = 'QueryFailedError: relation "host" does not exist\n    at query (driver.js:1:1)';
+
+    logger.error({ message: 'A request failed', status: 500 }, stack);
+    logger.error({ message: 'A request failed', status: 500 }, undefined);
+
+    expect(lines[0]).toMatchObject({ msg: 'A request failed', status: 500, err: { stack } });
+    expect(lines[0]).not.toHaveProperty('message');
+    expect(lines[1]).toMatchObject({ msg: 'A request failed', status: 500 });
+    expect(lines[1]).not.toHaveProperty('message');
+    expect(lines[1]).not.toHaveProperty('err');
+  });
+
+  it('bounds the free text of a record, whatever its caller passed', () => {
+    const lines: string[] = [];
+    const logger = pino(
+      { hooks: buildPinoHttpOptions().hooks },
+      { write: (line: string) => lines.push(line) },
+    );
+    const huge = 'x'.repeat(1_000_000);
+
+    logger.warn({ message: 'A fault', error: huge, detail: huge, reason: huge });
+    logger.error({ message: 'A fault', error: huge }, huge);
+
+    for (const line of lines) expect(line.length).toBeLessThan(12_000);
+    expect(JSON.parse(lines[0])).toMatchObject({ msg: 'A fault', error: `${'x'.repeat(499)}…` });
   });
 });

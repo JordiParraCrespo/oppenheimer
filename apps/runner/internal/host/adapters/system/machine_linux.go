@@ -145,3 +145,6 @@ func readTrimmed(path string) string {
 func BootTime(context.Context) (time.Time, bool) {
 	return bootTime(readTrimmed("/proc/stat"))
 }
+
+// BootID is the kernel's own name for this boot.
+func BootID(context.Context) string { return readTrimmed("/proc/sys/kernel/random/boot_id") }

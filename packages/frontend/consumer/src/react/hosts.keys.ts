@@ -17,6 +17,7 @@
  * ['hosts', 'detail', id, 'folders', path]    folders(id, path)                one directory; null is home
  * ['hosts', 'detail', id, 'folder-search', text]   folderSearch(id, text)    the picker's search; null asks nothing
  * ['hosts', 'detail', id, 'preferences']      preferences(id)                  its settings, asked of its runner
+ * ['hosts', 'detail', id, 'diagnosis']        diagnosis(id)                    what its runner finds wrong with it
  * ```
  *
  * A pairing detail's `queryFn` mints: refetching it issues a new token under
@@ -40,4 +41,5 @@ export const hostsKeys = {
     [...hostsKeys.detail(id), 'folder-search', text] as const,
   // Asked of the host's runner live; never persisted.
   preferences: (id: string) => [...hostsKeys.detail(id), 'preferences'] as const,
+  diagnosis: (id: string) => [...hostsKeys.detail(id), 'diagnosis'] as const,
 };

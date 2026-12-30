@@ -1,5 +1,5 @@
-import type { BotLoopEntity } from '../domain/bot-loop.entity';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
+import type { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 
 export interface BotLoopRepositoryPort {
   /** The bot's loop, if it has one. */

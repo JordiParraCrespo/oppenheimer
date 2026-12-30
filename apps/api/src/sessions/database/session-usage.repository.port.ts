@@ -32,8 +32,8 @@ export interface SessionUsageWeek {
   outputTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
-  /** What the turns that reported a cost said it was. */
-  costUsd: number;
+  /** What the turns that reported a cost said it was: exact dollars, as a decimal string. */
+  costUsd: string;
   /** The tokens of the turns that reported no cost, which a reader prices from the table. */
   unreported: {
     inputTokens: number;

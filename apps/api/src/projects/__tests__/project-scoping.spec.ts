@@ -4,7 +4,8 @@ import {
   defineAbilitiesFromPermissions,
   SYSTEM_ROLE_PERMISSIONS,
 } from '@oppenheimer/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { ProjectResource } from '../projects.resource';
 
 /**
@@ -32,24 +33,11 @@ function scope(overrides: Partial<AccessScope> = {}): AccessScope {
   };
 }
 
-function fakeQueryBuilder() {
-  const calls: { clause: string; parameters?: Record<string, unknown> }[] = [];
-  const qb = {
-    alias: 'project',
-    andWhere(clause: string, parameters?: Record<string, unknown>) {
-      calls.push({ clause, parameters });
-      return qb;
-    },
-    calls,
-  };
-  // biome-ignore lint/suspicious/noExplicitAny: structural double for the query builder
-  return qb as any;
-}
-
-function whereClausesFor(callerScope: AccessScope): string[] {
-  const qb = fakeQueryBuilder();
+function whereClausesFor(callerScope: AccessScope) {
+  const qb = dataSourceFake().createQueryBuilder().from('project', 'project');
+  const andWhere = vi.spyOn(qb, 'andWhere');
   applyAccessScope(qb, ProjectResource, callerScope);
-  return qb.calls.map((call: { clause: string }) => call.clause);
+  return andWhere.mock.calls.map(([clause]) => clause);
 }
 
 /** The owner role's rules, as the catalog seeds them into the `role` table. */

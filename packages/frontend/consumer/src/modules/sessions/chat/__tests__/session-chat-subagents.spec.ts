@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type ChatToolCall, type ChatTurn, SessionChat } from '../session-chat';
+import { SessionChat } from '../session-chat';
+import type { ChatToolCall, ChatTurn } from '../session-chat-types';
 
 /**
  * A session's subagents in its chat: the host sends each subagent's own

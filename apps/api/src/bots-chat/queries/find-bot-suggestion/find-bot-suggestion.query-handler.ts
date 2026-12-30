@@ -2,11 +2,14 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotSuggestionResolver } from '../../application/bot-suggestion.resolver';
+import { BotSuggestionResolver } from '../../application/messages/bot-suggestion.resolver';
 import { BOT_MESSAGE_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BOT_SUGGESTION_READ_MAX, suggestionAnchor } from '../../domain/bot-suggestion.policy';
+import {
+  BOT_SUGGESTION_READ_MAX,
+  suggestionAnchor,
+} from '../../domain/messages/bot-suggestion.policy';
 import { FindBotSuggestionQuery } from './find-bot-suggestion.query';
 
 /**

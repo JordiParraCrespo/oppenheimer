@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ArtifactMapper } from './artifact.mapper';
 import { ARTIFACT_COUNT_READER, ARTIFACT_REPOSITORY } from './artifacts.di-tokens';
 import { DeleteArtifactCommandHandler } from './commands/delete-artifact/delete-artifact.command-handler';
 import { DeleteArtifactHttpController } from './commands/delete-artifact/delete-artifact.http.controller';
@@ -10,8 +9,10 @@ import { ShareArtifactCommandHandler } from './commands/share-artifact/share-art
 import { ShareArtifactHttpController } from './commands/share-artifact/share-artifact.http.controller';
 import { UnshareArtifactCommandHandler } from './commands/unshare-artifact/unshare-artifact.command-handler';
 import { UnshareArtifactHttpController } from './commands/unshare-artifact/unshare-artifact.http.controller';
+import { ArtifactMapper } from './database/artifact.mapper';
 import { ArtifactOrmEntity } from './database/artifact.orm-entity';
 import { ArtifactRepository } from './database/artifact.repository';
+import { ArtifactResponseMapper } from './dtos/artifact-response.mapper';
 import { FindArtifactHttpController } from './queries/find-artifact/find-artifact.http.controller';
 import { FindArtifactQueryHandler } from './queries/find-artifact/find-artifact.query-handler';
 import { FindArtifactsHttpController } from './queries/find-artifacts/find-artifacts.http.controller';
@@ -45,6 +46,7 @@ import { FindSharedArtifactQueryHandler } from './queries/find-shared-artifact/f
     FindArtifactsQueryHandler,
     FindArtifactQueryHandler,
     ArtifactMapper,
+    ArtifactResponseMapper,
     { provide: ARTIFACT_REPOSITORY, useClass: ArtifactRepository },
     { provide: ARTIFACT_COUNT_READER, useExisting: ARTIFACT_REPOSITORY },
   ],

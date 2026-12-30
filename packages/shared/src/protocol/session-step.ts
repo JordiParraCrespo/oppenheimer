@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 
 /**
  * What a runner logs while it starts a session, and what the console reads back
@@ -22,6 +22,9 @@ export const SESSION_FAILED_EVENT_KIND = 'session.failed';
  * start log after it is the new attempt's.
  */
 export const SESSION_RETRY_REQUESTED_EVENT_KIND = 'session.retry_requested';
+
+/** The kind the host logs when it brings a stopped session's terminal back; it reports no steps. */
+export const SESSION_RESTARTED_EVENT_KIND = 'session.restarted';
 
 /** The kind that says every step landed and window 0 is up. */
 export const SESSION_STARTED_EVENT_KIND = 'session.started';

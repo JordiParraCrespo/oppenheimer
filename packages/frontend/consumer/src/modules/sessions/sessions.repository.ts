@@ -8,7 +8,7 @@ import {
   type SessionTerminalWindowDto,
   type StartCloudSessionRequest,
 } from '@oppenheimer/api-client';
-import { AppError, callApi } from '@oppenheimer/frontend-core';
+import { AppError, callApi } from '@oppenheimer/frontend-core/kernel';
 import { PAGINATION } from '@oppenheimer/shared/constants';
 import { SESSION_FILE_MAX_BYTES } from '@oppenheimer/shared/protocol';
 import type {
@@ -170,6 +170,7 @@ function toEntity(data: SessionResponseDto): SessionEntity {
     cloudSessionId: data.cloudSessionId ?? null,
     hidden: data.hidden ?? false,
     botId: data.botId ?? null,
+    parentSessionId: data.parentSessionId ?? null,
     unreadReport: data.unreadReport ?? null,
     lastReport: data.lastReport
       ? { hash: data.lastReport.hash, at: new Date(data.lastReport.at) }
@@ -261,14 +262,15 @@ export function toCreateSessionRequest(input: CreateSessionInput): CreateSession
 @injectable()
 export class SessionsRepository {
   /**
-   * Every session in the workspace that is not resolved, whatever the
-   * endpoint's page size: the sidebar groups, searches and filters the whole
-   * list in the browser, so a page would be a list that silently ends.
+   * The live set: every session in the workspace that is not closed
+   * (resolved), whatever the endpoint's page size. It is bounded by what is
+   * running, and the sidebar groups, searches and filters it whole in the
+   * browser, so a page would be a list that silently ends.
    *
-   * Resolved sessions are left out on the API (`resolved=false`): they are
-   * tombstones no list draws, and they pile up with every session closed, so
-   * walking them made each read of the list several requests (five at 499
-   * sessions with 20 open), on every refetch the workspace stream asks for.
+   * Closed sessions are left out on the API (`resolved=false`): they pile up
+   * with every session closed, so walking them made each read of the list
+   * several requests (five at 499 sessions with 20 open), on every refetch
+   * the workspace stream asks for, and the console never draws them.
    *
    * The list is walked **by cursor**, at the largest page the API allows, until
    * `meta.nextCursor` is null: no page pays for an offset or a count, and a

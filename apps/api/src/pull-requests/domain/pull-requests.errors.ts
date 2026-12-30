@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const PullRequestsErrors = {
   /** Pull requests are read through a workspace's installations; a caller acting globally has none. */

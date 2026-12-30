@@ -7,23 +7,23 @@ import { LinksModule } from '../links/links.module';
 import { ProfileModule } from '../profile/profile.module';
 import { QueueModule } from '../queue/queue.module';
 import { UsersModule } from '../users/user.module';
-import { DesktopTicketFactory } from './application/desktop-ticket.factory';
+import { HostAccessResolver } from './application/access/host-access.resolver';
+import { HostClaudeAccountsResolver } from './application/claude-accounts/host-claude-accounts.resolver';
+import { HostAssertionResolver } from './application/credentials/host-assertion.resolver';
+import { HostCredentialResolver } from './application/credentials/host-credential.resolver';
+import { HostKeyResolver } from './application/credentials/host-key.resolver';
+import { DesktopTicketFactory } from './application/desktop/desktop-ticket.factory';
 import { ClaudeRemoteControlChangedDomainEventHandler } from './application/event-handlers/claude-remote-control-changed.domain-event-handler';
 import { HostNetworkChangedDomainEventHandler } from './application/event-handlers/host-network-changed.domain-event-handler';
 import { HostRegisteredDomainEventHandler } from './application/event-handlers/host-registered.domain-event-handler';
 import { PasswordResetUnpairsHostsDomainEventHandler } from './application/event-handlers/password-reset.domain-event-handler';
-import { HostAccessResolver } from './application/host-access.resolver';
-import { HostAccountErasure } from './application/host-account-erasure.resolver';
-import { HostAssertionResolver } from './application/host-assertion.resolver';
-import { HostClaudeAccountsResolver } from './application/host-claude-accounts.resolver';
-import { HostCredentialResolver } from './application/host-credential.resolver';
-import { HostKeyResolver } from './application/host-key.resolver';
-import { HostPresenceResolver } from './application/host-presence.resolver';
-import { HostReadResolver } from './application/host-read.resolver';
-import { HostRemoteControlResolver } from './application/host-remote-control.resolver';
-import type { HostUsagePort } from './application/host-usage.port';
-import { HostUsageRegistry } from './application/host-usage.registry';
-import { HostVitalsResolver } from './application/host-vitals.resolver';
+import { HostReadResolver } from './application/overview/host-read.resolver';
+import type { HostUsagePort } from './application/overview/host-usage.port';
+import { HostUsageRegistry } from './application/overview/host-usage.registry';
+import { HostPresenceResolver } from './application/presence/host-presence.resolver';
+import { HostVitalsResolver } from './application/presence/host-vitals.resolver';
+import { HostRemoteControlResolver } from './application/settings/host-remote-control.resolver';
+import { HostAccountErasure } from './application/unpairing/host-account-erasure.resolver';
 import { CollectSessionImageCommandHandler } from './commands/collect-session-image/collect-session-image.command-handler';
 import { CollectSessionImageHttpController } from './commands/collect-session-image/collect-session-image.http.controller';
 import { IssueDesktopTicketCommandHandler } from './commands/issue-desktop-ticket/issue-desktop-ticket.command-handler';
@@ -43,28 +43,32 @@ import { UnpairHostHttpController } from './commands/unpair-host/unpair-host.htt
 import { UpdateHostRunnerCommandHandler } from './commands/update-host-runner/update-host-runner.command-handler';
 import { UpdateHostRunnerHttpController } from './commands/update-host-runner/update-host-runner.http.controller';
 import { WipeHostHttpController } from './commands/wipe-host/wipe-host.http.controller';
+import { HostMapper } from './database/host.mapper';
 import { HostOrmEntity } from './database/host.orm-entity';
 import { HostRepository } from './database/host.repository';
 import { HostEventOrmEntity } from './database/host-event.orm-entity';
 import { HostInventoryOrmEntity } from './database/host-inventory.orm-entity';
 import { HostMetadataRepository } from './database/host-metadata.repository';
 import { HostNetworkOrmEntity } from './database/host-network.orm-entity';
+import { HostPairingTokenMapper } from './database/host-pairing-token.mapper';
 import { HostPairingTokenOrmEntity } from './database/host-pairing-token.orm-entity';
 import { HostPairingTokenRepository } from './database/host-pairing-token.repository';
 import { HostPresenceOrmEntity } from './database/host-presence.orm-entity';
+import { HostPairingTokenResponseMapper } from './dtos/host-pairing-token-response.mapper';
+import { HostResponseMapper } from './dtos/host-response.mapper';
 import { HostPrincipalGuard } from './guards/host-principal.guard';
-import { HostMapper } from './host.mapper';
-import { HostPairingTokenMapper } from './host-pairing-token.mapper';
 import {
   HOST_ACCESS,
   HOST_ASSERTION,
   HOST_CLAUDE_ACCOUNTS,
+  HOST_DIAGNOSIS,
   HOST_KEY,
   HOST_METADATA_REPOSITORY,
   HOST_PAIRING_TOKEN_REPOSITORY,
   HOST_PRESENCE,
   HOST_REMOTE_CONTROL,
   HOST_REPOSITORY,
+  HOST_SETTINGS,
   HOST_VITALS,
   IP_GEOLOCATION,
   LEGACY_REPLAY_MARKER,
@@ -73,17 +77,25 @@ import { HostResource } from './hosts.resource';
 import { DbipGeolocationAdapter } from './infrastructure/dbip-geolocation.adapter';
 import { HostRetentionProcessor } from './infrastructure/host-retention.processor';
 import { RedisLegacyReplayMarker } from './infrastructure/redis-legacy-replay-marker.adapter';
+import { RelayHostDiagnosisAdapter } from './infrastructure/relay-host-diagnosis.adapter';
+import { RelayHostSettingsAdapter } from './infrastructure/relay-host-settings.adapter';
 import { RunnerReleaseConfig } from './infrastructure/runner-release.config';
 import { FindHostHttpController } from './queries/find-host/find-host.http.controller';
 import { FindHostQueryHandler } from './queries/find-host/find-host.query-handler';
+import { FindHostDiagnosisHttpController } from './queries/find-host-diagnosis/find-host-diagnosis.http.controller';
+import { FindHostDiagnosisQueryHandler } from './queries/find-host-diagnosis/find-host-diagnosis.query-handler';
 import { FindHostTimelineHttpController } from './queries/find-host-timeline/find-host-timeline.http.controller';
 import { FindHostTimelineQueryHandler } from './queries/find-host-timeline/find-host-timeline.query-handler';
 import { FindHostsHttpController } from './queries/find-hosts/find-hosts.http.controller';
 import { FindHostsQueryHandler } from './queries/find-hosts/find-hosts.query-handler';
+import { FindHostsPageHttpController } from './queries/find-hosts-page/find-hosts-page.http.controller';
+import { FindHostsPageQueryHandler } from './queries/find-hosts-page/find-hosts-page.query-handler';
 import { FindPairingTokenHttpController } from './queries/find-pairing-token/find-pairing-token.http.controller';
 import { FindPairingTokenQueryHandler } from './queries/find-pairing-token/find-pairing-token.query-handler';
 import { FindPairingTokensHttpController } from './queries/find-pairing-tokens/find-pairing-tokens.http.controller';
 import { FindPairingTokensQueryHandler } from './queries/find-pairing-tokens/find-pairing-tokens.query-handler';
+import { FindPairingTokensPageHttpController } from './queries/find-pairing-tokens-page/find-pairing-tokens-page.http.controller';
+import { FindPairingTokensPageQueryHandler } from './queries/find-pairing-tokens-page/find-pairing-tokens-page.query-handler';
 
 /**
  * Registration order matters: every static path has to be registered before
@@ -92,7 +104,9 @@ import { FindPairingTokensQueryHandler } from './queries/find-pairing-tokens/fin
  */
 const httpControllers = [
   FindHostsHttpController,
+  FindHostsPageHttpController,
   FindPairingTokensHttpController,
+  FindPairingTokensPageHttpController,
   FindPairingTokenHttpController,
   MintPairingTokenHttpController,
   RevokePairingTokenHttpController,
@@ -101,6 +115,7 @@ const httpControllers = [
   CollectSessionImageHttpController,
   FindHostHttpController,
   FindHostTimelineHttpController,
+  FindHostDiagnosisHttpController,
   RenameHostHttpController,
   IssueDesktopTicketHttpController,
   UnpairHostHttpController,
@@ -122,13 +137,21 @@ const commandHandlers: Provider[] = [
 
 const queryHandlers: Provider[] = [
   FindHostsQueryHandler,
+  FindHostsPageQueryHandler,
   FindHostQueryHandler,
   FindPairingTokensQueryHandler,
+  FindPairingTokensPageQueryHandler,
   FindPairingTokenQueryHandler,
   FindHostTimelineQueryHandler,
+  FindHostDiagnosisQueryHandler,
 ];
 
-const mappers: Provider[] = [HostMapper, HostPairingTokenMapper];
+const mappers: Provider[] = [
+  HostMapper,
+  HostResponseMapper,
+  HostPairingTokenMapper,
+  HostPairingTokenResponseMapper,
+];
 
 const repositories: Provider[] = [
   { provide: HOST_REPOSITORY, useClass: HostRepository },
@@ -151,6 +174,8 @@ const resolvers: Provider[] = [
   { provide: HOST_VITALS, useClass: HostVitalsResolver },
   { provide: HOST_KEY, useClass: HostKeyResolver },
   { provide: HOST_REMOTE_CONTROL, useClass: HostRemoteControlResolver },
+  { provide: HOST_DIAGNOSIS, useClass: RelayHostDiagnosisAdapter },
+  { provide: HOST_SETTINGS, useClass: RelayHostSettingsAdapter },
 ];
 
 /**
@@ -220,6 +245,7 @@ const resolvers: Provider[] = [
     HOST_VITALS,
     HOST_KEY,
     HOST_REMOTE_CONTROL,
+    HOST_SETTINGS,
     HostUsageRegistry,
   ],
 })

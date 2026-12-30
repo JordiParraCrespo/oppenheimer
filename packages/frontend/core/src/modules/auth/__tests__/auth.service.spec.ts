@@ -1,10 +1,15 @@
+import type { DeviceAccount } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ActiveAccountService } from '../../active-account/active-account.service';
+import { activeAccountStore } from '../../active-account/active-account.state';
 import { ANALYTICS_EVENTS } from '../../analytics/analytics.events';
-import type { AnalyticsService } from '../../analytics/analytics.service';
+import { AnalyticsService } from '../../analytics/analytics.service';
+import { NoopAnalyticsClient } from '../../analytics/noop-analytics.client';
 import type { IStorageService } from '../../core/storage.service';
-import type { ErrorReportingService } from '../../error-reporting/error-reporting.service';
-import type { AuthSession } from '../auth.client';
-import type { AuthRepository } from '../auth.repository';
+import { ErrorReportingService } from '../../error-reporting/error-reporting.service';
+import { NoopErrorReportingClient } from '../../error-reporting/noop-error-reporting.client';
+import type { AuthSession, IAuthClient } from '../auth.client';
+import { AuthRepository } from '../auth.repository';
 import { AuthService } from '../auth.service';
 import { createAuthStore } from '../auth.state';
 
@@ -18,6 +23,16 @@ const SESSION: AuthSession = {
     emailVerified: true,
   },
 };
+
+const account = (userId: string): DeviceAccount => ({
+  userId,
+  name: userId,
+  email: `${userId}@example.com`,
+  image: null,
+  workspace: null,
+  isDefault: true,
+  sessionExpired: false,
+});
 
 function setup(session: AuthSession | null = SESSION) {
   const store = new Map<string, string>();
@@ -35,34 +50,63 @@ function setup(session: AuthSession | null = SESSION) {
     }),
   };
 
-  const analytics = {
-    capture: vi.fn(),
-    identify: vi.fn(),
-    reset: vi.fn(),
-    pageView: vi.fn(),
-  } as unknown as AnalyticsService;
+  const analytics = new AnalyticsService(new NoopAnalyticsClient());
+  vi.spyOn(analytics, 'capture');
+  vi.spyOn(analytics, 'identify');
+  vi.spyOn(analytics, 'reset');
 
-  const repository = {
-    login: vi.fn().mockResolvedValue(undefined),
-    register: vi.fn().mockResolvedValue(undefined),
-    socialLogin: vi.fn().mockResolvedValue(undefined),
-    getSession: vi.fn().mockResolvedValue(session),
-    forgotPassword: vi.fn().mockResolvedValue(undefined),
-    resetPassword: vi.fn().mockResolvedValue(undefined),
-    sendVerificationEmail: vi.fn().mockResolvedValue(undefined),
-    logout: vi.fn().mockResolvedValue(undefined),
-  } as unknown as AuthRepository;
+  const client: IAuthClient = {
+    signIn: async () => {},
+    signUp: async () => {},
+    signInSocial: async () => {},
+    signOut: async () => {},
+    getSession: async () => session,
+    forgotPassword: async () => {},
+    resetPassword: async () => {},
+    sendVerificationEmail: async () => {},
+    getAuthHeaders: async () => ({}),
+  };
+  const repository = new AuthRepository(client);
+  vi.spyOn(repository, 'login');
+  vi.spyOn(repository, 'socialLogin');
+  vi.spyOn(repository, 'getSession');
+  vi.spyOn(repository, 'sendVerificationEmail');
 
-  const errors = { setUser: vi.fn() };
+  const errors = new ErrorReportingService(new NoopErrorReportingClient());
+  vi.spyOn(errors, 'setUser');
+
+  // The device's accounts are planned per method below, so the source behind
+  // the service is never asked.
+  const unplanned = async (): Promise<never> => {
+    throw new Error('The device accounts source was asked');
+  };
+  const accounts = new ActiveAccountService(
+    { list: unplanned, signOut: unplanned, signOutAll: unplanned },
+    activeAccountStore,
+    analytics,
+    errors,
+    () => null,
+  );
+  const activeAccount = {
+    resolve: vi
+      .spyOn(accounts, 'resolve')
+      .mockResolvedValue(session ? account(session.user.id) : null),
+    beforeSignIn: vi.spyOn(accounts, 'beforeSignIn').mockResolvedValue(undefined),
+    signInFailed: vi.spyOn(accounts, 'signInFailed').mockReturnValue(undefined),
+    signOut: vi.spyOn(accounts, 'signOut').mockResolvedValue(null),
+    signOutAll: vi.spyOn(accounts, 'signOutAll').mockResolvedValue(undefined),
+  };
+
   const service = new AuthService(
     repository,
     createAuthStore(),
     analytics,
     storage,
-    errors as unknown as ErrorReportingService,
+    errors,
+    accounts,
   );
 
-  return { service, analytics, repository, storage, errors };
+  return { service, analytics, repository, storage, errors, activeAccount };
 }
 
 /** Lets the not-awaited identify/capture chain in `login()` settle. */
@@ -216,6 +260,72 @@ describe('AuthService analytics', () => {
 
     await service.logout();
     expect(errors.setUser).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('AuthService with several accounts on the device', () => {
+  // Regression: Log out through Better Auth's sign-out, which `multiSession`
+  // extends to every account on the device, signing the others out too.
+  it('logs out of the tab’s account only, and stays signed in as the account the tab moved to', async () => {
+    const { service, activeAccount, analytics } = setup();
+    await service.restoreSession();
+    activeAccount.signOut.mockResolvedValueOnce(account('user-2'));
+
+    const next = await service.logout();
+
+    expect(activeAccount.signOut).toHaveBeenCalledTimes(1);
+    expect(activeAccount.signOutAll).not.toHaveBeenCalled();
+    expect(next).toEqual(account('user-2'));
+    expect(service.store.getState().isAuthenticated).toBe(true);
+    expect(analytics.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.USER_SIGNED_OUT);
+  });
+
+  it('signs out of every account on Sign out of all, and the tab is signed out', async () => {
+    const { service, activeAccount } = setup();
+    await service.restoreSession();
+
+    await service.logoutAll();
+
+    expect(activeAccount.signOutAll).toHaveBeenCalledTimes(1);
+    expect(service.store.getState().isAuthenticated).toBe(false);
+  });
+
+  it('reads no session when no account is signed in on the device', async () => {
+    const { service, repository } = setup(null);
+
+    expect(await service.restoreSession()).toBeNull();
+    expect(repository.getSession).not.toHaveBeenCalled();
+  });
+
+  // Regression: a sign-in from Add another account left the tab on the
+  // account it was on, so the account just added was never shown.
+  it('forgets the sign-in it marked when the password is refused', async () => {
+    const { service, activeAccount, repository } = setup();
+    vi.mocked(repository.login).mockRejectedValueOnce(new Error('invalid'));
+
+    await expect(service.login({ email: 'ada@example.com', password: 'no' })).rejects.toThrow();
+
+    expect(activeAccount.signInFailed).toHaveBeenCalledTimes(1);
+    expect(activeAccount.resolve).not.toHaveBeenCalled();
+  });
+
+  it('settles the tab on the account a sign-in made, after marking the sign-in', async () => {
+    const { service, activeAccount, repository } = setup();
+    const order: string[] = [];
+    activeAccount.beforeSignIn.mockImplementation(async () => {
+      order.push('mark');
+    });
+    vi.mocked(repository.login).mockImplementation(async () => {
+      order.push('sign-in');
+    });
+    activeAccount.resolve.mockImplementation(async () => {
+      order.push('resolve');
+      return account('user-1');
+    });
+
+    await service.login({ email: 'ada@example.com', password: 'pw' });
+
+    expect(order).toEqual(['mark', 'sign-in', 'resolve']);
   });
 });
 

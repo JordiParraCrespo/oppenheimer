@@ -19,7 +19,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { WhatsappChatGrantEntity } from '../../domain/whatsapp-chat-grant.entity';
 import { WhatsappChatGrantResponseDto } from '../../dtos/whatsapp-chat-grant.response.dto';
-import { WhatsappChatGrantMapper } from '../../whatsapp-chat-grant.mapper';
+import { WhatsappChatGrantResponseMapper } from '../../dtos/whatsapp-chat-grant-response.mapper';
 import { FindWhatsappChatGrantsQuery } from './find-whatsapp-chat-grants.query';
 
 @ApiTags('WhatsApp')
@@ -31,7 +31,7 @@ import { FindWhatsappChatGrantsQuery } from './find-whatsapp-chat-grants.query';
 export class FindWhatsappChatGrantsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: WhatsappChatGrantMapper,
+    private readonly mapper: WhatsappChatGrantResponseMapper,
   ) {}
 
   @Get('accounts/:id/grants')
@@ -44,6 +44,7 @@ export class FindWhatsappChatGrantsHttpController {
       'The groups and people besides the owner who may talk to the number’s bots, the oldest first, each with the bot that answers there (null for the number’s default) and the bot that allowed it, if one did.',
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The linked number.' })
+  // Bounded: at most WHATSAPP_CHAT_GRANTS_MAX (1,000) per number, checked on write
   @ApiResponse({ status: 200, type: [WhatsappChatGrantResponseDto] })
   @ApiProblemResponse({ status: 404, description: 'No such linked number', code: 'WHATSAPP_001' })
   async list(

@@ -49,7 +49,7 @@ function TimeGrid({
                   data-on={on || undefined}
                   onClick={() => onValueChange(cell.value)}
                   className={cn(
-                    'h-[30px] rounded-pill text-fg outline-none transition-colors duration-fast hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 disabled:pointer-events-none disabled:opacity-30',
+                    'h-[30px] rounded-pill text-fg transition-colors duration-fast hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 disabled:pointer-events-none disabled:opacity-30',
                     cell.sans ? 'text-[13px]' : 'figures text-[12.5px]',
                     on && 'bg-selected-surface font-medium text-link',
                   )}

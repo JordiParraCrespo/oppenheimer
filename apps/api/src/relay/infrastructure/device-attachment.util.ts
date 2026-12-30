@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import {
   ATTACH_CLOSE_CODES,
   type AttachClientMessage,
@@ -185,7 +186,7 @@ export class DeviceAttachment implements AttachmentSink {
       this.recheck.logger.warn({
         message: 'could not re-check an open device attachment; keeping it',
         sessionId: this.claim.sessionId,
-        error: String(error),
+        error: loggedError(error),
       });
       return;
     } finally {

@@ -1,11 +1,7 @@
-import {
-  TASK_STATUSES,
-  type TaskStatus,
-  WORK_ANALYTICS_MAX_MILESTONES,
-  WORK_STAGES,
-  type WorkStage,
-} from '@oppenheimer/shared';
-import { costOf } from '@oppenheimer/shared/pricing';
+import { TASK_STATUSES, type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
+import { CostTally } from '@oppenheimer/shared/pricing';
+import { addCalendarDays, Duration, mondayOf } from '@oppenheimer/shared/time';
+import { shareCost, sumCosts } from '../../sessions/domain/usage/session-cost.policy';
 
 /**
  * Analytics' Work tab, from Plan's event log: what was completed and how long
@@ -14,10 +10,9 @@ import { costOf } from '@oppenheimer/shared/pricing';
  * handler reads the rows and hands them here.
  */
 
-const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
 /** How far back a milestone's pace is read: the last four weeks. */
-const PACE_DAYS = 28;
+export const PACE_DAYS = 28;
 
 /** One `plan_event` row of a task, with the day it happened on in the reader's zone. */
 export interface WorkEvent {
@@ -53,14 +48,17 @@ export interface WorkMilestone {
   total: number;
 }
 
+/** A milestone the report names: its rows are titled by it and filed under its project. */
+export type WorkMilestoneName = Pick<WorkMilestone, 'id' | 'name' | 'projectId'>;
+
 /** One session's measures over the range: the reader's time on it and its tokens priced. */
 export interface WorkSessionMeasure {
   sessionId: string;
   projectId: string;
   attendedSeconds: number;
   tokens: number;
-  /** What the priced tokens cost; tokens of a model with no price add nothing. */
-  costUsd: number;
+  /** What the priced tokens cost, in exact dollars; tokens of a model with no price add nothing. */
+  costUsd: string;
   unpricedTokens: number;
 }
 
@@ -99,18 +97,6 @@ export interface WorkStint {
   projectId: string;
 }
 
-/** Rows by a key, each group in the order the rows came in. */
-export function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> {
-  const out = new Map<string, T[]>();
-  for (const row of rows) {
-    const key = keyOf(row);
-    const list = out.get(key);
-    if (list) list.push(row);
-    else out.set(key, [row]);
-  }
-  return out;
-}
-
 /** The value at `q` (0 to 1) of `values`, between the two nearest when it falls between them. */
 export function quantile(values: readonly number[], q: number): number | null {
   if (values.length === 0) return null;
@@ -130,17 +116,6 @@ export function summarize(hours: readonly number[]): DurationSummary {
     p75Hours: quantile(hours, 0.75),
     count: hours.length,
   };
-}
-
-/** The Monday of a day's week, `YYYY-MM-DD`. */
-export function weekOf(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-  return date.toISOString().slice(0, 10);
-}
-
-export function addDays(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 function statusOf(value: unknown): TaskStatus | null {
@@ -314,7 +289,7 @@ export function stageWeeks(
   weeks: readonly string[],
 ): WorkStageWeek[] {
   return weeks.map((weekStart) => {
-    const inWeek = stints.filter((stint) => weekOf(stint.leftDay) === weekStart);
+    const inWeek = stints.filter((stint) => mondayOf(stint.leftDay) === weekStart);
     const of = (stage: WorkStage) =>
       quantile(
         inWeek.filter((stint) => stint.stage === stage).map((stint) => stint.hours),
@@ -341,7 +316,8 @@ export interface MilestoneProjection {
 /**
  * When a milestone finishes at the pace of the last four weeks, against its
  * target. With no pace it has no projection, and is late once its target has
- * passed with work left.
+ * passed with work left. The days left are counted in whole numbers, as the
+ * milestones' page orders them in SQL, so the order and the flag agree.
  */
 export function projectMilestone(
   milestone: Pick<WorkMilestone, 'done' | 'total' | 'targetDate'>,
@@ -359,17 +335,15 @@ export function projectMilestone(
       pacePerWeek,
     };
   }
-  const projectedDate = addDays(today, Math.ceil(remaining / pacePerDay));
+  const projectedDate = addCalendarDays(
+    today,
+    Math.ceil((remaining * PACE_DAYS) / completedLastFourWeeks),
+  );
   return {
     projectedDate,
     late: milestone.targetDate !== null && projectedDate > milestone.targetDate,
     pacePerWeek,
   };
-}
-
-/** The first day pace is read from, for a range ending `today`. */
-export function paceFrom(today: string): string {
-  return addDays(today, -(PACE_DAYS - 1));
 }
 
 export interface WorkTodoDay {
@@ -461,10 +435,18 @@ export function sessionMeasures(
   }[],
 ): Map<string, WorkSessionMeasure> {
   const out = new Map<string, WorkSessionMeasure>();
+  const costs = new Map<string, CostTally>();
   const of = (sessionId: string, projectId: string) => {
     let row = out.get(sessionId);
     if (!row) {
-      row = { sessionId, projectId, attendedSeconds: 0, tokens: 0, costUsd: 0, unpricedTokens: 0 };
+      row = {
+        sessionId,
+        projectId,
+        attendedSeconds: 0,
+        tokens: 0,
+        costUsd: '0',
+        unpricedTokens: 0,
+      };
       out.set(sessionId, row);
     }
     return row;
@@ -474,17 +456,19 @@ export function sessionMeasures(
   for (const row of tokens) {
     const measure = of(row.sessionId, row.projectId);
     const count = row.inputTokens + row.outputTokens + row.cacheReadTokens + row.cacheWriteTokens;
-    const cost = costOf({ model: row.model, tokens: row });
     measure.tokens += count;
-    if (cost === null) measure.unpricedTokens += count;
-    else measure.costUsd += cost;
+    const cost = costs.get(row.sessionId) ?? new CostTally();
+    costs.set(row.sessionId, cost);
+    if (!cost.add(row.model, row)) measure.unpricedTokens += count;
   }
+  for (const [sessionId, measure] of out)
+    measure.costUsd = costs.get(sessionId)?.usdDecimal() ?? '0';
   return out;
 }
 
-/** What a set of sessions cost: null when nothing was measured or none of it had a price. */
+/** What a set of sessions cost, in exact dollars: null when nothing was measured or none of it had a price. */
 export interface WorkCost {
-  costUsd: number | null;
+  costUsd: string | null;
   tokens: number;
   attendedSeconds: number;
 }
@@ -492,16 +476,17 @@ export interface WorkCost {
 function costOfSessions(measures: Iterable<WorkSessionMeasure | undefined>): WorkCost {
   let tokens = 0;
   let unpriced = 0;
-  let cost = 0;
+  const costs: string[] = [];
   let attendedSeconds = 0;
   for (const measure of measures) {
     if (!measure) continue;
     tokens += measure.tokens;
     unpriced += measure.unpricedTokens;
-    cost += measure.costUsd;
+    costs.push(measure.costUsd);
     attendedSeconds += measure.attendedSeconds;
   }
-  return { costUsd: tokens > 0 && unpriced < tokens ? cost : null, tokens, attendedSeconds };
+  const costUsd = tokens > 0 && unpriced < tokens ? sumCosts(costs) : null;
+  return { costUsd, tokens, attendedSeconds };
 }
 
 export interface WorkRow extends WorkCost {
@@ -511,7 +496,7 @@ export interface WorkRow extends WorkCost {
   cycleTime: DurationSummary;
   reopened: number;
   slipped: number;
-  costPerCompletedUsd: number | null;
+  costPerCompletedUsd: string | null;
 }
 
 export interface WorkSources {
@@ -529,9 +514,8 @@ export interface WorkSources {
   tasks: ReadonlyMap<string, WorkTask>;
   /** Milestone retargets in the range: where each was filed. */
   retargets: readonly { projectId: string; milestoneId: string }[];
-  milestones: readonly WorkMilestone[];
-  /** Tasks completed per milestone over the last four weeks. */
-  pace: ReadonlyMap<string, number>;
+  /** The milestones the events, retargets and session links name; a deleted one is absent. */
+  milestones: readonly WorkMilestoneName[];
   sessions: ReadonlyMap<string, WorkSessionMeasure>;
   /**
    * The tasks of each session measured, whether or not the task had Plan
@@ -541,8 +525,6 @@ export interface WorkSources {
   measuredFrom: string | null;
   blockedNow: number;
 }
-
-export interface WorkMilestoneRow extends WorkMilestone, MilestoneProjection {}
 
 export interface WorkReport {
   completed: number;
@@ -554,15 +536,13 @@ export interface WorkReport {
   doneByAgents: number;
   /** The range's cost of the sessions on the tasks it completed, per task completed. */
   costPerCompleted: {
-    costUsd: number | null;
+    costUsd: string | null;
     reason: 'none_completed' | 'not_measured' | 'no_price' | null;
   };
   createdByDay: number[];
   completedByPersonByDay: number[];
   completedByAgentByDay: number[];
   stages: WorkStageWeek[];
-  milestones: WorkMilestoneRow[];
-  milestonesTruncated: boolean;
   todo: WorkTodoDay[];
   projects: WorkRow[];
   milestoneRows: WorkRow[];
@@ -640,6 +620,7 @@ export function workReport(sources: WorkSources): WorkReport {
     set.add(sessionId);
     sessionsOfMilestone.set(milestoneId, set);
   }
+  const milestoneProjects = new Map(sources.milestones.map((m) => [m.id, m.projectId]));
   const milestoneRows = rows(
     (item) => item.milestoneId,
     completions,
@@ -650,23 +631,11 @@ export function workReport(sources: WorkSources): WorkReport {
       costOfSessions(
         [...(sessionsOfMilestone.get(milestoneId) ?? [])].map((id) => sources.sessions.get(id)),
       ),
-    [...sessionsOfMilestone.keys()].filter((id) =>
-      sources.milestones.some((m) => m.id === id && inProject(m.projectId)),
-    ),
+    [...sessionsOfMilestone.keys()].filter((id) => {
+      const projectId = milestoneProjects.get(id);
+      return projectId !== undefined && inProject(projectId);
+    }),
   );
-
-  const open = sources.milestones
-    .filter((milestone) => inProject(milestone.projectId) && milestone.done < milestone.total)
-    .map((milestone) => ({
-      ...milestone,
-      ...projectMilestone(milestone, sources.pace.get(milestone.id) ?? 0, sources.to),
-    }))
-    .sort(
-      (a, b) =>
-        Number(b.late) - Number(a.late) ||
-        (a.targetDate ?? '9999-12-31').localeCompare(b.targetDate ?? '9999-12-31') ||
-        a.name.localeCompare(b.name),
-    );
 
   return {
     completed: completions.length,
@@ -684,8 +653,6 @@ export function workReport(sources: WorkSources): WorkReport {
     completedByPersonByDay,
     completedByAgentByDay,
     stages: stageWeeks(stints, sources.weeks),
-    milestones: open.slice(0, WORK_ANALYTICS_MAX_MILESTONES),
-    milestonesTruncated: open.length > WORK_ANALYTICS_MAX_MILESTONES,
     todo: todoDays(
       sources.events,
       sources.tasks,
@@ -702,7 +669,7 @@ function perCompleted(completed: number, cost: WorkCost): WorkReport['costPerCom
   if (completed === 0) return { costUsd: null, reason: 'none_completed' };
   if (cost.tokens === 0) return { costUsd: null, reason: 'not_measured' };
   if (cost.costUsd === null) return { costUsd: null, reason: 'no_price' };
-  return { costUsd: cost.costUsd / completed, reason: null };
+  return { costUsd: shareCost(cost.costUsd, completed), reason: null };
 }
 
 function cycleHoursOf(completions: readonly WorkCompletion[]): number[] {
@@ -753,8 +720,41 @@ function rows(
         slipped: slipped.get(id)?.length ?? 0,
         ...cost,
         costPerCompletedUsd:
-          completed.length > 0 && cost.costUsd !== null ? cost.costUsd / completed.length : null,
+          completed.length > 0 && cost.costUsd !== null
+            ? shareCost(cost.costUsd, completed.length)
+            : null,
       };
     })
     .sort((a, b) => b.completed - a.completed || b.attendedSeconds - a.attendedSeconds);
+}
+
+/** Every milestone the report can name: those the log, the retargets and the session links carry. */
+export function milestonesNamed(
+  events: Iterable<readonly Pick<WorkEvent, 'milestoneId'>[]>,
+  retargets: readonly { milestoneId: string }[],
+  links: readonly Pick<WorkSessionLink, 'milestoneId'>[],
+): string[] {
+  const ids = new Set<string>();
+  for (const log of events)
+    for (const event of log) if (event.milestoneId) ids.add(event.milestoneId);
+  for (const row of retargets) ids.add(row.milestoneId);
+  for (const link of links) if (link.milestoneId) ids.add(link.milestoneId);
+  return [...ids];
+}
+
+/** An open milestone of the panel's page, with when it finishes at its pace. */
+export interface WorkOpenMilestone extends WorkMilestone, MilestoneProjection {}
+
+/**
+ * A page of open milestones, each projected from the tasks completed on it in
+ * the four weeks to `today`, in the order the page came in.
+ */
+export function openMilestonesOf(
+  rows: readonly (WorkMilestone & { completedLastFourWeeks: number })[],
+  today: string,
+): WorkOpenMilestone[] {
+  return rows.map(({ completedLastFourWeeks, ...milestone }) => ({
+    ...milestone,
+    ...projectMilestone(milestone, completedLastFourWeeks, today),
+  }));
 }

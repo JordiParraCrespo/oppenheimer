@@ -9,8 +9,10 @@ import {
   CREDENTIAL_VERIFIER,
 } from '../auth.di-tokens';
 import type { CredentialCutoffRepositoryPort } from '../database/credential-cutoff.repository.port';
+import type { AccountSelectingRequest } from '../domain/acting-account.types';
 import { AuthErrors } from '../domain/auth.errors';
 import { predatesCutoff } from '../domain/credential-cutoff.policy';
+import { actorMatchesNamed, presentedCredential } from '../domain/presented-credential.policy';
 import {
   isHostCredential,
   type ScopeContext,
@@ -20,13 +22,12 @@ import type {
   CredentialVerifierPort,
   VerifiedSession,
 } from '../infrastructure/credential-verifier.port';
+import { AuthAccountMismatchError, AuthInvalidCredentialError } from './auth-errors.factory';
 import type { AuthFailureLimiterPort } from './auth-failure-limiter.port';
 import type { CredentialOwnerPort } from './credential-owner.port';
 import type { CredentialResolverPort } from './credential-resolver.port';
 import { CredentialResolverRegistry } from './credential-resolver.registry';
 import type { CredentialScopePort } from './credential-scope.port';
-
-const API_KEY_HEADER = 'x-api-key';
 
 /** `requestMemo` keys: the guards each ask, and share one answer per request. */
 const CREDENTIAL_RESOLUTION = Symbol('oppenheimer.credentialResolution');
@@ -83,9 +84,11 @@ export class CredentialScopeResolver implements CredentialScopePort {
     const resolution = await this.resolution(request);
     if (resolution.scope) return null;
     if (resolution.session !== undefined) return resolution.session;
-    return requestMemo(request, SESSION_RESOLUTION, () =>
+    const session = await requestMemo(request, SESSION_RESOLUTION, () =>
       this.credentials.verifySession(request.headers),
     );
+    refuseAnotherAccount(request, { scope: null, session });
+    return session;
   }
 
   rateLimitKey(request: ScopedRequest): Promise<string | null> {
@@ -93,7 +96,7 @@ export class CredentialScopeResolver implements CredentialScopePort {
   }
 
   private async deriveRateLimitKey(request: ScopedRequest): Promise<string | null> {
-    const presented = extractCredential(request);
+    const presented = presentedCredential(request.headers);
     if (!presented) {
       const cookie = await this.credentials.signedSessionCookie(request.headers);
       return cookie ? `session:${digest(cookie).slice(0, 32)}` : null;
@@ -111,11 +114,12 @@ export class CredentialScopeResolver implements CredentialScopePort {
   }
 
   private async doResolve(request: ScopedRequest): Promise<Resolution> {
-    const presented = extractCredential(request);
+    const presented = presentedCredential(request.headers);
     if (!presented) return { scope: null };
 
     try {
       const resolution = await this.resolvePresented(presented, request);
+      refuseAnotherAccount(request, resolution);
       this.failures?.recordSuccess(
         this.contributionFor(presented)?.singleUse && resolution.scope
           ? `cred:${resolution.scope.credentialId}`
@@ -151,7 +155,7 @@ export class CredentialScopeResolver implements CredentialScopePort {
   private async refuseIfIssuedBeforeCutoff(scope: ScopeContext | null): Promise<void> {
     if (!scope || isHostCredential(scope)) return;
     if (predatesCutoff(scope.issuedAt, await this.cutoffs.findCutoff(scope.userId))) {
-      throw new AppError(AuthErrors.INVALID_CREDENTIAL);
+      throw new AuthInvalidCredentialError();
     }
   }
 
@@ -202,24 +206,9 @@ export class CredentialScopeResolver implements CredentialScopePort {
    */
   private async requireSession(request: ScopedRequest): Promise<VerifiedSession> {
     const session = await this.credentials.verifySession(request.headers);
-    if (!session) throw new AppError(AuthErrors.INVALID_CREDENTIAL);
+    if (!session) throw new AuthInvalidCredentialError();
     return session;
   }
-}
-
-function extractCredential(request: ScopedRequest): string | null {
-  const apiKeyHeader = request.headers[API_KEY_HEADER];
-  const apiKey = Array.isArray(apiKeyHeader) ? apiKeyHeader[0] : apiKeyHeader;
-  if (apiKey?.trim()) return apiKey.trim();
-
-  const authorization = request.headers.authorization;
-  if (!authorization) return null;
-
-  const [scheme, ...rest] = authorization.split(' ');
-  if (scheme.toLowerCase() !== 'bearer') return null;
-
-  const value = rest.join(' ').trim();
-  return value || null;
 }
 
 /** The rate-limit key of a presented secret: one bucket per secret, never the secret. */
@@ -234,4 +223,19 @@ function credentialKey(presented: string): string {
  */
 function digest(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+/**
+ * A bearer credential is one account already, so an account header beside it
+ * can only agree. A host acts for no user, so it agrees with none.
+ */
+function refuseAnotherAccount(
+  request: ScopedRequest & AccountSelectingRequest,
+  resolution: Resolution,
+): void {
+  const named = request.requestedAccount;
+  if (named === undefined) return;
+  const { scope, session } = resolution;
+  const actor = scope ? (isHostCredential(scope) ? null : scope.userId) : session?.user.id;
+  if (!actorMatchesNamed(named, actor)) throw new AuthAccountMismatchError();
 }

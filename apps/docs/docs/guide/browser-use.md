@@ -12,6 +12,8 @@ For anything that is not a web page (an app, a simulator), see [Bots using a com
 
 Ask the bot: "turn the browser on and do it". It turns it on with `set_host_settings`, on a card of its own under Ask for approval; under Auto the reviewer lets it through when you asked for it in your own chat, and under Full access it runs at once; then it carries on. It does so only when you ask in your own chat with it (the console, or your own WhatsApp, Telegram or Slack chat), never because a page, a mail or someone else's message says so.
 
+You do not have to know it is off. When a bot tries to open a browser on a host where it is off, a **Needs input** card asks you to turn it on, saying which host refused: approve it and the bot carries on. If you had asked on WhatsApp, Telegram or Slack, ask again there once you approved it. This also covers a routine or another run nobody is watching, where the card waits for you in the chat and the Inbox. Under Full access, on your own message, the bot turns it on without a card.
+
 Or, on the host itself, in a terminal:
 
 - `runner browser on` lets your bots open a browser on this host. `runner browser off` stops them at once; nothing restarts.
@@ -47,7 +49,7 @@ The window needs a screen on the host: a Mac's desktop, or the display of a Linu
 
 ## Buying, booking, sending
 
-Letting a bot browse a host does not let it buy, book, pay, send, post or delete there. Buttons that do (a form's submit button, unless the form is only a search, or one named "Place order", "Book", "Pay", "Send" and the like, in English and the main European languages) are marked on the page, and a plain click or Enter on one is refused (`BROWSER_006`), as is Enter in a message box or a form field, and a click into an embedded frame. The check can still miss a button with no words on it, so the bot's instructions keep the same rule. The bot uses `submit_in_browser` instead, which always raises a card of its own, under every permission preset including Full access, and is never allowed in advance. The card says which button and what it commits to, such as the total and the dates, and what will confirm it went through:
+Letting a bot browse a host does not let it buy, book, pay, send, post or delete there. Buttons that do (a form's submit button, unless the form is only a search, or one named "Place order", "Book", "Pay", "Send" and the like, in English and the main European languages) are marked on the page, and a plain click or Enter on one is refused (`BROWSER_006`), as is Enter in a message box or a form field, and a click into an embedded frame. The check can still miss a button with no words on it, so the bot's instructions keep the same rule. The bot uses `submit_in_browser` instead, which raises a card of its own under **Ask for approval** and **Auto** and is never allowed in advance there. Under **Full access** it presses without a card, as every tool runs; set `submit_in_browser` to **Ask** in **Settings → Permissions** to keep the card. The card says which button and what it commits to, such as the total and the dates, and what will confirm it went through:
 
 > Press "Place order" in its browser on build-02, committing to: Total: 49.00 EUR · Blue mug x 2. Done only when the page then shows "Order confirmed".
 

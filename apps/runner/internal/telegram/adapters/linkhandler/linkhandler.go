@@ -8,12 +8,13 @@ package linkhandler
 
 import (
 	"context"
-	"log/slog"
+	"fmt"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
@@ -50,18 +51,25 @@ func New(bot *app.Service, port link.Port) *Handler {
 	return h
 }
 
-// Start starts the bot on the daemon's context.
-func (h *Handler) Start(logger *slog.Logger) {
+// Start reads the bot's store, before the link is up: a `telegram.link` that
+// came first would be refused.
+func (h *Handler) Start(ctx context.Context) error {
 	if h.bot == nil {
-		return
+		return nil
 	}
-	if err := h.bot.Start(h.port.Life()); err != nil {
-		logger.Error("telegram: the bot's store could not be read; Telegram is off on this host", slog.Any("error", err))
+	if err := h.bot.Start(ctx); err != nil {
+		return fmt.Errorf("the bot's store could not be read; Telegram is off on this host: %w", err)
 	}
+	return nil
 }
 
-func (h *Handler) Types() []string {
-	return []string{link.TypeTelegramLink, link.TypeTelegramUnlink, link.TypeTelegramSend, link.TypeTelegramAck}
+// Run keeps the bot polling until ctx ends. A host that offers none has
+// nothing to run.
+func (h *Handler) Run(ctx context.Context) error {
+	if h.bot == nil {
+		return nil
+	}
+	return h.bot.Run(ctx)
 }
 
 func (h *Handler) Capabilities() []string {
@@ -76,15 +84,13 @@ func (h *Handler) LinkUp() {
 	if h.bot == nil {
 		return
 	}
-	go h.bot.LinkUp(h.port.Life())
+	crash.Go("telling a new link of Telegram", func() { h.bot.LinkUp(h.port.Life()) })
 }
 
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypeTelegramLink:
-		var m link.TelegramLink
-		if msg.Decode(&m) == nil {
-			h.port.Run(laneLink, func() {
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.TelegramLink) {
+			h.port.Run(laneLink, m, func() {
 				if h.bot == nil {
 					h.port.Fail(m.CommandID, domain.ErrNotConnected.WithDetail("this host offers no Telegram bot"))
 					return
@@ -95,11 +101,9 @@ func (h *Handler) Handle(msg link.Message) {
 					h.port.Fail(m.CommandID, err)
 				}
 			})
-		}
-	case link.TypeTelegramUnlink:
-		var m link.TelegramUnlink
-		if msg.Decode(&m) == nil {
-			h.port.Run(laneLink, func() {
+		}),
+		link.On(func(m link.TelegramUnlink) {
+			h.port.Run(laneLink, m, func() {
 				if h.bot == nil {
 					_ = h.port.Send(link.TelegramState{Type: link.TypeTelegramState, State: string(domain.StateUnlinked)})
 					return
@@ -108,17 +112,15 @@ func (h *Handler) Handle(msg link.Message) {
 					h.port.Fail(m.CommandID, err)
 				}
 			})
-		}
-	case link.TypeTelegramSend:
-		var m link.TelegramSend
-		if msg.Decode(&m) == nil {
-			h.port.Run(laneSend, func() { h.send(m) })
-		}
-	case link.TypeTelegramAck:
-		var m link.TelegramAck
-		if msg.Decode(&m) == nil && h.bot != nil {
-			h.port.Run(laneAck, func() { h.bot.Ack(h.port.Life(), m.Keys) })
-		}
+		}),
+		link.On(func(m link.TelegramSend) {
+			h.port.Run(laneSend, m, func() { h.send(m) })
+		}),
+		link.On(func(m link.TelegramAck) {
+			if h.bot != nil {
+				h.port.Run(laneAck, m, func() { h.bot.Ack(h.port.Life(), m.Keys) })
+			}
+		}),
 	}
 }
 

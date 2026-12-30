@@ -2,16 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { CODING_AGENT_IDS } from '@oppenheimer/shared/agents';
 import { SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared/schemas/session-transcript';
 import { Command, Option } from 'commander';
-import type {
-  Host,
-  SentPrompt,
-  Session,
-  SessionPage,
-  SessionTranscriptPage,
-} from '../lib/api-types';
+import type { SentPrompt, Session, SessionPage, SessionTranscriptPage } from '../lib/api-types';
 import type { ApiClient } from '../lib/client';
 import { contextFor } from '../lib/context';
 import { CliError, ExitCode } from '../lib/errors';
+import { everyHost } from '../lib/every-page';
 import { type LaunchOptions, planLaunch } from '../lib/launch';
 import { describeTranscript, formatDate, render, style, table, warn } from '../lib/output';
 import { confirm } from '../lib/prompt';
@@ -63,7 +58,7 @@ function listCommand(): Command {
       const context = contextFor(this);
       const { client } = context;
       const [hosts, project] = await Promise.all([
-        client.get<Host[]>('/hosts'),
+        everyHost(client),
         options.project ? resolveProject(client, options.project) : undefined,
       ]);
       const host = options.host
@@ -73,7 +68,9 @@ function listCommand(): Command {
         query: {
           hostId: host?.id,
           projectId: project?.id,
-          state: options.all ? undefined : 'open',
+          // Every session not closed: a starting or failed one is open work too,
+          // which `state=open` (the stored lifecycle) left out.
+          resolved: options.all ? undefined : 'false',
           limit: options.limit,
           sort: 'recent',
         },
@@ -243,7 +240,12 @@ function stopCommand(): Command {
     .action(async function (this: Command, id: string) {
       const context = contextFor(this);
       const session = await context.client.post<Session>(`/sessions/${id}/stop`);
-      render(context.json, session, () => `${style.green('✓')} Stopped ${session.name}.`);
+      render(context.json, session, () => {
+        const offline = session.hints.includes('host_offline')
+          ? `\n${style.yellow('!')} Its host is offline: anything still running there stops when it comes back.`
+          : '';
+        return `${style.green('✓')} Stopped ${session.name}.${offline}`;
+      });
     });
 }
 
@@ -257,8 +259,9 @@ function restartCommand(): Command {
       const context = contextFor(this);
       const session = await context.client.post<Session>(`/sessions/${id}/restart`);
       // A restart is not sent again when its host comes back, so an offline host
-      // is a failure (exit 1), the session still printed for --json.
-      if (session.hints.includes('host_offline')) {
+      // is a failure (exit 1), the session still printed for --json. One that
+      // never started is the exception: it is a launch, which waits for its host.
+      if (session.hints.includes('host_offline') && session.lifecycle !== 'starting') {
         if (context.json) render(true, session, () => '');
         throw new CliError(
           `${session.name}'s host is offline: the restart did not reach it. Run this again once the host is back.`,

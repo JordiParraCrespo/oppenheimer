@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect } from 'react';
+import { useLatest, useSubscription } from '@oppenheimer/frontend-core/react';
+import { createContext, useContext } from 'react';
 
 type FileHandler = (files: File[]) => void;
 
@@ -32,15 +33,14 @@ export function usePaneBar(): HTMLElement | null {
  */
 export function usePaneDrop(onFiles: FileHandler): void {
   const pane = useContext(PaneDropContext);
-  useEffect(() => {
-    pane?.setFiles(onFiles);
-  });
-  useEffect(() => {
+  const latest = useLatest(onFiles);
+  useSubscription(pane, () => {
     if (!pane) return;
+    pane.setFiles((files) => latest.current(files));
     pane.setTakesFiles(true);
     return () => {
       pane.setTakesFiles(false);
       pane.setFiles(null);
     };
-  }, [pane]);
+  });
 }

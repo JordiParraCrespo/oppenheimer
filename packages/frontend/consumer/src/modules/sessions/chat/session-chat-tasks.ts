@@ -1,5 +1,5 @@
 import type { ChatItemTodo } from '@oppenheimer/shared/schemas/chat-item';
-import type { ChatToolCall, ChatTurn } from './session-chat';
+import type { ChatToolCall, ChatTurn } from './session-chat-types';
 
 /**
  * Claude Code's task list as the newer CLIs keep it: `TaskCreate` adds one

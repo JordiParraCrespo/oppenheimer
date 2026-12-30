@@ -26,7 +26,11 @@ export class ListMembersHttpController {
   @RequireScopes('members:read')
   @OrganizationScoped('orgId')
   @CheckPolicies({ action: 'read', subject: 'Member' })
-  @ApiOperation({ summary: 'List members of an organization' })
+  @ApiOperation({
+    summary: 'List members of an organization',
+    description:
+      'Each member with their role in the organization and the account behind it. An organization holds 100 members at most.',
+  })
   @ApiQuery({
     name: 'search',
     required: false,
@@ -42,6 +46,7 @@ export class ListMembersHttpController {
     description:
       'Role facet: keep members holding any of these assigned roles; repeat the parameter to select several',
   })
+  // Bounded: Better Auth's membershipLimit, 100 members per organization
   @ApiResponse({ status: 200, type: [MemberResponseDto] })
   list(
     @Param('orgId', ParseUUIDPipe) orgId: string,

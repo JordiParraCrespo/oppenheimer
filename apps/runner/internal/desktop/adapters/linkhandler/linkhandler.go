@@ -14,6 +14,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // recheckEvery is how often an open desktop reads the host owner's choice
@@ -54,10 +55,6 @@ func New(opts Options, port link.Port) *Handler {
 	return &Handler{opts: opts, port: port}
 }
 
-func (h *Handler) Types() []string {
-	return []string{link.TypeDesktopOpen, link.TypeDesktopControl, link.TypeDesktopClose}
-}
-
 func (h *Handler) Capabilities() []string {
 	if h.opts.Desktop == nil {
 		return nil
@@ -67,33 +64,27 @@ func (h *Handler) Capabilities() []string {
 
 func (h *Handler) LinkUp() {}
 
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypeDesktopOpen:
-		var m link.DesktopOpen
-		if msg.Decode(&m) == nil {
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.DesktopOpen) {
 			// Signing in to the server is a round trip or two: off the read
 			// loop, and known as dialling from here, as a port is.
 			streams := h.port.Streams()
 			epoch := streams.Epoch()
 			streams.Dialing(m.AttachmentID)
-			go func() {
+			h.port.Go(m, func() {
 				if streams.Live(epoch) {
 					h.open(m, epoch)
 				}
-			}()
-		}
-	case link.TypeDesktopControl:
-		var m link.DesktopControl
-		if msg.Decode(&m) == nil {
+			})
+		}),
+		link.On(func(m link.DesktopControl) {
 			h.control(m)
-		}
-	case link.TypeDesktopClose:
-		var m link.DesktopClose
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.DesktopClose) {
 			// A desktop is a tunnel with a viewer: it closes the same way.
 			link.HangUpTunnel(h.port.Streams(), m.AttachmentID)
-		}
+		}),
 	}
 }
 
@@ -127,9 +118,10 @@ func (h *Handler) open(m link.DesktopOpen, epoch uint64) {
 		return
 	}
 	t.Start(ctx)
-	go h.watch(ctx, t)
+	// A desktop nobody checks any more would stay open after sharing is off.
+	crash.GoOr("watching that the desktop is still shared", func() { h.watch(ctx, t) }, func(error) { t.End("the host failed to check its desktop") })
 	if h.opts.Desktop.TracksPointer() {
-		go h.pointer(ctx, t, v.viewer)
+		crash.Go("following the pointer", func() { h.pointer(ctx, t, v.viewer) })
 	}
 }
 

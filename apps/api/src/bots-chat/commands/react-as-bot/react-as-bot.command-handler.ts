@@ -3,11 +3,11 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import {
   BotChannelReplyResolver,
   type ChannelReactOutcome,
-} from '../../application/bot-channel-reply.resolver';
+} from '../../application/channels/bot-channel-reply.resolver';
 import { BOT_MESSAGE_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import type { BotMessageEntity } from '../../domain/bot-message.entity';
+import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import { ReactAsBotCommand } from './react-as-bot.command';
 
 /** What a bot's reaction came to: set or taken back on a message, or why not. */

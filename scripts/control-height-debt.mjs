@@ -1,6 +1,6 @@
 /**
  * The controls `control-heights.mjs` found standing off the 28 / 34 / 42
- * ramp when the campaign started (`.agents/skills/control-height-campaign/`):
+ * ramp when the check started:
  * each file that held some, with how many. Debt, paid off by moving the
  * control onto `--control-h-*` or a component's `size`. The check holds each
  * file to its count: one more fails, and one fewer fails until the count here
@@ -12,8 +12,7 @@ export const CONTROL_HEIGHT_DEBT = new Map([]);
 /**
  * What the scanner lists that is not a control standing in a row of
  * controls, so it is not debt: each file's count and why. A file here is
- * held to its count like the debt; a new entry needs the campaign's ledger
- * to say what it is ("Not a control").
+ * held to its count like the debt; a new entry says why beside it.
  */
 export const NOT_A_CONTROL = new Map([
   [
@@ -40,8 +39,8 @@ export const NOT_A_CONTROL = new Map([
   [
     'packages/frontend/design-system/web/src/components/avatar-picker.tsx',
     {
-      count: 2,
-      why: "the colour swatches, a grid of choices; and Shuffle, kept at 30px by the user's call (pass 4; .agents/answers.md)",
+      count: 1,
+      why: "Shuffle, kept at 30px by the user's call (pass 4; .agents/answers.md)",
     },
   ],
   [
@@ -142,8 +141,8 @@ export const NOT_A_CONTROL = new Map([
   [
     'packages/frontend/design-system/web/src/components/sidebar.tsx',
     {
-      count: 6,
-      why: 'the navigation list: its menu buttons are rows (default, sm, lg and the collapsed square), the row action is a row glyph, and the search clear button is a glyph inside the field',
+      count: 5,
+      why: 'the navigation list: its menu buttons are rows (default, sm, lg and the collapsed square), and the search clear button is a glyph inside the field',
     },
   ],
   [

@@ -1,5 +1,6 @@
 import {
   SESSION_FAILED_EVENT_KIND,
+  SESSION_RESTARTED_EVENT_KIND,
   SESSION_RETRY_REQUESTED_EVENT_KIND,
   SESSION_START_STEPS,
   SESSION_STARTED_EVENT_KIND,
@@ -39,7 +40,9 @@ export type SessionStartEntry =
   | { seq: number; kind: 'started' }
   | { seq: number; kind: 'failed'; detail: string | null; code: string | null }
   /** A failed start tried again: what came before it is the attempt that failed. */
-  | { seq: number; kind: 'retried' };
+  | { seq: number; kind: 'retried' }
+  /** The host brought the terminal back: a start cut short before it is over. */
+  | { seq: number; kind: 'restarted' };
 
 /** A raw log entry as the API returns it: the kind and a payload of unknown shape. */
 export interface RawSessionLogEntry {
@@ -68,6 +71,8 @@ export function toStartEntry(entry: RawSessionLogEntry): SessionStartEntry | nul
     }
     case SESSION_STARTED_EVENT_KIND:
       return { seq: entry.seq, kind: 'started' };
+    case SESSION_RESTARTED_EVENT_KIND:
+      return { seq: entry.seq, kind: 'restarted' };
     case SESSION_RETRY_REQUESTED_EVENT_KIND:
       return { seq: entry.seq, kind: 'retried' };
     case SESSION_FAILED_EVENT_KIND: {
@@ -87,10 +92,11 @@ export function toStartEntry(entry: RawSessionLogEntry): SessionStartEntry | nul
 
 /**
  * The entry after which the log says nothing more about the start: the agent
- * step landing. A failure is not one: a retry may follow it, and a failed
+ * step landing, or a restart, which reports no steps. A failure is not one: a retry may follow it, and a failed
  * session's log is short, so it is read to its end.
  */
 export function settlesStart(entry: SessionStartEntry): boolean {
+  if (entry.kind === 'restarted') return true;
   return entry.kind === 'step' && entry.step === 'agent' && entry.status === 'done';
 }
 
@@ -140,6 +146,7 @@ export function deriveSessionStartProgress(
     ]),
   );
   let started = false;
+  let restarted = false;
   let reported = false;
   let failure: SessionStartProgress['failure'] = null;
 
@@ -160,6 +167,8 @@ export function deriveSessionStartProgress(
       step.download ||= entry.download;
     } else if (entry.kind === 'started') {
       started = true;
+    } else if (entry.kind === 'restarted') {
+      restarted = true;
     } else if (entry.kind === 'failed') {
       failure = { detail: entry.detail, code: entry.code };
     }
@@ -168,7 +177,7 @@ export function deriveSessionStartProgress(
   const ordered = SESSION_START_STEPS.map((id) => steps.get(id) as SessionStartStep);
   // A runner older than the steps reports none and logs `session.started`
   // once everything is up: for it, that is the end.
-  const agentRunning = steps.get('agent')?.state === 'done' || (started && !reported);
+  const agentRunning = restarted || steps.get('agent')?.state === 'done' || (started && !reported);
   if (agentRunning) {
     for (const step of ordered) if (step.state !== 'done') step.state = 'done';
     return { steps: ordered, downloading: false, failure: null, settled: true };

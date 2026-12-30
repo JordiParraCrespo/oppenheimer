@@ -1,15 +1,18 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { ungrantableScopes } from '@oppenheimer/shared';
 import type { CredentialIssuancePort } from '../../../auth/application/credential-issuance.port';
 import { CREDENTIAL_ISSUANCE } from '../../../auth/auth.di-tokens';
 import { AbilityFactory } from '../../../roles/application/ability.factory';
 import { API_TOKEN_REPOSITORY, ORGANIZATION_MEMBERSHIP_READER } from '../../api-tokens.di-tokens';
+import {
+  ApiTokenLimitReachedError,
+  ApiTokenNotAMemberError,
+  ApiTokenScopesExceedGranterError,
+} from '../../application/api-token-errors.factory';
 import type { ApiTokenRepositoryPort } from '../../database/api-token.repository.port';
 import type { OrganizationMembershipReaderPort } from '../../database/organization-membership.repository.port';
 import { ApiTokenEntity } from '../../domain/api-token.entity';
-import { ApiTokenErrors } from '../../domain/api-token.errors';
 import { mintingRefusal } from '../../domain/minting-reach.policy';
 import { CreateApiTokenCommand } from './create-api-token.command';
 
@@ -63,7 +66,7 @@ export class CreateApiTokenCommandHandler
       new Date(),
     );
     if (refusal) {
-      throw new AppError(ApiTokenErrors.SCOPES_EXCEED_GRANTER, {
+      throw new ApiTokenScopesExceedGranterError({
         detail: refusal.detail,
         extensions: { ungrantableScopes: refusal.ungrantableScopes },
       });
@@ -86,7 +89,7 @@ export class CreateApiTokenCommandHandler
       MAX_ACTIVE_TOKENS_PER_USER,
       new Date(),
     );
-    if (outcome === 'limit_reached') throw new AppError(ApiTokenErrors.LIMIT_REACHED);
+    if (outcome === 'limit_reached') throw new ApiTokenLimitReachedError();
 
     return { tokenId: token.id, secret };
   }
@@ -103,6 +106,6 @@ export class CreateApiTokenCommandHandler
 
     const memberOf = new Set(await this.memberships.findOrganizationIdsForUser(command.actor.id));
     const foreign = command.organizationIds.filter((id) => !memberOf.has(id));
-    if (foreign.length > 0) throw new AppError(ApiTokenErrors.NOT_A_MEMBER);
+    if (foreign.length > 0) throw new ApiTokenNotAMemberError();
   }
 }

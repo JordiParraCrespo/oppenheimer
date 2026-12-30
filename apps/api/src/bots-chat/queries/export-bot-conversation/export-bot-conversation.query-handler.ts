@@ -5,7 +5,7 @@ import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_MESSAGE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import type { BotMessageEntity } from '../../domain/bot-message.entity';
+import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import { ExportBotConversationQuery } from './export-bot-conversation.query';
 
 /** How many messages one read of the export holds in memory. */

@@ -1,13 +1,13 @@
 import { AppShell, RouteError } from '@oppenheimer/frontend-web';
 import { createFileRoute, Outlet, redirect, useMatches } from '@tanstack/react-router';
-import { WorkspaceGate } from '@/features/organizations/sections/workspace-gate';
-import { NotFoundScreen } from '@/features/public/screens/not-found';
-import { ConsoleMenu } from '@/features/sessions/sections/console-menu';
-import { ConsoleRail } from '@/features/sessions/sections/console-rail';
-import { NewSessionPill } from '@/features/sessions/sections/new-session-pill';
 import { ConsoleDialogProvider, useConsoleList } from '@/lib/console';
 import { NAV, USER_MENU } from '@/lib/nav';
+import { WorkspaceGate } from '@/organizations/workspace-gate/workspace-gate';
 import { ConsoleDialogs } from '@/providers/console-dialogs';
+import { NotFoundScreen } from '@/public/screens/not-found';
+import { ConsoleMenu } from '@/sessions/console-menu/console-menu';
+import { ConsoleRail } from '@/sessions/console-rail/console-rail';
+import { NewSessionPill } from '@/sessions/new-session-pill/new-session-pill';
 import { ConsoleBrand } from './_authenticated/-console-brand';
 import { ConsoleSidebar } from './_authenticated/-console-sidebar';
 

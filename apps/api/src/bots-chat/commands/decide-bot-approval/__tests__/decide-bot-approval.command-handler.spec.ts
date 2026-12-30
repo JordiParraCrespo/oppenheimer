@@ -2,16 +2,17 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotApprovalDecision, BotStreamEvent, Scope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import type {
-  BotApprovalEffects,
-  BotApprovalRepositoryPort,
-} from '../../../database/bot-approval.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import {
+  botApprovalRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { DecideBotApprovalCommand } from '../decide-bot-approval.command';
 import { DecideBotApprovalCommandHandler } from '../decide-bot-approval.command-handler';
 
@@ -32,6 +33,8 @@ const scope: AccessScope = {
   grants: new Map(),
   bypass: false,
 };
+
+const watched = watchUnexpectedCalls();
 
 function setup(
   options: {
@@ -66,29 +69,31 @@ function setup(
     organizationId: bot.organizationId,
     botId: bot.id,
     turnId: asked.id,
-    tool: 'start_session',
-    input: { task: 'Fix the test', project_id: 'p-1' },
+    tool: 'sessions_start',
+    input: { task: 'Fix the test', project_id: 'p-1', where: 'host' },
     summary: 'Start Claude Code on build-02 in acme/xrp: Fix the test',
     subject: { kind: 'project', key: 'p-1', label: 'XRP' },
     perCallOnly: options.perCallOnly,
   });
   if (options.askingRuns) asked.start(new Date());
   if (options.decided) approval.expire(new Date());
-  const approvals = {
-    findOne: vi.fn(async () => Some(approval)),
-    saveTransition: vi.fn(
-      async (_approval: BotApprovalEntity, _effects?: BotApprovalEffects) => !options.loses,
-    ),
-  } satisfies Partial<BotApprovalRepositoryPort>;
-  const turns = {
-    findOne: vi.fn(async () => Some(asked)),
-    requestCancel: vi.fn(async () => true),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const approvals = watched(
+    botApprovalRepositoryFake({
+      findOne: async () => Some(approval),
+      saveTransition: async () => !options.loses,
+    }),
+  );
+  const turns = watched(
+    botTurnRepositoryFake({
+      findOne: async () => Some(asked),
+      requestCancel: async () => true,
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const handler = new DecideBotApprovalCommandHandler(
-    { bot: async () => bot } as BotLookupPort,
-    approvals as unknown as BotApprovalRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    botLookupFake({ bot: async () => bot }),
+    approvals,
+    turns,
     stream,
   );
   const decide = (
@@ -146,7 +151,7 @@ describe('DecideBotApprovalCommandHandler', () => {
     });
     expect(continuation?.opening).toMatchObject({
       role: 'event',
-      event: { kind: 'approval', outcome: 'denied', tool: 'start_session' },
+      event: { kind: 'approval', outcome: 'denied', tool: 'sessions_start' },
       content:
         'Ana denied: Start Claude Code on build-02 in acme/xrp: Fix the test\nTheir note: Use the staging host',
     });
@@ -190,7 +195,7 @@ describe('DecideBotApprovalCommandHandler', () => {
     expect(maxGrants).toBe(100);
     expect(permission?.getProps()).toMatchObject({
       botId: approval.botId,
-      tool: 'start_session',
+      tool: 'sessions_start:host',
       decision: 'allow',
       subject: null,
       createdByUserId: scope.userId,
@@ -201,7 +206,7 @@ describe('DecideBotApprovalCommandHandler', () => {
     const { decide, effects } = setup();
     await decide('approve_for_subject');
     expect(effects().standing?.permission.getProps()).toMatchObject({
-      tool: 'start_session',
+      tool: 'sessions_start:host',
       decision: 'allow',
       subject: { kind: 'project', key: 'p-1', label: 'XRP' },
     });
@@ -255,7 +260,7 @@ describe('DecideBotApprovalCommandHandler', () => {
       type: 'approval_resolved',
       approvalId: approval.id,
       outcome: 'approved',
-      tool: 'start_session',
+      tool: 'sessions_start',
       summary: approval.summary,
     });
   });

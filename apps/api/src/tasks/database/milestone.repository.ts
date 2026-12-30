@@ -1,24 +1,42 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { likeContains } from '@oppenheimer/backend-core';
+import {
+  type KeysetCursor,
+  type KeysetOrder,
+  keysetAfter,
+  keysetPage,
+  OutboxService,
+  uniqueViolationOf,
+} from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository, type WhereExpressionBuilder } from 'typeorm';
 import type { MilestoneEntity } from '../domain/milestone.entity';
-import { MilestoneMapper, type MilestoneProgress } from '../milestone.mapper';
-import { PlanEventMapper } from '../plan-event.mapper';
 import { TaskResource } from '../tasks.resource';
+import { MilestoneMapper } from './milestone.mapper';
 import { MilestoneOrmEntity } from './milestone.orm-entity';
 import type {
   MilestoneInsertOutcome,
+  MilestoneListFilter,
+  MilestoneListPage,
+  MilestoneProgress,
   MilestoneRepositoryPort,
-  MilestoneWithProgress,
   MilestoneWriteOutcome,
 } from './milestone.repository.port';
+import { PlanEventMapper } from './plan-event.mapper';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
 
-const UNIQUE_VIOLATION = '23505';
 const IDEMPOTENCY_CONSTRAINT = 'UQ_milestone_idempotency_key';
+
+/** Oldest first, on `(createdAt, id)`: unique, so a page boundary never skips or repeats a row. */
+const MILESTONE_ORDER: KeysetOrder = {
+  key: '"milestone"."createdAt"',
+  keyType: 'timestamptz',
+  id: '"milestone"."id"',
+  idType: 'uuid',
+  direction: 'ASC',
+};
 
 /** The row no longer holds the version the writer named; thrown to roll the write back. */
 class VersionConflict extends Error {}
@@ -42,18 +60,56 @@ export class MilestoneRepository
     super();
   }
 
-  async findAll(
-    scope: AccessScope,
-    filter: { projectId?: string },
-  ): Promise<MilestoneWithProgress[]> {
+  async findAll(scope: AccessScope, filter: { projectId?: string }): Promise<MilestoneEntity[]> {
     const query = this.scopedQuery(scope).orderBy('milestone.createdAt').addOrderBy('milestone.id');
     if (filter.projectId) query.andWhere('milestone.projectId = :projectId', filter);
-    const records = await query.getMany();
+    return (await query.getMany()).map((record) => this.mapper.toDomain(record));
+  }
+
+  async findPage(
+    scope: AccessScope,
+    filter: MilestoneListFilter,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<MilestoneListPage> {
+    const query = this.scopedQuery(scope);
+    if (filter.projectId) {
+      query.andWhere('milestone.projectId = :projectId', { projectId: filter.projectId });
+    }
+    if (filter.projectIds) {
+      query.andWhere('milestone.projectId IN (:...projectIds)', {
+        projectIds: [...filter.projectIds],
+      });
+    }
+    if (filter.q)
+      query.andWhere('milestone.name ILIKE :pattern', { pattern: likeContains(filter.q) });
+    const total = await query.clone().getCount();
+    query
+      .addSelect(`(${MILESTONE_ORDER.key})::text`, 'sortKey')
+      .orderBy(MILESTONE_ORDER.key, MILESTONE_ORDER.direction)
+      .addOrderBy(MILESTONE_ORDER.id, MILESTONE_ORDER.direction)
+      // One more than asked for, so "is there another page" needs no second count.
+      .limit(limit + 1);
+    if (after) {
+      const predicate = keysetAfter(MILESTONE_ORDER, after);
+      query.andWhere(predicate.sql, predicate.params);
+    }
+    const { entities, raw } = await query.getRawAndEntities<{ sortKey: string }>();
+    const page = keysetPage(
+      entities.map((record, index) => ({ record, sortKey: String(raw[index]?.sortKey) })),
+      limit,
+      (row) => ({ key: row.sortKey, id: row.record.id }),
+    );
+    const records = page.items.map((row) => row.record);
     const progress = await this.progressByMilestone(records);
-    return records.map((record) => ({
-      milestone: this.mapper.toDomain(record),
-      progress: progress.get(record.id) ?? { done: 0, total: 0 },
-    }));
+    return {
+      items: records.map((record) => ({
+        milestone: this.mapper.toDomain(record),
+        progress: progress.get(record.id) ?? { done: 0, total: 0 },
+      })),
+      total,
+      next: page.next,
+    };
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<MilestoneEntity>> {
@@ -74,7 +130,7 @@ export class MilestoneRepository
       });
       return 'inserted';
     } catch (error) {
-      if (!milestone.idempotencyKey || !violated(error, UNIQUE_VIOLATION, IDEMPOTENCY_CONSTRAINT)) {
+      if (!milestone.idempotencyKey || uniqueViolationOf(error) !== IDEMPOTENCY_CONSTRAINT) {
         throw error;
       }
       const existing = await this.repository.findOne({
@@ -101,7 +157,11 @@ export class MilestoneRepository
           projectId: milestone.projectId,
           version: () => 'version + 1',
         });
-      return this.whereOwnRow(query, milestone).execute();
+      return this.whereOwnRow(
+        query,
+        milestone,
+        milestone.expectedVersion ?? milestone.version,
+      ).execute();
     });
   }
 
@@ -131,14 +191,16 @@ export class MilestoneRepository
     }
   }
 
-  private whereOwnRow<Q extends WhereExpressionBuilder>(query: Q, milestone: MilestoneEntity): Q {
+  private whereOwnRow<Q extends WhereExpressionBuilder>(
+    query: Q,
+    milestone: MilestoneEntity,
+    expected: number | null = milestone.expectedVersion,
+  ): Q {
     query.where('id = :id AND "organizationId" = :organizationId', {
       id: milestone.id,
       organizationId: milestone.organizationId,
     });
-    if (milestone.expectedVersion !== null) {
-      query.andWhere('version = :expected', { expected: milestone.expectedVersion });
-    }
+    if (expected !== null) query.andWhere('version = :expected', { expected });
     return query;
   }
 
@@ -189,12 +251,4 @@ export class MilestoneRepository
     }
     return byMilestone;
   }
-}
-
-function violated(error: unknown, code: string, constraint: string): boolean {
-  const driver = (error as { driverError?: { code?: string; constraint?: string } }).driverError;
-  const own = error as { code?: string; constraint?: string };
-  return (
-    (driver?.code ?? own.code) === code && (driver?.constraint ?? own.constraint) === constraint
-  );
 }

@@ -39,6 +39,11 @@ export class DeleteBotRoutineHttpController {
     description: 'Its triggers stop now and it runs no more. Its past runs are kept.',
   })
   @ApiResponse({ status: 204 })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'Someone else changed the automation',
+    code: 'AUTOMATIONS_003',
+  })
   @ApiProblemResponse({ status: 404, description: 'Routine not found', code: 'AUTOMATIONS_001' })
   async remove(
     @CurrentAccessScope() scope: AccessScope,

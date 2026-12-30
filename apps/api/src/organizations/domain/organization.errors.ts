@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * The distinctions a client branches on. Better Auth's ~60 organization codes
@@ -86,5 +86,10 @@ export const OrganizationErrors = {
     code: 'ORG_016',
     message: 'The organization service failed to handle this request',
     httpStatus: 502,
+  },
+  HOLDS_SESSIONS: {
+    code: 'ORG_017',
+    message: 'An organization that holds sessions cannot be deleted',
+    httpStatus: 409,
   },
 } as const satisfies Record<string, ErrorDefinition>;

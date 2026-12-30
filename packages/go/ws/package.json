@@ -2,16 +2,11 @@
   "name": "@oppenheimer/go-ws",
   "version": "0.2.0",
   "private": true,
-  "description": "WebSocket hub with topic subscriptions, backpressure and keepalive",
+  "description": "The one writer of a WebSocket: frames in order, with a keepalive ping beside them",
   "scripts": {
     "build": "go build ./...",
     "lint": "golangci-lint run ./...",
     "test": "go test -count=1 ./...",
     "clean": "go clean ./..."
-  },
-  "devDependencies": {
-    "@oppenheimer/go-auth": "workspace:*",
-    "@oppenheimer/go-core": "workspace:*",
-    "@oppenheimer/go-httpx": "workspace:*"
   }
 }

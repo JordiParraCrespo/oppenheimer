@@ -3,7 +3,7 @@ import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { pairedHosts } from '../../support/fleet';
 import { connectInstallation, createSession } from '../../support/sessions';
-import { linkLive, signInAs } from '../../support/web';
+import { linkLive, showTerminal, signInAs } from '../../support/web';
 
 /**
  * Every agent a session can start says when it waits on the person, and the
@@ -19,6 +19,7 @@ test.use({ baseURL: WEB_URL });
 const waits = [
   {
     agent: 'codex',
+    opensOnChat: true,
     screen: [
       '• Running touch /etc/oppenheimer-probe',
       '  Would you like to run the following command?',
@@ -32,6 +33,8 @@ const waits = [
   },
   {
     agent: 'opencode',
+    // Its chat is read from OpenCode's own server, which the fleet's shim does not run.
+    opensOnChat: false,
     screen: [
       '  ┃  △ Permission required',
       '  ┃    # Shell command',
@@ -41,7 +44,7 @@ const waits = [
   },
 ] as const;
 
-for (const { agent, screen } of waits) {
+for (const { agent, opensOnChat, screen } of waits) {
   test(`a ${agent} session waiting on an approval shows in the Inbox within seconds`, async ({
     page,
   }) => {
@@ -59,7 +62,9 @@ for (const { agent, screen } of waits) {
     await signInAs(page, user);
     const inbox = await page.context().newPage();
     await inbox.goto('/inbox');
-    await expect(inbox.locator('[data-slot="inbox-list-head"]')).toBeVisible({ timeout: 30_000 });
+    await expect(inbox.getByText('Nothing needs you.', { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
     const row = inbox.locator('[data-slot="inbox-row"]', { hasText: 'is waiting on you' });
     await expect(row).toHaveCount(0);
 
@@ -67,6 +72,7 @@ for (const { agent, screen } of waits) {
     await page.goto(`/sessions/${sessionId}`);
     await expect(page.locator('.xterm-rows')).toContainText('$', { timeout: 120_000 });
     await expect(linkLive(page)).toBeVisible();
+    if (opensOnChat) await showTerminal(page);
     await page.locator('.xterm').first().click();
     const lines = screen.map((line) => line.replaceAll("'", "'\\''")).join('\\n');
     await page.keyboard.type(`clear; printf '${lines}\\n'`);

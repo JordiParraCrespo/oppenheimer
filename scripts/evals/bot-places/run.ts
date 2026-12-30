@@ -29,27 +29,32 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { TurnCredentialsPort } from '../../../apps/api/src/bots/application/turn-credentials.port';
-import { BotPlacesToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-places-tools.factory';
-import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
-import type { PlacesUsageRepositoryPort } from '../../../apps/api/src/bots-chat/database/places-usage.repository.port';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/bot-turn-budget.policy';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import type { TurnCredentialsPort } from '../../../apps/api/src/bots/application/model-access/turn-credentials.port';
+import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
+import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
-import { addDays, placeToday } from '../../../apps/api/src/bots-chat/domain/place-hours.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { BotPlacesToolsFactory } from '../../../apps/api/src/bots-chat/modules/places/application/bot-places-tools.factory';
+import type { PlacesUsageRepositoryPort } from '../../../apps/api/src/bots-chat/modules/places/database/places-usage.repository.port';
+import { placeToday } from '../../../apps/api/src/bots-chat/modules/places/domain/place-hours.policy';
 import {
   placeCandidatesOf,
   placeDetailsOf,
-} from '../../../apps/api/src/bots-chat/infrastructure/google-places.util';
-import type { PlacesPort } from '../../../apps/api/src/bots-chat/infrastructure/places.port';
-import { arg, type EvalTool, fromApi, pool, transport, writeReport } from '../bot-turn';
+} from '../../../apps/api/src/bots-chat/modules/places/infrastructure/google-places.util';
+import type { PlacesPort } from '../../../apps/api/src/bots-chat/modules/places/infrastructure/places.port';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport, turnLine } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ZONE = 'Europe/Madrid';
+const { addCalendarDays } = fromApi(
+  '@oppenheimer/shared/time',
+) as typeof import('@oppenheimer/shared/time');
 const { emptyScope } = fromApi(
   '@oppenheimer/backend-authz',
 ) as typeof import('@oppenheimer/backend-authz');
@@ -95,14 +100,16 @@ function googleHoursOf(hours: Ranges, special: Record<string, Ranges>, today: st
       return { open: { day, hour: oh, minute: om }, close: { day, hour: ch, minute: cm } };
     }),
   );
-  const specialDates = Object.keys(special).map((offset) => addDays(today, Number(offset)));
-  const dated = Array.from({ length: 7 }, (_, offset) => addDays(today, offset)).flatMap((date) => {
-    const offset = `+${Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000)}`;
-    return (special[offset] ?? hours).map(([open, close]) => ({
-      open: point(date, open),
-      close: point(date, close),
-    }));
-  });
+  const specialDates = Object.keys(special).map((offset) => addCalendarDays(today, Number(offset)));
+  const dated = Array.from({ length: 7 }, (_, offset) => addCalendarDays(today, offset)).flatMap(
+    (date) => {
+      const offset = `+${Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000)}`;
+      return (special[offset] ?? hours).map(([open, close]) => ({
+        open: point(date, open),
+        close: point(date, close),
+      }));
+    },
+  );
   return {
     regular: { periods: weekly, weekdayDescriptions: [] },
     current: {
@@ -154,6 +161,7 @@ const PRICES: Record<Sku, { label: string; freePerMonth: number; perThousand: nu
     perThousand: 20,
   },
 };
+
 const SKUS = Object.keys(PRICES) as Sku[];
 
 /** A fake Places port over the fixtures, counting each call by what Google would bill it as. */
@@ -248,7 +256,13 @@ const WEB: EvalTool[] = [
   },
 ];
 
-async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_PLACES_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+/** What each turn billed, for the cost at the end. */
+const priced: { id: string; billed: Record<Sku, number> }[] = [];
+
+async function answer(item: Case): Promise<Turn> {
   const now = new Date();
   const today = placeToday(now, 60, ZONE);
   const places = placesPort(data, item, today);
@@ -270,12 +284,17 @@ async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Cas
     hosts: [],
     lastContext: null,
   });
-  const turn = await via.turn({
+  const turn = await actualTurn(via, {
     system,
     message: withTurnContext(turnContext, item.message),
     tools,
     maxTurns: 8,
   });
+  priced.push({ id: item.id, billed: places.billed });
+  return turn;
+}
+
+function grade(turn: Turn, item: Case): Check[] {
   const lookedUp = turn.calls
     .filter((call) => call.tool === 'place_details')
     .map((call) => String((call.input as { placeId?: string } | undefined)?.placeId ?? ''));
@@ -293,14 +312,7 @@ async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Cas
   for (const pattern of item.mustNotSay) {
     if (new RegExp(pattern, 'i').test(turn.answer)) misses.push(`said /${pattern}/`);
   }
-  return {
-    right: misses.length === 0,
-    misses,
-    calls: turn.calls.map((call) => call.tool),
-    billed: places.billed,
-    answer: turn.answer,
-    stopped: turn.stopped,
-  };
+  return [check('looks up and says what the case expects', misses.length === 0, misses.join('; '))];
 }
 
 const usd = (value: number) => `$${value.toFixed(value < 1 ? 4 : 2)}`;
@@ -320,7 +332,7 @@ function monthlyCost(perQuestion: Record<Sku, number>, questions: number): numbe
  */
 function costReport(results: { id: string; billed: Record<Sku, number> }[]): void {
   // `--baseline` offers no Places tools, so there is nothing to price.
-  if (process.argv.includes('--baseline')) return;
+  if (process.argv.includes('--baseline') || results.length === 0) return;
   const average = (runs: { billed: Record<Sku, number> }[]) =>
     Object.fromEntries(
       SKUS.map((sku) => [sku, runs.reduce((sum, run) => sum + run.billed[sku], 0) / runs.length]),
@@ -352,41 +364,12 @@ function costReport(results: { id: string; billed: Record<Sku, number> }[]): voi
   }
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_PLACES_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    // A majority, as the other bot evals take.
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(20)} ${right}/${mine.length} right`);
-    for (const run of mine) {
-      console.log(`      [${run.calls.join(', ')}] ${run.misses.join('; ')}`);
-      console.log(`      ${JSON.stringify(run.answer.slice(0, 300))}`);
-    }
-  }
-  costReport(results);
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade,
+  show: (turn) => turnLine(turn),
+}).then(() => costReport(priced));

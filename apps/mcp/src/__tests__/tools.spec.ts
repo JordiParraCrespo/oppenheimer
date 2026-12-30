@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OppenheimerClient } from '../client';
-import { waitForTurn } from '../tools/bots.tools';
+import { listAutomationsQuery } from '../tools/automations.tools';
+import { listBotsQuery, waitForTurn } from '../tools/bots.tools';
+import { hostTools, listProjectsQuery } from '../tools/hosts.tools';
 import { promptInput, sessionBody, waitForSession } from '../tools/sessions.tools';
+import { listTasksQuery } from '../tools/tasks.tools';
 
 /**
  * What an agent on one host needs to hand work to another: a session started
@@ -86,9 +89,11 @@ const clientAnswering = (answer: (path: string) => unknown) =>
   new OppenheimerClient({
     apiUrl: 'https://api.example.com',
     token: 't',
-    fetchImpl: vi.fn(async (url: string) =>
-      Response.json(answer(new URL(url).pathname.replace('/api/v1', ''))),
-    ) as unknown as typeof fetch,
+    fetchImpl: vi.fn<typeof fetch>(async (url) =>
+      Response.json(
+        answer(new URL(url instanceof Request ? url.url : url).pathname.replace('/api/v1', '')),
+      ),
+    ),
   });
 
 describe('waitForSession', () => {
@@ -138,7 +143,10 @@ describe('waitForTurn', () => {
   it('stops at an approval only the person can decide, and says what it is', async () => {
     const client = clientAnswering((path) =>
       path.endsWith('/approvals')
-        ? [{ turnId: 't-1', summary: 'Start a session on mac-studio', status: 'pending' }]
+        ? {
+            data: [{ turnId: 't-1', summary: 'Start a session on mac-studio', status: 'pending' }],
+            meta: { limit: 50, nextCursor: null },
+          }
         : { turns: [{ id: 't-1', status: 'running', error: null }], messages: [] },
     );
 
@@ -151,7 +159,7 @@ describe('waitForTurn', () => {
   it('returns only this turn’s replies once it completes', async () => {
     const client = clientAnswering((path) =>
       path.endsWith('/approvals')
-        ? []
+        ? { data: [], meta: { limit: 50, nextCursor: null } }
         : {
             turns: [{ id: 't-1', status: 'completed', error: null }],
             messages: [
@@ -165,5 +173,120 @@ describe('waitForTurn', () => {
     const outcome = await waitForTurn(client, 'b-1', 't-1', 60, async () => {});
 
     expect(outcome).toMatchObject({ done: true, replies: ['Two runs failed.'] });
+  });
+});
+
+/**
+ * `list_automations` returned the one answer `GET /automations` gave. The API
+ * now answers a page at a time: what breaks this is a tool that can only
+ * ever read the first page, so an agent never sees the rest.
+ */
+describe('listAutomationsQuery', () => {
+  it('asks the API for the page, the size and the filters the agent named', () => {
+    expect(
+      listAutomationsQuery({
+        project_id: 'p-1',
+        status: 'paused',
+        search: 'nightly',
+        page: 3,
+        limit: 50,
+      }),
+    ).toEqual({ projectId: 'p-1', status: 'paused', q: 'nightly', page: 3, limit: 50 });
+  });
+
+  it('starts on the first page at the API’s default size', () => {
+    expect(listAutomationsQuery({})).toMatchObject({ page: 1, limit: 25 });
+  });
+});
+
+/**
+ * `list_tasks` returned every task in one answer. The API now answers a page
+ * at a time: what breaks this is a tool that can only ever read the first
+ * page, or that drops the columns the agent asked for.
+ */
+describe('listTasksQuery', () => {
+  it('asks the API for the cursor, the size and the columns the agent named', () => {
+    expect(
+      listTasksQuery({
+        project_id: 'p-1',
+        status: ['review', 'done'],
+        cursor: 'next-1',
+        limit: 100,
+      }),
+    ).toEqual({ projectId: 'p-1', status: 'review,done', cursor: 'next-1', limit: 100 });
+  });
+
+  it('starts on the first page at the API’s default size', () => {
+    expect(listTasksQuery({})).toEqual({
+      projectId: undefined,
+      status: undefined,
+      cursor: undefined,
+      limit: 50,
+    });
+  });
+});
+
+/**
+ * `list_projects` returned every project in one answer. The API now answers a
+ * page at a time and searches on its side: what breaks this is a tool that can
+ * only read the first page, or that drops the agent's search.
+ */
+describe('listProjectsQuery', () => {
+  it('asks the API for the search, the cursor and the size the agent named', () => {
+    expect(listProjectsQuery({ query: ' 50%_off ', cursor: 'next-1', limit: 100 })).toEqual({
+      q: '50%_off',
+      cursor: 'next-1',
+      limit: 100,
+    });
+  });
+
+  it('sends no search for a blank one', () => {
+    expect(listProjectsQuery({ query: '  ' })).toEqual({
+      q: undefined,
+      cursor: undefined,
+      limit: 50,
+    });
+  });
+});
+
+/**
+ * `list_hosts` answers one array, as it always has, until an agent asks for a
+ * page. Regression: an agent written against the array handed a page object,
+ * or a cursor that is dropped and reads the first page for ever.
+ */
+describe('list_hosts', () => {
+  const listHosts = hostTools.find((tool) => tool.name === 'list_hosts');
+  const asked = async (args: { cursor?: string; limit?: number }) => {
+    const get = vi.fn(async () => []);
+    await listHosts?.handler(args, { client: { get } as unknown as OppenheimerClient });
+    return get.mock.calls[0];
+  };
+
+  it('reads the whole array until a page is asked for, then the page', async () => {
+    expect(await asked({})).toEqual(['/hosts']);
+    expect(await asked({ limit: 20 })).toEqual(['/hosts/page', { cursor: undefined, limit: 20 }]);
+    expect(await asked({ cursor: 'next' })).toEqual([
+      '/hosts/page',
+      { cursor: 'next', limit: undefined },
+    ]);
+  });
+});
+
+/**
+ * `list_bots` returned every bot in one answer. The API now answers a page at
+ * a time and searches on its side: what breaks this is a tool that can only
+ * read the first page, or that drops the agent's search.
+ */
+describe('listBotsQuery', () => {
+  it('asks the API for the search, the page and the size the agent named', () => {
+    expect(listBotsQuery({ query: ' 50%_off ', page: 3, limit: 100 })).toEqual({
+      q: '50%_off',
+      page: 3,
+      limit: 100,
+    });
+  });
+
+  it('starts on the first page at the API’s default size, with no search for a blank one', () => {
+    expect(listBotsQuery({ query: ' ' })).toEqual({ q: undefined, page: undefined, limit: 50 });
   });
 });

@@ -27,6 +27,10 @@ constructor(private readonly storage: StorageService) {}
 const key = await this.storage.upload(file, 'avatars/u/1.png', 'image/png');
 // Resolve it per response (signed and expiring on S3, public on local).
 const url = await this.storage.getUrl(key);
+// Deleting a key with nothing under it resolves on every back-end; other errors reject.
+await this.storage.delete(key);
+// Reading one rejects with `StoredFileMissingError` on every back-end.
+const bytes = await this.storage.download(key);
 ```
 
 ## Scripts

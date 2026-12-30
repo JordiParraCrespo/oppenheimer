@@ -103,3 +103,26 @@ function pointRedisAt(redis: { host: string; port: number; password?: string; db
   if (redis.password) process.env.REDIS_PASSWORD = redis.password;
   else delete process.env.REDIS_PASSWORD;
 }
+
+/** What `useTestDatabase`, `useTestRedis` and `usePrivateRedis` write. */
+const SERVICE_VARIABLES = [
+  'NODE_ENV',
+  'DB_HOST',
+  'DB_PORT',
+  'DB_USERNAME',
+  'DB_PASSWORD',
+  'DB_DATABASE',
+  'REDIS_HOST',
+  'REDIS_PORT',
+  'REDIS_DB',
+  'REDIS_PASSWORD',
+];
+
+/** Points `DB_*` and `REDIS_*` back at what they were before the file took its own. */
+export function forgetTestServices(before: Record<string, string | undefined>): void {
+  for (const name of SERVICE_VARIABLES) {
+    const value = before[name];
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+}

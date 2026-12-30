@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const RoleErrors = {
   NOT_FOUND: {
@@ -57,5 +57,10 @@ export const RoleErrors = {
     code: 'ROLE_008',
     message: 'A role is created inside an organization',
     httpStatus: 400,
+  },
+  SUPERADMIN_PROTECTED: {
+    code: 'ROLE_009',
+    message: 'Only a superadmin can change the superadmin role',
+    httpStatus: 403,
   },
 } as const satisfies Record<string, ErrorDefinition>;

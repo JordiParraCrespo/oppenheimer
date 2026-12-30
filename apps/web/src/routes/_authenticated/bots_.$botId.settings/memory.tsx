@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { BotMemoryScreen } from '@/features/bots/screens/bot-memory';
+import { BotMemoryScreen } from '@/bots/screens/bot-memory/bot-memory';
 
 export const Route = createFileRoute('/_authenticated/bots_/$botId/settings/memory')({
   component: BotMemoryRoute,

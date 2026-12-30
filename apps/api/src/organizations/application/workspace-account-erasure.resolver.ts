@@ -21,6 +21,6 @@ export class WorkspaceAccountErasure implements AccountErasurePort {
   ) {}
 
   async eraseFor(userId: string): Promise<void> {
-    await this.repository.erase(await this.workspaces.ownedBy(userId));
+    await this.repository.erase(await this.workspaces.ownedOnlyBy(userId));
   }
 }

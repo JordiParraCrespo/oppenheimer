@@ -1,3 +1,5 @@
+import { Duration } from '@oppenheimer/shared/time';
+
 /**
  * The kernel's tunables: decisions about time and retries that more than one
  * screen lives with (freshness, clock ticks, search waits, retries). Read them
@@ -20,7 +22,7 @@ export const CORE_CONFIG = {
     /** How many times a failed query is retried; a 4xx never is. */
     retries: 1,
     /** How long the deployment's capabilities stay fresh: they change on a redeploy, not while a tab is open. */
-    capabilitiesStaleMs: 5 * 60_000,
+    capabilitiesStaleMs: Duration.minutes(5).toMilliseconds(),
     /**
      * How long the caller's feature flags stay fresh: short enough that a kill
      * switch lands within a minute of the next focus, long enough that

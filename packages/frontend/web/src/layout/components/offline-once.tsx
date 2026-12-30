@@ -18,7 +18,7 @@ import { OfflineOnceContext, type OfflineRetry } from '../hooks/use-offline-once
 export function OfflineOnce({ children, className }: { children: ReactNode; className?: string }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState<ReadonlyMap<string, OfflineRetry>>(new Map());
-  // One function for the scope's life: the sections' effects depend on it.
+  // One function for the scope's life: every section holds on to it.
   const [handOver] = useState(() => (id: string, retry: OfflineRetry) => {
     setFailed((current) => new Map(current).set(id, retry));
     return () =>

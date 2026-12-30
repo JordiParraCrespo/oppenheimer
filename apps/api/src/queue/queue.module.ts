@@ -9,8 +9,8 @@ import {
   EMAIL_JOB_OPTIONS,
 } from '../config/queue-options.config';
 import { ProfileModule } from '../profile/profile.module';
-import { EmailJobMapper } from './email-job.mapper';
 import { EmailProcessor } from './infrastructure/email.processor';
+import { EmailJobMapper } from './infrastructure/email-job.mapper';
 import { JobFailureReportingAdapter } from './infrastructure/job-failure-reporting.adapter';
 import { OUTBOX_ONE_PENDING_PER_AGGREGATE, OUTBOX_QUEUES } from './queue.di-tokens';
 
@@ -102,6 +102,9 @@ const QUEUE_REGISTRATIONS: readonly QueueRegistration[] = [
   { name: QUEUE_NAMES.OUTBOX_RETENTION },
   { name: QUEUE_NAMES.BOT_ATTACHMENT_RETENTION },
   { name: QUEUE_NAMES.MAIL_MINUTE },
+  // A reconcile reads GitHub again and a refresh reads one pull request: a
+  // lost job is the next tick's, so neither is staged on the outbox.
+  { name: QUEUE_NAMES.PULL_REQUEST_SYNC },
 ];
 
 const OUTBOX_QUEUE_NAMES = QUEUE_REGISTRATIONS.filter((queue) => queue.stagedOnOutbox).map(

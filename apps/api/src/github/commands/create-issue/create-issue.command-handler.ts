@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { IssueAccessPort } from '../../application/issue-access.port';
+import type { IssueAccessPort } from '../../application/issues/issue-access.port';
 import { ISSUE_ACCESS } from '../../github.di-tokens';
 import { type CreatedIssue, CreateIssueCommand } from './create-issue.command';
 

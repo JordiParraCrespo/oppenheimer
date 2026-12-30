@@ -1,4 +1,4 @@
-import { keysInTurnOrder } from '../domain/model-provider-key-order.policy';
+import { keysInTurnOrder } from '../domain/model-access/model-provider-key-order.policy';
 
 /**
  * The order a call tries a provider's keys in. What breaks if this regresses:

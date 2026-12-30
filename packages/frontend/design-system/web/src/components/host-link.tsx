@@ -84,7 +84,7 @@ function HostLinkChrome({
               type="button"
               aria-expanded={open}
               onClick={() => setOpen(!open)}
-              className="inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-pill pr-2 pl-2.5 font-medium text-term-fg outline-none transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-pill pr-2 pl-2.5 font-medium text-term-fg transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring"
             >
               {labels.fix}
               {open ? (

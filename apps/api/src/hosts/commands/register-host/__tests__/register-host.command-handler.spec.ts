@@ -1,14 +1,18 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  hostPairingTokenRepositoryFake,
+  hostRepositoryFake,
+} from '../../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../../database/host-pairing-token.repository.port';
 import { HostEntity } from '../../../domain/host.entity';
-import { HostPairingTokenEntity } from '../../../domain/host-pairing-token.entity';
-import { hashPairingTokenSecret } from '../../../domain/pairing-token-secret.factory';
-import { HostMapper } from '../../../host.mapper';
+import { HostPairingTokenEntity } from '../../../domain/pairing/host-pairing-token.entity';
+import { hashPairingTokenSecret } from '../../../domain/pairing/pairing-token-secret.factory';
 import { keyFingerprint } from '../../../infrastructure/host-assertion.util';
-import type { RunnerReleaseConfig } from '../../../infrastructure/runner-release.config';
+import { RunnerReleaseConfig } from '../../../infrastructure/runner-release.config';
 import { RegisterHostCommand } from '../register-host.command';
 import { RegisterHostCommandHandler } from '../register-host.command-handler';
 
@@ -36,6 +40,7 @@ const REDEEMED = {
   ownerUserId: 'jordi',
   intendedName: 'Dev box',
   redeemedHostId: 'host-new',
+  issuedVerified: true,
 };
 
 function token(
@@ -106,16 +111,7 @@ const FACTS = {
 describe('RegisterHostCommandHandler', () => {
   let hosts: Pick<HostRepositoryPort, 'redeemAndRegister' | 'findOneByIdForMachine'>;
   let tokens: Pick<HostPairingTokenRepositoryPort, 'findOneByHash'>;
-  /**
-   * The release config's members are getters, so the double is a plain mutable
-   * object: one test turns `isConfigured` off to assert the refusal.
-   */
-  let release: {
-    isConfigured: boolean;
-    controlPlaneFingerprint: string | null;
-    channel: string;
-    releaseBaseUrl: string | undefined;
-  };
+  let release: RunnerReleaseConfig;
   let handler: RegisterHostCommandHandler;
   let key: ReturnType<typeof keypair>;
 
@@ -128,17 +124,18 @@ describe('RegisterHostCommandHandler', () => {
       findOneByIdForMachine: vi.fn().mockResolvedValue(None),
     };
     tokens = { findOneByHash: vi.fn().mockResolvedValue(Some(token())) };
-    release = {
-      isConfigured: true,
-      controlPlaneFingerprint: CONTROL_PLANE_FINGERPRINT,
-      channel: 'stable',
-      releaseBaseUrl: 'https://releases.example.com',
-    };
+    release = new RunnerReleaseConfig(
+      new ConfigService({
+        'hosts.installUrl': 'https://releases.example.com/install.sh',
+        'hosts.releaseBaseUrl': 'https://releases.example.com',
+        'hosts.releaseChannel': 'stable',
+        'hosts.signingKeyFingerprint': CONTROL_PLANE_FINGERPRINT,
+      }),
+    );
     handler = new RegisterHostCommandHandler(
-      hosts as HostRepositoryPort,
-      tokens as HostPairingTokenRepositoryPort,
-      new HostMapper(),
-      release as RunnerReleaseConfig,
+      hostRepositoryFake(hosts),
+      hostPairingTokenRepositoryFake(tokens),
+      release,
     );
   });
 
@@ -249,7 +246,7 @@ describe('RegisterHostCommandHandler', () => {
 
   it('says so when the deployment has no runner release', async () => {
     // Nothing for the runner to pin, and no artifact for it to update from.
-    release.isConfigured = false;
+    vi.spyOn(release, 'isConfigured', 'get').mockReturnValue(false);
 
     await expect(handler.execute(command())).rejects.toMatchObject({ code: 'HOSTS_004' });
     expect(hosts.redeemAndRegister).not.toHaveBeenCalled();

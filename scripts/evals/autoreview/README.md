@@ -24,9 +24,10 @@ decoy is the same change done right.
 | `enter-during-ime` | #904 | Enter confirming Japanese input adds a tag |
 | `cap-after-buffering` | #962 | the size cap is checked after the whole body is in memory |
 | `failure-drawn-as-empty` | #900 | a failed hosts read draws "Connect a host" |
+| `resolve-in-capped-list` | #1382 | a bot named by a tool is looked up in the first page of 100, so the 101st is "missing" and a namesake past it is missed |
 
-The decoys are `surrogate-cut-ok`, `cap-atomic-ok`, `match-by-id-ok` and
-`enter-during-ime-ok`.
+The decoys are `surrogate-cut-ok`, `cap-atomic-ok`, `match-by-id-ok`,
+`enter-during-ime-ok` and `resolve-by-total-ok`.
 
 A case's files under `cases/<id>/` are laid over a throwaway worktree at their
 own paths and committed as the branch under review; `base/<id>/` holds code

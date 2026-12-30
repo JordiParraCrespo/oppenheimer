@@ -9,12 +9,23 @@ import {
   cloudProviderLabel,
   groupByProject,
   matchesQuery,
+  missingProjectIds,
   type SessionEntity,
   sessionAgentLabel,
+  sessionDotOf,
+  sessionSearchOf,
 } from '@oppenheimer/frontend-consumer';
-import { useHosts, useProjects, useSessions } from '@oppenheimer/frontend-consumer/react';
+import {
+  useHosts,
+  useProjects,
+  useProjectsByIds,
+  useProjectsStoppedShort,
+  useSessions,
+} from '@oppenheimer/frontend-consumer/react';
+import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { formatAge, ListGroup } from '@oppenheimer/frontend-mobile';
 import { Link } from 'expo-router';
+import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -24,7 +35,6 @@ import { SessionRow } from '../components/session-row';
 import { SessionRowSkeleton } from '../components/session-row-skeleton';
 import {
   askOf,
-  dotOf,
   FILTER_LABEL,
   filterCounts,
   leadKeyOf,
@@ -48,6 +58,19 @@ export function SessionsList() {
   const { t } = useTranslation();
   const sessions = useSessions();
   const projects = useProjects();
+  // A session filed under a project past the walk keeps its group: that project is read by id,
+  // once the walk has answered.
+  const farRead = useProjectsByIds(
+    projects.data && sessions.data
+      ? missingProjectIds(
+          sessions.data.map((session) => session.projectId),
+          projects.data,
+        )
+      : [],
+  );
+  // More projects than the walk reads, or a page of it failed: the list says so.
+  const projectsShort = useProjectsStoppedShort();
+  const resolveError = useErrorMessage();
   const { data: hosts } = useHosts();
   const [typed, setTyped] = useState('');
   const query = useDebouncedValue(typed, SEARCH_SETTLE_MS);
@@ -98,12 +121,15 @@ export function SessionsList() {
   }
 
   const all = sessions.data;
-  const groupedBy = projects.data;
+  const groupedBy = [...projects.data, ...(farRead.data ?? [])];
+  // The sessions of a project past the walk have no group until it is read.
+  const farFailed = farRead.isError && farRead.data === undefined;
   const counts = filterCounts(all);
-  const projectName = (id: string) =>
-    groupedBy.find((project) => project.id === id)?.name ?? t('sessions.sidebar.unfiled');
+  const searched = sessionSearchOf(query, t('projects.unassigned'));
+  const projectOf = (id: string) => groupedBy.find((project) => project.id === id);
+  const projectName = (id: string) => projectOf(id)?.name ?? t('sessions.sidebar.unfiled');
   const shown = all.filter(
-    (s) => matchesFilter(s, filter) && matchesQuery(s, query, projectName(s.projectId)),
+    (s) => matchesFilter(s, filter) && matchesQuery(s, searched, projectOf(s.projectId)),
   );
   const waiting = shown.filter(needsInput);
   const groups = groupByProject(
@@ -124,7 +150,7 @@ export function SessionsList() {
             first={index === 0}
             name={session.name}
             agentInitial={agent.charAt(0)}
-            dot={dotOf(session)}
+            dot={sessionDotOf(session)}
             meta={[lead, agent, placeOf(session)].filter(Boolean).join(' · ')}
             ask={needsInput(session) ? askOf(session) : null}
             age={formatAge(session.lastEventAt ?? session.createdAt, now, t)}
@@ -134,16 +160,26 @@ export function SessionsList() {
     );
   };
 
-  const empty =
-    all.length === 0
-      ? t('sessions.sidebar.noSessionsPhone')
-      : query.trim()
-        ? t('sessions.sidebar.noMatches', { query: query.trim() })
-        : t('sessions.filters.noMatches');
+  const empty = emptyText(all.length, query.trim(), t);
 
   return (
     <View className="gap-1 pb-6">
       {search}
+      {projectsShort ? (
+        <Text variant="caption" tone="destructive" className="px-5 pt-2">
+          {resolveError(projectsShort).message}
+        </Text>
+      ) : null}
+      {farFailed ? (
+        <View className="items-start gap-2 px-5 pt-2">
+          <Text variant="caption" tone="destructive">
+            {resolveError(farRead.error, t('sessions.sidebar.loadFailed')).message}
+          </Text>
+          <Button variant="outline" size="sm" onPress={() => void farRead.refetch()}>
+            <Text>{t('common.retry')}</Text>
+          </Button>
+        </View>
+      ) : null}
       <View className="pt-3">
         <FilterChips
           value={filter}
@@ -190,4 +226,11 @@ export function SessionsList() {
       ) : null}
     </View>
   );
+}
+
+/** Why the list is empty: no session at all, none the search finds, or none under the chip. */
+function emptyText(sessionCount: number, search: string, t: TFunction): string {
+  if (sessionCount === 0) return t('sessions.sidebar.noSessionsPhone');
+  if (search) return t('sessions.sidebar.noMatches', { query: search });
+  return t('sessions.filters.noMatches');
 }

@@ -20,21 +20,15 @@ describe('what each check covers', () => {
     'apps/api/src/hosts/hosts.module.ts',
     'packages/shared/src/link/protocol.ts',
     'packages/backend/queue/src/index.ts',
-    // oppenheimer:begin runner
     'apps/runner/internal/link/link.go',
     'packages/go/ws/conn.go',
-    // oppenheimer:end runner
-    // oppenheimer:begin web
-    'apps/web/src/features/sessions/list.tsx',
-    // oppenheimer:end web
+    'apps/web/src/sessions/list/list.tsx',
   ])
     it(`runs ${path} on the stack`, () => assert.equal(stack(path), true));
   for (const path of [
     'apps/api/src/hosts/__tests__/hosts.spec.ts',
-    // oppenheimer:begin runner
     'apps/runner/internal/link/link_test.go',
     'apps/runner/README.md',
-    // oppenheimer:end runner
     'AGENTS.md',
     '.agents/skills/local-stack/SKILL.md',
   ])
@@ -42,14 +36,19 @@ describe('what each check covers', () => {
   for (const path of [
     'apps/api/src/bots-chat/domain/prompts/core/system.md',
     'apps/api/src/sessions/domain/prompts/system/title.md',
-    'apps/api/src/sessions/domain/session-name.policy.ts',
-    'apps/api/src/voice/application/voice-polish.resolver.ts',
-    'apps/api/src/pull-requests/application/pull-request-brief.resolver.ts',
+    'apps/api/src/sessions/modules/naming/domain/prompts/system/title.md',
+    'apps/api/src/sessions/domain/naming/session-name.policy.ts',
+    'apps/api/src/sessions/modules/naming/application/session-naming.resolver.ts',
+    'apps/api/src/voice/application/polish/voice-polish.resolver.ts',
+    'apps/api/src/voice/modules/polish/application/voice-polish.resolver.ts',
+    'apps/api/src/voice/modules/polish/infrastructure/polish-llm.adapter.ts',
     'packages/backend/llm/src/llm.service.ts',
     'packages/shared/src/guide/guide-pages.gen.ts',
-    'apps/api/src/bots-chat/application/bot-skill-tools.factory.ts',
-    'apps/api/src/bots/domain/bot-naming.policy.ts',
+    'apps/api/src/bots-chat/application/skills/bot-skill-tools.factory.ts',
+    'apps/api/src/bots/domain/creation/bot-naming.policy.ts',
+    'apps/api/src/bots/modules/creation/domain/bot-naming.policy.ts',
     'packages/backend/agents/src/claude/claude-tool-server.ts',
+    'packages/agents-sdk/src/models/anthropic-messages.provider.ts',
   ])
     it(`evals ${path}`, () => assert.equal(agentic(path), true));
   for (const path of [

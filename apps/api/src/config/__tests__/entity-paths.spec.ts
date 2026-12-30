@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { globSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { entityGlobs } from '../entity-paths';
 
 const SOURCE_ROOT = resolve(__dirname, '../..');
 
@@ -24,9 +25,8 @@ describe('entity paths', () => {
           readFileSync(resolve(SOURCE_ROOT, file), 'utf8'),
         ),
       );
-    const misplaced = declaring.filter(
-      (file) => !/^[^/]+\/database\/[^/]+\.orm-entity\.ts$/.test(file),
-    );
+    const found = new Set(globSync(entityGlobs(SOURCE_ROOT)));
+    const misplaced = declaring.filter((file) => !found.has(resolve(SOURCE_ROOT, file)));
     expect(declaring.length).toBeGreaterThan(0);
     expect(misplaced).toEqual([]);
   });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { instantSchema } from './scalars.js';
 
 /**
  * One chat item model for every conversation the console draws: a bot's chat
@@ -18,7 +19,7 @@ export const CHAT_ITEM_STATUSES = ['in_progress', 'completed', 'failed'] as cons
 export const chatItemStatusSchema = z.enum(CHAT_ITEM_STATUSES);
 export type ChatItemStatus = z.infer<typeof chatItemStatusSchema>;
 
-const at = z.string().datetime().nullable();
+const at = instantSchema.nullable();
 
 const itemBase = {
   id: z.string().min(1),
@@ -30,7 +31,7 @@ const itemBase = {
 /** What a tool call carries whatever it is: the tool's own name, its words, and its result. */
 const callBase = {
   ...itemBase,
-  /** The tool as the agent named it (`Bash`, `mcp__github__get_issue`, `start_session`). */
+  /** The tool as the agent named it (`Bash`, `mcp__github__get_issue`, `sessions_start`). */
   tool: z.string().min(1),
   /** The tool in words, for a call the chat has no verb for. */
   label: z.string(),

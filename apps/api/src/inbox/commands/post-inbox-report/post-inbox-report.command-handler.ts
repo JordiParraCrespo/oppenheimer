@@ -1,15 +1,18 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import {
   INBOX_REPORT_IMAGE_MAX_BYTES,
   INBOX_REPORT_IMAGE_MIME_TYPES,
   INBOX_REPORT_IMAGES_MAX,
 } from '@oppenheimer/shared';
 import { SESSION_FILE_TYPES, sniffSessionFile } from '@oppenheimer/shared/protocol';
+import {
+  InboxReportImageTooLargeError,
+  InboxReportImageTypeUnsupportedError,
+  InboxTooManyReportImagesError,
+} from '../../application/inbox-errors.factory';
 import type { InboxReportRepositoryPort } from '../../database/inbox-report.repository.port';
-import { InboxErrors } from '../../domain/inbox.errors';
 import { InboxReportEntity, type PostedInboxReportImage } from '../../domain/inbox-report.entity';
 import { isInboxReportImageMimeType } from '../../domain/inbox-report.policy';
 import { INBOX_REPORT_FILES, INBOX_REPORT_REPOSITORY } from '../../inbox.di-tokens';
@@ -36,7 +39,7 @@ export class PostInboxReportCommandHandler
     const { organizationId, userId, title, body, source, link, images } = command;
     requireOrganization(organizationId);
     if (images.length > INBOX_REPORT_IMAGES_MAX) {
-      throw new AppError(InboxErrors.TOO_MANY_REPORT_IMAGES, {
+      throw new InboxTooManyReportImagesError({
         detail: `${images.length} pictures; a report carries at most ${INBOX_REPORT_IMAGES_MAX}.`,
         extensions: { maxImages: INBOX_REPORT_IMAGES_MAX },
       });
@@ -66,14 +69,14 @@ export class PostInboxReportCommandHandler
 
   private judge({ data, name }: PostedInboxReportFile): PostedInboxReportImage {
     if (data.length > INBOX_REPORT_IMAGE_MAX_BYTES) {
-      throw new AppError(InboxErrors.REPORT_IMAGE_TOO_LARGE, {
+      throw new InboxReportImageTooLargeError({
         detail: `${name || 'A picture'} is ${data.length} bytes; the limit is ${INBOX_REPORT_IMAGE_MAX_BYTES}.`,
         extensions: { maxBytes: INBOX_REPORT_IMAGE_MAX_BYTES },
       });
     }
     const mimeType = sniffSessionFile(data);
     if (!mimeType || !isInboxReportImageMimeType(mimeType)) {
-      throw new AppError(InboxErrors.REPORT_IMAGE_TYPE_UNSUPPORTED, {
+      throw new InboxReportImageTypeUnsupportedError({
         detail: `Use one of: ${INBOX_REPORT_IMAGE_MIME_TYPES.join(', ')}.`,
         extensions: { acceptedMimeTypes: [...INBOX_REPORT_IMAGE_MIME_TYPES] },
       });

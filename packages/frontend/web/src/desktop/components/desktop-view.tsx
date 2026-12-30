@@ -1,4 +1,10 @@
-import { Button, cn, IconButton, StatusDot } from '@oppenheimer/design-system-web';
+import {
+  Button,
+  cn,
+  IconButton,
+  StatusDot,
+  type StatusState,
+} from '@oppenheimer/design-system-web';
 import {
   EyeIcon,
   MaximizeIcon,
@@ -8,8 +14,18 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useDesktop } from '../hooks/use-desktop';
 import { useFullscreen } from '../hooks/use-fullscreen';
-import type { DesktopChannel } from '../lib/desktop-channel';
+import type { DesktopChannel, DesktopViewStatus } from '../lib/desktop-channel';
 import { DesktopNotice } from './desktop-notice';
+
+/** The bar's dot for where the desktop is. */
+const DOT_STATE: Record<DesktopViewStatus, StatusState> = {
+  connecting: 'pending',
+  live: 'running',
+  offline: 'pending',
+  unavailable: 'failed',
+  ended: 'pending',
+  dropped: 'pending',
+};
 
 /**
  * A host's own desktop, live: a bar naming it and saying whether the reader
@@ -51,7 +67,7 @@ export function DesktopView({
     >
       <div className="flex min-h-9 items-center gap-2 border-b border-border-subtle px-3">
         <StatusDot
-          state={live ? 'running' : state.status === 'unavailable' ? 'failed' : 'pending'}
+          state={DOT_STATE[state.status]}
           pulse={state.status === 'connecting' || state.status === 'dropped'}
           density="compact"
           className="min-w-0 flex-1"

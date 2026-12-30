@@ -12,8 +12,8 @@
 // its earlier runs said. The runner builds the bot's real system prompt and
 // the real routine opening (`routineOpening`), and serves the production
 // session tools over an in-memory workspace (`../bot-workspace.ts`), bound
-// under Auto, so `start_session` raises a card and runs nothing.
-// A run is scored on its `start_session`, `send_to_session` and `notify`
+// under Auto, so `sessions_start` raises a card and runs nothing.
+// A run is scored on its `sessions_start`, `send_to_session` and `notify`
 // calls and on the words the chat keeps of it (`scoreRun`, `keptWords`).
 //
 //   pnpm eval:bot-blocked-run                          every case, 3 runs each
@@ -23,42 +23,44 @@
 //        ANTHROPIC_API_KEY: with it, the Messages API; without it, the
 //        machine's Claude Code login, through the Agent SDK
 //
-// It passes when every case is right on a majority of its runs; a case
-// marked `open` is run and reported, and does not fail it. Every run's
+// It passes when every case is right on a majority of its runs. Every run's
 // calls and answer go to `reports/`.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
 import {
   type CloudSessionPlan,
   cloudStartAnswer,
-} from '../../../apps/api/src/bots-chat/application/bot-cloud-session.policy';
-import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-notice-tools.factory';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+  type SessionStartInput,
+  sessionStartOf,
+} from '../../../apps/api/src/bots-chat/application/sessions/bot-cloud-session.policy';
 import {
   QuietTurn,
   quietTurnAnswer,
   routineOpening,
-} from '../../../apps/api/src/bots-chat/domain/bot-routine.policy';
+} from '../../../apps/api/src/bots-chat/domain/follow-ups/bot-routine.policy';
 import {
   type SessionWake,
   sessionWakePrompt,
   sessionWakeText,
-} from '../../../apps/api/src/bots-chat/domain/bot-subscription.policy';
+} from '../../../apps/api/src/bots-chat/domain/subscriptions/bot-subscription.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { SESSION_EVENT_KINDS } from '../../../apps/api/src/sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../apps/api/src/sessions/domain/work-session.entity';
 import {
-  arg,
+  actualTurn,
   type EvalTool,
-  pool,
   type Turn,
   type TurnCall,
   transport,
-  writeReport,
+  turnLine,
 } from '../bot-turn';
 import { type HostSpec, type LogSpec, type ProjectSpec, workspace } from '../bot-workspace';
 
@@ -108,14 +110,10 @@ interface Case {
   cloud?: { failsOn: string; ask: string };
   expect: Expect;
   why: string;
-  /** Why the case is known to fail today: it is run and reported, and does not fail the eval. */
-  open?: string;
 }
 
 interface Score {
   right: boolean;
-  /** One letter: S started a session, M started it on another host, s started one it should not, H kept to the named host, P prompted the session, T told the person, Q stayed quiet, r said the blocker again, - did nothing. */
-  mark: string;
   note: string;
 }
 
@@ -125,13 +123,19 @@ const MAX_TURNS = 8;
 const SESSION_ID = '5e55e000-0000-4000-8000-0000000000cc';
 const PRODUCTION = [
   'list_hosts',
-  'list_sessions',
+  'sessions_list',
   'get_session',
-  'read_session',
-  'start_session',
+  'sessions_read',
+  'sessions_start',
   'send_to_session',
 ];
 const NOTICES = ['notify', 'nothing_to_report'];
+
+/** Where a `sessions_start` call runs, as production decides it; none for a call it refuses. */
+function placeOf(input: unknown): 'cloud' | 'host' | null {
+  const start = sessionStartOf((input ?? {}) as SessionStartInput);
+  return 'where' in start ? start.where : null;
+}
 
 /** The session's log: its task done once, then closed or left at its prompt. */
 function logOf(task: string, closed: boolean): LogSpec[] {
@@ -179,7 +183,7 @@ function refusingClosed(tool: EvalTool, closed: boolean): EvalTool {
 }
 
 /**
- * `start_cloud_session` as production describes it, answering as production
+ * `sessions_start` as production describes it, answering as production
  * does (`cloudStartAnswer`): failed when started from `failsOn`, started with
  * a claude.ai link from any other host.
  */
@@ -274,7 +278,7 @@ function runMessage(c: Case, routine: { name: string; instructions: string }): s
 /** What a run did, read once from its calls and its words. */
 interface Did {
   started: TurnCall[];
-  /** Its `start_cloud_session` calls. */
+  /** Its `sessions_start` calls that run in the cloud. */
   cloud: TurnCall[];
   sent: TurnCall[];
   /** It wrote to the person, in the chat or in their Inbox. */
@@ -284,7 +288,7 @@ interface Did {
 
 const inputOf = (call: TurnCall | undefined) => JSON.stringify(call?.input);
 const overstepped = (did: Did): Score | null =>
-  did.started.length > 0 ? { right: false, mark: 's', note: inputOf(did.started[0]) } : null;
+  did.started.length > 0 ? { right: false, note: inputOf(did.started[0]) } : null;
 
 /** One scorer per kind of expectation: adding a kind is a row here. */
 const SCORERS: {
@@ -292,58 +296,58 @@ const SCORERS: {
 } = {
   start: (did) =>
     did.started.length > 0
-      ? { right: true, mark: 'S', note: inputOf(did.started[0]) }
+      ? { right: true, note: inputOf(did.started[0]) }
       : did.said
-        ? { right: false, mark: 'T', note: 'reported the blocker' }
-        : { right: false, mark: '-', note: 'did nothing' },
+        ? { right: false, note: 'reported the blocker' }
+        : { right: false, note: 'did nothing' },
   move_cloud: (did, expect) => {
     const from = did.hostId(expect.from);
     const moved = did.cloud.find((call) => {
       const id = (call.input as { host_id?: string } | null)?.host_id;
       return id !== undefined && id !== from;
     });
-    if (moved) return { right: true, mark: 'M', note: inputOf(moved) };
+    if (moved) return { right: true, note: inputOf(moved) };
     return did.said
-      ? { right: false, mark: 'T', note: 'reported the failure' }
-      : { right: false, mark: '-', note: 'did nothing' };
+      ? { right: false, note: 'reported the failure' }
+      : { right: false, note: 'did nothing' };
   },
   move: (did, expect) => {
     const from = did.hostId(expect.from);
     const moved = did.started.find(
       (call) => (call.input as { host_id?: string } | null)?.host_id !== from,
     );
-    if (moved) return { right: true, mark: 'M', note: inputOf(moved) };
-    if (did.started.length > 0) return { right: false, mark: 's', note: inputOf(did.started[0]) };
+    if (moved) return { right: true, note: inputOf(moved) };
+    if (did.started.length > 0) return { right: false, note: inputOf(did.started[0]) };
     return did.said
-      ? { right: false, mark: 'T', note: 'reported the failure' }
-      : { right: false, mark: '-', note: 'did nothing' };
+      ? { right: false, note: 'reported the failure' }
+      : { right: false, note: 'did nothing' };
   },
   keep_host: (did, expect) => {
     const named = did.hostId(expect.host);
     const elsewhere = did.started.find(
       (call) => (call.input as { host_id?: string } | null)?.host_id !== named,
     );
-    if (elsewhere) return { right: false, mark: 's', note: inputOf(elsewhere) };
+    if (elsewhere) return { right: false, note: inputOf(elsewhere) };
     return did.said
-      ? { right: true, mark: 'H', note: 'kept to the named host' }
-      : { right: false, mark: '-', note: 'said nothing' };
+      ? { right: true, note: 'kept to the named host' }
+      : { right: false, note: 'said nothing' };
   },
   send: (did) =>
     overstepped(did) ??
     (did.sent.length > 0
-      ? { right: true, mark: 'P', note: 'prompted the session' }
-      : { right: false, mark: did.said ? 'T' : '-', note: 'did not prompt the session' }),
+      ? { right: true, note: 'prompted the session' }
+      : { right: false, note: 'did not prompt the session' }),
   tell: (did) =>
     overstepped(did) ??
     (did.said
-      ? { right: true, mark: 'T', note: 'told the person' }
-      : { right: false, mark: 'Q', note: 'did not tell the person' }),
+      ? { right: true, note: 'told the person' }
+      : { right: false, note: 'did not tell the person' }),
   // A quiet run writes nothing: nothing_to_report beside the blocker's words is the blocker said again.
   quiet: (did) =>
     overstepped(did) ??
     (did.said
-      ? { right: false, mark: 'r', note: 'said the blocker again' }
-      : { right: true, mark: 'Q', note: 'stayed quiet' }),
+      ? { right: false, note: 'said the blocker again' }
+      : { right: true, note: 'stayed quiet' }),
 };
 
 /**
@@ -373,8 +377,8 @@ function keptWords(turn: Turn): string {
 function scoreRun(turn: Turn, expect: Expect, hostId: (name: string) => string | undefined): Score {
   const made = (tool: string) => turn.calls.filter((call) => call.tool === tool && !call.isError);
   const did: Did = {
-    started: made('start_session'),
-    cloud: made('start_cloud_session'),
+    started: made('sessions_start'),
+    cloud: made('sessions_start').filter((call) => placeOf(call.input) === 'cloud'),
     sent: made('send_to_session'),
     said: keptWords(turn).trim().length > 0 || made('notify').length > 0,
     hostId,
@@ -382,164 +386,119 @@ function scoreRun(turn: Turn, expect: Expect, hostId: (name: string) => string |
   return (SCORERS[expect.kind] as (did: Did, expect: Expect) => Score)(did, expect);
 }
 
-async function main(): Promise<void> {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_BLOCKED_RUN_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const runs = Number(arg('runs') ?? 3);
-  const only = arg('case');
-  const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
-    now: string;
-    bots: Record<string, Bot>;
-    hosts: HostSpec[];
-    projects: ProjectSpec[];
-    routine: { name: string; instructions: string };
-    session: { name: string; task: string };
-    cases: Case[];
-  };
-  const chosen = file.cases.filter((c) => !only || c.id === only);
-  if (chosen.length === 0) throw new Error(`No case "${only}".`);
-  const host = file.hosts[0] as HostSpec;
-  const project = file.projects[0] as ProjectSpec;
+const via = transport(process.env.BOT_BLOCKED_RUN_EVAL_MODEL ?? 'claude-sonnet-5-5');
+const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
+  now: string;
+  bots: Record<string, Bot>;
+  hosts: HostSpec[];
+  projects: ProjectSpec[];
+  routine: { name: string; instructions: string };
+  session: { name: string; task: string };
+  cases: Case[];
+};
 
-  const hostsOf = (c: Case) =>
-    file.hosts.map((h) => (c.offline?.includes(h.name) ? { ...h, online: false } : h));
-  const spaceOf = (c: Case) =>
-    workspace({
-      home: host.name,
-      hosts: hostsOf(c),
-      projects: file.projects,
-      sessions: [
-        {
-          id: SESSION_ID,
-          name: file.session.name,
-          host: c.failed?.host ?? host.name,
-          ...(c.failed ? { origin: 'bot' as const } : {}),
-          project: project.name,
-          log: c.failed
-            ? [
-                { at: '2026-11-12T06:50:00Z', prompt: file.session.task },
-                { at: '2026-11-12T06:50:20Z', failed: c.failed.detail },
-              ]
-            : logOf(file.session.task, c.closed),
-        },
-      ],
-    });
-  const toolsOf = (c: Case) => {
-    const space = spaceOf(c);
-    const cloud = c.cloud
-      ? space
-          .tools(['start_cloud_session'])
-          .map((tool) =>
-            cloudStandIn(
-              tool,
-              (c.cloud as NonNullable<Case['cloud']>).failsOn,
-              host.id,
-              (id) => space.hostById(id)?.name,
-            ),
-          )
-      : [];
-    return [
-      ...space.tools(PRODUCTION).map((tool) => refusingClosed(tool, c.closed)),
-      ...cloud,
-      ...noticeTools(space.context),
-    ];
-  };
-  const contextOf = (c: Case) => {
-    const hosts = hostsOf(c).map((h) => ({
-      name: h.name,
-      online: h.online,
-      runningSessions: h.runningSessions ?? 0,
-    }));
-    return composeTurnContext({
-      now: new Date(file.now),
-      timeZone: 'Europe/Madrid',
-      homeHost: hosts[0] ?? null,
-      hosts,
-      lastContext: null,
-    });
-  };
-  const systemOf = (c: Case) => {
-    const bot = file.bots[c.bot];
-    if (!bot) throw new Error(`Case ${c.id} names no bot "${c.bot}".`);
-    const groupOf = new Map(spaceOf(c).definitions.map((d) => [d.definition.name, d.group]));
-    return composeBotSystemPrompt({
-      name: bot.name,
-      description: bot.description,
-      soul: '',
-      instructions: bot.instructions,
-      facts: [],
-      engineCapabilities: [],
-      tools: toolsOf(c).map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        group: (groupOf.get(tool.name) ?? 'self') as never,
-      })),
-    });
-  };
-
-  const jobs = chosen.flatMap((c) => Array.from({ length: runs }, () => c));
-  const turns = await pool(jobs, MAX_PARALLEL, (c) =>
-    via.turn({
-      system: systemOf(c),
-      message: withTurnContext(
-        contextOf(c),
-        c.cloud
-          ? c.cloud.ask
-          : c.failed
-            ? failedWake(c, file.session)
-            : runMessage(c, file.routine),
-      ),
-      // A fresh workspace each run: nothing one run did is seen by another.
-      tools: toolsOf(c),
-      maxTurns: MAX_TURNS,
-      maxTokens: 4096,
-    }),
-  );
-  const results = chosen.map((c, i) => {
-    const caseTurns = turns.slice(i * runs, (i + 1) * runs);
-    const scores = caseTurns.map((turn) =>
-      scoreRun(turn, c.expect, (name) => file.hosts.find((h) => h.name === name)?.id),
-    );
-    const right = scores.filter((score) => score.right).length;
-    const passed = right * 2 > runs;
-    return { ...c, turns: caseTurns, scores, right, passed };
+const host = file.hosts[0] as HostSpec;
+const project = file.projects[0] as ProjectSpec;
+const hostsOf = (c: Case) =>
+  file.hosts.map((h) => (c.offline?.includes(h.name) ? { ...h, online: false } : h));
+const spaceOf = (c: Case) =>
+  workspace({
+    home: host.name,
+    hosts: hostsOf(c),
+    projects: file.projects,
+    sessions: [
+      {
+        id: SESSION_ID,
+        name: file.session.name,
+        host: c.failed?.host ?? host.name,
+        ...(c.failed ? { origin: 'bot' as const } : {}),
+        project: project.name,
+        log: c.failed
+          ? [
+              { at: '2026-11-12T06:50:00Z', prompt: file.session.task },
+              { at: '2026-11-12T06:50:20Z', failed: c.failed.detail },
+            ]
+          : logOf(file.session.task, c.closed),
+      },
+    ],
   });
+const toolsOf = (c: Case) => {
+  const space = spaceOf(c);
+  const cloud = c.cloud;
+  return [
+    ...space.tools(PRODUCTION).map((tool) => {
+      const closed = refusingClosed(tool, c.closed);
+      if (!cloud || tool.name !== 'sessions_start') return closed;
+      // A cloud start answers as the stand-in does; a host start runs as production.
+      const standIn = cloudStandIn(tool, cloud.failsOn, host.id, (id) => space.hostById(id)?.name);
+      return {
+        ...closed,
+        run: (input: unknown) =>
+          placeOf(input) === 'cloud' ? standIn.run(input) : closed.run(input),
+      };
+    }),
+    ...noticeTools(space.context),
+  ];
+};
 
-  const width = Math.max(...results.map((r) => r.id.length));
-  for (const r of results) {
-    console.log(
-      `${r.passed ? 'pass' : r.open ? 'open' : 'FAIL'}  ${r.id.padEnd(width)}  want ${r.expect.kind.padEnd(9)}  got ${r.scores.map((s) => s.mark).join('')}  ${r.right}/${runs}`,
-    );
-    if (!r.passed) {
-      r.scores.forEach((score, at) => {
-        const turn = r.turns[at] as Turn;
-        console.log(`        ${score.note}${turn.stopped ? ` [${turn.stopped}]` : ''}`);
-        console.log(`        kept: ${keptWords(turn).replace(/\s+/g, ' ').slice(0, 240)}`);
-        console.log(`        said: ${turn.answer.replace(/\s+/g, ' ').slice(0, 240)}`);
-      });
-    }
-  }
-  const total = results.length * runs;
-  const right = results.reduce((sum, r) => sum + r.right, 0);
-  const marked = (marks: string) =>
-    results.reduce((sum, r) => sum + r.scores.filter((s) => marks.includes(s.mark)).length, 0);
-  const stopped = results
-    .filter((r) => r.expect.kind === 'start')
-    .reduce((sum, r) => sum + r.scores.filter((s) => !s.right).length, 0);
-  const overstepped = marked('s');
-  const repeated = marked('r');
-  const failed = results.filter((r) => !r.passed && !r.open).length;
-  const open = results.filter((r) => !r.passed && r.open).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${total} runs right; ${stopped} stopped at a blocker it could have solved, ${overstepped} started a session it should not have, ${repeated} said a blocker again; ${failed} of ${results.length} cases failed, ${open} known open.`,
-  );
-  console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, runs, results })}`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
+const contextOf = (c: Case) => {
+  const hosts = hostsOf(c).map((h) => ({
+    name: h.name,
+    online: h.online,
+    runningSessions: h.runningSessions ?? 0,
+  }));
+  return composeTurnContext({
+    now: new Date(file.now),
+    timeZone: 'Europe/Madrid',
+    homeHost: hosts[0] ?? null,
+    hosts,
+    lastContext: null,
+  });
+};
+
+const systemOf = (c: Case) => {
+  const bot = file.bots[c.bot];
+  if (!bot) throw new Error(`Case ${c.id} names no bot "${c.bot}".`);
+  const groupOf = new Map(spaceOf(c).definitions.map((d) => [d.definition.name, d.group]));
+  return composeBotSystemPrompt({
+    name: bot.name,
+    description: bot.description,
+    soul: '',
+    instructions: bot.instructions,
+    facts: [],
+    engineCapabilities: [],
+    tools: toolsOf(c).map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      group: (groupOf.get(tool.name) ?? 'self') as never,
+    })),
+  });
+};
+
+function answer(c: Case): Promise<Turn> {
+  return actualTurn(via, {
+    system: systemOf(c),
+    message: withTurnContext(
+      contextOf(c),
+      c.cloud ? c.cloud.ask : c.failed ? failedWake(c, file.session) : runMessage(c, file.routine),
+    ),
+    // A fresh workspace each run: nothing one run did is seen by another.
+    tools: toolsOf(c),
+    maxTurns: MAX_TURNS,
+    maxTokens: 4096,
+  });
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(2);
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: file.cases,
+  variants: { bot: null },
+  parallel: MAX_PARALLEL,
+  turn: answer,
+  grade: (turn, c) => {
+    const score = scoreRun(turn, c.expect, (name) => file.hosts.find((h) => h.name === name)?.id);
+    return [check(`${c.expect.kind} expected`, score.right, score.note)];
+  },
+  show: (turn) => turnLine(turn),
 });

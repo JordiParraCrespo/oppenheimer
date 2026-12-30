@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
-import type { PullRequestListingPort } from '../../../github/application/pull-request-listing.port';
+import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
+import type { PullRequestListingPort } from '../../../github/application/pull-requests/pull-request-listing.port';
 import { PULL_REQUEST_DIRECTORY, PULL_REQUEST_LISTINGS } from '../../../github/github.di-tokens';
 import { KeptAnalyticsResolver } from '../../application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from '../../application/project-repositories.resolver';
@@ -11,7 +11,8 @@ import type {
   PullRequestAnalyticsProjectDto,
   PullRequestAnalyticsResponseDto,
 } from '../../dtos/pull-request-analytics.response.dto';
-import { PullRequestMapper } from '../../pull-request.mapper';
+import { PullRequestKeptAnalyticsResponseMapper } from '../../dtos/pull-request-kept-analytics-response.mapper';
+import { PullRequestLiveAnalyticsResponseMapper } from '../../dtos/pull-request-live-analytics-response.mapper';
 import { FindPullRequestAnalyticsQuery } from './find-pull-request-analytics.query';
 
 /**
@@ -30,7 +31,8 @@ export class FindPullRequestAnalyticsQueryHandler
     @Inject(PULL_REQUEST_LISTINGS)
     private readonly listings: PullRequestListingPort,
     private readonly watched: WatchedRepositoriesResolver,
-    private readonly mapper: PullRequestMapper,
+    private readonly mapper: PullRequestLiveAnalyticsResponseMapper,
+    private readonly keptMapper: PullRequestKeptAnalyticsResponseMapper,
     private readonly projects: ProjectRepositoriesResolver,
     private readonly kept: KeptAnalyticsResolver,
   ) {}
@@ -45,7 +47,7 @@ export class FindPullRequestAnalyticsQueryHandler
     const window = analyticsWindow(range, now, timeZone);
     const empty = (project: PullRequestAnalyticsProjectDto | null) => ({
       ...this.mapper.toEmptyAnalytics({ range, window, now, project }),
-      ...this.kept.empty(),
+      ...this.keptMapper.toResponse(this.kept.empty()),
     });
     // Looked up before anything else, so a project the caller cannot see is
     // refused the same way whatever they watch.
@@ -78,12 +80,9 @@ export class FindPullRequestAnalyticsQueryHandler
     // the waiting breakdown are what was read, and deepen over the next few
     // reads as more parts land in the cache.
     //
-    // A budget each, because the two halves answer different questions: the
-    // waiting breakdown is the open pull requests', the lane mix and the
-    // medians mostly the closed ones'. Sharing one made which half got the
-    // slots depend on whichever Redis miss resumed first, so a view could
-    // spend everything on open rows and draw no lane mix at all, or the
-    // reverse, with nothing in the code saying which.
+    // A budget each: the waiting breakdown is the open pull requests', the lane
+    // mix and the medians mostly the closed ones'. With one budget, a view could
+    // spend everything on open rows and draw no lane mix, or the reverse.
     // Our own rows over the same repositories, read beside GitHub's.
     const [open, closed, kept] = await Promise.all([
       Promise.all(
@@ -108,10 +107,13 @@ export class FindPullRequestAnalyticsQueryHandler
       counted: closed.counted,
       viewerLogin,
       now,
-      complete: closed.complete,
+      complete: closed.complete && !open.some((read) => read.stoppedShort),
       unreadable: this.mapper.toUnreadable([...open, ...closed.pulls]),
       project,
     });
-    return { ...live, ...this.kept.answer(kept, repositories, closed.counted) };
+    return {
+      ...live,
+      ...this.keptMapper.toResponse(this.kept.answer(kept, repositories, closed.counted)),
+    };
   }
 }

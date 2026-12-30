@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import {
   BOT_AVATAR_COLORS,
   BOT_DESCRIPTION_MAX,
@@ -14,19 +14,21 @@ import {
   BOT_NAME_MAX,
   BOT_PERMISSIONS,
   BOT_PROVIDERS,
+  BOT_RUNTIMES,
   BOT_SECTIONS,
   type BotAvatarColor,
   type BotFace,
   type BotPermission,
   type BotProvider,
+  type BotRuntime,
   type BotSection,
   type BotUrgentChannel,
   botModelOf,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type { Placement } from './bot.types';
-import { BOT_DEFAULT_PERMISSION } from './bot-creation.policy';
 import { resolveBotEngine } from './bot-launch.policy';
+import { BOT_DEFAULT_PERMISSION } from './creation/bot-creation.policy';
 
 export interface BotProps {
   organizationId: string;
@@ -39,7 +41,7 @@ export interface BotProps {
   name: string;
   description: string;
   avatarColor: BotAvatarColor;
-  /** The face its owner picked; null (or absent) wears the one its id picks. */
+  /** The drawn face picked before bots were characters; kept for the clients that send it. */
   avatarFace?: BotFace | null;
   /** The sidebar group it sits in; null is ungrouped. */
   groupId: string | null;
@@ -55,6 +57,8 @@ export interface BotProps {
   permission: BotPermission;
   /** Whether what it decides to remember is saved without asking. */
   learnAutomatically: boolean;
+  /** Where its owner turns run: in the API, or as Claude Code in its home on its home host. */
+  runtime?: BotRuntime;
   /** Where its urgent notices also go, in the owner's own chat there; null for the Inbox alone. */
   urgentNoticesTo: BotUrgentChannel | null;
   /** The console sections it shows in beside Employees, each once; none when absent. */
@@ -102,6 +106,7 @@ export interface BotEdit {
   permission?: BotPermission;
   learnAutomatically?: boolean;
   urgentNoticesTo?: BotUrgentChannel | null;
+  runtime?: BotRuntime;
   sections?: readonly BotSection[];
 }
 
@@ -119,6 +124,7 @@ export type BotEditedField =
   | 'permission'
   | 'learnAutomatically'
   | 'urgentNoticesTo'
+  | 'runtime'
   | 'sections';
 
 /**
@@ -209,6 +215,7 @@ export class BotEntity extends AggregateRoot<BotProps> {
         effort: source.effort,
         permission: source.permission,
         learnAutomatically: source.learnAutomatically,
+        runtime: source.runtime,
         urgentNoticesTo: null,
         sections: source.sections,
       },
@@ -270,6 +277,9 @@ export class BotEntity extends AggregateRoot<BotProps> {
   get urgentNoticesTo(): BotUrgentChannel | null {
     return this.props.urgentNoticesTo;
   }
+  get runtime(): BotRuntime {
+    return this.props.runtime ?? 'oppenheimer';
+  }
   get sections(): readonly BotSection[] {
     return this.props.sections ?? [];
   }
@@ -328,6 +338,10 @@ export class BotEntity extends AggregateRoot<BotProps> {
     if (changes.urgentNoticesTo !== undefined) {
       props.urgentNoticesTo = changes.urgentNoticesTo;
       edited.add('urgentNoticesTo');
+    }
+    if (changes.runtime !== undefined) {
+      props.runtime = changes.runtime;
+      edited.add('runtime');
     }
     if (changes.sections !== undefined) {
       props.sections = inSectionOrder(changes.sections);
@@ -405,6 +419,9 @@ export class BotEntity extends AggregateRoot<BotProps> {
     }
     if (botModelOf(props.provider, props.model) === undefined) {
       throw new ArgumentInvalidException(`${props.model} is not a ${props.provider} model`);
+    }
+    if (props.runtime !== undefined && !BOT_RUNTIMES.includes(props.runtime)) {
+      throw new ArgumentInvalidException(`${props.runtime} is not where a bot runs`);
     }
     if (!Number.isInteger(props.position) || props.position < 0) {
       throw new ArgumentInvalidException('A position is a whole number from 0');

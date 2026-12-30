@@ -2,28 +2,28 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { APIError } from 'better-auth/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const api = vi.hoisted(() => ({
+  createOrganization: vi.fn(),
+  updateOrganization: vi.fn(),
+  deleteOrganization: vi.fn(),
+  setActiveOrganization: vi.fn(),
+  listOrganizations: vi.fn(),
+  getFullOrganization: vi.fn(),
+  checkOrganizationSlug: vi.fn(),
+  addMember: vi.fn(),
+  removeMember: vi.fn(),
+  updateMemberRole: vi.fn(),
+  leaveOrganization: vi.fn(),
+}));
+
 vi.mock('../../../auth/infrastructure/better-auth.config', () => ({
   auth: {
-    api: {
-      createOrganization: vi.fn(),
-      updateOrganization: vi.fn(),
-      deleteOrganization: vi.fn(),
-      setActiveOrganization: vi.fn(),
-      listOrganizations: vi.fn(),
-      getFullOrganization: vi.fn(),
-      checkOrganizationSlug: vi.fn(),
-      addMember: vi.fn(),
-      removeMember: vi.fn(),
-      updateMemberRole: vi.fn(),
-      leaveOrganization: vi.fn(),
-    },
+    api,
   },
 }));
 
-import { auth } from '../../../auth/infrastructure/better-auth.config';
 import { OrganizationAuthGateway } from '../organization-auth.gateway';
 
-const api = auth.api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const headers: IncomingHttpHeaders = { cookie: 'session=abc' };
 
 const orgRecord = {

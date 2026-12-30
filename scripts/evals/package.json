@@ -1,0 +1,24 @@
+{
+  "name": "@oppenheimer/evals",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The evals: real prompts, real tools and a real model over a set of cases",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.355",
+    "@anthropic-ai/sdk": "^0.134.0",
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "@nestjs/cqrs": "^11.0.3",
+    "@oppenheimer/api": "workspace:*",
+    "@oppenheimer/backend-agents": "workspace:*",
+    "@oppenheimer/backend-authz": "workspace:*",
+    "@oppenheimer/backend-core": "workspace:*",
+    "@oppenheimer/evals-sdk": "workspace:*",
+    "@oppenheimer/shared": "workspace:*",
+    "@oppenheimer/tsconfig": "workspace:^",
+    "@types/node": "^22.20.1",
+    "typescript": "^6.0.3"
+  }
+}

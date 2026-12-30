@@ -5,13 +5,13 @@ import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
-import { BotLoopMapper } from '../bot-loop.mapper';
-import { BotMessageMapper } from '../bot-message.mapper';
-import type { BotLoopEntity } from '../domain/bot-loop.entity';
-import { LOOP_KEY_PREFIX } from '../domain/bot-loop.policy';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
+import type { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
+import { LOOP_KEY_PREFIX } from '../domain/follow-ups/bot-loop.policy';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import { BotLoopMapper } from './bot-loop.mapper';
 import { BotLoopOrmEntity } from './bot-loop.orm-entity';
 import type { BotLoopRepositoryPort } from './bot-loop.repository.port';
+import { BotMessageMapper } from './bot-message.mapper';
 import { insertMessageWithin } from './bot-message.repository';
 
 /** The job that runs a loop's next run when it is due; its payload is `{ loopId, run, at }`. */

@@ -10,7 +10,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { TelegramAccountResponseDto } from '../../dtos/telegram-account.response.dto';
-import { TelegramAccountMapper } from '../../telegram-account.mapper';
+import { TelegramAccountResponseMapper } from '../../dtos/telegram-account-response.mapper';
 import {
   FindTelegramAccountsQuery,
   type TelegramAccountView,
@@ -25,7 +25,7 @@ import {
 export class FindTelegramAccountsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: TelegramAccountMapper,
+    private readonly mapper: TelegramAccountResponseMapper,
   ) {}
 
   @Get('accounts')
@@ -37,6 +37,7 @@ export class FindTelegramAccountsHttpController {
     description:
       'Every Telegram bot the caller connected on one of their hosts, oldest first: its name, its `@username`, how it stands, and whether its host is online. Never its token.',
   })
+  // Bounded: at most TELEGRAM_ACCOUNTS_MAX (3) per person, checked on link
   @ApiResponse({ status: 200, type: [TelegramAccountResponseDto] })
   async find(@CurrentAccessScope() scope: AccessScope): Promise<TelegramAccountResponseDto[]> {
     const views = await this.queryBus.execute<FindTelegramAccountsQuery, TelegramAccountView[]>(

@@ -49,7 +49,12 @@ test('a cloud session starts on the host, keeps nothing there, and takes its sta
   expect(started[3]).toBe(task);
   // The checkout it ran in is gone, and no session folder was made.
   expect(box.host.exec(`test -e '${started[1]}' && echo kept || echo gone`)).toBe('gone');
-  expect(box.host.exec('ls ~/oppenheimer/*/*/sessions 2>/dev/null | wc -l').trim()).toBe('0');
+  // (The workspace's own folder is there either way, with its two notes in it.)
+  expect(
+    box.host
+      .exec('find ~/oppenheimer/*/*/sessions.noindex -mindepth 1 -maxdepth 1 -type d | wc -l')
+      .trim(),
+  ).toBe('0');
 
   // The extension reports with a personal token, as a person connects it:
   // `sessions:write`, pinned to the workspace whose sessions it reports on.

@@ -1,0 +1,40 @@
+
+  master /t/gk/app                                                                  18k / 500k │ [Dashboard]
+
+
+     ❯ run it                                                                                      3:28 PM
+
+
+     ◆ Thought for 0.2s
+
+     Let me look.                                                                                  3:28 PM
+
+     ◆ Running read the wallet
+
+
+
+
+
+
+
+
+
+
+
+
+    ◆ Read the wallet… 2.1s                                                            2.5s ⇣18.6k [↓][stop]
+
+  ┃
+  ┃  ›  Read the wallet
+  ┃  │ cat wallet.js && exit 3
+  ┃  ← widen scope · e edit pattern
+  ┃
+  ┃  2 (●) Yes, proceed
+  ┃  3 (○) No, reject (type to add feedback)
+  ┃  4 (○) Never allow: exit 3
+  ┃  5 (○) Always allow: exit 3
+  ┃    (○) Yes, and don't ask again for anything (always-approve mode)
+  ┃
+
+  2/5:select  │  Tab:next option  │  ←:scope  │  e:edit pattern  │  Ctrl+c:cancel  │  Esc:scrollback
+

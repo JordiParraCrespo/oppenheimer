@@ -175,7 +175,7 @@ func (s *Server) Create(ctx context.Context, name, dir, command string, env map[
 // the window for good: tmux renames a window it named itself after whatever
 // runs in it, and one named here keeps saying which agent it holds.
 func (s *Server) NewWindow(ctx context.Context, name, dir, title string) (int, error) {
-	args := []string{"new-window", "-d", "-t", name + ":", "-c", dir, "-P", "-F", "#{window_index}"}
+	args := []string{"new-window", "-d", "-t", "=" + name + ":", "-c", dir, "-P", "-F", "#{window_index}"}
 	if title != "" {
 		args = append(args, "-n", title)
 	}
@@ -206,7 +206,7 @@ func (s *Server) Kill(ctx context.Context, name string) error {
 			_, _ = s.run(ctx, "kill-session", "-t", view) //nolint:errcheck // gone already is fine
 		}
 	}
-	out, err := s.run(ctx, "kill-session", "-t", name)
+	out, err := s.run(ctx, "kill-session", "-t", "="+name)
 	if err == nil || noServer(out) || strings.Contains(out, "can't find session") {
 		return nil
 	}
@@ -306,7 +306,7 @@ func parseClients(out string) map[string]int {
 
 // Has reports whether one session exists.
 func (s *Server) Has(ctx context.Context, name string) (bool, error) {
-	out, err := s.run(ctx, "has-session", "-t", name)
+	out, err := s.run(ctx, "has-session", "-t", "="+name)
 	if err == nil {
 		return true, nil
 	}
@@ -381,9 +381,10 @@ func parsePanes(out string) []app.Pane {
 	return panes
 }
 
-// Windows lists a session's windows, marking window 0 as the agent's.
+// Windows lists a session's windows, marking window 0 as the agent's. The name
+// is matched whole: tmux would take a view of a session that is gone for it.
 func (s *Server) Windows(ctx context.Context, name string) ([]domain.Window, error) {
-	out, err := s.command(ctx, "list-windows", "-t", name, "-F", "#{window_index} #{window_name}")
+	out, err := s.command(ctx, "list-windows", "-t", "="+name, "-F", "#{window_index} #{window_name}")
 	if err != nil {
 		return nil, err
 	}

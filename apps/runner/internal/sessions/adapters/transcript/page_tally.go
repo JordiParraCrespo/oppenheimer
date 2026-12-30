@@ -17,7 +17,7 @@ type pageTally struct {
 	dropped int
 	next    int64
 	// byLine counts a line's entries as one against the page's Limit: the
-	// pieces a long text was split into (`claude_page.go`), whose line was
+	// pieces a long text was split into (chat.LineEntries), whose line was
 	// one entry before it was split.
 	byLine bool
 	// counted is what the page's entries count for against its Limit.

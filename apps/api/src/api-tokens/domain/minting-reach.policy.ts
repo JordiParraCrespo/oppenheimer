@@ -1,7 +1,7 @@
 import { missingScopes, type Scope } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
+import type { ScopeContext } from '../../auth/domain/scope-context.types';
 import { allowlistWithin } from './ip-allowlist.policy';
-
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * The reach of the credential a token is minted with, when it is minted with
@@ -16,6 +16,22 @@ export interface MintingCredentialReach {
   expiresAt?: Date | null;
   /** The addresses and CIDR blocks it is accepted from; `null` or empty for any. */
   ipAllowlist?: readonly string[] | null;
+}
+
+/**
+ * The reach of the credential presenting a mint; none for a browser
+ * session. Its bounds are what its resolver stamped (`mintingBounds`).
+ */
+export function mintingReachOf(
+  context: ScopeContext | null | undefined,
+): MintingCredentialReach | undefined {
+  if (!context) return undefined;
+  return {
+    scopes: context.scopes,
+    organizationIds: context.resourceScope.organizationIds,
+    expiresAt: context.mintingBounds.expiresAt,
+    ipAllowlist: context.mintingBounds.ipAllowlist,
+  };
 }
 
 export interface MintingReachRequest {
@@ -81,7 +97,7 @@ export function mintingRefusal(
 /** Whether a token of this lifetime (none: never expires) would outlive `end`. */
 function outlives(end: Date, expiresInDays: number | null | undefined, now: Date): boolean {
   if (expiresInDays == null) return true;
-  return now.getTime() + expiresInDays * MILLISECONDS_PER_DAY > end.getTime();
+  return Time.fromDate(now).add(Duration.days(expiresInDays)).isAfter(Time.fromDate(end));
 }
 
 /** No pin, or one outside the minting credential's; a credential with no pin reaches all. */

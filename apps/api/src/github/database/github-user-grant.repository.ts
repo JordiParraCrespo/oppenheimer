@@ -26,9 +26,25 @@ export class GithubUserGrantRepository implements GithubUserGrantRepositoryPort 
     );
   }
 
-  async deleteByUserId(userId: string): Promise<void> {
-    await this.repository.delete({ userId });
+  async replace(read: GithubUserGrantRecord, refreshed: GithubUserGrantRecord): Promise<boolean> {
+    const { accessTokenSealed, accessExpiresAt, refreshTokenSealed, refreshExpiresAt } = refreshed;
+    const result = await this.repository.update(sameGrant(read), {
+      accessTokenSealed,
+      accessExpiresAt,
+      refreshTokenSealed,
+      refreshExpiresAt,
+    });
+    return result.affected === 1;
   }
+
+  async drop(read: GithubUserGrantRecord): Promise<void> {
+    await this.repository.delete(sameGrant(read));
+  }
+}
+
+/** The row while it holds the grant that was read: every sealing of a token is its own bytes. */
+function sameGrant({ userId, accessTokenSealed }: GithubUserGrantRecord) {
+  return { userId, accessTokenSealed };
 }
 
 function toRecord(record: GithubUserGrantOrmEntity): GithubUserGrantRecord {

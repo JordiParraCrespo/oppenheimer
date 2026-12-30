@@ -1,4 +1,4 @@
-import type { RoutineWebhookView } from '../domain/routine-webhook.types';
+import type { RoutineWebhookView } from '../domain/routines/routine-webhook.types';
 
 export type { RoutineWebhookView };
 

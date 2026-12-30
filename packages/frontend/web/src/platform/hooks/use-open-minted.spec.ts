@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakeTab } from '../__tests__/fake-tab';
 import { leaveFor } from '../lib/leave';
 import { type MintAddress, useOpenMinted } from './use-open-minted';
 
@@ -17,10 +18,6 @@ afterEach(() => {
   vi.mocked(leaveFor).mockClear();
 });
 
-function fakeTab() {
-  return { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
-}
-
 function mintThat(outcome: 'succeeds' | 'fails'): MintAddress {
   return {
     mutate: (_variables, { onSuccess, onError }) =>
@@ -34,7 +31,7 @@ function mintThat(outcome: 'succeeds' | 'fails'): MintAddress {
 describe('useOpenMinted', () => {
   it('opens the tab before minting and points it at the minted address', () => {
     const tab = fakeTab();
-    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab);
     const mint = mintThat('succeeds');
     const mutate = vi.spyOn(mint, 'mutate');
 
@@ -46,7 +43,7 @@ describe('useOpenMinted', () => {
 
   it('closes the tab when the mint fails', () => {
     const tab = fakeTab();
-    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    vi.spyOn(window, 'open').mockReturnValue(tab);
 
     useOpenMinted(mintThat('fails'), { target: 'tab' }).open();
 

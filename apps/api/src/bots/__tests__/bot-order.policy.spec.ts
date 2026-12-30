@@ -1,4 +1,4 @@
-import { placeInOrder } from '../domain/bot-order.policy';
+import { placeInOrder } from '../domain/sidebar/bot-order.policy';
 
 /**
  * The sidebar's drag: where one bot (or group) lands among the others. The

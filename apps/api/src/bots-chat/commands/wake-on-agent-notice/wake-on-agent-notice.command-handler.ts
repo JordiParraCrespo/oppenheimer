@@ -1,8 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotSessionWakeResolver } from '../../application/bot-session-wake.resolver';
-import { BotSubscriptionSubjectResolver } from '../../application/bot-subscription-subject.resolver';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
+import { BotSessionWakeResolver } from '../../application/sessions/bot-session-wake.resolver';
+import { BotSubscriptionSubjectResolver } from '../../application/subscriptions/bot-subscription-subject.resolver';
+import { wakeTurnOf } from '../../application/turns/bot-wake-turn.factory';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import {
@@ -10,7 +10,7 @@ import {
   noticeWakeFor,
   noticeWakeOf,
   sessionWakeTurn,
-} from '../../domain/bot-subscription.policy';
+} from '../../domain/subscriptions/bot-subscription.policy';
 import { WakeOnAgentNoticeCommand } from './wake-on-agent-notice.command';
 
 /**
@@ -35,7 +35,6 @@ export class WakeOnAgentNoticeCommandHandler
     @Inject(BOT_SUBSCRIPTION_REPOSITORY)
     private readonly subscriptions: BotSubscriptionRepositoryPort,
     private readonly subjects: BotSubscriptionSubjectResolver,
-    private readonly mapper: BotSubscriptionMapper,
     private readonly wakes: BotSessionWakeResolver,
   ) {}
 
@@ -55,10 +54,7 @@ export class WakeOnAgentNoticeCommandHandler
     if (decision.kind === 'end') return this.wakes.end(subscription, decision.reason);
 
     const wake = noticeWakeOf(subscription, subject.session, notice, decision.ends);
-    const built = sessionWakeTurn(
-      this.mapper.toWakeTurnProps(subscription, subject.bot, subject.ownerUserId),
-      wake,
-    );
+    const built = sessionWakeTurn(wakeTurnOf(subscription, subject.bot, subject.ownerUserId), wake);
     const queued = await this.wakes.queueTurn(
       subscription,
       subject,

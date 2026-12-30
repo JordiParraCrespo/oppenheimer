@@ -1,4 +1,4 @@
-import { inboxMarkProblem, isInboxItemKey, isInboxMarkInForce } from '../domain/inbox-mark.policy';
+import { inboxMarkProblem, isInboxItemKey } from '../domain/inbox-mark.policy';
 
 /**
  * The mark rules as one decision table: the key an
@@ -56,13 +56,5 @@ describe('inboxMarkProblem', () => {
     expect(inboxMarkProblem({ itemKey: 'nope', mark: 'snoozed', until: null }, NOW)).toBe(
       'item_key',
     );
-  });
-});
-
-describe('isInboxMarkInForce', () => {
-  it('holds every mark but a snooze whose end has passed', () => {
-    expect(isInboxMarkInForce('done', null, NOW)).toBe(true);
-    expect(isInboxMarkInForce('snoozed', LATER, NOW)).toBe(true);
-    expect(isInboxMarkInForce('snoozed', NOW, NOW)).toBe(false);
   });
 });

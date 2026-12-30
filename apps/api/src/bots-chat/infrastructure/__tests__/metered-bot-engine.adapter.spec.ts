@@ -40,7 +40,7 @@ async function metered(script: (request: BotTurnRequest) => FakeScriptEvent[]) {
     );
     return sample?.value;
   };
-  return { engine: moduleRef.get(MeteredBotEngine) as BotEngine, value };
+  return { engine: moduleRef.get<BotEngine>(MeteredBotEngine), value };
 }
 
 function request(overrides: Partial<BotTurnRequest> = {}): BotTurnRequest {

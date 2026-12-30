@@ -1,0 +1,40 @@
+
+      ████████████
+         ██  ██       ▄▀▀▄ █▀▄▀▄ █▀▀▄
+         ██  ██       ▀▄▄▀ █ █ █ █▄▄▀
+         ▒▒  ██                  █
+             ██       v19.8.14
+
+ Starting sign-in: Cerebras…
+
+╭─ Login to Cerebras ──────────────────────╮
+│                                          │
+│ Ctrl+click to open sign-in page          │
+│                                          │
+│ Copy your API key from the Cerebras      │
+│ dashboard                                │
+│                                          │
+│ Paste your Cerebras API key              │
+│ e.g., csk-...                            │
+│ >                                        │
+│ (⎋ to cancel, ⏎ to submit)               │
+╰──────────────────────────────────────────╯
+https://cloud.cerebras.ai/platform/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import { TaskSessionMapper } from '../task-session.mapper';
+import { TaskSessionMapper } from './task-session.mapper';
 import { TaskSessionOrmEntity } from './task-session.orm-entity';
 import type { TaskOfSession, TaskSessionReader } from './task-session.repository.port';
 

@@ -86,7 +86,7 @@ function TodoRow({
           type="button"
           onClick={onOpen}
           className={cn(
-            'flex min-w-0 flex-1 flex-col gap-0.5 rounded-xs text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @max-xl/todo-row:basis-full',
+            'flex min-w-0 flex-1 flex-col gap-0.5 rounded-xs text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @max-xl/todo-row:basis-full',
             done ? 'text-fg-muted' : 'text-fg',
           )}
         >
@@ -145,7 +145,7 @@ function SortableTodoRow({
         aria-label={gripLabel}
         title={gripLabel}
         {...handleProps}
-        className="-ml-1 flex h-11 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-fg-subtle outline-none transition-colors duration-instant ease-standard hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
+        className="-ml-1 flex h-11 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-fg-subtle transition-colors duration-instant ease-standard hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
       >
         <GripVerticalIcon aria-hidden className="size-4" />
       </button>

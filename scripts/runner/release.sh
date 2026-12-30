@@ -116,6 +116,13 @@ COMMIT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
+# The standard library's security fixes ship inside every binary, so a release
+# is built with the Go version the repository names, whatever this machine has:
+# the go command downloads it, or fails.
+GOTOOLCHAIN="$(sed -n 's/^toolchain //p' "$ROOT/go.work")"
+[ -n "$GOTOOLCHAIN" ] || { echo "error: go.work has no toolchain line to build with" >&2; exit 1; }
+export GOTOOLCHAIN
+
 targets=("darwin/arm64" "darwin/amd64" "linux/amd64" "linux/arm64")
 for target in "${targets[@]}"; do
 	os="${target%/*}"

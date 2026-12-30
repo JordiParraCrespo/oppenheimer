@@ -8,7 +8,6 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import { DeleteInboxMarkCommand } from './delete-inbox-mark.command';
 
 @ApiTags('Inbox')
@@ -24,7 +23,6 @@ export class DeleteInboxMarkHttpController {
   @HttpCode(204)
   @NoPolicy('removes a mark from the caller’s own Inbox')
   @RequireScopes('inbox:write')
-  @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Remove an Inbox mark',
     description:

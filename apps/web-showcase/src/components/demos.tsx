@@ -104,7 +104,7 @@ import {
   FieldSelectGroup,
   FieldSelectRow,
 } from '@oppenheimer/design-system-web/field-select';
-import { HostCard } from '@oppenheimer/design-system-web/host-card';
+import { HostCard, HostCardProblems } from '@oppenheimer/design-system-web/host-card';
 import { fixCommands } from './host-link-demos';
 import {
   AddRow,
@@ -173,7 +173,6 @@ import {
   SettingsNavGroup,
   SettingsNavItem,
 } from '@oppenheimer/design-system-web/settings-nav';
-import { TemplateGrid, TemplateItem } from '@oppenheimer/design-system-web/template-grid';
 import { TimeGrid } from '@oppenheimer/design-system-web/time-grid';
 import { ChipSelectPopup } from '@oppenheimer/design-system-web/chip-select';
 import { Input } from '@oppenheimer/design-system-web/input';
@@ -188,10 +187,8 @@ import {
   CpuIcon,
   EllipsisIcon,
   EyeIcon,
-  FileTextIcon,
   GitBranchIcon,
   CircleCheckIcon,
-  GitPullRequestIcon,
   GlobeIcon,
   LogOutIcon,
   MoonIcon,
@@ -199,10 +196,8 @@ import {
   PlusIcon,
   ServerIcon,
   Settings2Icon,
-  ShieldCheckIcon,
   SlidersVerticalIcon,
   TerminalIcon,
-  TriangleAlertIcon,
   UserIcon,
 } from '@oppenheimer/design-system-web/icons';
 import * as React from 'react';
@@ -428,7 +423,7 @@ export function AccountMenuDemo() {
         render={
           <button
             type="button"
-            className="flex h-11 w-60 items-center gap-2.5 rounded-sm px-2 text-left text-fg outline-none transition-colors duration-fast hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex h-11 w-60 items-center gap-2.5 rounded-sm px-2 text-left text-fg transition-colors duration-fast hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring"
           />
         }
       >
@@ -891,14 +886,13 @@ const PROJECTS = ['XRP Mobile', 'Atlas', 'Client sites'];
 
 const RAIL_ITEMS: Record<string, { label: string; icon: React.ReactNode }> = {
   sessions: { label: 'Sessions', icon: <TerminalIcon /> },
-  pulls: { label: 'Pull requests', icon: <GitPullRequestIcon /> },
   automations: { label: 'Automations', icon: <AlarmClockIcon /> },
   plan: { label: 'Plan', icon: <CircleCheckIcon /> },
 };
 
 /** The shell's one order: the rail's items, and each project's sessions. */
 const FIRST_ORDER: SortableGroups = {
-  rail: ['sessions', 'pulls', 'automations', 'plan'],
+  rail: ['sessions', 'automations', 'plan'],
   projects: PROJECTS.map(sortableProjectId),
   'XRP Mobile': ['peersyst', 'cleanup', 'router', 'teardown', 'spike'],
   Atlas: ['ingest', 'triage', 'retriever', 'summariser'],
@@ -1040,7 +1034,7 @@ export function SidebarDemo({ empty }: { empty?: boolean }) {
     <div className="flex h-150 shrink-0 overflow-hidden">
       <DragProvider {...sortable} overlay={(item) => <DragCopy id={item.id} name={item.data.label ?? nameOf(item.id)} type={item.data.type} />}>
         <SortableRail items={order.rail ?? []} sessions={total} />
-        <div className="flex w-66 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+        <div className="flex w-75 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
           <div className="flex h-14 items-center px-4">
             <Wordmark />
           </div>
@@ -1733,87 +1727,6 @@ export function RunsListDemo() {
   );
 }
 
-// TemplateGrid
-
-export function TemplateGridDemo() {
-  const [cat, setCat] = React.useState('all');
-  return (
-    <div className="flex w-full flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h3 className="m-0 flex-1 text-lg font-semibold">Templates</h3>
-        <PillTabs value={cat} onValueChange={setCat} size="sm" aria-label="Category">
-          <PillTab value="all">All</PillTab>
-          <PillTab value="review">Review</PillTab>
-          <PillTab value="maintenance">Maintenance</PillTab>
-          <PillTab value="reporting">Reporting</PillTab>
-        </PillTabs>
-      </div>
-      <TemplateGrid>
-        <TemplateItem
-          icon={<GitPullRequestIcon />}
-          name="Pull request review"
-          description="Reviews each new pull request against your contributing guide and posts one verdict."
-          meta={
-            <>
-              <BrandGlyph name="github" size={12} /> On pull request opened
-            </>
-          }
-          action={
-            <Button variant="secondary" size="sm">
-              Add
-            </Button>
-          }
-        />
-        <TemplateItem
-          icon={<TriangleAlertIcon />}
-          name="Fix failing checks"
-          description="Reproduces a red check on the same branch and pushes the smallest fix."
-          meta={
-            <>
-              <BrandGlyph name="github" size={12} /> On check failed
-            </>
-          }
-          action={
-            <Button variant="secondary" size="sm">
-              Add
-            </Button>
-          }
-        />
-        <TemplateItem
-          icon={<ShieldCheckIcon />}
-          name="Dependency audit"
-          description="Scans manifests for advisories and opens one PR with the safe bumps."
-          meta={
-            <>
-              <ClockIcon /> Every Mon at 07:00
-            </>
-          }
-          action={
-            <Button variant="secondary" size="sm">
-              Add
-            </Button>
-          }
-        />
-        <TemplateItem
-          icon={<FileTextIcon />}
-          name="Release notes drafter"
-          description="Drafts user-facing notes each time a pull request merges to main."
-          meta={
-            <>
-              <BrandGlyph name="github" size={12} /> On pull request merged
-            </>
-          }
-          action={
-            <Button variant="secondary" size="sm">
-              Add
-            </Button>
-          }
-        />
-      </TemplateGrid>
-    </div>
-  );
-}
-
 // RoutineSteps · FieldSelect · InlineToken · TimeGrid
 
 const HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((h) => `${String(h).padStart(2, '0')}:00`);
@@ -2053,13 +1966,13 @@ export function RoutineItemsDemo() {
   );
   return (
     <div className="flex w-full flex-wrap gap-6">
-      <div className="flex w-66 flex-col gap-px rounded-lg border border-sidebar-border bg-sidebar p-3">
+      <div className="flex w-75 flex-col gap-px rounded-lg border border-sidebar-border bg-sidebar p-3">
         <RoutineItem name="Review new pull requests" meta="Running" icon={<BrandGlyph name="github" size={13} />} running lastRun="running" lastRunLabel="Last run: running" active={active === 'review'} onClick={() => setActive('review')} action={action('review')} menuOpen={menu === 'review'} />
         <RoutineItem name="Nightly dependency audit" meta="in 11m" lastRun="failed" lastRunLabel="Last run: failed" active={active === 'audit'} onClick={() => setActive('audit')} action={action('audit')} menuOpen={menu === 'audit'} />
         <RoutineItem name="Standup digest" meta="in 45h" lastRun="completed" lastRunLabel="Last run: completed" active={active === 'standup'} onClick={() => setActive('standup')} action={action('standup')} menuOpen={menu === 'standup'} />
         <RoutineItem name="Triage bug reports" meta="Paused" paused icon={<BrandGlyph name="github" size={13} />} active={active === 'triage'} onClick={() => setActive('triage')} action={action('triage', true)} menuOpen={menu === 'triage'} />
       </div>
-      <div className="flex w-66 flex-col gap-px rounded-lg border border-sidebar-border bg-sidebar p-3">
+      <div className="flex w-75 flex-col gap-px rounded-lg border border-sidebar-border bg-sidebar p-3">
         <RoutineItem name="Review new pull requests" meta={26} icon={<BrandGlyph name="github" size={13} />} active />
         <RoutineRunList>
           <RoutineRun title="Review #124 · Harden API config loading" ago="17h" active />
@@ -2193,7 +2106,38 @@ export function HostCardsDemo() {
   return (
     <div className="flex w-full max-w-170 flex-col gap-2.5">
       <HostCard name="jordis-mac-studio" meta="macOS 15 · local" runner="runner 0.14.2" status="running" state="Running · 2 sessions" seen="connected" action={action} />
-      <HostCard name="optimus" meta="Ubuntu 24.04 · 32 vCPU · eu-west" runner="runner 0.14.2" status="idle" state="Idle" seen="connected" action={action} />
+      <HostCard
+        name="optimus"
+        meta="Ubuntu 24.04 · 32 vCPU · eu-west"
+        runner="runner 0.14.2"
+        status="idle"
+        state="Idle"
+        seen="connected"
+        action={action}
+        problems={
+          <HostCardProblems
+            problems={[
+              {
+                key: 'disk',
+                severity: 'fail',
+                severityLabel: 'Problem',
+                title: 'The disk is almost full',
+                detail: '1.2 GiB free where sessions live, under the 2.0 GiB a new one needs',
+                fix: 'Close sessions you’re done with, or free some space on the machine.',
+              },
+              {
+                key: 'crash',
+                severity: 'warn',
+                severityLabel: 'Warning',
+                title: 'The runner crashed this week',
+                detail: 'the runner crashed once in the last week, last with "SIGABRT: abort" · 3 hours ago',
+                fix: 'It restarted and works.',
+              },
+            ]}
+            action={<Button variant="secondary" size="sm">Check again</Button>}
+          />
+        }
+      />
       <FableHostCard action={action} />
     </div>
   );

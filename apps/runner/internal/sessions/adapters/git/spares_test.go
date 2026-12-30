@@ -37,7 +37,7 @@ func TestACreateLeavesASpareAndTheNextOneTakesItAtTheBaseAsItIsNow(t *testing.T)
 	if err := c.Ensure(ctx, repo, remote, "main"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", true); err != nil {
+	if err := c.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", "", true); err != nil {
 		t.Fatalf("first add: %v", err)
 	}
 	c.Wait()
@@ -56,7 +56,7 @@ func TestACreateLeavesASpareAndTheNextOneTakesItAtTheBaseAsItIsNow(t *testing.T)
 	}
 
 	two := checkout(layout, "two")
-	if err := c.Add(ctx, repo, two, "oppenheimer/two", "main", true); err != nil {
+	if err := c.Add(ctx, repo, two, "oppenheimer/two", "main", "", true); err != nil {
 		t.Fatalf("second add: %v", err)
 	}
 
@@ -88,7 +88,7 @@ func TestAClaimCutShortIsFinishedByTheNextAttempt(t *testing.T) {
 	if err := c.Ensure(ctx, repo, remote, "main"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", true); err != nil {
+	if err := c.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 	c.Wait()
@@ -99,7 +99,7 @@ func TestAClaimCutShortIsFinishedByTheNextAttempt(t *testing.T) {
 	}
 	git(t, layout.Store(repo), "worktree", "move", spareOf(layout), two)
 
-	if err := c.Add(ctx, repo, two, "oppenheimer/two", "main", true); err != nil {
+	if err := c.Add(ctx, repo, two, "oppenheimer/two", "main", "", true); err != nil {
 		t.Fatalf("add after a cut-short claim: %v", err)
 	}
 
@@ -126,7 +126,7 @@ func TestSomethingUnknownAtTheSparePathIsLeftAlone(t *testing.T) {
 	}
 
 	for _, name := range []string{"one", "two"} {
-		if err := c.Add(ctx, repo, checkout(layout, name), "oppenheimer/"+name, "main", true); err != nil {
+		if err := c.Add(ctx, repo, checkout(layout, name), "oppenheimer/"+name, "main", "", true); err != nil {
 			t.Fatalf("add %s: %v", name, err)
 		}
 		c.Wait()
@@ -144,7 +144,7 @@ func TestSparesAreOffUnlessAskedFor(t *testing.T) {
 	if err := c.Ensure(ctx, repo, remote, "main"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", true); err != nil {
+	if err := c.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 	c.Wait()
@@ -163,7 +163,7 @@ func TestASpareOnDiskIsTakenByANewRunner(t *testing.T) {
 	if err := first.Ensure(ctx, repo, remote, "main"); err != nil {
 		t.Fatal(err)
 	}
-	if err := first.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", true); err != nil {
+	if err := first.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 	first.Wait()
@@ -174,7 +174,7 @@ func TestASpareOnDiskIsTakenByANewRunner(t *testing.T) {
 	t.Cleanup(second.Wait)
 
 	two := checkout(layout, "two")
-	if err := second.Add(ctx, repo, two, "oppenheimer/two", "main", true); err != nil {
+	if err := second.Add(ctx, repo, two, "oppenheimer/two", "main", "", true); err != nil {
 		t.Fatalf("add: %v", err)
 	}
 
@@ -203,7 +203,7 @@ func TestAPrepareLeavesASpareTheFirstCreateTakes(t *testing.T) {
 	}
 
 	one := checkout(layout, "one")
-	if err := c.Add(ctx, repo, one, "oppenheimer/one", "main", true); err != nil {
+	if err := c.Add(ctx, repo, one, "oppenheimer/one", "main", "", true); err != nil {
 		t.Fatalf("add: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(one, "spare-marker")); err != nil {

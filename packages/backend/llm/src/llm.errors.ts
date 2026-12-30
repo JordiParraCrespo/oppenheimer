@@ -41,6 +41,11 @@ export class LlmError extends Error {
   ) {
     super(message, options);
   }
+
+  /** What a log may hold of it: the message quotes the provider's answer. */
+  logText(): string {
+    return this.status === undefined ? this.code : `${this.code} ${this.status}`;
+  }
 }
 
 /**

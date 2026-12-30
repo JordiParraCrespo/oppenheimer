@@ -5,9 +5,21 @@ import {
 } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { configStub } from '../../../../config/__tests__/config-stub';
+import {
+  accountChangePolicyFake,
+  userRepositoryFake,
+} from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
 import { UserErrors } from '../../../../users/domain/user.errors';
-import type { AbilityFactory } from '../../../application/ability.factory';
+import {
+  abilityFactoryFake,
+  roleGrantPolicyFake,
+} from '../../../__tests__/roles-collaborators.spec-support';
+import {
+  roleRepositoryFake,
+  userRoleRepositoryFake,
+} from '../../../__tests__/roles-ports.spec-support';
 import { RoleGrantPolicy } from '../../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
 import type { UserRoleRepositoryPort } from '../../../database/user-role.repository.port';
@@ -44,21 +56,16 @@ describe('AssignUserRolesCommandHandler', () => {
     roleRepo = {
       findByIds: vi.fn().mockResolvedValue([makeRole('r1'), makeRole('r2')]),
     };
-    userRoleRepo = {
-      findRoleIdsForUser: vi.fn(),
-      findRolesForUser: vi.fn(),
-      setRolesForUser: vi.fn().mockResolvedValue(undefined),
-      assignRoleToUser: vi.fn(),
-      replaceMembershipRole: vi.fn(),
-    };
+    userRoleRepo = userRoleRepositoryFake({ setRolesForUser: async () => undefined });
     grantPolicy = {
       assertGrantable: vi.fn().mockResolvedValue(undefined),
     };
     service = new AssignUserRolesCommandHandler(
-      userRepo as UserRepositoryPort,
-      roleRepo as RoleRepositoryPort,
+      userRepositoryFake(userRepo),
+      roleRepositoryFake(roleRepo),
       userRoleRepo,
-      grantPolicy as RoleGrantPolicy,
+      roleGrantPolicyFake(grantPolicy),
+      accountChangePolicyFake(),
     );
   });
 
@@ -144,7 +151,7 @@ describe('AssignUserRolesCommandHandler', () => {
   describe('with the real grant policy', () => {
     /** The handler wired to a real `RoleGrantPolicy` over an actor holding `actorRules`. */
     function handlerFor(actorRules: PermissionDefinition[]): AssignUserRolesCommandHandler {
-      const abilityFactory = {
+      const abilityFactory = abilityFactoryFake({
         createForUser: vi.fn(async (user, scope) =>
           defineAbilitiesFromPermissions(actorRules, {
             user,
@@ -152,12 +159,13 @@ describe('AssignUserRolesCommandHandler', () => {
             activeTeamId: null,
           }),
         ),
-      } as unknown as AbilityFactory;
+      });
       return new AssignUserRolesCommandHandler(
-        userRepo as UserRepositoryPort,
-        roleRepo as RoleRepositoryPort,
+        userRepositoryFake(userRepo),
+        roleRepositoryFake(roleRepo),
         userRoleRepo,
-        new RoleGrantPolicy(abilityFactory),
+        new RoleGrantPolicy(abilityFactory, configStub()),
+        accountChangePolicyFake(),
       );
     }
 

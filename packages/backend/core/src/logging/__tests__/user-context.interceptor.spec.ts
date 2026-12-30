@@ -1,20 +1,22 @@
-import type { CallHandler, ExecutionContext } from '@nestjs/common';
-import type { PinoLogger } from 'nestjs-pino';
+import type { CallHandler } from '@nestjs/common';
+import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
+import { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 import { UserContextInterceptor } from '../user-context.interceptor';
 
-function httpContext(request: Record<string, unknown>): ExecutionContext {
-  return {
-    getType: () => 'http',
-    switchToHttp: () => ({ getRequest: () => request }),
-  } as unknown as ExecutionContext;
+function loggerWith(assign: PinoLogger['assign']) {
+  const logger = new PinoLogger({});
+  vi.spyOn(logger, 'assign').mockImplementation(assign);
+  return logger;
 }
 
 const next: CallHandler = { handle: vi.fn() };
 
 function intercept(request: Record<string, unknown>, assign = vi.fn()) {
-  const logger = { assign } as unknown as PinoLogger;
-  new UserContextInterceptor(logger).intercept(httpContext(request), next);
+  new UserContextInterceptor(loggerWith(assign)).intercept(
+    new ExecutionContextHost([request]),
+    next,
+  );
   return assign;
 }
 
@@ -44,10 +46,10 @@ describe('UserContextInterceptor', () => {
 
   it('skips non-http executions', () => {
     const assign = vi.fn();
-    const logger = { assign } as unknown as PinoLogger;
-    const context = { getType: () => 'ws' } as unknown as ExecutionContext;
+    const context = new ExecutionContextHost([{ user: { id: 'user-1' } }]);
+    context.setType('ws');
 
-    new UserContextInterceptor(logger).intercept(context, next);
+    new UserContextInterceptor(loggerWith(assign)).intercept(context, next);
 
     expect(assign).not.toHaveBeenCalled();
   });

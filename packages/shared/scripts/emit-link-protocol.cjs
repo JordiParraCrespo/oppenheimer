@@ -1,17 +1,17 @@
-#!/usr/bin/env node
 /**
  * Write the runner's link vocabulary from the protocol's JSON Schema.
  *
  * `protocol-schema/protocol.schema.json` is the contract: Zod is the source,
  * the Go structs are generated from the artifact — one source, two languages,
- * no hand-written twin. This reads the artifact, not the Zod, so the artifact
- * really is what the runner is built against, and writes
- * `apps/runner/internal/link/protocol.gen.go`: one struct per message, the type
- * names, and the link's constants from `x-constants`. It runs in
- * `pnpm --filter @oppenheimer/shared build`, right after the schema is emitted,
- * and the result is committed. `link-protocol.spec.ts` fails when the committed
- * file is stale, and the runner's `protocol_test.go` decodes every TypeScript
- * sample strictly into these structs.
+ * no hand-written twin. This renders from the artifact's text, not the Zod, so
+ * the artifact really is what the runner is built against: the text rendered in
+ * the same run, so an artifact edited by hand cannot vouch for a stale Go file.
+ * It writes `apps/runner/internal/link/protocol.gen.go`: one struct per message,
+ * the type names, and the link's constants from `x-constants`. It runs in
+ * `pnpm --filter @oppenheimer/shared generate`, and the result is committed.
+ * `link-protocol.spec.ts` fails when the committed file is stale, and the
+ * runner's `protocol_test.go` decodes every TypeScript sample strictly into
+ * these structs.
  *
  * Two things the schema cannot say are tables here, and the emitter fails
  * rather than guesses when either misses an entry:
@@ -28,21 +28,10 @@
  * The output is gofmt-clean by construction (columns aligned the way gofmt
  * aligns them); `protocol_test.go` holds it to `format.Source`.
  */
-const { readFileSync, writeFileSync } = require('node:fs');
-const { join, relative } = require('node:path');
+const { renderSchema } = require('./emit-protocol-schema.cjs');
+const { runnerPath } = require('./emitter.cjs');
 
-const schemaPath = join(__dirname, '..', 'protocol-schema', 'protocol.schema.json');
-const outputPath = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  'apps',
-  'runner',
-  'internal',
-  'link',
-  'protocol.gen.go',
-);
+const outputPath = runnerPath('link', 'protocol.gen.go');
 
 const HOST_DOMAIN_IMPORT =
   'hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"';
@@ -70,6 +59,7 @@ const INTEGER_TYPES = {
   'attachment.credit.bytes': 'int',
   'device.input.durationMs': 'int',
   'attachment.path.offset': 'uint64',
+  'attachment.input.received.bytes': 'int64',
   // A byte offset into a transcript file, as Go's `os` reads one.
   'attachment.chat.before': 'int64',
   'attachment.chat.older.before': 'int64',
@@ -93,6 +83,17 @@ const INTEGER_TYPES = {
   'host.exec.timeoutSeconds': 'int',
   'host.exec.result.exitCode': 'int',
   'host.exec.result.durationMs': 'int64',
+  'bot.turn.maxSeconds': 'int',
+  'bot.turn.output.seq': 'int',
+  'bot.turn.ended.exitCode': 'int',
+  'bot.turn.ended.outputs': 'int',
+  'bot.turn.ended.durationMs': 'int64',
+  'bot.home.backup.entries[].bytes': 'int64',
+  'bot.job.ended.job.exitCode': 'int',
+  'bot.job.ended.job.durationMs': 'int64',
+  'bot.computer.view.entries[].bytes': 'int64',
+  'bot.computer.view.jobs[].exitCode': 'int',
+  'bot.computer.file.bytes': 'int64',
   'terminal.drive.window': 'int',
   'terminal.drive.waitSeconds': 'int',
   'terminal.drive.history': 'int',
@@ -114,11 +115,14 @@ const INTEGER_TYPES = {
 
 /** Inline objects the runner already had a name for; the rest are `<Parent><Field>`. */
 const NESTED_NAMES = {
+  'bot.computer.view.entries[]': 'BotComputerEntry',
+  'bot.computer.view.jobs[]': 'BotComputerJob',
   'hello.protocol': 'Range',
   'heartbeat.load': 'Load',
   'events.append.events[]': 'Event',
   'session.create.launch': 'LaunchOptions',
   'host.settings.preferences': 'HostPreferences',
+  'host.diagnosis.findings[]': 'HostFinding',
   'session.create.checkouts[]': 'Checkout',
   'port.listing.ports[]': 'ListedPort',
   'session.changes.checkouts[]': 'CheckoutChanges',
@@ -183,6 +187,30 @@ const CONSTANT_DOCS = {
   execOutputMaxBytes: [
     'ExecOutputMaxBytes is how many bytes of each stream `host.exec.result`',
     'keeps: the last ones.',
+  ],
+  hostDiagnosisMaxFindings: [
+    'HostDiagnosisMaxFindings is the most findings one `host.diagnosis` carries.',
+  ],
+  hostFindingMaxText: ['HostFindingMaxText is the longest sentence of a finding, in UTF-16 units.'],
+  botToolJsonMaxChars: [
+    'BotToolJSONMaxChars is the most UTF-16 units of JSON a `bot.tool.call` carries as its arguments.',
+  ],
+  botHomeBundleMaxBytes: [
+    'BotHomeBundleMaxBytes is the largest bundle of a home the runner uploads',
+    'for moving it, and the largest it restores.',
+  ],
+  botComputerEntriesMax: ['BotComputerEntriesMax is the most entries `bot.computer.view` lists.'],
+  botComputerJobsMax: [
+    'BotComputerJobsMax is the most jobs `bot.computer.view` lists, newest first.',
+  ],
+  botComputerFileMaxChars: [
+    'BotComputerFileMaxChars is the most UTF-16 units of text `bot.computer.file` carries:',
+    "the start of a file, the end of a job's log.",
+  ],
+  botTurnOutputMaxLines: ['BotTurnOutputMaxLines is the most lines one `bot.turn.output` carries.'],
+  botTurnOutputLineMaxChars: [
+    'BotTurnOutputLineMaxChars is the longest line `bot.turn.output` carries:',
+    'one stream-json event; the runner drops a longer one whole.',
   ],
   terminalScreenMaxBytes: [
     'TerminalScreenMaxBytes is how much of a captured screen `terminal.screen`',
@@ -397,7 +425,7 @@ function constGroup(rows) {
   ];
 }
 
-function render(schema = JSON.parse(readFileSync(schemaPath, 'utf8'))) {
+function render(schema = JSON.parse(renderSchema())) {
   const constants = schema['x-constants'];
   if (!constants) throw new Error('the schema carries no x-constants; rebuild @oppenheimer/shared');
   const { messages, structs, usesTime, usesHost } = build(schema);
@@ -466,8 +494,35 @@ function render(schema = JSON.parse(readFileSync(schemaPath, 'utf8'))) {
     ...comment(CONSTANT_DOCS.chatCommandsMax),
     `const ChatCommandsMax = ${constants.chatCommandsMax}`,
     '',
+    ...comment(CONSTANT_DOCS.hostDiagnosisMaxFindings),
+    `const HostDiagnosisMaxFindings = ${constants.hostDiagnosisMaxFindings}`,
+    '',
+    ...comment(CONSTANT_DOCS.hostFindingMaxText),
+    `const HostFindingMaxText = ${constants.hostFindingMaxText}`,
+    '',
     ...comment(CONSTANT_DOCS.execOutputMaxBytes),
     `const ExecOutputMaxBytes = ${constants.execOutputMaxBytes}`,
+    '',
+    ...comment(CONSTANT_DOCS.botTurnOutputMaxLines),
+    `const BotTurnOutputMaxLines = ${constants.botTurnOutputMaxLines}`,
+    '',
+    ...comment(CONSTANT_DOCS.botTurnOutputLineMaxChars),
+    `const BotTurnOutputLineMaxChars = ${constants.botTurnOutputLineMaxChars}`,
+    '',
+    ...comment(CONSTANT_DOCS.botToolJsonMaxChars),
+    `const BotToolJSONMaxChars = ${constants.botToolJsonMaxChars}`,
+    '',
+    ...comment(CONSTANT_DOCS.botHomeBundleMaxBytes),
+    `const BotHomeBundleMaxBytes = ${constants.botHomeBundleMaxBytes}`,
+    '',
+    ...comment(CONSTANT_DOCS.botComputerEntriesMax),
+    `const BotComputerEntriesMax = ${constants.botComputerEntriesMax}`,
+    '',
+    ...comment(CONSTANT_DOCS.botComputerJobsMax),
+    `const BotComputerJobsMax = ${constants.botComputerJobsMax}`,
+    '',
+    ...comment(CONSTANT_DOCS.botComputerFileMaxChars),
+    `const BotComputerFileMaxChars = ${constants.botComputerFileMaxChars}`,
     '',
     ...comment(CONSTANT_DOCS.terminalScreenMaxBytes),
     `const TerminalScreenMaxBytes = ${constants.terminalScreenMaxBytes}`,
@@ -514,25 +569,20 @@ function render(schema = JSON.parse(readFileSync(schemaPath, 'utf8'))) {
     '}',
     '',
   );
-  for (const struct of structs) lines.push(...renderStruct(struct), '');
+  const messageNames = new Set(messages.map(({ name }) => name));
+  for (const struct of structs) {
+    lines.push(...renderStruct(struct), '');
+    if (messageNames.has(struct.name)) {
+      lines.push(
+        '// MessageType implements Body.',
+        `func (${struct.name}) MessageType() string { return Type${struct.name} }`,
+        '',
+      );
+    }
+  }
   return lines.join('\n');
 }
 
-// Only when run: `require()` must not rewrite the committed file, or the spec
-// that compares it with render() would compare a fresh render with itself.
-if (require.main === module) {
-  const output = render();
-  if (process.argv.includes('--check')) {
-    if (readFileSync(outputPath, 'utf8') !== output) {
-      console.error(
-        `${relative(process.cwd(), outputPath)} is stale; run pnpm --filter @oppenheimer/shared build`,
-      );
-      process.exit(1);
-    }
-    process.exit(0);
-  }
-  writeFileSync(outputPath, output, 'utf8');
-  console.log(`runner link protocol written to ${relative(process.cwd(), outputPath)}`);
-}
+const outputs = () => [[outputPath, render()]];
 
-module.exports = { render, outputPath, schemaPath, INTEGER_TYPES };
+module.exports = { outputs, render, outputPath, INTEGER_TYPES };

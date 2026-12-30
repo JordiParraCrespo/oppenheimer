@@ -1,6 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { registerAs } from '@nestjs/config';
 import { LLM_PROVIDERS, type LlmConfig } from '@oppenheimer/backend-llm';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv } from './env';
 
@@ -18,7 +19,7 @@ const schema = z.object({
   provider: z.enum(LLM_PROVIDERS).default('none'),
   apiKey: z.string().min(1).optional(),
   /** Required for `openai-compatible`; an override for the hosted presets. */
-  baseUrl: z.string().url().optional(),
+  baseUrl: absoluteUrlSchema.optional(),
   model: z.string().min(1).optional(),
   timeoutMs: z.coerce.number().int().positive().default(10_000),
 });

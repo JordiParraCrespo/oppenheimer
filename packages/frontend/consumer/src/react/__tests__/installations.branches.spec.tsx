@@ -16,7 +16,7 @@ import { fakeKernel } from './fake-kernel';
 
 function setup() {
   const service = {
-    branches: vi.fn().mockResolvedValue([{ name: 'main', isDefault: true }]),
+    branches: vi.fn().mockResolvedValue({ items: [{ name: 'main', isDefault: true }], total: 1 }),
   };
   const app = fakeKernel({ [TOKENS.InstallationsRepository]: service });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

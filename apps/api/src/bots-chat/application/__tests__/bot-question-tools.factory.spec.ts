@@ -4,15 +4,19 @@
  * waits, of either kind, leaving the person two things to answer; the tool
  * offered on a turn nobody is waiting on.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import {
+  botQuestionRepositoryFake,
+  botStreamFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotQuestionRepositoryPort } from '../../database/bot-question.repository.port';
-import type { BotQuestionEntity } from '../../domain/bot-question.entity';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotQuestionToolsFactory } from '../bot-question-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import type { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotQuestionToolsFactory } from '../questions/bot-question-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const QUESTIONS = {
   questions: [
@@ -29,19 +33,17 @@ function setup(stored: 'inserted' | { waiting: string } = 'inserted') {
   const questions = {
     insertPending: vi.fn<BotQuestionRepositoryPort['insertPending']>(async () => stored),
   } satisfies Partial<BotQuestionRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const stream = botStreamFake({ publish: async () => undefined });
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
-  const factory = new BotQuestionToolsFactory(
-    questions as unknown as BotQuestionRepositoryPort,
-    stream,
-  );
+  const factory = new BotQuestionToolsFactory(botQuestionRepositoryFake(questions), stream);
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
-    timeZone: null,
+    timeZone: 'UTC',
     permission: 'auto',
     permissions: NO_PERMISSIONS,
     approvals,

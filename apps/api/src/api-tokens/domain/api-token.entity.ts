@@ -4,8 +4,9 @@ import {
   ArgumentNotProvidedException,
   ArgumentOutOfRangeException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { type ResourceScope, type Scope, sortScopes, toResourceScope } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { generateApiTokenSecret } from './api-token-secret.factory';
 import { ApiTokenRevokedDomainEvent } from './events/api-token-revoked.domain-event';
 import { isIpAllowed } from './ip-allowlist.policy';
@@ -19,7 +20,12 @@ export const LAST_USED_GRANULARITY_MS = 60_000;
 
 /** Whether a use at `now` is worth recording, at {@link LAST_USED_GRANULARITY_MS}. */
 export function isLastUseStale(lastUsedAt: Date | null, now: Date): boolean {
-  return !lastUsedAt || now.getTime() - lastUsedAt.getTime() >= LAST_USED_GRANULARITY_MS;
+  return (
+    !lastUsedAt ||
+    Time.fromDate(now)
+      .since(Time.fromDate(lastUsedAt))
+      .compareTo(Duration.milliseconds(LAST_USED_GRANULARITY_MS)) >= 0
+  );
 }
 
 export interface ApiTokenProps {
@@ -74,7 +80,6 @@ export const API_TOKEN_CREDENTIAL_KIND = 'api-token';
 /** Why a credential was refused; see `rejectionReason`. */
 export type ApiTokenRejection = 'revoked' | 'expired' | 'ip-not-allowed';
 
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 const MAX_EXPIRY_DAYS = 3650;
 
 /**
@@ -123,7 +128,7 @@ export class ApiTokenEntity extends AggregateRoot<ApiTokenProps> {
         expiresAt:
           props.expiresInDays == null
             ? null
-            : new Date(now.getTime() + props.expiresInDays * MILLISECONDS_PER_DAY),
+            : Time.fromDate(now).add(Duration.days(props.expiresInDays)).toDate(),
         lastUsedAt: null,
         revokedAt: null,
         issuedAt:

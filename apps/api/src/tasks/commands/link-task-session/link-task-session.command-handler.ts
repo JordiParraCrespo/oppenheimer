@@ -1,9 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { TaskNotFoundError, TaskSessionNotFoundError } from '../../application/task-errors.factory';
 import type { TaskRepositoryPort } from '../../database/task.repository.port';
-import { TaskErrors } from '../../domain/tasks.errors';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
 import { LinkTaskSessionCommand } from './link-task-session.command';
 
@@ -24,7 +24,7 @@ export class LinkTaskSessionCommandHandler
 
   async execute(command: LinkTaskSessionCommand): Promise<AggregateID> {
     const { scope, taskId, sessionId } = command;
-    const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskErrors.NOT_FOUND, {
+    const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskNotFoundError, {
       detail: `No task with id ${taskId}`,
     });
     task.actingAs(command.actor).triage(command.origin);
@@ -34,7 +34,7 @@ export class LinkTaskSessionCommandHandler
       command.seenStatus,
     );
     if (outcome === 'session-not-found') {
-      throw new AppError(TaskErrors.SESSION_NOT_FOUND, {
+      throw new TaskSessionNotFoundError({
         detail: `No session with id ${sessionId}`,
       });
     }

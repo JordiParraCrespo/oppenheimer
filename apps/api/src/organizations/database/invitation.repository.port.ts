@@ -1,4 +1,5 @@
 import type { Option } from 'oxide.ts';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { Invitation } from '../domain/invitation.types';
 
 /**
@@ -8,6 +9,15 @@ import type { Invitation } from '../domain/invitation.types';
  */
 export interface InvitationRepositoryPort {
   findOneById(invitationId: string): Promise<Option<Invitation>>;
+
+  /** One page of an organization's pending invitations, newest first, and how many there are in all. */
+  findPendingForOrganization(
+    organizationId: string,
+    page: ListPageRequest,
+  ): Promise<ListPage<Invitation>>;
+
+  /** One page of the pending invitations addressed to `email`, in any case, newest first. */
+  findPendingForEmail(email: string, page: ListPageRequest): Promise<ListPage<Invitation>>;
 
   /**
    * Put an accepted invitation back to `pending`, so it can be accepted again.

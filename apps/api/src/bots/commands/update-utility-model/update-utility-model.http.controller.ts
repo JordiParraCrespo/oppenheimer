@@ -33,11 +33,11 @@ export class UpdateUtilityModelHttpController {
   @Version('1')
   @HttpCode(204)
   @CheckPolicies({ action: 'update', subject: 'Bot' })
-  // The choice decides where session prompts and pull request diffs are sent,
-  // so a token that sets it must already be able to read both.
-  @RequireScopes('bots:write', 'sessions:read', 'pulls:read')
+  // The choice decides where session prompts are sent, so a token that sets
+  // it must already be able to read them.
+  @RequireScopes('bots:write', 'sessions:read')
   @ApiOperation({
-    summary: 'Choose what the workspace’s titles and briefs run on',
+    summary: 'Choose what the workspace’s session titles run on',
     description:
       'Replaces the choice whole. A model is one its provider lists; null is automatic, or the provider’s default; `off` sends nothing anywhere.',
   })

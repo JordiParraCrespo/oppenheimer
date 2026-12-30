@@ -66,7 +66,7 @@ export interface GithubUserIdentity {
 
 /** What one install redirect's code proves, and the token it was exchanged for. */
 export interface GithubUserAuthorization {
-  installations: GithubInstallationRef[];
+  installations: GithubListRead<GithubInstallationRef>;
   user: GithubUserIdentity;
   tokens: GithubUserTokens;
 }
@@ -79,6 +79,18 @@ export interface GithubUserAuthorization {
 export interface GithubOrganizationMembership {
   active: boolean;
   admin: boolean;
+}
+
+/** A list read a bounded number of pages, so a caller never takes part of it for all of it. */
+export interface GithubListRead<T> {
+  items: T[];
+  /** GitHub had more than the pages read: something missing from `items` may still exist. */
+  stoppedShort: boolean;
+}
+
+/** A repository's branches, and the one it defaults to. */
+export interface GithubBranchListing extends GithubListRead<GithubBranch> {
+  defaultBranch: string;
 }
 
 export interface GithubAppPort {
@@ -127,7 +139,9 @@ export interface GithubAppPort {
    * otherwise.
    */
   readInstallation(githubInstallationId: number): Promise<GithubInstallationClaim>;
-  listInstallationRepositories(githubInstallationId: number): Promise<GithubRepository[]>;
+  listInstallationRepositories(
+    githubInstallationId: number,
+  ): Promise<GithubListRead<GithubRepository>>;
   /**
    * One repository, by GitHub's own id.
    *
@@ -139,7 +153,7 @@ export interface GithubAppPort {
   listRepositoryBranches(
     githubInstallationId: number,
     githubRepoId: number,
-  ): Promise<{ branches: GithubBranch[]; defaultBranch: string }>;
+  ): Promise<GithubBranchListing>;
   /**
    * An installation access token narrowed to one repository, with contents and
    * metadata only, valid for an hour.

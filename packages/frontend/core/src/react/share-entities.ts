@@ -43,13 +43,24 @@ function share(previous: unknown, next: unknown): unknown {
   if (keys.length !== Object.keys(previous).length) return next;
 
   let same = true;
+  const shared: Record<string, unknown> = {};
   for (const key of keys) {
     if (!Object.hasOwn(previous, key)) return next;
-    if (share(previous[key], next[key]) !== previous[key]) same = false;
+    shared[key] = share(previous[key], next[key]);
+    if (shared[key] !== previous[key]) same = false;
   }
+  if (same) return previous;
   // A class instance is not rebuilt from shared parts: it is either the old one
   // or the new one. Its unchanged rows still keep their identity one level up.
-  return same ? previous : next;
+  // A plain object (a walk's `{ items, stoppedShort }`) is, so the rows it
+  // holds that did not change keep theirs.
+  return isPlain(next) ? Object.assign(Object.create(Object.getPrototypeOf(next)), shared) : next;
+}
+
+/** An object literal: no class of its own whose constructor a rebuilt copy would skip. */
+function isPlain(value: object): boolean {
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 /** An object whose own enumerable fields are its whole state. */

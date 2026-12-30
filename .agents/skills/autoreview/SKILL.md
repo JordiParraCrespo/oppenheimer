@@ -48,6 +48,10 @@ scope grants no more than its name").
    composing? Feed it the input; do not reason about it.
 2. **Limits.** Which size, page, batch or body limit sits between this code
    and its reader (the proxy, the API, a vendor)? Can this path cross it?
+   Does it read a list the workspace grows whole, or look an id or a name
+   up in a list that stops at a page or a cap? Run it with one more row
+   than the cap: is that row reached, said to be missing, or wrongly named
+   absent?
 3. **Identity.** Does anything match by a name, a branch name, a label or
    content where an id exists?
 4. **Races.** Can two requests, two saves, a save and a refetch, or a retry

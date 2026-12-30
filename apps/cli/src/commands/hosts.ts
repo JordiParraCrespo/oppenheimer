@@ -1,8 +1,8 @@
 import { Command } from 'commander';
-import type { Host, Project } from '../lib/api-types';
 import { contextFor } from '../lib/context';
-import { formatDate, render, style, table } from '../lib/output';
-import { resolveHost } from '../lib/resolve';
+import { everyHost } from '../lib/every-page';
+import { formatDate, render, style, table, warn } from '../lib/output';
+import { everyProject, resolveHost } from '../lib/resolve';
 
 export function hostsCommand(): Command {
   const hosts = new Command('hosts').description('The machines your sessions run on');
@@ -13,7 +13,7 @@ export function hostsCommand(): Command {
       .description('List your hosts')
       .action(async function (this: Command) {
         const context = contextFor(this);
-        const list = await context.client.get<Host[]>('/hosts');
+        const list = await everyHost(context.client);
         render(context.json, list, () =>
           table(
             list,
@@ -65,13 +65,17 @@ export function projectsCommand(): Command {
   projects.addCommand(
     new Command('list')
       .alias('ls')
-      .description('List projects and their repositories')
-      .action(async function (this: Command) {
+      .description('List projects and their repositories, newest first')
+      .option('--search <text>', 'Only projects whose name or a repository contains it')
+      .action(async function (this: Command, options: { search?: string }) {
         const context = contextFor(this);
-        const [list, hosts] = await Promise.all([
-          context.client.get<Project[]>('/projects'),
-          context.client.get<Host[]>('/hosts'),
+        const [{ projects: list, total }, hosts] = await Promise.all([
+          everyProject(context.client, { q: options.search?.trim() || undefined }),
+          everyHost(context.client),
         ]);
+        if (list.length < total) {
+          warn(`Listed ${list.length} of ${total} projects; narrow with --search.`);
+        }
         const hostName = new Map(hosts.map((host) => [host.id, host.name]));
         render(context.json, list, () =>
           table(list, [

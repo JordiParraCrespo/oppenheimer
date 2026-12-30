@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
-import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
-import { BotMessageEntity } from '../../../domain/bot-message.entity';
+import { botMessageRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
+import { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
 import { ExportBotConversationQuery } from '../export-bot-conversation.query';
 import {
   EXPORT_PAGE_SIZE,
@@ -53,8 +53,8 @@ describe('ExportBotConversationQueryHandler', () => {
     const pages = [all.slice(0, EXPORT_PAGE_SIZE), all.slice(EXPORT_PAGE_SIZE)];
     const findExportPage = vi.fn(async () => pages.shift() ?? []);
     const handler = new ExportBotConversationQueryHandler(
-      { bot: async () => ({ id: botId }) as BotEntity },
-      { findExportPage } as unknown as BotMessageRepositoryPort,
+      { bot: async () => storedBot({ id: botId }) },
+      botMessageRepositoryFake({ findExportPage }),
     );
     const read = await collect(await handler.execute(new ExportBotConversationQuery(scope, botId)));
     expect(read.flat()).toEqual(all);
@@ -70,18 +70,16 @@ describe('ExportBotConversationQueryHandler', () => {
   });
 
   it('answers BOTS_001 for a bot the caller cannot see, before reading a message', async () => {
-    const findExportPage = vi.fn();
+    const messages = botMessageRepositoryFake();
     const lookup: BotLookupPort = {
       bot: async () => {
         throw new AppError(BotErrors.NOT_FOUND);
       },
     };
-    const handler = new ExportBotConversationQueryHandler(lookup, {
-      findExportPage,
-    } as unknown as BotMessageRepositoryPort);
+    const handler = new ExportBotConversationQueryHandler(lookup, messages);
     await expect(
       handler.execute(new ExportBotConversationQuery(scope, botId)),
     ).rejects.toMatchObject({ code: 'BOTS_001' });
-    expect(findExportPage).not.toHaveBeenCalled();
+    expect(messages.findExportPage).not.toHaveBeenCalled();
   });
 });

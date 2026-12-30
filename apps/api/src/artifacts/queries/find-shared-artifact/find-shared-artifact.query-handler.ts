@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../../feature-flags/feature-flags.di-tokens';
+import { ArtifactSharedArtifactNotFoundError } from '../../application/artifact-errors.factory';
 import { ARTIFACT_REPOSITORY } from '../../artifacts.di-tokens';
 import type { ArtifactRepositoryPort } from '../../database/artifact.repository.port';
-import { ArtifactsErrors } from '../../domain/artifacts.errors';
 import { FindSharedArtifactQuery, type SharedArtifactRead } from './find-shared-artifact.query';
 
 /**
@@ -34,7 +33,7 @@ export class FindSharedArtifactQueryHandler
       !this.flags.isEnabled('artifacts', workspace) ||
       !this.flags.isEnabled('artifact_sharing', workspace)
     ) {
-      throw new AppError(ArtifactsErrors.SHARED_ARTIFACT_NOT_FOUND);
+      throw new ArtifactSharedArtifactNotFoundError();
     }
     return { artifact, runsHtml: this.flags.isEnabled('visual_html', workspace) };
   }

@@ -11,6 +11,6 @@ export class FindCloudAgentRepositoriesQueryHandler
 
   async execute({ scope, provider }: FindCloudAgentRepositoriesQuery): Promise<string[]> {
     const call = await this.resolver.callForNamed(scope, provider);
-    return call.provider.repositories(call.grant);
+    return (await call.provider.repositories(call.grant)).urls;
   }
 }

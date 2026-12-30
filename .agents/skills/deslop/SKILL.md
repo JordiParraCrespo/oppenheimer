@@ -47,8 +47,8 @@ it. Never leave a bare field in a shared contract whose unit or construction
 rule only the deleted comment gave.
 
 Always keep: comments that say why, Go doc comments on exported identifiers,
-directives (`biome-ignore`, `@ts-expect-error`, `//go:`, `//nolint`,
-`oppenheimer:begin/end`), TODOs and license headers.
+directives (`biome-ignore`, `@ts-expect-error`, `//go:`, `//nolint`),
+TODOs and license headers.
 
 ## Report, never edit
 

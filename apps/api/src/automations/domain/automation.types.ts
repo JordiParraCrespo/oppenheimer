@@ -187,9 +187,6 @@ export type AutomationTriggerProps =
       nextFireAt: null;
     };
 
-/** The hub's triggers: everything a delivered event can fire. */
-export type EventTriggerProps = Exclude<AutomationTriggerProps, { source: 'schedule' | 'webhook' }>;
-
 export interface AutomationLimits {
   overlap: AutomationOverlapPolicy | null;
   maxRunsPerHour: number | null;

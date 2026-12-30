@@ -10,16 +10,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-
-/** One repository a token opens, as GitHub listed it when the token was last checked. */
-export interface GithubTokenRepositoryRecord {
-  githubRepoId: number;
-  name: string;
-  fullName: string;
-  defaultBranch: string;
-  private: boolean;
-  archived: boolean;
-}
+import type { GithubTokenRepositoryRecord } from './github-token.repository.port';
 
 /**
  * A GitHub token a person added for repositories the App will never be
@@ -67,6 +58,10 @@ export class GithubTokenOrmEntity {
 
   @Column({ type: 'jsonb', default: () => `'[]'` })
   repositories!: GithubTokenRepositoryRecord[];
+
+  /** GitHub held more than the `repositories` kept, so one missing there may still be opened. */
+  @Column({ type: 'boolean', default: false })
+  stoppedShort!: boolean;
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE })
   checkedAt!: Date;

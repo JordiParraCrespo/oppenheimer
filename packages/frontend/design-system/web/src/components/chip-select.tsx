@@ -5,6 +5,7 @@ import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SearchIc
 import * as React from 'react';
 
 import { ComboboxScope, enterWithNothingLit, walkPanes } from '../internal/combobox-scope';
+import { SelectFailed } from '../internal/select-failed';
 import { selectedFirst } from '../internal/selected-first';
 import { cn } from '../lib/utils';
 import { Link } from './link';
@@ -157,7 +158,7 @@ const TRIGGER_CLASSES =
  * on the grey band, which is why none of them is drawn as a control.
  */
 const TAB_TRIGGER_CLASSES =
-  'group/chip-select inline-flex h-(--control-h-sm) shrink-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] whitespace-nowrap text-fg-muted outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface hover:text-fg data-popup-open:bg-hover-surface data-popup-open:text-fg focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0';
+  'group/chip-select inline-flex h-(--control-h-sm) shrink-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] whitespace-nowrap text-fg-muted transition-colors duration-fast ease-standard hover:bg-hover-surface hover:text-fg data-popup-open:bg-hover-surface data-popup-open:text-fg focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0';
 
 /** `chip` on its own; `tab` is the borderless form inside the composer's scope band. */
 type ChipSelectTriggerVariant = 'chip' | 'tab';
@@ -367,7 +368,7 @@ function ChipSelectBack({
       type="button"
       data-slot="chip-select-back"
       className={cn(
-        'flex w-full items-center bg-popover text-left text-fg outline-none focus-visible:bg-hover-surface',
+        'flex w-full items-center bg-popover text-left text-fg focus-visible:bg-hover-surface focus-visible:-outline-offset-2',
         BACK_CLASSES[density],
         className,
       )}
@@ -427,7 +428,7 @@ function ChipSelectTab({
       aria-selected={selected}
       data-slot="chip-select-tab"
       className={cn(
-        'relative flex h-9 items-center gap-1.5 text-[13px] text-fg-muted outline-none transition-colors duration-fast hover:text-fg focus-visible:text-fg aria-selected:text-fg',
+        'relative flex h-9 items-center gap-1.5 text-[13px] text-fg-muted transition-colors duration-fast hover:text-fg focus-visible:text-fg aria-selected:text-fg focus-visible:-outline-offset-2',
         className,
       )}
       {...props}
@@ -675,13 +676,9 @@ function ChipSelectList({
     ),
     style: capped === undefined ? style : { maxHeight: capped, ...style },
   };
-  const body = loading ? (
-    <ChipSelectEmpty live>{loadingText}</ChipSelectEmpty>
-  ) : empty ? (
-    <ChipSelectEmpty>{emptyText}</ChipSelectEmpty>
-  ) : (
-    children
-  );
+  let body = children;
+  if (loading) body = <ChipSelectEmpty live>{loadingText}</ChipSelectEmpty>;
+  else if (empty) body = <ChipSelectEmpty>{emptyText}</ChipSelectEmpty>;
   if (registerList) {
     return (
       <ComboboxPrimitive.List
@@ -833,6 +830,8 @@ function ChipSelect({
   loading = false,
   loadingText = 'Loading…',
   onQueryChange,
+  more,
+  failed,
   action,
   width,
   maxHeight,
@@ -861,6 +860,13 @@ function ChipSelect({
    * can still name it.
    */
   onQueryChange?: (query: string) => void;
+  /** What the caller's answer left out ("12 more: type to narrow"), under the rows. */
+  more?: React.ReactNode;
+  /**
+   * The caller's read failed: what failed and the way to try again, under
+   * the list, so it is never scrolled out of sight.
+   */
+  failed?: React.ReactNode;
   action?: ChipSelectAction;
   width?: number;
   maxHeight?: number;
@@ -945,7 +951,9 @@ function ChipSelect({
                 {option.label}
               </ChipSelectItem>
             ))}
+            {more && visible.length ? <ChipSelectEmpty>{more}</ChipSelectEmpty> : null}
           </ChipSelectList>
+          {failed ? <SelectFailed>{failed}</SelectFailed> : null}
         </ChipSelectCombobox>
         {action ? (
           <ChipSelectActionRow action={action} onClose={() => setOpen(false)} />

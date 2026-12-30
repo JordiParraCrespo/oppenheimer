@@ -3,7 +3,7 @@ import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { pairedHosts } from '../../support/fleet';
 import { connectInstallation, createSession } from '../../support/sessions';
-import { linkLive, signInAs } from '../../support/web';
+import { linkLive, showTerminal, signInAs } from '../../support/web';
 
 /**
  * A session whose agent stops to ask comes to the Inbox: the runner reads the
@@ -51,11 +51,14 @@ test('a session waiting on an answer shows in the Inbox and opens from it', asyn
   const inbox = await page.context().newPage();
   await inbox.goto('/inbox');
   const row = inbox.locator('[data-slot="inbox-row"]', { hasText: 'is waiting on you' });
-  await expect(inbox.locator('[data-slot="inbox-list-head"]')).toBeVisible({ timeout: 30_000 });
+  await expect(inbox.getByText('Nothing needs you.', { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(row).toHaveCount(0);
 
   // What Claude Code draws when it stops for a permission.
   await page.bringToFront();
+  await showTerminal(page);
   await page.locator('.xterm').first().click();
   await page.keyboard.type(
     "clear; printf 'Bash command\\n  pnpm generate:api-client\\n\\nDo you want to proceed?\\n  1. Yes\\n  2. No\\n'",

@@ -17,4 +17,6 @@ var (
 	ErrRateLimited     = problem.New("PAIR_007", http.StatusTooManyRequests, "The control plane is limiting registrations")
 	ErrRevokeRefused   = problem.New("PAIR_008", http.StatusUnauthorized, "The control plane refused to unpair this host")
 	ErrStillPaired     = problem.New("PAIR_009", http.StatusBadGateway, "This host was erased here but is still paired at the control plane")
+	ErrLayout          = problem.New("PAIR_010", http.StatusConflict, "The identities on this host were written by a newer runner")
+	ErrNoIdentity      = problem.New("PAIR_011", http.StatusNotFound, "No account by that id is paired on this host")
 )

@@ -84,6 +84,16 @@ describe('shareEntities', () => {
     expect(shareEntities(previous, next)).toBe(previous);
   });
 
+  it('keeps the unchanged rows of a walk whose one row changed', () => {
+    const previous = { items: [row('a'), row('b')], stoppedShort: null };
+    const next = { items: [row('a'), row('b', 'renamed')], stoppedShort: null };
+    const shared = shareEntities(previous, next);
+
+    expect(shared).not.toBe(previous);
+    expect(shared.items[0]).toBe(previous.items[0]);
+    expect(shared.items[1]).toBe(next.items[1]);
+  });
+
   it('takes a first read as it is', () => {
     const next = [row('a')];
     expect(shareEntities(undefined, next)).toBe(next);

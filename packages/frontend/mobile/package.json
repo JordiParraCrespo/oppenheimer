@@ -2,13 +2,14 @@
   "name": "@oppenheimer/frontend-mobile",
   "version": "0.1.0",
   "private": true,
-  "description": "What both Expo apps share below their routes: analytics, auth chrome, forms, i18n, layout, platform glue, theme.",
+  "description": "The phone app's kit, what its routes and features build on: analytics, auth chrome, forms, i18n, layout, platform glue, theme.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
     "./analytics": "./src/analytics/index.ts",
     "./auth": "./src/auth/index.ts",
+    "./device-accounts": "./src/platform/lib/device-accounts.ts",
     "./forms": "./src/forms/index.ts",
     "./i18n": "./src/i18n/index.ts",
     "./layout": "./src/layout/index.ts",
@@ -24,7 +25,7 @@
   "scripts": {
     "lint": "biome check src/",
     "test": "vitest run --passWithNoTests",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",
@@ -56,7 +57,7 @@
     "react-native-mmkv": "*",
     "react-native-safe-area-context": ">=5.0.0",
     "react-native-svg": ">=15.0.0",
-    "zod": "^3.0.0"
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@oppenheimer/tsconfig": "workspace:^",
@@ -81,6 +82,6 @@
     "react-native-svg": "15.15.4",
     "typescript": "~6.0.3",
     "vitest": "^3.2.7",
-    "zod": "^3.25.76"
+    "zod": "^4.6.5"
   }
 }

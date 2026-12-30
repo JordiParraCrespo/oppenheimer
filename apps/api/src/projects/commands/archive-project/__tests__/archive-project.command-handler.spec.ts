@@ -1,8 +1,19 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
+import {
+  type ProjectRepositoryFake,
+  projectRepositoryFake,
+} from '../../../__tests__/project-repository.spec-support';
+import {
+  ProjectArchiveUnavailableError,
+  ProjectHasOpenSessionsError,
+  ProjectNotFoundError,
+  ProjectUnassignedFixedError,
+} from '../../../application/project-errors.factory';
 import { ProjectUsageRegistry } from '../../../application/project-usage.registry';
-import type { ProjectRepositoryPort } from '../../../database/project.repository.port';
 import { ProjectEntity } from '../../../domain/project.entity';
+import { ProjectErrors } from '../../../domain/projects.errors';
 import { ArchiveProjectCommand } from '../archive-project.command';
 import { ArchiveProjectCommandHandler } from '../archive-project.command-handler';
 
@@ -39,7 +50,7 @@ function project() {
 }
 
 describe('ArchiveProjectCommandHandler', () => {
-  let projects: ProjectRepositoryPort;
+  let projects: ProjectRepositoryFake;
   let usage: ProjectUsageRegistry;
   let hasUnresolvedSessions: Mock<(scope: AccessScope, projectId: string) => Promise<boolean>>;
   let handler: ArchiveProjectCommandHandler;
@@ -48,16 +59,14 @@ describe('ArchiveProjectCommandHandler', () => {
     // The repository's contract is "lock, ask, write": the double honours it by
     // calling the question the handler passed in, so a handler that stopped asking
     // would fail here.
-    projects = {
-      archiveIfUnused: vi
-        .fn()
-        .mockImplementation(async (_scope, _id, stillInUse: () => Promise<boolean>) => {
-          const entity = project();
-          if (await stillInUse()) return { result: 'in-use', project: entity };
-          entity.archive(new Date());
-          return { result: 'archived', project: entity };
-        }),
-    } as unknown as ProjectRepositoryPort;
+    projects = projectRepositoryFake({
+      archiveIfUnused: async (_scope, _id, stillInUse) => {
+        const entity = project();
+        if (await stillInUse()) return { result: 'in-use', project: entity };
+        entity.archive(new Date());
+        return { result: 'archived', project: entity };
+      },
+    });
 
     hasUnresolvedSessions = vi.fn().mockResolvedValue(false);
     usage = new ProjectUsageRegistry();
@@ -77,14 +86,22 @@ describe('ArchiveProjectCommandHandler', () => {
   it('refuses while the project still has open sessions', async () => {
     hasUnresolvedSessions.mockResolvedValue(true);
 
-    await expect(handler.execute(command())).rejects.toMatchObject({ code: 'PROJECTS_005' });
+    const error = await rejectionOf(handler.execute(command()));
+
+    expectProjectError(error, ProjectHasOpenSessionsError, ProjectErrors.HAS_OPEN_SESSIONS, {
+      detail: 'Project xrp-mobile still has sessions that are not closed',
+    });
   });
 
   it('refuses when nothing has contributed an answer', async () => {
     // A deployment built without the module that owns sessions.
     handler = new ArchiveProjectCommandHandler(projects, new ProjectUsageRegistry());
 
-    await expect(handler.execute(command())).rejects.toMatchObject({ code: 'PROJECTS_003' });
+    const error = await rejectionOf(handler.execute(command()));
+
+    expectProjectError(error, ProjectArchiveUnavailableError, ProjectErrors.ARCHIVE_UNAVAILABLE, {
+      detail: 'Nothing in this deployment can say whether the project still has open sessions',
+    });
     expect(projects.archiveIfUnused).not.toHaveBeenCalled();
   });
 
@@ -98,11 +115,28 @@ describe('ArchiveProjectCommandHandler', () => {
 
   it.each([
     // A project the caller cannot see reads as missing.
-    ['not-found', { result: 'not-found' } as const, 'PROJECTS_001'],
-    ['unassigned', { result: 'unassigned', project: project() } as const, 'PROJECTS_008'],
-  ])('reports a %s outcome as its own problem', async (_result, outcome, code) => {
-    vi.mocked(projects.archiveIfUnused).mockResolvedValue(outcome);
+    [
+      'not-found',
+      { result: 'not-found' } as const,
+      ProjectNotFoundError,
+      ProjectErrors.NOT_FOUND,
+      'No project with id project-1',
+    ],
+    [
+      'unassigned',
+      { result: 'unassigned', project: project() } as const,
+      ProjectUnassignedFixedError,
+      ProjectErrors.UNASSIGNED_FIXED,
+      'Sessions that name no project are listed in Unassigned',
+    ],
+  ])(
+    'reports a %s outcome as its own problem',
+    async (_result, outcome, Named, definition, detail) => {
+      vi.mocked(projects.archiveIfUnused).mockResolvedValue(outcome);
 
-    await expect(handler.execute(command())).rejects.toMatchObject({ code });
-  });
+      const error = await rejectionOf(handler.execute(command()));
+
+      expectProjectError(error, Named, definition, { detail });
+    },
+  );
 });

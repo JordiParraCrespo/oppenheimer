@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { CloudSessionSyncResolver } from '../../application/cloud-session-sync.resolver';
+import { CloudSessionSyncResolver } from '../../application/cloud/cloud-session-sync.resolver';
 import type {
   SessionListPage,
   WorkSessionRepositoryPort,
@@ -33,6 +33,8 @@ export class FindSessionsQueryHandler implements IQueryHandler<FindSessionsQuery
       githubRepoId: query.githubRepoId,
       agent: query.agent,
       resolved: query.resolved,
+      q: query.q,
+      unassigned: query.unassigned,
       sort,
       // A cursor issued for another sort, or not by this list at all, is a 400.
       cursor: query.cursor ? decodeSessionListCursor(query.cursor, sort) : undefined,

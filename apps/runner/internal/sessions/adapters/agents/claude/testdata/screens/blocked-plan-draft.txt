@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/vcc/rig/work/app
+
+
+❯ LatePlan
+
+● Updated plan
+  ⎿  /plan to preview
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Claude has a question for you. It shows once you send or clear what you're typing.
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ x0
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle)

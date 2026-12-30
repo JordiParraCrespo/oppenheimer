@@ -30,6 +30,38 @@ export interface FolderView {
   showRecent: boolean;
 }
 
+/** What was typed and what the host answered. */
+interface FolderAnswer {
+  fragment: string;
+  listing: FolderListing | undefined;
+  missing: boolean;
+}
+
+/** The folder Use opens: the one named after the last slash, or the one listed when nothing is. */
+function targetOf({ fragment, listing, missing }: FolderAnswer): FolderView['target'] {
+  if (missing || !listing) return null;
+  const folder = fragment ? listing.entries.find((entry) => entry.name === fragment) : listing;
+  return folder ? { path: folder.path, branch: folder.branch } : null;
+}
+
+/** Where the up row goes: the parent the host named, or the typed path's while it has not answered. */
+function upOf({
+  dir,
+  home,
+  listing,
+  missing,
+}: Omit<FolderAnswer, 'fragment'> & { dir: string; home: string | null }): string | null {
+  if (!listing || missing) return parentOf(dir, home);
+  return listing.parent ? shortenPath(listing.parent, home) : null;
+}
+
+/** Why a listing with no rows has none; null while the host has not answered. */
+function emptyOf({ fragment, listing, missing }: FolderAnswer): FolderView['empty'] {
+  if (missing) return 'missing';
+  if (!listing) return null;
+  return fragment ? 'filtered' : 'none';
+}
+
 export function folderView({
   input,
   home,
@@ -51,37 +83,15 @@ export function folderView({
   // The names that start with what is typed first, each group in the host's order.
   const starts = (entry: FolderEntry) => entry.name.toLowerCase().startsWith(part);
   const rows = [...named.filter(starts), ...named.filter((entry) => !starts(entry))];
-  const exact = fragment ? listing?.entries.find((entry) => entry.name === fragment) : undefined;
-  const target = missing
-    ? null
-    : fragment
-      ? exact
-        ? { path: exact.path, branch: exact.branch }
-        : null
-      : listing
-        ? { path: listing.path, branch: listing.branch }
-        : null;
-  const up =
-    listing && !missing
-      ? listing.parent
-        ? shortenPath(listing.parent, home)
-        : null
-      : parentOf(dir, home);
 
   return {
     dir,
     fragment,
     crumbs: crumbsOf(dir),
-    up,
+    up: upOf({ dir, home, listing, missing }),
     rows,
-    empty: missing
-      ? 'missing'
-      : !listing || rows.length > 0
-        ? null
-        : fragment
-          ? 'filtered'
-          : 'none',
-    target,
+    empty: rows.length > 0 ? null : emptyOf({ fragment, listing, missing }),
+    target: targetOf({ fragment, listing, missing }),
     showRecent: dir === HOME && !fragment,
   };
 }

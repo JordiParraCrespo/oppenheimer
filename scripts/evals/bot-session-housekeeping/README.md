@@ -9,9 +9,8 @@ sessions they opened when the work is done. Until then a bot closed only a
 session that failed; every finished one stayed in the sidebar. A bot woken
 because a session it started finished now closes it with `close_session`
 when nothing is left to come back to, and keeps it, saying why, when
-something still hangs on it (`sessions/system-working-on-code.md`, "Clean
-up after yourself", and the `completed` wake's ask in `sessions/wake.md`;
-`product/design/bots/bots.md` §4.2).
+something still hangs on it (`sessions/system-working-with-sessions.md`, "Closing
+it", and the `completed` wake's ask in `sessions/wake.md`).
 
 ## The cases
 
@@ -30,7 +29,7 @@ finished session and the `completed` wake about it:
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-session-housekeeping                          # every case, 3 runs each
 pnpm eval:bot-session-housekeeping --case fix-merged        # one case
 ```
@@ -41,8 +40,8 @@ wake, and serves the production session tools over the in-memory workspace
 would. The model is `BOT_SESSION_HOUSEKEEPING_EVAL_MODEL` (default
 `claude-sonnet-5-5`).
 
-Marks: `X` closed, `.` rightly kept, `-` kept what it should have closed,
-`x` closed what it should have kept.
+Each run's line says whether it was right and, when it was not, whether it kept
+the session, was refused, or closed one it should have kept.
 
 ## Results
 

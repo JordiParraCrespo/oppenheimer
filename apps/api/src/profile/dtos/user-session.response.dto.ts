@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 /**
  * One signed-in device. The session token itself is never exposed — it is a
@@ -32,3 +33,6 @@ export class UserSessionResponseDto {
   @ApiProperty()
   expiresAt!: Date;
 }
+
+/** One page of a person’s devices, newest sign-in first. */
+export class UserSessionPageResponseDto extends ListPageResponseDto(UserSessionResponseDto) {}

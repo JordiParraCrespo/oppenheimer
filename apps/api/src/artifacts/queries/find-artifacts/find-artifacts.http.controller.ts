@@ -8,9 +8,9 @@ import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.type
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
-import { ArtifactMapper } from '../../artifact.mapper';
 import type { ArtifactSummary } from '../../domain/artifact.entity';
 import { ArtifactSummaryResponseDto } from '../../dtos/artifact.response.dto';
+import { ArtifactResponseMapper } from '../../dtos/artifact-response.mapper';
 import { FindArtifactsQuery } from './find-artifacts.query';
 
 @ApiTags('Artifacts')
@@ -21,7 +21,7 @@ import { FindArtifactsQuery } from './find-artifacts.query';
 export class FindArtifactsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ArtifactMapper,
+    private readonly mapper: ArtifactResponseMapper,
   ) {}
 
   @Get()
@@ -34,6 +34,7 @@ export class FindArtifactsHttpController {
     description:
       'The pages the workspace’s bots published, last changed first, without their content. A workspace keeps at most 200, so this is all of them.',
   })
+  // Bounded: publishing refuses past ARTIFACTS_PER_WORKSPACE_MAX (200)
   @ApiResponse({ status: 200, type: ArtifactSummaryResponseDto, isArray: true })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   async find(@Req() request: ScopedRequest): Promise<ArtifactSummaryResponseDto[]> {

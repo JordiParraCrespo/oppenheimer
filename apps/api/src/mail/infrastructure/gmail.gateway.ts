@@ -7,7 +7,7 @@ import {
   UpstreamLimiter,
   upstreamRateLimitOf,
 } from '@oppenheimer/backend-core';
-import { MailErrors } from '../domain/mail.errors';
+import { MailGmailRateLimitedError } from '../application/mail-errors.factory';
 import {
   accountOfIdToken,
   draftOf,
@@ -32,6 +32,7 @@ import {
   GmailGrantRevokedError,
   type GmailLabel,
   type GmailLabelChange,
+  GmailMatchIncompleteError,
   type GmailMessage,
   type GmailMessageSummary,
   type GmailNewMail,
@@ -47,6 +48,8 @@ import {
 } from './gmail-provider.port';
 
 const TIMEOUT_MS = 15_000;
+/** The largest answer read: Gmail takes mail of up to 50 MB, which base64 makes 67 MB of JSON. */
+const MAX_ANSWER_BYTES = 96 * 1024 * 1024;
 /**
  * Gmail counts quota units (`gmailUnitsOf`) per person: 15,000 a minute and
  * 250 a second, and 1.2 million a minute for the project. The costliest thing
@@ -118,12 +121,13 @@ export class GmailGateway implements GmailProviderPort {
     this.google = new GoogleOAuthClient(configService, {
       configPrefix: 'mail',
       redirectPath: '/settings/mail/google',
-      limiter: new UpstreamLimiter('Gmail', MailErrors.GMAIL_RATE_LIMITED, cache, LIMITS),
+      limiter: new UpstreamLimiter('Gmail', MailGmailRateLimitedError, cache, LIMITS),
       timeoutMs: TIMEOUT_MS,
+      maxBytes: MAX_ANSWER_BYTES,
       unreachableMessage: 'Gmail unreachable',
       errors: {
         grantRevoked: (message) => new GmailGrantRevokedError(message),
-        provider: (message) => new GmailProviderError(message),
+        provider: (message, cause) => new GmailProviderError(message, { cause }),
       },
     });
   }
@@ -463,9 +467,51 @@ export class GmailGateway implements GmailProviderPort {
         if (typeof id === 'string' && wanted.delete(id)) found.push(id);
       }
       pageToken = typeof answer.nextPageToken === 'string' ? answer.nextPageToken : null;
-      if (!pageToken) break;
+      // The results ended: what was not in them is not a match.
+      if (!pageToken) return found;
+    }
+    // The pages ran out first: an unseen message is unsettled, never "no match". Each is
+    // settled for two calls (ten units), so the work is bounded by `among`, one poll's read.
+    for (const id of wanted) {
+      if (await this.matchesNear(session, query, id)) found.push(id);
     }
     return found;
+  }
+
+  /**
+   * Whether `query` matches one message, asked of the seconds around when
+   * Gmail received it, where the newer mail that filled the pages is not: one
+   * read of its time, one page of the narrowed search. A message Gmail no
+   * longer has matches nothing; a narrowed answer that still does not end
+   * leaves it unsettled.
+   */
+  private async matchesNear(session: GmailSession, query: string, id: string): Promise<boolean> {
+    let message: Record<string, unknown>;
+    try {
+      message = await session.get(`messages/${encodeURIComponent(id)}`, {
+        format: 'minimal',
+        fields: 'id,internalDate',
+      });
+    } catch (error) {
+      if (error instanceof GmailNotFoundError) return false;
+      throw error;
+    }
+    const receivedAt = Number(message.internalDate);
+    if (!Number.isFinite(receivedAt) || receivedAt <= 0) {
+      throw new GmailMatchIncompleteError(`Gmail gave no time for message ${id}`);
+    }
+    // Epoch seconds either side, so the match holds whether Gmail counts the ends in or out;
+    // the query in brackets, so an `OR` in it cannot reach past the window.
+    const second = Math.floor(receivedAt / 1000);
+    const answer = await session.get('messages', {
+      q: `(${query}) after:${second - 1} before:${second + 1}`,
+      maxResults: '500',
+    });
+    if (list(answer.messages).some((entry) => record(entry).id === id)) return true;
+    if (typeof answer.nextPageToken === 'string') {
+      throw new GmailMatchIncompleteError(`message ${id} left past a narrowed page`);
+    }
+    return false;
   }
 
   async revoke(grant: GmailCallGrant): Promise<void> {
@@ -488,7 +534,7 @@ export class GmailGateway implements GmailProviderPort {
     ): Promise<Record<string, unknown>> => {
       const url = new URL(`${this.config('gmailApiBaseUrl')}/gmail/v1/users/me/${path}`);
       for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-      const { response, errorBody } = await this.google.fetch(
+      const answer = await this.google.fetch(
         url,
         {
           method,
@@ -502,10 +548,12 @@ export class GmailGateway implements GmailProviderPort {
         quota,
         gmailUnitsOf(method, path),
       );
-      if (response.status === 401) throw new GmailGrantRevokedError('Gmail refused the token');
-      if (response.status === 404) throw new GmailNotFoundError(`Gmail has no ${path}`);
-      if (errorBody !== null) throw new GmailProviderError(`Gmail answered ${response.status}`);
-      return response.status === 204 ? {} : jsonOf(await response.text());
+      if (answer.status === 401) throw new GmailGrantRevokedError('Gmail refused the token');
+      if (answer.status === 404) throw new GmailNotFoundError(`Gmail has no ${path}`);
+      if (answer.errorBody !== null) {
+        throw new GmailProviderError(`Gmail answered ${answer.status}`);
+      }
+      return answer.status === 204 ? {} : answerOf(method, answer.body);
     };
     return {
       get: (path, params) => call('GET', path, params),
@@ -555,11 +603,17 @@ function rawBody(message: GmailRawMessage): Record<string, string> {
   };
 }
 
-function jsonOf(text: string): Record<string, unknown> {
+/**
+ * Gmail's answer. A read that is not JSON is Gmail failing, never an empty
+ * mailbox; a write that was accepted stands whatever its body says, so a sent
+ * message is not reported as unsent and sent again.
+ */
+function answerOf(method: string, text: string): Record<string, unknown> {
   try {
     return record(JSON.parse(text));
-  } catch {
-    return {};
+  } catch (cause) {
+    if (method !== 'GET') return {};
+    throw new GmailProviderError('Gmail answered with a body that is not JSON', { cause });
   }
 }
 

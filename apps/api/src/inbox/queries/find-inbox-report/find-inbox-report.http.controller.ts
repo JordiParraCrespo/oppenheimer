@@ -7,10 +7,9 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxReportEntity } from '../../domain/inbox-report.entity';
 import { InboxReportResponseDto } from '../../dtos/inbox-report.response.dto';
-import { InboxReportMapper } from '../../inbox-report.mapper';
+import { InboxReportResponseMapper } from '../../dtos/inbox-report-response.mapper';
 import { FindInboxReportQuery } from './find-inbox-report.query';
 
 @ApiTags('Inbox')
@@ -21,14 +20,13 @@ import { FindInboxReportQuery } from './find-inbox-report.query';
 export class FindInboxReportHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: InboxReportMapper,
+    private readonly mapper: InboxReportResponseMapper,
   ) {}
 
   @Get('reports/:id')
   @Version('1')
   @NoPolicy('reads a report in the Inbox of the workspace the credential acts in')
   @RequireScopes('inbox-reports:read')
-  @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Read an Inbox report',
     description:

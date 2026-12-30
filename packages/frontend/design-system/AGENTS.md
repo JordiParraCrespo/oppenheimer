@@ -1,12 +1,14 @@
 # design-system — Agent Instructions
 
 Shared design system. This directory is a **container for the publishable
-package**, one per platform:
+packages**, one per platform:
 
 - [`web/`](./web) → `@oppenheimer/design-system-web` — Base UI + Tailwind v4 (used by `apps/web`, `apps/web-showcase`, `packages/frontend/web`)
+- [`mobile/`](./mobile) → `@oppenheimer/design-system-mobile` — NativeWind + rn-primitives (used by `apps/mobile`, `packages/frontend/mobile`); its rules are [`mobile/AGENTS.md`](./mobile/AGENTS.md)
 
 > Read the root [`CLAUDE.md`](../../../CLAUDE.md) first. There is no package.json
-> at this level — work inside `web/`.
+> at this level: work inside `web/` or `mobile/`. What follows is written for
+> `web/`, whose component API `mobile/` mirrors.
 
 ## The system
 
@@ -27,20 +29,19 @@ sentence still holds:
   so a theme switch moves aliases only and no component holds a conditional
   colour. Dark is the version-1 artboards' lifted ramp (`#121213` canvas), not
   the export's true black.
-- **One typeface.** The system stack (SF Pro on Apple platforms) does every
-  job; Display is the same family at 600 with tighter tracking from 21px up.
-  Weight never exceeds 600. Every number a human compares is the system mono
-  (SF Mono on Apple platforms), tabular (`figures` utility). Nothing is
-  vendored: the fonts are the reader's own.
+- **One typeface.** Inter does every job, on every platform; Display is the
+  same family at 600 with tighter tracking from 21px up. Weight never exceeds
+  600, and a bold phrase inside a chat reply is 550 (`--weight-strong`). Every
+  number a human compares is the system mono (SF Mono on Apple platforms),
+  tabular (`figures` utility). Inter is vendored (`web/src/assets/fonts/`);
+  the mono is the reader's own.
 - **One control ramp**: 28 / 34 / 42px (`--control-h-sm|md|lg`) for every
   control you press or type into: Button, IconButton, Input, the selects
   (FieldSelect, FacetSelect, ChipSelect), PillTabs, PillGroup,
   SegmentedControl's track. The composer keeps its own sizes, the user's
   call (`.agents/answers.md`). **A row of controls
   stands on one rung**, which the caller picks through each one's `size`; a
-  height written by hand on a control fails `pnpm check:control-heights`,
-  and the controls still off the ramp are the `control-height-campaign`
-  skill's ledger.
+  height written by hand on a control fails `pnpm check:control-heights`.
   **A form's fields stand at 34px**: `Input`, `DatePicker` and
   `FieldSelect`'s field look default to the `md` rung, and a `Chip` that is a
   field takes `size="md"`, so a label column of mixed controls reads as one
@@ -213,11 +214,9 @@ sentence still holds:
   stays a run state. A component never adds its own state union for a
   colour the dot already has.
 - **A section is a `Card`.** `Panel` and `StatCard` compose `Card`; a
-  numbered sequence is `Stepper`; what stands between a pull request and
-  main is `MergePath`, one card row of gates, each a dot and a word; a share
-  of a whole is `StatBar`, wherever it sits; a weight in ink (a pull
-  request's lane) is a `Badge` variant (`strong`, `soft`), not a component
-  per meaning.
+  numbered sequence is `Stepper`; a share of a whole is `StatBar`, wherever
+  it sits; a weight in ink (the mark on the default model provider) is a
+  `Badge` variant (`strong`, `soft`), not a component per meaning.
 - **Data colours are one set of tones.** Charts, stat bars and fact dots
   take a `DataTone` (`chart-1` to `chart-5`, the status hues, `muted`);
   `--chart-1` to `--chart-3` are a categorical order validated for
@@ -269,16 +268,15 @@ sentence still holds:
 - **A short set of values in a form is a `PillGroup`** (`.op-pill`): one
   value (For how long) or, with `multiple`, a set (a bot's projects). It
   holds a value; `PillTabs` switches what a page shows and
-  `SegmentedControl` how one pane reads, so neither is a form field. A
-  bounded count a person nudges (Parallel sessions) is a `NumberStepper`.
+  `SegmentedControl` how one pane reads, so neither is a form field.
 - **Sharing names people, then says who holds what.** `PeoplePicker` is a
   combobox over the workspace's members whose typed outside address becomes
   an invite; `AccessList` is who can open the thing, with the role and the
   time left in mono, the owner first and fixed, a link a row of its own.
 - **A list page's facet is a `FacetSelect`**, unset on its first option and
   lit on the selected wash once narrowed: `pill` on Plan's board, `labelled`
-  in the pull-request queue. Several facets of one menu stay
-  `DropdownMenuSub`s.
+  where every facet's name stays in sight (a bot's permissions). Several
+  facets of one menu stay `DropdownMenuSub`s.
 - **Time on Plan.** Milestones lie on a `MilestoneTimeline` (diamonds on a
   track per project, today a line through every row), marked elsewhere by
   `MilestoneGlyph`; Stats reports over a `DateRangePicker` period, and
@@ -291,19 +289,19 @@ sentence still holds:
   same with the amber one.
   Its groups head with `SidebarProjectHeader tone="eyebrow"`, the Built-in
   group with a lock `marker`; before the first bot the list is a
-  `SidebarEmptyCard`, and the chat a centred `ChatEmptyState` over
-  `TemplateTiles`. A bot's message to another is a `BotExchange`, and the
+  `SidebarEmptyCard`, and the chat a centred `ChatEmptyState`. A bot's message to another is a `BotExchange`, and the
   instructions it proposes for itself a `ProposedFile`. Its photo is
   picked with `AvatarPicker`. The photos are the product's own: the
-  export's portraits are of real people and never ship. Until there is a
-  set we may use, a bot's face is drawn: a hatted face in one of the
-  export's eight colours (`--avatar-*`, the same in both themes), cut out
-  like a sticker on a darker shade of it, the hat, eyes and mouth picked
-  from the bot's id (`internal/bot-face.tsx`). `BotAvatar` and `BotItem`
-  take `face` (the colour, the id and any `parts` its owner picked);
-  without it, the initials. Profile picks the colour with
-  `AvatarColorPicker` and the face with `BotFacePicker` (a row each for
-  hat, eyes and mouth).
+  export's portraits are of real people and never ship. A bot is one of the
+  eight plush scientists of `@oppenheimer/mascots`, one for each of the
+  export's colours (`--avatar-*`, the same in both themes). `BotAvatar` and
+  `BotItem` take `face` (the colour); without it, the initials. Up to 44px
+  that is the character's face, still unless given a `mood`, as a sidebar row
+  gives it; from 56px the whole character moves as `mood` says (`Mascot`),
+  its still in place of the clip under reduced
+  motion. That idle motion is the product's character, picked by its
+  owner; nothing else moves to look alive. Profile picks one with
+  `BotCharacterPicker`.
   A bot's routine is a `RoutineCard`, read and edited in place
   (`RoutineItem` is the workspace's, in the sidebar); records in a settings
   card are `SettingsListRow`s over a `SettingsAddRow`; `SettingsTopBar`

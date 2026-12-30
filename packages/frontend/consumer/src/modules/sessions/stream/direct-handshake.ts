@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core/kernel';
 /**
  * The browser's half of the host proof, the first exchange on every direct
  * channel and the reason a control plane that carries the signalling still
@@ -39,8 +40,13 @@ export function sdpFingerprints(sdp: string): string {
     if (fields.length !== 2) continue;
     seen.add(`${fields[0]?.toLowerCase()} ${fields[1]?.toUpperCase()}`);
   }
-  // Code-unit order, as Go's sort.Strings: no locale may reorder it.
-  return [...seen].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join(',');
+  return [...seen].sort(byCodeUnit).join(',');
+}
+
+/** Code-unit order, as Go's sort.Strings: no locale may reorder it. */
+function byCodeUnit(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
 }
 
 /** The bytes the host signs. */
@@ -137,7 +143,7 @@ const memory = new Map<string, string>();
 export function browserHostKeyPins(): HostKeyPins {
   const read = (): Record<string, string> => {
     try {
-      const raw = globalThis.localStorage?.getItem(PINS_KEY);
+      const raw = accountStorage.getItem(PINS_KEY);
       const parsed: unknown = raw ? JSON.parse(raw) : {};
       return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
     } catch {
@@ -152,10 +158,7 @@ export function browserHostKeyPins(): HostKeyPins {
     set(hostId, fingerprint) {
       memory.set(hostId, fingerprint);
       try {
-        globalThis.localStorage?.setItem(
-          PINS_KEY,
-          JSON.stringify({ ...read(), [hostId]: fingerprint }),
-        );
+        accountStorage.setItem(PINS_KEY, JSON.stringify({ ...read(), [hostId]: fingerprint }));
       } catch {
         // Kept in memory above; storage refused it.
       }

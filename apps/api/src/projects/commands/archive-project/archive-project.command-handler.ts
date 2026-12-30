@@ -1,10 +1,14 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import {
+  ProjectArchiveUnavailableError,
+  ProjectHasOpenSessionsError,
+  ProjectNotFoundError,
+  ProjectUnassignedFixedError,
+} from '../../application/project-errors.factory';
 import { ProjectUsageRegistry } from '../../application/project-usage.registry';
 import type { ProjectRepositoryPort } from '../../database/project.repository.port';
 import type { ProjectEntity } from '../../domain/project.entity';
-import { ProjectErrors } from '../../domain/projects.errors';
 import { PROJECT_REPOSITORY } from '../../projects.di-tokens';
 import { ArchiveProjectCommand } from './archive-project.command';
 
@@ -29,7 +33,7 @@ export class ArchiveProjectCommandHandler
 
   async execute(command: ArchiveProjectCommand): Promise<ProjectEntity> {
     if (!this.usage.canAnswer()) {
-      throw new AppError(ProjectErrors.ARCHIVE_UNAVAILABLE, {
+      throw new ProjectArchiveUnavailableError({
         detail: 'Nothing in this deployment can say whether the project still has open sessions',
       });
     }
@@ -40,15 +44,15 @@ export class ArchiveProjectCommandHandler
 
     switch (outcome.result) {
       case 'not-found':
-        throw new AppError(ProjectErrors.NOT_FOUND, {
+        throw new ProjectNotFoundError({
           detail: `No project with id ${command.projectId}`,
         });
       case 'unassigned':
-        throw new AppError(ProjectErrors.UNASSIGNED_FIXED, {
+        throw new ProjectUnassignedFixedError({
           detail: 'Sessions that name no project are listed in Unassigned',
         });
       case 'in-use':
-        throw new AppError(ProjectErrors.HAS_OPEN_SESSIONS, {
+        throw new ProjectHasOpenSessionsError({
           detail: `Project ${outcome.project.slug} still has sessions that are not closed`,
         });
       default:

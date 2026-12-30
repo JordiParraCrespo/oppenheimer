@@ -1,5 +1,8 @@
 import { SCOPES } from '@oppenheimer/shared';
-import { ownerLacksPermission, permissionName } from '../domain/bot-owner-permission.policy';
+import {
+  ownerLacksPermission,
+  permissionName,
+} from '../domain/approvals/bot-owner-permission.policy';
 
 /**
  * The refusal a bot reads when its owner's roles do not cover a tool: it
@@ -18,6 +21,6 @@ describe('the owner permission refusal', () => {
     expect(words).toMatch(/^Not run:/);
     expect(words).toContain('"Pull requests: Review" permission (pulls:write)');
     expect(words).toContain('granted');
-    expect(words).toContain('Do not try to do it another way');
+    expect(words).toContain('Do not try another way');
   });
 });

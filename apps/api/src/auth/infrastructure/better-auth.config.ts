@@ -2,12 +2,21 @@ import '@oppenheimer/env/load';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { organizationSharedOptions, userAdditionalFields } from '@oppenheimer/auth';
-import { DEFAULT_OAUTH_SCOPES, PASSWORD_MIN_LENGTH, SCOPES } from '@oppenheimer/shared';
+import { Duration, loggedError } from '@oppenheimer/backend-core';
+import {
+  DEFAULT_OAUTH_SCOPES,
+  DEVICE_ACCOUNTS_MAX,
+  PASSWORD_MIN_LENGTH,
+  PLATFORM_ADMIN_ROLES,
+  PLATFORM_ROLES,
+  SCOPES,
+} from '@oppenheimer/shared';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { admin, bearer, mcp, organization } from 'better-auth/plugins';
+import { admin, bearer, mcp, multiSession, organization } from 'better-auth/plugins';
 import { adminAc, defaultAc, defaultStatements, userAc } from 'better-auth/plugins/admin/access';
 import { Pool } from 'pg';
+import { superadminIdsFromEnv } from '../../config/admin.config';
 import { databaseConfigFromEnv, poolOptions } from '../../config/database.config';
 import { emailConfigFromEnv, emailDeliveryIsConfigured } from '../../config/email.config';
 import { CompletePasswordResetCommand } from '../commands/complete-password-reset/complete-password-reset.command';
@@ -16,16 +25,23 @@ import { RotateDelegatedSessionsCommand } from '../commands/rotate-delegated-ses
 import { standingChangeOf } from './admin-ban-hook.util';
 import { authIpAddressOptions } from './auth-client-ip.util';
 import { dispatchFromAuthHook, dispatchFromAuthHookOrFail } from './auth-command-bus.util';
+import { authFaultLog } from './auth-log.util';
 import { authRateLimit } from './auth-rate-limit.util';
+import { splitName } from './better-auth.util';
 import { betterAuthSecondaryStorage, sessionStore } from './better-auth-secondary-storage.adapter';
-import { CLOSED_ORGANIZATION_PATHS } from './closed-auth-paths.util';
+import { refuseBlankName } from './blank-name-gate.util';
+import {
+  CLOSED_ADMIN_PATHS,
+  CLOSED_MULTI_SESSION_PATHS,
+  CLOSED_ORGANIZATION_PATHS,
+} from './closed-auth-paths.util';
 import { emailQueue, enqueueEmailBestEffort } from './email-queue.util';
 import { buildInvitationUrl } from './invitation-url.util';
-// oppenheimer:begin mobile
 import { mobileAppAuth } from './mobile-app-auth.util';
-// oppenheimer:end mobile
 import { grantOwnerLookups, grantStepOf, refuseUngrantable } from './oauth-grant-gate.util';
+import { deleteOrganizationWhole } from './organization-delete-hook.util';
 import { sessionDeleteHooks } from './session-delete-hook.util';
+import { protectSuperadmins } from './superadmin-guard.util';
 
 /**
  * Access-control roles for the admin plugin, derived from Better Auth's own
@@ -37,7 +53,8 @@ import { sessionDeleteHooks } from './session-delete-hook.util';
  *   could make itself `superadmin` (`/admin/set-role`, or a `role` on
  *   create-user or update-user, which Better Auth checks against the same
  *   permission), and so gain every right kept from it. Who holds which
- *   platform role is the `superadmin`'s call alone.
+ *   platform role is the `superadmin`'s call alone. Nor may it act on a
+ *   `superadmin`'s account, which would come to the same (`protectSuperadmins`).
  */
 const superadminAc = defaultAc.newRole(defaultStatements);
 const adminRoleAc = defaultAc.newRole({
@@ -49,11 +66,9 @@ const adminRoleAc = defaultAc.newRole({
 const OAUTH_SCOPES_SUPPORTED = ['openid', 'profile', 'email', 'offline_access', ...SCOPES];
 
 const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
-// oppenheimer:begin mobile
 // The phone app's deep-link scheme, trusted only when this deployment names it
 // (`mobileAppAuth` says why there is no default).
 const mobileApp = mobileAppAuth({ MOBILE_SCHEME: process.env.MOBILE_SCHEME });
-// oppenheimer:end mobile
 
 // Parsed by the same schema as TypeORM's `database` config. Better Auth owns
 // its own pool rather than TypeORM's, and two pools that disagreed about the
@@ -74,7 +89,7 @@ const pool = new Pool({
 // Node treats that as an uncaught exception and takes the process down, even
 // though the pool recovers on its own by discarding the client.
 pool.on('error', (error: Error) => {
-  new Logger('BetterAuth').warn(`Idle database client dropped: ${error.message}`);
+  new Logger('BetterAuth').warn(authFaultLog('Idle database client dropped', loggedError(error)));
 });
 
 // The `email_delivery` capability, read the way `resolveCapabilities` reads
@@ -85,31 +100,7 @@ const emailDelivery = emailDeliveryIsConfigured(emailConfigFromEnv());
 const googleConfigured = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 const githubConfigured = Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET);
 
-/**
- * Break-glass super admins, identified by user id, always pass the admin
- * plugin's authorization regardless of their `role`. Provide a comma-separated
- * list via `BETTER_AUTH_ADMIN_USER_IDS` so the first super admin can be
- * bootstrapped before any role is assigned.
- */
-const adminUserIds = (process.env.BETTER_AUTH_ADMIN_USER_IDS ?? '')
-  .split(',')
-  .map((id) => id.trim())
-  .filter(Boolean);
-
-/**
- * Splits a provider-supplied display name into first/last name parts so that
- * OAuth sign-ups populate the same `firstName` / `lastName` fields used by the
- * email/password flow and the rest of the app.
- */
-function splitName(name?: string | null): {
-  firstName: string;
-  lastName: string;
-} {
-  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return { firstName: 'User', lastName: '' };
-  const [firstName, ...rest] = parts;
-  return { firstName, lastName: rest.join(' ') };
-}
+const adminUserIds = superadminIdsFromEnv();
 
 const sessionDeletion = sessionDeleteHooks({
   tokensOf: async (userId) =>
@@ -126,8 +117,15 @@ export const auth = betterAuth({
   basePath: '/api/auth',
   // Better Auth's organization writes, closed to HTTP clients: the façade is
   // the one door, so the roster never changes without the application role
-  // that goes with it (`closed-auth-paths.util.ts`). `auth.api.*` is unaffected.
-  disabledPaths: [...CLOSED_ORGANIZATION_PATHS],
+  // that goes with it (`closed-auth-paths.util.ts`). `multiSession`'s routes
+  // too: they hand session tokens to the page, and the device's accounts are
+  // the auth façade's (`/v1/auth/device-accounts`). And the admin plugin's
+  // account delete. `auth.api.*` is unaffected.
+  disabledPaths: [
+    ...CLOSED_ORGANIZATION_PATHS,
+    ...CLOSED_MULTI_SESSION_PATHS,
+    ...CLOSED_ADMIN_PATHS,
+  ],
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
   // Sessions are cached in Redis in front of the `session` table, so an
@@ -141,12 +139,7 @@ export const auth = betterAuth({
   // be revoked, so a ban, a deletion or "sign out other devices" would wait out
   // its `maxAge`.
   secondaryStorage: betterAuthSecondaryStorage,
-  trustedOrigins: [
-    frontendUrl,
-    // oppenheimer:begin mobile
-    ...mobileApp.trustedOrigins,
-    // oppenheimer:end mobile
-  ],
+  trustedOrigins: [frontendUrl, ...mobileApp.trustedOrigins],
   // Brute-force protection on the auth surface, on everywhere but under test.
   rateLimit: authRateLimit({
     AUTH_RATE_LIMIT_ENABLED: process.env.AUTH_RATE_LIMIT_ENABLED,
@@ -297,6 +290,9 @@ export const auth = betterAuth({
         clientId: process.env.GITHUB_CLIENT_ID as string,
         clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
         mapProfileToUser: (profile) => splitName(profile.name),
+        // As Google's: adding a second account would otherwise sign the
+        // browser's GitHub account in again without asking which.
+        prompt: 'select_account',
         // Same policy as Google above: one door for signing in, another for
         // signing up. A provider that could still mint accounts from the login
         // screen would make the rule depend on which button was pressed.
@@ -358,8 +354,10 @@ export const auth = betterAuth({
     // and a code or refresh token is never exchanged when its sign-in predates
     // the account's last password reset (`credential_cutoff`). Reads only: the
     // session, the code or refresh token, the user row and the cutoff, fresh
-    // rather than from the session cache.
+    // rather than from the session cache. A blank name is refused first
+    // (`blank-name-gate.util.ts`).
     before: createAuthMiddleware(async (ctx) => {
+      refuseBlankName(ctx.path, ctx.body);
       const step = grantStepOf(ctx.path, ctx.body);
       if (!step) return;
       await refuseUngrantable(step, grantOwnerLookups(ctx, pool), { emailDelivery });
@@ -396,7 +394,7 @@ export const auth = betterAuth({
               email: user.email,
               name: user.name,
             }),
-            { description: 'complete sign-up for a new account', email: user.email },
+            { description: 'complete sign-up for a new account', userId: user.id },
           );
         },
       },
@@ -486,26 +484,31 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    // oppenheimer:begin mobile
     ...mobileApp.plugins,
-    // oppenheimer:end mobile
-    admin({
-      // Users whose `role` is one of these can call the admin plugin endpoints
-      // (list/ban/impersonate/...; set-role is a superadmin's alone). CASL
-      // still governs the app's own REST routes; this only gates
-      // `/api/auth/admin/*`.
-      roles: { superadmin: superadminAc, admin: adminRoleAc, user: userAc },
-      adminRoles: ['superadmin', 'admin'],
-      defaultRole: 'user',
-      adminUserIds,
-      // Impersonation sessions last 1 hour by default; make it explicit.
-      impersonationSessionDuration: 60 * 60,
-    }),
+    protectSuperadmins(
+      admin({
+        // Users whose `role` is one of these can call the admin plugin endpoints
+        // (list/ban/impersonate/...; set-role is a superadmin's alone). CASL
+        // still governs the app's own REST routes; this only gates
+        // `/api/auth/admin/*`.
+        roles: {
+          [PLATFORM_ROLES.SUPERADMIN]: superadminAc,
+          [PLATFORM_ROLES.ADMIN]: adminRoleAc,
+          [PLATFORM_ROLES.USER]: userAc,
+        },
+        adminRoles: [...PLATFORM_ADMIN_ROLES],
+        defaultRole: PLATFORM_ROLES.USER,
+        adminUserIds,
+        // Impersonation sessions last 1 hour by default; make it explicit.
+        impersonationSessionDuration: Duration.hours(1).toSeconds(),
+      }),
+      { pool, breakGlassIds: adminUserIds },
+    ),
     organization({
       allowUserToCreateOrganization: true,
       creatorRole: 'owner',
       membershipLimit: 100,
-      invitationExpiresIn: 60 * 60 * 48,
+      invitationExpiresIn: Duration.days(2).toSeconds(),
       // An invitee proves they own the address before accepting. The link
       // alone does not prove it: sign-up needs no verified email, and
       // `list-user-invitations` (and the façade's list of my invitations)
@@ -521,6 +524,10 @@ export const auth = betterAuth({
         // alongside the role that opens the organization, so organizations can
         // be created here without forcing a default team.
         allowRemovingAllTeams: false,
+      },
+      organizationHooks: {
+        beforeDeleteOrganization: ({ organization }, ctx) =>
+          deleteOrganizationWhole(pool, organization.id, ctx),
       },
       sendInvitationEmail: async (data) => {
         const acceptUrl = buildInvitationUrl(frontendUrl, {
@@ -539,6 +546,11 @@ export const auth = betterAuth({
         });
       },
     }),
+    // Several accounts signed in on one device: a signed
+    // `<session cookie>_multi-<token>` cookie per account beside the main one.
+    // Which one a request acts as is the account selection middleware's
+    // (`account-selection.adapter.ts`); its own routes are closed above.
+    multiSession({ maximumSessions: DEVICE_ACCOUNTS_MAX }),
     // Accepts `Authorization: Bearer <session token>`. Used by the API's own
     // auth guard, which mints a short-lived delegated session for a scoped
     // credential so the organization, admin and profile façades — which
@@ -565,8 +577,8 @@ export const auth = betterAuth({
         allowDynamicClientRegistration: true,
         requirePKCE: true,
         storeClientSecret: 'hashed',
-        accessTokenExpiresIn: 60 * 60,
-        refreshTokenExpiresIn: 60 * 60 * 24 * 30,
+        accessTokenExpiresIn: Duration.hours(1).toSeconds(),
+        refreshTokenExpiresIn: Duration.days(30).toSeconds(),
         // Mirrored here for the OIDC discovery document, which is built from
         // `oidcConfig` rather than the plugin options above.
         metadata: { scopes_supported: OAUTH_SCOPES_SUPPORTED },
@@ -578,14 +590,12 @@ export const auth = betterAuth({
 export type Auth = typeof auth;
 
 /**
- * Release everything importing this module holds open.
- *
- * Configuring `auth` is a side effect of the import: it opens its own `pg` pool,
- * and `./email-queue.util` constructs a BullMQ `Queue`, whose Redis client
- * connects eagerly. Both keep the Node event loop alive, so a **short-lived
- * script** that imports `auth` — the seed — finishes its work and then hangs
- * forever instead of exiting. Long-running processes never need this: the API
- * holds both connections for its whole life and they die with it.
+ * Release the connections the auth instance opened: its own `pg` pool, and the
+ * email queue's Redis connection once an email was queued. Either keeps the
+ * Node event loop alive, so a **short-lived script** that uses `auth` — the
+ * seed — finishes its work and then hangs forever instead of exiting. The API
+ * does not call this: Nest closes the email queue with the application
+ * (`AuthEmailQueue`), and the pool lives as long as the process.
  */
 export async function closeAuthConnections(): Promise<void> {
   await Promise.all([pool.end(), emailQueue.close()]);

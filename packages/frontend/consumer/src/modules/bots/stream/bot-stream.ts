@@ -2,7 +2,7 @@ import {
   type EventSourceFactory,
   ServerEventStream,
   type ServerEventStreamStatus,
-} from '@oppenheimer/frontend-core';
+} from '@oppenheimer/frontend-core/kernel';
 import {
   BOT_STREAM_EVENT,
   BOT_STREAM_READY,

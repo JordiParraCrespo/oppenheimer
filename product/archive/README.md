@@ -7,7 +7,7 @@ Codex-first MVP) was replaced, and [`../decisions.md`](../decisions.md),
 "Across the product", says by what.
 
 What the design still builds on: `security-review.md`'s findings are where the
-[security checklist](../design/foundations/security-checklist.md) comes
+[security checklist](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/foundations/security-checklist.md) comes
 from, and `machines-and-vm-provisioning.md`, `reuse-gha-runner.md` and `sleep-wake-and-pricing.md` are the starting point of the VM slice when it
 comes back.
 
@@ -20,7 +20,7 @@ comes back.
 | [Security review](security-review.md) | 28 findings by trust boundary, Tailscale as an optional perimeter, the measured reference VM spec |
 | [GitHub experience](github-experience.md) | Connect, start, review, PR, auto-fix, routines, environments, and what each piece costs |
 | [Multiple accounts](multi-account.md) | How Orca handles several Claude, Codex, Kimi, OpenCode accounts and usage meters; our account model; macOS resolved |
-| [MVP](mvp.md) | A personal workspace of sessions, each a KVM guest on the Hetzner host, each just a terminal; Codex first; hosted web control plane; superseded by [`../design/foundations/scope.md`](../design/foundations/scope.md) |
+| [MVP](mvp.md) | A personal workspace of sessions, each a KVM guest on the Hetzner host, each just a terminal; Codex first; hosted web control plane; superseded by [`../design/foundations/scope.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/foundations/scope.md) |
 | [Reuse the GHA runner host](reuse-gha-runner.md) | The existing Go runner controller is most of the provisioner; what sessions add; libvirt first, Firecracker later; website and runners in different places over the tailnet |
 | [GitHub App install](github-app-install.md) | Install the App, choose all or selected repositories; the installation is the access control; narrowed one-hour tokens per session |
 | [Sleep, wake, and pricing](sleep-wake-and-pricing.md) | Suspend and hibernate tiers on libvirt and on AWS, GCP, Azure, Fly, Hetzner Cloud; what an AX42 host holds; sleeping sessions are free; pricing shape |

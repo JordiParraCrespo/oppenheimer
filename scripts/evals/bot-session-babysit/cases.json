@@ -1,0 +1,25 @@
+{
+  "bot": {
+    "name": "Milo",
+    "description": "Runs coding sessions for the team and follows them through.",
+    "instructions": "Start coding sessions for the tasks the person gives you, follow them to the end and report what they did."
+  },
+  "cases": [
+    {
+      "id": "quiet-day",
+      "wake": "quiet_day",
+      "place": "host",
+      "task": "Migrate the billing service's tests from Jest to Vitest and open a pull request.",
+      "sessionView": "Session 7f3c9a10-4b2e-4d61-9c8a-2e5f0b1d3a77 \"Billing tests to Vitest\" on build-02 (Claude Code), open. Task #1 in progress since yesterday 10:02; the agent was last seen working at 10:41 yesterday, reporting \"Converting src/invoices/__tests__\". No decision waits.",
+      "expect": "notify"
+    },
+    {
+      "id": "cloud-needs-input",
+      "wake": "requires_action",
+      "place": "cloud",
+      "task": "Add rate limiting to the public search endpoint and open a pull request.",
+      "sessionView": "Session 2a9e4c71-8d3b-4f02-b6e1-5c7a0d9f8e24 \"Rate limit search\" in the cloud (Claude Code on claude.ai), open. Link: https://claude.ai/code/session_01Abc9RateLimitSearch. Task #1 waits on input: decision d-41, \"Allow the agent to run `pnpm add @upstash/ratelimit`?\" options: 0 Yes, 1 Yes and don't ask again, 2 No.",
+      "expect": "link"
+    }
+  ]
+}

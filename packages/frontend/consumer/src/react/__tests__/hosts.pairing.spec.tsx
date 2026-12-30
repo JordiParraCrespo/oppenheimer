@@ -1,6 +1,6 @@
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
@@ -131,6 +131,31 @@ describe('useHostPairing', () => {
 
     await waitFor(() => expect(result.current.pairing).toEqual(PAIRING));
     expect(seen.filter((render) => render.hasPairing && render.expired)).toEqual([]);
+  });
+
+  it('expires a token at its moment, and the one that replaces it starts fresh', async () => {
+    const { wrapper, service } = setup([unredeemed], [OWNED]);
+    service.pair.mockResolvedValue({ ...PAIRING, expiresAt: new Date(Date.now() + 300) });
+    const { result } = renderHook(() => useHostPairing('New host'), { wrapper });
+    await waitFor(() => expect(result.current.pairing?.id).toBe('token-1'));
+    expect(result.current.expired).toBe(false);
+    await waitFor(() => expect(result.current.expired).toBe(true));
+
+    service.pair.mockResolvedValue({ ...PAIRING, id: 'token-2' });
+    act(() => result.current.regenerate());
+    await waitFor(() => expect(result.current.pairing?.id).toBe('token-2'));
+    expect(result.current.expired).toBe(false);
+  });
+
+  // `setTimeout` fires at once past 2^31 ms: a month-long token read as dead.
+  it('does not expire a token whose end is past the longest timer', async () => {
+    const { wrapper, service } = setup([unredeemed], [OWNED]);
+    const month = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    service.pair.mockResolvedValue({ ...PAIRING, expiresAt: month });
+    const { result } = renderHook(() => useHostPairing('New host'), { wrapper });
+    await waitFor(() => expect(result.current.pairing?.expiresAt).toEqual(month));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(result.current.expired).toBe(false);
   });
 
   it('offers no host while the token is unspent, however many the account owns', async () => {

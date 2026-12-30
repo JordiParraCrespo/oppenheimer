@@ -35,7 +35,10 @@ export class RemoveWorkspaceMemberHttpController {
   @RequireScopes('workspaces:write')
   @HttpCode(204)
   @CheckPolicies({ action: 'update', subject: 'Workspace' })
-  @ApiOperation({ summary: 'Remove a user from a workspace' })
+  @ApiOperation({
+    summary: 'Remove a user from a workspace',
+    description: 'The person stays in the organization and in its other workspaces.',
+  })
   @ApiResponse({ status: 204 })
   removeMember(
     @Req() req: Request,

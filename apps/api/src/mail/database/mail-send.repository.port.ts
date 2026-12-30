@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { MailSendEntity } from '../domain/mail-send.entity';
 
@@ -19,13 +20,12 @@ export interface MailSendRepositoryPort {
    * approval already has a claim; `over_cap`: the account is at its cap.
    */
   claimUnderCap(send: MailSendEntity, since: Date, cap: number): Promise<MailSendClaimOutcome>;
-  /** Writes how the send ended: sent with Gmail's ids, or failed. */
-  save(send: MailSendEntity): Promise<void>;
   /**
-   * Sends from one account that went since a moment, by when they went,
-   * counting those still going out; failed, waiting and cancelled ones do not count.
+   * Writes how a send that was going ended: sent with Gmail's ids, or failed.
+   * Only that is written, and only while it is `sending`: its account or bot may
+   * have been removed since the claim, which cleared their ids on the row.
    */
-  countSince(connectionId: string, since: Date): Promise<number>;
+  saveOutcome(send: MailSendEntity): Promise<void>;
   /** Scheduled sends whose time has come, oldest first, at most `limit`; every workspace's. */
   findDue(now: Date, limit: number): Promise<MailSendEntity[]>;
   /**
@@ -37,8 +37,15 @@ export interface MailSendRepositoryPort {
   claimDueUnderCap(send: MailSendEntity, since: Date, cap: number): Promise<MailSendClaimOutcome>;
   /** Stops one of the caller's scheduled sends, only while it still waits: whether it did. */
   cancelOwn(scope: AccessScope, id: string): Promise<boolean>;
-  /** The caller's scheduled sends still waiting, soonest first, at most `limit`. */
-  findScheduledOwn(scope: AccessScope, limit: number): Promise<MailSendEntity[]>;
+  /**
+   * One page of the caller's scheduled sends still waiting, soonest first on
+   * `(scheduledFor, id)`, at most `limit`, after `after` when it is given.
+   */
+  findScheduledOwn(
+    scope: AccessScope,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<KeysetPage<MailSendEntity>>;
   /** The caller's own sends, newest first, at most `limit`. */
   findRecentOwn(scope: AccessScope, limit: number): Promise<MailSendEntity[]>;
 }

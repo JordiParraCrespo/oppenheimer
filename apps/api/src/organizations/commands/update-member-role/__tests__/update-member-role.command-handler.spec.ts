@@ -1,18 +1,40 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MembershipAccessPolicy } from '../../../application/membership-access.policy';
+import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
+import {
+  type MemberRepositoryFake,
+  memberRepositoryFake,
+  type OrganizationAuthFake,
+  organizationAuthFake,
+} from '../../../__tests__/organizations-ports.spec-support';
 import { UpdateMemberRoleCommand } from '../update-member-role.command';
 import { UpdateMemberRoleCommandHandler } from '../update-member-role.command-handler';
 
 const headers: IncomingHttpHeaders = { cookie: 'session=abc' };
 
+const member = {
+  id: 'm1',
+  organizationId: 'org1',
+  userId: 'u1',
+  role: 'member',
+  createdAt: new Date('2024-01-01T00:00:00.000Z'),
+  user: {
+    id: 'u1',
+    name: 'Ada Lovelace',
+    email: 'ada@example.com',
+    image: null,
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    isActive: true,
+    emailVerified: true,
+  },
+};
+
 describe('UpdateMemberRoleCommandHandler', () => {
-  const organizations = { updateMemberRole: vi.fn() };
-  const members = { findMembershipById: vi.fn() };
-  const membershipAccess = {
-    reassign: vi.fn(async (_entry: unknown, write: () => Promise<unknown>) => write()),
-  };
+  let organizations: OrganizationAuthFake;
+  let members: MemberRepositoryFake;
+  let membershipAccess: ReturnType<typeof membershipAccessPolicyFake>;
   let handler: UpdateMemberRoleCommandHandler;
 
   const change = (role: string) =>
@@ -21,19 +43,13 @@ describe('UpdateMemberRoleCommandHandler', () => {
     );
 
   beforeEach(() => {
-    vi.clearAllMocks();
-    members.findMembershipById.mockResolvedValue(Some({ id: 'm1', userId: 'u1', role: 'member' }));
-    organizations.updateMemberRole.mockResolvedValue({
-      id: 'm1',
-      organizationId: 'org1',
-      userId: 'u1',
-      role: 'admin',
+    members = memberRepositoryFake({ findMembershipById: async () => Some(member) });
+    organizations = organizationAuthFake({
+      updateMemberRole: async () => ({ ...member, role: 'admin' }),
     });
-    handler = new UpdateMemberRoleCommandHandler(
-      organizations as never,
-      members as never,
-      membershipAccess as unknown as MembershipAccessPolicy,
-    );
+    membershipAccess = membershipAccessPolicyFake({ reassign: (_entry, write) => write() });
+    vi.spyOn(membershipAccess, 'reassign');
+    handler = new UpdateMemberRoleCommandHandler(organizations, members, membershipAccess);
   });
 
   it("reassigns the member named by the row, with Better Auth's change as the write", async () => {

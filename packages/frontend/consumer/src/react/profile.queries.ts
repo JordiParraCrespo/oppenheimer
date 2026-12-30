@@ -29,7 +29,7 @@ export function useMyProfile(
   return useQuery({ ...useMyProfileQuery(), ...options });
 }
 
-/** {@link useMyProfile} for a section under a Suspense `QueryState`: `data` is always the profile. */
+/** {@link useMyProfile} under a Suspense `QueryState`: `data` is always the profile. */
 export function useSuspenseMyProfile() {
   return useSuspenseQuery<ProfileEntity, Error>(useMyProfileQuery());
 }
@@ -58,7 +58,9 @@ function useProfileWrite<TVariables>(
 
   return useMutation({
     mutationFn,
-    ...withCacheOnSuccess(options, (profile) => {
+    ...withCacheOnSuccess(options, async (profile) => {
+      // A read from before the write would land on top of what it answered.
+      await queryClient.cancelQueries({ queryKey: profileKeys.me(), exact: true });
       queryClient.setQueryData(profileKeys.me(), profile);
       queryClient.invalidateQueries({ queryKey: usersKeys.me() });
     }),

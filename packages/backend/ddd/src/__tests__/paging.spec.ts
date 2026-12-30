@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CursorCodec } from '../paging/cursor-codec';
-import { type KeysetOrder, keysetAfter, keysetPage } from '../paging/keyset';
+import {
+  isPrintedTimestamptz,
+  isUuidText,
+  type KeysetOrder,
+  keysetAfter,
+  keysetPage,
+} from '../paging/keyset';
 
 /**
  * Keyset paging and the one cursor codec. The SQL a predicate produces is
@@ -92,5 +98,35 @@ describe('CursorCodec', () => {
     ['an empty part', Buffer.from('x|').toString('base64url')],
   ])('refuses a cursor that is %s', (_, text) => {
     expect(CursorCodec.decode(text, ['k', 'i'])).toBeNull();
+  });
+});
+
+describe('isPrintedTimestamptz', () => {
+  // What breaks this: a forged cursor whose key matches the shape but is no
+  // instant (the 31st of February, hour 25) reaches `CAST(... AS timestamptz)`
+  // and the list answers 500 instead of refusing the cursor with a 400.
+  it('accepts what Postgres prints and refuses shapes and dates that are no instant', () => {
+    expect(isPrintedTimestamptz('2026-11-01 10:00:00.123456+00')).toBe(true);
+    expect(isPrintedTimestamptz('2026-11-01 10:00:00+05:30')).toBe(true);
+    expect(isPrintedTimestamptz('0099-01-01 00:00:00-03')).toBe(true);
+    for (const forged of [
+      '2026-02-31 10:00:00+00',
+      '2026-13-01 10:00:00+00',
+      '2026-11-01 25:00:00+00',
+      '2026-11-01 10:61:00+00',
+      '2026-11-01 10:00:00+99',
+      '0000-01-01 00:00:00+00',
+      '2026-11-01T10:00:00Z',
+      'now',
+      '',
+    ]) {
+      expect(isPrintedTimestamptz(forged), forged).toBe(false);
+    }
+  });
+
+  it('reads an id as a uuid only when it is one', () => {
+    expect(isUuidText('3f2504e0-4f89-11d3-9a0c-0305e82c3301')).toBe(true);
+    expect(isUuidText('3f2504e0-4f89-11d3-9a0c-0305e82c330')).toBe(false);
+    expect(isUuidText("1' OR '1'='1")).toBe(false);
   });
 });

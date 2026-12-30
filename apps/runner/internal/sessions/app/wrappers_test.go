@@ -12,8 +12,8 @@ import (
 )
 
 // A session this daemon holds as stopped, but whose tmux session is up
-// again, is left running: `runner sessions restart` restarts it from a
-// process of its own, and the daemon's map only catches up later. It broke
+// again, is left running: a runner of an earlier version restarted one from a
+// process of its own, and the daemon's map only caught up later. It broke
 // when a stopped record alone counted as over, and the restarted agent was
 // killed within five minutes.
 func TestAStoppedSessionRestartedElsewhereKeepsItsAgent(t *testing.T) {

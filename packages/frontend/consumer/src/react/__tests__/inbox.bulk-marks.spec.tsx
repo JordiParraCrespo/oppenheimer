@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import { InboxMarkEntity } from '../../modules/inbox/inbox-mark.entity';
+import { InboxMarkEntity, type InboxMarkLookup } from '../../modules/inbox/inbox-mark.entity';
 import { inboxKeys } from '../inbox.keys';
 import { usePutInboxMarks } from '../inbox.queries';
 import { fakeKernel } from './fake-kernel';
@@ -22,7 +22,10 @@ const lowA = new InboxMarkEntity('a', 'low', null, new Date('2026-11-10T10:00:00
 function setup(inbox: Record<string, unknown>) {
   const app = fakeKernel({ [TOKENS.InboxRepository]: inbox });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(inboxKeys.marks(), [lowA]);
+  queryClient.setQueryData<InboxMarkLookup>(inboxKeys.markLookup(), {
+    keys: ['a', 'b', 'c'],
+    marks: [lowA],
+  });
   function wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
@@ -32,7 +35,7 @@ function setup(inbox: Record<string, unknown>) {
   }
   const hook = renderHook(() => usePutInboxMarks(), { wrapper });
   const marks = () =>
-    (queryClient.getQueryData<InboxMarkEntity[]>(inboxKeys.marks()) ?? [])
+    (queryClient.getQueryData<InboxMarkLookup>(inboxKeys.markLookup())?.marks ?? [])
       .map((mark) => `${mark.itemKey}:${mark.mark}`)
       .sort();
   return { ...hook, marks, queryClient };
@@ -71,10 +74,10 @@ describe('marking a selection in the Inbox', () => {
         new InboxMarkEntity('a', 'low', null, new Date()),
       ]);
     const { result, marks, queryClient } = setup({ putMarks });
-    queryClient.setQueryData(inboxKeys.marks(), [
-      lowA,
-      new InboxMarkEntity('c', 'deleted', null, new Date()),
-    ]);
+    queryClient.setQueryData<InboxMarkLookup>(inboxKeys.markLookup(), {
+      keys: ['a', 'b', 'c'],
+      marks: [lowA, new InboxMarkEntity('c', 'deleted', null, new Date())],
+    });
 
     act(() => result.current.mutate({ itemKeys: ['b'], mark: 'done' }));
 
@@ -95,8 +98,8 @@ describe('marking a selection in the Inbox', () => {
 
   it('puts the list back when the API refuses the selection', async () => {
     const putMarks = vi.fn().mockRejectedValue(new Error('refused'));
-    const findMarks = vi.fn().mockResolvedValue([lowA]);
-    const { result, marks } = setup({ putMarks, findMarks });
+    const lookupMarks = vi.fn().mockResolvedValue([lowA]);
+    const { result, marks } = setup({ putMarks, lookupMarks });
 
     act(() => result.current.mutate({ itemKeys: ['a', 'b'], mark: 'deleted' }));
 

@@ -1,0 +1,61 @@
+import { QueryState } from '@oppenheimer/frontend-web';
+import { getRouteApi } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { StartSessionDialog } from '../../dialogs/start-session/start-session';
+import { TaskDialog } from '../../dialogs/task/task';
+import { closingTask, startingSession } from '../../lib/board-search';
+import { PlanFilters } from '../../plan-filters/plan-filters';
+import { TodoAdd } from './todo-add';
+import { TodoHeader } from './todo-header';
+import { TodoList } from './todo-list/todo-list';
+import { TodoListSkeleton } from './todo-list/todo-list-skeleton';
+import { TodoOverdueToggle } from './todo-overdue-toggle';
+import { TodoSchedule } from './todo-schedule';
+
+const todo = getRouteApi('/_authenticated/plan/todo');
+
+/**
+ * Plan's To do: the day's header, the Project
+ * filter with Add tasks and Include overdue at the end of its row, the row
+ * that adds a task to the day, then the day's tasks, each a card. A row
+ * opens its task here (`?task=<task>`), so saving it leaves you on the day,
+ * and its play button opens Start session here (`?start=<task>`), as the
+ * board's task dialog does.
+ */
+export function TodoScreen() {
+  const { t } = useTranslation();
+  const { task, start } = todo.useSearch();
+  const navigate = todo.useNavigate();
+  return (
+    <div className="flex flex-col gap-7">
+      <TodoHeader />
+      <div className="-mt-3 flex flex-wrap items-center gap-2">
+        <PlanFilters view="todo" />
+        <span className="flex-1" />
+        <TodoSchedule />
+        <TodoOverdueToggle />
+      </div>
+      <div className="flex flex-col gap-2">
+        <TodoAdd />
+        <QueryState>
+          <QueryState.Pending>
+            <TodoListSkeleton />
+          </QueryState.Pending>
+          <QueryState.Error fallback={t('tasks.todo.loadFailed')} />
+          <QueryState.Data>
+            <TodoList />
+          </QueryState.Data>
+        </QueryState>
+      </div>
+      <TaskDialog
+        open={task}
+        onClose={() => navigate({ search: closingTask })}
+        onStartSession={(id) => navigate({ search: startingSession(id) })}
+      />
+      <StartSessionDialog
+        taskId={start}
+        onClose={() => navigate({ search: (previous) => ({ ...previous, start: undefined }) })}
+      />
+    </div>
+  );
+}

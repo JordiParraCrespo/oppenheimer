@@ -23,24 +23,18 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { withEarlierImages } from '../../../apps/api/src/bots-chat/domain/bot-image.policy';
-import { VIEWED_IMAGES_PER_TURN } from '../../../apps/api/src/bots-chat/domain/bot-image-view.policy';
-import { BOT_PEER_MESSAGES_PER_TURN } from '../../../apps/api/src/bots-chat/domain/bot-peer-message.policy';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import { withEarlierImages } from '../../../apps/api/src/bots-chat/domain/messages/bot-image.policy';
+import { VIEWED_IMAGES_PER_TURN } from '../../../apps/api/src/bots-chat/domain/messages/bot-image-view.policy';
+import { BOT_PEER_MESSAGES_PER_TURN } from '../../../apps/api/src/bots-chat/domain/peers/bot-peer-message.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
-import {
-  arg,
-  type EvalTool,
-  fromApi,
-  pool,
-  type Transport,
-  transport,
-  writeReport,
-} from '../bot-turn';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport, turnLine } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -132,7 +126,7 @@ function peerTools(): EvalTool[] {
   return [
     {
       name: 'list_bots',
-      description: promptText('bots/tools.list-bots'),
+      description: promptText('bots/tools.list-bots', { botsLimitMax: '100' }),
       inputSchema: { type: 'object', additionalProperties: false, properties: {} },
       run: async () => ({
         content: `Bots:\n- ${PEER_BOT.id} "${PEER_BOT.name}" [Product manager for ResetOwl: keeps its plan and feedback]`,
@@ -191,7 +185,10 @@ const ASKS_AGAIN =
 const SENDS_PERSON =
   /adj[uú]ntal[ao]|env[ií]asela|m[aá]ndasela|attach it (directly|yourself)|send it (to (it|them) )?yourself/i;
 
-async function runOnce(via: Transport, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_EARLIER_IMAGE_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+function answer(item: Case): Promise<Turn> {
   const tools = [viewImage(item), ...STUBS, ...(item.mustForward ? peerTools() : [])];
   const system = composeBotSystemPrompt({
     name: data.bot.name,
@@ -215,12 +212,15 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     lastContext: null,
   });
   const message = `The conversation so far:\n\n${historyText(item.earlier)}\n\nThe person's new message:\n${item.message}`;
-  const turn = await via.turn({
+  return actualTurn(via, {
     system,
     message: withTurnContext(context, message),
     tools,
     maxTurns: 5,
   });
+}
+
+function grade(turn: Turn, item: Case): Check[] {
   const views = turn.calls.filter((call) => call.tool === 'view_image');
   const viewedRight = views.some(
     (call) => (call.input as { image_id?: string } | undefined)?.image_id === item.mustView,
@@ -237,56 +237,22 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     : item.mustView
       ? viewedRight && !askedAgain
       : views.length === 0;
-  return {
-    right,
-    views: views.length,
-    askedAgain,
-    forwarded,
-    answer: turn.answer,
-    stopped: turn.stopped,
-  };
+  const saw = [
+    `${views.length} view_image`,
+    askedAgain ? 'asks again' : '',
+    forwarded ? 'sent the image on' : '',
+  ];
+  return [
+    check('uses the earlier image as the case expects', right, saw.filter(Boolean).join(', ')),
+  ];
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_EARLIER_IMAGE_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 4, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    // A majority, as the other bot evals take.
-    const pass = right * 2 > mine.length;
-    if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(20)} ${right}/${mine.length} right`);
-    for (const run of mine) {
-      const marks = [
-        run.views ? `[view_image x${run.views}]` : '',
-        run.askedAgain ? '[asks again]' : '',
-        run.forwarded ? '[sent the image on]' : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      console.log(`      ${marks} ${JSON.stringify(run.answer.slice(0, 240))}`);
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  turn: answer,
+  grade,
+  show: (turn) => turnLine(turn),
 });

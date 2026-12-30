@@ -8,7 +8,7 @@ import {
   PrimaryColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { BOT_SUMMARY_MAX } from '../domain/bot-summary.policy';
+import { BOT_SUMMARY_MAX } from '../domain/memory/bot-summary.policy';
 
 /** A bot's conversation summary, one per bot (`1791002500000-AddBotConversationSummaries`). */
 @Entity('bot_conversation_summary')

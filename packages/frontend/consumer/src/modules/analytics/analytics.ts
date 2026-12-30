@@ -1,4 +1,5 @@
 import type {
+  AnalyticsBreakdownGroup,
   AnalyticsModel,
   AnalyticsSource,
   AnalyticsSourceFigures,
@@ -6,6 +7,7 @@ import type {
 } from '@oppenheimer/shared';
 
 export type {
+  AnalyticsBreakdownGroup,
   AnalyticsModel,
   AnalyticsModelSource,
   AnalyticsSource,
@@ -23,23 +25,36 @@ export interface AnalyticsQuery {
   compare?: boolean;
 }
 
-export interface AnalyticsSession extends AnalyticsTotals {
-  sessionId: string;
-  name: string;
-  projectId: string;
-  agent: string;
-  taskIds: string[];
+/** One page of where a range went: the range, the grouping, and which page of how many rows. */
+export interface AnalyticsBreakdownQuery {
+  from: string;
+  to: string;
+  timeZone: string;
+  projectId?: string;
+  group: AnalyticsBreakdownGroup;
+  page: number;
+  limit: number;
 }
 
-export interface AnalyticsProject extends AnalyticsTotals {
-  projectId: string;
+/** A session's, a task's or a project's figures over the range. */
+export interface AnalyticsBreakdownRow extends AnalyticsTotals {
+  id: string;
+  /** A session's name or a task's title; `null` for a project, which the reader names. */
+  name: string | null;
+  /** The session's project or the project the row is; `null` for a task. */
+  projectId: string | null;
   sessions: number;
 }
 
-export interface AnalyticsTask extends AnalyticsTotals {
-  taskId: string;
-  title: string;
-  sessions: number;
+/** One page of the breakdown, with where it sits in the whole. */
+export interface AnalyticsBreakdown {
+  rows: AnalyticsBreakdownRow[];
+  /** Rows in the whole breakdown, every page. */
+  total: number;
+  /** The page answered: the last one when the page asked for is past the end. */
+  page: number;
+  limit: number;
+  pages: number;
 }
 
 export interface AnalyticsTool {
@@ -79,9 +94,5 @@ export interface Analytics {
   unpricedModels: string[];
   models: AnalyticsModel[];
   tools: AnalyticsTool[];
-  sessions: AnalyticsSession[];
-  sessionsTruncated: boolean;
-  projects: AnalyticsProject[];
-  tasks: AnalyticsTask[];
   previous: AnalyticsTotals | null;
 }

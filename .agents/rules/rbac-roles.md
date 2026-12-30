@@ -28,13 +28,7 @@ paths:
 >   counters, and **every write that changes effective permissions bumps one in
 >   the same transaction as the write** — a missed bump is a revoked
 >   permission that stays live.
-> - **Nobody grants what they do not hold.** `RoleGrantPolicy` enforces it on
->   role writes and assignments; `canGrantScope` on access grants. Role
->   containment respects conditions: a rule someone holds only for their
->   organization (`{ organizationId: '${activeOrganizationId}' }`) lets them
->   grant that rule or a narrower one, never the unconditioned rule or another
->   organization's id. A type-level `ability.can(action, subject)` is not a
->   containment check.
+> - **Nobody grants what they do not hold**, below.
 
 Authorization is **database-backed and admin-managed** (dynamic RBAC). Roles and
 their permissions live in the `role` table (not in code); a user's effective
@@ -159,12 +153,36 @@ concrete entity. For "only your own X" rules, store a condition with a
 // in the handler, using the ability the guard attached:
 import { subject } from '@casl/ability';
 if (!request.ability.can('update', subject('Article', article))) {
-  throw new ForbiddenException();
+  throw new AppError(AuthErrors.FORBIDDEN);
 }
 ```
 
-`${user.id}` (any `user.*` path) is interpolated from the authenticated principal
-when the ability is built.
+`${user.id}` is interpolated from the authenticated principal when the ability
+is built.
+
+CASL evaluates a fixed list of operators and answers "no match" to the rest,
+silently: a deny written with `$or` denied nothing. So:
+
+- **A role write refuses what the engine cannot evaluate** (`permissionInputSchema`,
+  over `permissions/conditions.ts`): a compound operator (`$or`, `$and`, `$nor`,
+  `$not`), an unknown one, one with the wrong kind of value, a nested object (use
+  a dotted path), and any placeholder but `${user.id}`, `${user.role}`,
+  `${activeOrganizationId}` and `${activeTeamId}`, the four every ability the API
+  builds resolves. An alternative is a second rule.
+- **A stored rule that cannot be evaluated fails closed**: an allow grants
+  nothing, a deny denies its whole action and subject (its `fields`, when it
+  names some). `permissionSchema` still reads one, so it can be corrected.
+- A new operator goes in the list in `conditions.ts` only with a case in
+  `conditions.spec.ts`, which runs each against the real engine.
+
+## Nobody grants what they do not hold
+
+`RoleGrantPolicy` enforces it on role writes and assignments, and `canGrantScope`
+on access grants. Containment respects conditions: a rule someone holds only for
+their organization (`{ organizationId: '${activeOrganizationId}' }`) lets them
+grant that rule or a narrower one, never the unconditioned rule or another
+organization's id. A type-level `ability.can(action, subject)` is not a containment
+check.
 
 ## Adding a new protected resource
 
@@ -214,7 +232,9 @@ resolution (`roles/database/authz-version.repository.ts`), then:
 | `user_role_version` (one row per user) | a user's **global** assignments | `bumpUserRoleVersion` via `bumpForAssignment`; `bumpForRole` for holders of an org role outside that org |
 
 `RoleRepository` and `UserRoleRepository` call these inside their own
-transactions; a new writer of `role` or `user_role` must do the same. **A
+transactions; a new writer of `role` or `user_role` must do the same. One that
+**replaces** a person's assignments also takes `lockAssignmentsOf` first: two
+replacements that each delete what they see and insert their own leave both sets. **A
 migration** that edits role permissions bumps the counter for the rows it
 touches: a global role (almost always — the system roles are global rows)
 needs `UPDATE "role_catalog_version" SET "version" = "version" + 1`; an
@@ -260,7 +280,7 @@ route Better Auth ships is added to that list.
   `organization`, `member`, `invitation` tables. **Sign-up provisions the
   personal workspace**: one organization with the account as its single
   `owner` member, so the session's `activeOrganizationId` is set from the
-  first sign-in (`product/design/foundations/auth.md`). It is the app's own rule
+  first sign-in. It is the app's own rule
   rather than Better Auth's, so it is a real vertical slice —
   `organizations/commands/provision-personal-workspace/`, dispatched from the
   Better Auth sign-up hook through `auth/infrastructure/auth-command-bus.util.ts`. It is
@@ -268,8 +288,7 @@ route Better Auth ships is added to that list.
   is sent to `/onboarding`, the console's one organization-creating screen,
   which makes the caller the owner of their own workspace and nothing else
   (no roster, no invitation, no second workspace); the seed re-runs the same
-  handler. The check is on membership, not ownership — see
-  `product/design/foundations/auth.md`, which records what that will mean once
+  handler. The check is on membership, not ownership, which will matter once
   invitations exist. The default `user` role can *read* the organizations it belongs
   to and *create* one. Every path that creates a membership writes the
   org-scoped application role — the tenant `owner` system role for a Better
@@ -309,7 +328,7 @@ route Better Auth ships is added to that list.
   Impersonation forwards Better Auth's `Set-Cookie` to the client.
 - **Workspaces = teams** — modelled on the org plugin's teams feature
   (`team` / `teamMember`).
-- **Org-scoped CASL** — one request tenant, read `product/design/foundations/auth.md`.
+- **Org-scoped CASL** — one request tenant.
   Read it with `tenantOrganizationIdOf(request)`. Scope tenant rows with the
   `${activeOrganizationId}` placeholder, which resolves to the tenant:
   `{ action: 'read', subject: 'Article', conditions: { organizationId: '${activeOrganizationId}' } }`,

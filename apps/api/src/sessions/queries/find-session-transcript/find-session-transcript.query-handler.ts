@@ -1,12 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { SessionTranscriptFrom, SessionTranscriptPage } from '@oppenheimer/shared';
+import { SessionTranscriptCursorInvalidError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type {
   HostTranscriptRequest,
   SessionTranscriptPort,
-} from '../../application/session-transcript.port';
+} from '../../application/transcript/session-transcript.port';
+import { transcriptEntriesOf } from '../../application/transcript/transcript-entries.factory';
 import {
   decodeTranscriptCursor,
   encodeTranscriptCursor,
@@ -14,9 +15,8 @@ import {
   transcriptPageStatus,
   transcriptReasonStatus,
   transcriptRefusalReason,
-} from '../../domain/session-transcript.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
-import { SessionTranscriptMapper } from '../../session-transcript.mapper';
+} from '../../domain/transcript/session-transcript.policy';
+import { SessionTranscriptResponseMapper } from '../../dtos/session-transcript-response.mapper';
 import { SESSION_TRANSCRIPT } from '../../sessions.di-tokens';
 import { FindSessionTranscriptQuery } from './find-session-transcript.query';
 
@@ -42,7 +42,7 @@ export class FindSessionTranscriptQueryHandler
   async execute(query: FindSessionTranscriptQuery): Promise<SessionTranscriptPage> {
     const session = await this.loader.find(query.scope, query.sessionId);
     if (session.place === 'cloud' || session.hostId === null) {
-      return SessionTranscriptMapper.unread('unsupported', 'cloud_vendor', {
+      return SessionTranscriptResponseMapper.unread('unsupported', 'cloud_vendor', {
         vendorUrl: session.vendorUrl,
       });
     }
@@ -51,9 +51,9 @@ export class FindSessionTranscriptQueryHandler
     switch (outcome.kind) {
       case 'page': {
         const { page } = outcome;
-        const redacted = SessionTranscriptMapper.toEntries(page.entries).map(redactEntry);
+        const redacted = transcriptEntriesOf(page.entries).map(redactEntry);
         const entries = redacted.map((each) => each.entry);
-        return SessionTranscriptMapper.toPage(page, {
+        return SessionTranscriptResponseMapper.toPage(page, {
           entries,
           status: transcriptPageStatus({
             entries,
@@ -72,12 +72,12 @@ export class FindSessionTranscriptQueryHandler
       }
       case 'host_offline':
       case 'timed_out':
-        return SessionTranscriptMapper.unread('unavailable', outcome.kind);
+        return SessionTranscriptResponseMapper.unread('unavailable', outcome.kind);
       case 'not_supported':
-        return SessionTranscriptMapper.unread('unsupported', 'runner_too_old');
+        return SessionTranscriptResponseMapper.unread('unsupported', 'runner_too_old');
       case 'failed': {
         const reason = transcriptRefusalReason(outcome.code);
-        return SessionTranscriptMapper.unread(transcriptReasonStatus(reason), reason, {
+        return SessionTranscriptResponseMapper.unread(transcriptReasonStatus(reason), reason, {
           detail: outcome.code,
         });
       }
@@ -96,7 +96,7 @@ function requestOf(
   }
   const decoded = decodeTranscriptCursor(cursor);
   if (!decoded) {
-    throw new AppError(SessionErrors.TRANSCRIPT_CURSOR_INVALID, {
+    throw new SessionTranscriptCursorInvalidError({
       detail:
         'Read without a cursor (from=start or from=latest) and continue from the nextCursor it gives.',
     });

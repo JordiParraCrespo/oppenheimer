@@ -1,6 +1,6 @@
 # @oppenheimer/mobile
 
-Oppenheimer on a phone (0.5, `product/design/clients/mobile.md`), drawn from
+Oppenheimer on a phone (0.5), drawn from
 the version-1 export's `Mobile.dc.html`. Today it is the shell: the welcome
 screen (a social provider through a deep link, or email), email sign-in,
 password reset, and the signed-in app: Plan, Sessions and Employees in the
@@ -19,7 +19,7 @@ console on the computer.
 - NativeWind with `@oppenheimer/design-system-mobile`
 - TanStack Query, its cache persisted to MMKV
 - i18next over `@oppenheimer/translations`
-- React Hook Form with `zodResolver` over schemas from `@oppenheimer/shared`
+- React Hook Form with the kit's `useZodResolver` over schemas from `@oppenheimer/shared`
 - Better Auth Expo client, session stored in expo-secure-store
 
 ## Run it
@@ -81,7 +81,7 @@ app/                   # expo-router routes: a default export that mounts a scre
 ├── _layout.tsx        # providers, theme vars, error boundaries, AuthGate
 ├── (auth)/            # welcome, login (email), register, forgot-password, reset-password
 ├── onboarding/        # workspace (name it, claim its address), ready
-└── (app)/             # (tabs)/: plan, index (sessions), employees; automations/, pull-requests (from the menu drawer); account (a sheet)
+└── (app)/             # (tabs)/: plan, index (sessions), employees; automations/ (from the menu drawer); account (a sheet)
 features/              # <module>/{screens,sections,dialogs,forms,components,hooks,lib,__tests__}
 lib/                   # configuration only: oppenheimer.ts, auth-client.ts, query.ts
 app.config.ts          # Expo config — the source of truth for native
@@ -94,14 +94,14 @@ metro.config.js, tailwind.config.js, global.css
 ## Where the shared code lives
 
 - UI and native glue — `FormField`, `useZodResolver`,
-  `ErrorBoundary`, `ScreenViewTracker`, `NAV_THEME`, `TabScreen`, `TabPlaceholder`,
+  `ErrorBoundary`, `ScreenViewTracker`, `NAV_THEME`, `TabScreen`,
   `createQueryPersistence`, `ExpoSecureStoreService` — are in
   `@oppenheimer/frontend-mobile` (`packages/frontend/mobile`).
 - Primitives are in `@oppenheimer/design-system-mobile`.
 - Domain logic is in `@oppenheimer/frontend-core` (session, users, user settings,
-  capabilities, analytics) and `@oppenheimer/frontend-consumer` (api-tokens,
-  organizations, profile). This app loads the consumer product and never the
-  admin one.
+  capabilities, analytics) and `@oppenheimer/frontend-consumer` (sessions, bots,
+  tasks, automations, organizations, profile). This app loads the consumer
+  product and never the admin one.
 
 ## More
 

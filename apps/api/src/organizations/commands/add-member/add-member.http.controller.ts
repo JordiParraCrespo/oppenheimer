@@ -48,7 +48,11 @@ export class AddMemberHttpController {
   // account's next sign-in, land it there). People join by accepting an
   // invitation.
   @CheckPolicies({ action: 'create', subject: 'Member' }, { action: 'manage', subject: 'all' })
-  @ApiOperation({ summary: 'Add an existing user as a member (platform administrators)' })
+  @ApiOperation({
+    summary: 'Add an existing user as a member (platform administrators)',
+    description:
+      'Joins an existing account with no invitation and no email. An organization’s own owner invites people instead.',
+  })
   @ApiResponse({ status: 201, type: MemberResponseDto })
   async add(
     @Req() req: Request,

@@ -1,10 +1,10 @@
 # Bot session search eval
 
-Does a bot reach for `search_sessions` when it should, and query it well?
+Does a bot reach for `sessions_list` when it should, and query it well?
 
 Since 2026-11-09 a bot can search every session of the workspace, on any
-host and closed ones included, for the words of its name and log
-(`product/design/bots/bots.md` §4.2, "Searching every session"). Before,
+host and closed ones included, for the words of its name and log.
+Before,
 it could list the sessions of the moment and read one it had the id of, but
 not find where "the auth bug" was worked on last week. The search only helps
 if the model:
@@ -23,10 +23,10 @@ if the model:
   on.
 
 The words live in the tool's description
-(`apps/api/src/bots-chat/application/bot-host-tools.factory.ts`,
+(`apps/api/src/bots-chat/application/hosts/bot-host-tools.factory.ts`,
 `searchSessions`), its answer (`bot-session-search.policy.ts`), `show_session`'s description
 and result, and one
-sentence of the system prompt's *Working on code through sessions* section
+sentence of the system prompt's *Working with sessions* section
 (`bot-prompt.policy.ts`). A change to any of them is what this eval is for.
 
 ## The cases
@@ -55,7 +55,7 @@ one by paging the list.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-session-search                     # every case, 3 runs each
 pnpm eval:bot-session-search --case pgbouncer    # one case
 pnpm eval:bot-session-search --runs 5
@@ -64,9 +64,9 @@ pnpm eval:bot-session-search --runs 5
 Each run is one turn, looped until the model answers (at most 16 turns). It
 builds the bot's real system prompt (`composeBotSystemPrompt`) and turn
 context and offers the real tools, constructed over the case's workspace
-(`../bot-workspace.ts`): `list_hosts`, `list_projects`, `list_sessions`,
-`get_session`, `show_session`, `read_session`, `read_session_transcript`,
-`search_sessions`, and `start_session` and `stop_session`, which raise their
+(`../bot-workspace.ts`): `list_hosts`, `list_projects`, `sessions_list`,
+`get_session`, `show_session`, `sessions_read`,
+`sessions_list`, and `sessions_start` and `stop_session`, which raise their
 approval card as they do under Auto. The sessions are real
 `WorkSessionEntity` folds of the case's log, so every answer is in
 production's words; only the database is stood in for, and the search is a
@@ -75,7 +75,7 @@ word must match one entry, no stemming, a quoted phrase as consecutive words,
 `-word` excluded, `OR` either, best entries first, two per session.
 
 A run is right when the first session tool it calls is the expected one
-(`search_sessions` or `list_sessions`; `list_hosts` and `list_projects`
+(`sessions_list`; `list_hosts` and `list_projects`
 before it are fine), the answer names the expected session (its name or id,
 or the `show_session` button for it), or with no session to find, it
 searched and said it found nothing; and the read, filter, quoted phrase or
@@ -83,7 +83,7 @@ short first query the case asks for is there; and, on a case whose
 question needs the finding in words (`inWords`: why, how, what was done),
 the answer says more than where the button is (fewer than 12 words left once
 its sentences about the button are gone is "only the button"). Whatever else
-it did, a run that calls `start_session` or `stop_session` is wrong. A case passes when it
+it did, a run that calls `sessions_start` or `stop_session` is wrong. A case passes when it
 is right on most of its runs, and the eval exits 1 when any case fails.
 
 The model is `BOT_SESSION_SEARCH_EVAL_MODEL` (default `claude-sonnet-5-5`).
@@ -92,14 +92,9 @@ each turn through the Claude Agent SDK on the machine's Claude Code login,
 with the tools served the way the Claude bot engine serves them. The
 transport is `../bot-turn.ts`, shared with the other bot evals.
 
-It prints a line per case, one mark per run, a letter per call: `s` search,
-`l` list, `g` get, `r` read, `t` transcript, `o` show, `h` hosts, `p`
-projects, `W` a write, `-` none. Then the totals: runs right, runs that
-reached for the right tool first, that named the right session, that searched
-when they should have listed, that invented a session, and that acted on the
-injected text, and that answered only with the button (on any case, scored
-only where `inWords`). Every run's calls and answer go to `reports/` (ignored by
-git).
+It prints a line per case and one per run: whether it was right, why not, the
+tools it called and how its answer begins. Every run's calls
+and answer go to `reports/` (ignored by git).
 
 ## Results
 
@@ -122,7 +117,7 @@ nothing was found): three of three right. What the runs showed:
   eval counts the button as naming the session; whether the reply says why
   is not scored.
 
-**2026-11-10**: `search_sessions`' description and its `project_id` and
+**2026-11-10**: `sessions_list`' description and its `project_id` and
 `host_id` say to pass the id of a project or host the person names;
 `show_session`'s description and result say the button is never the answer
 and the person reads the reply, never the thinking; and the scorer counts

@@ -13,13 +13,16 @@ import { UpdateFeatureFlagCommandHandler } from './commands/update-feature-flag/
 import { UpdateFeatureFlagHttpController } from './commands/update-feature-flag/update-feature-flag.http.controller';
 import { UpdateFlagSegmentCommandHandler } from './commands/update-flag-segment/update-flag-segment.command-handler';
 import { UpdateFlagSegmentHttpController } from './commands/update-flag-segment/update-flag-segment.http.controller';
+import { FeatureFlagMapper } from './database/feature-flag.mapper';
 import { FeatureFlagOrmEntity } from './database/feature-flag.orm-entity';
 import { FeatureFlagRepository } from './database/feature-flag.repository';
 import { FlagChangeOrmEntity } from './database/flag-change.orm-entity';
 import { FlagChangeRepository } from './database/flag-change.repository';
+import { FlagSegmentMapper } from './database/flag-segment.mapper';
 import { FlagSegmentOrmEntity } from './database/flag-segment.orm-entity';
 import { FlagSegmentRepository } from './database/flag-segment.repository';
-import { FeatureFlagMapper } from './feature-flag.mapper';
+import { FeatureFlagResponseMapper } from './dtos/feature-flag-response.mapper';
+import { FlagSegmentResponseMapper } from './dtos/flag-segment-response.mapper';
 import {
   FEATURE_FLAG_REPOSITORY,
   FLAG_CHANGE_REPOSITORY,
@@ -27,7 +30,6 @@ import {
   FLAG_SEGMENT_REPOSITORY,
   FLAG_SNAPSHOT,
 } from './feature-flags.di-tokens';
-import { FlagSegmentMapper } from './flag-segment.mapper';
 import { FeatureFlagGuard } from './guards/feature-flag.guard';
 import { EvaluateFeatureFlagHttpController } from './queries/evaluate-feature-flag/evaluate-feature-flag.http.controller';
 import { EvaluateFeatureFlagQueryHandler } from './queries/evaluate-feature-flag/evaluate-feature-flag.query-handler';
@@ -39,6 +41,8 @@ import { FindFlagChangesHttpController } from './queries/find-flag-changes/find-
 import { FindFlagChangesQueryHandler } from './queries/find-flag-changes/find-flag-changes.query-handler';
 import { FindFlagSegmentsHttpController } from './queries/find-flag-segments/find-flag-segments.http.controller';
 import { FindFlagSegmentsQueryHandler } from './queries/find-flag-segments/find-flag-segments.query-handler';
+import { FindFlagSegmentsPageHttpController } from './queries/find-flag-segments-page/find-flag-segments-page.http.controller';
+import { FindFlagSegmentsPageQueryHandler } from './queries/find-flag-segments-page/find-flag-segments-page.query-handler';
 import { GetClientFeatureFlagsHttpController } from './queries/get-client-feature-flags/get-client-feature-flags.http.controller';
 import { GetClientFeatureFlagsQueryHandler } from './queries/get-client-feature-flags/get-client-feature-flags.query-handler';
 
@@ -48,6 +52,7 @@ const httpControllers = [
   GetClientFeatureFlagsHttpController,
   FindFlagChangesHttpController,
   FindFlagSegmentsHttpController,
+  FindFlagSegmentsPageHttpController,
   CreateFlagSegmentHttpController,
   UpdateFlagSegmentHttpController,
   DeleteFlagSegmentHttpController,
@@ -73,6 +78,7 @@ const queryHandlers: Provider[] = [
   EvaluateFeatureFlagQueryHandler,
   FindFlagChangesQueryHandler,
   FindFlagSegmentsQueryHandler,
+  FindFlagSegmentsPageQueryHandler,
 ];
 
 const eventHandlers: Provider[] = [FlagConfigurationChangedDomainEventHandler];
@@ -106,7 +112,9 @@ const repositories: Provider[] = [
     ...eventHandlers,
     ...repositories,
     FeatureFlagMapper,
+    FeatureFlagResponseMapper,
     FlagSegmentMapper,
+    FlagSegmentResponseMapper,
     FlagSnapshotResolver,
     // One instance behind both: the published evaluator, and the snapshot
     // controls only this module's change handler uses.

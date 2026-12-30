@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -127,11 +128,11 @@ func TestTheChatSendsEverySharedFileAfterTheHistoryAndEachNewOne(t *testing.T) {
 			defer close(done)
 			_ = transcript.New(transcript.Options{ClaudeProjects: projects, FilesDir: files}).Follow(ctx,
 				domain.Session{ID: conversation, Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}},
-				64<<10, 256, nil, sink.emit)
+				64<<10, 256, nil, sink.Emit)
 		}()
-		eventually(t, "the history and the shared file", func() bool { return len(sink.entries()) == 3 })
-		if got := sink.entries()[2]["name"]; got != "first.txt" {
-			t.Fatalf("attachment %d: third entry %v", attach, sink.entries()[2])
+		eventually(t, "the history and the shared file", func() bool { return len(sink.Entries()) == 3 })
+		if got := sink.Entries()[2]["name"]; got != "first.txt" {
+			t.Fatalf("attachment %d: third entry %v", attach, sink.Entries()[2])
 		}
 		if attach == 1 {
 			second := filepath.Join(work, "second.txt")
@@ -141,12 +142,12 @@ func TestTheChatSendsEverySharedFileAfterTheHistoryAndEachNewOne(t *testing.T) {
 			if _, err := transcript.SaveShared(files, conversation, second, "", time.Now()); err != nil {
 				t.Fatal(err)
 			}
-			eventually(t, "the new shared file", func() bool { return len(sink.entries()) == 4 })
-			if got := sink.entries()[3]["type"]; got != transcript.SharedEntryType {
-				t.Fatalf("new entry: %v", sink.entries()[3])
+			eventually(t, "the new shared file", func() bool { return len(sink.Entries()) == 4 })
+			if got := sink.Entries()[3]["type"]; got != transcript.SharedEntryType {
+				t.Fatalf("new entry: %v", sink.Entries()[3])
 			}
 			time.Sleep(700 * time.Millisecond)
-			if n := len(sink.entries()); n != 4 {
+			if n := len(sink.Entries()); n != 4 {
 				t.Fatalf("a shared file was sent twice: %d entries", n)
 			}
 		}
@@ -202,13 +203,13 @@ func TestSharedFilesGoInBatchesTheLinkTakes(t *testing.T) {
 		defer close(done)
 		_ = transcript.New(transcript.Options{ClaudeProjects: projects, FilesDir: files}).Follow(ctx,
 			domain.Session{ID: conversation, Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}},
-			64<<10, 256, nil, sink.emit)
+			64<<10, 256, nil, sink.Emit)
 	}()
 	defer func() { cancel(); <-done }()
-	eventually(t, "every shared file", func() bool { return len(sink.entries()) == 2+17 })
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
-	for _, batch := range sink.got {
+	eventually(t, "every shared file", func() bool { return len(sink.Entries()) == 2+17 })
+	sink.Mu.Lock()
+	defer sink.Mu.Unlock()
+	for _, batch := range sink.Got {
 		size := 0
 		for _, entry := range batch.Entries {
 			size += len(entry)
@@ -217,4 +218,15 @@ func TestSharedFilesGoInBatchesTheLinkTakes(t *testing.T) {
 			t.Fatalf("a batch of %d bytes", size)
 		}
 	}
+}
+
+// acpLine is one line of Grok's `updates.jsonl`: an ACP session update, in
+// the notification that carries it.
+func acpLine(update map[string]any) string {
+	line, _ := json.Marshal(map[string]any{"sessionId": conversation, "update": update})
+	return string(line)
+}
+
+func chunk(kind, text string) string {
+	return acpLine(map[string]any{"sessionUpdate": kind, "content": map[string]any{"type": "text", "text": text}})
 }

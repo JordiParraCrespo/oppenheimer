@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotToolboxFactory } from '../../application/bot-toolbox.factory';
+import { BotToolboxFactory } from '../../application/tools/bot-toolbox.factory';
 import {
   BOT_PERMISSION_RULE_REPOSITORY,
   BOT_TOOL_PERMISSION_REPOSITORY,
@@ -13,7 +13,7 @@ import {
   type BotPermissionsView,
   permissionsOf,
   toolRows,
-} from '../../domain/bot-tool-permission.policy';
+} from '../../domain/approvals/bot-tool-permission.policy';
 import { FindBotPermissionsQuery } from './find-bot-permissions.query';
 
 /**
@@ -40,11 +40,14 @@ export class FindBotPermissionsQueryHandler
       this.settings.findAll(scope, bot.id),
       this.rules.findAll(scope, bot.id),
     ]);
-    const listed = this.toolbox.listed().map(({ group, definition }) => ({
-      group,
-      description: definition.description,
-      traits: definition.traits,
-    }));
+    // A tool kept apart per place is a row per place (`sessions_start:cloud`).
+    const listed = this.toolbox.listed().flatMap(({ group, definition }) =>
+      definition.permissions.map((traits) => ({
+        group,
+        description: definition.description,
+        traits,
+      })),
+    );
     return {
       preset: bot.permission,
       rows: toolRows(listed, permissionsOf(settings, rules), bot.permission),

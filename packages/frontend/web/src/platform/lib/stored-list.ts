@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 /**
  * A list of ids the reader keeps on this device under `key`: the sidebar's
  * pins and folded groups, the sections whose Bots heading is folded. One reader and one writer, so a corrupt value,
@@ -7,7 +8,7 @@
 /** Anything unreadable, or storage switched off, is an empty list; repeats are dropped. */
 export function storedList(key: string): string[] {
   try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(key) ?? 'null');
+    const stored: unknown = JSON.parse(accountStorage.getItem(key) ?? 'null');
     return Array.isArray(stored)
       ? [...new Set(stored.filter((id): id is string => typeof id === 'string'))]
       : [];
@@ -19,7 +20,7 @@ export function storedList(key: string): string[] {
 /** Whether storage took `list`: private browsing or a full quota refuse it. */
 export function rememberList(key: string, list: readonly string[]): boolean {
   try {
-    window.localStorage.setItem(key, JSON.stringify(list));
+    accountStorage.setItem(key, JSON.stringify(list));
     return true;
   } catch {
     return false;
@@ -39,19 +40,21 @@ export const storedLists = (() => {
   const unsaved = new Map<string, string[]>();
   const listeners = new Map<string, Set<() => void>>();
 
+  // Held per account, by the key as stored: a switch never reads another account's list.
   function read(key: string): string[] {
-    const held = unsaved.get(key);
+    const held = unsaved.get(accountStorage.keyOf(key) ?? key);
     if (held) return held;
     let raw: string | null;
     try {
-      raw = window.localStorage.getItem(key);
+      raw = accountStorage.getItem(key);
     } catch {
       raw = null;
     }
-    const cached = parsed.get(key);
+    const at = accountStorage.keyOf(key) ?? key;
+    const cached = parsed.get(at);
     if (cached && cached.raw === raw) return cached.list;
     const list = storedList(key);
-    parsed.set(key, { raw, list });
+    parsed.set(at, { raw, list });
     return list;
   }
 
@@ -60,8 +63,9 @@ export const storedLists = (() => {
     /** Writes `next`, or what it makes of the latest list, and tells every reader of `key`. */
     write(key: string, next: string[] | ((current: string[]) => string[])) {
       const list = typeof next === 'function' ? next(read(key)) : next;
-      if (rememberList(key, list)) unsaved.delete(key);
-      else unsaved.set(key, list);
+      const at = accountStorage.keyOf(key) ?? key;
+      if (rememberList(key, list)) unsaved.delete(at);
+      else unsaved.set(at, list);
       for (const listener of listeners.get(key) ?? []) listener();
     },
     /** Calls `listener` when `key` changes, here or in another tab; returns the unsubscribe. */
@@ -71,7 +75,7 @@ export const storedLists = (() => {
       forKey.add(listener);
       const onStorage = (event: StorageEvent) => {
         // `key` is null when another tab cleared the whole storage.
-        if (event.key === null || event.key === key) listener();
+        if (event.key === null || event.key === accountStorage.keyOf(key)) listener();
       };
       window.addEventListener('storage', onStorage);
       return () => {

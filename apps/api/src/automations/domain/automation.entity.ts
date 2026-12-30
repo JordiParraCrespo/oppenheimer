@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import type { Scope } from '@oppenheimer/shared';
 import { effortLevelFor } from '@oppenheimer/shared/agents';
 import {
@@ -20,7 +20,7 @@ import type {
   AutomationTriggerProps,
   SessionRevisionProps,
 } from './automation.types';
-import { nextFireOf } from './trigger-config.policy';
+import { nextFireOf } from './triggers/trigger-config.policy';
 
 export interface AutomationProps {
   organizationId: string;

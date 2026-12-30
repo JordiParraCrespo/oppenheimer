@@ -80,3 +80,22 @@ export class BranchEntity {
     public readonly isDefault: boolean,
   ) {}
 }
+
+/** One page of a listing GitHub answered, and how many rows the search kept across every page. */
+export interface InstallationListPage<T> {
+  items: T[];
+  total: number;
+}
+
+/** What a read of an installation's repositories narrows to: a search, or the ids a picker holds. */
+export interface RepositoryListFilter {
+  q?: string;
+  ids?: readonly number[];
+  limit?: number;
+}
+
+/** What a read of a repository's branches narrows to. */
+export interface BranchListFilter {
+  q?: string;
+  limit?: number;
+}

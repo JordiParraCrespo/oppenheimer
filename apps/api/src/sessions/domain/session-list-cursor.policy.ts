@@ -1,4 +1,5 @@
-import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd';
+import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
+import { isPrintedTimestamptz, keysetCursorOf } from '@oppenheimer/backend-ddd/paging';
 import { SESSION_SORTS, type SessionSortDto } from '@oppenheimer/shared';
 
 /**
@@ -11,8 +12,14 @@ export interface SessionListCursor {
   id: string;
 }
 
-/** What `decodeSessionListCursor` accepts as a session id, before Postgres casts it. */
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const cursor = keysetCursorOf(SESSION_SORTS, 'sort');
+
+/** Whether a sort's key is an instant; a name is any text. */
+const KEYED_BY_INSTANT: Record<SessionSortDto, boolean> = {
+  recent: true,
+  oldest: true,
+  name: false,
+};
 
 /**
  * The list's cursor as the client holds it: opaque, base64url JSON of the sort
@@ -21,28 +28,23 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * milliseconds and a `timestamptz` keeps microseconds — a truncated key would
  * skip the rows that share its millisecond.
  */
-export function encodeSessionListCursor(cursor: SessionListCursor): string {
-  return CursorCodec.encode({ s: cursor.sort, k: cursor.key, i: cursor.id });
+export function encodeSessionListCursor(after: SessionListCursor): string {
+  return cursor.encode(after.sort, after);
 }
 
 /**
  * A cursor back from the client, for the sort it is now asking in. Anything
  * that is not one this API issued for that sort is a 400: a cursor issued
- * for `recent` compared against `name` keys would page through nonsense.
+ * for `recent` compared against `name` keys would page through nonsense, and a
+ * key that is no instant, in a sort by time, would fail Postgres's cast as a 500.
+ *
+ * The key is checked here and not by `keysetCursorOf`, whose check knows no
+ * sort and runs before the one that names both sorts of a mismatched cursor.
  */
 export function decodeSessionListCursor(text: string, sort: SessionSortDto): SessionListCursor {
-  const invalid = () =>
-    new ArgumentInvalidException('`cursor` is not a cursor this list issued for this sort');
-  const fields = CursorCodec.decode(text, ['s', 'k', 'i']);
-  if (!fields) throw invalid();
-  const { s, k, i } = fields;
-  if (!(SESSION_SORTS as readonly string[]).includes(s) || !UUID_PATTERN.test(i)) {
-    throw invalid();
+  const after = cursor.decode(text, sort);
+  if (KEYED_BY_INSTANT[sort] && !isPrintedTimestamptz(after.key)) {
+    throw new ArgumentInvalidException('`cursor` is not a cursor this list issued for this sort');
   }
-  if (s !== sort) {
-    throw new ArgumentInvalidException(
-      `\`cursor\` was issued for sort \`${s}\`; this request sorts by \`${sort}\``,
-    );
-  }
-  return { sort, key: k, id: i };
+  return { sort, ...after };
 }

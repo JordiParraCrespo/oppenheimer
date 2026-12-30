@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { scheduleTrigger } from '../commands/automations';
 import type { BotConversation, Session } from '../lib/api-types';
 import { ApiClient } from '../lib/client';
-import { parseDuration, turnOutcome, waitForSessions } from '../lib/wait';
+import { parseDuration, turnOutcome, waitForSessions, waitForTurn } from '../lib/wait';
 
 /**
  * `opp sessions wait` is how an agent on one host waits on a helper on
@@ -154,6 +154,43 @@ describe('turnOutcome', () => {
 
     expect(outcome.replies.map((reply) => reply.content)).toEqual(['on it']);
     expect(outcome.pending.map((approval) => approval.id)).toEqual(['a-1']);
+  });
+});
+
+describe('waitForTurn', () => {
+  // What breaks this: the approvals read as an array when the API answers a
+  // page, so the card the turn waits on is never seen and the wait runs out.
+  it('stops at the pending card the turn raised, read off the page of pending approvals', async () => {
+    const urls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string) => {
+      urls.push(url);
+      const body = new URL(url).pathname.endsWith('/approvals')
+        ? {
+            data: [
+              {
+                id: 'a-1',
+                turnId: 't-1',
+                tool: 'start_session',
+                summary: 'Start',
+                status: 'pending',
+              },
+            ],
+            meta: { limit: 50, nextCursor: null },
+          }
+        : { turns: [{ id: 't-1', status: 'running', error: null }], messages: [] };
+      return new Response(JSON.stringify(body));
+    });
+    const client = new ApiClient({ apiUrl: 'https://api.example.com', token: 't', fetchImpl });
+
+    const outcome = await waitForTurn(client, 'b-1', 't-1', {
+      timeoutMs: 60_000,
+      intervalMs: 1_000,
+      sleep: async () => {},
+    });
+
+    expect(outcome.timedOut).toBe(false);
+    expect(outcome.pending.map((approval) => approval.id)).toEqual(['a-1']);
+    expect(urls.some((url) => url.endsWith('/bots/b-1/approvals?status=pending'))).toBe(true);
   });
 });
 

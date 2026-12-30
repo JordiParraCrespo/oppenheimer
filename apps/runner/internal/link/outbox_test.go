@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -51,56 +52,60 @@ func TestOutboxTakesAttachmentsInTurn(t *testing.T) {
 }
 
 func TestOutboxBlocksAFullAttachmentInsteadOfDropping(t *testing.T) {
-	o := newOutbox()
-	ctx := context.Background()
-	for range attachmentQueue {
-		if err := o.pushFrame(ctx, 1, frameOf(1, 'x')); err != nil {
+	synctest.Test(t, func(t *testing.T) {
+		o := newOutbox()
+		ctx := context.Background()
+		for range attachmentQueue {
+			if err := o.pushFrame(ctx, 1, frameOf(1, 'x')); err != nil {
+				t.Fatal(err)
+			}
+		}
+		done := make(chan error, 1)
+		go func() { done <- o.pushFrame(ctx, 1, frameOf(1, 'y')) }()
+		select {
+		case err := <-done:
+			t.Fatalf("a full queue should block, returned %v", err)
+		case <-time.After(50 * time.Millisecond):
+		}
+		// Another attachment is not held up by the full one.
+		if err := o.pushFrame(ctx, 2, frameOf(2, 'z')); err != nil {
 			t.Fatal(err)
 		}
-	}
-	done := make(chan error, 1)
-	go func() { done <- o.pushFrame(ctx, 1, frameOf(1, 'y')) }()
-	select {
-	case err := <-done:
-		t.Fatalf("a full queue should block, returned %v", err)
-	case <-time.After(50 * time.Millisecond):
-	}
-	// Another attachment is not held up by the full one.
-	if err := o.pushFrame(ctx, 2, frameOf(2, 'z')); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := o.next(ctx); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case err := <-done:
-		if err != nil {
+		if _, err := o.next(ctx); err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
-		t.Fatal("draining a frame should unblock the producer")
-	}
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("draining a frame should unblock the producer")
+		}
+	})
 }
 
 func TestOutboxCloseReleasesBlockedProducers(t *testing.T) {
-	o := newOutbox()
-	ctx := context.Background()
-	for range attachmentQueue {
-		_ = o.pushFrame(ctx, 1, frameOf(1, 'x'))
-	}
-	done := make(chan error, 1)
-	go func() { done <- o.pushFrame(ctx, 1, frameOf(1, 'y')) }()
-	time.Sleep(20 * time.Millisecond)
-	o.close()
-	select {
-	case err := <-done:
-		if !errors.Is(err, errOutboxClosed) {
+	synctest.Test(t, func(t *testing.T) {
+		o := newOutbox()
+		ctx := context.Background()
+		for range attachmentQueue {
+			_ = o.pushFrame(ctx, 1, frameOf(1, 'x'))
+		}
+		done := make(chan error, 1)
+		go func() { done <- o.pushFrame(ctx, 1, frameOf(1, 'y')) }()
+		time.Sleep(20 * time.Millisecond)
+		o.close()
+		select {
+		case err := <-done:
+			if !errors.Is(err, errOutboxClosed) {
+				t.Fatalf("got %v", err)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("close should release the producer")
+		}
+		if err := o.pushControl([]byte{1}); !errors.Is(err, errOutboxClosed) {
 			t.Fatalf("got %v", err)
 		}
-	case <-time.After(time.Second):
-		t.Fatal("close should release the producer")
-	}
-	if err := o.pushControl([]byte{1}); !errors.Is(err, errOutboxClosed) {
-		t.Fatalf("got %v", err)
-	}
+	})
 }

@@ -1,15 +1,16 @@
-import type { GmailTrackDto } from '@oppenheimer/shared';
+import type { AutomationListStatus, BotRoutineOrder } from '@oppenheimer/shared';
 import type {
   AutomationRunCause,
   AutomationRunOutcome,
   AutomationRunStatus,
   AutomationSkipReason,
+  TriggerSource,
 } from '@oppenheimer/shared/automations';
 import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
 import type { AutomationEntity } from './automation.entity';
-import type { RunCauseSummary } from './automation-run.entity';
-import type { RoutineTurnTrace } from './routine-run-report.policy';
-import type { RoutineWebhookView } from './routine-webhook.types';
+import type { RoutineTurnTrace } from './routines/routine-run-report.policy';
+import type { RoutineWebhookView } from './routines/routine-webhook.types';
+import type { RunCauseSummary } from './runs/automation-run.entity';
 
 /** A bot routine as its bot's chat names it. */
 export interface BotRoutineRef {
@@ -54,7 +55,8 @@ export interface RunReadModel {
     exitCode: number | null;
     result: string | null;
     failureDetail: string | null;
-    costUsd: number | null;
+    /** Dollars, as the text of the turn's `numeric` column. */
+    costUsd: string | null;
     permissionDenials: number;
     prompt: string | null;
   } | null;
@@ -93,6 +95,40 @@ export interface AutomationListing {
   webhooks?: Map<string, RoutineWebhookView>;
 }
 
+/**
+ * What a page of a list of automations is narrowed to: session automations or
+ * bot routines, one project's or one bot's, a status, a trigger source, and a
+ * search over the automation's name and its project's.
+ */
+export interface AutomationListFilter {
+  runTarget: 'session' | 'bot';
+  projectId?: string;
+  botId?: string;
+  status: AutomationListStatus;
+  trigger?: TriggerSource;
+  q?: string;
+  /** Oldest first unless `next`: only the ones with a run coming or paused, soonest first. */
+  order?: BotRoutineOrder;
+}
+
+/** What a list's facets offer: the owners (projects or bots) and the trigger sources some live row has. */
+export interface AutomationFacets {
+  owners: string[];
+  sources: TriggerSource[];
+}
+
+/** A bot's routines, and how many it has in all: more than these when they are a page. */
+export interface BotRoutineListing extends AutomationListing {
+  total: number;
+}
+
+/** A page of a list: its rows with their digests, the pager's total, the pills' counts and the facets. */
+export interface AutomationPage extends AutomationListing {
+  total: number;
+  counts: Record<AutomationListStatus, number>;
+  facets: AutomationFacets;
+}
+
 export interface AutomationDetail {
   automation: AutomationEntity;
   digest: AutomationRunDigest | undefined;
@@ -109,24 +145,4 @@ export interface TriggerPreview {
   count: number;
   days: number;
   matches: StoredExternalEvent[];
-}
-
-/**
- * A subject some live trigger watches, and what the triggers on it narrow
- * by: each filter value, or `null` for a trigger that takes everything. A
- * tracked mail watch is listed apart, by its trigger, since what it is told
- * depends on what that trigger alone has told before.
- */
-export interface WatchedSubject {
-  organizationId: string;
-  subjectRef: string;
-  filters: (string | null)[];
-  tracked: TrackedWatch[];
-}
-
-/** One live tracked mail watch: its trigger, its Gmail query (null for the inbox) and how it tracks. */
-export interface TrackedWatch {
-  triggerId: string;
-  query: string | null;
-  track: GmailTrackDto;
 }

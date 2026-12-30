@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/frontend-core';
+import { AppError } from '@oppenheimer/frontend-core/kernel';
 import { describe, expect, it } from 'vitest';
 import { isSessionNotFound } from '../session-not-found';
 

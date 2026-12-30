@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { MemberRepositoryPort } from '../../database/member.repository.port';
 import type { Membership } from '../../domain/membership.types';
-import { OrganizationErrors } from '../../domain/organization.errors';
+import { OrganizationMemberNotFoundError } from '../../infrastructure/organization-error.util';
 import { MEMBER_REPOSITORY } from '../../organizations.di-tokens';
 import { FindMemberQuery } from './find-member.query';
 
@@ -19,6 +19,6 @@ export class FindMemberQueryHandler implements IQueryHandler<FindMemberQuery, Me
 
   async execute(query: FindMemberQuery): Promise<Membership> {
     const found = await this.members.findMembershipById(query.organizationId, query.memberId);
-    return requireFound(found, OrganizationErrors.MEMBER_NOT_FOUND);
+    return requireFound(found, OrganizationMemberNotFoundError);
   }
 }

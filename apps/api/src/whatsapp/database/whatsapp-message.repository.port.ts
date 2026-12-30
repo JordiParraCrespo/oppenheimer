@@ -1,4 +1,4 @@
-import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import type { DomainEvent, SendClaim } from '@oppenheimer/backend-ddd';
 import type {
   WhatsappChat,
   WhatsappChatPlace,
@@ -50,7 +50,7 @@ export interface WhatsappMessageRepositoryPort {
    * and what it quotes): if the host's own copy of the message arrived first,
    * it gains those rather than a twin.
    */
-  recordBotSend(message: WhatsappMessageDraft): Promise<void>;
+  recordBotSend(message: WhatsappMessageDraft, claimId?: string): Promise<void>;
   /** Deletes up to `limit` of the account's messages sent before `before`; answers how many. */
   pruneBefore(account: WhatsappAccountRef, before: Date, limit: number): Promise<number>;
   /** Deletes up to `limit` of the account's oldest messages past its newest `keep`; answers how many. */
@@ -66,12 +66,14 @@ export interface WhatsappMessageRepositoryPort {
   ): Promise<WhatsappMessage[]>;
   /** Messages whose text holds `query`, ignoring case, newest first. */
   search(account: WhatsappAccountRef, query: string, limit: number): Promise<WhatsappMessage[]>;
-  /** One stored message of a chat by WhatsApp's id: what an owner's message replies to. */
-  findByExternalId(
+  /**
+   * Of `messages`, those stored, by their chat and WhatsApp's id: what a
+   * batch's replies quote. One statement; a message asked for twice comes once.
+   */
+  findByExternalIds(
     account: WhatsappAccountRef,
-    chatId: string,
-    externalId: string,
-  ): Promise<WhatsappMessage | null>;
+    messages: readonly Pick<WhatsappMessage, 'chatId' | 'externalId'>[],
+  ): Promise<WhatsappMessage[]>;
   /** One stored message by its row id: what a reply quotes. */
   findById(account: WhatsappAccountRef, id: string): Promise<WhatsappMessage | null>;
   /** Keeps what a voice note says on its row, unless one is already there. */
@@ -96,6 +98,13 @@ export interface WhatsappMessageRepositoryPort {
     chatIds: readonly string[],
     after: number,
   ): Promise<Set<string>>;
-  /** How many messages bots sent from the account since `since`; their answers to the owner are not counted. */
-  countBotSendsSince(account: WhatsappAccountRef, since: Date): Promise<number>;
+  /**
+   * Takes a place in the account's share for a send about to go: refused when
+   * the bots' messages since `since` and the sends still under way reach `cap`.
+   * Claims on one account are made one at a time, so two sends at once never
+   * both take the last place.
+   */
+  claimBotSend(account: WhatsappAccountRef, since: Date, cap: number): Promise<SendClaim>;
+  /** Gives back the place of a send that did not go. */
+  releaseBotSend(account: WhatsappAccountRef, claimId: string): Promise<void>;
 }

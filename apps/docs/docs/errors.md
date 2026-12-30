@@ -5,9 +5,11 @@ title: Error reference
 
 # Error reference
 
-Every non-2xx response from the Oppenheimer API is an **RFC 7807 problem document**
+Every error from the API's `/api/v1` routes is an **RFC 7807 problem document**
 ([Problem Details for HTTP APIs](https://datatracker.ietf.org/doc/html/rfc7807))
-served as `application/problem+json`:
+served as `application/problem+json`. Two things answer otherwise: Better
+Auth's routes under `/api/auth/*`, which have their own JSON body, and
+`GET /ready`, whose `503` is the readiness report itself:
 
 ```json
 {
@@ -34,14 +36,14 @@ served as `application/problem+json`:
 | `code`          | extension | Machine-readable catalog code (`USER_001`). This is what clients should branch on.                                                  |
 | `correlationId` | extension | Quote it in a bug report — it ties the response to the server-side log entry.                                                       |
 | `timestamp`     | extension | When the problem was produced (ISO 8601).                                                                                           |
-| `invalidParams` | extension | Per-field validation failures: `[{ "name": "email", "reason": "Invalid email" }]`.                                                  |
+| `invalidParams` | extension | Per-field validation failures: `[{ "name": "email", "reason": "Invalid email address" }]`.                                                  |
 
 Individual errors may add further extension members (for example
 `missingScopes` on `TOKEN_005`). Unknown members should be ignored, not treated
 as an error.
 
 An unexpected `5xx` never carries an internal message — the status is preserved
-(a readiness failure still answers `503`) but the `detail` always reads
+but the `detail` always reads
 `"An unexpected error occurred. Quote the correlation id when reporting it."`
 The specifics are in the server log, keyed by `correlationId`. Catalog errors
 that are themselves `5xx` (e.g. `HOSTS_004`) keep their curated title, since
@@ -63,7 +65,7 @@ the endpoint's Zod schema. Every rejected field is listed in `invalidParams`:
   "detail": "The request body or query string did not match the expected schema.",
   "code": "VALIDATION_FAILED",
   "invalidParams": [
-    { "name": "email", "reason": "Invalid email" },
+    { "name": "email", "reason": "Invalid email address" },
     { "name": "scopes.0", "reason": "Invalid scope" }
   ]
 }
@@ -77,12 +79,22 @@ Raised by the guards on every protected route, before a handler runs.
 | ------------------------------ | ---------------------------------------------------- | ---- |
 | `AUTH_001` <a id="auth_001" /> | Authentication required                              | 401  |
 | `AUTH_002` <a id="auth_002" /> | You do not have permission to perform this action    | 403  |
+| `AUTH_003` <a id="auth_003" /> | That account is not signed in on this device         | 401  |
+| `AUTH_004` <a id="auth_004" /> | The account this request names is not a valid id     | 400  |
+| `AUTH_005` <a id="auth_005" /> | The account this request names is not the credential’s | 401  |
 
 These are deliberately coarse. Naming the rule that failed, or distinguishing
 an absent session from an expired one, would turn the endpoint into a probing
 oracle for the permission model — the specifics stay in the server log. Where
 the caller already proved who they are and needs to know what their credential
 is short of, the more precise `TOKEN_*` codes are used instead.
+
+`AUTH_003` to `AUTH_005` answer a request that names one of the accounts
+signed in on the device (`X-Oppenheimer-Account`, or `?account=` on a stream).
+The name only selects among the session cookies the browser already holds: an
+account with no live session there is `AUTH_003`, never served as the device's
+default account, and a bearer credential that belongs to someone else than the
+account named is `AUTH_005`.
 
 ## Users
 
@@ -91,6 +103,8 @@ is short of, the more precise `TOKEN_*` codes are used instead.
 | `USER_001` <a id="user_001" /> | User not found                                     | 404  |
 | `USER_002` <a id="user_002" /> | That username is already taken                     | 409  |
 | `USER_003` <a id="user_003" /> | The confirmation does not match your email address | 400  |
+| `USER_004` <a id="user_004" /> | The account still has sessions or a GitHub connection in a workspace that stays | 409  |
+| `USER_005` <a id="user_005" /> | Only a superadmin can change a superadmin’s account | 403  |
 
 ## Profile
 
@@ -159,6 +173,7 @@ the link expires after an hour, and the console's alert for this code offers
 | `ROLE_006` <a id="role_006" /> | A role belonging to another organization cannot be modified                 | 403  |
 | `ROLE_007` <a id="role_007" /> | A system role this deployment needs is not installed                        | 500  |
 | `ROLE_008` <a id="role_008" /> | A role is created inside an organization                                    | 400  |
+| `ROLE_009` <a id="role_009" /> | Only a superadmin can change the superadmin role                            | 403  |
 
 ## Authorization
 
@@ -172,8 +187,7 @@ the link expires after an hour, and the console's alert for this code offers
 production without declaring what it requires is a programming error, and
 reporting it as a permission problem would send whoever hits it looking in the
 wrong place. `AUTHZ_004` is the same kind of fault: `@OrganizationScoped`
-names a path parameter the route does not have. Which organization a request
-is authorized in is `product/design/foundations/auth.md`.
+names a path parameter the route does not have.
 
 ## Access grants
 
@@ -229,6 +243,8 @@ would confirm the id.
 | `HOSTS_008` <a id="hosts_008" /> | The host is not connected                    | 409  |
 | `HOSTS_009` <a id="hosts_009" /> | The host changed while this was being saved  | 409  |
 | `HOSTS_010` <a id="hosts_010" /> | A desktop ticket could not be issued         | 503  |
+| `HOSTS_011` <a id="hosts_011" /> | The runner on the host is too old to check it | 409  |
+| `HOSTS_012` <a id="hosts_012" /> | The host did not answer the check            | 504  |
 
 Two of these are deliberately opaque, and both would otherwise be an oracle for
 guessing a credential:
@@ -259,6 +275,12 @@ unaffected.
 with no live link: the request goes down the link, so there is nothing to send
 it on. A runner that is offline checks for updates itself when it comes back.
 
+It answers `GET /v1/hosts/{id}/diagnosis` too, which asks the runner for the
+[checks of `runner doctor`](#what-runner-doctor-finds). `HOSTS_011` is a runner
+from before it could be asked; Update runner brings it up to date. `HOSTS_012`
+is one that took the question and gave no answer within fifteen seconds, or
+failed to make the checks: the `detail` says which.
+
 `HOSTS_009` is optimistic concurrency on the host row. Renaming, unpairing and
 the runner's own uninstall each write the host only at the version they read;
 one that loses to another write reads the host again and decides once more, so
@@ -276,15 +298,15 @@ The organization tables are owned by Better Auth, whose plugin raises its own
 `SCREAMING_SNAKE_CASE` codes. Those are an upstream detail — there are ~60, they
 are grouped by the wording of an English sentence rather than by what a client
 would do about them, and they change between releases. The API folds them onto
-the catalog below and preserves the original as an **`upstreamCode`** extension
-member, so debugging keeps everything Better Auth said:
+the catalog below and preserves the original code as an **`upstreamCode`**
+extension member. The sentence that came with it is in the API's log, never in
+the answer:
 
 ```json
 {
   "type": "https://oppenheimer.dev/errors#org_002",
   "title": "That organization slug is already taken",
   "status": 409,
-  "detail": "Organization slug already taken",
   "code": "ORG_002",
   "upstreamCode": "ORGANIZATION_SLUG_ALREADY_TAKEN"
 }
@@ -311,6 +333,7 @@ API's compatibility promise.
 | `ORG_014` <a id="org_014" /> | A limit on this organization has been reached             | 409  |
 | `ORG_015` <a id="org_015" /> | The organization service rejected this request            | 400  |
 | `ORG_016` <a id="org_016" /> | The organization service failed to handle this request    | 502  |
+| `ORG_017` <a id="org_017" /> | An organization that holds sessions cannot be deleted     | 409  |
 
 `ORG_015` and `ORG_016` are the fallbacks for an upstream code this version does
 not recognise — a client should treat them as "retry or report", and the
@@ -333,6 +356,7 @@ operation, its code is folded onto the catalog, and the original survives as
 | `ADMIN_007` <a id="admin_007" /> | The admin service rejected this request                           | 400  |
 | `ADMIN_008` <a id="admin_008" /> | The admin service failed to handle this request                   | 502  |
 | `ADMIN_009` <a id="admin_009" /> | No such session for that user                                     | 404  |
+| `ADMIN_010` <a id="admin_010" /> | Only a superadmin can change a superadmin’s account | 403  |
 
 ## Feature flags
 
@@ -478,8 +502,9 @@ repository, or a pin names a token that does not open it.
 
 ## Pull requests
 
-The Pull requests area reads GitHub live through the workspace's installations
-and keeps nothing of a pull request but which repositories the caller watches.
+Pull requests (the Inbox's cards, Analytics' GitHub tab and the bots' GitHub
+tools) are read live from GitHub through the workspace's installations
+and nothing of a pull request is kept but which repositories the caller watches.
 
 | Code                               | Title                                | HTTP |
 | ---------------------------------- | ------------------------------------ | ---- |
@@ -502,8 +527,7 @@ A project is a saved scope a person creates — the repositories its sessions us
 work on and the defaults a new session is offered. It is metadata only: a session's
 directory and branch never name it. Its `slug` is a stable handle derived once from
 its first name and never reissued. Every workspace also has one **Unassigned**
-project, where a session that names no project is listed. See
-`product/design/foundations/api-modules-and-data-model.md`.
+project, where a session that names no project is listed.
 
 | Code                                   | Title                              | HTTP |
 | -------------------------------------- | ---------------------------------- | ---- |
@@ -616,12 +640,16 @@ are never reissued.
 | `SESSIONS_062` <a id="sessions_062" /> | This host's runner is too old to take its settings from here | 409 |
 | `SESSIONS_063` <a id="sessions_063" /> | The host did not answer in time | 504 |
 | `SESSIONS_064` <a id="sessions_064" /> | The host refused the settings | 422 |
+| `SESSIONS_065` <a id="sessions_065" /> | A session this deep may not start children | 409 |
+| `SESSIONS_066` <a id="sessions_066" /> | This session already has as many children running as it may | 409 |
+| `SESSIONS_067` <a id="sessions_067" /> | The child session could not be started | 500 |
+| `SESSIONS_068` <a id="sessions_068" /> | The session that asked for a child is not running | 409 |
 
 `SESSIONS_001` is also returned for a session that exists in another workspace: the
 scoped read cannot see it, and distinguishing the two would confirm the id.
 
-`SESSIONS_021`–`SESSIONS_023` belong to sharing a session
-(`product/design/sessions/session-share-links.md`). `SESSIONS_022` comes first, for
+`SESSIONS_021`–`SESSIONS_023` belong to sharing a session.
+`SESSIONS_022` comes first, for
 anybody signed out, before the address is looked up, so a signed-out caller learns
 nothing about it. `SESSIONS_021` is one answer for an address that was never shared,
 a share stopped or expired, and a share of a closed session: the guest can only ask
@@ -630,8 +658,8 @@ is its own — ask to be named; a list of people matches a verified email only.
 `SESSIONS_024` was twenty live share links on one session; since 2026-10-13 a
 session has one share, and the code stays reserved so it is never reused.
 
-`SESSIONS_025`–`SESSIONS_031` belong to sessions in a folder already on the host
-(`product/design/sessions/session-places.md`). `025` is a create with a `folder` for a
+`SESSIONS_025`–`SESSIONS_031` belong to sessions in a folder already on the host.
+`025` is a create with a `folder` for a
 host whose live runner did not announce `session.folder`: it would refuse a session with
 no checkouts, and updating the runner is the fix. A host with no link right now is not
 refused: the session is recorded and its next hello is sent it. `026`–`031` answer the
@@ -643,13 +671,13 @@ a runner gives reads as `030`.
 
 `SESSIONS_039` is something only a session a host started has — its terminal, a checkout, a
 restart or stop, a share, a prompt or an answer typed into it — asked of a cloud session
-the control plane launched at its vendor (Cursor's), which no host started
-(`product/design/sessions/cloud-agents.md`). Open it at the vendor, from its `cloud.url`, and
+the control plane launched at its vendor (Cursor's), which no host started.
+Open it at the vendor, from its `cloud.url`, and
 do it there.
 
 `SESSIONS_032`–`SESSIONS_034` answer `POST /sessions/{id}/decision`, which answers
-what the session's agent waits on — a question it asked or a permission dialog
-(`product/design/console/inbox.md`, slice 4). `032` is an answer whose `id` is not
+what the session's agent waits on — a question it asked or a permission dialog.
+`032` is an answer whose `id` is not
 the decision pending now: it was answered already, at the terminal or from another
 tab, or the agent moved on to another. `033` is an answer that does not fit the
 pending decision (an option it lacks, several picks for one choice). `034` is a host
@@ -703,6 +731,12 @@ runner older than `host.preferences`, which would drop the fields and answer as 
 saved, so it is not asked: update the runner. `SESSIONS_064` is the host refusing a value
 or failing to write its config, with the runner's code as `upstreamCode` (`RUNNER_001` a
 value its variable would not take; nothing changed).
+
+`SESSIONS_065` and `SESSIONS_066` refuse a child a session's agent asks for with `runner
+sessions run`: a tree is at most three sessions deep, and a session runs at most eight
+children at once. Close a child that is done (`runner sessions close <id>`) to start another.
+`SESSIONS_067` is a spawn that failed on the API's side; it is logged there. `SESSIONS_068`
+refuses a child of a session that is stopped, or whose owner left the workspace.
 
 `SESSIONS_005` is what closing makes final. A closed session cannot be renamed,
 stopped, restarted or given another checkout — the row is a tombstone for its
@@ -760,12 +794,11 @@ tombstone exists to prevent, so the answer is a refusal.
 An oversized event payload is **not** an error code: the append reports it per row,
 in the acknowledgement the runner reads, so one bad entry does not refuse a batch.
 
-<!-- oppenheimer:begin runner -->
 ## Automations
 
 An automation is a saved prompt, where it runs, and the triggers — a schedule or a
 GitHub event — that start it. Every run is a session started as the automation's
-owner. See `product/design/automations/automations-architecture.md`.
+owner.
 
 | Code                                         | Title                                       | HTTP |
 | -------------------------------------------- | ------------------------------------------- | ---- |
@@ -834,7 +867,6 @@ pauses the automation with a `pausedReason`.
 
 A bot is a worker you talk to: who it is, its soul and instructions with their
 history, and what it remembers, kept in the API; its turns run on its home host.
-See `product/design/bots/bots.md`.
 
 | Code                                 | Title                                        | HTTP |
 | ------------------------------------ | -------------------------------------------- | ---- |
@@ -890,6 +922,9 @@ See `product/design/bots/bots.md`.
 | `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
 | `BOTS_052` <a id="bots_052" />       | Google Places is busy; try again shortly | 429  |
 | `BOTS_053` <a id="bots_053" />       | The weather service is busy; try again shortly | 429  |
+| `BOTS_054` <a id="bots_054" />       | The bot’s host could not take the change   | 409  |
+| `BOTS_055` <a id="bots_055" />       | No such file in the bot’s home | 404  |
+| `BOTS_056` <a id="bots_056" />       | The bot’s host could not be read | 503  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -1027,11 +1062,21 @@ as a forecast.
 
 A home host the caller may not use answers `HOSTS_001`, as a session's does.
 
+`BOTS_055` and `BOTS_056` are the Computer tab's reads of a bot's home
+(`GET /bots/:id/computer/file` and `…/computer/jobs/:jobId/log`). `BOTS_055`
+is a path the home does not hold as a file (gone since it was listed, a
+folder, or one that leaves the home, a link pointing out included), a job it
+has no log of, or a bot whose turns do not run on a host. `BOTS_056` is a
+host that could not be read: offline, a runner from before the tab, or no
+answer in time; its `reason` extension says which. Listing the home
+(`GET /bots/:id/computer`) answers an offline or older host as a `state`
+instead, and `BOTS_056` only when the host did not answer in time.
+
 ## Voice
 
 Dictation: a recording in, the text it says out, heard by the workspace's
 ChatGPT sign-in or the deployment's own speech-to-text server
-(`VOICE_STT_*`). See `product/design/console/voice.md`.
+(`VOICE_STT_*`).
 
 | Code                                 | Title                                                        | HTTP |
 | ------------------------------------ | ------------------------------------------------------------ | ---- |
@@ -1064,8 +1109,7 @@ at most two minutes, or Ogg/Opus that decodes to silence; `VOICE_010` is it rate
 
 ## Artifacts
 
-Pages a bot published to the workspace's Artifacts. See
-`product/design/bots/artifacts.md`.
+Pages a bot published to the workspace's Artifacts.
 
 | Code                                 | Title                                                        | HTTP |
 | ------------------------------------ | ------------------------------------------------------------ | ---- |
@@ -1088,8 +1132,7 @@ it opened was stopped, so one approval opens one link.
 ## Inbox
 
 The marks a person leaves on Inbox items: done, low, snoozed until a time,
-or deleted, and the reports an agent sends there with pictures. See
-`product/design/console/inbox.md`.
+or deleted, and the reports an agent sends there with pictures.
 
 | Code                                 | Title                                                        | HTTP |
 | ------------------------------------ | ------------------------------------------------------------ | ---- |
@@ -1116,7 +1159,7 @@ another workspace. A report is answered once: `INBOX_006` on a second answer.
 ## Tasks
 
 Plan's board: tasks, the milestones over them, and the sessions a task started or
-links. See `product/design/plan/plan.md`.
+links.
 
 | Code                                 | Title                                    | HTTP |
 | ------------------------------------ | ---------------------------------------- | ---- |
@@ -1143,12 +1186,13 @@ project, so leave `projectId` out when choosing one.
 `TASKS_008` is a write that named the version it read (`expectedVersion`, or
 `If-Match` on a delete) after someone else had written the task or milestone.
 Nothing changed; read it again and decide again. A write that names no version
-always lands, and still moves the version on.
+is made on whatever the task or milestone holds then, so of two edits at once
+both hold, and still moves the version on.
 
 ## Calendar
 
 Plan's calendar: the workspace's own events, and a person's Google Calendar read
-through to Google and never stored. See `product/design/plan/plan-calendar.md`.
+through to Google and never stored.
 
 | Code                                     | Title                                               | HTTP |
 | ---------------------------------------- | --------------------------------------------------- | ---- |
@@ -1184,7 +1228,7 @@ Remove one, or reconnect one already listed, which does not count again.
 ## Mail
 
 A person's own Gmail accounts, worked by their bots: the grant is kept sealed,
-and every read goes to Gmail when a bot asks. See `product/design/channels/mail.md`.
+and every read goes to Gmail when a bot asks.
 
 | Code                             | Title                                                  | HTTP |
 | -------------------------------- | ------------------------------------------------------ | ---- |
@@ -1254,8 +1298,7 @@ files Gmail holds can wait with it. Attach files from mail, or send it now.
 ## WhatsApp
 
 A number a person owns, joined as a WhatsApp linked device by the runner on
-one of their hosts, and the messages it sees, kept for their bots. See
-`product/design/channels/whatsapp.md`.
+one of their hosts, and the messages it sees, kept for their bots.
 
 | Code                                   | Title                                                       | HTTP |
 | -------------------------------------- | ----------------------------------------------------------- | ---- |
@@ -1321,8 +1364,7 @@ which is always theirs, or the number's chat with itself. A number allows
 ## Telegram
 
 A bot a person made with @BotFather, long-polled on the Bot API by the runner
-on one of their hosts, and the messages it receives, kept for their bots. See
-`product/design/channels/telegram.md`.
+on one of their hosts, and the messages it receives, kept for their bots.
 
 | Code                                   | Title                                                             | HTTP |
 | -------------------------------------- | ----------------------------------------------------------------- | ---- |
@@ -1360,7 +1402,7 @@ checked yet answers `TELEGRAM_007`: its Telegram name is not known until then.
 
 A bot's own Slack app, created from the manifest in the bot's Slack settings,
 whose events reach `POST /v1/slack/events?bot=<id>` and which answers its
-owner in the thread they asked in. See `product/design/channels/slack-for-bots.md`.
+owner in the thread they asked in.
 
 | Code                             | Title                                         | HTTP |
 | -------------------------------- | --------------------------------------------- | ---- |
@@ -1386,8 +1428,7 @@ or signed more than five minutes ago.
 
 A vendor's cloud (Cursor's Cloud Agents), where a cloud session runs on each
 person's own key for the vendor: the key, what the vendor offers, and its
-refusals of a launch (`POST /sessions/cloud`). See
-`product/design/sessions/cloud-agents.md`.
+refusals of a launch (`POST /sessions/cloud`).
 
 | Code                                       | Title                                               | HTTP |
 | ------------------------------------------ | --------------------------------------------------- | ---- |
@@ -1436,8 +1477,7 @@ Neither reaches a person. `INBOUND_002` is a webhook delivery without GitHub's
 
 The Go runner (`apps/runner`) emits the same document shape with its own
 catalog. `RUNNER_*` codes are the generic layer shared by every route; the
-others belong to one bounded context each — `APIKEY_*` to credentials,
-`HOST_*` to the host inventory (`FS_*` to its folder listing), `PAIR_*` to pairing, `SVC_*` to the service
+others belong to one bounded context each — `HOST_*` to the host inventory (`FS_*` to its folder listing), `PAIR_*` to pairing, `SVC_*` to the service
 unit, `UPD_*` to self-update, `WHATSAPP_*` to the host's WhatsApp linked device, and `SESS_*`, `TMUX_*` and `GIT_*` to sessions. The host-agent codes also reach a person
 through the runner's own CLI, where they set the exit code: 3 for a 401, 4 for a 403, 5
 for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything else.
@@ -1445,16 +1485,10 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | Code                                   | Title                                        | HTTP |
 | -------------------------------------- | -------------------------------------------- | ---- |
 | `RUNNER_001` <a id="runner_001" />     | Validation failed                            | 400  |
-| `RUNNER_002` <a id="runner_002" />     | Authentication required                      | 401  |
-| `RUNNER_003` <a id="runner_003" />     | Insufficient scope                           | 403  |
 | `RUNNER_004` <a id="runner_004" />     | Resource not found                           | 404  |
 | `RUNNER_005` <a id="runner_005" />     | Conflict                                     | 409  |
 | `RUNNER_006` <a id="runner_006" />     | Payload too large                            | 413  |
 | `RUNNER_500` <a id="runner_500" />     | Internal server error                        | 500  |
-| `APIKEY_001` <a id="apikey_001" />     | API key not found                            | 404  |
-| `APIKEY_002` <a id="apikey_002" />     | API key already revoked                      | 409  |
-| `APIKEY_003` <a id="apikey_003" />     | Cannot grant scopes you do not hold          | 403  |
-| `APIKEY_004` <a id="apikey_004" />     | Service tokens are not enabled               | 501  |
 | `HOST_001` <a id="host_001" />         | Host platform is not supported               | 400  |
 | `HOST_002` <a id="host_002" />         | The runner must not run as root              | 400  |
 | `HOST_003` <a id="host_003" />         | A tool the runner needs is missing           | 424  |
@@ -1479,6 +1513,19 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `EXEC_007` <a id="exec_007" />         | The session is not a blank terminal          | 409  |
 | `EXEC_008` <a id="exec_008" />         | Not a program name or an absolute path       | 400  |
 | `EXEC_009` <a id="exec_009" />         | The host's allowlist is full                 | 413  |
+| `BOTTURN_001` <a id="botturn_001" />   | This host does not run bots' turns           | 403  |
+| `BOTTURN_002` <a id="botturn_002" />   | Claude Code is not installed on this host    | 424  |
+| `BOTTURN_003` <a id="botturn_003" />   | The bot's folder is not usable               | 400  |
+| `BOTTURN_004` <a id="botturn_004" />   | The bot's turn could not be started          | 424  |
+| `BOTTURN_005` <a id="botturn_005" />   | The bot already has a turn running on this host | 409 |
+| `BOTTURN_006` <a id="botturn_006" />   | The bot has no home on this host yet         | 404  |
+| `BOTTURN_007` <a id="botturn_007" />   | The document changed on the host             | 409  |
+| `BOTTURN_008` <a id="botturn_008" />   | The bot has as many jobs running as it may   | 409  |
+| `BOTTURN_009` <a id="botturn_009" />   | No such job                                  | 404  |
+| `BOTTURN_010` <a id="botturn_010" />   | The job cannot be started as asked           | 400  |
+| `BOTTURN_011` <a id="botturn_011" />   | No turn of this bot is running with Oppenheimer's tools | 404  |
+| `BOTTURN_012` <a id="botturn_012" />   | Oppenheimer did not answer the tool call     | 504  |
+| `BOTTURN_013` <a id="botturn_013" />   | No such file in the bot's home             | 404  |
 | `COMPUTER_001` <a id="computer_001" /> | Using this host's screen is off              | 403  |
 | `COMPUTER_002` <a id="computer_002" /> | This host has no screen the runner can use   | 424  |
 | `COMPUTER_003` <a id="computer_003" /> | The action does not fit the screen           | 400  |
@@ -1504,6 +1551,8 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `PAIR_007` <a id="pair_007" />         | The control plane is limiting registrations  | 429  |
 | `PAIR_008` <a id="pair_008" />         | The control plane refused to unpair this host | 401  |
 | `PAIR_009` <a id="pair_009" />         | This host was erased here but is still paired at the control plane | 502  |
+| `PAIR_010` <a id="pair_010" />         | The identities on this host were written by a newer runner | 409  |
+| `PAIR_011` <a id="pair_011" />         | No account by that id is paired on this host | 404  |
 | `SVC_001` <a id="svc_001" />           | No service manager for this platform         | 400  |
 | `SVC_002` <a id="svc_002" />           | The runner service could not be installed    | 500  |
 | `SVC_003` <a id="svc_003" />           | The runner service is not installed          | 404  |
@@ -1567,6 +1616,7 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `SESS_023` <a id="sess_023" />         | The visual cannot be shown                   | 400  |
 | `SESS_024` <a id="sess_024" />         | Antigravity could not start the conversation in Google's cloud | 502 |
 | `SESS_025` <a id="sess_025" />         | Antigravity on this host is not signed in to Google | 502 |
+| `SESS_026` <a id="sess_026" />         | The control plane refused the child session | 409 |
 | `TMUX_001` <a id="tmux_001" />         | tmux is not available on this host           | 424  |
 | `TMUX_002` <a id="tmux_002" />         | The tmux server refused the command          | 500  |
 | `GIT_001` <a id="git_001" />           | The worktree could not be prepared           | 500  |
@@ -1625,7 +1675,7 @@ control plane counts it sent and never hands it to the Stop hook as well.
 
 `HOST_009` is `runner agents update` reporting that at least one agent CLI's
 updater failed; the service only logs it and retries. What to do about it is
-open question 4 of `product/design/runner/runner-install-and-update.md`.
+still open.
 
 `HOST_010` is `runner agents install` or `runner tools install` asked for
 something it does not install: a name in neither catalog, a platform with no
@@ -1672,7 +1722,39 @@ the host then waits Telegram's `retry_after`), or a send the host's pacing
 would hold more than five seconds (one a second to a chat, twenty a minute
 to a group); the detail says which.
 
-<!-- oppenheimer:end runner -->
+### What `runner doctor` finds {#what-runner-doctor-finds}
+
+These are not errors of a request: they are what `oppenheimer-runner doctor`
+says about a host, each with what to do about it. They have no HTTP status, and a
+code keeps its meaning whatever the words beside it.
+
+| Code | Finding | What it means |
+| ---- | ------- | ------------- |
+| `DOCTOR_001` <a id="doctor_001" /> | A check could not be made | It hung for ten seconds or met a bug. The finding says which. |
+| `DOCTOR_010` <a id="doctor_010" /> | No runner is running | Nothing serves the local socket: not started, or crashing at start. The other checks are then made by the command itself, and the ones on links and saving are missing. |
+| `DOCTOR_011` <a id="doctor_011" /> | The runner running is not the one installed | An update linked a new version and the old process is still there, or the runner is older than this command. |
+| `DOCTOR_012` <a id="doctor_012" /> | Not installed as a service | Nothing starts the runner after a reboot or a crash. |
+| `DOCTOR_013` <a id="doctor_013" /> | The service is stopped | Installed, and launchd or systemd is not running it. |
+| `DOCTOR_014` <a id="doctor_014" /> | The runner stops at logout | systemd ends a user's services with their last login unless lingering is on. |
+| `DOCTOR_015` <a id="doctor_015" /> | The runner crashed in the last week | The service manager starts it again. The report names the file with every goroutine. |
+| `DOCTOR_016` <a id="doctor_016" /> | The runner does not answer | The process is there and is stuck. |
+| `DOCTOR_017` <a id="doctor_017" /> | A runner cannot start here | None is running, and what a start does first failed: a file or folder of `~/.oppenheimer` that this user cannot read or write. The finding names it. |
+| `DOCTOR_020` <a id="doctor_020" /> | Not paired | No account on this machine. |
+| `DOCTOR_021` <a id="doctor_021" /> | Unpaired from the console | Someone removed the host; the runner does not call again until it is paired. A warning while another account is still paired. |
+| `DOCTOR_022` <a id="doctor_022" /> | An identity cannot be read | The account's files under `~/.oppenheimer/identities` are damaged, or written by a newer runner. |
+| `DOCTOR_023` <a id="doctor_023" /> | Cannot connect | The link to the control plane has been down for over a minute. The finding holds the last error. |
+| `DOCTOR_024` <a id="doctor_024" /> | Connecting | The link dropped less than a minute ago. |
+| `DOCTOR_030` <a id="doctor_030" /> | This machine cannot run the runner | Running as root, or a system that is not macOS, Debian or Ubuntu. |
+| `DOCTOR_031` <a id="doctor_031" /> | A required tool is missing | `git` or `tmux`. |
+| `DOCTOR_032` <a id="doctor_032" /> | No coding agent is installed | Sessions open, with a shell and nobody to work. |
+| `DOCTOR_033` <a id="doctor_033" /> | The disk is full or nearly | Under 2 GiB where sessions live, so no new session is made; or a write was refused for want of space. |
+| `DOCTOR_034` <a id="doctor_034" /> | The work folder cannot be written | A read-only mount or another owner. |
+| `DOCTOR_040` <a id="doctor_040" /> | Sessions are not being saved | Writing `~/.oppenheimer/state` fails. Sessions go on, and a restart would forget what changed since. |
+| `DOCTOR_041` <a id="doctor_041" /> | A session's file was damaged | Set aside in the last week; the session was restored from its copy where there was one. |
+| `DOCTOR_042` <a id="doctor_042" /> | The runner's own folder cannot be used | `~/.oppenheimer` cannot be read or written: a disk mounted read-only, or files of another owner. |
+| `DOCTOR_050` <a id="doctor_050" /> | The last update failed | The version before it never stopped running. |
+| `DOCTOR_051` <a id="doctor_051" /> | The last update was rolled back | The new version did not stay up on this machine. |
+
 ## Domain invariants
 
 Exceptions raised by the DDD building blocks in `@oppenheimer/backend-ddd` surface
@@ -1691,7 +1773,9 @@ with their own codes rather than as a blanket 500:
 because the row moved past the version the aggregate was loaded at. A handler
 that faces a person usually retries once on a fresh read and answers its own
 module's code when that loses too (`HOSTS_009`); one that does not lets this
-code through. Nothing was written either way.
+code through. `PATCH /v1/calendar/events/{id}` answers it too, when an event's
+times changed under both tries at an edit of them. Nothing was written either
+way.
 
 ## Handling errors as a client
 
@@ -1704,14 +1788,26 @@ not be reached at all.
 
 1. Add an entry to the module's catalog in
    `apps/api/src/<module>/domain/<module>.errors.ts`.
-2. Throw it with `AppError`:
+2. Export its class from the module's
+   `application/<module>-errors.factory.ts`, where the shared
+   `namedCatalogErrors` builds one for every entry, and throw it:
 
    ```ts
-   throw new AppError(UserErrors.NOT_FOUND, {
+   const { classes } = namedCatalogErrors('User', UserErrors);
+   export const UserNotFoundError = classes.NOT_FOUND;
+
+   throw new UserNotFoundError({
      detail: `No user with id ${id}`,
      extensions: { userId: id },
    });
    ```
+
+   An entry chosen while running (a policy's refusal, a mapped upstream
+   status) goes through the factory's `raise`, exported as `sessionErrorOf`
+   and the like, and comes out as the same class.
+   `requireFound(found, UserNotFoundError, { detail })` does the same for an
+   empty lookup. The class is an `AppError` of the entry and nothing more, so
+   the problem document is the entry's.
 
 3. Document it on the endpoint with
    `@ApiProblemResponse({ status, description, code })` so it reaches the
@@ -1740,6 +1836,35 @@ Use `AppError` with a catalog entry instead. Domain invariants raised by
 `@oppenheimer/backend-ddd` (`ArgumentInvalidException` and friends) are the
 exception — they carry their own `code` and `httpStatus`, and are listed above.
 
+### What is raised without a named class
+
+A module raises its own catalog through its named classes
+(`src/__tests__/named-errors.spec.ts` fails one that does not). These stay a
+plain `AppError`, with the same code and the same problem document:
+
+- **Another module's code.** A class belongs to the module that owns the
+  entry, and one module does not import another's error factory. Sessions
+  raising `PROJECTS_001` or API tokens raising `TOKEN_003` name the catalog
+  entry, and a pull request's route raises GitHub's own refusal (`GITHUB_022`)
+  as it is handed it.
+
+So code that handles a failure compares `error.code` with the catalog entry's
+code. `instanceof` a named class holds only for an error the same module
+raised.
+
+These are not an `AppError` at all:
+
+- **Domain invariants**, the `GENERIC.*` codes above.
+- **A webhook body over its size limit** (413), **the metrics endpoint without
+  its token** (404) and **an invalid key in local file storage** (400): the
+  framework's own exceptions, answered with no `code`.
+- **Faults**, a plain `Error`: a broken invariant in the code, a missing
+  setting at boot, a queue job or the relay failing. One that reaches a
+  request is a `500` that says nothing but its correlation id.
+- **Errors a port or a package answers its caller with** (a revoked Gmail or
+  Calendar grant, a bot's engine, the LLM and email packages). They are caught
+  inside and folded onto a catalog entry, or recorded as the job's failure.
+
 ### Wrapping a third-party service
 
 When a module delegates to something that raises its own errors — as the
@@ -1748,7 +1873,8 @@ error through. Fold its code onto a catalog entry with a mapper and keep the
 original as an `upstreamCode` extension member:
 
 ```ts
-export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError);
+const { raise } = namedCatalogErrors('Organization', OrganizationErrors);
+export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError, raise);
 ```
 
 A mapper must be **total**: match the codes worth branching on, then fall back

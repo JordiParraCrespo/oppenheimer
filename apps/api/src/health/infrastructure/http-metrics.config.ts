@@ -73,6 +73,7 @@ export const apiHttpMetricsOptions: HttpMetricsOptions = {
     { templatePrefix: '/v1/me', group: 'account' },
     { templatePrefix: '/v1/users', group: 'account' },
     { templatePrefix: '/v1/tokens', group: 'account' },
+    { templatePrefix: '/v1/auth/device-accounts', group: 'account' },
     { templatePrefix: '/v1/feature-flags', group: 'feature_flags' },
     { templatePrefix: '/v1/admin', group: 'admin' },
     { templatePrefix: '/v1/roles', group: 'admin' },

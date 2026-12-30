@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { DataSource, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
-import { BotPermissionRuleMapper } from '../bot-permission-rule.mapper';
-import type { BotPermissionRuleEntity } from '../domain/bot-permission-rule.entity';
+import type { BotPermissionRuleEntity } from '../domain/approvals/bot-permission-rule.entity';
+import { BotPermissionRuleMapper } from './bot-permission-rule.mapper';
 import { BotPermissionRuleOrmEntity } from './bot-permission-rule.orm-entity';
 import type { BotPermissionRuleRepositoryPort } from './bot-permission-rule.repository.port';
 

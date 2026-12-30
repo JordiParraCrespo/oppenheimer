@@ -1,8 +1,11 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, UpstreamLimiter } from '@oppenheimer/backend-core';
-import { VoiceErrors } from '../domain/voice.errors';
+import { UpstreamLimiter } from '@oppenheimer/backend-core';
+import {
+  VoiceNotConfiguredError,
+  VoiceRateLimitedError,
+} from '../application/voice-errors.factory';
 import { exchangeSpeech, speechForm } from './speech-request.util';
 import type { KeyedSpeechPort, VoiceClip } from './speech-to-text.port';
 
@@ -33,7 +36,7 @@ export class OpenAiCompatibleSpeechGateway implements KeyedSpeechPort {
     private readonly config: ConfigService,
     @Optional() cache?: CacheService,
   ) {
-    this.limiter = new UpstreamLimiter('Speech-to-text', VoiceErrors.RATE_LIMITED, cache, LIMITS);
+    this.limiter = new UpstreamLimiter('Speech-to-text', VoiceRateLimitedError, cache, LIMITS);
   }
 
   isConfigured(): boolean {
@@ -42,7 +45,7 @@ export class OpenAiCompatibleSpeechGateway implements KeyedSpeechPort {
 
   async transcribe(clip: VoiceClip): Promise<string> {
     const { baseUrl, model } = this;
-    if (!baseUrl || !model) throw new AppError(VoiceErrors.NOT_CONFIGURED);
+    if (!baseUrl || !model) throw new VoiceNotConfiguredError();
     const headers: Record<string, string> = { accept: 'application/json' };
     if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
 

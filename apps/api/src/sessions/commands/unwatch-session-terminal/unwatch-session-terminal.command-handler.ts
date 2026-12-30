@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
 import type { SessionTerminalWatchRepositoryPort } from '../../database/session-terminal-watch.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import {

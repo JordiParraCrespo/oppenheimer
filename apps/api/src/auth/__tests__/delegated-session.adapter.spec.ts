@@ -1,5 +1,6 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
+import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { DelegatedSessionAdapter } from '../infrastructure/delegated-session.adapter';
 
 interface SessionRow {
@@ -79,22 +80,6 @@ function fakeAdapter() {
   });
 }
 
-function fakeCache() {
-  const store = new Map<string, unknown>();
-  return {
-    store,
-    get: vi.fn(async (key: string) => store.get(key)),
-    mget: vi.fn(async (keys: string[]) => keys.map((key) => store.get(key))),
-    set: vi.fn(async (key: string, value: unknown) => {
-      store.set(key, value);
-    }),
-    del: vi.fn(async (key: string) => {
-      store.delete(key);
-    }),
-    reset: vi.fn(async () => store.clear()),
-  };
-}
-
 const OPTIONS = {
   credentialId: 'cred-1',
   userId: 'user-1',
@@ -117,15 +102,15 @@ function rowFor(token: string | null): SessionRow {
 }
 
 describe('DelegatedSessionAdapter', () => {
-  let cache: ReturnType<typeof fakeCache>;
+  let cache: ReturnType<typeof memoryCacheFake>;
   let service: DelegatedSessionAdapter;
 
   beforeEach(() => {
     vi.clearAllMocks();
     rows = [];
     fakeAdapter();
-    cache = fakeCache();
-    service = new DelegatedSessionAdapter(cache as unknown as CacheService);
+    cache = memoryCacheFake();
+    service = new DelegatedSessionAdapter(cache);
   });
 
   it('mints once and serves the rest from cache', async () => {
@@ -154,10 +139,10 @@ describe('DelegatedSessionAdapter', () => {
 
   it('treats an entry minted under an older generation as a miss', async () => {
     await service.resolveSessionToken(OPTIONS);
-    cache.store.set('delegated-session-generation:user-1', 'rotated-elsewhere');
+    await cache.set('delegated-session-generation:user-1', 'rotated-elsewhere');
 
     expect(await service.resolveSessionToken(OPTIONS)).toBe('session-token-2');
-    expect(cache.store.get('delegated-session:cred-1')).toEqual({
+    await expect(cache.get('delegated-session:cred-1')).resolves.toEqual({
       token: 'session-token-2',
       generation: 'rotated-elsewhere',
     });
@@ -304,5 +289,33 @@ describe('DelegatedSessionAdapter', () => {
     createSession.mockRejectedValue(new Error('database down'));
 
     await expect(service.resolveSessionToken(OPTIONS)).resolves.toBeNull();
+  });
+
+  it('reports a session it could not mint once, as an error, and answers null', async () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    createSession.mockRejectedValue(new Error('db down'));
+
+    await expect(service.resolveSessionToken(OPTIONS)).resolves.toBeNull();
+
+    expect(error.mock.calls).toStrictEqual([
+      [{ message: 'Could not mint a delegated session', error: 'db down' }],
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('warns once per cache fault it works around, never with the token', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    cache.mget.mockRejectedValueOnce(new Error('redis down'));
+    cache.set.mockRejectedValueOnce(new Error('redis down'));
+
+    await expect(service.resolveSessionToken(OPTIONS)).resolves.toBe('session-token-1');
+
+    expect(warn.mock.calls).toStrictEqual([
+      [{ message: 'Delegated session cache read failed', error: 'redis down' }],
+      [{ message: 'Delegated session cache write failed', error: 'redis down' }],
+    ]);
+    vi.restoreAllMocks();
   });
 });

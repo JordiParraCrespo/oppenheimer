@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import type { PlanLimitWindow } from '../protocol/usage-report.js';
+import { addCalendarDays } from '../time/index.js';
 import { timeZoneSchema } from './automation.schema.js';
+import { paginationSchema } from './pagination.schema.js';
 import { planStatsDays } from './plan-stats.schema.js';
+import { uuidSchema } from './scalars.js';
 import { calendarDateSchema } from './task.schema.js';
 
 /**
@@ -12,16 +15,13 @@ import { calendarDateSchema } from './task.schema.js';
 /** The longest range one read covers. */
 export const ANALYTICS_MAX_DAYS = 366;
 
-/** The most sessions one answer lists; the rest are in the totals. */
-export const ANALYTICS_MAX_SESSIONS = 500;
-
 export const analyticsQuerySchema = z
   .object({
     from: calendarDateSchema,
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
     /** Also answer the totals of the range of the same length just before `from`. */
     compare: z
       .enum(['true', 'false'])
@@ -36,6 +36,31 @@ export const analyticsQuerySchema = z
 export type AnalyticsQueryDto = z.infer<typeof analyticsQuerySchema>;
 export type AnalyticsQueryInput = z.input<typeof analyticsQuerySchema>;
 
+/** What a breakdown's rows are: one per session, per task or per project. */
+export const ANALYTICS_BREAKDOWN_GROUPS = ['sessions', 'tasks', 'projects'] as const;
+export type AnalyticsBreakdownGroup = (typeof ANALYTICS_BREAKDOWN_GROUPS)[number];
+
+/**
+ * `GET /analytics/breakdown`: one page of where a range went, by session,
+ * task or project, most attended first.
+ */
+export const analyticsBreakdownQuerySchema = paginationSchema
+  .extend({
+    from: calendarDateSchema,
+    /** Included. */
+    to: calendarDateSchema,
+    timeZone: timeZoneSchema,
+    projectId: uuidSchema.optional(),
+    group: z.enum(ANALYTICS_BREAKDOWN_GROUPS),
+  })
+  .refine((query) => query.from <= query.to, { path: ['to'] })
+  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
+    path: ['from'],
+  });
+
+export type AnalyticsBreakdownQueryDto = z.infer<typeof analyticsBreakdownQuerySchema>;
+export type AnalyticsBreakdownQueryInput = z.input<typeof analyticsBreakdownQuerySchema>;
+
 /**
  * `GET /analytics/tools`: the tools the agents and the bots called over a
  * range, by day, against the range of the same length before it.
@@ -46,7 +71,7 @@ export const analyticsToolsQuerySchema = z
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
   })
   .refine((query) => query.from <= query.to, { path: ['to'] })
   .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
@@ -54,6 +79,31 @@ export const analyticsToolsQuerySchema = z
   });
 
 export type AnalyticsToolsQueryDto = z.infer<typeof analyticsToolsQuerySchema>;
+
+/**
+ * The fewest reported calls a tool needs before its failure rate is ranked on
+ * the Tools page: one failed call of two is noise.
+ */
+export const TOOL_FAILURE_RATE_MIN_CALLS = 5;
+
+/**
+ * `GET /analytics/tools/breakdown`: one page of every tool called over a
+ * range, most calls first.
+ */
+export const analyticsToolsBreakdownQuerySchema = paginationSchema
+  .extend({
+    from: calendarDateSchema,
+    /** Included. */
+    to: calendarDateSchema,
+    timeZone: timeZoneSchema,
+    projectId: uuidSchema.optional(),
+  })
+  .refine((query) => query.from <= query.to, { path: ['to'] })
+  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
+    path: ['from'],
+  });
+
+export type AnalyticsToolsBreakdownQueryDto = z.infer<typeof analyticsToolsBreakdownQuerySchema>;
 
 /**
  * `GET /analytics/limits`: the plan's windows over a range. A window is an
@@ -206,7 +256,7 @@ export const sessionAnalyticsQuerySchema = z
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
   })
   .refine((query) => query.from <= query.to, { path: ['to'] })
   .refine((query) => planStatsDays(query.from, query.to) <= SESSION_ANALYTICS_MAX_DAYS, {
@@ -215,14 +265,31 @@ export const sessionAnalyticsQuerySchema = z
 
 export type SessionAnalyticsQueryDto = z.infer<typeof sessionAnalyticsQuerySchema>;
 
-const DAY_MS = 86_400_000;
+/**
+ * `GET /analytics/sessions/breakdown`: one page of the Sessions tab's table,
+ * by session, task or project, the ones that kept agents waiting on you first.
+ */
+export const sessionAnalyticsBreakdownQuerySchema = paginationSchema
+  .extend({
+    from: calendarDateSchema,
+    /** Included. */
+    to: calendarDateSchema,
+    timeZone: timeZoneSchema,
+    projectId: uuidSchema.optional(),
+    group: z.enum(ANALYTICS_BREAKDOWN_GROUPS),
+  })
+  .refine((query) => query.from <= query.to, { path: ['to'] })
+  .refine((query) => planStatsDays(query.from, query.to) <= SESSION_ANALYTICS_MAX_DAYS, {
+    path: ['from'],
+  });
+
+export type SessionAnalyticsBreakdownQueryDto = z.infer<
+  typeof sessionAnalyticsBreakdownQuerySchema
+>;
 
 /** Every day from `from` to `to`, both included, `YYYY-MM-DD`. */
 export function analyticsDays(from: string, to: string): string[] {
-  const start = Date.parse(`${from}T00:00:00Z`);
-  return Array.from({ length: planStatsDays(from, to) }, (_, i) =>
-    new Date(start + i * DAY_MS).toISOString().slice(0, 10),
-  );
+  return Array.from({ length: planStatsDays(from, to) }, (_, i) => addCalendarDays(from, i));
 }
 
 /** An MCP tool's server, from the `mcp__server__tool` name agents give it; null for any other tool. */

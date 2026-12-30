@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { instantSchema } from './scalars.js';
 
 /**
  * A line an agent sent the person from its session (`runner sessions notify`):
@@ -26,7 +27,7 @@ export const agentNotifiedPayloadSchema = z.object({
 
 /** What the session keeps: the latest notice and when it was logged. */
 export const sessionNoticeSchema = agentNotifiedPayloadSchema.extend({
-  at: z.string().datetime(),
+  at: instantSchema,
 });
 
 export type SessionNotice = z.infer<typeof sessionNoticeSchema>;

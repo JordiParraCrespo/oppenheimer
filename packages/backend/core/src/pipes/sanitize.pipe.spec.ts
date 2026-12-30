@@ -1,44 +1,50 @@
 import type { ArgumentMetadata } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { KeepsMarkup, SanitizePipe } from './sanitize.pipe';
+import { SanitizePipe } from './sanitize.pipe';
 
 const pipe = new SanitizePipe();
 
 const from = (type: ArgumentMetadata['type']): ArgumentMetadata => ({ type });
 
 describe('SanitizePipe', () => {
-  it('strips HTML out of a body, at any depth', () => {
+  it('keeps angle brackets and markup as typed, at any depth', () => {
+    // Regression: every `<…>` span was removed, so a password, a task and a
+    // message to an agent were stored as something nobody typed.
     const body = {
-      name: '<b>Acme</b>',
-      nested: { note: 'a <script>x</script> b' },
-      tags: ['<i>a'],
+      title: 'Why does `if (a < b && c > d)` fail in <Button>?',
+      nested: { note: 'use Array<string> <script>x</script>' },
+      lines: ['{"cmd":"awk \'NR>=740 && NR<=825\'","html":"<div>"}', '<<a>b>'],
     };
+    expect(pipe.transform(body, from('body'))).toEqual(body);
+    expect(pipe.transform('Array<string>', from('query'))).toBe('Array<string>');
+    expect(pipe.transform('<b>x</b>', from('param'))).toBe('<b>x</b>');
+  });
 
+  it('drops NUL and repairs a lone surrogate, in values and keys, keeping an emoji whole', () => {
+    const body = {
+      title: 'Fix\u0000 it 😀',
+      nested: { tags: ['a\u0000', 'cut \ud83d here'], 'k\u0000': 1 },
+    };
     expect(pipe.transform(body, from('body'))).toEqual({
-      name: 'Acme',
-      nested: { note: 'a x b' },
-      tags: ['a'],
+      title: 'Fix it 😀',
+      nested: { tags: ['a', 'cut \uFFFD here'], k: 1 },
     });
+    expect(pipe.transform('a\u0000b', from('param'))).toBe('ab');
   });
 
-  it('strips spans and stray brackets the way the tag pattern did', () => {
-    const tagPattern = (input: string) => input.replace(/<[^>]*>/g, '').replace(/[<>]/g, '');
-    for (const input of ['a < b > c', '<<a>b>', 'x<y', '>>a<', '<a><b>c</b>', 'no tags', '']) {
-      expect(pipe.transform(input, from('body'))).toBe(tagPattern(input));
-    }
+  it('cleans the prototype-less object a query string or a form is parsed into', () => {
+    const query = Object.assign(Object.create(null), { q: 'a\u0000b' });
+    expect(pipe.transform(query, from('query'))).toEqual({ q: 'ab' });
   });
 
-  it('strips a large body of unclosed brackets in linear time', () => {
-    // 200k characters: the regex it replaced took about 19 s on this, the
-    // scan milliseconds, so the bound holds on a loaded machine either way.
-    const started = performance.now();
-    pipe.transform('a<'.repeat(100_000), from('body'));
-    expect(performance.now() - started).toBeLessThan(2000);
-  });
-
-  it('strips HTML out of query and route parameters too', () => {
-    expect(pipe.transform('<b>x</b>', from('query'))).toBe('x');
-    expect(pipe.transform('<b>x</b>', from('param'))).toBe('x');
+  it('leaves a password exactly as typed', () => {
+    const body = {
+      email: 'a\u0000@example.com',
+      password: 'p\u0000<w>',
+      currentPassword: 'c\u0000',
+      newPassword: 'n\u0000',
+    };
+    expect(pipe.transform(body, from('body'))).toEqual({ ...body, email: 'a@example.com' });
   });
 
   it('leaves a custom parameter exactly as the decorator produced it', () => {
@@ -48,31 +54,17 @@ describe('SanitizePipe', () => {
     // how an access scope reached a repository with no `grants.get`.
     const scope = { userId: 'u1', grants: new Map([['Host', new Set(['host-1'])]]) };
 
-    const sanitized = pipe.transform(scope, from('custom')) as typeof scope;
+    const kept = pipe.transform(scope, from('custom')) as typeof scope;
 
-    expect(sanitized).toBe(scope);
-    expect(sanitized.grants.get('Host')).toEqual(new Set(['host-1']));
+    expect(kept).toBe(scope);
+    expect(kept.grants.get('Host')).toEqual(new Set(['host-1']));
   });
 
-  it('leaves values it cannot improve alone', () => {
+  it('leaves values that are not text alone', () => {
+    const bytes = Buffer.from([0, 1]);
+    expect(pipe.transform(bytes, from('body'))).toBe(bytes);
     expect(pipe.transform(42, from('body'))).toBe(42);
     expect(pipe.transform(null, from('body'))).toBeNull();
     expect(pipe.transform(undefined, from('body'))).toBeUndefined();
-  });
-
-  it('keeps the body of a DTO marked as carrying markup as sent, and only its body', () => {
-    // Regression: a transcript line is JSON in a string, so `awk 'NR>=740 && NR<=825'`
-    // lost everything between `>` and `<` and was stored as broken JSON.
-    @KeepsMarkup()
-    class TranscriptBody {}
-    const line = '{"cmd":"awk \'NR>=740 && NR<=825\'","html":"<div>"}';
-    expect(pipe.transform({ lines: [line] }, { type: 'body', metatype: TranscriptBody })).toEqual({
-      lines: [line],
-    });
-    expect(pipe.transform('<b>x</b>', { type: 'query', metatype: TranscriptBody })).toBe('x');
-    class OtherBody {}
-    expect(pipe.transform({ note: '<b>x</b>' }, { type: 'body', metatype: OtherBody })).toEqual({
-      note: 'x',
-    });
   });
 });

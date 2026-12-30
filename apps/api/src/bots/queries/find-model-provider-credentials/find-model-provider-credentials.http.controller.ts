@@ -9,9 +9,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import type { ModelProviderCredentialEntity } from '../../domain/model-provider-credential.entity';
+import type { ModelProviderCredentialEntity } from '../../domain/model-access/model-provider-credential.entity';
 import { ModelProviderCredentialResponseDto } from '../../dtos/model-provider-credential.response.dto';
-import { ModelProviderCredentialMapper } from '../../model-provider-credential.mapper';
+import { ModelProviderCredentialResponseMapper } from '../../dtos/model-provider-credential-response.mapper';
 import { FindModelProviderCredentialsQuery } from './find-model-provider-credentials.query';
 
 @ApiTags('Bots')
@@ -23,7 +23,7 @@ import { FindModelProviderCredentialsQuery } from './find-model-provider-credent
 export class FindModelProviderCredentialsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: ModelProviderCredentialMapper,
+    private readonly mapper: ModelProviderCredentialResponseMapper,
   ) {}
 
   @Get()
@@ -35,6 +35,7 @@ export class FindModelProviderCredentialsHttpController {
     description:
       'Every provider a bot can run on, in catalog order, each saying whether the workspace has a key for it and the key’s last four characters. Never the key.',
   })
+  // Bounded: one row per provider in the model catalog, a list we ship
   @ApiResponse({ status: 200, type: ModelProviderCredentialResponseDto, isArray: true })
   async findAll(
     @CurrentAccessScope() scope: AccessScope,

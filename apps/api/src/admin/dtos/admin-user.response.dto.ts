@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 export class AdminUserResponseDto {
   @ApiProperty()
@@ -76,3 +77,6 @@ export class AdminSuccessResponseDto {
   @ApiProperty()
   success!: boolean;
 }
+
+/** One page of an account’s live sessions, newest sign-in first. */
+export class AdminSessionPageResponseDto extends ListPageResponseDto(AdminSessionResponseDto) {}

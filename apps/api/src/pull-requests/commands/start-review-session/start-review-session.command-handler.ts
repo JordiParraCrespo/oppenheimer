@@ -1,14 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
-import type { PullRequestReadPort } from '../../../github/application/pull-request-read.port';
+import type { PullRequestReadPort } from '../../../github/application/pull-requests/pull-request-read.port';
 import { PULL_REQUEST_READS } from '../../../github/github.di-tokens';
 import { CloseSessionCommand } from '../../../sessions/commands/close-session/close-session.command';
 import { CreateSessionCommand } from '../../../sessions/commands/create-session/create-session.command';
 import type { SessionCommandResult } from '../../../sessions/domain/session-command.types';
 import { requireApp } from '../../application/app-address.policy';
+import { PullRequestReviewFromForkError } from '../../application/pull-request-errors.factory';
 import type { ReviewSessionRepositoryPort } from '../../database/review-session.repository.port';
-import { PullRequestsErrors } from '../../domain/pull-requests.errors';
 import { type ReviewedPullRequest, reviewSessionInput } from '../../domain/review-session.policy';
 import { REVIEW_SESSION_REPOSITORY } from '../../pull-requests.di-tokens';
 import { StartReviewSessionCommand } from './start-review-session.command';
@@ -16,12 +15,12 @@ import { StartReviewSessionCommand } from './start-review-session.command';
 /**
  * Starts a review session for a pull request: a worktree of its head branch
  * on the caller's host, Claude Code on the review prompt, through the same
- * command New session sends, with the origin `review` so the Sessions list
- * leaves it out; then the link that files it under the pull request.
+ * command New session sends, with the origin `review`; then the link that
+ * files it under the pull request, which Analytics' GitHub tab counts.
  *
  * There is no transaction across the two modules, so a link that fails closes
- * the session it would have filed: an unlinked review session would run where
- * no list shows it. The session's idempotency key is derived from the pull
+ * the session it would have filed: an unlinked review session would be a
+ * review that is never counted. The session's idempotency key is derived from the pull
  * request and the caller's key, so a retry after a lost answer gets the same
  * session back, and the link is idempotent on the session.
  */
@@ -43,7 +42,7 @@ export class StartReviewSessionCommandHandler
     const app = requireApp(address);
     const { repository, pull } = await this.reads.pullRequest(scope, address);
     if (pull.fromFork)
-      throw new AppError(PullRequestsErrors.REVIEW_FROM_FORK, {
+      throw new PullRequestReviewFromForkError({
         detail: `${repository.fullName}#${pull.number} comes from a fork`,
       });
     const reviewed: ReviewedPullRequest = {
@@ -72,9 +71,9 @@ export class StartReviewSessionCommandHandler
     try {
       await this.reviews.link(scope, { sessionId, ...reviewed });
     } catch (error) {
-      // An unlinked review session is listed nowhere: not under Sessions (its
-      // origin) and not under For review (no link). Close it rather than leave
-      // it running unseen; a retry with the same key starts afresh.
+      // An unlinked review session is never counted as a review. Close it
+      // rather than leave it running apart; a retry with the same key starts
+      // afresh.
       await this.commandBus
         .execute(new CloseSessionCommand({ scope, sessionId, acceptUnpushedWork: true }))
         .catch(() => undefined);

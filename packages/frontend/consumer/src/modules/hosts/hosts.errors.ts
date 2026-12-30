@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/frontend-core';
+import type { ErrorDefinition } from '@oppenheimer/frontend-core/kernel';
 
 /**
  * Client-side fallbacks for the hosts module, used only when the API could not
@@ -45,5 +45,9 @@ export const HostsErrors = {
   SAVE_PREFERENCES_FAILED: {
     code: 'HOSTS_CLIENT_011',
     message: "Failed to change the host's settings",
+  },
+  FETCH_DIAGNOSIS_FAILED: {
+    code: 'HOSTS_CLIENT_012',
+    message: 'Failed to check the host',
   },
 } as const satisfies Record<string, ErrorDefinition>;

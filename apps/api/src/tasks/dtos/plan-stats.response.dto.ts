@@ -116,7 +116,8 @@ export class PlanStatsResponseDto {
 
   @ApiProperty({
     type: [PlanStatsProjectDto],
-    description: 'Projects with any activity in the period.',
+    description:
+      'Projects with any activity in the period, the most tasks completed first, then by id.',
   })
   projects!: PlanStatsProjectDto[];
 

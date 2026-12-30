@@ -18,8 +18,10 @@ Pluggable transactional email for the API, with templates authored in
   `EmailService`.
 
 Follows the **pluggable service** pattern: abstract class → concrete
-implementations → factory in the module. React Email templates render to HTML at
-send time.
+implementations → factory in the module. `EmailDriver` turns each send into one
+message and an implementation only delivers it, so an email reads the same
+whichever provider carries it. React Email templates render to HTML at send
+time.
 
 ## Usage
 

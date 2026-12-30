@@ -5,8 +5,8 @@ import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_MESSAGE_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import type { BotMessageEntity } from '../../domain/bot-message.entity';
-import type { BotTurnEntity } from '../../domain/bot-turn.entity';
+import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { FindBotConversationQuery } from './find-bot-conversation.query';
 
 export interface BotConversation {

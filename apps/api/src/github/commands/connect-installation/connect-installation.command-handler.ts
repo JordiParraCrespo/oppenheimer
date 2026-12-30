@@ -1,14 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { InstallStateResolver } from '../../application/install-state.resolver';
-import { InstallationClaimResolver } from '../../application/installation-claim.resolver';
+import {
+  GithubInstallationAlreadyConnectedError,
+  GithubInstallationNotFoundError,
+} from '../../application/github-errors.factory';
+import { InstallStateResolver } from '../../application/installations/install-state.resolver';
+import { InstallationClaimResolver } from '../../application/installations/installation-claim.resolver';
+import { refreshPropsOf } from '../../application/installations/installation-refresh.factory';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
-import { GithubErrors } from '../../domain/github.errors';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import { GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
-import { GithubInstallationMapper } from '../../github-installation.mapper';
 import type { GithubInstallationClaim } from '../../infrastructure/github-app.port';
 import { ConnectInstallationCommand } from './connect-installation.command';
 
@@ -30,7 +32,6 @@ export class ConnectInstallationCommandHandler
   constructor(
     @Inject(GITHUB_INSTALLATION_REPOSITORY)
     private readonly installations: GithubInstallationRepositoryPort,
-    private readonly mapper: GithubInstallationMapper,
     private readonly installState: InstallStateResolver,
     private readonly claims: InstallationClaimResolver,
   ) {}
@@ -38,36 +39,22 @@ export class ConnectInstallationCommandHandler
   async execute(command: ConnectInstallationCommand): Promise<AggregateID> {
     // First, and spent even if GitHub then fails: one state buys one attempt.
     await this.installState.redeem(command.state, command.userId, command.organizationId);
+    const askedAt = new Date();
     const claim = await this.claims.prove(
       command.userId,
       command.code,
       command.githubInstallationId,
     );
 
-    const live = await this.installations.findLiveByGithubInstallationId(
-      command.githubInstallationId,
-    );
-    if (live.isSome()) {
-      const installation = live.unwrap();
-      // A live claim, held by the partial unique index (the insert reports a race).
-      if (installation.organizationId !== command.organizationId) {
-        throw new AppError(GithubErrors.INSTALLATION_ALREADY_CONNECTED, {
-          detail: 'Disconnect it from the workspace that holds it, or uninstall the App on GitHub.',
-          extensions: { githubInstallationId: command.githubInstallationId },
-        });
-      }
-      // Re-posting the redirect is how a changed repository selection, a changed
-      // account name, and a changed suspension reach us.
-      return this.refresh(installation, claim, command.userId);
-    }
+    // Re-posting the redirect is how a change of repositories, name or suspension reaches us.
+    const live = await this.ownLive(command);
+    if (live) return this.refresh(live, claim, command, askedAt);
 
     const disconnected = await this.installations.findDisconnectedForOrganization(
       command.organizationId,
       command.githubInstallationId,
     );
-    if (disconnected.isSome()) {
-      return this.refresh(disconnected.unwrap(), claim, command.userId);
-    }
+    if (disconnected.isSome()) return this.refresh(disconnected.unwrap(), claim, command, askedAt);
 
     const installation = GithubInstallationEntity.connect({
       organizationId: command.organizationId,
@@ -83,13 +70,48 @@ export class ConnectInstallationCommandHandler
     return installation.id;
   }
 
+  /**
+   * Another writer may move the row between its read and this write. One that
+   * another reconnect revived is refreshed as the live row it now is; one that
+   * was disconnected or uninstalled meanwhile is not brought back by a claim
+   * proven before that, and the person connects again.
+   */
   private async refresh(
     installation: GithubInstallationEntity,
     claim: GithubInstallationClaim,
-    userId: string,
+    command: ConnectInstallationCommand,
+    askedAt: Date,
   ): Promise<AggregateID> {
-    installation.reconnect(this.mapper.toRefreshProps(claim, userId));
-    await this.installations.save(installation);
-    return installation.id;
+    const props = refreshPropsOf(claim, command.userId);
+    const from = installation.deletedAt === null ? 'live' : 'disconnected';
+    installation.reconnect(props);
+    if (await this.installations.saveReconnect(installation, { from, askedAt })) {
+      return installation.id;
+    }
+
+    const live = await this.ownLive(command);
+    live?.reconnect(props);
+    if (live && (await this.installations.saveReconnect(live, { from: 'live', askedAt }))) {
+      return live.id;
+    }
+    throw new GithubInstallationNotFoundError({
+      detail: 'The installation was disconnected while it was being connected. Connect it again.',
+    });
+  }
+
+  /** This workspace's live row, if any; `GITHUB_003` when another one holds it (a race is the unique index's). */
+  private async ownLive(
+    command: ConnectInstallationCommand,
+  ): Promise<GithubInstallationEntity | null> {
+    const found = await this.installations.findLiveByGithubInstallationId(
+      command.githubInstallationId,
+    );
+    if (found.isNone()) return null;
+    const live = found.unwrap();
+    if (live.organizationId === command.organizationId) return live;
+    throw new GithubInstallationAlreadyConnectedError({
+      detail: 'Disconnect it from the workspace that holds it, or uninstall the App on GitHub.',
+      extensions: { githubInstallationId: command.githubInstallationId },
+    });
   }
 }

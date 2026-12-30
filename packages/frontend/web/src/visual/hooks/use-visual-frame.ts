@@ -1,5 +1,6 @@
+import { useElement } from '@oppenheimer/design-system-web';
 import { VISUAL_FRAME_MAX_HEIGHT } from '@oppenheimer/shared/schemas/visual';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { visualTheme } from '../lib/visual-theme';
 
 /** How long the page has to say it is ready before the frame gives up. */
@@ -46,45 +47,47 @@ function frameMessage(data: unknown): FrameMessage | null {
  * artifact): its height is the caller's to set, and a size only says it drew.
  */
 export function useVisualFrame(html: string, firstHeight: number, { page = false } = {}) {
-  const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(firstHeight);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
 
-  useEffect(() => {
-    const frameWindow = () => frame.current?.contentWindow ?? null;
-    // A sandboxed frame's origin is opaque ("null"): it is addressed, and known, by its window.
-    const post = (message: unknown) => frameWindow()?.postMessage(message, '*');
-    const onMessage = (event: MessageEvent) => {
-      if (!frameWindow() || event.source !== frameWindow()) return;
-      const message = frameMessage(event.data);
-      if (message?.type === 'ready') post({ type: 'render', html, page, ...visualTheme() });
-      if (message?.type === 'size') {
-        setHeight(Math.max(40, Math.min(VISUAL_FRAME_MAX_HEIGHT, Math.ceil(message.height))));
-        setState('ready');
-      }
-      if (message?.type === 'error') setError(message.message);
-      if (message?.type === 'open-link') setLink(message.href);
-      // The page tried to leave its frame; its shell has already ended it.
-      if (message?.type === 'navigated') setState('failed');
-    };
-    window.addEventListener('message', onMessage);
-    const theme = new MutationObserver(() => post({ type: 'theme', ...visualTheme() }));
-    theme.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class', 'data-theme'],
-    });
-    const timeout = window.setTimeout(
-      () => setState((current) => (current === 'loading' ? 'failed' : current)),
-      LOAD_TIMEOUT_MS,
-    );
-    return () => {
-      window.removeEventListener('message', onMessage);
-      theme.disconnect();
-      window.clearTimeout(timeout);
-    };
-  }, [html, page]);
+  const frame = useElement<HTMLIFrameElement>(
+    (element) => {
+      const frameWindow = () => element.contentWindow;
+      // A sandboxed frame's origin is opaque ("null"): it is addressed, and known, by its window.
+      const post = (message: unknown) => frameWindow()?.postMessage(message, '*');
+      const onMessage = (event: MessageEvent) => {
+        if (!frameWindow() || event.source !== frameWindow()) return;
+        const message = frameMessage(event.data);
+        if (message?.type === 'ready') post({ type: 'render', html, page, ...visualTheme() });
+        if (message?.type === 'size') {
+          setHeight(Math.max(40, Math.min(VISUAL_FRAME_MAX_HEIGHT, Math.ceil(message.height))));
+          setState('ready');
+        }
+        if (message?.type === 'error') setError(message.message);
+        if (message?.type === 'open-link') setLink(message.href);
+        // The page tried to leave its frame; its shell has already ended it.
+        if (message?.type === 'navigated') setState('failed');
+      };
+      window.addEventListener('message', onMessage);
+      const theme = new MutationObserver(() => post({ type: 'theme', ...visualTheme() }));
+      theme.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'data-theme'],
+      });
+      const timeout = window.setTimeout(
+        () => setState((current) => (current === 'loading' ? 'failed' : current)),
+        LOAD_TIMEOUT_MS,
+      );
+      return () => {
+        window.removeEventListener('message', onMessage);
+        theme.disconnect();
+        window.clearTimeout(timeout);
+      };
+    },
+    [html, page],
+  );
 
   return { frame, height, state, error, link, closeLink: () => setLink(null) };
 }

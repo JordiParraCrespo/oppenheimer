@@ -6,6 +6,12 @@ import type * as React from 'react';
 
 import { cn } from '../lib/utils';
 
+function layoutOf(columns: 2 | 3 | undefined): string {
+  if (columns === 2) return 'grid grid-cols-2 gap-2';
+  if (columns === 3) return 'grid grid-cols-3 gap-2';
+  return 'flex flex-col gap-1';
+}
+
 /**
  * RadioGroup — one value out of a few, each a row that says what it does: a
  * review's verdict (Comment; Approve and merge; Request changes). A row is
@@ -32,11 +38,7 @@ function RadioGroup({
       value={value}
       onValueChange={(next) => onValueChange(String(next))}
       className={cn(
-        columns === 2
-          ? 'grid grid-cols-2 gap-2'
-          : columns === 3
-            ? 'grid grid-cols-3 gap-2'
-            : 'flex flex-col gap-1',
+        layoutOf(columns),
         className,
       )}
       {...props}
@@ -48,11 +50,14 @@ function RadioGroupItem({
   value,
   label,
   description,
+  disabled,
   className,
 }: {
   value: string;
   label: React.ReactNode;
   description?: React.ReactNode;
+  /** Shown but not pickable; say why in `description`. */
+  disabled?: boolean;
   className?: string;
 }) {
   return (
@@ -61,11 +66,13 @@ function RadioGroupItem({
       data-slot="radio-group-item"
       className={cn(
         'flex cursor-pointer items-start gap-3 rounded-sm px-2.5 py-[7px] transition-colors duration-instant ease-standard hover:bg-hover-surface has-data-checked:bg-selected-surface',
+        'has-data-disabled:cursor-default has-data-disabled:opacity-45 has-data-disabled:hover:bg-transparent',
         className,
       )}
     >
       <RadioPrimitive.Root
         value={value}
+        disabled={disabled}
         className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-pill border-[1.5px] border-border-strong outline-none focus-visible:ring-3 focus-visible:ring-ring data-checked:border-primary"
       >
         <RadioPrimitive.Indicator className="size-1.5 rounded-pill bg-primary" />

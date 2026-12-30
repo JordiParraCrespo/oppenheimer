@@ -2,7 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, loggedError } from '@oppenheimer/backend-core';
 import {
   helloSchema,
   knownCapabilities,
@@ -15,16 +15,19 @@ import {
   welcomeSchema,
 } from '@oppenheimer/shared/protocol';
 import { type WebSocket, WebSocketServer } from 'ws';
-import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
+import type { HostAssertionPort } from '../../hosts/application/credentials/host-assertion.port';
 import { HOST_ASSERTION } from '../../hosts/hosts.di-tokens';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
-import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
+import type { LinkStreamsPort } from '../../links/application/link-streams.port';
+import { LINK_REGISTRY, LINK_REPLIES, LINK_STREAMS } from '../../links/links.di-tokens';
+import { BotHomeLinkProcessor } from './bot-home-link.processor';
 import { clientAddressOf } from './client-address.util';
 import { CredentialsProcessor } from './credentials.processor';
 import { decodeFrame } from './frame.util';
 import { type AppendQueueLimits, type AppendRun, LinkAppendQueue } from './link-append-queue.util';
 import { RelayEventsProcessor } from './relay-events.processor';
+import { SessionSpawnProcessor } from './session-spawn.processor';
 import { SocketRunnerLink } from './socket-runner-link.adapter';
 import { TelegramLinkProcessor } from './telegram-link.processor';
 import { refuseUpgrade } from './upgrade.util';
@@ -79,7 +82,7 @@ const LINK_OVERLOADED = 1013;
 
 /**
  * Oldest protocol this control plane still speaks. The window is N-2 minor
- * versions of the runner (`product/design/foundations/control-plane.md`); with one protocol version in existence the
+ * versions of the runner; with one protocol version in existence the
  * floor is that version, and this is the constant that moves when it is not.
  */
 const MIN_SUPPORTED_PROTOCOL = PROTOCOL_VERSION;
@@ -96,7 +99,7 @@ const MIN_SUPPORTED_PROTOCOL = PROTOCOL_VERSION;
  *
  * The first frame after the upgrade must be `hello`; anything else, or nothing
  * within the timeout, closes the socket. A runner below `MIN_SUPPORTED_PROTOCOL` is
- * refused **with** `update_required` rather than dropped (`product/design/foundations/protocol.md`).
+ * refused **with** `update_required` rather than dropped.
  */
 @Injectable()
 export class RunnerLinkGateway {
@@ -116,11 +119,15 @@ export class RunnerLinkGateway {
     private readonly links: LinkRegistryPort,
     private readonly events: RelayEventsProcessor,
     private readonly credentials: CredentialsProcessor,
+    private readonly spawns: SessionSpawnProcessor,
     private readonly configService: ConfigService,
     @Inject(LINK_REPLIES)
     private readonly replies: LinkRepliesPort,
     private readonly whatsapp: WhatsappLinkProcessor,
     private readonly telegram: TelegramLinkProcessor,
+    @Inject(LINK_STREAMS)
+    private readonly streams: LinkStreamsPort,
+    private readonly homes: BotHomeLinkProcessor,
   ) {}
 
   async handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
@@ -151,7 +158,7 @@ export class RunnerLinkGateway {
       }
       this.logger.error({
         message: 'a boot assertion could not be verified',
-        error: String(error),
+        error: loggedError(error),
       });
       refuseUpgrade(socket, 503, 'the control plane cannot verify assertions right now');
       return;
@@ -218,7 +225,7 @@ export class RunnerLinkGateway {
       this.logger.warn({
         message: 'runner socket error before hello',
         hostId,
-        error: error.message,
+        error: loggedError(error),
       });
     });
   }
@@ -246,7 +253,8 @@ export class RunnerLinkGateway {
     }
 
     let alive = true;
-    let pingSentAt = 0;
+    /** On the monotonic clock, where zero is a reading like any other; null until the first ping. */
+    let pingSentAt: number | null = null;
     const appends = new LinkAppendQueue(
       (run) => this.applyAppends(link, run),
       {
@@ -282,7 +290,9 @@ export class RunnerLinkGateway {
     ws.on('pong', () => {
       alive = true;
       // The keepalive's own ping, timed: the "echo 41 ms" a host row shows.
-      if (pingSentAt) link.roundTripMillis = Date.now() - pingSentAt;
+      if (pingSentAt !== null) {
+        link.roundTripMillis = Math.round(performance.now() - pingSentAt);
+      }
     });
     const keepAlive = setInterval(() => {
       // A paused socket reads no pongs, so a missed one proves nothing while
@@ -295,7 +305,7 @@ export class RunnerLinkGateway {
         return;
       }
       alive = false;
-      pingSentAt = Date.now();
+      pingSentAt = performance.now();
       ws.ping();
     }, LINK_PING_INTERVAL_MS);
     keepAlive.unref();
@@ -314,7 +324,7 @@ export class RunnerLinkGateway {
       });
     });
     ws.on('error', (error) => {
-      this.logger.warn({ message: 'runner socket error', hostId, error: error.message });
+      this.logger.warn({ message: 'runner socket error', hostId, error: loggedError(error) });
     });
 
     // Parsed through the same schema the runner parses it with: what leaves this
@@ -353,7 +363,7 @@ export class RunnerLinkGateway {
       this.logger.error({
         message: 'hello could not be recorded; closing the link so the runner redials',
         hostId: link.hostId,
-        error: String(error),
+        error: loggedError(error),
       });
       link.close(LINK_OVERLOADED, 'hello could not be recorded; try again later');
     }
@@ -398,7 +408,7 @@ export class RunnerLinkGateway {
         hostId: link.hostId,
         type: 'events.append',
         batches: run.length,
-        error: String(error),
+        error: loggedError(error),
       });
     }
   }
@@ -412,7 +422,7 @@ export class RunnerLinkGateway {
         message: 'a runner message could not be processed',
         hostId: link.hostId,
         type: message.type,
-        error: String(error),
+        error: loggedError(error),
       });
     }
   }
@@ -435,8 +445,12 @@ export class RunnerLinkGateway {
       case 'telegram.sent':
       case 'shared.preview':
       case 'transcript.page':
+      case 'host.diagnosis':
       case 'host.exec.result':
       case 'host.settings':
+      case 'bot.home.written':
+      case 'bot.computer.view':
+      case 'bot.computer.file':
       case 'terminal.screen':
       case 'computer.screen':
       case 'browser.page':
@@ -449,9 +463,34 @@ export class RunnerLinkGateway {
           });
         }
         return;
+      case 'bot.turn.output':
+      case 'bot.turn.ended':
+        // A bot turn's frames are its stream's; a late one has nobody to read it.
+        if (!this.streams.deliver(link.hostId, message)) {
+          this.logger.warn({
+            message: 'a bot turn frame arrived that nobody is reading',
+            hostId: link.hostId,
+          });
+        }
+        return;
+      case 'bot.tool.list':
+      case 'bot.tool.call':
+        // Asked by the turn's run: its stream serves it. A turn this process
+        // no longer runs answers it ended, so the host's call does not hang.
+        if (!this.streams.deliver(link.hostId, message)) {
+          link.send({
+            type: 'bot.tool.result',
+            commandId: message.commandId,
+            requestId: message.requestId,
+            text: 'This turn is no longer running in Oppenheimer, so its tools cannot be called.',
+            isError: true,
+          });
+        }
+        return;
       case 'command.failed': {
         // A refusal of a request someone is waiting on is that waiter's, first.
         if (this.replies.settle(link.hostId, message)) return;
+        if (this.streams.deliver(link.hostId, message)) return;
         // An attach's refusal is its browser's; any other is the session's.
         const sink = link.attachmentByCommand(message.commandId);
         if (sink) {
@@ -463,7 +502,7 @@ export class RunnerLinkGateway {
       case 'attachment.direct.answer':
       case 'attachment.direct.refused':
       case 'attachment.path':
-        // The direct path's signalling (`product/design/runner/direct-terminal-path.md`) is its browser's, by attachment.
+        // The direct path's signalling is its browser's, by attachment.
         link.attachment(message.attachmentId)?.signal(message);
         return;
       case 'attachment.chat':
@@ -474,13 +513,17 @@ export class RunnerLinkGateway {
         // A watcher's scrollback is its attachment's browser's.
         link.attachment(message.attachmentId)?.history?.(message);
         return;
+      case 'attachment.input.received':
+        // What was typed so far is the browser's, which sends the rest again.
+        link.attachment(message.attachmentId)?.inputReceived?.(message);
+        return;
       case 'device.info':
         // Which device a device attachment shows; its frames follow.
         link.attachment(message.attachmentId)?.device?.(message);
         return;
       case 'port.opened':
       case 'desktop.opened':
-        // A port's or a desktop's connection is up; its bytes may flow (`product/design/sessions/session-previews.md`).
+        // A port's or a desktop's connection is up; its bytes may flow.
         link.attachment(message.attachmentId)?.opened?.();
         return;
       case 'desktop.pointer':
@@ -493,11 +536,15 @@ export class RunnerLinkGateway {
         link.attachment(message.attachmentId)?.credit?.(message.bytes);
         return;
       case 'attachment.closed':
-        link.attachment(message.attachmentId)?.closed('runner_closed', message.reason);
+        link
+          .attachment(message.attachmentId)
+          ?.closed(message.reattach ? 'reattach' : 'runner_closed', message.reason);
         link.closeAttachment(message.attachmentId);
         return;
       case 'credentials.token':
         return this.credentials.onToken(link, message);
+      case 'session.spawn':
+        return this.spawns.onSpawn(link, message);
       case 'whatsapp.state':
         return this.whatsapp.onState(link, message);
       case 'whatsapp.messages':
@@ -510,6 +557,10 @@ export class RunnerLinkGateway {
         return this.telegram.onState(link, message);
       case 'telegram.messages':
         return this.telegram.onMessages(link, message);
+      case 'bot.home.backup':
+        return this.homes.onBackup(link, message);
+      case 'bot.job.ended':
+        return this.homes.onJobEnded(link, message);
       case 'hello':
         // A second hello on an open link is a runner bug, not a reconnect.
         link.close(RUNNER_LINK_CLOSE_CODES.HELLO_EXPECTED, 'hello already received');

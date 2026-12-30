@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
-import { type BotConversationChatRecord, BotConversationMapper } from '../bot-conversation.mapper';
 import {
   type ChannelConversationStart,
   channelConversationFor,
-} from '../domain/bot-channel-turn.policy';
+} from '../domain/channels/bot-channel-turn.policy';
+import { type BotConversationChatRecord, BotConversationMapper } from './bot-conversation.mapper';
 import type {
   BotChannelChat,
   BotConversationRepositoryPort,
@@ -102,6 +102,11 @@ export class BotConversationRepository implements BotConversationRepositoryPort 
     );
     await manager.query(
       `DELETE FROM bot_form WHERE "organizationId" = $1 AND "botId" = $2`,
+      params,
+    );
+    // Claude Code's conversations on its hosts: a cleared chat starts afresh there too.
+    await manager.query(
+      `DELETE FROM bot_host_conversation WHERE "organizationId" = $1 AND "botId" = $2`,
       params,
     );
     // A channel chat's conversations with no turn at work, their turns and

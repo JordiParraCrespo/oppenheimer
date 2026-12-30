@@ -21,7 +21,7 @@ import { variedWidth } from '../internal/varied-width';
  * toolbar over it and the keys under it.
  */
 function InboxList({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="inbox-list" role="list" className={cn('flex flex-col', className)} {...props} />;
+  return <div data-slot="inbox-list" role="list" className={cn('flex flex-col gap-px', className)} {...props} />;
 }
 
 /**
@@ -103,9 +103,13 @@ function InboxSelectionHead({
   );
 }
 
-/** The row's box, shared by `InboxItem` and its skeleton so the two cannot drift. */
+/**
+ * The row's box, shared by `InboxItem` and its skeleton so the two cannot
+ * drift: inset and rounded as every sidebar row is, so the list reads as the
+ * console's sidebar rather than a mail client's ruled column.
+ */
 const ITEM_FRAME =
-  'grid w-full grid-cols-[8px_minmax(0,1fr)_auto] gap-x-2.5 gap-y-[3px] border-b border-border-subtle py-3 pr-3.5 pl-2.5';
+  'grid w-full grid-cols-[8px_minmax(0,1fr)_auto] gap-x-2.5 gap-y-[3px] rounded-nav py-2.5 pr-3 pl-2.5';
 
 /**
  * InboxItem — one thing that needs you, as a mail row: an unread dot, who it
@@ -170,7 +174,7 @@ function InboxItem({
       nativeButton={nativeButton ?? render === undefined}
       className={cn(
         ITEM_FRAME,
-        'group/inbox items-baseline text-left text-fg outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-active:bg-selected-surface data-selected:bg-selected-surface data-done:opacity-50',
+        'group/inbox items-baseline text-left text-fg transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-active:bg-selected-surface data-selected:bg-selected-surface data-done:opacity-50',
         withAction && ROW_BUTTON_WITH_ACTION,
         className,
       )}
@@ -214,13 +218,13 @@ function InboxItem({
       action={action}
       menuOpen={menuOpen}
       data-selecting={selecting || undefined}
-      className="[&>span:last-child]:top-2.5 [&>span:last-child]:right-2 [&>span:last-child]:translate-y-0"
+      className="[&>span:last-child]:top-2 [&>span:last-child]:right-2 [&>span:last-child]:translate-y-0"
     >
       {button}
       {select !== undefined ? (
         <span
           className={cn(
-            'absolute top-[13px] left-[5px] flex opacity-0 transition-opacity duration-fast',
+            'absolute top-[11px] left-[5px] flex opacity-0 transition-opacity duration-fast',
             SELECT_SHOWN,
           )}
         >
@@ -329,8 +333,33 @@ function InboxToolbar({
       {...props}
     >
       {children}
+      <InboxPosition position={position} progress={progress} className="ml-auto" />
+    </div>
+  );
+}
+
+/**
+ * InboxPosition — the item's place in the list ("1 of 5") in mono, and how
+ * much of this visit is handled as a hairline of primary along the bottom
+ * edge of the nearest positioned bar: `InboxToolbar`'s, or the page bar's
+ * when the deck stands under it.
+ */
+function InboxPosition({
+  position,
+  progress,
+  className,
+}: {
+  position?: React.ReactNode;
+  /** 0 to 1; nothing drawn at 0. */
+  progress?: number;
+  className?: string;
+}) {
+  return (
+    <>
       {position ? (
-        <span className="figures ml-auto text-[12px] text-fg-subtle">{position}</span>
+        <span data-slot="inbox-position" className={cn('figures text-[12px] text-fg-subtle', className)}>
+          {position}
+        </span>
       ) : null}
       {progress !== undefined && progress > 0 ? (
         <span
@@ -340,7 +369,7 @@ function InboxToolbar({
           style={{ width: `${Math.min(1, progress) * 100}%` }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -646,6 +675,11 @@ function InboxDock({
   );
 }
 
+function stepTone(index: number, current: number): string {
+  if (index < current) return 'bg-primary/60';
+  return index === current ? 'bg-primary' : 'bg-border';
+}
+
 /**
  * InboxQuestionSteps — over a questionnaire taken one question at a time: a
  * bar per question (done, in view, to come), where it stands in words
@@ -674,7 +708,7 @@ function InboxQuestionSteps({
           aria-hidden
           className={cn(
             'h-1 w-6 rounded-pill',
-            index < current ? 'bg-primary/60' : index === current ? 'bg-primary' : 'bg-border',
+            stepTone(index, current),
           )}
         />
       ))}
@@ -707,7 +741,7 @@ function InboxAnswerSummary({
           key={index}
           aria-label={row.editLabel}
           onClick={row.onEdit}
-          className="flex items-baseline gap-3 border-t border-border-subtle px-4 py-2.5 text-left text-[13.5px] outline-none first:border-t-0 hover:bg-hover-surface focus-visible:bg-hover-surface"
+          className="flex items-baseline gap-3 border-t border-border-subtle px-4 py-2.5 text-left text-[13.5px] first:border-t-0 hover:bg-hover-surface focus-visible:bg-hover-surface focus-visible:-outline-offset-2"
         >
           <span className="w-24 shrink-0 truncate text-fg-subtle">{row.label}</span>
           <span className="min-w-0 flex-1 text-fg">{row.answer}</span>
@@ -825,13 +859,6 @@ function InboxMessageChoices({ className, ...props }: React.ComponentProps<'div'
       className={cn(ANSWER_ROWS, 'sm:[&:has(>:nth-child(2):last-child)]:grid-cols-1', className)}
       {...props}
     />
-  );
-}
-
-/** InboxQuestions — a session's questions on the card, numbered, one under the other. */
-function InboxQuestions({ className, ...props }: React.ComponentProps<'ol'>) {
-  return (
-    <ol data-slot="inbox-questions" className={cn('flex flex-col gap-3.5', className)} {...props} />
   );
 }
 
@@ -987,8 +1014,8 @@ export {
   InboxQuestionOption,
   InboxQuestionOptions,
   InboxQuestionSteps,
-  InboxQuestions,
   InboxSelectionHead,
+  InboxPosition,
   InboxSnoozedRow,
   InboxToolbar,
 };

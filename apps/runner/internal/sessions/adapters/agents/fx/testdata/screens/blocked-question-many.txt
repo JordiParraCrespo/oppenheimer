@@ -1,0 +1,40 @@
+● Read outside.txt
+
+  Read.
+
+  Explored 1 file · 0s (↑2 ↓10)
+
+┃ Ask me
+
+  1) Which currency first?
+     yen, and then the pound after that when we have the time
+
+  Euro it is.
+
+  19s (↑2 ↓46)
+
+┃ Ask many
+
+● Failed
+
+  Euro it is.
+
+  0s (↑2 ↓130)
+
+┃ 1124purple
+
+  Euro it is.
+
+  0s (↑3 ↓3)
+
+┃ Ask many
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Which currency first?
+
+    1) Euro                          First
+    2) Dollar                        Second
+    3) Other
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1–3 choose now    ↑↓ options    tab questions    enter answer    esc cancel                    Question 1 of 2

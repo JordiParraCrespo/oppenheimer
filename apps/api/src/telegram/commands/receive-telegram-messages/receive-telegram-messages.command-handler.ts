@@ -1,21 +1,21 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, loggedStack, Time } from '@oppenheimer/backend-core';
 import { TELEGRAM_MESSAGES_KEPT_MAX, TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
 import { TelegramAnswerResolver } from '../../application/telegram-answer.resolver';
+import { telegramAnsweringFailedLog } from '../../application/telegram-delivery-log.factory';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
 import type { TelegramMessageRepositoryPort } from '../../database/telegram-message.repository.port';
 import { TelegramOwnerWroteDomainEvent } from '../../domain/events/telegram-owner-wrote.domain-event';
 import type { TelegramAccountEntity } from '../../domain/telegram-account.entity';
 import type { TelegramInboundAction } from '../../domain/telegram-inbound.policy';
 import type { TelegramMessageDraft } from '../../domain/telegram-message.types';
+import { receivedDraftOf } from '../../domain/telegram-message-draft.factory';
 import { TELEGRAM_ACCOUNT_REPOSITORY, TELEGRAM_MESSAGE_REPOSITORY } from '../../telegram.di-tokens';
-import { TelegramMessageMapper } from '../../telegram-message.mapper';
 import { ReceiveTelegramMessagesCommand } from './receive-telegram-messages.command';
 
 /** Old messages one intake deletes at most, so a batch never waits on a long purge. */
 export const TELEGRAM_PRUNE_BATCH = 500;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Keeps what a host's Telegram bot received, and answers the outbox keys the
@@ -43,7 +43,6 @@ export class ReceiveTelegramMessagesCommandHandler
     private readonly accounts: TelegramAccountRepositoryPort,
     @Inject(TELEGRAM_MESSAGE_REPOSITORY)
     private readonly messages: TelegramMessageRepositoryPort,
-    private readonly mapper: TelegramMessageMapper,
     private readonly answers: TelegramAnswerResolver,
   ) {}
 
@@ -52,7 +51,7 @@ export class ReceiveTelegramMessagesCommandHandler
     const found = await this.accounts.findByHostForSystem(hostId);
     if (found.isNone()) return keys;
     const account = found.unwrap();
-    const drafts = messages.map((message) => this.mapper.fromInbound(account, message));
+    const drafts = messages.map((message) => receivedDraftOf(account, message));
     const actions = await this.answers.decide(account, drafts);
     const actionOf = (draft: TelegramMessageDraft): TelegramInboundAction =>
       actions.get(`${draft.chatId}/${draft.externalId}`) ?? { kind: 'ignore' };
@@ -64,7 +63,7 @@ export class ReceiveTelegramMessagesCommandHandler
     const ref = { organizationId: account.organizationId, accountId: account.id };
     await this.messages.pruneBefore(
       ref,
-      new Date(Date.now() - TELEGRAM_RETENTION_DAYS * DAY_MS),
+      Time.now().subtract(Duration.days(TELEGRAM_RETENTION_DAYS)).toDate(),
       TELEGRAM_PRUNE_BATCH,
     );
     await this.messages.pruneBeyond(ref, TELEGRAM_MESSAGES_KEPT_MAX, TELEGRAM_PRUNE_BATCH);
@@ -73,8 +72,8 @@ export class ReceiveTelegramMessagesCommandHandler
         .answer(account, inserted, actionOf)
         .catch((error: unknown) =>
           this.logger.error(
-            { message: 'Answering Telegram messages failed', accountId: account.id },
-            error instanceof Error ? error.stack : String(error),
+            telegramAnsweringFailedLog({ accountId: account.id }),
+            loggedStack(error),
           ),
         );
     }

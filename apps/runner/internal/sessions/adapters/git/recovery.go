@@ -19,6 +19,14 @@ import (
 // removes once the add has finished. Still there, the add was killed.
 const lockInitializing = "initializing"
 
+// lockAdding is the reason git gives a worktree added with --lock, which is
+// how register adds one. git 2.34 is the first that takes another reason.
+const lockAdding = "added with --lock"
+
+// lockClaiming is the runner's own, for the same purpose, on a spare it is
+// making into a session's worktree (claim).
+const lockClaiming = "claimed by a session that is being created"
+
 type pathKind int
 
 const (
@@ -27,12 +35,14 @@ const (
 	// adopt: this session's worktree, registered on its branch, on disk.
 	adopt
 	// recreate: something to clear before a fresh add — a registration
-	// whose directory is gone, or an empty directory git never registered.
+	// whose directory is gone or that git had not finished making, or an
+	// empty directory git never registered.
 	recreate
 	// refuse: something that is not this session's to take over.
 	refuse
 	// claimed: a spare worktree moved to this session's path by a claim
-	// that was cut short before it checked out the session's branch.
+	// that was cut short before it checked out the session's branch, by a
+	// runner from before lockClaiming.
 	claimed
 )
 
@@ -43,10 +53,22 @@ type found struct {
 	reason string
 }
 
+// unmade reports a worktree whose making was cut short. What is there is some
+// of the files, perhaps no `.git` among them, and the dead git's lock on the
+// index, so it is made again rather than completed. No agent starts in a
+// worktree before the lock is gone, so there is no work in it.
+func (r *worktreeRecord) unmade() bool {
+	if r == nil || !r.locked {
+		return false
+	}
+	return r.lockReason == lockInitializing || r.lockReason == lockAdding || r.lockReason == lockClaiming
+}
+
 // worktreeRecord is one entry of `git worktree list --porcelain`.
 type worktreeRecord struct {
-	path       string
-	branch     string
+	path   string
+	branch string
+	// Set by recordAt.
 	locked     bool
 	lockReason string
 }
@@ -60,9 +82,15 @@ func (c *Client) inspect(ctx context.Context, store, path, branch string) (found
 	_, statErr := os.Stat(path)
 	onDisk := statErr == nil
 	switch {
+	case record.unmade():
+		return found{kind: recreate, record: record}, nil
 	case record != nil && record.branch == "" && onDisk:
 		// Detached at a path derived from a session id: only a claim makes
-		// that (spares.go), and the claim's next step is what is missing.
+		// that (spares.go), and the claim's next step is what is missing. Or
+		// somebody did, and what they left on it no branch would name again.
+		if work, err := c.hasWork(ctx, store, path, branch, ""); err != nil || work {
+			return found{kind: refuse, reason: path + " has work in it, on a detached HEAD"}, err
+		}
 		return found{kind: claimed, record: record}, nil
 	case record != nil && record.branch != "refs/heads/"+branch:
 		return found{kind: refuse, reason: path + " already exists, on " + describeBranch(record.branch)}, nil
@@ -78,24 +106,8 @@ func (c *Client) inspect(ctx context.Context, store, path, branch string) (found
 	return found{kind: vacant}, nil
 }
 
-// adopt takes over this session's worktree. One git still holds locked
-// "initializing" was killed during `worktree add`, possibly before its
-// checkout finished: the lock goes and the checkout is completed, which is
-// exactly what the killed add would have done next.
-func (c *Client) adopt(ctx context.Context, store, path string, at found) error {
-	if !at.record.locked || at.record.lockReason != lockInitializing {
-		return nil
-	}
-	if _, err := c.run(ctx, command{timeout: quickTimeout, dir: store}, "worktree", "unlock", path); err != nil {
-		return err
-	}
-	_, err := c.run(ctx, command{timeout: fetchTimeout, dir: path}, "reset", "--hard", "--quiet")
-	return err
-}
-
-// clear removes what is in the way of a fresh add: git's record of a
-// directory that is gone (its lock first, since prune keeps locked ones), or
-// an empty directory git never registered.
+// clear removes what is in the way of a fresh add: an empty directory git
+// never registered, or a registration, with whatever its killed add wrote.
 func (c *Client) clear(ctx context.Context, store, path string, at found) error {
 	if at.record == nil {
 		if err := os.Remove(path); err != nil {
@@ -103,8 +115,22 @@ func (c *Client) clear(ctx context.Context, store, path string, at found) error 
 		}
 		return nil
 	}
+	return c.removeRecorded(ctx, store, path, at.record)
+}
+
+// removeRecorded deletes a worktree directory and git's record of it, without
+// asking git to look inside. The files go first: what is left of a removal cut
+// short is still registered, and so still known for what it is. The lock goes
+// next, since prune keeps a locked record.
+func (c *Client) removeRecorded(ctx context.Context, store, path string, record *worktreeRecord) error {
+	if record.unmade() {
+		c.endLeftover(ctx, path)
+	}
+	if err := os.RemoveAll(path); err != nil {
+		return domain.ErrWorktree.WithDetail("remove %s: %v", path, err).WithCause(err)
+	}
 	quick := command{timeout: quickTimeout, dir: store}
-	if at.record.locked {
+	if record.locked {
 		_, _ = c.run(ctx, quick, "worktree", "unlock", path)
 	}
 	_, err := c.run(ctx, quick, "worktree", "prune")
@@ -115,11 +141,11 @@ func (c *Client) clear(ctx context.Context, store, path string, at found) error 
 // its worktree existed: it exists, is checked out nowhere, and holds nothing
 // the start point does not — so resetting it to the start point loses nothing.
 func (c *Client) leftoverBranch(ctx context.Context, store, branch, start string) bool {
-	quick := command{timeout: quickTimeout, dir: store}
-	ref := "refs/heads/" + branch
-	if _, err := c.run(ctx, quick, "rev-parse", "--verify", "--quiet", ref); err != nil {
+	if !c.hasBranch(ctx, store, branch) {
 		return false
 	}
+	quick := command{timeout: quickTimeout, dir: store}
+	ref := "refs/heads/" + branch
 	records, err := c.records(ctx, store)
 	if err != nil {
 		return false
@@ -130,6 +156,11 @@ func (c *Client) leftoverBranch(ctx context.Context, store, branch, start string
 		}
 	}
 	_, err = c.run(ctx, quick, "merge-base", "--is-ancestor", ref, start)
+	return err == nil
+}
+
+func (c *Client) hasBranch(ctx context.Context, store, branch string) bool {
+	_, err := c.run(ctx, command{timeout: quickTimeout, dir: store}, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
 	return err == nil
 }
 
@@ -155,8 +186,6 @@ func parseWorktreeList(out string) []worktreeRecord {
 				record.path = value
 			case "branch":
 				record.branch = value
-			case "locked":
-				record.locked, record.lockReason = true, value
 			}
 		}
 		if record.path != "" {
@@ -175,10 +204,34 @@ func (c *Client) recordAt(ctx context.Context, store, path string) (*worktreeRec
 	want := canonical(path)
 	for i := range records {
 		if canonical(records[i].path) == want {
+			records[i].locked, records[i].lockReason = lockAt(store, want)
 			return &records[i], nil
 		}
 	}
 	return nil, nil
+}
+
+// lockAt reads the lock git keeps on the worktree at path, a canonical one, and
+// its reason. git before 2.31 leaves it out of `worktree list`.
+func lockAt(store, path string) (locked bool, reason string) {
+	entries, _ := os.ReadDir(filepath.Join(store, "worktrees"))
+	for _, entry := range entries {
+		admin := filepath.Join(store, "worktrees", entry.Name())
+		at, err := os.ReadFile(filepath.Join(admin, "gitdir")) //nolint:gosec // git's own file, in a store the runner made
+		if err != nil {
+			continue
+		}
+		worktree := filepath.Dir(strings.TrimSpace(string(at)))
+		if !filepath.IsAbs(worktree) {
+			worktree = filepath.Join(admin, worktree)
+		}
+		if canonical(worktree) != path {
+			continue
+		}
+		why, err := os.ReadFile(filepath.Join(admin, "locked")) //nolint:gosec // as above
+		return err == nil, strings.TrimSpace(string(why))
+	}
+	return false, ""
 }
 
 // canonical resolves symlinks in path's directory, which git has already

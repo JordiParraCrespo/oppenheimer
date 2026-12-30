@@ -23,8 +23,8 @@ import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope
 import { userActor } from '../../domain/plan-change.types';
 import type { TaskEntity } from '../../domain/task.entity';
 import { TaskResponseDto } from '../../dtos/task.response.dto';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTaskQuery } from '../../queries/find-task/find-task.query';
-import { TaskMapper } from '../../task.mapper';
 import { MoveTaskCommand } from './move-task.command';
 import { MoveTaskRequest } from './move-task.request.dto';
 
@@ -38,7 +38,7 @@ export class MoveTaskHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Post(':id/move')
@@ -49,7 +49,7 @@ export class MoveTaskHttpController {
   @ApiOperation({
     summary: 'Move a task on the board',
     description:
-      'Into `status`, directly after `afterTaskId` (a task of that column), or first when it is null. Only this task’s place changes; the column is never renumbered.',
+      'Into `status`, directly after `afterTaskId` (a task of that column), first when it is null, or after the column’s last task with `position: "end"` (and no `afterTaskId`). Only this task’s place changes; the column is never renumbered.',
   })
   @ApiResponse({ status: 200, type: TaskResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Task not found', code: 'TASKS_001' })

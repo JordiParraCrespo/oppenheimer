@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -79,12 +80,66 @@ type Identity struct {
 // Revoked reports whether the control plane has unpaired this host.
 func (i Identity) Revoked() bool { return i.RevokedAt != nil }
 
+// Account is the account this identity is paired with, which names its
+// folder in the registry and the work folder's top level. An identity paired
+// before registration answered one is named by the host's own id, which is
+// as stable.
+func (i Identity) Account() string {
+	if i.AccountID != "" {
+		return i.AccountID
+	}
+	return i.HostID
+}
+
+// MachineSettings are the identity's fields that are the machine's, not the
+// pairing's: the first identity keeps them for the whole machine, and hands
+// them to the next when it is unpaired.
+func (i Identity) MachineSettings() MachineSettings {
+	return MachineSettings{
+		Channel: i.Channel, PinnedVersion: i.PinnedVersion,
+		WorkspacesPath: i.WorkspacesPath, Preferences: i.Preferences,
+	}
+}
+
+// WithMachineSettings is the identity carrying m in place of its own.
+func (i Identity) WithMachineSettings(m MachineSettings) Identity {
+	if m.Channel.Valid() {
+		i.Channel = m.Channel
+	}
+	i.PinnedVersion, i.WorkspacesPath, i.Preferences = m.PinnedVersion, m.WorkspacesPath, m.Preferences
+	return i
+}
+
+// MachineSettings are what one machine has once, whichever accounts pair it.
+type MachineSettings struct {
+	Channel        Channel
+	PinnedVersion  string
+	WorkspacesPath string
+	Preferences    map[string]string
+}
+
+// accountPattern is one plain directory name, which an account id becomes.
+var accountPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
+// ValidateAccount refuses an account id that could not name one folder: in
+// particular anything that could walk out of the registry.
+func ValidateAccount(account string) error {
+	if !accountPattern.MatchString(account) || strings.Contains(account, "..") {
+		return fmt.Errorf("%w: %q", ErrAccount, account)
+	}
+	return nil
+}
+
 var (
 	ErrNotPaired      = errors.New("host is not paired")
 	ErrAlreadyPaired  = errors.New("host is already paired")
 	ErrTokenShape     = errors.New("registration token has the wrong shape")
 	ErrControlPlane   = errors.New("control plane URL is not usable")
 	ErrKeyPermissions = errors.New("private key is readable by others")
+	ErrAccount        = errors.New("account id is not usable as a folder name")
+	// ErrLayoutNewer is a registry a newer runner wrote, which this one does
+	// not read at all rather than read half of.
+	ErrLayoutNewer = errors.New("the identity layout is newer than this runner")
 )
 
 // Validate reports an identity that could not have come from a registration.

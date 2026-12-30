@@ -16,6 +16,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { TelegramAccountResponseMapper } from '../../dtos/telegram-account-response.mapper';
 import { TelegramOwnerLinkResponseDto } from '../../dtos/telegram-owner-link.response.dto';
 import {
   type OpenedTelegramOwnerLink,
@@ -29,7 +30,10 @@ import {
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('telegram')
 export class OpenTelegramOwnerLinkHttpController {
-  constructor(private readonly commandBus: CommandBus) {}
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly mapper: TelegramAccountResponseMapper,
+  ) {}
 
   @Post('accounts/:id/owner-link')
   @Version('1')
@@ -57,9 +61,6 @@ export class OpenTelegramOwnerLinkHttpController {
       OpenTelegramOwnerLinkCommand,
       OpenedTelegramOwnerLink
     >(new OpenTelegramOwnerLinkCommand({ scope, accountId: id }));
-    const dto = new TelegramOwnerLinkResponseDto();
-    dto.url = link.url;
-    dto.expiresAt = link.expiresAt.toISOString();
-    return dto;
+    return this.mapper.toOwnerLinkResponse(link);
   }
 }

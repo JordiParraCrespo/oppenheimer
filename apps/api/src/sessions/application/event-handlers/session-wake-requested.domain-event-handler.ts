@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { scheduledWakeText, wakeAt, wakeIds } from '../../domain/activity/session-wake.policy';
 import { SessionWakeRequestedDomainEvent } from '../../domain/events/session-wake-requested.domain-event';
-import { scheduledWakeText, wakeAt, wakeIds } from '../../domain/session-wake.policy';
 import { SESSION_WAKES } from '../../sessions.di-tokens';
-import type { SessionWakesPort } from '../session-wakes.port';
+import type { SessionWakesPort } from '../activity/session-wakes.port';
 
 /**
  * A session's agent asked to be woken at a time (`wake.requested`): stage the

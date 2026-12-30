@@ -1,17 +1,22 @@
 /**
- * The shared unit project's guard (`vitest.shared-guard.ts`): after a file
+ * The guard of specs that share a module graph (`vitest-shared-world.mjs`): after a file
  * that changed the process, the next file in the worker sees the process as it
  * was before, and the file that changed it is told what leaked. Each case
  * plays one file's leak and then reads the world as the next file would.
  */
+
+import {
+  leakError,
+  restoreWorld,
+  snapshotWorld,
+} from '@oppenheimer/tsconfig/vitest-shared-world.mjs';
 import { describe, expect, it, vi } from 'vitest';
-import { leakError, restoreWorld, snapshotWorld } from './shared-world';
 
 describe('restoreWorld', () => {
   it('gives the next file back a global the last one replaced by hand', () => {
     const original = globalThis.fetch;
     const world = snapshotWorld();
-    globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    globalThis.fetch = vi.fn<typeof fetch>();
 
     const leaks = restoreWorld(world);
 

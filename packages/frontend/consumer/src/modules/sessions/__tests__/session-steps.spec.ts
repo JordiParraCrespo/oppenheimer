@@ -202,6 +202,16 @@ describe('deriveSessionStartProgress', () => {
     });
   });
 
+  // What breaks this: a pane left on the steps of a start that a restart ended.
+  it('ends a start that was cut short with the restart that followed it', () => {
+    const restarted = toStartEntry({ seq: 99, kind: 'session.restarted', payload: {} });
+    if (!restarted) throw new Error('the restart was dropped');
+    expect(settlesStart(restarted)).toBe(true);
+    const cut = [step('host', 'done'), started(), step('clone', 'running')];
+    expect(deriveSessionStartProgress(cut, { failed: false }).settled).toBe(false);
+    expect(deriveSessionStartProgress([...cut, restarted], { failed: false }).settled).toBe(true);
+  });
+
   it('reads the log in sequence order, not arrival order', () => {
     const running = step('clone', 'running');
     const done = step('clone', 'done', 10);

@@ -1,5 +1,5 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotFormDecisionResolver } from '../../application/bot-form-decision.resolver';
+import { BotFormDecisionResolver } from '../../application/questions/bot-form-decision.resolver';
 import { DismissBotFormCommand } from './dismiss-bot-form.command';
 
 /**

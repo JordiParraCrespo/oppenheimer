@@ -45,9 +45,3 @@ func WriteJSON(w http.ResponseWriter, status int, v any) error {
 	}
 	return json.NewEncoder(w).Encode(v)
 }
-
-// NoContent sends a 204.
-func NoContent(w http.ResponseWriter) error {
-	w.WriteHeader(http.StatusNoContent)
-	return nil
-}

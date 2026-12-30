@@ -1,46 +1,56 @@
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
+import { activeOwner } from '../../hosts/__tests__/host-rows.spec-support';
+import { hostAssertionFake, hostKeyFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+import {
+  type SessionSpawnFake,
+  sessionLookupFake,
+  sessionSpawnFake,
+} from '../../sessions/__tests__/sessions-ports.spec-support';
 import 'reflect-metadata';
-import { EventEmitter } from 'node:events';
-import { createServer, type Server } from 'node:http';
-import { type AddressInfo, connect, type Socket } from 'node:net';
+import { createServer, IncomingMessage, type Server } from 'node:http';
+import { type AddressInfo, connect, Socket } from 'node:net';
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
-import type { HttpAdapterHost } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
+import { HttpAdapterHost } from '@nestjs/core';
 import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
 import {
   ATTACH_CLOSE_CODES,
   ATTACHMENT_CREDIT_WINDOW_BYTES,
-  helloSchema,
   PROTOCOL_VERSION,
   RUNNER_LINK_CLOSE_CODES,
 } from '@oppenheimer/shared/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WebSocket } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import type { AbilityPort } from '../../auth/application/ability.port';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
-import type { DesktopTicket } from '../../hosts/application/desktop-ticket.port';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
-import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
-import type { HostKeyPort } from '../../hosts/application/host-key.port';
-import type { HostPresencePort } from '../../hosts/application/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
+import type { HostAssertionPort } from '../../hosts/application/credentials/host-assertion.port';
+import type { DesktopTicket } from '../../hosts/application/desktop/desktop-ticket.port';
+import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
+import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import type {
   RecordSessionEventsPort,
   RunnerEventBatch,
-} from '../../sessions/application/record-session-events.port';
+} from '../../sessions/application/runner-events/record-session-events.port';
+import type { SessionReconciliationPort } from '../../sessions/application/runner-events/session-reconciliation.port';
 import type {
   AttachTicket,
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
-import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
+import { SessionErrors } from '../../sessions/domain/sessions.errors';
+import { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import {
   BrowserAttachGateway,
   REAUTHORIZE_INTERVAL_MS,
@@ -54,7 +64,16 @@ import {
   LINK_PING_INTERVAL_MS,
   RunnerLinkGateway,
 } from '../infrastructure/runner-link.gateway';
-import { type Held, held, readByServer, settled } from './relay-sockets.spec-support';
+import { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
+import { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor';
+import { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
+import {
+  type Held,
+  held,
+  openSocketFake,
+  readByServer,
+  settled,
+} from './relay-sockets.spec-support';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
 const remoteControl: HostRemoteControlPort = {
@@ -75,6 +94,7 @@ const remoteControl: HostRemoteControlPort = {
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const SESSION = 'c9b5d3e1-2f30-4b4c-9d5e-6f708192a3b4';
 const ORG = 'b8a4c2d0-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+const INPUT_STREAM = '0b3f8d52-6c1e-4f7a-9a55-2d8e4c7b1f60';
 const USER = 'a7a3b1cf-0d1e-4f2a-9b3c-4d5e6f7a8b9c';
 const FINGERPRINT = 'f'.repeat(64);
 
@@ -105,6 +125,7 @@ function hello(overrides: Record<string, unknown> = {}) {
 
 interface Harness {
   server: Server;
+  spawnPort: SessionSpawnFake;
   /** Holds the `valid.slow` bearer's verification until the test releases it. */
   slowAssertion: Held<void>;
   origin: string;
@@ -164,32 +185,32 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     findCredentialTarget: vi.fn().mockResolvedValue(null),
   };
   const tickets = new Map<string, AttachTicket | DesktopTicket>();
-  const cache = {
-    take: vi.fn(async (key: string) => {
-      const value = tickets.get(key);
-      tickets.delete(key);
-      return value;
-    }),
-  } as unknown as CacheService;
+  const cache = memoryCacheFake();
+  cache.take.mockImplementation(async (key) => {
+    const value = tickets.get(key);
+    tickets.delete(key);
+    return value;
+  });
   const workspaces: WorkspaceLookupPort = {
     slugOf: vi.fn().mockResolvedValue('jordi'),
     isMember: vi.fn().mockResolvedValue(true),
     ownedBy: vi.fn().mockResolvedValue([]),
+    ownedOnlyBy: vi.fn().mockResolvedValue([]),
     ownerOf: vi.fn().mockResolvedValue(null),
   };
-  const config = {
-    get: (key: string) =>
-      ({
-        'hosts.signingKeyFingerprint':
-          options.fingerprint === undefined ? FINGERPRINT : options.fingerprint,
-        'app.frontendUrl': 'http://localhost:3000',
-        'relay.iceServers': ['stun:stun.example.com:3478'],
-      })[key],
-  } as unknown as ConfigService;
+  const config = new ConfigService({
+    'hosts.signingKeyFingerprint':
+      options.fingerprint === undefined ? FINGERPRINT : options.fingerprint,
+    'app.frontendUrl': 'http://localhost:3000',
+    'relay.iceServers': ['stun:stun.example.com:3478'],
+  });
 
   const registry = new InProcessLinkRegistry(() => 0);
   const reconciliation: SessionReconciliationPort = {
-    reconcile: vi.fn().mockResolvedValue({ redispatched: [], stopped: [], reclosed: [] }),
+    reconcile: vi
+      .fn()
+      .mockResolvedValue({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
+    settleStops: vi.fn().mockResolvedValue(undefined),
   };
   const scopes: ScopeResolverPort = {
     resolve: vi.fn(async ({ userId, organizationId }) => ({
@@ -214,24 +235,32 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
         { action: 'manage', subject: 'Session', conditions: { organizationId: ORG } },
       ]),
     ),
+    permissionsForUser: vi.fn(),
   };
   // `terminal_direct_path` off unless a test turns it on.
-  const flags = { isEnabled: vi.fn().mockReturnValue(false) } as unknown as FlagEvaluatorPort;
+  const flags = flagEvaluatorFake({ isEnabled: vi.fn().mockReturnValue(false) });
   const processor = new RelayEventsProcessor(events, presence, reconciliation, remoteControl);
   const credentials = new CredentialsProcessor(
     lookup,
-    { mintRepositoryToken: vi.fn() } as unknown as RepositoryAccessPort,
-    { publicKeyOf: vi.fn().mockResolvedValue(null) } as unknown as HostKeyPort,
+    repositoryAccessFake(),
+    hostKeyFake({ publicKeyOf: vi.fn().mockResolvedValue(null) }),
     owners,
   );
+  const spawnPort = sessionSpawnFake();
+  const spawns = new SessionSpawnProcessor(spawnPort);
   const replies = new InProcessLinkReplies();
   const runners = new RunnerLinkGateway(
     assertions,
     registry,
     processor,
     credentials,
+    spawns,
     config,
     replies,
+    new WhatsappLinkProcessor(commandBusFake()),
+    new TelegramLinkProcessor(commandBusFake()),
+    new InProcessLinkStreams(),
+    new BotHomeLinkProcessor(commandBusFake()),
   );
   const browsers = new BrowserAttachGateway(
     cache,
@@ -256,12 +285,13 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     flags,
   );
   const server = createServer((_request, response) => response.writeHead(404).end());
-  const upgrade = new RelayUpgradeGateway({} as HttpAdapterHost, runners, browsers, desktops);
+  const upgrade = new RelayUpgradeGateway(new HttpAdapterHost(), runners, browsers, desktops);
   upgrade.mount(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return {
     server,
+    spawnPort,
     slowAssertion,
     origin: `http://127.0.0.1:${port}`,
     tickets,
@@ -283,13 +313,18 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
   };
 }
 
+/** The TCP socket each client was upgraded on (`rawSocket`). */
+const rawSockets = new WeakMap<WebSocket, Socket>();
+
 function ws(
   origin: string,
   path: string,
   options: ConstructorParameters<typeof WebSocket>[2] = {},
   protocols?: string[],
 ) {
-  return new WebSocket(`${origin.replace('http', 'ws')}${path}`, protocols, options);
+  const socket = new WebSocket(`${origin.replace('http', 'ws')}${path}`, protocols, options);
+  socket.once('upgrade', (response) => rawSockets.set(socket, response.socket));
+  return socket;
 }
 
 function opened(socket: WebSocket): Promise<void> {
@@ -346,7 +381,9 @@ const INVALID_UTF8_FRAME = Buffer.from([0x81, 0x81, 0x00, 0x00, 0x00, 0x00, 0xff
 
 /** The TCP socket under a client, to write what `ws` itself would never send. */
 function rawSocket(socket: WebSocket): Socket {
-  return (socket as unknown as { _socket: Socket })._socket;
+  const raw = rawSockets.get(socket);
+  if (!raw) throw new Error('rawSocket was asked for a client that has not been upgraded');
+  return raw;
 }
 
 /** The server is still up: a fresh ticket attaches on a live runner. */
@@ -622,19 +659,8 @@ describe('runner link', () => {
   });
 
   describe('when the log cannot keep up', () => {
-    /** A socket the gateway drives, so the test can hold the database and the clock. */
-    class FakeSocket extends EventEmitter {
-      readonly OPEN = 1;
-      readonly CONNECTING = 0;
-      readyState = 1;
-      bufferedAmount = 0;
-      readonly send = vi.fn();
-      readonly close = vi.fn();
-      readonly ping = vi.fn();
-      readonly pause = vi.fn();
-      readonly resume = vi.fn();
-      readonly terminate = vi.fn();
-    }
+    /** The socket the gateway drives, so the test can hold the database and the clock. */
+    type FakeSocket = ReturnType<typeof openSocketFake>;
 
     const gates: (() => void)[] = [];
 
@@ -657,19 +683,38 @@ describe('runner link', () => {
         remoteControl,
       );
       const gateway = new RunnerLinkGateway(
-        {} as HostAssertionPort,
+        hostAssertionFake({
+          recognises: () => true,
+          verify: async () => ({ hostId: HOST, expiresAt: new Date(), unpaired: false }),
+        }),
         new InProcessLinkRegistry(() => 0),
         processor,
-        {} as CredentialsProcessor,
-        { get: () => FINGERPRINT } as unknown as ConfigService,
+        new CredentialsProcessor(
+          sessionLookupFake(),
+          repositoryAccessFake(),
+          hostKeyFake(),
+          credentialOwnerFake(),
+        ),
+        new SessionSpawnProcessor(sessionSpawnFake()),
+        new ConfigService({ 'hosts.signingKeyFingerprint': FINGERPRINT }),
         new InProcessLinkReplies(),
+        new WhatsappLinkProcessor(commandBusFake()),
+        new TelegramLinkProcessor(commandBusFake()),
+        new InProcessLinkStreams(),
+        new BotHomeLinkProcessor(commandBusFake()),
       );
-      const socket = new FakeSocket();
-      await (
-        gateway as unknown as {
-          open(ws: unknown, hostId: string, hello: unknown, address: null): Promise<void>;
-        }
-      ).open(socket, HOST, helloSchema.parse(JSON.parse(hello())), null);
+      const socket = openSocketFake();
+      const dial = new IncomingMessage(new Socket());
+      dial.headers.authorization = 'Bearer valid.host';
+      // The handshake is `ws`'s own; the gateway is handed this socket instead of its result.
+      const handshake = vi
+        .spyOn(WebSocketServer.prototype, 'handleUpgrade')
+        .mockImplementationOnce((request, _socket, _head, accept) => accept(socket, request));
+      await gateway.handleUpgrade(dial, dial.socket, Buffer.alloc(0));
+      handshake.mockRestore();
+      socket.emit('message', Buffer.from(hello()), false);
+      await settled();
+      expect(socket.send).toHaveBeenCalledWith(expect.stringContaining('"type":"welcome"'));
       return socket;
     }
 
@@ -745,6 +790,72 @@ describe('runner link', () => {
     });
   });
 
+  describe('the round trip a host row shows', () => {
+    const NOW = Date.parse('2026-12-23T12:00:00.000Z');
+    let monotonic: number;
+
+    beforeEach(() => {
+      monotonic = 0;
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
+      vi.spyOn(performance, 'now').mockImplementation(() => monotonic);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** A linked runner on a socket the test answers for. */
+    async function linkUp() {
+      const socket = openSocketFake();
+      const dial = new IncomingMessage(new Socket());
+      dial.headers.authorization = 'Bearer valid.host';
+      vi.spyOn(WebSocketServer.prototype, 'handleUpgrade').mockImplementationOnce(
+        (request, _socket, _head, accept) => accept(socket, request),
+      );
+      await h.runners.handleUpgrade(dial, dial.socket, Buffer.alloc(0));
+      socket.emit('message', Buffer.from(hello()), false);
+      await settled();
+      return { socket, roundTrip: () => h.registry.find(HOST)?.roundTripMillis };
+    }
+
+    // What breaks this: a round trip read off the wall clock. A clock set back
+    // between ping and pong gives a negative one, which the presence row's
+    // check refuses, and the heartbeat it rides on with it.
+    it.each([
+      ['set back an hour', -3_600_000],
+      ['set on an hour', 3_600_000],
+    ])('is what passed when the clock is %s before the pong', async (_, step) => {
+      const { socket, roundTrip } = await linkUp();
+      monotonic = 90_000;
+      vi.advanceTimersByTime(LINK_PING_INTERVAL_MS);
+      expect(socket.ping).toHaveBeenCalledTimes(1);
+      monotonic += 41;
+      vi.setSystemTime(Date.now() + step);
+      socket.emit('pong');
+      expect(roundTrip()).toBe(41);
+      socket.emit('close', 1000, Buffer.alloc(0));
+    });
+
+    // What breaks this: a ping sent as the timer reads zero taken for none
+    // sent, or a fraction handed to an integer column.
+    it('counts from a ping sent at zero, in whole milliseconds', async () => {
+      const { socket, roundTrip } = await linkUp();
+      vi.advanceTimersByTime(LINK_PING_INTERVAL_MS);
+      monotonic = 40.5;
+      socket.emit('pong');
+      expect(roundTrip()).toBe(41);
+      socket.emit('close', 1000, Buffer.alloc(0));
+    });
+
+    it('is unknown until a ping of the relay’s own is answered', async () => {
+      const { socket, roundTrip } = await linkUp();
+      monotonic = 500;
+      socket.emit('pong');
+      expect(roundTrip()).toBeNull();
+      socket.emit('close', 1000, Buffer.alloc(0));
+    });
+  });
+
   it('records a refused session.create as the session failing, with the runner’s code and detail', async () => {
     // #56: a create the runner cannot make used to vanish, leaving the row
     // `starting` and the console spinning.
@@ -756,13 +867,14 @@ describe('runner link', () => {
       commandId,
       sessionId: SESSION,
       organizationSlug: 'jordi',
+      workspaceId: ORG,
       sessionSlug: 'swift-wren-7gyezw',
       agent: 'claude-code',
       launch: { permission: 'ask' },
       branch: 'oppenheimer/xrp/swift-wren-7gyezw',
       checkouts: [],
       cwdCheckoutId: null,
-    } as never);
+    });
     await nextMessage(runner);
     runner.send(
       JSON.stringify({
@@ -840,6 +952,62 @@ describe('runner link', () => {
     expect(h.events.record).not.toHaveBeenCalledWith(
       expect.objectContaining({ events: [expect.objectContaining({ kind: 'command.failed' })] }),
     );
+  });
+
+  it('answers a session.spawn with the child the sessions module made, for the host that asked', async () => {
+    h.spawnPort.spawn.mockResolvedValueOnce({ sessionId: 'c0ffee00-0000-4000-8000-000000000021' });
+    const runner = await runnerUp(h);
+    sockets.push(runner);
+    const ask = {
+      type: 'session.spawn',
+      requestId: 'c0ffee00-0000-4000-8000-000000000020',
+      parentSessionId: SESSION,
+      agent: 'claude-code',
+      prompt: 'say hi',
+      folder: '/home/jordi/work',
+      outliveParent: false,
+      quiet: false,
+      keep: false,
+    };
+
+    runner.send(JSON.stringify(ask));
+
+    await expect(nextMessage(runner)).resolves.toMatchObject({
+      text: {
+        type: 'session.spawned',
+        requestId: ask.requestId,
+        sessionId: 'c0ffee00-0000-4000-8000-000000000021',
+      },
+    });
+    expect(h.spawnPort.spawn).toHaveBeenCalledWith(
+      HOST,
+      expect.objectContaining({ parentSessionId: SESSION }),
+    );
+  });
+
+  it('answers a refused session.spawn as command.failed under the ask’s id, with the catalog code', async () => {
+    h.spawnPort.spawn.mockRejectedValueOnce(new AppError(SessionErrors.TOO_MANY_CHILDREN));
+    const runner = await runnerUp(h);
+    sockets.push(runner);
+    const requestId = 'c0ffee00-0000-4000-8000-000000000022';
+
+    runner.send(
+      JSON.stringify({
+        type: 'session.spawn',
+        requestId,
+        parentSessionId: SESSION,
+        agent: 'claude-code',
+        prompt: 'say hi',
+        folder: '/home/jordi/work',
+        outliveParent: false,
+        quiet: false,
+        keep: false,
+      }),
+    );
+
+    await expect(nextMessage(runner)).resolves.toMatchObject({
+      text: { type: 'command.failed', commandId: requestId, code: 'SESSIONS_066' },
+    });
   });
 
   it('records nothing for a refusal of a command this link never sent', async () => {
@@ -1551,22 +1719,23 @@ describe('browser attach socket', () => {
       expect(REAUTHORIZE_INTERVAL_MS).toBe(60_000);
       expect(
         new BrowserAttachGateway(
-          {} as CacheService,
+          memoryCacheFake(),
           h.lookup,
           h.registry,
           h.workspaces,
-          {} as ConfigService,
+          new ConfigService({}),
           h.scopes,
           h.hostAccess,
           h.owners,
           h.abilities,
+          h.flags,
         ).reauthorizeIntervalMs,
       ).toBe(REAUTHORIZE_INTERVAL_MS);
     });
   });
 
   describe('the direct path', () => {
-    /** A runner that answers offers and proves itself on every channel (`product/design/runner/peer-to-peer-and-the-host-proof.md`). */
+    /** A runner that answers offers and proves itself on every channel. */
     const DIRECT = ['attachment.direct', 'attachment.direct.proof'];
     const OFFER = 'v=0\r\no=- 1 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n';
 
@@ -1817,6 +1986,16 @@ describe('browser attach socket', () => {
       expect((await next).text).toMatchObject({ type: 'session.detach' });
     });
 
+    it.each([
+      [true, ATTACH_CLOSE_CODES.REATTACH],
+      [undefined, ATTACH_CLOSE_CODES.SESSION_UNAVAILABLE],
+    ])('closes with whether the terminal is still there (%s)', async (reattach, code) => {
+      const { runner, browser } = await attached();
+      const gone = closed(browser);
+      runner.send(JSON.stringify({ type: 'attachment.closed', attachmentId: 1, reattach }));
+      await expect(gone).resolves.toMatchObject({ code });
+    });
+
     it('drops them for a person the flag is off for', async () => {
       const { runner, browser } = await attached();
       const heard: unknown[] = [];
@@ -1851,7 +2030,11 @@ describe('browser attach socket', () => {
       vi.mocked(h.lookup.shareAdmits).mockResolvedValue(admits);
     }
 
-    async function attachedThrough(ticket: string, capabilities?: string[]) {
+    async function attachedThrough(
+      ticket: string,
+      capabilities?: string[],
+      viewport: { inputStream?: string } = {},
+    ) {
       const runner = await runnerUp(h, capabilities ? { capabilities } : undefined);
       sockets.push(runner);
       const browser = ws(h.origin, '/api/v1/relay/attach', {}, [ticket]);
@@ -1859,7 +2042,7 @@ describe('browser attach socket', () => {
       await opened(browser);
       const attach = nextMessage(runner);
       const attached = nextMessage(browser);
-      browser.send(JSON.stringify({ type: 'resize', cols: 80, rows: 24 }));
+      browser.send(JSON.stringify({ type: 'resize', cols: 80, rows: 24, ...viewport }));
       const message = (await attach).text;
       const said = (await attached).text;
       expect(said).toMatchObject({ type: 'attached', window: 0 });
@@ -1938,6 +2121,43 @@ describe('browser attach socket', () => {
         text: '\u001b[32mok\u001b[0m\n',
         truncated: true,
       });
+    });
+
+    it('relays how much of a browser’s typing reached the terminal', async () => {
+      // What breaks this: keys on their way when a connection dropped are lost,
+      // since only the host knows how many arrived.
+      shareIs(true);
+      const { runner, browser, attach, attached } = await attachedThrough(
+        shareTicket(false),
+        ['attachment.input.received'],
+        { inputStream: INPUT_STREAM },
+      );
+      expect(attach).toMatchObject({ inputStream: INPUT_STREAM });
+      expect(attached).toEqual({ type: 'attached', window: 0, input: true });
+      const received = nextMessage(browser);
+      runner.send(
+        JSON.stringify({
+          type: 'attachment.input.received',
+          attachmentId: 1,
+          bytes: 12,
+          resumed: true,
+        }),
+      );
+      expect((await received).text).toEqual({ type: 'input.received', bytes: 12, resumed: true });
+    });
+
+    it.each([
+      ['a runner that does not count typing', false, []],
+      ['a watcher, who types nothing', true, ['attachment.input.received']],
+    ])('promises no count of the typing for %s', async (_who, readOnly, capabilities) => {
+      // What breaks this: a browser that holds every key for a count that
+      // never comes.
+      shareIs(true);
+      const { attach, attached } = await attachedThrough(shareTicket(readOnly), capabilities, {
+        inputStream: INPUT_STREAM,
+      });
+      expect(attach).not.toHaveProperty('inputStream');
+      expect(attached).not.toHaveProperty('input');
     });
 
     it('holds a watcher to one scrollback ask in flight', async () => {
@@ -2061,9 +2281,7 @@ describe('browser attach socket', () => {
     it('asks the share about the guest as their account is now', async () => {
       shareIs(true);
       vi.mocked(h.owners.findActiveOwner).mockImplementation(async (id) =>
-        id === VIEWER
-          ? ({ id, email: 'ada@example.com', emailVerified: true } as never)
-          : ({ id } as never),
+        id === VIEWER ? activeOwner({ id, email: 'ada@example.com' }) : activeOwner({ id }),
       );
       await attachedThrough(shareTicket(true, VIEWER));
 
@@ -2081,7 +2299,7 @@ describe('browser attach socket', () => {
     it('closes when the guest’s own account may no longer act', async () => {
       shareIs(true);
       vi.mocked(h.owners.findActiveOwner).mockImplementation(async (id) =>
-        id === VIEWER ? null : ({ id } as never),
+        id === VIEWER ? null : activeOwner({ id }),
       );
       const browser = ws(h.origin, '/api/v1/relay/attach', {}, [shareTicket(true, VIEWER)]);
       sockets.push(browser);
@@ -2259,11 +2477,9 @@ describe('device attach socket', () => {
   it('drops a watcher’s input and picks: a read-only share sees the device and cannot touch or switch it', async () => {
     vi.mocked(h.flags.isEnabled).mockReturnValue(true);
     vi.mocked(h.lookup.shareAdmits).mockResolvedValue(true);
-    vi.mocked(h.owners.findActiveOwner).mockResolvedValue({
-      id: USER,
-      email: 'guest@example.com',
-      emailVerified: true,
-    } as never);
+    vi.mocked(h.owners.findActiveOwner).mockResolvedValue(
+      activeOwner({ id: USER, email: 'guest@example.com' }),
+    );
     const runner = await runnerUp(h, { capabilities: ['device.screen'] });
     sockets.push(runner);
     const sent: unknown[] = [];

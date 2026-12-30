@@ -13,8 +13,8 @@ import {
   expectComposerClickable,
   longTurns,
 } from '../../support/session-chat';
-import { connectInstallation, createSession } from '../../support/sessions';
-import { signInAs } from '../../support/web';
+import { connectInstallation, createSession, waitForLifecycle } from '../../support/sessions';
+import { linkLive, showTerminal, signInAs } from '../../support/web';
 
 /**
  * A Claude Code session read as a chat, on a real runner: the host
@@ -72,7 +72,11 @@ test('the console reads a Claude Code session as a chat, live, and types into it
   await page.goto(`/sessions/${sessionId}`);
   const toggle = page.getByRole('group', { name: 'How to read this session' });
   await expect(toggle).toBeVisible({ timeout: 120_000 });
-  await toggle.getByRole('button', { name: 'Chat' }).click();
+  // A session opens on its chat, with nothing to press.
+  await expect(toggle.getByRole('button', { name: 'Chat' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
   await expect(
     page.locator('[data-slot="chat-user-message"]').getByText('Fix the empty wallet'),
@@ -169,7 +173,7 @@ const PIXEL_PNG = Buffer.from(
   'base64',
 );
 
-test('a chat message carries files: they wait as chips, then reach the prompt ahead of the words', async ({
+test('a chat message carries files: an image waits as its picture, then reach the prompt ahead of the words', async ({
   page,
 }) => {
   const up = await fetch(WEB_URL).then(
@@ -196,14 +200,16 @@ test('a chat message carries files: they wait as chips, then reach the prompt ah
   await page
     .locator('input[type="file"][aria-label="Attach files"]')
     .setInputFiles({ name: 'wallet-error.png', mimeType: 'image/png', buffer: PIXEL_PNG });
-  const chip = page.locator('[data-slot="composer-file"]', { hasText: 'wallet-error.png' });
-  await expect(chip).toBeVisible();
+  const waiting = page
+    .locator('[data-slot="chat-composer-attachments"]')
+    .getByRole('img', { name: 'wallet-error.png' });
+  await expect(waiting).toBeVisible();
 
   // The shim's shell is the agent here: the host pastes the file's path into
   // its prompt, then the words follow on the same line and Enter runs it.
   await composer.fill('; echo files-$((6*7))');
   await page.keyboard.press('Enter');
-  await expect(chip).toHaveCount(0, { timeout: 15_000 });
+  await expect(waiting).toHaveCount(0, { timeout: 15_000 });
   await expect(composer).toHaveValue('');
   await toggle.getByRole('button', { name: 'Terminal' }).click();
   await expect.poll(() => screenText(page), { timeout: 15_000 }).toMatch(/\.png/);
@@ -240,6 +246,263 @@ test('the chat covers a WebGL grid, and takes clicks over it', async ({ page }) 
 
   await expectChatOnTop(page);
   await expectComposerClickable(page);
+});
+
+const TERMINAL_WAIT = 'Claude Code is waiting for you';
+/** Octal escape for printf, so the command typed into the terminal is plain ASCII. */
+const CURSOR = '\\342\\235\\257';
+
+/** A session read as a chat, its terminal showing `dialog` as Claude Code draws it. */
+async function sessionStoppedOn(
+  page: Page,
+  { name, dialog, entries }: { name: string; dialog: string[]; entries: string[] },
+): Promise<string> {
+  const { api, user } = await signedUpContext(`fleetchat${name}`);
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, `chat${name}`);
+  const sessionId = await createSession(api, box.id, installationId);
+  appendTranscript(box.host, sessionId, entries);
+
+  await signInAs(page, user);
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(linkLive(page)).toBeVisible({ timeout: 120_000 });
+  await showTerminal(page);
+  await page.locator('.xterm').first().click();
+  await page.keyboard.type(
+    `clear; printf '${dialog.join('\\n')}\\n'; stty raw -echo; a=$(head -c 1); stty sane; clear; echo "GOT:$a"`,
+  );
+  await page.keyboard.press('Enter');
+  await expect.poll(() => screenText(page)).toContain('1. Yes');
+  // Until the host confirms that the agent waits.
+  await expect
+    .poll(async () => (await (await api.get(`/api/v1/sessions/${sessionId}`)).json()).state, {
+      timeout: 60_000,
+    })
+    .toBe('waiting-on-you');
+  return sessionId;
+}
+
+test('a dialog the chat cannot show takes the composer away and leads to the terminal', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const sessionId = await sessionStoppedOn(page, {
+    name: 'plan',
+    dialog: [
+      ' Would you like to proceed?',
+      '',
+      ` ${CURSOR} 1. Yes, and use auto mode`,
+      '   2. Yes, manually approve edits',
+      '   3. Tell Claude what to change',
+      '',
+      ' ctrl+g to edit in Vim · esc to cancel',
+    ],
+    entries: [entry('user', 'u1', 'Plan the wallet fix')],
+  });
+
+  // Opened afresh, as from the Inbox: on the chat, which says the agent waits.
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(page.getByText(TERMINAL_WAIT)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('textbox', { name: 'Message Claude Code' })).toBeHidden();
+  await page.getByRole('button', { name: /Open Terminal/ }).click();
+  await expect.poll(() => screenText(page)).toContain('Yes, manually approve edits');
+  await expect(page.getByText(TERMINAL_WAIT)).toBeHidden();
+});
+
+test('a session stopped on a permission opens on its card, never on the one for the terminal', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const sessionId = await sessionStoppedOn(page, {
+    name: 'permission',
+    dialog: [
+      '\\342\\224\\200'.repeat(40),
+      ' Bash command',
+      '',
+      '   pnpm generate:api-client',
+      '   Regenerate the typed API client',
+      '',
+      ' Do you want to proceed?',
+      ` ${CURSOR} 1. Yes`,
+      '   2. Yes, and don\\047t ask again for pnpm commands',
+      '   3. No, and tell Claude what to do differently (esc)',
+      '',
+    ],
+    entries: [
+      entry('user', 'u1', 'Regenerate the client'),
+      entry('assistant', 'a1', [
+        {
+          type: 'tool_use',
+          id: 't1',
+          name: 'Bash',
+          input: { command: 'pnpm generate:api-client' },
+        },
+      ]),
+    ],
+  });
+
+  // Every frame counts: the wrong card used to stand for a few hundred
+  // milliseconds, until the dialog had been read off the terminal.
+  await page.addInitScript((wrong) => {
+    const seen = window as unknown as { sawWrongCard: boolean };
+    seen.sawWrongCard = false;
+    const look = () => {
+      if (document.body?.innerText.includes(wrong)) seen.sawWrongCard = true;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, TERMINAL_WAIT);
+  const sawWrongCard = () =>
+    page.evaluate(() => (window as unknown as { sawWrongCard: boolean }).sawWrongCard);
+  const allow = page.getByRole('button', { name: /Allow once/ });
+  for (let open = 0; open < 3; open++) {
+    await page.goto(`/sessions/${sessionId}`);
+    await expect(allow).toBeVisible({ timeout: 60_000 });
+    expect(await sawWrongCard()).toBe(false);
+  }
+
+  // Answered, then to the terminal and back before the host has heard.
+  await allow.click();
+  await showTerminal(page);
+  await expect.poll(() => screenText(page)).toContain('GOT:');
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  await page.waitForTimeout(5_000);
+  expect(await sawWrongCard()).toBe(false);
+});
+
+test('the chat is where the reader left it after a visit to the terminal, and nothing in the bar moves', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatplace');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatplace');
+  const sessionId = await createSession(api, box.id, installationId);
+  appendTranscript(box.host, sessionId, longTurns('history', 12));
+  await signInAs(page, user);
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(page.getByText('history answer 11.')).toBeInViewport({ timeout: 120_000 });
+
+  const views = page.getByRole('group', { name: 'How to read this session' });
+  await expect(views.getByRole('button').first()).toHaveAccessibleName('Chat');
+  const read = page.getByText('history answer 7.');
+  await page.getByText('history answer 11.').hover();
+  await page.mouse.wheel(0, -900);
+  await expect(page.getByRole('button', { name: 'Jump to latest' })).toBeVisible();
+  // Until the wheel's smooth scroll has settled.
+  await page.waitForTimeout(1_500);
+  const before = [await read.boundingBox(), await views.boundingBox()];
+
+  await showTerminal(page);
+  await expect(read).toBeHidden();
+  expect(await views.boundingBox()).toEqual(before[1]);
+  // From the first frame it is back: nothing rises or scrolls into place.
+  await views.getByRole('button', { name: 'Chat' }).click();
+  expect([await read.boundingBox(), await views.boundingBox()]).toEqual(before);
+});
+
+test('a host slow to answer never shows the terminal first, and what was typed meanwhile is kept', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatslow');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatslow');
+  const sessionId = await createSession(api, box.id, installationId);
+  appendTranscript(box.host, sessionId, longTurns('slow', 3));
+  await signInAs(page, user);
+  // Longer than a pane waits for an attached host to send its chat.
+  await page.routeWebSocket(/\/relay\/attach/, async (socket) => {
+    await new Promise((answered) => setTimeout(answered, 9_000));
+    socket.connectToServer();
+  });
+  await page.goto(`/sessions/${sessionId}`);
+  const field = page.getByPlaceholder('Message Claude Code');
+  await field.fill('typed while it loads');
+  await field.press('Enter');
+  await expect(page.getByText('Not sent yet')).toBeVisible();
+  await page.evaluate(() => {
+    const state = window as unknown as { chatLeft: boolean };
+    state.chatLeft = false;
+    const look = () => {
+      const cover = document.querySelector('textarea[placeholder="Message Claude Code"]');
+      if (!cover?.checkVisibility()) state.chatLeft = true;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await expect(page.getByText('slow answer 2.')).toBeInViewport({ timeout: 60_000 });
+  await expect(page.getByText('Not sent yet')).toBeHidden();
+  await expect(field).toHaveValue('typed while it loads');
+  expect(await page.evaluate(() => (window as unknown as { chatLeft: boolean }).chatLeft)).toBe(
+    false,
+  );
+});
+
+test('a session opened in the middle of its start gets to its chat with no terminal before it', async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatstart');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatstart');
+  await signInAs(page, user);
+  // A repository step far longer than a pane waits for its chat.
+  box.host.exec(
+    `real="$(command -v git)"; printf '#!/bin/sh\\nsleep 2\\nexec %s "$@"\\n' "$real" > "$HOME/bin/git"; chmod +x "$HOME/bin/git"`,
+  );
+  const sessionId = await createSession(api, box.id, installationId);
+  // The row opens before the clone: a page loaded now did not watch the start.
+  await waitForLifecycle(api, sessionId, 'open');
+  await page.addInitScript(() => {
+    const seen = window as unknown as { terminalSeen: boolean };
+    seen.terminalSeen = false;
+    const look = () => {
+      const grid = document.querySelector('.xterm');
+      const box = grid?.getBoundingClientRect();
+      const top = box && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      if (top && grid?.contains(top)) seen.terminalSeen = true;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.goto(`/sessions/${sessionId}`);
+  await expect(page.getByText('Starting your session')).toBeVisible();
+  await expect(page.getByText('Nothing said yet')).toBeVisible({ timeout: 90_000 });
+  appendTranscript(box.host, sessionId, longTurns('started', 2));
+  await expect(page.getByText('started answer 1.')).toBeInViewport({ timeout: 30_000 });
+  expect(
+    await page.evaluate(() => (window as unknown as { terminalSeen: boolean }).terminalSeen),
+  ).toBe(false);
 });
 
 test('a guest on a view-only link reads the chat, with no composer', async ({ browser }) => {
@@ -428,4 +691,73 @@ test('Ctrl+F finds words in the conversation, opens the turn they are folded in 
 
   await page.keyboard.press('Escape');
   await expect(find).toHaveCount(0);
+});
+
+test("the messages stand in the chat's margin as marks: pointing previews one, pressing goes to it", async ({
+  page,
+}) => {
+  const up = await fetch(WEB_URL).then(
+    (response) => response.ok,
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetchatmarks');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'chatmarks');
+  const sessionId = await createSession(api, box.id, installationId);
+  // More turns than the host sends at first, or than the chat draws.
+  appendTranscript(box.host, sessionId, longTurns('early', 50));
+
+  await signInAs(page, user);
+  await page.goto(`/sessions/${sessionId}`);
+  const toggle = page.getByRole('group', { name: 'How to read this session' });
+  await expect(toggle).toBeVisible({ timeout: 120_000 });
+  await toggle.getByRole('button', { name: 'Chat' }).click();
+  await expect(page.getByText(/^early answer 49\./)).toBeInViewport();
+
+  const strip = page.getByRole('navigation', { name: 'Messages in this chat' });
+  const mark = (at: number) =>
+    strip.getByRole('button', { name: `early question ${at}`, exact: true });
+  await expect(mark(49)).toHaveAttribute('aria-current', 'location');
+
+  // Going to the first mark reaches the chat's top, which brings the turns before it.
+  await strip.getByRole('button').first().click();
+  await expect(strip.getByRole('button')).toHaveCount(50);
+  await page.getByRole('button', { name: 'Jump to latest' }).click();
+  await expect(mark(49)).toHaveAttribute('aria-current', 'location');
+
+  await expect(page.getByText(/^early answer 2\./)).toHaveCount(0);
+  await mark(2).hover();
+  const card = page.locator('[data-slot="chat-navigator-card"]');
+  await expect(card).toContainText('early question 2');
+  await expect(card).toContainText('early answer 2.');
+  await mark(2).click();
+  await page.mouse.move(700, 300);
+  await expect(card).toBeHidden();
+  await expect(
+    page.locator('[data-slot="chat-user-message"]').getByText('early question 2', { exact: true }),
+  ).toBeInViewport();
+  await expect(mark(2)).toHaveAttribute('aria-current', 'location');
+
+  // The chat does not pull the reader back as the agent goes on, and a wheel
+  // over the marks scrolls the chat.
+  appendTranscript(box.host, sessionId, longTurns('late', 1));
+  await expect(strip.getByRole('button')).toHaveCount(51);
+  await expect(mark(2)).toHaveAttribute('aria-current', 'location');
+  await mark(2).hover();
+  await page.mouse.wheel(0, 1_500);
+  await expect(mark(2)).not.toHaveAttribute('aria-current', 'location');
+
+  // A pane too short for every mark scrolls the strip to the current one,
+  // whole, down to the last; and again when the strip was hidden meanwhile.
+  await mark(30).click();
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await expect(mark(30)).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 800, height: 420 });
+  await expect(strip).toBeHidden();
+  await page.getByRole('button', { name: 'Jump to latest' }).click();
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await expect(strip.getByRole('button').last()).toBeInViewport({ ratio: 1 });
 });

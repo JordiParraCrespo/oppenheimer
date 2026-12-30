@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import type { AttachServerMessage } from '@oppenheimer/shared/protocol';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { keepSocketAlive } from './socket-keepalive.util';
@@ -85,7 +86,7 @@ export class TicketSocket {
       ws.on('error', (error) => {
         this.options.logger.warn({
           message: `${this.options.name} socket error`,
-          error: error.message,
+          error: loggedError(error),
         });
       });
       // From the upgrade, not the attach: a socket that vanished while its
@@ -94,7 +95,7 @@ export class TicketSocket {
       void this.hold(ws, ticket).catch((error: unknown) => {
         this.options.logger.error({
           message: `${this.options.name} ticket could not be judged`,
-          error: String(error),
+          error: loggedError(error),
         });
         if (ws.readyState === ws.OPEN) ws.close(1011, 'try again');
       });

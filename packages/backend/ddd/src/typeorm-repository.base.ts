@@ -1,6 +1,6 @@
 import { None, type Option, Some } from 'oxide.ts';
 import type { FindOptionsWhere, ObjectLiteral, Repository } from 'typeorm';
-import type { Mapper } from './mapper.interface';
+import type { PersistenceMapper } from './mapper.interface';
 import type { EventfulAggregate, OutboxService } from './outbox/outbox.service';
 import type { RepositoryPort } from './repository.port';
 import { type Versioned, writeVersioned } from './versioned-write';
@@ -15,7 +15,7 @@ export interface PersistenceTracked {
 
 /**
  * The write path a non-tenant TypeORM adapter would otherwise copy: map the
- * aggregate to its record, write it through `OutboxService.writeWithEvents`
+ * aggregate to its record, write it through `OutboxService`
  * (so the events it collected are staged in the same transaction), and map
  * the result back, as an `Option` for a lookup. An adapter extends it, keeps
  * its own queries, and overrides what differs (a constraint turned into a
@@ -54,7 +54,7 @@ export abstract class TypeOrmRepositoryBase<
 > implements RepositoryPort<Aggregate>
 {
   protected abstract readonly repository: Repository<Orm>;
-  protected abstract readonly mapper: Pick<Mapper<Aggregate, Orm>, 'toDomain' | 'toPersistence'>;
+  protected abstract readonly mapper: PersistenceMapper<Aggregate, Orm>;
   protected abstract readonly outbox: OutboxService;
   /** The primary-key column the aggregate's `id` is stored in. */
   protected readonly idColumn: string = 'id';
@@ -152,11 +152,21 @@ export abstract class TypeOrmRepositoryBase<
     return this.toOption(await this.repository.findOneBy(this.byId(id)));
   }
 
+  /**
+   * Deletes the row and answers whether this call removed it. The events are
+   * staged only then: a deletion that lost to another one owes none.
+   */
   async delete(entity: Aggregate): Promise<boolean> {
-    const result = await this.outbox.writeWithEvents([entity], (manager) =>
-      manager.getRepository<Orm>(this.repository.target).delete(this.byId(entity.id)),
-    );
-    return (result.affected ?? 0) > 0;
+    const deleted = await this.outbox.transaction(async (manager) => {
+      const { affected } = await manager
+        .getRepository<Orm>(this.repository.target)
+        .delete(this.byId(entity.id));
+      if (!affected) return false;
+      await this.outbox.stageEvents(manager, entity.domainEvents);
+      return true;
+    });
+    if (deleted) entity.clearEvents();
+    return deleted;
   }
 
   protected toOption(record: Orm | null): Option<Aggregate> {

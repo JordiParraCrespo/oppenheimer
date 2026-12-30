@@ -3,18 +3,18 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import { BotMapper } from '../../bots/bot.mapper';
-import { BotDocumentMapper } from '../../bots/bot-document.mapper';
-import { BotSkillMapper } from '../../bots/bot-skill.mapper';
+import { BotMapper } from '../../bots/database/bot.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
+import { BotDocumentMapper } from '../../bots/database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
+import { BotSkillMapper } from '../../bots/database/bot-skill.mapper';
 import { BotEntity } from '../../bots/domain/bot.entity';
-import { BotNoticeMapper } from '../bot-notice.mapper';
+import { BotNoticeMapper } from '../database/bot-notice.mapper';
 import { BotNoticeOrmEntity } from '../database/bot-notice.orm-entity';
 import { BotNoticeRepository } from '../database/bot-notice.repository';
-import { BotNoticeEntity } from '../domain/bot-notice.entity';
+import { BotNoticeEntity } from '../domain/notices/bot-notice.entity';
 import { insertBot, insertOrganization, insertUser } from './bot-rows.spec-support';
 
 /**
@@ -127,7 +127,7 @@ describe('bot notices (integration)', () => {
     await send(elsewhere, 'Not yours.');
     await send(ops, 'Ops again.');
 
-    const found = await notices.findInWorkspace(scopeOf(organizationId), 50);
+    const found = await notices.findInWorkspace(scopeOf(organizationId));
     // The name comes from the same read: a regression to a second roster
     // read, or a join that pairs rows wrongly, names the wrong bot.
     expect(found.map(({ notice, botName }) => [botName, notice.text])).toEqual([

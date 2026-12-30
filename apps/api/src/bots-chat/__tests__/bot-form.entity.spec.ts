@@ -1,6 +1,6 @@
 import { type BotFormSpec, botFormSpecSchema } from '@oppenheimer/shared';
-import { BotFormEntity } from '../domain/bot-form.entity';
-import { formSpecProblem } from '../domain/bot-form-values.policy';
+import { BotFormEntity } from '../domain/questions/bot-form.entity';
+import { formSpecProblem } from '../domain/questions/bot-form-values.policy';
 
 /**
  * A form is decided once, and what is sent is read against its fields: a

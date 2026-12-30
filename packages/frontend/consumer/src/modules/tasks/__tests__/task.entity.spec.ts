@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { taskEntity } from '../../../testing';
 import { compareRank, MilestoneEntity, TaskEntity } from '../task.entity';
 
 const task = (
@@ -6,24 +7,22 @@ const task = (
     status: TaskEntity['status'];
     rank: string;
     dueDate: string | null;
+    priority: TaskEntity['priority'];
     sessions: TaskEntity['sessions'];
   }>,
 ) =>
-  new TaskEntity(
-    't',
-    'p',
-    null,
-    overrides.status ?? 'todo',
-    overrides.rank ?? 'V',
-    'Title',
-    '',
-    overrides.dueDate ?? null,
-    null,
-    null,
-    overrides.sessions ?? [],
-    new Date(),
-    new Date(),
-  );
+  taskEntity({
+    id: 't',
+    projectId: 'p',
+    status: overrides.status ?? 'todo',
+    rank: overrides.rank ?? 'V',
+    title: 'Title',
+    dueDate: overrides.dueDate ?? null,
+    priority: overrides.priority ?? null,
+    sessions: overrides.sessions ?? [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
 
 /**
  * What the board reads off a task. A regression here shows a Done task as
@@ -40,6 +39,15 @@ describe('TaskEntity', () => {
   it('orders a column byte by byte, as the API does', () => {
     const ranks = ['a', 'Z', 'V0', 'V'].map((rank) => task({ rank }));
     expect(ranks.sort(compareRank).map((t) => t.rank)).toEqual(['V', 'V0', 'Z', 'a']);
+  });
+
+  it('keeps the person’s order whatever the priorities, so an urgent task never jumps the queue', () => {
+    const rows = [
+      task({ rank: 'c' }),
+      task({ rank: 'b', priority: 'urgent' }),
+      task({ rank: 'a', priority: 'low' }),
+    ];
+    expect(rows.sort(compareRank).map((t) => t.rank)).toEqual(['a', 'b', 'c']);
   });
 
   it('leads with the session it started, else the latest linked', () => {

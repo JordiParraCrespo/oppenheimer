@@ -1,24 +1,23 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { placeOfCreate } from '@oppenheimer/shared';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
 import { LINK_REGISTRY } from '../../../links/links.di-tokens';
-import { CloudAttachmentsResolver } from '../../application/cloud-attachments.resolver';
-import { requireLaunchableHost } from '../../application/require-launchable-host.policy';
-import { SessionAttachmentsResolver } from '../../application/session-attachments.resolver';
-import { throwIfRefused } from '../../application/session-create-refusal.policy';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
-import { SessionLaunchSpecFactory } from '../../application/session-launch.factory';
-import { SessionNamingResolver } from '../../application/session-naming.resolver';
-import { SessionPlanFactory } from '../../application/session-plan.factory';
+import { CloudAttachmentsResolver } from '../../application/cloud/cloud-attachments.resolver';
+import { requireLaunchableHost } from '../../application/launch/require-launchable-host.policy';
+import { SessionAttachmentsResolver } from '../../application/launch/session-attachments.resolver';
+import { throwIfRefused } from '../../application/launch/session-create-refusal.policy';
+import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
+import { SessionLaunchSpecFactory } from '../../application/launch/session-launch.factory';
+import { SessionPlanFactory } from '../../application/launch/session-plan.factory';
+import { SessionNamingResolver } from '../../application/naming/session-naming.resolver';
+import { SessionNoActiveOrganizationError } from '../../application/session-errors.factory';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import { mintSessionSlug } from '../../domain/naming/session-slug.policy';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import { firstPromptKey, requestEntries } from '../../domain/session-log-entry.factory';
-import { mintSessionSlug } from '../../domain/session-slug.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_DISPATCH, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { CreateSessionCommand } from './create-session.command';
@@ -52,7 +51,7 @@ export class CreateSessionCommandHandler
 
   async execute(command: CreateSessionCommand): Promise<SessionCommandResult> {
     const { scope, input } = command;
-    if (!scope.organizationId) throw new AppError(SessionErrors.NO_ACTIVE_ORGANIZATION);
+    if (!scope.organizationId) throw new SessionNoActiveOrganizationError();
 
     // A retry that already has a session gets that session, without touching
     // GitHub, the project or the host.
@@ -77,10 +76,11 @@ export class CreateSessionCommandHandler
       idempotencyKey: command.idempotencyKey,
       origin: command.origin,
       botId: command.botId,
+      child: command.child,
     });
 
     for (const checkout of input.checkouts) {
-      await this.plan.attachCheckout(scope, session, checkout);
+      await this.plan.attachCheckout(scope, session, checkout, command.startCommit);
     }
     // Before the row: a task that talks about a picture must not start without it.
     const files = input.cloud ? this.cloudAttachments : this.attachments;

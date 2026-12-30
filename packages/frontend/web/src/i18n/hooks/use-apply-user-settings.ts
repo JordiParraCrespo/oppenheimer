@@ -1,5 +1,6 @@
-import { useUserSettings } from '@oppenheimer/frontend-core/react';
-import { useEffect, useRef } from 'react';
+import { deviceStorage } from '@oppenheimer/frontend-core';
+import { useOncePer, useUserSettings } from '@oppenheimer/frontend-core/react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasStoredTheme, useTheme } from '../../theme';
 import { LOCALE_STORAGE_KEY } from '../lib/i18n';
@@ -20,7 +21,7 @@ export function useApplyUserSettings(): void {
   const settings = useUserSettings();
   const applied = useRef(false);
 
-  useEffect(() => {
+  useOncePer(settings.data, () => {
     if (applied.current || !settings.data) return;
     applied.current = true;
 
@@ -29,10 +30,10 @@ export function useApplyUserSettings(): void {
 
     let storedLocale: string | null = null;
     try {
-      storedLocale = localStorage.getItem(LOCALE_STORAGE_KEY);
+      storedLocale = deviceStorage.getItem(LOCALE_STORAGE_KEY);
     } catch {
       // No storage: the detector already fell back to the browser's language.
     }
     if (!storedLocale && i18n.resolvedLanguage !== locale) void i18n.changeLanguage(locale);
-  }, [settings.data, setTheme, i18n]);
+  });
 }

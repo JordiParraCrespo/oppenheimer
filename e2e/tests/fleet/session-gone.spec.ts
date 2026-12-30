@@ -18,7 +18,7 @@ function removeOnHost(host: FleetHost, sessionId: string, branch: string): void 
   // named by the runner, not by anything the API reports.
   const worktree = host
     .exec(
-      `for d in $(find "$HOME/oppenheimer" -mindepth 5 -maxdepth 5 -type d -path '*/sessions/*' 2>/dev/null); do ` +
+      `for d in $(find "$HOME/oppenheimer" -mindepth 5 -maxdepth 5 -type d -path '*/sessions.noindex/*' 2>/dev/null); do ` +
         `[ "$(git -C "$d" rev-parse --abbrev-ref HEAD 2>/dev/null)" = '${branch}' ] && echo "$d"; done; true`,
     )
     .trim();
@@ -35,6 +35,12 @@ test('restart and delete close a session that is gone from its host', async () =
   const deleted = await createSession(api, box.id, installationId);
   await waitForLifecycle(api, restarted, 'open');
   await waitForLifecycle(api, deleted, 'open');
+  // A row opens with its pane, before the clone: both agents are up once the shim has logged them.
+  await expect
+    .poll(() => box.host.exec('grep -c -- --session-id ~/claude-argv.log 2>/dev/null || true'), {
+      timeout: 60_000,
+    })
+    .toBe('2');
   const branchOf = async (id: string) =>
     (await waitForLifecycle(api, id, 'open', 10_000)).checkouts[0].branch;
 

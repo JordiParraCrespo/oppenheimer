@@ -12,6 +12,7 @@ import {
   CREDENTIAL_SCOPE,
   CREDENTIAL_VERIFIER,
   DELEGATED_SESSION,
+  DEVICE_ACCOUNTS,
   OAUTH_GRANT_REPOSITORY,
   REQUEST_TENANT,
   SESSION_CACHE,
@@ -19,6 +20,10 @@ import {
 import { CompletePasswordResetCommandHandler } from './commands/complete-password-reset/complete-password-reset.command-handler';
 import { CompleteSignUpCommandHandler } from './commands/complete-sign-up/complete-sign-up.command-handler';
 import { RotateDelegatedSessionsCommandHandler } from './commands/rotate-delegated-sessions/rotate-delegated-sessions.command-handler';
+import { SignOutAllDeviceAccountsCommandHandler } from './commands/sign-out-all-device-accounts/sign-out-all-device-accounts.command-handler';
+import { SignOutAllDeviceAccountsHttpController } from './commands/sign-out-all-device-accounts/sign-out-all-device-accounts.http.controller';
+import { SignOutDeviceAccountCommandHandler } from './commands/sign-out-device-account/sign-out-device-account.command-handler';
+import { SignOutDeviceAccountHttpController } from './commands/sign-out-device-account/sign-out-device-account.http.controller';
 import { Account } from './database/account.orm-entity';
 import { CredentialCutoffOrmEntity } from './database/credential-cutoff.orm-entity';
 import { CredentialCutoffRepository } from './database/credential-cutoff.repository';
@@ -36,6 +41,10 @@ import { AuthCommandBusBridge } from './infrastructure/auth-command-bus.util';
 import { BetterAuthCredentialVerifierAdapter } from './infrastructure/better-auth-credential-verifier.adapter';
 import { BetterAuthSessionCacheAdapter } from './infrastructure/better-auth-session-cache.adapter';
 import { DelegatedSessionAdapter } from './infrastructure/delegated-session.adapter';
+import { DeviceAccountsGateway } from './infrastructure/device-accounts.gateway';
+import { AuthEmailQueue, emailQueue } from './infrastructure/email-queue.util';
+import { ListDeviceAccountsHttpController } from './queries/list-device-accounts/list-device-accounts.http.controller';
+import { ListDeviceAccountsQueryHandler } from './queries/list-device-accounts/list-device-accounts.query-handler';
 
 /**
  * The auth kernel: who is calling, with what credential, and whether the route
@@ -70,6 +79,11 @@ import { DelegatedSessionAdapter } from './infrastructure/delegated-session.adap
       CredentialCutoffOrmEntity,
     ]),
   ],
+  controllers: [
+    ListDeviceAccountsHttpController,
+    SignOutDeviceAccountHttpController,
+    SignOutAllDeviceAccountsHttpController,
+  ],
   providers: [
     // A root provider because the guard that reads it is an `APP_GUARD`,
     // outside any feature module's injector.
@@ -77,9 +91,14 @@ import { DelegatedSessionAdapter } from './infrastructure/delegated-session.adap
     // Hands the running app's CommandBus to the Better Auth hooks; see
     // `dispatchFromAuthHook` in auth-command-bus.util.ts.
     AuthCommandBusBridge,
+    // The instance the Better Auth hooks queue on, provided so it closes with the app.
+    { provide: AuthEmailQueue, useValue: emailQueue },
     CompleteSignUpCommandHandler,
     CompletePasswordResetCommandHandler,
     RotateDelegatedSessionsCommandHandler,
+    ListDeviceAccountsQueryHandler,
+    SignOutDeviceAccountCommandHandler,
+    SignOutAllDeviceAccountsCommandHandler,
     PoliciesGuard,
     ApiAuthGuard,
     OptionalApiAuthGuard,
@@ -90,6 +109,7 @@ import { DelegatedSessionAdapter } from './infrastructure/delegated-session.adap
     { provide: CREDENTIAL_SCOPE, useClass: CredentialScopeResolver },
     { provide: CREDENTIAL_ISSUANCE, useClass: CredentialIssuanceResolver },
     { provide: DELEGATED_SESSION, useClass: DelegatedSessionAdapter },
+    { provide: DEVICE_ACCOUNTS, useClass: DeviceAccountsGateway },
     { provide: SESSION_CACHE, useClass: BetterAuthSessionCacheAdapter },
     { provide: REQUEST_TENANT, useClass: RequestTenantResolver },
     { provide: OAUTH_GRANT_REPOSITORY, useClass: OAuthGrantRepository },

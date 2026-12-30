@@ -254,6 +254,8 @@ export interface SessionChoices {
   prompt?: string;
   /** Start it in its agent's cloud (Claude Code's, Codex's) from the host, rather than in a terminal on it. */
   cloud?: boolean;
+  /** The project it is listed in; Unassigned when none is named. */
+  projectId?: string;
   /** Start it hidden from the console's sidebar. */
   hidden?: boolean;
 }

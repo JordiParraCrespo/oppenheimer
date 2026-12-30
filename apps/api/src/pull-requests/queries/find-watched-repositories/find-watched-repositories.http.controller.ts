@@ -1,8 +1,9 @@
-import { Controller, Get, UseGuards, UseInterceptors, Version } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { REPOSITORIES_MAX_LIMIT, REPOSITORIES_PAGE_SIZE } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -10,8 +11,10 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { PullRequestProblemResponses } from '../../decorators/pull-request-problem-responses.decorator';
-import { WatchedRepositoryDto } from '../../dtos/pull-request.response.dto';
+import { WatchedRepositoryPageDto } from '../../dtos/pull-request.response.dto';
 import { FindWatchedRepositoriesQuery } from './find-watched-repositories.query';
+import type { WatchedRepositoriesPage } from './find-watched-repositories.query-handler';
+import { FindWatchedRepositoriesRequest } from './find-watched-repositories.request.dto';
 
 @ApiTags('Pull requests')
 @ApiBearerAuth()
@@ -30,10 +33,33 @@ export class FindWatchedRepositoriesHttpController {
   @ApiOperation({
     summary: 'The repositories the queue can watch',
     description:
-      'Every repository the workspace’s installations cover, and whether the caller watches it. None is watched until they switch it on.',
+      'One page of the repositories the workspace’s installations and the caller’s own tokens reach, by full name, each with whether the caller watches it; narrowed to the watched ones (`watching=true`) or the others, and to a search over the full name. None is watched until they switch it on.',
   })
-  @ApiResponse({ status: 200, type: [WatchedRepositoryDto] })
-  async list(@CurrentAccessScope() scope: AccessScope): Promise<WatchedRepositoryDto[]> {
-    return this.queryBus.execute(new FindWatchedRepositoriesQuery({ scope }));
+  @ApiQuery({
+    name: 'watching',
+    required: false,
+    enum: ['true', 'false'],
+    description: 'Only the watched repositories, or only the others',
+  })
+  @ApiQuery({ name: 'q', required: false, type: String, description: 'Text in `owner/repo`' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'From 1' })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: `Default ${REPOSITORIES_PAGE_SIZE}, at most ${REPOSITORIES_MAX_LIMIT}`,
+  })
+  @ApiResponse({ status: 200, type: WatchedRepositoryPageDto })
+  async list(
+    @CurrentAccessScope() scope: AccessScope,
+    @Query() filter: FindWatchedRepositoriesRequest,
+  ): Promise<WatchedRepositoryPageDto> {
+    const page = await this.queryBus.execute<FindWatchedRepositoriesQuery, WatchedRepositoriesPage>(
+      new FindWatchedRepositoriesQuery({ scope, filter }),
+    );
+    return {
+      data: page.rows,
+      meta: toPageMeta({ count: page.total, page: filter.page, limit: filter.limit }),
+    };
   }
 }

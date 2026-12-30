@@ -12,7 +12,7 @@
  * installs themselves (Hermes).
  */
 
-import type { CodingAgentId, HostInstall, InstallMethod } from './catalog.js';
+import type { CodingAgentId, HostInstall, InstallMethod } from './definition.js';
 import { fxRelease } from './fx.js';
 import { bunUserInstall, npmUserInstall } from './install-scripts.js';
 import {

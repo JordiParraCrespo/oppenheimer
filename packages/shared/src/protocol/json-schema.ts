@@ -1,4 +1,13 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
+import {
+  BOT_COMPUTER_ENTRIES_MAX,
+  BOT_COMPUTER_FILE_MAX_CHARS,
+  BOT_COMPUTER_JOBS_MAX,
+  BOT_HOME_BUNDLE_MAX_BYTES,
+  BOT_TOOL_JSON_MAX_CHARS,
+  BOT_TURN_OUTPUT_LINE_MAX_CHARS,
+  BOT_TURN_OUTPUT_MAX_LINES,
+} from './bot-turn.js';
 import {
   ATTACHMENT_CREDIT_WINDOW_BYTES,
   ATTACHMENT_HISTORY_MAX_BYTES,
@@ -15,8 +24,11 @@ import {
 import {
   COMPUTER_SCREEN_MAX_EDGE,
   COMPUTER_SCREENSHOT_MAX_BYTES,
+  eventIdempotencyKeySchema,
   HELLO_CAPABILITIES_MAX,
+  HOST_DIAGNOSIS_MAX_FINDINGS,
   HOST_EXEC_OUTPUT_MAX_BYTES,
+  HOST_FINDING_MAX_TEXT,
   PROTOCOL_MAX_EVENT_PAYLOAD_BYTES,
   protocolMessageSchema,
   RUNNER_CAPABILITIES,
@@ -29,11 +41,27 @@ import {
 } from './session-changes.js';
 import { PROTOCOL_VERSION } from './version.js';
 
+// Named here rather than beside the schema in `messages.ts`: a registration is
+// a side effect, and one there kept that whole module (every message on the
+// link) in the console's first load, which needs only `attach.ts`.
+z.globalRegistry.add(eventIdempotencyKeySchema, { id: 'eventIdempotencyKey' });
+
+/**
+ * A discriminated union stays `anyOf`, the keyword the released schema and the Go
+ * generator read; Zod writes `oneOf`. The discriminator already makes the
+ * branches exclusive, so both say the same.
+ */
+function spellUnionsAsAnyOf({ jsonSchema }: { jsonSchema: z.core.JSONSchema.BaseSchema }): void {
+  if (!jsonSchema.oneOf) return;
+  jsonSchema.anyOf = jsonSchema.oneOf;
+  delete jsonSchema.oneOf;
+}
+
 /**
  * Emit the link's JSON Schema from the Zod union.
  *
  * **Build-only** (`./index.ts` says why it is not re-exported): the emitter runs
- * as part of `pnpm --filter @oppenheimer/shared build`, which writes
+ * as part of `pnpm --filter @oppenheimer/shared generate`, which writes
  * `protocol-schema/protocol.schema.json`.
  *
  * The artifact is committed because the Go structs are generated from it
@@ -45,17 +73,17 @@ import { PROTOCOL_VERSION } from './version.js';
  * generated from this artifact alone rather than from a second hand-kept list.
  *
  * `io: 'input'` because the schema describes what a peer may **send**: it is what
- * a defaulted field looks like before the default applies. `reused: 'ref'` puts
- * a schema used by more than one message — the session snapshot — under `$defs`
- * once and `$ref`s it, so a field added to it cannot land in `hello` and miss
- * `heartbeat`. No `unrepresentable` option: the 8 KB event payload cap is
- * `maxLength` on a JSON string and survives the trip.
+ * a defaulted field looks like before the default applies. A schema registered
+ * with an id — the session snapshot, the ids in `./primitives` — sits once under
+ * `$defs` and is `$ref`ed, so a field added to it cannot land in `hello` and miss
+ * `heartbeat`; one without an id is written inline. No `unrepresentable` option:
+ * the 8 KB event payload cap is `maxLength` on a JSON string and survives the trip.
  */
 export function toProtocolJsonSchema(): Record<string, unknown> {
   const emitted = z.toJSONSchema(protocolMessageSchema, {
     target: 'draft-2020-12',
     io: 'input',
-    reused: 'ref',
+    override: spellUnionsAsAnyOf,
   });
 
   return {
@@ -79,7 +107,16 @@ export function toProtocolJsonSchema(): Record<string, unknown> {
       chatEntryMaxBytes: CHAT_ENTRY_MAX_BYTES,
       chatBatchMaxEntries: CHAT_BATCH_MAX_ENTRIES,
       chatCommandsMax: CHAT_COMMANDS_MAX,
+      hostDiagnosisMaxFindings: HOST_DIAGNOSIS_MAX_FINDINGS,
+      hostFindingMaxText: HOST_FINDING_MAX_TEXT,
       execOutputMaxBytes: HOST_EXEC_OUTPUT_MAX_BYTES,
+      botTurnOutputMaxLines: BOT_TURN_OUTPUT_MAX_LINES,
+      botTurnOutputLineMaxChars: BOT_TURN_OUTPUT_LINE_MAX_CHARS,
+      botToolJsonMaxChars: BOT_TOOL_JSON_MAX_CHARS,
+      botHomeBundleMaxBytes: BOT_HOME_BUNDLE_MAX_BYTES,
+      botComputerEntriesMax: BOT_COMPUTER_ENTRIES_MAX,
+      botComputerJobsMax: BOT_COMPUTER_JOBS_MAX,
+      botComputerFileMaxChars: BOT_COMPUTER_FILE_MAX_CHARS,
       terminalScreenMaxBytes: TERMINAL_SCREEN_MAX_BYTES,
       attachmentHistoryMaxBytes: ATTACHMENT_HISTORY_MAX_BYTES,
       computerScreenMaxEdge: COMPUTER_SCREEN_MAX_EDGE,

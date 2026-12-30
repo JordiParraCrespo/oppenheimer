@@ -38,8 +38,8 @@ async function listed(tools: BotEngineTool[]) {
 
 describe('createToolServer', () => {
   it('marks a tool that only reads with readOnlyHint, so Claude Code may run several at once', async () => {
-    const served = await listed([tool('get_session', true), tool('start_session')]);
+    const served = await listed([tool('get_session', true), tool('sessions_start')]);
     expect(served.get('get_session')?.annotations).toEqual({ readOnlyHint: true });
-    expect(served.get('start_session')?.annotations).toBeUndefined();
+    expect(served.get('sessions_start')?.annotations).toBeUndefined();
   });
 });

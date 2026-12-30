@@ -1,0 +1,40 @@
+● Ran (npm publish) failed (ctrl+o to expand)
+
+Command
+  ⎿  User declined the tool call
+
+────────────────────────────────────────────────────────────
+> Many
+
+? Which currencies?
+> Euro
+? Round them?
+> Yes
+
+  Noted.
+
+────────────────────────────────────────────────────────────
+> Outside
+
+● Edited 1 file (other.txt) (ctrl+o to expand)
+
+  Written outside.
+
+────────────────────────────────────────────────────────────
+> Outread
+
+● Explored 1 file (hostname) (ctrl+o to expand)
+
+  Read it.
+
+────────────────────────────────────────────────────────────
+> Broken
+
+⚠ agent executor error: generating and executing: Error 400, Message: The stand-in refused this request., Status:
+INVALID_ARGUMENT, Details: []
+Error ID: a2ed1735-4d0f-42e4-adaf-aaaacc3fce20-51
+
+ How's the CLI experience so far? Help us improve:
+ [1] Good  [2] Fine  [3] Bad  [0] Skip
+
+? for shortcuts                                                                                     Gemini 4 Neon · high

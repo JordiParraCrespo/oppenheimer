@@ -1,9 +1,12 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, UpstreamLimiter } from '@oppenheimer/backend-core';
+import { UpstreamLimiter } from '@oppenheimer/backend-core';
 import { speechSynthesisIsConfigured } from '../../config/voice.config';
-import { VoiceErrors } from '../domain/voice.errors';
+import {
+  VoiceSynthesisNotConfiguredError,
+  VoiceSynthesisRateLimitedError,
+} from '../application/voice-errors.factory';
 import { synthesizeOpenAiCompatible } from './speech-request.util';
 import type { SpeechSynthesisPort } from './speech-synthesis.port';
 
@@ -39,7 +42,7 @@ export class OpenAiCompatibleSpeechSynthesisGateway implements SpeechSynthesisPo
   ) {
     this.limiter = new UpstreamLimiter(
       'Text-to-speech',
-      VoiceErrors.SYNTHESIS_RATE_LIMITED,
+      VoiceSynthesisRateLimitedError,
       cache,
       LIMITS,
     );
@@ -52,7 +55,7 @@ export class OpenAiCompatibleSpeechSynthesisGateway implements SpeechSynthesisPo
   async synthesize(text: string): Promise<Buffer> {
     const baseUrl = this.baseUrl;
     const model = this.model;
-    if (!baseUrl || !model) throw new AppError(VoiceErrors.SYNTHESIS_NOT_CONFIGURED);
+    if (!baseUrl || !model) throw new VoiceSynthesisNotConfiguredError();
     return synthesizeOpenAiCompatible(this.limiter, {
       baseUrl,
       apiKey: this.apiKey,

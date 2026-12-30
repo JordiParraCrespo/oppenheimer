@@ -3,11 +3,11 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { AutomationNotFoundError } from '../../application/automation-errors.factory';
 import { sessionTargetOf } from '../../application/session-target.policy';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import { AutomationEntity } from '../../domain/automation.entity';
-import { AutomationErrors } from '../../domain/automations.errors';
 import { DuplicateAutomationCommand } from './duplicate-automation.command';
 
 /**
@@ -28,7 +28,7 @@ export class DuplicateAutomationCommandHandler
     const { scope } = command;
     const original = requireFound(
       await this.automations.findOneById(scope, command.automationId),
-      AutomationErrors.NOT_FOUND,
+      AutomationNotFoundError,
     );
     // The editor's routes are a session automation's; a bot routine changes through its bot.
     const target = sessionTargetOf(original);

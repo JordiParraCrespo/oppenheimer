@@ -1,19 +1,22 @@
-import type { ProjectEntity } from '../../../projects/domain/project.entity';
-import { SessionCloudRunEntity } from '../../../sessions/domain/session-cloud-run.entity';
+import { SessionCloudRunEntity } from '../../../sessions/domain/cloud/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
+import { projectOf, projectRepositoriesOf } from '../../__tests__/bot-entities.spec-support';
 import {
+  CLOUD_SESSIONS_WAIT_MAX_SECONDS,
   type CloudSessionPlan,
   cloudLinkOf,
   cloudSessionsItemLabel,
   cloudSessionsSummary,
   cloudStartAnswer,
   describeCloudSession,
-} from '../bot-cloud-session.policy';
+  sessionStartFormOf,
+  sessionStartOf,
+} from '../sessions/bot-cloud-session.policy';
 
 /**
  * One describer for a session's cloud half, whichever kind it is: what
- * `get_session` prints and what `start_cloud_session` waits for. A host
+ * `get_session` prints and what `sessions_start` waits for. A host
  * session has none; a host-started cloud is linked by the id its host
  * reported; a launched one by the page its vendor gave, with the run.
  */
@@ -89,7 +92,7 @@ describe('the cloud half of a session', () => {
     );
   });
 
-  // What breaks this: 2026-11-15, a bot told only "read_session says why"
+  // What breaks this: 2026-11-15, a bot told only "sessions_read says why"
   // when its Claude Code cloud session failed on a host not signed in to
   // claude.ai, which stopped there with other hosts online.
   it('points a failed host-started cloud at another signed-in host', () => {
@@ -104,7 +107,7 @@ describe('the cloud half of a session', () => {
     const answer = cloudStartAnswer(plan, 'session-1', session);
     expect(answer).toContain('could not start its Claude Code cloud session');
     expect(answer).toContain(
-      'so try another online host that has claude (list_hosts shows it installed; whether it is signed in shows only when it starts)',
+      'try another online host that has claude (list_hosts shows it installed; signed-in shows only when it starts)',
     );
   });
 });
@@ -115,10 +118,9 @@ describe('the cloud half of a session', () => {
  * on code points so the stored summary never holds half an emoji.
  */
 describe('a batch of cloud sessions on its card', () => {
-  const project = {
-    id: 'project-1',
-    repositories: [{ repositoryFullName: 'acme/app', isDefault: true }],
-  } as unknown as ProjectEntity;
+  const project = projectOf('project-1', 'App', {
+    repositories: projectRepositoriesOf('acme/app'),
+  });
 
   it('names the place each session runs when they differ, with the entries it holds', () => {
     const summary = cloudSessionsSummary(
@@ -162,13 +164,11 @@ describe('a batch of cloud sessions on its card', () => {
   // What breaks this: the places alone passing the card's limit (one entry
   // per repository, or per host), so the stored card is cut mid-place.
   it('names places more coarsely when each one would not fit, keeping the cloud and the key', () => {
-    const repos = {
-      id: 'project-1',
-      repositories: Array.from({ length: 10 }, (_, index) => ({
-        repositoryFullName: `acme-corp/service-${'x'.repeat(20)}-${index}`,
-        isDefault: index === 0,
-      })),
-    } as unknown as ProjectEntity;
+    const repos = projectOf('project-1', 'Services', {
+      repositories: projectRepositoriesOf(
+        ...Array.from({ length: 10 }, (_, index) => `acme-corp/service-${'x'.repeat(20)}-${index}`),
+      ),
+    });
     const perRepository = Array.from({ length: 10 }, (_, index) => ({
       input: {
         task: `Review ${index}`,
@@ -199,13 +199,11 @@ describe('a batch of cloud sessions on its card', () => {
   });
 
   it('merges a vendor key’s entries across models when nothing finer fits, counting the models', () => {
-    const repos = {
-      id: 'project-1',
-      repositories: Array.from({ length: 10 }, (_, index) => ({
-        repositoryFullName: `acme-corp/service-${index}`,
-        isDefault: index === 0,
-      })),
-    } as unknown as ProjectEntity;
+    const repos = projectOf('project-1', 'Services', {
+      repositories: projectRepositoriesOf(
+        ...Array.from({ length: 10 }, (_, index) => `acme-corp/service-${index}`),
+      ),
+    });
     const models = ['m-a', 'm-b', 'm-c', 'm-d', 'm-e', 'm-f'].map((m) => `${m}-${'x'.repeat(44)}`);
     const items = Array.from({ length: 10 }, (_, index) => ({
       input: {
@@ -231,5 +229,87 @@ describe('a batch of cloud sessions on its card', () => {
       name: `${'a'.repeat(46)}🚀🚀🚀`,
     });
     expect(label).toBe(`${'a'.repeat(46)}🚀…`);
+  });
+});
+
+// What breaks these: a default that sends repository work to a host, or a
+// field one place does not take starting a session the person did not mean.
+describe('where sessions_start runs a session', () => {
+  const task = 'Fix the failing test';
+
+  it('runs work on a repository in the cloud by default', () => {
+    expect(sessionStartOf({ task, project_id: 'project-1' })).toMatchObject({
+      where: 'cloud',
+      input: { task, project_id: 'project-1' },
+    });
+  });
+
+  it('runs on a host what only a host runs: a folder, a host agent, full access', () => {
+    expect(sessionStartOf({ task, folder: '/srv/app' })).toMatchObject({ where: 'host' });
+    expect(sessionStartOf({ task, project_id: 'p', agent: 'opencode' })).toMatchObject({
+      where: 'host',
+    });
+    expect(sessionStartOf({ task, project_id: 'p', permission: 'full' })).toMatchObject({
+      where: 'host',
+    });
+  });
+
+  it('runs on a host when the call says so, without its cloud-only fields', () => {
+    const form = sessionStartFormOf({ task, project_id: 'p', where: 'host', wait_seconds: 60 });
+    if (!('input' in form)) throw new Error('the call was not read as one session');
+    const start = sessionStartOf(form.input);
+    expect(start).toMatchObject({ where: 'host', input: { project_id: 'p' } });
+    expect('input' in start && 'where' in start.input).toBe(false);
+  });
+
+  it('refuses what the place it names cannot take, before anything starts', () => {
+    expect(sessionStartOf({ task, folder: '/srv/app', where: 'cloud' })).toHaveProperty('refusal');
+    expect(
+      sessionStartOf({ task, project_id: 'p', where: 'cloud', permission: 'full' }),
+    ).toHaveProperty('refusal');
+    expect(
+      sessionStartOf({ task, project_id: 'p', where: 'cloud', agent: 'opencode' }),
+    ).toHaveProperty('refusal');
+    expect(
+      sessionStartOf({ task, project_id: 'p', where: 'host', agent: 'cursor' }),
+    ).toHaveProperty('refusal');
+    expect(
+      sessionStartOf({ task, project_id: 'p', where: 'host', codex_environment: 'env-1' }),
+    ).toHaveProperty('refusal');
+  });
+
+  it('refuses a cloud start that names no project, saying how to call again', () => {
+    expect(sessionStartOf({ task })).toEqual({
+      refusal: expect.stringContaining('project_id'),
+    });
+  });
+});
+
+// What breaks these: a batch that runs on a host, or a field of one session
+// beside a batch that half its entries would ignore.
+describe('one session or several on one card', () => {
+  const sessions = [
+    { task: 'a', project_id: 'p' },
+    { task: 'b', project_id: 'p' },
+  ];
+
+  it('reads a task as one start and sessions as a batch in the cloud', () => {
+    expect(sessionStartFormOf({ task: 'a', project_id: 'p' })).toMatchObject({ form: 'one' });
+    expect(sessionStartFormOf({ sessions, where: 'cloud', watch: false })).toEqual({
+      form: 'batch',
+      entries: sessions,
+    });
+  });
+
+  it('refuses neither, a batch on a host, a field beside it, and a wait past the batch’s', () => {
+    expect(sessionStartFormOf({ project_id: 'p' })).toHaveProperty('refusal');
+    expect(sessionStartFormOf({ sessions, where: 'host' })).toHaveProperty('refusal');
+    expect(sessionStartFormOf({ sessions, project_id: 'p' })).toHaveProperty('refusal');
+    expect(
+      sessionStartFormOf({ sessions, wait_seconds: CLOUD_SESSIONS_WAIT_MAX_SECONDS + 1 }),
+    ).toHaveProperty('refusal');
+    expect(
+      sessionStartFormOf({ sessions, wait_seconds: CLOUD_SESSIONS_WAIT_MAX_SECONDS }),
+    ).toHaveProperty('form', 'batch');
   });
 });

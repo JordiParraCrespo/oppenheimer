@@ -1,9 +1,11 @@
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { WORKSPACE_BOT_APPROVALS_MAX } from '@oppenheimer/shared';
+import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { botApprovalRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotApprovalRepositoryPort } from '../../../database/bot-approval.repository.port';
-import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
 import { FindWorkspaceBotApprovalsQuery } from '../find-workspace-bot-approvals.query';
 import { FindWorkspaceBotApprovalsQueryHandler } from '../find-workspace-bot-approvals.query-handler';
 
@@ -20,7 +22,7 @@ function approval(botId: string) {
     organizationId: 'org-1',
     botId,
     turnId: 'turn-1',
-    tool: 'start_session',
+    tool: 'sessions_start',
     input: {},
     summary: 'Start a session',
   });
@@ -31,11 +33,11 @@ function setup(found: BotApprovalEntity[], bots: { id: string; name: string }[])
     findInWorkspace: vi.fn(async () => found),
   };
   const botRepo: Pick<BotRepositoryPort, 'findAll'> = {
-    findAll: vi.fn(async () => bots as unknown as BotEntity[]),
+    findAll: vi.fn(async () => bots.map(storedBot)),
   };
   const handler = new FindWorkspaceBotApprovalsQueryHandler(
-    botRepo as BotRepositoryPort,
-    approvals as BotApprovalRepositoryPort,
+    botRepositoryFake(botRepo),
+    botApprovalRepositoryFake(approvals),
   );
   return { handler, approvals, botRepo };
 }
@@ -44,7 +46,7 @@ describe('FindWorkspaceBotApprovalsQueryHandler', () => {
   it("names each card's bot, in the order the store read them, through the caller's scope", async () => {
     const ops = approval('bot-ops');
     const docs = approval('bot-docs');
-    const { handler, approvals, botRepo } = setup(
+    const { handler, botRepo } = setup(
       [ops, docs],
       [
         { id: 'bot-docs', name: 'Docs' },
@@ -58,12 +60,23 @@ describe('FindWorkspaceBotApprovalsQueryHandler', () => {
       { approval: ops, botName: 'Ops' },
       { approval: docs, botName: 'Docs' },
     ]);
-    expect(approvals.findInWorkspace).toHaveBeenCalledWith(
-      scope,
-      'pending',
-      WORKSPACE_BOT_APPROVALS_MAX,
-    );
     expect(botRepo.findAll).toHaveBeenCalledWith(scope);
+  });
+
+  /**
+   * Past 100 pending cards (one per bot, so past 100 bots) the oldest left
+   * the Inbox. Pending is read whole; a history status keeps its cap.
+   */
+  it('reads every pending card, and only the newest of a decided status', async () => {
+    const { handler, approvals } = setup([], []);
+
+    await handler.execute(new FindWorkspaceBotApprovalsQuery(scope, 'pending'));
+    await handler.execute(new FindWorkspaceBotApprovalsQuery(scope, 'denied'));
+
+    expect(vi.mocked(approvals.findInWorkspace).mock.calls).toEqual([
+      [scope, 'pending', null],
+      [scope, 'denied', WORKSPACE_BOT_APPROVALS_MAX],
+    ]);
   });
 
   it('leaves out a card whose bot the caller cannot read', async () => {

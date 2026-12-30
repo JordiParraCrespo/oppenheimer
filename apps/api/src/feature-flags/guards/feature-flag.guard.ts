@@ -1,11 +1,10 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { AppError } from '@oppenheimer/backend-core';
 import type { BooleanFeatureFlagKey } from '@oppenheimer/shared/feature-flags';
 import type { ScopedRequest } from '../../auth/domain/scope-context.types';
+import { FeatureFlagFeatureDisabledError } from '../application/feature-flag-errors.factory';
 import { flagContextOf } from '../application/flag-context.resolver';
 import type { FlagEvaluatorPort } from '../application/flag-evaluator.port';
-import { FeatureFlagErrors } from '../domain/feature-flags.errors';
 import { FLAG_EVALUATOR } from '../feature-flags.di-tokens';
 
 /** Metadata key `@RequireFlag` writes the flag under. */
@@ -34,7 +33,7 @@ export class FeatureFlagGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<ScopedRequest>();
     if (this.evaluator.isEnabled(key, flagContextOf(request))) return true;
 
-    throw new AppError(FeatureFlagErrors.FEATURE_DISABLED, {
+    throw new FeatureFlagFeatureDisabledError({
       detail: `The "${key}" feature is switched off.`,
       extensions: { flag: key },
     });

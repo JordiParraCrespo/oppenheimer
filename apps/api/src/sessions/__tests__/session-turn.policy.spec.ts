@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { SessionTurnMapper } from '../database/session-turn.mapper';
+import { SessionTurnOrmEntity } from '../database/session-turn.orm-entity';
 import { SESSION_EVENT_KINDS, type SessionLogEntry } from '../domain/session-state.policy';
 import {
   foldTurnEvent,
   isLiveTurn,
   type SessionTurnFold,
+  sameTurn,
   TURN_EVENT_KINDS,
-} from '../domain/session-turn.policy';
+} from '../domain/transcript/session-turn.policy';
 
 let seq = 0;
 function entry(kind: string, payload: unknown = {}, at = new Date()): SessionLogEntry {
@@ -15,7 +18,7 @@ function entry(kind: string, payload: unknown = {}, at = new Date()): SessionLog
 
 function replay(events: SessionLogEntry[], origin: 'person' | 'automation' = 'automation') {
   return events.reduce<SessionTurnFold | null>(
-    (turn, event) => foldTurnEvent(turn, event, origin),
+    (turn, event) => foldTurnEvent(turn, event, origin, true),
     null,
   );
 }
@@ -40,17 +43,29 @@ describe('the turn fold (interactive)', () => {
     expect(running).toMatchObject({ state: 'in_progress', observedWorking: true });
     expect(isLiveTurn(running)).toBe(true);
 
-    const waiting = foldTurnEvent(running, observed('blocked'), 'automation');
+    const waiting = foldTurnEvent(running, observed('blocked'), 'automation', true);
     expect(waiting?.state).toBe('requires_action');
 
     const done = foldTurnEvent(
-      foldTurnEvent(waiting, observed('working'), 'automation'),
+      foldTurnEvent(waiting, observed('working'), 'automation', true),
       observed('idle'),
       'automation',
+      true,
     );
     expect(done?.state).toBe('completed');
     expect(done?.endedAt).toBeInstanceOf(Date);
     expect(isLiveTurn(done)).toBe(false);
+  });
+
+  // A first block woke the bots that follow the session, for a screen seen in
+  // passing that the sidebar never showed.
+  it('waits on a person only once the block is confirmed', () => {
+    const running = replay([prompt, started]);
+    const seen = foldTurnEvent(running, observed('blocked'), 'automation', false);
+    expect(seen).toMatchObject({ state: 'in_progress', observedWorking: true });
+    const confirmed = foldTurnEvent(seen, observed('blocked'), 'automation', true);
+    expect(confirmed?.state).toBe('requires_action');
+    expect(foldTurnEvent(confirmed, observed('blocked'), 'automation', false)).toBe(confirmed);
   });
 
   it('does not call an agent that never worked finished just because it is idle', () => {
@@ -101,7 +116,7 @@ describe('the turn fold (a bot’s follow-up prompt)', () => {
   });
 
   it('opens the next turn as a follow-up, which the screen then runs and finishes', () => {
-    const next = foldTurnEvent(finished(), sent, 'automation');
+    const next = foldTurnEvent(finished(), sent, 'automation', true);
     expect(next).toMatchObject({
       seq: 2,
       origin: 'follow_up',
@@ -110,7 +125,7 @@ describe('the turn fold (a bot’s follow-up prompt)', () => {
       prompt: 'Now run the tests',
     });
     const done = [observed('working'), observed('idle')].reduce(
-      (turn, event) => foldTurnEvent(turn, event, 'automation'),
+      (turn, event) => foldTurnEvent(turn, event, 'automation', true),
       next,
     );
     expect(done?.state).toBe('completed');
@@ -118,15 +133,16 @@ describe('the turn fold (a bot’s follow-up prompt)', () => {
 
   it('joins a turn still live rather than leaving it open for ever', () => {
     const live = replay([prompt, started, observed('working')]);
-    expect(foldTurnEvent(live, sent, 'automation')).toBe(live);
+    expect(foldTurnEvent(live, sent, 'automation', true)).toBe(live);
   });
 
   it('cancels the turn a prompt opened when its keys never reached the host', () => {
-    const next = foldTurnEvent(finished(), sent, 'automation');
+    const next = foldTurnEvent(finished(), sent, 'automation', true);
     const undelivered = foldTurnEvent(
       next,
       entry(SESSION_EVENT_KINDS.PROMPT_UNDELIVERED, { id: 'command-1' }),
       'automation',
+      true,
     );
     expect(undelivered).toMatchObject({ seq: 2, state: 'cancelled' });
   });
@@ -147,7 +163,7 @@ describe('the turn fold (headless)', () => {
       exitCode: 1,
       agentSessionId: 'c0ffee',
       result: 'tests failed',
-      costUsd: 0.42,
+      costUsd: '0.42',
     });
   });
 
@@ -171,6 +187,31 @@ describe('the turn fold (headless)', () => {
       cacheReadTokens: 123456,
       cacheWriteTokens: 9876,
     });
+  });
+
+  // What breaks this: a limit compared with the cost as sent, not as it is
+  // stored, which lets a cost through that rounds up to one too many digits.
+  it.each([
+    [999_999.9999994, '999999.9999994'],
+    [999_999.9999995, null],
+    [999_999.9999999, null],
+    [1_000_000, null],
+    [1e21, null],
+  ])(
+    'ends the turn on a reported cost of %d, kept only when its column holds it',
+    (costUsd, kept) => {
+      const turn = replay([prompt, entry(TURN_EVENT_KINDS.ENDED, { exitCode: 0, costUsd })]);
+      expect(turn).toMatchObject({ state: 'completed', costUsd: kept });
+    },
+  );
+
+  // Regression: '0.420000' beside '0.42' is a turn that changed, so a session
+  // whose log is read again writes the row it already has.
+  it('finds a turn whose cost was read back from its row the same as the one its log folds to', () => {
+    const turn = replay([prompt, entry(TURN_EVENT_KINDS.ENDED, { exitCode: 0, costUsd: 0.42 })]);
+    const row = Object.assign(new SessionTurnOrmEntity(), { costUsd: '0.420000' });
+    const { costUsd } = SessionTurnMapper.toDomain(row);
+    expect(sameTurn(turn && { ...turn, costUsd }, turn)).toBe(true);
   });
 
   it('reads usage an older runner never sent as not measured, never as zero', () => {
@@ -214,6 +255,7 @@ describe('the turn fold (headless)', () => {
       first,
       entry(TURN_EVENT_KINDS.REQUESTED, { prompt: 'Now open the PR' }),
       'automation',
+      true,
     );
     expect(next).toMatchObject({ seq: 2, origin: 'follow_up', state: 'queued', drive: 'headless' });
   });

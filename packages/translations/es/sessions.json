@@ -271,6 +271,12 @@
     "markUnread": "Marcar como no leída",
     "markRead": "Marcar como leída",
     "unreadLabel": "No leída",
+    "showChildren_one": "Mostrar {{count}} sesión hija",
+    "showChildren_many": "Mostrar {{count}} de sesiones hijas",
+    "showChildren_other": "Mostrar {{count}} sesiones hijas",
+    "hideChildren_one": "Ocultar {{count}} sesión hija",
+    "hideChildren_many": "Ocultar {{count}} de sesiones hijas",
+    "hideChildren_other": "Ocultar {{count}} sesiones hijas",
     "mute": "Silenciar notificaciones",
     "unmute": "Activar notificaciones",
     "mutedLabel": "Notificaciones silenciadas",
@@ -453,7 +459,6 @@
     "inviteSubmit": "Invitar",
     "inviting": "Invitando…",
     "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
-    "live": "Compartida",
     "generalAccess": "Acceso general",
     "audiencesShort": {
       "people": "Solo invitados",
@@ -529,7 +534,8 @@
     },
     "loading": {
       "title": "Cargando la conversación",
-      "lead": "El historial del agente está llegando desde el host."
+      "lead": "El historial del agente está llegando desde el host.",
+      "sendLater": "Aún no se ha enviado: la conversación se está cargando. Tu mensaje se conserva; envíalo cuando haya cargado."
     },
     "empty": {
       "title": "Todavía no se ha dicho nada",
@@ -574,7 +580,6 @@
     "sending": "Enviando…",
     "copyReply": "Copiar respuesta",
     "thinking": "Pensando",
-    "plan": "Plan",
     "latest": "Ir a lo último",
     "earlier": "Cargando turnos anteriores",
     "truncated": "recortado en el host",
@@ -663,6 +668,9 @@
     },
     "thought": "Pensó",
     "thoughtFor": "Pensó {{seconds}} s",
+    "changesMore_one": "Mostrar {{count}} más",
+    "changesMore_other": "Mostrar {{count}} más",
+    "changesMore_many": "Mostrar {{count}} más",
     "changes_one": "{{count}} archivo cambiado",
     "changes_other": "{{count}} archivos cambiados",
     "changes_many": "{{count}} archivos cambiados",
@@ -670,6 +678,12 @@
       "waiting": "Esperando tu respuesta",
       "dismissed": "Descartaste las preguntas",
       "noAnswer": "No se pudo leer la respuesta"
+    },
+    "terminalWait": {
+      "title": "{{agent}} te está esperando",
+      "description": "El chat no puede mostrar lo que pide. Léelo y responde en el terminal.",
+      "open": "Abrir Terminal",
+      "dismiss": "Seguir escribiendo aquí"
     },
     "permission": {
       "command": "¿Ejecutar este comando?",
@@ -682,6 +696,7 @@
       "deny": "Denegar",
       "denyHint": "Detener y decirle a {{agent}} qué hacer en su lugar",
       "keys": "{{first}}–{{last}} para elegir · Esc para denegar",
+      "keysBack": "{{first}}–{{last}} para elegir · Esc para volver",
       "withNote": "Denegar con una nota",
       "note": "¿Qué debería hacer {{agent}} en su lugar?",
       "noteLabel": "Tu nota para {{agent}}",
@@ -848,6 +863,7 @@
       "search": "Buscar equipos…",
       "empty": "Ningún equipo coincide.",
       "offline": "sin conexión",
+      "pickedOffline": "{{host}} está sin conexión. Elige otro equipo o espera a que vuelva.",
       "noHost": "No hay ningún equipo conectado. Inicia el runner en una de tus máquinas, o ejecuta tú el comando de abajo.",
       "start": "Continuar en el equipo",
       "starting": "Iniciando…",

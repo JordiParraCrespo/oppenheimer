@@ -33,6 +33,8 @@ export class GmailConnectionEntity {
     public readonly status: 'active' | 'revoked',
     public readonly connectedAt: string,
     public readonly watch: GmailWatch = UNCHECKED,
+    /** When Google's refusal of its access was found; null while it works. */
+    public readonly disconnectedAt: Date | null = null,
   ) {}
 
   /** Google dropped the grant: bots cannot reach it until it is reconnected. */

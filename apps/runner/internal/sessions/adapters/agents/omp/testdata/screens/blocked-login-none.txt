@@ -1,0 +1,40 @@
+
+                                            ████████████
+                                               ██  ██       ▄▀▀▄ █▀▄▀▄ █▀▀▄
+                                               ██  ██       ▀▄▄▀ █ █ █ █▄▄▀
+                                               ▒▒  ██                  █
+                                                   ██       v19.8.14
+
+                        Tip: Lint/type errors piling up? `omp cleanse` (or /cleanse right here)
+                          hunts project diagnostics and fixes them with parallel subagents — ⎋
+                                                        cancels
+
+
+╭─ Select provider to login ───────────────────────────────────────────────────────────────────────────────────────────╮
+│ Search: zzzzq                                                                                                        │
+│ No matching providers                                                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

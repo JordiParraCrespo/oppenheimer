@@ -5,7 +5,8 @@ import {
   DEFAULT_PLATFORM_LIMITS,
   resolveAutomationLimits,
 } from '../domain/automation-limits.policy';
-import { AutomationRunEntity } from '../domain/automation-run.entity';
+import { routineActivityEvents } from '../domain/routines/routine-activity.policy';
+import { AutomationRunEntity } from '../domain/runs/automation-run.entity';
 import {
   capacityGuard,
   diskGuard,
@@ -16,17 +17,16 @@ import {
   pausedGuard,
   rateGuard,
   staleGuard,
-} from '../domain/fire-guard.policy';
-import { routineActivityEvents } from '../domain/routine-activity.policy';
-import { fillHistory, historyWindow } from '../domain/run-history.policy';
+} from '../domain/runs/fire-guard.policy';
+import { fillHistory, historyWindow, pickedHistoryWindow } from '../domain/runs/run-history.policy';
 import {
   composeRunPrompt,
   eventCauseSummary,
   type RunEventView,
   runCheckout,
-} from '../domain/run-launch.policy';
-import { runRefusalOf } from '../domain/run-refusal.policy';
-import { triggerFromInput } from '../domain/trigger-config.policy';
+} from '../domain/runs/run-launch.policy';
+import { runRefusalOf } from '../domain/runs/run-refusal.policy';
+import { triggerFromInput } from '../domain/triggers/trigger-config.policy';
 
 const now = new Date('2026-09-27T10:00:00Z');
 const repositories = [
@@ -489,6 +489,14 @@ describe('the history window', () => {
       { date: '2026-09-27', succeeded: 2, failed: 1 },
       { date: '2026-09-28', succeeded: 0, failed: 0 },
     ]);
+  });
+
+  it('is the picked days, from the first’s local midnight to the one after the last', () => {
+    // Madrid leaves summer time on the 25th, so the two midnights differ by an hour in UTC.
+    const window = pickedHistoryWindow('2026-10-24', '2026-10-26', 'Europe/Madrid');
+    expect(window.days).toEqual(['2026-10-24', '2026-10-25', '2026-10-26']);
+    expect(window.since.toISOString()).toBe('2026-10-23T22:00:00.000Z');
+    expect(window.until?.toISOString()).toBe('2026-10-26T23:00:00.000Z');
   });
 });
 

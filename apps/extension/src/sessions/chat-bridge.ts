@@ -1,4 +1,5 @@
 import { BROWSER_REPLY_LEASE_SECONDS } from '@oppenheimer/shared/schemas/session-cloud-chat';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import {
   CHAT_COPY_VERSION,
   type ChatSync,
@@ -18,12 +19,12 @@ import {
 import { clearChatProblem, type OppenheimerConnection, readState, writeState } from './store';
 
 /** How long a session a reply was posted to is read every `HOT_READ_MS`. */
-const HOT_MS = 3 * 60_000;
+const HOT_MS = Duration.minutes(3).toMilliseconds();
 /** How often a session just replied to is read, and how often the hot loop looks for one. */
 const HOT_READ_MS = 2_000;
 const IDLE_HOT_MS = 1_000;
 /** The shortest a turn of the reply loop takes when no reply came. */
-const MIN_CLAIM_MS = 1_000;
+const MIN_CLAIM = Duration.seconds(1);
 /** How long the loop waits for a reply while a session is running, and while none is. */
 const BUSY_WAIT_SECONDS = 3;
 const IDLE_WAIT_SECONDS = 10;
@@ -35,9 +36,11 @@ const PASS_BUDGET_MS = 20_000;
  * How long after its claim a reply may still be posted: the start of a post,
  * plus its two attempts (`POST_TIMEOUT_MS` each), ends inside the claim's lease.
  */
-const POST_START_WITHIN_MS = BROWSER_REPLY_LEASE_SECONDS * 1000 - 2 * POST_TIMEOUT_MS - 6_000;
+const POST_START_WITHIN = Duration.milliseconds(
+  Duration.seconds(BROWSER_REPLY_LEASE_SECONDS - 6).toMilliseconds() - 2 * POST_TIMEOUT_MS,
+);
 /** How long a delivery claude.ai took is confirmed again, at most. */
-const CONFIRM_FOR_MS = 10 * 60_000;
+const CONFIRM_FOR_MS = Duration.minutes(10).toMilliseconds();
 /** A failed claim waits this long before the next one. */
 const RETRY_MS = 15_000;
 
@@ -91,7 +94,7 @@ export function createChatBridge({
    */
   const unconfirmed = new Map<string, number>();
   /** The last refused post, said in the popup until a post goes or its claim lapses. */
-  let refusal: { reason: string; until: number } | null = null;
+  let refusal: { reason: string; until: Time } | null = null;
   /** Why the last pass could not carry a log, said in the popup. */
   let syncProblem: string | null = null;
   /** Why the last claim of the replies failed, said until one goes through. */
@@ -118,7 +121,7 @@ export function createChatBridge({
   }
 
   async function sayProblem() {
-    if (refusal && Date.now() > refusal.until) refusal = null;
+    if (refusal && Time.now().isAfter(refusal.until)) refusal = null;
     // Each loop's own problem, so one that went well never clears another's.
     const problem =
       claimProblem ??
@@ -138,7 +141,7 @@ export function createChatBridge({
       await confirmDeliveries(oppenheimer);
       const busy = Object.values(sessions).some((session) => session.state === 'running');
       let replies: ClaimedReply[] = [];
-      const asked = Date.now();
+      const asked = Time.now();
       try {
         replies = await claimReplies(
           oppenheimer,
@@ -157,16 +160,17 @@ export function createChatBridge({
       if (replies.length === 0) {
         // The API holds a claim open while it waits; one that answered at once
         // (a proxy, an older API) must not turn this into a busy loop.
-        if (Date.now() - asked < MIN_CLAIM_MS) await sleep(MIN_CLAIM_MS);
+        if (Time.now().since(asked).compareTo(MIN_CLAIM) < 0)
+          await sleep(MIN_CLAIM.toMilliseconds());
         continue;
       }
-      const claimedAt = Date.now();
+      const claimedAt = Time.now();
       const headers = await claudeHeaders();
       for (const reply of replies) {
         // A claim near its lease's end is handed back, not posted: past the
         // lease the Stop hook may take it, and a post then would be the
         // second delivery. One started in time finishes inside the lease.
-        if (Date.now() - claimedAt > POST_START_WITHIN_MS) {
+        if (Time.now().since(claimedAt).compareTo(POST_START_WITHIN) > 0) {
           await releaseReply(oppenheimer, reply.id, 'lease').catch(() => {});
           continue;
         }
@@ -185,7 +189,7 @@ export function createChatBridge({
           // again at once.
           refusal = {
             reason: posted.reason,
-            until: Date.now() + BROWSER_REPLY_LEASE_SECONDS * 1000,
+            until: Time.now().add(Duration.seconds(BROWSER_REPLY_LEASE_SECONDS)),
           };
         }
       }

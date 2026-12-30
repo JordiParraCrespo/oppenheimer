@@ -14,7 +14,7 @@
     "lint": "biome check src/",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
@@ -24,6 +24,7 @@
     "@oppenheimer/shared": "workspace:*",
     "@oppenheimer/translations": "workspace:*",
     "@sentry/react": "10.68.0",
+    "@tanstack/react-hotkeys": "^1.0.0",
     "gemoji": "8.1.0",
     "i18next-browser-languagedetector": "^8.2.1",
     "katex": "^0.18.11",
@@ -41,7 +42,7 @@
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.0.0",
     "react-i18next": "^17.0.0",
-    "zod": "^3.0.0"
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@oppenheimer/tsconfig": "workspace:^",
@@ -61,7 +62,7 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.0",
     "vitest": "^5.0.0",
-    "zod": "^3.25.76"
+    "zod": "^4.6.5"
   },
   "sideEffects": [
     "./src/i18n/lib/i18n.ts",

@@ -31,6 +31,8 @@ export interface PathSwitchOptions {
   tell: (message: AttachClientMessage) => void;
   /** Output that came on the channel, for the terminal. */
   deliver: (bytes: Uint8Array) => void;
+  /** A channel that carried keystrokes is gone, and may have taken some with it. */
+  lost?: () => void;
 }
 
 /**
@@ -112,7 +114,9 @@ export class PathSwitch {
               // not be the host.
               this.direct = null;
               this.failures = distrusted ? MAX_DIRECT_FAILURES : this.failures + 1;
+              const carried = this.path === 'direct';
               this.setPath('relay');
+              if (carried) this.options.lost?.();
             },
           },
         });

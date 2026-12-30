@@ -8,10 +8,9 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { InboxMarkResponseDto } from '../../dtos/inbox-mark.response.dto';
-import { InboxMarkMapper } from '../../inbox-mark.mapper';
+import { InboxMarkResponseMapper } from '../../dtos/inbox-mark-response.mapper';
 import { FindInboxMarkQuery } from '../../queries/find-inbox-mark/find-inbox-mark.query';
 import { PutInboxMarkCommand } from './put-inbox-mark.command';
 import { PutInboxMarkRequest } from './put-inbox-mark.request.dto';
@@ -25,14 +24,13 @@ export class PutInboxMarkHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: InboxMarkMapper,
+    private readonly mapper: InboxMarkResponseMapper,
   ) {}
 
   @Put('marks/:itemKey')
   @Version('1')
   @NoPolicy('marks an item in the caller’s own Inbox')
   @RequireScopes('inbox:write')
-  @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Mark an Inbox item',
     description:

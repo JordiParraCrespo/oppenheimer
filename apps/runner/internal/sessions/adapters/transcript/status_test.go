@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -86,14 +87,14 @@ func TestTheChatCarriesTheStatusAfterTheHistoryAndEachTimeItChanges(t *testing.T
 	go func() {
 		defer close(done)
 		_ = transcript.New(transcript.Options{ClaudeProjects: projects, StatusDir: statusDir}).
-			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, nil, sink.emit)
+			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, nil, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 
 	statuses := func() []string {
 		var out []string
-		for _, entry := range sink.entries() {
-			if entry["type"] == transcript.StatusEntryType {
+		for _, entry := range sink.Entries() {
+			if entry["type"] == chat.StatusEntryType {
 				limits := entry["rate_limits"].(map[string]any)
 				out = append(out, jsonNumber(limits["five_hour"].(map[string]any)["used_percentage"].(float64)))
 			}
@@ -101,7 +102,7 @@ func TestTheChatCarriesTheStatusAfterTheHistoryAndEachTimeItChanges(t *testing.T
 		return out
 	}
 	eventually(t, "the history, then the status", func() bool {
-		entries := sink.entries()
+		entries := sink.Entries()
 		return len(entries) == 2 && entries[0]["type"] == "user" && len(statuses()) == 1
 	})
 	// A write the clock cannot tell from the last one still differs in size.
@@ -130,13 +131,13 @@ func TestTheChatMovesToTheConversationTheAgentReportsMovingTo(t *testing.T) {
 	go func() {
 		defer close(done)
 		_ = transcript.New(transcript.Options{ClaudeProjects: projects, StatusDir: statusDir}).
-			Follow(ctx, domain.Session{ID: session, Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, nil, sink.emit)
+			Follow(ctx, domain.Session{ID: session, Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, nil, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 	kinds := func() string {
 		var out []string
-		for _, entry := range sink.entries() {
-			if entry["type"] == transcript.StatusEntryType {
+		for _, entry := range sink.Entries() {
+			if entry["type"] == chat.StatusEntryType {
 				limits := entry["rate_limits"].(map[string]any)
 				out = append(out, "status "+jsonNumber(limits["five_hour"].(map[string]any)["used_percentage"].(float64)))
 			} else {

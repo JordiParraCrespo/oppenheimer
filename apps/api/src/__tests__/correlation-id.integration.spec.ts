@@ -36,8 +36,6 @@ describe('Correlation id (integration)', () => {
 
   afterAll(async () => {
     await app?.close();
-    const { emailQueue } = await import('../auth/infrastructure/email-queue.util');
-    await emailQueue.close().catch(() => {});
   });
 
   async function problemOf(response: Response) {

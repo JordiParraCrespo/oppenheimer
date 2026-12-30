@@ -6,22 +6,22 @@ import {
   ScopedRepositoryBase,
 } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import type { BotDocumentName } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
-import { BotDocumentMapper } from '../bot-document.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotDocumentRevision } from '../domain/bot.types';
-import type { BotDocumentEntity } from '../domain/bot-document.entity';
-import { violated } from './bot.repository';
+import type { BotDocumentEntity } from '../domain/documents/bot-document.entity';
+import { BotDocumentMapper } from './bot-document.mapper';
 import { BotDocumentOrmEntity } from './bot-document.orm-entity';
 import type {
   BotDocumentRepositoryPort,
+  BotDocumentRevisionPage,
   BotDocumentWriteOutcome,
 } from './bot-document.repository.port';
 import { BotDocumentRevisionOrmEntity } from './bot-document-revision.orm-entity';
 
-const UNIQUE_VIOLATION = '23505';
 const INT4_MAX = 2_147_483_647;
 
 @Injectable()
@@ -93,7 +93,7 @@ export class BotDocumentRepository
     } catch (error) {
       // A writer that slipped past the conditional update loses on
       // UQ_bot_document_revision, and the throw rolls its update back.
-      if (violated(error, UNIQUE_VIOLATION, 'UQ_bot_document_revision')) return 'conflict';
+      if (uniqueViolationOf(error) === 'UQ_bot_document_revision') return 'conflict';
       throw error;
     }
     if (outcome === 'saved') {
@@ -141,13 +141,18 @@ export class BotDocumentRepository
     botId: string,
     name: BotDocumentName,
     limit: number,
-  ): Promise<BotDocumentRevision[]> {
-    // UQ_bot_document_revision, scanned backwards.
-    const records = await this.revisionQuery(scope, botId, name)
+    before?: number,
+  ): Promise<BotDocumentRevisionPage> {
+    // UQ_bot_document_revision, scanned backwards from the cursor.
+    const query = this.revisionQuery(scope, botId, name)
       .orderBy('revision.revision', 'DESC')
-      .limit(limit)
-      .getMany();
-    return records.map((record) => this.mapper.revisionToDomain(record));
+      // One more than asked for, so "is there another page" needs no count.
+      .limit(limit + 1);
+    if (before !== undefined) query.andWhere('revision.revision < :before', { before });
+    const records = await query.getMany();
+    const items = records.slice(0, limit).map((record) => this.mapper.revisionToDomain(record));
+    const last = items[items.length - 1];
+    return { items, next: records.length > limit && last ? last.revision : null };
   }
 
   async findRevision(

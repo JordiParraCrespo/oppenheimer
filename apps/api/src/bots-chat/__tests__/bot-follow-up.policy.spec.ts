@@ -13,7 +13,7 @@ import {
   followUpJobAction,
   followUpOutcomeIsHeard,
   nextFollowUpJob,
-} from '../domain/bot-follow-up.policy';
+} from '../domain/follow-ups/bot-follow-up.policy';
 
 const NOW = new Date('2026-11-29T15:00:00Z');
 const MINUTE = 60_000;
@@ -75,6 +75,24 @@ describe('firstFollowUpJob and nextFollowUpJob', () => {
     const job = nextFollowUpJob(FOLLOW_UP, 6, at(180));
     expect(job).toMatchObject({ step: 7, kind: 'expire' });
     expect(job.at).toEqual(new Date(at(180).getTime() + BOT_FOLLOW_UP_EXPIRY_GRACE_MS));
+  });
+});
+
+describe('how close to its deadline a look counts as the last', () => {
+  const deadlineAt = new Date('2026-06-01T12:00:00.000Z');
+  const followUp = { id: 'follow-up-1', organizationId: 'org-1', deadlineAt };
+  const jobAt = (iso: string) => nextFollowUpJob(followUp, 0, new Date(iso));
+
+  it('stages the expiry from exactly a minute before, a grace after the later of the two', () => {
+    expect(jobAt('2026-06-01T11:58:59.999Z')).toMatchObject({ kind: 'look', at: deadlineAt });
+    expect(jobAt('2026-06-01T11:59:00.000Z')).toMatchObject({
+      kind: 'expire',
+      at: new Date('2026-06-01T12:10:00.000Z'),
+    });
+    expect(jobAt('2026-06-01T12:05:00.000Z')).toMatchObject({
+      kind: 'expire',
+      at: new Date('2026-06-01T12:15:00.000Z'),
+    });
   });
 });
 

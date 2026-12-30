@@ -1,0 +1,58 @@
+{
+  "schema": "oppenheimer.manifest/v1",
+  "agent": "hermes",
+  "version": "2026.12.24.1",
+  "minEngine": 1,
+  "notes": "Watched against Hermes 1.0.6 (from its repository) in tmux on 2026-12-24 at 120 and 44 columns: its first run's question, a turn running, stopped and finished, the approval of a command its patterns flag, and a question of the model's. Its prompt's own symbol says the state: `❯` at rest, `☤` mid-turn, `⚠` or `?` while it waits; a skin can change them, so the waits are read by the hint over the prompt. The words are its English locale's (`locales/en.yaml`). The window title is not a signal.",
+  "rules": [
+    {
+      "id": "waiting",
+      "state": "blocked",
+      "priority": 1000,
+      "region": "bottom:30",
+      "any": [
+        "(?m)^\\s*(↑/↓ (to )?select, Enter to |type 1/2/3, or ↑/↓ to select|type your answer and press Enter|(password|secret) hidden · Enter to skip|shown as you type · Enter to |type the value, Enter for |Enter to open in browser).*\\n(── [\\x{2800}-\\x{28FF}]|(─.*\\n)?( \\[📎.*\\n)*[⚠?✎🔐🔑⚙]( |$))"
+      ],
+      "note": "The hint of an open panel, over the rule with a spinner and what runs, or in a narrow pane over the prompt with the mark of a wait (`_get_tui_prompt_fragments`). Not the hint alone, because a reply can quote one; not the mark alone, because a draft past eight rows scrolls it away. The region is tall for a draft or the slash menu under the hint. An approval, the model's questions and a slash command to confirm (whose rule has no spinner) were watched; a password, a secret and a connection to set up are read in Hermes' source."
+    },
+    {
+      "id": "first-run",
+      "state": "blocked",
+      "priority": 990,
+      "region": "bottom:6",
+      "any": ["(?m)^\\s*↑↓ navigate\\s+ENTER/SPACE select"],
+      "note": "A new host's first `hermes chat` asks whether to share metrics before anything else, in the menu its setup uses."
+    },
+    {
+      "id": "approval-old",
+      "state": "blocked",
+      "priority": 980,
+      "region": "bottom:12",
+      "any": ["(?i)\\[o\\]nce\\s*\\|\\s*\\[s\\]ession"],
+      "note": "The plain dangerous-command prompt of the security guide: `[o]nce  |  [s]ession  |  [a]lways  |  [d]eny`. Read off the guide, not watched."
+    },
+    {
+      "id": "working",
+      "state": "working",
+      "priority": 970,
+      "region": "bottom:12",
+      "any": [
+        "(?m)^── [\\x{2800}-\\x{28FF}]",
+        "(?m)^☤ ❯",
+        "(?m)^☤ (❯ )?type to (steer|redirect|queue) ",
+        "\\n☤( [^\\n]*)?(\\n[^─\\n][^\\n]*){0,8}\\n?$"
+      ],
+      "note": "The rule over the prompt starts with a spinner and what runs, and the prompt is `☤ ❯`, with a draft of up to eight rows after it. A narrow pane drops the `❯`, and just after a resize the rule and the status bar too: then `☤` starts the last thing on the screen. A reply's own `☤ Hermes` always has a rule after it."
+    },
+    {
+      "id": "prompt",
+      "state": "idle",
+      "priority": 800,
+      "region": "bottom:12",
+      "any": [
+        "(?:^|\\n)─[^\\n\\x{2800}-\\x{28FF}]*\\n( \\[📎[^\\n]*\\n)*❯[^\\n]*(\\n[^─\\n][^\\n]*){0,8}(\\n─+)?(\\n [^\\n]*)?\\n?$"
+      ],
+      "note": "The prompt at rest, under a rule with no spinner in it and the last thing on the screen but for its own rule and the status bar: empty (with a suggestion in it), with a draft, or with an image attached. A sent message is drawn with the same `❯`, and a draft can quote one, so a line that starts with it is not enough."
+    }
+  ]
+}

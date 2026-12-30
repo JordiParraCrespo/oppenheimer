@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedisConnectionAdapter } from '../infrastructure/redis-connection.adapter';
 
@@ -23,7 +23,7 @@ vi.mock('ioredis', () => ({
 
 function config(): ConfigService {
   const redis = { host: 'redis.internal', port: 6380, password: 's3cret' };
-  return { get: (key: string) => (key === 'redis' ? redis : undefined) } as ConfigService;
+  return new ConfigService({ redis });
 }
 
 /**

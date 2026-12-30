@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os/exec"
 	"strings"
 	"time"
@@ -51,6 +52,11 @@ type Spec struct {
 	// it started go too. It is a no-op where there are no process groups.
 	// Leave it off for a command that starts a daemon meant to outlive it.
 	KillGroup bool
+	// Grace, with KillGroup, is how long the group has to end on its own once
+	// the context does: it is asked first (SIGTERM), so a command that cleans
+	// up after itself can, and what is left after Grace is killed. Zero kills
+	// at once.
+	Grace time.Duration
 	// ReapGroup, with KillGroup, also kills whatever is left in the group
 	// once the command exits on its own: a background child it started does
 	// not outlive the call. Leave it off when the leftovers are wanted.
@@ -65,6 +71,12 @@ type Spec struct {
 	// and marks the cut in Result: a command whose output nobody bounded
 	// cannot hold the caller's memory. Zero keeps everything.
 	Limit int
+	// Stdin, when set, is what the command reads; nil gives it none.
+	Stdin io.Reader
+	// Stream, when set, is also written stdout as the command prints it, for
+	// a caller that reads the output while it runs (a bot's turn streaming
+	// to the chat). Result.Out still keeps what Limit allows.
+	Stream io.Writer
 }
 
 // Result is what a command printed.
@@ -130,16 +142,22 @@ func Run(ctx context.Context, spec Spec) (Result, error) {
 	cmd := exec.CommandContext(runCtx, spec.Name, spec.Args...) //nolint:gosec // running the caller's command is this package's purpose
 	cmd.Dir = spec.Dir
 	cmd.Env = spec.Env
-	if spec.KillGroup {
-		killGroupOnCancel(cmd)
-	}
 	cmd.WaitDelay = spec.WaitDelay
 	if cmd.WaitDelay <= 0 {
 		cmd.WaitDelay = DefaultWaitDelay
 	}
+	if spec.KillGroup {
+		// WaitDelay runs from the cancel, so the grace comes on top of it.
+		cmd.WaitDelay += spec.Grace
+		defer killGroupOnCancel(cmd, spec.Grace)()
+	}
 
 	out, stderr := &tail{limit: spec.Limit}, &tail{limit: spec.Limit}
 	cmd.Stdout = out
+	if spec.Stream != nil {
+		cmd.Stdout = io.MultiWriter(out, spec.Stream)
+	}
+	cmd.Stdin = spec.Stdin
 	if spec.Output == Stdout || spec.Output == Separate {
 		cmd.Stderr = stderr
 	} else {

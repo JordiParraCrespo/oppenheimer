@@ -28,11 +28,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * `@oppenheimer/tsconfig/vite-chunks.mjs`. Each change and its reason is in
  * git history.
  */
-const APPS = [
-  // oppenheimer:begin web
-  { name: '@oppenheimer/web', dir: 'apps/web' },
-  // oppenheimer:end web
-].map((app) => ({
+const APPS = [{ name: '@oppenheimer/web', dir: 'apps/web' }].map((app) => ({
   ...app,
   dist: `${app.dir}/dist`,
   budgetFile: `${app.dir}/bundle-budget.json`,

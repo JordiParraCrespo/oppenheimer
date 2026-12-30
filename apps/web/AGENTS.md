@@ -30,16 +30,34 @@ What it catches most:
 - an empty search shows the query and a way out; each result highlights the
   characters that matched (wrap them in `<mark>`), so the person sees why;
 - buttons name their result; no "Please", "Oops", "Click", "Learn more";
-- no decoration nothing drives (eyebrows, emoji, badges, gradients, arrows).
+- no decoration nothing drives (eyebrows, emoji, badges, gradients, arrows);
+- a badge only on the row that is the exception; the normal state is muted
+  text or nothing;
+- a row that opens something opens from anywhere on it, never only from a
+  small "View" button;
+- a dialog never opens another over itself: pick inline, and a delete closes
+  the form into its confirm;
+- before committing, take away what the task does not need: greetings, summary
+  tiles, filters nobody asked for, helpers that repeat the label.
 
 The standard is [`.agents/rules/interface-design.md`](../../.agents/rules/interface-design.md).
 
 ## Where code goes
 
-- A screen → `src/features/<module>/screens/`, mounted by a route under 120 lines.
-- A form → `src/features/<module>/forms/` (props in, `onSubmit` out; never fetches).
-- A dialog → `src/features/<module>/dialogs/`, one per file, owning its mutation.
-- A helper or component a second screen wants → `@oppenheimer/frontend-web`, not a
+A module is `src/<module>/`, its files grouped by the view that owns them
+([`ARCHITECTURE.md`](./ARCHITECTURE.md), "A module in the unit layout"). When
+the list below does not settle it, "Where a new file goes" there does.
+
+- A screen → `src/<module>/screens/`, mounted by a route under 120 lines.
+- A table → its folder in `src/<module>/tables/`, rows and facets beside the entry.
+- A dialog → `src/<module>/dialogs/`, one per unit, owning its mutation.
+- A pane or a control that a route or several units mount → its folder at the
+  module's root, `src/<module>/<unit>/<unit>.tsx`.
+- A form → the dialog or screen that uses it; `src/<module>/forms/` when several
+  do (props in, `onSubmit` out; never fetches).
+- A hook → a `hooks/`, a plain helper → a `lib/`: the unit's own, or the
+  module's when several units use it.
+- A helper or component a second module wants → `@oppenheimer/frontend-web`, not a
   second copy and not `src/lib/` (that holds only configuration: `oppenheimer.ts`,
   `auth-client.ts`, `nav.ts`, and `console.ts`, which names the console's dialogs
   and lists for the kit's generic `createDialogSlot`; `pnpm check:structure` holds the list).
@@ -63,11 +81,12 @@ The standard is [`.agents/rules/interface-design.md`](../../.agents/rules/interf
 ## While a read loads
 
 - **A placeholder has the shape of what replaces it.** `QueryState.Pending`
-  draws a `<View>Skeleton` from the feature's `components/`: the data's own
+  draws a `<view>-skeleton.tsx` kept beside the view: the data's own
   container, static labels written, a bar per line at the line's height, and
-  never a `0` for a count not given. The pull-request feature is the
-  reference; the rule is `.agents/rules/frontend-ui.md`, "A placeholder has
-  the shape of what replaces it".
+  never a `0` for a count not given. GitHub analytics
+  (`src/pull-requests/screens/pull-request-analytics/`) is the reference; the
+  rule is `.agents/rules/frontend-ui.md`, "A placeholder has the shape of what
+  replaces it".
 - `pnpm check:structure` fails a slab (a `Skeleton` 64px tall or more, or
   one that fills its frame) wherever it is drawn, unless a
   `{/* A block stands in here: <why> */}` above it says it really is one
@@ -84,6 +103,7 @@ pnpm --filter @oppenheimer/web lint
 pnpm --filter @oppenheimer/web test
 pnpm --filter @oppenheimer/web arch
 pnpm check:structure
+pnpm check:practices              # the written rules a script can see
 pnpm check:bundle                 # after pnpm --filter @oppenheimer/web build
 pnpm --filter @oppenheimer/e2e e2e:web  # a screen wired to the API gets a spec in e2e/tests/web/
 ```
@@ -101,37 +121,41 @@ admits no inline script.
 
 ## Sign-up
 
-Sign-up creates the account and its personal workspace in one go
-(`product/design/foundations/auth.md`). The `/onboarding` screen is only the
+Sign-up creates the account and its personal workspace in one go.
+The `/onboarding` screen is only the
 recovery path for an account that ended up with no workspace. Only
 `/register` passes the social `sign-up` intent.
 
 ## Patterns agents get wrong
 
-- Naming a feature after the page (`settings`, `console`) instead of the module
-  it renders. The console's sidebar is `sessions/sections/sessions-sidebar.tsx`,
-  because what it lists is sessions; the shell around it is the kit's.
+- Naming a module after the page (`settings`, `console`) instead of the domain
+  module it renders. The session list beside the rail is
+  `sessions/sessions-sidebar/sessions-sidebar.tsx`, because what it lists is
+  sessions; the shell around it is the kit's.
 - Building a screen this console does not have. There is no profile page
   inside the console and no settings pane in it: Settings is its own chrome
-  beside the console (`routes/_authenticated/settings.tsx`), and its sections
-  are features named after their modules (`profile`, `hosts`). The console
+  beside the console (`routes/_authenticated/settings.tsx`), and its pages
+  belong to the modules they render (`profile`, `hosts`). The console
   pairs a machine in a dialog, `hosts/dialogs/add-host.tsx`, from the
   composer's host chip; the one pairing page, `AddHostScreen`, is Settings'
   own at `/settings/hosts/new`. New project, Project settings and the
-  automation editor are dialogs too, not pages
-  (`product/design/console/screens.md`, `product/design/automations/automations.md`). Plan's task,
+  automation editor are dialogs too, not pages.
+  Plan's task,
   milestone and Start session dialogs open from the address (`?task=`, `?start=`)
-  so each is a link someone can send (`product/design/plan/plan-product.md`).
+  so each is a link someone can send.
 - Putting `useWatch` or a query in the page and threading the value down.
-  Subscribe at the leaf — `src/features/projects/components/project-save-button.tsx`
-  for a form value, `src/features/sessions/screens/session.tsx` for a query:
-  the route composes, and the screen that branches on a session's state is the
-  one that asked for it. `pnpm check:structure` fails a query a screen holds
-  for one sibling, and a prop that is only forwarded.
+  Subscribe at the leaf — `src/projects/dialogs/project/project-editor/project-save-button.tsx`
+  for a form value, `src/sessions/session-pane/session-pane.tsx` for a query:
+  the route and the screen compose, and the pane that branches on a session's
+  state is the one that asks for it. `pnpm check:structure` fails a query whose
+  result goes to one child alone; a prop that is only forwarded is the
+  reviewer's to find (`/frontend-audit`'s `R2`).
 - A grey slab of a guessed height in `QueryState.Pending`, or a `?? 0` count
   while the read is pending: the page jumps, or says "none", before the data
   lands.
-- Hand-rolling an error callout while `Alert` sits exported. Read `packages/frontend/design-system/web/src/index.ts` before styling a `div`.
+- Hand-rolling an error callout while the kit's `ErrorAlert` and the design
+  system's `Alert` sit exported. Read
+  `packages/frontend/design-system/web/src/index.ts` before styling a `div`.
 - A spec that redefines `window.location` or reaches for a Node global jsdom
   lacks (`ReadableStream`): the unit tests run on the `vmThreads` pool, where
   neither works. Mock the kit's `leaveFor`; a spec with no DOM runs under

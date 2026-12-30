@@ -1,12 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { RoleGrantPolicy } from '../../application/role-grant.policy';
+import { RoleNotFoundError } from '../../application/role-errors.factory';
+import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
+import { replaceRolePermissions } from '../../application/role-permissions.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
-import { RoleEntity } from '../../domain/role.entity';
-import { RoleErrors } from '../../domain/role.errors';
-import { Permission } from '../../domain/value-objects/permission.value-object';
 import { ROLE_REPOSITORY } from '../../roles.di-tokens';
 import { UpdateRolePermissionsCommand } from './update-role-permissions.command';
 
@@ -22,40 +21,16 @@ export class UpdateRolePermissionsCommandHandler
   ) {}
 
   async execute(command: UpdateRolePermissionsCommand): Promise<AggregateID> {
-    await this.grantPolicy.assertGrantable(
-      command.actorId
-        ? {
-            id: command.actorId,
-            role: command.actorRole,
-            organizationId: command.organizationId,
-          }
-        : undefined,
-      command.permissions,
-    );
+    const actor = roleActorOf(command);
+    await this.grantPolicy.assertGrantable(actor, command.permissions);
 
     const found = await this.roleRepository.findOneById(command.roleId, command.organizationId);
-    const role = requireFound(found, RoleErrors.NOT_FOUND);
-    await this.grantPolicy.assertCanModify(
-      command.actorId
-        ? {
-            id: command.actorId,
-            role: command.actorRole,
-            organizationId: command.organizationId,
-          }
-        : undefined,
-      role,
+    const role = requireFound(found, RoleNotFoundError);
+    await this.grantPolicy.assertCanModify(actor, role);
+
+    const edited = await this.roleRepository.edit(role.id, (current) =>
+      replaceRolePermissions(current, command.permissions),
     );
-    const permissions = command.permissions.map((permission) =>
-      Permission.fromDefinition(permission),
-    );
-
-    if (role.isSystem && role.hasFullAccess() && !RoleEntity.grantsFullAccess(permissions)) {
-      throw new AppError(RoleErrors.ADMIN_LOCKOUT);
-    }
-
-    role.replacePermissions(permissions);
-
-    await this.roleRepository.save(role);
-    return role.id;
+    return requireFound(edited, RoleNotFoundError).id;
   }
 }

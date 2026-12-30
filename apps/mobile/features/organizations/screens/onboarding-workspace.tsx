@@ -1,8 +1,15 @@
+import { useDebouncedValue } from '@oppenheimer/design-system-mobile';
 import { Button } from '@oppenheimer/design-system-mobile/button';
 import { Input } from '@oppenheimer/design-system-mobile/input';
 import { Text } from '@oppenheimer/design-system-mobile/text';
 import { isProvisionalSlug, slugify } from '@oppenheimer/frontend-consumer';
-import { useClaimPersonalWorkspace, useOrganizations } from '@oppenheimer/frontend-consumer/react';
+import { CONSUMER_CONFIG } from '@oppenheimer/frontend-consumer/config';
+import {
+  type AddressStatus,
+  useAddressCheck,
+  useClaimPersonalWorkspace,
+  useOrganizations,
+} from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage, useLogout, useProfile } from '@oppenheimer/frontend-core/react';
 import {
   AuthFormError,
@@ -18,7 +25,6 @@ import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { useAddressCheck } from '../hooks/use-address-check';
 
 /**
  * Name the workspace and pick its permanent address, which follows the name
@@ -32,7 +38,9 @@ export function OnboardingWorkspaceScreen({ webHost }: { webHost: string }) {
   const router = useRouter();
   const resolveError = useErrorMessage();
   const { data: profile } = useProfile();
-  const logout = useLogout({ onSuccess: () => router.replace('/(auth)/welcome') });
+  // Signs this account out alone: the phone moves to another account still
+  // signed in, or to nobody, and the index sends the app on to it.
+  const logout = useLogout({ onSuccess: () => router.replace('/') });
   // `isSuccess`, not merely `data`: submitting before this settles would take
   // the create branch over a workspace sign-up had already provisioned.
   const { data: organizations, isSuccess: workspacesRead } = useOrganizations();
@@ -55,7 +63,12 @@ export function OnboardingWorkspaceScreen({ webHost }: { webHost: string }) {
 
   const name = draft?.name ?? existing?.name ?? '';
   const address = draft?.address ?? claimedAddress ?? slugify(existing?.name ?? '');
-  const { status, error: checkError } = useAddressCheck(claimedAddress ? '' : address);
+  const asked = claimedAddress ? '' : address;
+  const debounceMs = CONSUMER_CONFIG.organizations.addressCheckDebounceMs;
+  const { status, error: checkError } = useAddressCheck(
+    asked,
+    useDebouncedValue(asked, debounceMs),
+  );
   const full = `${webHost}/${address}`;
   const addressReady = Boolean(claimedAddress) || status === 'ok';
 
@@ -121,29 +134,12 @@ export function OnboardingWorkspaceScreen({ webHost }: { webHost: string }) {
               edit({ address: slugify(value) });
             }}
           />
-          {claimedAddress ? (
-            <Text variant="caption">
-              {t('onboarding.flow.workspace.permanent', { address: full })}
-            </Text>
-          ) : checkError ? (
-            // A check that failed is not a verdict: say so rather than leave
-            // the field checking forever.
-            <Text variant="caption" tone="destructive">
-              {t('onboarding.flow.workspace.checkFailed')}
-            </Text>
-          ) : status === 'ok' ? (
-            <Text variant="caption" tone="success">
-              {t('onboarding.flow.workspace.available', { address: full })}
-            </Text>
-          ) : status === 'taken' ? (
-            <Text variant="caption" tone="destructive">
-              {t('onboarding.flow.workspace.taken', { address: full })}
-            </Text>
-          ) : status === 'checking' ? (
-            <Text variant="caption">{t('onboarding.flow.workspace.checking')}</Text>
-          ) : (
-            <Text variant="caption">{t('onboarding.flow.workspace.hint')}</Text>
-          )}
+          <AddressNote
+            claimed={Boolean(claimedAddress)}
+            checkFailed={checkError !== null}
+            status={status}
+            full={full}
+          />
         </FormField>
       </View>
 
@@ -171,4 +167,51 @@ export function OnboardingWorkspaceScreen({ webHost }: { webHost: string }) {
       </Button>
     </AuthLayout>
   );
+}
+
+/** The line under the address: permanent once claimed, else what its check says. */
+function AddressNote({
+  claimed,
+  checkFailed,
+  status,
+  full,
+}: {
+  claimed: boolean;
+  checkFailed: boolean;
+  status: AddressStatus;
+  full: string;
+}) {
+  const { t } = useTranslation();
+  if (claimed) {
+    return (
+      <Text variant="caption">{t('onboarding.flow.workspace.permanent', { address: full })}</Text>
+    );
+  }
+  if (checkFailed) {
+    // A check that failed is not a verdict: say so rather than leave the
+    // field checking forever.
+    return (
+      <Text variant="caption" tone="destructive">
+        {t('onboarding.flow.workspace.checkFailed')}
+      </Text>
+    );
+  }
+  switch (status) {
+    case 'ok':
+      return (
+        <Text variant="caption" tone="success">
+          {t('onboarding.flow.workspace.available', { address: full })}
+        </Text>
+      );
+    case 'taken':
+      return (
+        <Text variant="caption" tone="destructive">
+          {t('onboarding.flow.workspace.taken', { address: full })}
+        </Text>
+      );
+    case 'checking':
+      return <Text variant="caption">{t('onboarding.flow.workspace.checking')}</Text>;
+    case 'idle':
+      return <Text variant="caption">{t('onboarding.flow.workspace.hint')}</Text>;
+  }
 }

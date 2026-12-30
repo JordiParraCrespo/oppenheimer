@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { BotTurnRequest } from '../bot-engine';
 import { BOT_COMPACTION_MAX_TOKENS, BOT_COMPACTION_PERCENT } from '../bot-engine';
 import { type MessagePart, messageParts } from '../turn';
-import { qualifiedToolName, TOOL_NAMES_NOTE, TOOL_SERVER_NAME } from './claude-tool-server';
+import { qualifiedToolName, TOOL_NAMES_NOTE, TOOL_SERVER_NAME } from './claude-tool-call';
 
 /** z.ai's Anthropic-compatible endpoint, the default for provider `glm`. */
 export const GLM_BASE_URL = 'https://api.z.ai/api/anthropic';
@@ -44,11 +44,12 @@ export const TOOL_SEARCH_TOOL = 'ToolSearch';
 /**
  * Removed outright, so that nothing (a subagent, a settings file, a future
  * default) can bring one back. `tools` above is what is offered; this is the
- * belt to its braces. The names are every built-in that Claude Code 2.1.300,
- * the binary `@anthropic-ai/claude-agent-sdk` 0.3.300 ships, spells out
- * (`sdk-tools.d.ts`, then `strings` on the binary); the skills proposer is
- * named only through an import there and is left out. Recheck the list when
- * the SDK is upgraded.
+ * belt to its braces. The names are every built-in that Claude Code 2.1.355,
+ * the binary `@anthropic-ai/claude-agent-sdk` 0.3.355 ships, offers
+ * (`sdk-tools.d.ts`, then the `init` message's `tools` of a run with none
+ * chosen: `strings` no longer finds them all), and the ones earlier releases
+ * did. The skills proposer in `sdk-tools.d.ts` is left out: no run offers it.
+ * Recheck the list when the SDK is upgraded.
  * `StructuredOutput` stays off it: it is how Claude Code answers an
  * `outputFormat`, which a completion may ask for.
  */
@@ -102,6 +103,9 @@ export const DISALLOWED_TOOLS = [
   'SendUserFile',
   'SubagentHandback',
   'WebBrowser',
+  'McpTaskCheck',
+  'McpTaskResumePolling',
+  'McpTaskShowQuestion',
   'SearchMcpRegistry',
   'ListConnectors',
   'SuggestConnectors',
@@ -109,6 +113,7 @@ export const DISALLOWED_TOOLS = [
   'SuggestSkills',
   'ListPlugins',
   'ListSkills',
+  'SavePlugin',
   'SearchPlugins',
   'SearchSkills',
   'Projects',
@@ -165,10 +170,11 @@ export function scratchDirs(scratchDir: string): ScratchDirs {
 /**
  * The variables through which Claude Code picks a model on its own: the
  * main loop, the small model it uses for housekeeping, the tier aliases a
- * subagent may name (`haiku`, `sonnet`, `opus`, `fable`) and a subagent's
- * or workflow's default. Read from Claude Code 2.1.300, the binary
- * `@anthropic-ai/claude-agent-sdk` 0.3.300 ships; recheck the list when the
- * SDK is upgraded (`strings` on the binary, `grep _MODEL`).
+ * subagent may name (`haiku`, `sonnet`, `opus`, `fable`), a subagent's or
+ * workflow's default, and web search's. Read from Claude Code 2.1.355, the
+ * binary `@anthropic-ai/claude-agent-sdk` 0.3.355 ships, and kept where only
+ * an earlier release read them; recheck the list when the SDK is upgraded
+ * (`strings` on the binary, `grep _MODEL`).
  */
 export const MODEL_VARIABLES = [
   'ANTHROPIC_MODEL',
@@ -180,6 +186,7 @@ export const MODEL_VARIABLES = [
   'ANTHROPIC_DEFAULT_FABLE_MODEL',
   'CLAUDE_CODE_SUBAGENT_MODEL',
   'CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL',
+  'CLAUDE_CODE_WEB_SEARCH_MODEL',
 ] as const;
 
 /**
@@ -233,10 +240,22 @@ export function claudeEnv(
     // window and compacts within it; the catalog's is the real one.
     if (request.contextWindow) env.CLAUDE_CODE_MAX_CONTEXT_TOKENS = String(request.contextWindow);
   } else {
-    env.ANTHROPIC_API_KEY = request.apiKey;
+    if (claudeSubscriptionToken(request.apiKey)) env.CLAUDE_CODE_OAUTH_TOKEN = request.apiKey;
+    else env.ANTHROPIC_API_KEY = request.apiKey;
     if (request.baseUrl) env.ANTHROPIC_BASE_URL = request.baseUrl;
   }
   return env;
+}
+
+/**
+ * Whether an Anthropic key is a Claude subscription's token, the one
+ * `claude setup-token` prints, rather than an API key. Claude Code takes it
+ * as `CLAUDE_CODE_OAUTH_TOKEN` and bills the subscription; sent as an API key
+ * it is refused. Anthropic's API keys start `sk-ant-api`, its tokens
+ * `sk-ant-oat`.
+ */
+export function claudeSubscriptionToken(key: string): boolean {
+  return key.startsWith('sk-ant-oat');
 }
 
 /**

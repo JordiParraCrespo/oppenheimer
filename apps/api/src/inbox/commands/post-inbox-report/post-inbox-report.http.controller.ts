@@ -28,10 +28,9 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxReportEntity } from '../../domain/inbox-report.entity';
 import { InboxReportResponseDto } from '../../dtos/inbox-report.response.dto';
-import { InboxReportMapper } from '../../inbox-report.mapper';
+import { InboxReportResponseMapper } from '../../dtos/inbox-report-response.mapper';
 import { InboxReportImagesInterceptor } from '../../interceptors/inbox-report-images.interceptor';
 import { FindInboxReportQuery } from '../../queries/find-inbox-report/find-inbox-report.query';
 import { PostInboxReportCommand } from './post-inbox-report.command';
@@ -46,14 +45,13 @@ export class PostInboxReportHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: InboxReportMapper,
+    private readonly mapper: InboxReportResponseMapper,
   ) {}
 
   @Post('reports')
   @Version('1')
   @NoPolicy('sends a report to the Inbox of the workspace the credential acts in')
   @RequireScopes('inbox-reports:write')
-  @RequireFlag('inbox')
   // An agent reports what it found, a few times a run: well below a loop.
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @UseInterceptors(InboxReportImagesInterceptor)

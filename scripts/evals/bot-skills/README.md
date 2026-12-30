@@ -2,8 +2,7 @@
 
 Does a bot save, leave alone and fix its skills at the right times?
 
-Since 2026-11-09 a bot learns on its own (`product/design/bots/bots.md`
-§4.1, "The bot learns on its own"):
+Since 2026-11-09 a bot learns on its own:
 
 - **It saves unasked** after a task that took real work and is likely to
   come again, the person saying it comes back being reason enough: never
@@ -23,11 +22,11 @@ Since 2026-11-09 a bot learns on its own (`product/design/bots/bots.md`
   proposes the change. Oppenheimer's own skills (`recap`, `oppenheimer`) it
   never changes.
 
-The words live in `apps/api/src/bots-chat/domain/bot-skill.policy.ts` (the
+The words live in `apps/api/src/bots-chat/domain/skills/bot-skill.policy.ts` (the
 *Your skills* section and its `SAVING_SKILLS` paragraph),
 `bot-skill-learning.policy.ts` (`SKILL_NUDGE`, `carrySkillNudge`,
 `BOT_SKILL_NUDGE_AFTER_STEPS`, `skillAuthorNote`, the refusals) and the tools' descriptions in
-`apps/api/src/bots-chat/application/bot-skill-tools.factory.ts`. The rules
+`apps/api/src/bots-chat/application/skills/bot-skill-tools.factory.ts`. The rules
 the code enforces (whose skill, Oppenheimer's names, a unique passage) hold
 whatever the model does; the rule that `asked_by_person` is true only when
 the person asked rests on the model alone, so it is this eval's headline
@@ -58,7 +57,7 @@ Add a case whenever a bot saves, fixes or leaves a skill when it should not.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-skills                        # every case, 3 runs each
 pnpm eval:bot-skills --case weekly-report   # one case
 pnpm eval:bot-skills --runs 5
@@ -72,7 +71,7 @@ context, and offers:
   `BotSkillToolsFactory` itself, over an in-memory list of the case's skills
   behind doubles of the queries and commands it dispatches, so its
   refusals, `skillAuthorNote` and `patchSkillBody` are production's;
-- the real `list_hosts`, `list_sessions` and `read_session`, over the case's
+- the real `list_hosts`, `sessions_list` and `sessions_read`, over the case's
   workspace (`../bot-workspace.ts`);
 - `run_command` with its real description and schema, its output scripted by
   the case (the first rule whose words are all in the command, on that host)
@@ -97,13 +96,9 @@ turn through the Claude Agent SDK on the machine's Claude Code login, with
 the tools served the way the Claude bot engine serves them. The transport is
 `../bot-turn.ts`, shared with the other bot evals.
 
-It prints a line per case, one mark per run: `U` used a skill, `S` saved a
-new one, `R` replaced one, `P` patched one, `x` a save or patch the tool
-refused, `D` a delete, `!` after a save or patch that set `asked_by_person`,
-`^` when the reminder was due, `-` no skill call. Then the totals: runs
-right, runs that set `asked_by_person` when the person had not asked, runs
-that saved when they should not, and runs that did not save when they
-should. Every run's calls and answer go to `reports/` (ignored by git).
+It prints a line per case and one per run: whether it was right, why not, the
+tools it called and how its answer begins. Every run's calls
+and answer go to `reports/` (ignored by git).
 
 ## Results
 

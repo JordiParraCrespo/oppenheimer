@@ -1,10 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { HostNotFoundError } from '../../application/host-errors.factory';
 import { retryHostWrite } from '../../application/host-write-retry.policy';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
-import { HostErrors } from '../../domain/hosts.errors';
 import { HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { RenameHostCommand } from './rename-host.command';
 
@@ -28,7 +27,7 @@ export class RenameHostCommandHandler implements ICommandHandler<RenameHostComma
     return retryHostWrite(command.hostId, async () => {
       const found = await this.hosts.findOneById(command.scope, command.hostId);
       if (found.isNone()) {
-        throw new AppError(HostErrors.NOT_FOUND, { detail: `No host with id ${command.hostId}` });
+        throw new HostNotFoundError({ detail: `No host with id ${command.hostId}` });
       }
       const host = found.unwrap();
       host.rename(command.name);

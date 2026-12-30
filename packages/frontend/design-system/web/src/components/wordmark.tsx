@@ -5,7 +5,7 @@ import { cn } from '../lib/utils';
 
 /**
  * Wordmark — no logotype file exists, so the name is the mark: "Oppenheimer" in
- * SF Pro Display at 600 with -0.032em tracking, sized with `size` in px.
+ * Inter at 600 with -0.032em tracking, sized with `size` in px.
  *
  * When a real logo lands, swap the inside of this component; nothing else moves.
  */

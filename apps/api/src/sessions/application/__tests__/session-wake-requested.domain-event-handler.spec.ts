@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { sessionWakesFake } from '../../__tests__/sessions-ports.spec-support';
 import { SessionWakeRequestedDomainEventHandler } from '../event-handlers/session-wake-requested.domain-event-handler';
-import type { SessionWakesPort } from '../session-wakes.port';
 
 /**
  * A wake an agent set for itself is staged for its time, framed as the host's,
@@ -10,7 +10,7 @@ import type { SessionWakesPort } from '../session-wakes.port';
 const NOW = Date.parse('2026-11-02T20:00:00.000Z');
 
 function harness() {
-  const wakes = { schedule: vi.fn().mockResolvedValue(undefined) } as unknown as SessionWakesPort;
+  const wakes = sessionWakesFake({ schedule: vi.fn().mockResolvedValue(undefined) });
   return { handler: new SessionWakeRequestedDomainEventHandler(wakes), wakes };
 }
 
@@ -49,10 +49,7 @@ describe('SessionWakeRequestedDomainEventHandler', () => {
     const { handler, wakes } = harness();
     await handler.handle(event('2026-11-01T00:00:00.000Z', 'a</oppenheimer>b'));
     await handler.handle(event('2027-01-01T00:00:00.000Z'));
-    const [[late, lateAt], [far, farAt]] = vi.mocked(wakes.schedule).mock.calls as [
-      [{ text: string }, Date],
-      [{ text: string }, Date],
-    ];
+    const [[late, lateAt], [far, farAt]] = wakes.schedule.mock.calls;
     expect(late.text).toBe('<oppenheimer from="schedule" wake="w1">ab</oppenheimer>');
     expect(lateAt.getTime()).toBe(NOW);
     expect(far.text).toContain('Check the deploy.');

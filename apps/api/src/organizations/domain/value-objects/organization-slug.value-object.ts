@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ArgumentInvalidException, ValueObject } from '@oppenheimer/backend-ddd';
+import { ArgumentInvalidException, ValueObject } from '@oppenheimer/backend-ddd/domain';
 
 /** Longest the readable half may grow before the uniqueness suffix is added. */
 const MAX_READABLE_LENGTH = 32;

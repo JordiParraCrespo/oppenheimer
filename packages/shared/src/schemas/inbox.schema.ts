@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { offsetInstantSchema } from './scalars.js';
 
 /**
  * The Inbox: one place for what needs you. Its items are not stored, they are
@@ -14,7 +15,12 @@ export const INBOX_MARKS = ['done', 'low', 'snoozed', 'deleted'] as const;
 export const inboxMarkSchema = z.enum(INBOX_MARKS);
 export type InboxMark = z.infer<typeof inboxMarkSchema>;
 
-/** The most marks one read returns, the newest changed first. */
+/**
+ * The most marks `GET /inbox/marks` returns, the newest changed first. It is
+ * a look at what was changed lately, not what the Inbox composes with: an
+ * older mark past it still holds, and the Inbox reads its marks by key
+ * (`POST /inbox/marks/lookup`).
+ */
 export const INBOX_MARKS_MAX = 1_000;
 
 /** The longest item key the table holds. */
@@ -38,13 +44,29 @@ export const inboxItemKeySchema = z.string().max(INBOX_ITEM_KEY_MAX).regex(INBOX
 export const putInboxMarkSchema = z
   .object({
     mark: inboxMarkSchema,
-    until: z.string().datetime({ offset: true }).optional(),
+    until: offsetInstantSchema.optional(),
   })
   // A snooze needs `until`, and only a snooze takes one.
   .refine((value) => (value.mark === 'snoozed') === (value.until !== undefined), {
     path: ['until'],
   });
 export type PutInboxMarkDto = z.infer<typeof putInboxMarkSchema>;
+
+/**
+ * The most occurrences one lookup asks about. The Inbox asks for the keys of
+ * every item its sources hold, in as many lookups as that takes.
+ */
+export const INBOX_MARKS_LOOKUP_MAX = 200;
+
+/**
+ * `POST /inbox/marks/lookup`: the caller's marks on these occurrences, those
+ * still in force. An occurrence with no mark, or a snooze that has ended, is
+ * not in the answer.
+ */
+export const lookupInboxMarksSchema = z.object({
+  itemKeys: z.array(inboxItemKeySchema).min(1).max(INBOX_MARKS_LOOKUP_MAX),
+});
+export type LookupInboxMarksDto = z.infer<typeof lookupInboxMarksSchema>;
 
 /** The most occurrences one batch marks: more than the Inbox lists at once. */
 export const INBOX_MARKS_BATCH_MAX = 500;
@@ -58,7 +80,7 @@ export const putInboxMarksSchema = z
   .object({
     itemKeys: z.array(inboxItemKeySchema).min(1).max(INBOX_MARKS_BATCH_MAX),
     mark: inboxMarkSchema.nullable(),
-    until: z.string().datetime({ offset: true }).optional(),
+    until: offsetInstantSchema.optional(),
   })
   .refine((value) => (value.mark === 'snoozed') === (value.until !== undefined), {
     path: ['until'],
@@ -95,8 +117,8 @@ export const INBOX_REPORT_IMAGE_MIME_TYPES = [
 export type InboxReportImageMimeType = (typeof INBOX_REPORT_IMAGE_MIME_TYPES)[number];
 export const INBOX_REPORT_IMAGE_NAME_MAX = 255;
 
-/** The most reports one read returns, the newest first. */
-export const INBOX_REPORTS_MAX = 100;
+/** The most reports one page of `GET /inbox/reports` holds, and how many it holds unless asked. */
+export const INBOX_REPORTS_PAGE_MAX = 100;
 
 /**
  * The text fields of `POST /inbox/reports`, which is `multipart/form-data` so
@@ -123,9 +145,22 @@ export const answerInboxReportSchema = z.object({
 });
 export type AnswerInboxReportDto = z.infer<typeof answerInboxReportSchema>;
 
-/** `GET /inbox/reports?status=`: the open ones when it is left out. */
+/**
+ * `GET /inbox/reports?status=&limit=&cursor=`: one page of the reports in a
+ * status, the open ones when it is left out, newest first. `cursor` is the
+ * previous page's `meta.nextCursor`, opaque, for the same `status`; the walk
+ * goes by key, so a report answered or posted between two pages is neither
+ * skipped nor read twice.
+ */
 export const findInboxReportsSchema = z.object({
   status: inboxReportStatusSchema.optional(),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(INBOX_REPORTS_PAGE_MAX)
+    .default(INBOX_REPORTS_PAGE_MAX),
+  cursor: z.string().min(1).max(512).optional(),
 });
 export type FindInboxReportsDto = z.infer<typeof findInboxReportsSchema>;
 

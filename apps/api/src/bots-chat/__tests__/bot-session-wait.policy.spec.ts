@@ -1,4 +1,8 @@
-import { sessionWaitAnswer, sessionWaitOutcome } from '../domain/bot-session-wait.policy';
+import {
+  sessionWaitAnswer,
+  sessionWaitOutcome,
+  waitViewOf,
+} from '../domain/sessions/bot-session-wait.policy';
 
 /**
  * When a bot's in-turn wait on a session is over. What
@@ -39,5 +43,18 @@ describe('sessionWaitAnswer', () => {
     expect(sessionWaitAnswer('s-1', { settled: true, state: 'completed', turnSeq: 3 }, 12)).toMatch(
       /finished its task \(after 12s\)/,
     );
+  });
+});
+
+describe('waitViewOf', () => {
+  it('waits on the session’s latest task, or its close', () => {
+    expect(waitViewOf({ isResolved: true, latestTurn: null })).toEqual({
+      resolved: true,
+      latestTurn: null,
+    });
+    expect(waitViewOf({ isResolved: false, latestTurn: { seq: 2, state: 'failed' } })).toEqual({
+      resolved: false,
+      latestTurn: { seq: 2, state: 'failed' },
+    });
   });
 });

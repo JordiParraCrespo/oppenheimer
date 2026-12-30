@@ -5,7 +5,7 @@ import {
   AlertTitle,
   Button,
 } from '@oppenheimer/design-system-web';
-import { useErrorMessage } from '@oppenheimer/frontend-core/react';
+import { type ResolvedErrorMessage, useErrorMessage } from '@oppenheimer/frontend-core/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDismissible } from '../hooks/use-dismissible';
@@ -32,6 +32,19 @@ type ErrorAlertSource =
       error?: never;
       fallback?: never;
     };
+
+/** The sentence an alert shows and its reference; null when it has nothing to say. */
+function resolveSource(
+  source: ErrorAlertSource,
+  resolveError: ReturnType<typeof useErrorMessage>,
+): ResolvedErrorMessage | { message: string; correlationId?: string } | null {
+  if (source.message !== undefined) {
+    if (!source.message) return null;
+    return { message: source.message, correlationId: source.correlationId };
+  }
+  if (source.error === null || source.error === undefined) return null;
+  return resolveError(source.error, source.fallback);
+}
 
 /**
  * A failure, inline, where the reader still is: the destructive `Alert` with
@@ -68,14 +81,7 @@ export function ErrorAlert({
 }) {
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
-  const resolved =
-    source.message !== undefined
-      ? source.message
-        ? { message: source.message, correlationId: source.correlationId }
-        : null
-      : source.error === null || source.error === undefined
-        ? null
-        : resolveError(source.error, source.fallback);
+  const resolved = resolveSource(source, resolveError);
   const { dismissed, dismiss } = useDismissible(failureIdentity(source));
   if (!resolved || dismissed) return null;
   const { message, correlationId } = resolved;

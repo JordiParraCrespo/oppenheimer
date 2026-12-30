@@ -1,10 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
+import { WhatsappAccountNotFoundError } from '../../application/whatsapp-errors.factory';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
-import { WhatsappErrors } from '../../domain/whatsapp.errors';
 import { WHATSAPP_ACCOUNT_REPOSITORY } from '../../whatsapp.di-tokens';
 import { UpdateWhatsappAccountCommand } from './update-whatsapp-account.command';
 
@@ -31,7 +30,7 @@ export class UpdateWhatsappAccountCommandHandler
   }: UpdateWhatsappAccountCommand): Promise<AggregateID> {
     const found = await this.accounts.findOwnById(scope, accountId);
     if (found.isNone()) {
-      throw new AppError(WhatsappErrors.ACCOUNT_NOT_FOUND, { extensions: { accountId } });
+      throw new WhatsappAccountNotFoundError({ extensions: { accountId } });
     }
     const account = found.unwrap();
     if (answeringBotId)

@@ -1,14 +1,14 @@
 // Open a session in the desktop app, type into it, read the echo readout.
 
 import { readFileSync } from 'node:fs';
-import { _electron as electron } from 'playwright-core';
+import { appDir, electron, executablePath } from './desktop.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
 const account = JSON.parse(readFileSync(`${here}../account.json`, 'utf8'));
 const [sessionId, label] = process.argv.slice(2);
 const app = await electron.launch({
-  executablePath: `${here}node_modules/electron/dist/electron`,
-  args: [`${here}src/main.cjs`, '--no-sandbox'],
+  executablePath,
+  args: [appDir, '--no-sandbox'],
   env: { ...process.env },
 });
 const page = await app.firstWindow();

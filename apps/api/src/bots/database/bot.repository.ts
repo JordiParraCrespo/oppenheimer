@@ -1,32 +1,42 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import { foreignKeyViolationOf, uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
-import { BotMapper } from '../bot.mapper';
-import { BotDocumentMapper } from '../bot-document.mapper';
-import { BotSkillMapper } from '../bot-skill.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotEntity } from '../domain/bot.entity';
 import type { Placement } from '../domain/bot.types';
-import type { BotDocumentEntity } from '../domain/bot-document.entity';
-import { placeInOrder } from '../domain/bot-order.policy';
+import { comparableBotName } from '../domain/bot-list.policy';
+import type { BotDocumentEntity } from '../domain/documents/bot-document.entity';
+import { placeInOrder } from '../domain/sidebar/bot-order.policy';
+import { BotMapper } from './bot.mapper';
 import { BotOrmEntity } from './bot.orm-entity';
 import type {
   BotDeleteBinding,
   BotInsertOptions,
+  BotListFilter,
+  BotListPage,
   BotRepositoryPort,
   BotWriteOutcome,
+  SoleBotsByName,
 } from './bot.repository.port';
+import { BotDocumentMapper } from './bot-document.mapper';
 import { BotDocumentOrmEntity } from './bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from './bot-document-revision.orm-entity';
 import { BotGroupOrmEntity } from './bot-group.orm-entity';
+import { BotSkillMapper } from './bot-skill.mapper';
 import { BotSkillOrmEntity } from './bot-skill.orm-entity';
 
-const FOREIGN_KEY_VIOLATION = '23503';
-const UNIQUE_VIOLATION = '23505';
+/** `comparableBotName` in SQL, of the `bot` a query reads. */
+const COMPARABLE_NAME_SQL = `REGEXP_REPLACE(REGEXP_REPLACE(LOWER(bot.name), '^[[:space:]]+|[[:space:]]+$', '', 'g'),
+          '[[:space:]_-]+', ' ', 'g')`;
+
+/** Matches no row: what an empty `ids` filter asks for. */
+export const NO_ID = '00000000-0000-0000-0000-000000000000';
 
 @Injectable()
 export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements BotRepositoryPort {
@@ -46,13 +56,64 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
   }
 
   async findAll(scope: AccessScope): Promise<BotEntity[]> {
-    // The Employees order, which every list of bots draws: the groups by
-    // their position, Ungrouped after them, each group's bots by position.
-    // The groups break a tie as `BotGroupRepository.findAll` does (position,
-    // createdAt, id), so this and the groups read the console sorts by never
-    // disagree, and a group's bots stay together. IDX_bot_group_position,
-    // and UQ_bot_group_organization_id for the join.
-    const records = await this.scopedQuery(scope)
+    const records = await this.employeesOrder(scope).getMany();
+    return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  async findPage(
+    scope: AccessScope,
+    filter: BotListFilter,
+    offset: number,
+    limit: number,
+  ): Promise<BotListPage> {
+    const query = this.employeesOrder(scope);
+    if (filter.q) query.andWhere('bot.name ILIKE :pattern', { pattern: likeContains(filter.q) });
+    if (filter.ids) query.andWhere('bot.id IN (:...ids)', { ids: [...filter.ids, NO_ID] });
+    if (filter.names) {
+      // The empty name is no bot's, so an empty list keeps none.
+      query.andWhere(`${COMPARABLE_NAME_SQL} IN (:...names)`, {
+        names: [...filter.names.map(comparableBotName), ''],
+      });
+    }
+    if (filter.createdByUserId) {
+      query.andWhere('bot.createdByUserId = :createdBy', { createdBy: filter.createdByUserId });
+    }
+    // Plain OFFSET and LIMIT: the join adds no rows, so no TypeORM paging subquery is needed.
+    const total = await query.clone().getCount();
+    const records = await query.offset(offset).limit(limit).getMany();
+    return { items: records.map((record) => this.mapper.toDomain(record)), total };
+  }
+
+  async findSoleByNames(
+    scope: AccessScope,
+    names: readonly string[],
+    createdByUserId: string,
+  ): Promise<SoleBotsByName> {
+    const wanted = [...new Set(names.map(comparableBotName))];
+    if (wanted.length === 0) return new Map();
+    // A group is kept only when it is one bot, so each MIN is that bot's own.
+    const rows = await this.scopedQuery(scope)
+      .select(COMPARABLE_NAME_SQL, 'comparable')
+      .addSelect('MIN(CAST(bot.id AS text))', 'id')
+      .addSelect('MIN(bot.name)', 'name')
+      .andWhere('bot.createdByUserId = :createdBy', { createdBy: createdByUserId })
+      .andWhere(`${COMPARABLE_NAME_SQL} IN (:...names)`, { names: wanted })
+      .groupBy(COMPARABLE_NAME_SQL)
+      .having('COUNT(*) = 1')
+      .getRawMany<{ comparable: string; id: string; name: string }>();
+    return new Map(rows.map(({ comparable, id, name }) => [comparable, { id, name }]));
+  }
+
+  /**
+   * The Employees order, which every list of bots draws: the groups by their
+   * position, Ungrouped after them, each group's bots by position. The groups
+   * break a tie as `BotGroupRepository.findAll` does (position, createdAt,
+   * id), so this and the groups read the console sorts by never disagree, and
+   * a group's bots stay together. IDX_bot_group_position, and
+   * UQ_bot_group_organization_id for the join.
+   */
+  private employeesOrder(scope: AccessScope) {
+    return this.scopedQuery(scope)
       .leftJoin(
         BotGroupOrmEntity,
         'botGroup',
@@ -63,9 +124,7 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
       .addOrderBy('bot.groupId', 'ASC', 'NULLS LAST')
       .addOrderBy('bot.position', 'ASC')
       .addOrderBy('bot.createdAt', 'ASC')
-      .addOrderBy('bot.id', 'ASC')
-      .getMany();
-    return records.map((record) => this.mapper.toDomain(record));
+      .addOrderBy('bot.id', 'ASC');
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<BotEntity>> {
@@ -96,6 +155,12 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
   async findForTurn(organizationId: string, botId: string): Promise<Option<BotEntity>> {
     // UQ_bot_organization_id.
     const record = await this.repository.findOne({ where: { organizationId, id: botId } });
+    return record ? Some(this.mapper.toDomain(record)) : None;
+  }
+
+  async findForHomeHost(hostId: string, botId: string): Promise<Option<BotEntity>> {
+    // The primary key; the host is a condition on that one row.
+    const record = await this.repository.findOne({ where: { id: botId, homeHostId: hostId } });
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
@@ -133,8 +198,11 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
             .insert(this.documents.revisionToRecord(revision));
         }
       }
-      for (const skill of skills) {
-        await manager.getRepository(BotSkillOrmEntity).insert(this.skills.toPersistence(skill));
+      if (skills.length > 0) {
+        // At most BOT_SKILLS_MAX rows.
+        await manager
+          .getRepository(BotSkillOrmEntity)
+          .insert(skills.map((skill) => this.skills.toPersistence(skill)));
       }
       if (copyOf) {
         await this.copies.copyWithin(manager, {
@@ -159,6 +227,16 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
         if (rows[0]?.permission !== creator.permission) {
           throw new CreatorChanged();
         }
+      }
+      if (copyOf) {
+        // What was copied above was all of it only if the source was still there:
+        // deleted first, its tool decisions and rules would be missing from the
+        // copy. Taken last for the reason the creator's lock is.
+        const rows: unknown[] = await manager.query(
+          `SELECT 1 FROM bot WHERE "organizationId" = $1 AND id = $2 FOR KEY SHARE`,
+          [bot.organizationId, copyOf],
+        );
+        if (rows.length === 0) throw new SourceGone();
       }
       await this.outbox.stageEvents(
         manager,
@@ -202,7 +280,7 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
       await this.repository.delete({ id: bot.id, organizationId: bot.organizationId });
       return 'deleted';
     } catch (error) {
-      const constraint = constraintOf(error);
+      const constraint = foreignKeyViolationOf(error);
       if (constraint === 'FK_telegram_account_answering_bot') return { boundTo: 'telegram' };
       if (
         constraint === 'FK_whatsapp_account_answering_bot' ||
@@ -215,9 +293,10 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
 
   /**
    * One transaction; a group deleted under the write answers `group-missing`,
-   * a creation whose idempotency key another write already used `taken`, and
-   * one whose creator was deleted or changed level `creator-changed` (the
-   * whole transaction rolled back), not a 500.
+   * a creation whose idempotency key another write already used `taken`, one
+   * whose creator was deleted or changed level `creator-changed`, and a
+   * duplicate whose source was deleted `missing` (the whole transaction rolled
+   * back), not a 500.
    */
   private async writing(
     work: (manager: EntityManager) => Promise<BotWriteOutcome>,
@@ -226,10 +305,12 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
       // The outbox's transaction, so what an insert stages wakes the relay once it commits.
       return await this.outbox.transaction(work);
     } catch (error) {
-      if (violated(error, FOREIGN_KEY_VIOLATION, 'FK_bot_group')) return 'group-missing';
-      if (violated(error, UNIQUE_VIOLATION, 'UQ_bot_organization_idempotency')) return 'taken';
+      if (error instanceof SourceGone) return 'missing';
       if (error instanceof CreatorChanged) return 'creator-changed';
-      if (violated(error, FOREIGN_KEY_VIOLATION, 'FK_bot_created_by_bot')) return 'creator-changed';
+      if (uniqueViolationOf(error) === 'UQ_bot_organization_idempotency') return 'taken';
+      const missing = foreignKeyViolationOf(error);
+      if (missing === 'FK_bot_group') return 'group-missing';
+      if (missing === 'FK_bot_created_by_bot') return 'creator-changed';
       throw error;
     }
   }
@@ -237,6 +318,9 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
 
 /** Rolls a creation back when its creator no longer holds the level it was checked at. */
 class CreatorChanged extends Error {}
+
+/** Rolls a duplicate back when the bot it copies was deleted under it. */
+class SourceGone extends Error {}
 
 /**
  * Put `botId` at `at` among its group's bots and renumber the group 0…n-1,
@@ -280,19 +364,4 @@ export async function renumber(
       WHERE t.id = o.id AND t."position" <> o.ordinality - 1`,
     [order],
   );
-}
-
-export function violated(error: unknown, code: string, constraint: string): boolean {
-  const driver = (error as { driverError?: { code?: string; constraint?: string } }).driverError;
-  const own = error as { code?: string; constraint?: string };
-  return (
-    (driver?.code ?? own.code) === code && (driver?.constraint ?? own.constraint) === constraint
-  );
-}
-
-/** The constraint a refused write broke, as Postgres names it; null for anything else. */
-function constraintOf(error: unknown): string | null {
-  const own = error as { constraint?: unknown; driverError?: { constraint?: unknown } };
-  const name = own.driverError?.constraint ?? own.constraint;
-  return typeof name === 'string' ? name : null;
 }

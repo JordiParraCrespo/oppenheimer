@@ -1,5 +1,5 @@
 import type { Option } from 'oxide.ts';
-import type { SessionShareEntity } from '../domain/session-share.entity';
+import type { SessionShareEntity } from '../domain/sharing/session-share.entity';
 
 /**
  * The share of a session. Unscoped by design: the owner's slices load the
@@ -14,6 +14,12 @@ export interface SessionShareRepositoryPort {
    * address; the answer is the row as stored.
    */
   upsert(share: SessionShareEntity): Promise<SessionShareEntity>;
+  /**
+   * Stores who a `people` share names and nothing else of it, so an edit loaded
+   * before the share was narrowed cannot widen it again. `false` when it is no
+   * longer there to name anyone: stopped, which this must not undo, or a link now.
+   */
+  updatePeople(share: SessionShareEntity): Promise<boolean>;
   findOneBySession(organizationId: string, sessionId: string): Promise<Option<SessionShareEntity>>;
   findOneBySlug(slug: string): Promise<Option<SessionShareEntity>>;
   findOneById(id: string): Promise<Option<SessionShareEntity>>;

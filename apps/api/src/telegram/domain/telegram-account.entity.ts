@@ -3,8 +3,9 @@ import {
   AggregateRoot,
   ArgumentInvalidException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { TELEGRAM_LABEL_MAX, type TelegramAccountStatus } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { type TelegramTokenRefusal, telegramTokenRefusal } from './telegram-token.policy';
 
 export interface TelegramAccountProps {
@@ -36,7 +37,7 @@ export interface TelegramAccountProps {
 }
 
 /** How long a `start` link records the owner. */
-export const TELEGRAM_OWNER_LINK_TTL_MS = 10 * 60_000;
+export const TELEGRAM_OWNER_LINK_TTL_MS = Duration.minutes(10).toMilliseconds();
 
 /** A `start` link's code as stored: never the code itself. */
 export function hashTelegramOwnerCode(code: string): string {
@@ -157,7 +158,9 @@ export class TelegramAccountEntity extends AggregateRoot<TelegramAccountProps> {
    */
   openOwnerLink(now: Date): { code: string; expiresAt: Date } {
     const code = randomBytes(16).toString('base64url');
-    const expiresAt = new Date(now.getTime() + TELEGRAM_OWNER_LINK_TTL_MS);
+    const expiresAt = Time.fromDate(now)
+      .add(Duration.milliseconds(TELEGRAM_OWNER_LINK_TTL_MS))
+      .toDate();
     this.props.ownerLinkCodeHash = hashTelegramOwnerCode(code);
     this.props.ownerLinkExpiresAt = expiresAt;
     this.setUpdatedAt(now);

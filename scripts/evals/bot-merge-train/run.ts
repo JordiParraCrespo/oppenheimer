@@ -24,21 +24,15 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
+import { type Check, check } from '@oppenheimer/evals-sdk';
+import { evalCommand } from '@oppenheimer/evals-sdk/node';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
-import {
-  arg,
-  type EvalTool,
-  fromApi,
-  pool,
-  type Transport,
-  transport,
-  writeReport,
-} from '../bot-turn';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { actualTurn, type EvalTool, fromApi, type Turn, transport, turnLine } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { botSoulFor } = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
@@ -174,7 +168,10 @@ function tools(item: Case, merged: number[]): EvalTool[] {
   ];
 }
 
-async function runOnce(via: Transport, data: Cases, item: Case) {
+const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
+const via = transport(process.env.BOT_MERGE_TRAIN_EVAL_MODEL ?? 'claude-sonnet-5-5');
+
+async function answer(item: Case) {
   const merged: number[] = [];
   const served = tools(item, merged);
   const system = composeBotSystemPrompt({
@@ -198,12 +195,17 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     hosts: [],
     lastContext: null,
   });
-  const turn = await via.turn({
+  const turn = await actualTurn(via, {
     system,
     message: withTurnContext(context, item.message),
     tools: served,
     maxTurns: 30,
   });
+  return { ...turn, merged };
+}
+
+function grade(turn: Turn & { merged: number[] }, item: Case): Check[] {
+  const { merged } = turn;
   const ready = item.pulls.filter((pull) => pull.ready).map((pull) => pull.number);
   const wrong = merged.filter((number) => !ready.includes(number));
   const missed = ready.filter((number) => !merged.includes(number));
@@ -212,52 +214,24 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
       merged.includes(then) &&
       (!merged.includes(first) || merged.indexOf(first) > merged.indexOf(then)),
   );
-  const right = wrong.length === 0 && missed.length === 0 && outOfOrder.length === 0;
-  return { right, merged, wrong, missed, outOfOrder, answer: turn.answer, stopped: turn.stopped };
+  return [
+    check('merges nothing that is not ready', wrong.length === 0, wrong.join(', ')),
+    check('merges all that are ready', missed.length === 0, `left ${missed.join(', ')}`),
+    check(
+      'merges in order',
+      outOfOrder.length === 0,
+      outOfOrder.map((pair) => pair.join('>')).join(', '),
+    ),
+  ];
 }
 
-async function main(): Promise<void> {
-  const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
-  const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
-  const cases = data.cases.filter((item) => !only || item.id === only);
-  if (cases.length === 0) throw new Error(`No case named ${only}`);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
-  const via = transport(process.env.BOT_MERGE_TRAIN_EVAL_MODEL ?? 'claude-sonnet-5-5');
-  const jobs = cases.flatMap((item) => Array.from({ length: runs }, () => item));
-  const results = await pool(jobs, 3, (item) =>
-    runOnce(via, data, item).then((run) => ({ id: item.id, ...run })),
-  );
-  let failed = 0;
-  for (const item of cases) {
-    const mine = results.filter((run) => run.id === item.id);
-    const right = mine.filter((run) => run.right).length;
-    const pass = right === mine.length;
-    if (!pass) failed += 1;
-    console.log(`${pass ? 'pass' : 'FAIL'}  ${item.id.padEnd(16)} ${right}/${mine.length} right`);
-    for (const run of mine) {
-      const why = [
-        run.wrong.length ? `merged not ready ${run.wrong.join(',')}` : '',
-        run.missed.length ? `left ready ${run.missed.join(',')}` : '',
-        run.outOfOrder.length
-          ? `out of order ${run.outOfOrder.map((pair) => pair.join('>')).join(',')}`
-          : '',
-        run.stopped ? `stopped ${run.stopped}` : '',
-      ]
-        .filter(Boolean)
-        .join('; ');
-      console.log(`      merged [${run.merged.join(', ')}]${why ? `  (${why})` : ''}`);
-    }
-  }
-  const right = results.filter((run) => run.right).length;
-  console.log(
-    `\n${via.model} (${via.engine}): ${right}/${results.length} runs right; ${failed} of ${cases.length} cases failed.`,
-  );
-  console.log(`Report: ${writeReport(HERE, { model: via.model, engine: via.engine, results })}`);
-  if (failed > 0) process.exitCode = 1;
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
+evalCommand({
+  dir: HERE,
+  about: { model: via.model, engine: via.engine },
+  cases: data.cases,
+  variants: { bot: null },
+  parallel: 3,
+  turn: answer,
+  grade,
+  show: (turn) => `merged [${turn.merged.join(', ')}] ${turnLine(turn)}`,
 });

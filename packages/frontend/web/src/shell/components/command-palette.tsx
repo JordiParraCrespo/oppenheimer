@@ -6,10 +6,10 @@ import {
   CommandItem,
   CommandList,
 } from '@oppenheimer/design-system-web';
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useAuthorizedNav } from '../hooks/use-authorized-nav';
-import { useHotkey } from '../hooks/use-hotkey';
 
 /**
  * ⌘K: jumps to the rows the sidebar lists, from the same authorized nav.
@@ -24,7 +24,9 @@ export function CommandPalette({
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  useHotkey(() => onOpenChange(!open));
+  useHotkey({ default: 'Control+K', alternates: ['Meta+K'] }, () => onOpenChange(!open), {
+    stopPropagation: false,
+  });
 
   const entries = useAuthorizedNav();
 

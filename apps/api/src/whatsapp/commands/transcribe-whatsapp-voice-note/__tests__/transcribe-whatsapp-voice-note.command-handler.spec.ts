@@ -5,8 +5,14 @@
  * pass on rather than a throw. The wake that dispatches it is
  * `bot-whatsapp-wake.integration.spec.ts`.
  */
+
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import {
+  whatsappAccountRepositoryFake,
+  whatsappDeviceFake,
+  whatsappMessageRepositoryFake,
+} from '../../../__tests__/whatsapp-ports.spec-support';
 import 'reflect-metadata';
-import type { CommandBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -109,23 +115,21 @@ function setup(opts: {
         opts.device ?? { kind: 'fetched' as const, data: NOTE, mimetype: 'audio/ogg; codecs=opus' },
     ),
   };
-  const commandBus = {
-    execute: vi.fn(
-      opts.heard ??
-        (async () => ({
-          text: 'Call the bank tomorrow',
-          raw: '',
-          provider: 'speech_key',
-          polished: true,
-        })),
-    ),
-  };
+  const hear =
+    opts.heard ??
+    (async () => ({
+      text: 'Call the bank tomorrow',
+      raw: '',
+      provider: 'speech_key',
+      polished: true,
+    }));
+  const commandBus = commandBusFake(async () => hear());
   const handler = new TranscribeWhatsappVoiceNoteCommandHandler(
-    accounts as WhatsappAccountRepositoryPort,
-    messages as WhatsappMessageRepositoryPort,
-    device as WhatsappDevicePort,
+    whatsappAccountRepositoryFake(accounts),
+    whatsappMessageRepositoryFake(messages),
+    whatsappDeviceFake(device),
     new OggOpusVoiceNoteDecoderAdapter(),
-    commandBus as unknown as CommandBus,
+    commandBus,
   );
   const run = () =>
     handler.execute(
@@ -150,8 +154,8 @@ describe('TranscribeWhatsappVoiceNoteCommandHandler', () => {
       '34600999888@s.whatsapp.net',
       '3EB0V',
     );
-    const [sent] = (commandBus.execute.mock.calls[0] ?? []) as unknown as [TranscribeVoiceCommand];
-    expect(sent).toBeInstanceOf(TranscribeVoiceCommand);
+    const sent: unknown = commandBus.execute.mock.calls[0]?.[0];
+    if (!(sent instanceof TranscribeVoiceCommand)) throw new Error('No voice command was sent');
     expect(sent.organizationId).toBe(ORG);
     expect(isPcmWav(sent.audio ?? Buffer.alloc(0))).toBe(true);
     // One second at 16 kHz, 16 bits: what the speech model is sent.

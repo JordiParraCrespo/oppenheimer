@@ -1,9 +1,9 @@
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { GithubInstallationMapper } from '../database/github-installation.mapper';
 import { GithubInstallationOrmEntity } from '../database/github-installation.orm-entity';
 import { GithubInstallationRepository } from '../database/github-installation.repository';
-import { GithubInstallationMapper } from '../github-installation.mapper';
 
 /**
  * The GitHub installation table, against a real Postgres.

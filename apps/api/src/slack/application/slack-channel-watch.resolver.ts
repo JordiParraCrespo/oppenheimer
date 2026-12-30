@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { CommandBus } from '@nestjs/cqrs';
 import { slackSubjectRef } from '@oppenheimer/shared/automations';
-import type { WatchedSubject } from '../../automations/domain/automation-read.types';
-import { FindWatchedSubjectsQuery } from '../../automations/queries/find-watched-subjects/find-watched-subjects.query';
+import type { WatchedSubjectsPort } from '../../inbound-events/application/watched-subjects.port';
 import { ReceiveInboundDeliveryCommand } from '../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import { WATCHED_SUBJECTS } from '../../inbound-events/inbound-events.di-tokens';
 import type { SlackAccountRepositoryPort } from '../database/slack-account.repository.port';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
 import {
@@ -33,7 +33,7 @@ import { SLACK_ACCOUNT_REPOSITORY } from '../slack.di-tokens';
 export class SlackChannelWatchResolver {
   constructor(
     private readonly commandBus: CommandBus,
-    private readonly queryBus: QueryBus,
+    @Inject(WATCHED_SUBJECTS) private readonly subjects: WatchedSubjectsPort,
     @Inject(SLACK_ACCOUNT_REPOSITORY) private readonly accounts: SlackAccountRepositoryPort,
   ) {}
 
@@ -82,15 +82,10 @@ export class SlackChannelWatchResolver {
   }
 
   private async watched(account: SlackAccountEntity, channel: string): Promise<boolean> {
-    const watching = await this.queryBus.execute<FindWatchedSubjectsQuery, WatchedSubject[]>(
-      new FindWatchedSubjectsQuery({
-        source: 'slack',
-        only: {
-          organizationId: account.organizationId,
-          subjectRef: slackSubjectRef(account.id, channel),
-        },
-      }),
-    );
+    const watching = await this.subjects.findWatchedSubjects('slack', {
+      organizationId: account.organizationId,
+      subjectRef: slackSubjectRef(account.id, channel),
+    });
     return watching.length > 0;
   }
 }

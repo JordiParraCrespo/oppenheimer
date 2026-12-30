@@ -22,7 +22,7 @@
  * membership). The role routes (`create-role` and the rest) are not mounted:
  * dynamic access control is off.
  *
- * `product/design/foundations/auth.md`: workspaces are personal, with no roster,
+ * Workspaces are personal, with no roster,
  * invitations or teams in the console; this is the server holding the same
  * line. Opening one again is the teams slice's decision.
  */
@@ -48,3 +48,24 @@ export const CLOSED_ORGANIZATION_PATHS = [
   '/organization/add-team-member',
   '/organization/remove-team-member',
 ] as const;
+
+/**
+ * `multiSession`'s routes, closed for the same reason (`disabledPaths`, 404):
+ * `list-device-sessions` answers every account's session token to the page,
+ * and `set-active` and `revoke` take one. The page holds none: the auth
+ * façade's `/v1/auth/device-accounts` lists, adopts and signs out by user id,
+ * and the account selection middleware picks the session per request.
+ */
+export const CLOSED_MULTI_SESSION_PATHS = [
+  '/multi-session/list-device-sessions',
+  '/multi-session/set-active',
+  '/multi-session/revoke',
+] as const;
+
+/**
+ * The admin plugin's own account delete, closed (404): it removes the sign-ins
+ * and then the row, knowing nothing of what the account holds, so a refused
+ * one leaves a person who cannot sign in. `DELETE /v1/admin/users/{id}` is the
+ * one door.
+ */
+export const CLOSED_ADMIN_PATHS = ['/admin/remove-user'] as const;

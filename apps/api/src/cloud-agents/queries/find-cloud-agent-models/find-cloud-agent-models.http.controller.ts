@@ -33,6 +33,7 @@ export class FindCloudAgentModelsHttpController {
       'Asked of the vendor on the caller’s key and kept for an hour. The vendor’s own default is not listed: a launch with no model runs on it.',
   })
   @ApiParam({ name: 'provider', enum: ['cursor'] })
+  // Bounded: the vendor's own model catalog, one call, cached
   @ApiResponse({ status: 200, type: [CloudAgentModelResponseDto] })
   @CloudAgentVendorProblemResponses()
   @ApiProblemResponse({ status: 404, description: 'No such provider', code: 'CLOUD_AGENTS_011' })

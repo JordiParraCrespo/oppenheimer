@@ -90,7 +90,7 @@ function VoiceRecorderBar({
         aria-label={labels?.cancel ?? 'Cancel voice recording'}
         size="sm"
         onClick={onCancel}
-        className="bg-hover-surface text-fg hover:bg-control-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-ring"
+        className="bg-hover-surface text-fg hover:bg-control-hover hover:text-fg"
       >
         <XIcon />
       </IconButton>
@@ -99,7 +99,6 @@ function VoiceRecorderBar({
         variant="primary"
         size="sm"
         onClick={onStop}
-        className="focus-visible:ring-3 focus-visible:ring-ring"
       >
         <ArrowUpIcon aria-hidden strokeWidth={2.2} />
       </IconButton>
@@ -141,8 +140,7 @@ function DictationButton({
  * Dictation, as a field's host takes it: the mic, the recorder while it is
  * recording or transcribing, and what went wrong last. The kit fills it
  * (`dictationSlots`); every host — `DictationFrame`, `Composer`,
- * `ChatComposer`, `DiffCommentDraft`, `ReviewDecision` — places the three
- * and knows nothing else about dictation.
+ * `ChatComposer` — places the three and knows nothing else about dictation.
  */
 interface DictationSlot {
   /** The `DictationButton`; absent, the host draws no mic. */

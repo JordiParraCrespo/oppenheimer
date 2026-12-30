@@ -5,7 +5,8 @@
  * with no pull request and events that wake nobody are dropped before any read.
  * What each wake does is `wake-on-pull-request.command-handler.spec.ts`.
  */
-import type { CommandBus } from '@nestjs/cqrs';
+import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { botSubscriptionRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { WakeOnPullRequestCommand } from '../../commands/wake-on-pull-request/wake-on-pull-request.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import { BotPullRequestWakeDomainEventHandler } from '../event-handlers/bot-pull-request-wake.domain-event-handler';
@@ -17,8 +18,8 @@ function harness(ids: string[], execute = vi.fn(async (_command: unknown) => und
     ),
   };
   const handler = new BotPullRequestWakeDomainEventHandler(
-    subscriptions as unknown as BotSubscriptionRepositoryPort,
-    { execute } as unknown as CommandBus,
+    botSubscriptionRepositoryFake(subscriptions),
+    commandBusFake(execute),
   );
   return { handler, subscriptions, execute };
 }
@@ -80,6 +81,7 @@ describe('BotPullRequestWakeDomainEventHandler', () => {
       if ((command as WakeOnPullRequestCommand).subscriptionId === 'sub-1') {
         throw new Error('database down');
       }
+      return undefined;
     });
     const { handler } = harness(['sub-1', 'sub-2'], execute);
     await expect(handler.handle(event())).rejects.toThrow('database down');

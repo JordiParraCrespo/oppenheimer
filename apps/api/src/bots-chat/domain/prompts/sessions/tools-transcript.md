@@ -22,7 +22,7 @@ its host refused the read (the session may no longer be on it)
 
 <!-- fragment: page-try-again -->
 
-Try again later; read_session reads its log meanwhile.
+Try again later; sessions_read with from: log reads its log meanwhile.
 
 <!-- fragment: page-unreadable -->
 
@@ -42,7 +42,7 @@ Its conversation started over since your cursor, so this reads it from its start
 
 <!-- fragment: page-earlier-turns -->
 
-Earlier turns came before these: read_session_transcript with from "start" reads the conversation from its first turn.
+Earlier turns came before these: sessions_read with position "start" reads the conversation from its first turn.
 
 <!-- fragment: page-partial -->
 
@@ -58,7 +58,7 @@ That is all so far. To read what comes next later, pass cursor "{{nextCursor}}".
 
 <!-- fragment: page-more -->
 
-More follows: read_session_transcript with cursor "{{nextCursor}}".
+More follows: sessions_read with cursor "{{nextCursor}}".
 
 <!-- fragment: page-continued -->
 
@@ -66,4 +66,4 @@ This picks up where your last read of the page stopped (at [continued] when that
 
 <!-- fragment: page-resume -->
 
-The page goes on past what one answer holds: it stops at [continues]. read_session_transcript with cursor "{{resumeCursor}}" reads on from exactly there, without skipping or repeating any text.
+The page goes on past what one answer holds: it stops at [continues]. sessions_read with cursor "{{resumeCursor}}" reads on from exactly there, without skipping or repeating any text.

@@ -87,6 +87,10 @@ export function toAppError(error: unknown, fallback: ErrorDefinition): AppError 
   });
 }
 
+function firstText(...values: unknown[]): string | undefined {
+  return values.find((value) => typeof value === 'string');
+}
+
 function appErrorOf(
   fallback: ErrorDefinition,
   failure: { status?: number; code?: unknown; body: unknown; cause: unknown },
@@ -99,12 +103,7 @@ function appErrorOf(
   // Better Auth answers with `{ code, message }` rather than a problem
   // document; its code is still the one thing the resolver can translate.
   const bodyCode = (body as { code?: unknown } | undefined)?.code;
-  const code =
-    typeof failure.code === 'string'
-      ? failure.code
-      : typeof bodyCode === 'string'
-        ? bodyCode
-        : undefined;
+  const code = firstText(failure.code, bodyCode);
 
   return new AppError(code ? { ...fallback, code } : fallback, { status, cause });
 }
@@ -184,9 +183,9 @@ export interface ApiCall {
  * repository method declares, named once, beside its signature.
  *
  * ```ts
- * findAll(): Promise<ProjectEntity[]> {
- *   return callApi(ProjectsErrors.FETCH_LIST_FAILED, async (api) =>
- *     (await api.body(heyApiSdk.findProjects())).map(toEntity),
+ * findById(id: string): Promise<ProjectEntity> {
+ *   return callApi(ProjectsErrors.FETCH_FAILED, async (api) =>
+ *     toEntity(await api.body(heyApiSdk.findProject({ path: { id } }))),
  *   );
  * }
  * ```

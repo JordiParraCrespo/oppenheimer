@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { OutboxService, uniqueViolationOf } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { WHATSAPP_OWNER_CODE_ATTEMPTS } from '../domain/whatsapp-owner-code.policy';
 import { WhatsappResource } from '../whatsapp.resource';
-import { WhatsappAccountMapper } from '../whatsapp-account.mapper';
+import { WhatsappAccountMapper } from './whatsapp-account.mapper';
 import { WhatsappAccountOrmEntity } from './whatsapp-account.orm-entity';
 import type { WhatsappAccountRepositoryPort } from './whatsapp-account.repository.port';
 
@@ -22,6 +23,7 @@ export class WhatsappAccountRepository
     @InjectRepository(WhatsappAccountOrmEntity)
     protected readonly repository: Repository<WhatsappAccountOrmEntity>,
     private readonly mapper: WhatsappAccountMapper,
+    private readonly outbox: OutboxService,
   ) {
     super();
   }
@@ -52,8 +54,14 @@ export class WhatsappAccountRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async insert(account: WhatsappAccountEntity): Promise<void> {
-    await this.repository.insert(this.mapper.toPersistence(account));
+  async insert(account: WhatsappAccountEntity): Promise<boolean> {
+    try {
+      await this.repository.insert(this.mapper.toPersistence(account));
+      return true;
+    } catch (error) {
+      if (uniqueViolationOf(error) === 'UQ_whatsapp_account_host') return false;
+      throw error;
+    }
   }
 
   async save(account: WhatsappAccountEntity): Promise<void> {
@@ -62,6 +70,7 @@ export class WhatsappAccountRepository
       organizationId,
       userId,
       hostId: _hostId,
+      label: _label,
       answeringBotId: _answeringBotId,
       ownerPhone: _ownerPhone,
       ownerPendingPhone: _ownerPendingPhone,
@@ -73,21 +82,36 @@ export class WhatsappAccountRepository
       ownerMovedToldAt: _ownerMovedToldAt,
       ...changes
     } = this.mapper.toPersistence(account);
+    await this.outbox.writeWithEvents([account], async (manager) => {
+      await manager.getRepository(WhatsappAccountOrmEntity).update(
+        { id, organizationId, userId },
+        account.ownerForgotten
+          ? {
+              ...changes,
+              ownerPhone: null,
+              ownerPendingPhone: null,
+              ownerCodeHash: null,
+              ownerCodeExpiresAt: null,
+              ownerCodeAttempts: 0,
+              ownerConfirmedAt: null,
+              ownerMovedAt: null,
+              ownerMovedToldAt: null,
+            }
+          : changes,
+      );
+    });
+  }
+
+  async saveRepair(account: WhatsappAccountEntity): Promise<void> {
     await this.repository.update(
-      { id, organizationId, userId },
-      account.ownerForgotten
-        ? {
-            ...changes,
-            ownerPhone: null,
-            ownerPendingPhone: null,
-            ownerCodeHash: null,
-            ownerCodeExpiresAt: null,
-            ownerCodeAttempts: 0,
-            ownerConfirmedAt: null,
-            ownerMovedAt: null,
-            ownerMovedToldAt: null,
-          }
-        : changes,
+      { id: account.id, organizationId: account.organizationId, userId: account.userId },
+      {
+        label: account.label,
+        status: account.status,
+        qr: account.qr,
+        qrExpiresAt: account.qrExpiresAt,
+        statusReason: account.statusReason,
+      },
     );
   }
 
@@ -138,7 +162,35 @@ export class WhatsappAccountRepository
     return affected === 1;
   }
 
-  async saveOwnerMove(account: WhatsappAccountEntity): Promise<void> {
+  async saveOwnerMoved(account: WhatsappAccountEntity): Promise<boolean> {
+    // PK_whatsapp_account, conditional on what `ownerMoved` judged the move against.
+    const { id, organizationId, ownerPhone, ownerMovedAt } = account;
+    const result = await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({ ownerMovedAt })
+      .where('"id" = :id AND "organizationId" = :organizationId', { id, organizationId })
+      .andWhere('"ownerPhone" = :ownerPhone', { ownerPhone })
+      .andWhere('("ownerConfirmedAt" IS NULL OR "ownerConfirmedAt" < :ownerMovedAt)')
+      .andWhere('("ownerMovedAt" IS NULL OR "ownerMovedAt" < :ownerMovedAt)', { ownerMovedAt })
+      .execute();
+    return result.affected === 1;
+  }
+
+  async saveOwnerTold(account: WhatsappAccountEntity): Promise<boolean> {
+    // PK_whatsapp_account, conditional on the move it tells of.
+    const { id, organizationId, ownerMovedAt, ownerMovedToldAt } = account;
+    const result = await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({ ownerMovedToldAt })
+      .where('"id" = :id AND "organizationId" = :organizationId', { id, organizationId })
+      .andWhere('"ownerMovedAt" = :ownerMovedAt', { ownerMovedAt })
+      .execute();
+    return result.affected === 1;
+  }
+
+  async saveOwnerTrusted(account: WhatsappAccountEntity): Promise<void> {
     await this.repository.update(
       { id: account.id, organizationId: account.organizationId, userId: account.userId },
       {

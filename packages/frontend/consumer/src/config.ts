@@ -1,3 +1,5 @@
+import { Duration } from '@oppenheimer/shared/time';
+
 /**
  * The console's tunables: the decisions about time and paging the product
  * package and the console make. The generic ones (query freshness, clock
@@ -33,6 +35,17 @@ export const CONSUMER_CONFIG = {
   stream: {
     /** The delays between reconnect attempts, with jitter on top. */
     reconnectLadderMs: [500, 1_000, 2_000, 5_000, 10_000, 30_000],
+    /**
+     * How old the first key typed on a lost connection may be for the typing to
+     * be sent once it is back. The link drops for seconds at a time; an
+     * answer older than this could land on a question the reader never saw.
+     */
+    heldTypingMs: 30_000,
+    /**
+     * How much typing is kept to send again. More than this is a paste, and
+     * part of one is worse than none.
+     */
+    heldTypingBytes: 256 * 1024,
   },
   /** A session's device in the Simulator pane (`device-stream.ts`). */
   device: {
@@ -64,7 +77,7 @@ export const CONSUMER_CONFIG = {
   },
   permissions: {
     /** How long the permission catalog stays fresh: it only changes when someone's roles change. */
-    catalogStaleMs: 5 * 60_000,
+    catalogStaleMs: Duration.minutes(5).toMilliseconds(),
   },
   organizations: {
     /**

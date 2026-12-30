@@ -1,13 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { organizationAuthFake } from '../../../__tests__/organizations-ports.spec-support';
 import { ListOrganizationsQuery } from '../list-organizations.query';
 import { ListOrganizationsQueryHandler } from '../list-organizations.query-handler';
 
 const headers = { cookie: 'session=abc' };
-const org = (id: string) => ({ id, name: id, slug: id }) as never;
+const org = (id: string) => ({
+  id,
+  name: id,
+  slug: id,
+  logo: null,
+  metadata: null,
+  createdAt: new Date('2026-01-01T00:00:00Z'),
+});
 
 function handlerListing(ids: string[]) {
-  const organizations = { list: vi.fn().mockResolvedValue(ids.map(org)) };
-  return new ListOrganizationsQueryHandler(organizations as never);
+  return new ListOrganizationsQueryHandler(
+    organizationAuthFake({ list: async () => ids.map(org) }),
+  );
 }
 
 describe('ListOrganizationsQueryHandler', () => {

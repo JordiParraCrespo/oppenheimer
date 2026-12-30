@@ -1,6 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { ProjectRepositoryPort } from '../../../database/project.repository.port';
+import { describe, expect, it } from 'vitest';
+import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
+import { projectRepositoryFake } from '../../../__tests__/project-repository.spec-support';
+import { ProjectNotFoundError } from '../../../application/project-errors.factory';
+import type { RestoreOutcome } from '../../../database/project.repository.port';
 import { ProjectEntity } from '../../../domain/project.entity';
+import { ProjectErrors } from '../../../domain/projects.errors';
 import { RestoreProjectCommand } from '../restore-project.command';
 import { RestoreProjectCommandHandler } from '../restore-project.command-handler';
 
@@ -26,16 +30,9 @@ const project = () =>
     repositories: [],
   });
 
-function handlerAnswering(
-  outcome: Awaited<ReturnType<ProjectRepositoryPort['restoreIfArchived']>>,
-) {
-  const projects: Pick<ProjectRepositoryPort, 'restoreIfArchived'> = {
-    restoreIfArchived: vi.fn(async () => outcome),
-  };
-  return {
-    projects,
-    handler: new RestoreProjectCommandHandler(projects as ProjectRepositoryPort),
-  };
+function handlerAnswering(outcome: RestoreOutcome) {
+  const projects = projectRepositoryFake({ restoreIfArchived: async () => outcome });
+  return { projects, handler: new RestoreProjectCommandHandler(projects) };
 }
 
 describe('RestoreProjectCommandHandler', () => {
@@ -60,8 +57,13 @@ describe('RestoreProjectCommandHandler', () => {
   it('refuses a project the scope does not reach with PROJECTS_001', async () => {
     const { handler } = handlerAnswering({ result: 'not-found' });
 
-    await expect(
+    const error = await rejectionOf(
       handler.execute(new RestoreProjectCommand({ scope: SCOPE, projectId: 'p-1' })),
-    ).rejects.toMatchObject({ code: 'PROJECTS_001' });
+    );
+
+    expect(error).toMatchObject({ code: 'PROJECTS_001' });
+    expectProjectError(error, ProjectNotFoundError, ProjectErrors.NOT_FOUND, {
+      detail: 'No project with id p-1',
+    });
   });
 });

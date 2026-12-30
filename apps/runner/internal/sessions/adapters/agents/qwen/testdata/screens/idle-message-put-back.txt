@@ -1,0 +1,7 @@
+────────────────────────────────────────
+> a slow plain one ​
+────────────────────────────────────────
+  ➜ work · git:(master) · fake-model
+  ⏸ Ask permissions (shift + tab to cycle)
+
+

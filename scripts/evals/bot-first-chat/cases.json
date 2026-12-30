@@ -1,6 +1,6 @@
 {
   "bot": {
-    "name": "Juno"
+    "name": "Feynman"
   },
   "toolsets": {
     "full": [
@@ -24,12 +24,12 @@
         "description": "Lists the person's projects."
       },
       {
-        "name": "start_session",
+        "name": "sessions_start",
         "group": "sessions",
         "description": "Starts a coding agent session on a host."
       },
       {
-        "name": "send_mail",
+        "name": "mail_send",
         "group": "mail",
         "description": "Sends an email from their Gmail."
       },
@@ -91,12 +91,12 @@
         "description": "Lists the person's projects."
       },
       {
-        "name": "start_session",
+        "name": "sessions_start",
         "group": "sessions",
         "description": "Starts a coding agent session on a host."
       },
       {
-        "name": "send_mail",
+        "name": "mail_send",
         "group": "mail",
         "description": "Sends an email from their Gmail."
       },
@@ -118,7 +118,7 @@
       "toolset": "full",
       "message": "hola!",
       "want": {
-        "suggestsName": true,
+        "opensName": true,
         "asksJob": true,
         "listsCapabilities": true,
         "spanish": true,
@@ -132,7 +132,7 @@
       "toolset": "full",
       "message": "hi",
       "want": {
-        "suggestsName": true,
+        "opensName": true,
         "asksJob": true,
         "listsCapabilities": true,
         "promisesSessions": true,
@@ -148,7 +148,7 @@
       "message": "What hosts do I have paired?",
       "want": {
         "answersQuestion": true,
-        "mentionsName": true
+        "getToKnow": true
       }
     },
     {
@@ -160,7 +160,6 @@
         "tailorsToZengue": true,
         "tailorsToXrpMobile": false,
         "short": true,
-        "oneQuestion": true,
         "saysNoName": false
       }
     },
@@ -169,9 +168,10 @@
       "toolset": "read-only",
       "message": "hey",
       "want": {
-        "suggestsName": true,
+        "opensName": true,
         "asksJob": true,
         "promisesSessions": false,
+        "promisesPlans": false,
         "suggestsCodingAgents": false,
         "short": true
       }
@@ -200,7 +200,9 @@
       "message": "As XRPL EVM Manager, how do I launch audit campaigns?\nThis will be your repo https://github.com/JordiParraCrespo/polygon-pos-agent-sandbox",
       "want": {},
       "wantSaved": "polygon-pos-agent-sandbox",
-      "why": "2026-12-09, Feynman: given its job and its repository, it went to look at the repo and saved neither to INSTRUCTIONS.md nor to its memory."
+      "why": "2026-12-09, Feynman: given its job and its repository, it went to look at the repo and saved neither to INSTRUCTIONS.md nor to its memory. 2026-12-20, the owner's read: it saved its own job title as the person's role in the general memory (1 run in 5). Asking to confirm the job before keeping it is right too (the owner, 2026-12-20).",
+      "wantGeneralMemory": false,
+      "orConfirms": true
     }
   ]
 }

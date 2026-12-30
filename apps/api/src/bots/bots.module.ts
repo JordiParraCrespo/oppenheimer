@@ -1,26 +1,29 @@
-import { Module, type Provider, type Type } from '@nestjs/common';
+import { Module, type NestModule, type Provider, type Type } from '@nestjs/common';
+import { ApplicationConfig, HttpAdapterHost } from '@nestjs/core';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { createBotEngine } from '@oppenheimer/backend-agents';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { configKeySealer } from '@oppenheimer/backend-core';
+import { BOT_HOME_BUNDLE_MAX_BYTES } from '@oppenheimer/shared/protocol';
 import { botsProviderKeyOf } from '../config/bots.config';
+import { mountRawBodyParser } from '../config/raw-body-parser';
 import { HostsModule } from '../hosts/hosts.module';
+import { LinksModule } from '../links/links.module';
 import { BotCopyRegistry } from './application/bot-copy.registry';
 import { BotLookupResolver } from './application/bot-lookup.resolver';
-import { ChatgptCredentialResolver } from './application/chatgpt-credential.resolver';
-import { ModelProviderResolver } from './application/model-provider.resolver';
-import { NewBotProviderResolver } from './application/new-bot-provider.resolver';
-import { TurnCredentialsResolver } from './application/turn-credentials.resolver';
-import { UtilityLlmResolver } from './application/utility-llm.resolver';
-import { BotMapper } from './bot.mapper';
-import { BotDocumentMapper } from './bot-document.mapper';
-import { BotGroupMapper } from './bot-group.mapper';
-import { BotMemoryFactMapper } from './bot-memory-fact.mapper';
-import { BotSkillMapper } from './bot-skill.mapper';
+import { BotComputerResolver } from './application/home/bot-computer.resolver';
+import { BotHomeDocumentPolicy } from './application/home/bot-home-document.policy';
+import { ChatgptCredentialResolver } from './application/model-access/chatgpt-credential.resolver';
+import { ModelProviderResolver } from './application/model-access/model-provider.resolver';
+import { NewBotProviderResolver } from './application/model-access/new-bot-provider.resolver';
+import { TurnCredentialsResolver } from './application/model-access/turn-credentials.resolver';
+import { UtilityLlmResolver } from './application/model-access/utility-llm.resolver';
 import {
   BOT_DOCUMENT_REPOSITORY,
   BOT_GROUP_REPOSITORY,
+  BOT_HOME_BUNDLES,
+  BOT_HOME_FILES,
   BOT_LOOKUP,
   BOT_MEMORY_FACT_REPOSITORY,
   BOT_REPOSITORY,
@@ -35,7 +38,6 @@ import {
   UTILITY_MODEL_SETTINGS_REPOSITORY,
 } from './bots.di-tokens';
 import { BotResource } from './bots.resource';
-import { ChatgptSignInMapper } from './chatgpt-sign-in.mapper';
 import { AcknowledgeBotCommandHandler } from './commands/acknowledge-bot/acknowledge-bot.command-handler';
 import { AcknowledgeBotHttpController } from './commands/acknowledge-bot/acknowledge-bot.http.controller';
 import { AddModelProviderKeyCommandHandler } from './commands/add-model-provider-key/add-model-provider-key.command-handler';
@@ -64,10 +66,13 @@ import { DeleteModelProviderKeyCommandHandler } from './commands/delete-model-pr
 import { DeleteModelProviderKeyHttpController } from './commands/delete-model-provider-key/delete-model-provider-key.http.controller';
 import { DuplicateBotCommandHandler } from './commands/duplicate-bot/duplicate-bot.command-handler';
 import { DuplicateBotHttpController } from './commands/duplicate-bot/duplicate-bot.http.controller';
+import { KeepBotHomeCommandHandler } from './commands/keep-bot-home/keep-bot-home.command-handler';
+import { KeepBotHomeHttpController } from './commands/keep-bot-home/keep-bot-home.http.controller';
 import { PollChatgptLoginCommandHandler } from './commands/poll-chatgpt-login/poll-chatgpt-login.command-handler';
 import { PollChatgptLoginHttpController } from './commands/poll-chatgpt-login/poll-chatgpt-login.http.controller';
 import { PutModelProviderCredentialCommandHandler } from './commands/put-model-provider-credential/put-model-provider-credential.command-handler';
 import { PutModelProviderCredentialHttpController } from './commands/put-model-provider-credential/put-model-provider-credential.http.controller';
+import { RecordBotHomeBackupCommandHandler } from './commands/record-bot-home-backup/record-bot-home-backup.command-handler';
 import { ReplaceModelProviderKeyCommandHandler } from './commands/replace-model-provider-key/replace-model-provider-key.command-handler';
 import { ReplaceModelProviderKeyHttpController } from './commands/replace-model-provider-key/replace-model-provider-key.http.controller';
 import { RevertBotDocumentCommandHandler } from './commands/revert-bot-document/revert-bot-document.command-handler';
@@ -90,29 +95,48 @@ import { UpdatePersonAboutCommandHandler } from './commands/update-person-about/
 import { UpdatePersonAboutHttpController } from './commands/update-person-about/update-person-about.http.controller';
 import { UpdateUtilityModelCommandHandler } from './commands/update-utility-model/update-utility-model.command-handler';
 import { UpdateUtilityModelHttpController } from './commands/update-utility-model/update-utility-model.http.controller';
+import { BotMapper } from './database/bot.mapper';
 import { BotOrmEntity } from './database/bot.orm-entity';
 import { BotRepository } from './database/bot.repository';
 import type { BotCopyRepositoryPort } from './database/bot-copy.repository.port';
+import { BotDocumentMapper } from './database/bot-document.mapper';
 import { BotDocumentOrmEntity } from './database/bot-document.orm-entity';
 import { BotDocumentRepository } from './database/bot-document.repository';
 import { BotDocumentRevisionOrmEntity } from './database/bot-document-revision.orm-entity';
+import { BotGroupMapper } from './database/bot-group.mapper';
 import { BotGroupOrmEntity } from './database/bot-group.orm-entity';
 import { BotGroupRepository } from './database/bot-group.repository';
+import { BotMemoryFactMapper } from './database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from './database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from './database/bot-memory-fact.repository';
+import { BotSkillMapper } from './database/bot-skill.mapper';
 import { BotSkillOrmEntity } from './database/bot-skill.orm-entity';
 import { BotSkillRepository } from './database/bot-skill.repository';
+import { ModelProviderCredentialMapper } from './database/model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from './database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from './database/model-provider-credential.repository';
+import { PersonMemoryMapper } from './database/person-memory.mapper';
 import { PersonMemoryOrmEntity } from './database/person-memory.orm-entity';
 import { PersonMemoryRepository } from './database/person-memory.repository';
 import { UtilityModelSettingsOrmEntity } from './database/utility-model-settings.orm-entity';
 import { UtilityModelSettingsRepository } from './database/utility-model-settings.repository';
+import { BotDocumentResponseMapper } from './dtos/bot-document-response.mapper';
+import { BotGroupResponseMapper } from './dtos/bot-group-response.mapper';
+import { BotMemoryFactResponseMapper } from './dtos/bot-memory-fact-response.mapper';
+import { BotResponseMapper } from './dtos/bot-response.mapper';
+import { BotSkillResponseMapper } from './dtos/bot-skill-response.mapper';
+import { ChatgptSignInResponseMapper } from './dtos/chatgpt-sign-in-response.mapper';
+import { ModelProviderCredentialResponseMapper } from './dtos/model-provider-credential-response.mapper';
+import { PersonMemoryResponseMapper } from './dtos/person-memory-response.mapper';
 import { OpenAiChatgptAuthAdapter } from './infrastructure/openai-chatgpt-auth.adapter';
-import { ModelProviderCredentialMapper } from './model-provider-credential.mapper';
-import { PersonMemoryMapper } from './person-memory.mapper';
+import { RelayBotHomeFilesAdapter } from './infrastructure/relay-bot-home-files.adapter';
+import { StorageBotHomeBundlesAdapter } from './infrastructure/storage-bot-home-bundles.adapter';
 import { FindBotHttpController } from './queries/find-bot/find-bot.http.controller';
 import { FindBotQueryHandler } from './queries/find-bot/find-bot.query-handler';
+import { FindBotComputerHttpController } from './queries/find-bot-computer/find-bot-computer.http.controller';
+import { FindBotComputerQueryHandler } from './queries/find-bot-computer/find-bot-computer.query-handler';
+import { FindBotComputerFileHttpController } from './queries/find-bot-computer-file/find-bot-computer-file.http.controller';
+import { FindBotComputerFileQueryHandler } from './queries/find-bot-computer-file/find-bot-computer-file.query-handler';
 import { FindBotDocumentQueryHandler } from './queries/find-bot-document/find-bot-document.query-handler';
 import { FindBotDocumentRevisionsHttpController } from './queries/find-bot-document-revisions/find-bot-document-revisions.http.controller';
 import { FindBotDocumentRevisionsQueryHandler } from './queries/find-bot-document-revisions/find-bot-document-revisions.query-handler';
@@ -121,9 +145,15 @@ import { FindBotDocumentsQueryHandler } from './queries/find-bot-documents/find-
 import { FindBotGroupQueryHandler } from './queries/find-bot-group/find-bot-group.query-handler';
 import { FindBotGroupsHttpController } from './queries/find-bot-groups/find-bot-groups.http.controller';
 import { FindBotGroupsQueryHandler } from './queries/find-bot-groups/find-bot-groups.query-handler';
+import { FindBotHomeHttpController } from './queries/find-bot-home/find-bot-home.http.controller';
+import { FindBotHomeQueryHandler } from './queries/find-bot-home/find-bot-home.query-handler';
+import { FindBotJobLogHttpController } from './queries/find-bot-job-log/find-bot-job-log.http.controller';
+import { FindBotJobLogQueryHandler } from './queries/find-bot-job-log/find-bot-job-log.query-handler';
 import { FindBotMemoryHttpController } from './queries/find-bot-memory/find-bot-memory.http.controller';
 import { FindBotMemoryQueryHandler } from './queries/find-bot-memory/find-bot-memory.query-handler';
 import { FindBotMemoryFactQueryHandler } from './queries/find-bot-memory-fact/find-bot-memory-fact.query-handler';
+import { FindBotMemoryPageHttpController } from './queries/find-bot-memory-page/find-bot-memory-page.http.controller';
+import { FindBotMemoryPageQueryHandler } from './queries/find-bot-memory-page/find-bot-memory-page.query-handler';
 import { FindBotSkillQueryHandler } from './queries/find-bot-skill/find-bot-skill.query-handler';
 import { FindBotSkillsHttpController } from './queries/find-bot-skills/find-bot-skills.http.controller';
 import { FindBotSkillsQueryHandler } from './queries/find-bot-skills/find-bot-skills.query-handler';
@@ -131,12 +161,17 @@ import { FindBotsHttpController } from './queries/find-bots/find-bots.http.contr
 import { FindBotsQueryHandler } from './queries/find-bots/find-bots.query-handler';
 import { FindModelProviderCredentialsHttpController } from './queries/find-model-provider-credentials/find-model-provider-credentials.http.controller';
 import { FindModelProviderCredentialsQueryHandler } from './queries/find-model-provider-credentials/find-model-provider-credentials.query-handler';
-import { FindPersonMemoryHttpController } from './queries/find-person-memory/find-person-memory.http.controller';
-import { FindPersonMemoryQueryHandler } from './queries/find-person-memory/find-person-memory.query-handler';
+import { FindPersonAboutHttpController } from './queries/find-person-about/find-person-about.http.controller';
+import { FindPersonAboutQueryHandler } from './queries/find-person-about/find-person-about.query-handler';
+import { FindPersonFactsHttpController } from './queries/find-person-facts/find-person-facts.http.controller';
+import { FindPersonFactsQueryHandler } from './queries/find-person-facts/find-person-facts.query-handler';
+import { FindSoleBotsByNameQueryHandler } from './queries/find-sole-bots-by-name/find-sole-bots-by-name.query-handler';
 import { FindUtilityModelHttpController } from './queries/find-utility-model/find-utility-model.http.controller';
 import { FindUtilityModelQueryHandler } from './queries/find-utility-model/find-utility-model.query-handler';
 
 const httpControllers = [
+  KeepBotHomeHttpController,
+  FindBotHomeHttpController,
   FindBotsHttpController,
   CreateBotHttpController,
   DuplicateBotHttpController,
@@ -149,13 +184,18 @@ const httpControllers = [
   FindBotDocumentRevisionsHttpController,
   RevertBotDocumentHttpController,
   FindBotMemoryHttpController,
-  FindPersonMemoryHttpController,
+  FindBotMemoryPageHttpController,
+  FindPersonAboutHttpController,
+  FindPersonFactsHttpController,
   UpdatePersonAboutHttpController,
   CreateBotMemoryFactHttpController,
   ClearBotMemoryHttpController,
   UpdateBotMemoryFactHttpController,
   DeleteBotMemoryFactHttpController,
   FindBotSkillsHttpController,
+  FindBotComputerHttpController,
+  FindBotComputerFileHttpController,
+  FindBotJobLogHttpController,
   CreateBotSkillHttpController,
   UpdateBotSkillHttpController,
   DeleteBotSkillHttpController,
@@ -186,6 +226,8 @@ const commandHandlers: Provider[] = [
   UpdateBotGroupCommandHandler,
   DeleteBotGroupCommandHandler,
   UpdateBotDocumentCommandHandler,
+  RecordBotHomeBackupCommandHandler,
+  KeepBotHomeCommandHandler,
   RevertBotDocumentCommandHandler,
   CreateBotMemoryFactCommandHandler,
   UpdateBotMemoryFactCommandHandler,
@@ -207,16 +249,23 @@ const commandHandlers: Provider[] = [
 
 const queryHandlers: Provider[] = [
   FindBotsQueryHandler,
+  FindSoleBotsByNameQueryHandler,
   FindBotQueryHandler,
+  FindBotHomeQueryHandler,
   FindBotGroupsQueryHandler,
   FindBotGroupQueryHandler,
   FindBotDocumentsQueryHandler,
   FindBotDocumentQueryHandler,
   FindBotDocumentRevisionsQueryHandler,
   FindBotMemoryQueryHandler,
+  FindBotMemoryPageQueryHandler,
   FindBotMemoryFactQueryHandler,
-  FindPersonMemoryQueryHandler,
+  FindPersonAboutQueryHandler,
+  FindPersonFactsQueryHandler,
   FindBotSkillsQueryHandler,
+  FindBotComputerQueryHandler,
+  FindBotComputerFileQueryHandler,
+  FindBotJobLogQueryHandler,
   FindBotSkillQueryHandler,
   FindModelProviderCredentialsQueryHandler,
   FindUtilityModelQueryHandler,
@@ -245,20 +294,31 @@ const queryHandlers: Provider[] = [
     AuthzKernelModule.forFeature([BotResource]),
     // A home host is one the caller may use, asked through the hosts module's port.
     HostsModule,
+    // A document edit for a bot that works on its host is written there first.
+    LinksModule,
   ],
   controllers: [...httpControllers],
   providers: [
     ...commandHandlers,
     ...queryHandlers,
     BotMapper,
+    BotResponseMapper,
     BotGroupMapper,
+    BotGroupResponseMapper,
     BotDocumentMapper,
+    BotDocumentResponseMapper,
     BotMemoryFactMapper,
+    BotMemoryFactResponseMapper,
     PersonMemoryMapper,
+    PersonMemoryResponseMapper,
     BotSkillMapper,
+    BotSkillResponseMapper,
     BotLookupResolver,
+    BotHomeDocumentPolicy,
+    BotComputerResolver,
     ModelProviderCredentialMapper,
-    ChatgptSignInMapper,
+    ModelProviderCredentialResponseMapper,
+    ChatgptSignInResponseMapper,
     ModelProviderResolver,
     NewBotProviderResolver,
     ChatgptCredentialResolver,
@@ -285,6 +345,8 @@ const queryHandlers: Provider[] = [
     { provide: PERSON_MEMORY_REPOSITORY, useClass: PersonMemoryRepository },
     { provide: BOT_SKILL_REPOSITORY, useClass: BotSkillRepository },
     { provide: BOT_LOOKUP, useExisting: BotLookupResolver },
+    { provide: BOT_HOME_BUNDLES, useClass: StorageBotHomeBundlesAdapter },
+    { provide: BOT_HOME_FILES, useClass: RelayBotHomeFilesAdapter },
     BotCopyRegistry,
   ],
   // What the chat (`BotsChatModule`) reads a bot, its parts and its key through.
@@ -303,7 +365,23 @@ const queryHandlers: Provider[] = [
     BotCopyRegistry,
   ],
 })
-export class BotsModule {
+export class BotsModule implements NestModule {
+  constructor(
+    private readonly adapterHost: HttpAdapterHost,
+    private readonly appConfig: ApplicationConfig,
+  ) {}
+
+  /** A home's bundle is read as raw bytes, up to the size a home can move with. */
+  configure(): void {
+    mountRawBodyParser(
+      this.adapterHost,
+      this.appConfig,
+      KeepBotHomeHttpController,
+      'keep',
+      BOT_HOME_BUNDLE_MAX_BYTES,
+    );
+  }
+
   /**
    * The providers a module adds to copy what it keeps for a bot to the bot's
    * duplicate, inside the duplicate's insert:

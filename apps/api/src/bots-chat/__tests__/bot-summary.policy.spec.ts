@@ -1,4 +1,3 @@
-import { botHistory } from '../domain/bot-history.policy';
 import {
   BOT_SUMMARIZER_PROMPT,
   BOT_SUMMARY_FOLD_MAX_TOKENS,
@@ -12,7 +11,8 @@ import {
   summaryContent,
   summaryOutcome,
   summaryRetryAt,
-} from '../domain/bot-summary.policy';
+} from '../domain/memory/bot-summary.policy';
+import { botHistory } from '../domain/messages/bot-history.policy';
 
 /**
  * When a conversation's oldest messages are folded into its summary, which

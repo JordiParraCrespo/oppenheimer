@@ -59,18 +59,18 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),
       },
-      // One zod for the console, the app's own (3.x). The workspace's root copy
-      // is zod 4 for the API's agent SDKs (`@oppenheimer/backend-agents`), and a
-      // dependency hoisted beside it (`@hookform/resolvers`) would otherwise
-      // bundle that second zod into the forms chunk.
+      // One zod for the console: a second copy hoisted beside a dependency
+      // (`@hookform/resolvers`) would otherwise be bundled into the forms chunk.
       dedupe: ['zod'],
     },
     build: {
       sourcemap: upload ? 'hidden' : false,
       // A font is always a file of its own: the CSP's `font-src 'self'`
       // (`nginx.conf`) refuses a `data:` one, and Vite would inline KaTeX's
-      // smallest fonts under its 4KB limit.
-      assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
+      // smallest fonts under its 4KB limit. A mascot's picture is one too: eight
+      // small faces inlined would sit in the first load of every page.
+      assetsInlineLimit: (file: string) =>
+        /\.(woff2?|ttf|otf)$|\/mascots\/assets\//.test(file) ? false : undefined,
       rollupOptions: {
         // One chunk per library instead of one chunk for all of them, so a
         // release invalidates app code and leaves the dependencies cached. See

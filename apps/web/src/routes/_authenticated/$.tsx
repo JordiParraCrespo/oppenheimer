@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { NotFoundScreen } from '@/features/public/screens/not-found';
+import { NotFoundScreen } from '@/public/screens/not-found';
 
 /**
  * Everything else.

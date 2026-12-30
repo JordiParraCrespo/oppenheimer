@@ -1,6 +1,6 @@
 # Locally-managed tunnel: ingress is reviewed here, not edited in the
-# dashboard. `oppctl` renders ${TUNNEL_ID}, ${DEV_HOSTNAME} and
-# ${PREVIEW_HOSTNAME} from config/host.env into the release's cloudflared.yml.
+# dashboard. `oppctl` renders ${TUNNEL_ID}, ${DEV_HOSTNAME},
+# ${PREVIEW_HOSTNAME} and ${LANDING_HOSTNAME} from config/host.env into the release's cloudflared.yml.
 tunnel: ${TUNNEL_ID}
 credentials-file: /etc/cloudflared/credentials.json
 ingress:
@@ -18,12 +18,16 @@ ingress:
   - hostname: "*.${PREVIEW_HOSTNAME}"
     service: http://api:3011
   # previews:end
-  # oppenheimer:begin web
+  # landing:begin
+  # The landing page (apps/landing), on a hostname of its own. `oppctl` drops
+  # this rule when LANDING_HOSTNAME is empty.
+  - hostname: ${LANDING_HOSTNAME}
+    service: http://landing:80
+  # landing:end
   # One origin: nginx serves the console and proxies /api (and its WebSockets:
   # the terminal relay and the runners' link) to the API.
   - hostname: ${DEV_HOSTNAME}
     service: http://web:3000
-  # oppenheimer:end web
   - hostname: ${DEV_HOSTNAME}
     service: http://api:3001
   - service: http_status:404

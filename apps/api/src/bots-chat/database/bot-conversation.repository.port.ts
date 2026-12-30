@@ -37,7 +37,8 @@ export type BotChannelChat = BotTelegramChat | BotWhatsappChat | BotSlackChat;
 export interface BotConversationRepositoryPort {
   /**
    * Deletes the console chat (the bot's summary, its approvals, since a
-   * pending card ends with the conversation, and the chat's messages) and
+   * pending card ends with the conversation, and the chat's messages), the
+   * Claude Code conversations its chats continue on its hosts, and
    * every channel conversation of the bot with no turn at work, with its
    * turns and messages, and empties the sidebar line, on `manager`. The
    * console chat's turns are the caller's.

@@ -159,5 +159,48 @@
     "telegram": "Telegram",
     "search": "Buscar",
     "noMatch": "Nada coincide con «{{query}}»."
+  },
+  "problems": {
+    "failed": "No se pudo comprobar este host. Vuelve a intentarlo en un momento.",
+    "checkAgain": "Comprobar de nuevo",
+    "checking": "Comprobando…",
+    "severity": {
+      "fail": "Problema",
+      "warn": "Aviso"
+    },
+    "title": {
+      "DOCTOR_001": "No se pudo hacer una comprobación",
+      "DOCTOR_011": "Sigue en marcha un runner anterior",
+      "DOCTOR_012": "El runner no volverá a arrancar por su cuenta",
+      "DOCTOR_013": "El servicio del runner está parado",
+      "DOCTOR_014": "El runner se para cuando cierras la sesión del equipo",
+      "DOCTOR_015": "El runner falló esta semana",
+      "DOCTOR_030": "El runner no puede funcionar en este equipo",
+      "DOCTOR_031": "Falta una herramienta que todas las sesiones necesitan",
+      "DOCTOR_032": "No hay ningún agente de programación instalado",
+      "DOCTOR_033": "El disco está casi lleno",
+      "DOCTOR_034": "Las sesiones no tienen carpeta donde trabajar",
+      "DOCTOR_040": "Las sesiones no se están guardando",
+      "DOCTOR_041": "El archivo de una sesión estaba dañado",
+      "DOCTOR_042": "El runner no puede usar su propia carpeta",
+      "DOCTOR_050": "La última actualización falló",
+      "DOCTOR_051": "La última actualización se deshizo"
+    },
+    "fix": {
+      "DOCTOR_011": "En el equipo, ejecuta `oppenheimer-runner install` para pasar a la versión instalada.",
+      "DOCTOR_012": "En el equipo, ejecuta `oppenheimer-runner install`.",
+      "DOCTOR_013": "En el equipo, ejecuta `oppenheimer-runner install` para arrancarlo.",
+      "DOCTOR_014": "En el equipo, ejecuta `sudo loginctl enable-linger $USER`.",
+      "DOCTOR_015": "Se reinició y funciona. Para ayudar a corregir el fallo, ejecuta `oppenheimer-runner doctor --report informe.txt` en el equipo y envía el archivo.",
+      "DOCTOR_030": "Ejecútalo con un usuario normal en macOS, Debian o Ubuntu.",
+      "DOCTOR_032": "Inicia una sesión con el agente que quieras: te ofrece instalarlo.",
+      "DOCTOR_033": "Cierra las sesiones que ya no necesites o libera espacio en el equipo.",
+      "DOCTOR_034": "Da permiso de escritura en ella al usuario del runner, o elige otra carpeta con `oppenheimer-runner workspaces --set <carpeta>`.",
+      "DOCTOR_040": "Libera espacio y comprueba que el usuario del runner puede escribir ahí. Mientras no guarde, un reinicio olvida lo que cambió.",
+      "DOCTOR_041": "Comprueba que no falta ninguna de tus sesiones. El archivo dañado se conserva en el equipo.",
+      "DOCTOR_042": "Da al usuario del runner permiso para leer y escribir ahí.",
+      "DOCTOR_050": "La versión anterior sigue en marcha. Actualiza el runner desde el menú de este host para intentarlo otra vez.",
+      "DOCTOR_051": "La versión anterior está en marcha, y la próxima se instala sola."
+    }
   }
 }

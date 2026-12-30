@@ -1,4 +1,5 @@
-import { AppError, type ErrorDefinition } from '../errors/app.error';
+import { AppError } from '../errors/app.error';
+import { type AppErrorSource, appErrorOf } from '../errors/named-error-class';
 
 /**
  * The problem an integration answers when a provider's rate limit stops a
@@ -7,14 +8,14 @@ import { AppError, type ErrorDefinition } from '../errors/app.error';
  * `Retry-After`) and in the body for clients that read it there.
  */
 export function upstreamRateLimited(
-  error: ErrorDefinition,
+  error: AppErrorSource,
   options: { system: string; resetAt: Date; detail?: string; now?: number },
 ): AppError {
   const retryAfterSeconds = Math.max(
     1,
     Math.ceil((options.resetAt.getTime() - (options.now ?? Date.now())) / 1000),
   );
-  return new AppError(error, {
+  return appErrorOf(error, {
     detail:
       options.detail ??
       `${options.system} asked us to slow down; try again in ${retryAfterSeconds} seconds.`,

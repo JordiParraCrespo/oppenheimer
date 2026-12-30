@@ -1,10 +1,11 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { AutomationRunRepositoryPort } from '../../../automations/database/automation-run.repository.port';
-import type { AutomationRunEntity } from '../../../automations/domain/automation-run.entity';
+import { automationRunRepositoryFake } from '../../../automations/__tests__/automations-ports.spec-support';
+import { AutomationRunEntity } from '../../../automations/domain/runs/automation-run.entity';
 import { AutomationRunChangesDomainEventHandler } from '../event-handlers/automation-run-changes.domain-event-handler';
 import { BotApprovalChangesDomainEventHandler } from '../event-handlers/bot-approval-changes.domain-event-handler';
 import { BotNoticeChangesDomainEventHandler } from '../event-handlers/bot-notice-changes.domain-event-handler';
+import { ChannelChangesDomainEventHandler } from '../event-handlers/channel-changes.domain-event-handler';
 import { HostChangesDomainEventHandler } from '../event-handlers/host-changes.domain-event-handler';
 import { InboxMarkChangesDomainEventHandler } from '../event-handlers/inbox-mark-changes.domain-event-handler';
 import { InboxReportChangesDomainEventHandler } from '../event-handlers/inbox-report-changes.domain-event-handler';
@@ -46,11 +47,25 @@ describe('SessionChangesDomainEventHandler', () => {
  * without the session half its screens would learn neither until they poll.
  */
 describe('AutomationRunChangesDomainEventHandler', () => {
-  const run = { id: 'run-1', organizationId: 'org-1', automationId: 'auto-1' };
-  function setup(found: Partial<AutomationRunEntity> | null) {
-    const runs = {
-      findOneBySessionForSystem: vi.fn().mockResolvedValue(found ? Some(found) : None),
-    } as unknown as AutomationRunRepositoryPort;
+  const run = AutomationRunEntity.fire(
+    {
+      organizationId: 'org-1',
+      automationId: 'auto-1',
+      revisionId: 'rev-1',
+      triggerId: null,
+      cause: 'manual',
+      causeKey: 'manual:1',
+      causeSummary: { label: 'Manual run', text: 'Started from the page', eventType: 'manual' },
+      inboundEventId: null,
+      scheduledFor: null,
+      requestedByUserId: 'user-1',
+    },
+    new Date('2026-12-19T10:00:00Z'),
+  );
+  function setup(found: AutomationRunEntity | null) {
+    const runs = automationRunRepositoryFake({
+      findOneBySessionForSystem: async () => (found ? Some(found) : None),
+    });
     const events = bus();
     return { runs, events, handler: new AutomationRunChangesDomainEventHandler(events, runs) };
   }
@@ -69,7 +84,7 @@ describe('AutomationRunChangesDomainEventHandler', () => {
     await handler.onSession({ aggregateId: 's-1', origin: 'automation' });
     expect(events.publish).toHaveBeenCalledWith(
       { organizationId: 'org-1' },
-      { type: 'automationRun.changed', id: 'run-1', automationId: 'auto-1' },
+      { type: 'automationRun.changed', id: run.id, automationId: 'auto-1' },
     );
   });
 
@@ -104,6 +119,20 @@ describe('HostChangesDomainEventHandler', () => {
     expect(events.publish.mock.calls).toEqual([
       [{ userId: 'jordi' }, { type: 'host.changed', id: 'host-1' }],
       [{ userId: 'jordi' }, { type: 'host.changed', id: 'host-2' }],
+    ]);
+  });
+});
+
+/** A number and a mailbox are a person's: announced to the workspace, others would hear of them. */
+describe('ChannelChangesDomainEventHandler', () => {
+  it('tells the owner alone that a number or an account was lost or came back', async () => {
+    const events = bus();
+    const handler = new ChannelChangesDomainEventHandler(events);
+    await handler.onWhatsapp({ aggregateId: 'wa-1', userId: 'jordi' });
+    await handler.onGmail({ aggregateId: 'gm-1', userId: 'jordi' });
+    expect(events.publish.mock.calls).toEqual([
+      [{ userId: 'jordi' }, { type: 'whatsappAccount.changed', id: 'wa-1' }],
+      [{ userId: 'jordi' }, { type: 'gmailConnection.changed', id: 'gm-1' }],
     ]);
   });
 });

@@ -1,0 +1,10 @@
+  > a slow plain one
+
+  .. Communing with the machine spirit... (2s · esc to cancel)
+────────────────────────────────────────
+>   Type your message or @path/to/file
+────────────────────────────────────────
+  ➜ work · git:(master) · fake-model
+  Enter to steer · Ctrl+Q to queue · ⏸ Ask permissions (shift + tab to cycle)
+
+

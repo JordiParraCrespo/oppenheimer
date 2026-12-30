@@ -1,13 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  FeatureFlagSegmentInUseError,
+  FeatureFlagSegmentNotFoundError,
+} from '../../application/feature-flag-errors.factory';
 import type {
   FeatureFlagRepositoryPort,
   FlagTransaction,
 } from '../../database/feature-flag.repository.port';
 import type { FlagSegmentRepositoryPort } from '../../database/flag-segment.repository.port';
-import { FeatureFlagErrors } from '../../domain/feature-flags.errors';
 import { FEATURE_FLAG_REPOSITORY, FLAG_SEGMENT_REPOSITORY } from '../../feature-flags.di-tokens';
 import { DeleteFlagSegmentCommand } from './delete-flag-segment.command';
 
@@ -39,7 +42,7 @@ export class DeleteFlagSegmentCommandHandler
   ): Promise<AggregateID> {
     const segment = requireFound(
       await this.segments.findOneByKey(command.key, manager),
-      FeatureFlagErrors.SEGMENT_NOT_FOUND,
+      FeatureFlagSegmentNotFoundError,
       {
         detail: `No segment "${command.key}".`,
         extensions: { segment: command.key },
@@ -50,7 +53,7 @@ export class DeleteFlagSegmentCommandHandler
       .filter((flag) => flag.referencedSegments().includes(command.key))
       .map((flag) => flag.key);
     if (usedBy.length > 0) {
-      throw new AppError(FeatureFlagErrors.SEGMENT_IN_USE, {
+      throw new FeatureFlagSegmentInUseError({
         detail: `Still targeted by: ${usedBy.join(', ')}.`,
         extensions: { segment: command.key, usedBy },
       });

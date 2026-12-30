@@ -1,4 +1,4 @@
-import { assignProps } from '@oppenheimer/frontend-core';
+import { assignProps, type PageWalk } from '@oppenheimer/frontend-core/kernel';
 import type { CodingAgentId } from '@oppenheimer/shared/agents';
 import type {
   AutomationOverlapPolicy,
@@ -13,8 +13,9 @@ import type {
   RunWindow,
   ScheduleFrequency,
   TriggerFilter,
+  TriggerSource,
 } from '@oppenheimer/shared/automations';
-import type { TriggerInputDto } from '@oppenheimer/shared/schemas/automation';
+import type { AutomationListStatus, TriggerInputDto } from '@oppenheimer/shared/schemas/automation';
 import type { CloudAgentId } from '@oppenheimer/shared/schemas/cloud-agent';
 
 /**
@@ -133,36 +134,60 @@ export interface AutomationRunSummary {
   createdAt: Date;
 }
 
+/** What a {@link AutomationEntity} is made from: every field. */
+export type AutomationEntityProps = Pick<
+  AutomationEntity,
+  | 'id'
+  | 'projectId'
+  | 'name'
+  | 'ownedByMe'
+  | 'status'
+  | 'pausedAt'
+  | 'pausedReason'
+  | 'nextRunAt'
+  | 'revision'
+  | 'triggers'
+  | 'overlap'
+  | 'maxRunsPerHour'
+  | 'version'
+  | 'runCount'
+  | 'lastRuns'
+  | 'createdAt'
+  | 'updatedAt'
+>;
+
 /**
  * An automation: a saved prompt that starts a session of its owner on a
  * schedule, on a GitHub event, or on Run now. The console lists and edits
  * these; the runs they made are {@link AutomationRunEntity}.
  */
 export class AutomationEntity {
-  constructor(
-    public readonly id: string,
-    public readonly projectId: string,
-    public readonly name: string,
-    public readonly ownedByMe: boolean,
-    /** What the row says: running wins over paused while a run is live. */
-    public readonly status: AutomationStatus,
-    /** When it was paused: a fact of its own, since a paused automation can still have a live run. */
-    public readonly pausedAt: Date | null,
-    public readonly pausedReason: AutomationPausedReason | null,
-    public readonly nextRunAt: Date | null,
-    public readonly revision: AutomationRevision,
-    public readonly triggers: AutomationTrigger[],
-    public readonly overlap: AutomationOverlapPolicy | null,
-    public readonly maxRunsPerHour: number | null,
-    /** The optimistic-lock version an edit must name. */
-    public readonly version: number,
-    /** Runs that became sessions in the last 30 days (`RUN_HISTORY_DAYS`). */
-    public readonly runCount: number,
-    /** The last six, newest first. */
-    public readonly lastRuns: AutomationRunSummary[],
-    public readonly createdAt: Date,
-    public readonly updatedAt: Date,
-  ) {}
+  readonly id!: string;
+  readonly projectId!: string;
+  readonly name!: string;
+  readonly ownedByMe!: boolean;
+  /** What the row says: running wins over paused while a run is live. */
+  readonly status!: AutomationStatus;
+  /** When it was paused: a fact of its own, since a paused automation can still have a live run. */
+  readonly pausedAt!: Date | null;
+  readonly pausedReason!: AutomationPausedReason | null;
+  readonly nextRunAt!: Date | null;
+  readonly revision!: AutomationRevision;
+  readonly triggers!: AutomationTrigger[];
+  readonly overlap!: AutomationOverlapPolicy | null;
+  readonly maxRunsPerHour!: number | null;
+  /** The optimistic-lock version an edit must name. */
+  readonly version!: number;
+  /** Runs that became sessions in the last 30 days (`RUN_HISTORY_DAYS`). */
+  readonly runCount!: number;
+  /** The last six, newest first. */
+  readonly lastRuns!: AutomationRunSummary[];
+  readonly createdAt!: Date;
+  readonly updatedAt!: Date;
+
+  constructor(props: AutomationEntityProps) {
+    assignProps(this, props);
+  }
 
   get isPaused(): boolean {
     return this.pausedAt !== null;
@@ -272,6 +297,46 @@ export class AutomationRunEntity {
   }
 }
 
+/** What a page of automations or routines is narrowed to; a default is left out. */
+export interface AutomationListFilter {
+  status?: AutomationListStatus;
+  trigger?: TriggerSource;
+  /** Text in the name, or for an automation its project's. */
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+/** A page of a list, with where it sits in the whole. */
+export interface ListPageOf<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+}
+
+/** What each status pill holds under the other filters. */
+export type AutomationStatusCounts = Record<AutomationListStatus, number>;
+
+/** What a list's filter row offers: the owners (projects, bots) and trigger sources some live row has. */
+export interface AutomationFacets {
+  owners: string[];
+  sources: TriggerSource[];
+}
+
+/** One page of the session automations, oldest first. */
+export interface AutomationPage extends ListPageOf<AutomationEntity> {
+  counts: AutomationStatusCounts;
+  facets: AutomationFacets;
+}
+
+/**
+ * Every automation a walk read (the calendar's scheduled ones), and why it
+ * stopped before the last page, if it did.
+ */
+export type AutomationWalk = PageWalk<AutomationEntity>;
+
 /** The counts on the Runs tab's status pills, under the same facets as the page. */
 export interface RunStatusCounts {
   all: number;
@@ -280,19 +345,26 @@ export interface RunStatusCounts {
   running: number;
 }
 
-export interface RunPage {
-  items: AutomationRunEntity[];
-  total: number;
-  page: number;
-  limit: number;
+export interface RunPage extends ListPageOf<AutomationRunEntity> {
   counts: RunStatusCounts;
 }
+
+/**
+ * Every run a filter matches, walked page by page. `stoppedShort` is why the
+ * walk ended before the last page (a page after the first failed, or the
+ * walk reached its bound); `items` are the runs read until then.
+ */
+export type RunWalk = PageWalk<AutomationRunEntity>;
 
 export interface RunsFilter {
   automationId?: string;
   projectId?: string;
   statuses?: readonly AutomationRunStatus[];
   window?: RunWindow;
+  /** Calendar days in `timeZone`, both included; together they win over `window`. */
+  from?: string;
+  to?: string;
+  timeZone?: string;
   page?: number;
   limit?: number;
 }
@@ -316,6 +388,9 @@ export interface RunHistoryFilter {
   automationId?: string;
   projectId?: string;
   days?: number;
+  /** Picked days in `timezone`, both included; together they win over `days`. */
+  from?: string;
+  to?: string;
   timezone: string;
 }
 

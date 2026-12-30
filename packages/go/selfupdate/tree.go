@@ -127,6 +127,9 @@ func writeTreeFile(r io.Reader, target string, mode os.FileMode, budget int64) (
 		return 0, err
 	}
 	n, err := io.Copy(out, io.LimitReader(r, budget+1))
+	if err == nil {
+		err = out.Sync()
+	}
 	if closeErr := out.Close(); err == nil {
 		err = closeErr
 	}

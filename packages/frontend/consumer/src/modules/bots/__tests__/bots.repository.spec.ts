@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/frontend-core';
+import { AppError } from '@oppenheimer/frontend-core/kernel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BotsErrors } from '../bots.errors';
 
@@ -13,6 +13,10 @@ const sdk = vi.hoisted(() => ({
   createBot: vi.fn(),
   updateBotDocument: vi.fn(),
   findBotDocumentRevisions: vi.fn(),
+  findBotFollowUps: vi.fn(),
+  findBotApprovals: vi.fn(),
+  findPersonAbout: vi.fn(),
+  findPersonFacts: vi.fn(),
   findBotConversation: vi.fn(),
   exportBotConversation: vi.fn(),
   findPendingBotQuestion: vi.fn(),
@@ -53,6 +57,11 @@ function botDto(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** One page of `GET /bots` (or `GET /bot-groups`), `page` of `totalPages`. */
+function pageOf(data: unknown[], page = 1, totalPages = 1, total = data.length) {
+  return { data, meta: { total, page, limit: 100, totalPages } };
+}
+
 describe('BotsRepository', () => {
   let repository: InstanceType<typeof BotsRepository>;
 
@@ -62,9 +71,11 @@ describe('BotsRepository', () => {
   });
 
   it('maps a bot, parsing its dates and keeping an unchosen host as null', async () => {
-    sdk.findBots.mockResolvedValue(ok([botDto()]));
+    sdk.findBots.mockResolvedValue(ok(pageOf([botDto()])));
 
-    const [bot] = await repository.findAll();
+    const {
+      items: [bot],
+    } = await repository.findEvery();
 
     expect(bot?.name).toBe('New Bot');
     expect(bot?.avatarColor).toBe('tangerine');
@@ -76,10 +87,41 @@ describe('BotsRepository', () => {
   it('treats an absent body as a failed read, not an empty sidebar', async () => {
     sdk.findBots.mockResolvedValue(ok(undefined));
 
-    const error = await repository.findAll().catch((thrown: unknown) => thrown);
+    const error = await repository.findEvery().catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(AppError);
     expect((error as AppError).code).toBe(BotsErrors.FETCH_LIST_FAILED.code);
+  });
+
+  it('walks the bots page after page, each once, and sends a search as typed, wildcards and all', async () => {
+    sdk.findBots
+      .mockResolvedValueOnce(ok(pageOf([botDto({ id: 'b-1' }), botDto({ id: 'b-2' })], 1, 2, 3)))
+      // A reorder between the reads pushed b-2 onto the next page: it is listed once.
+      .mockResolvedValueOnce(ok(pageOf([botDto({ id: 'b-2' }), botDto({ id: 'b-3' })], 2, 2, 3)));
+
+    const walk = await repository.findEvery();
+
+    expect(walk.items.map((bot) => bot.id)).toEqual(['b-1', 'b-2', 'b-3']);
+    expect(walk.stoppedShort).toBeNull();
+    expect(sdk.findBots.mock.calls.map(([options]) => options.query)).toEqual([
+      { limit: 100 },
+      { page: 2, limit: 100 },
+    ]);
+
+    sdk.findBots.mockResolvedValueOnce(ok(pageOf([])));
+    await repository.findPage({ q: '  50%_😀 ', limit: 20 });
+    expect(sdk.findBots.mock.calls.at(-1)?.[0].query).toEqual({ q: '50%_😀', limit: 20 });
+  });
+
+  it('keeps the bots read when a later page fails, and says it stopped short', async () => {
+    sdk.findBots
+      .mockResolvedValueOnce(ok(pageOf([botDto({ id: 'b-1' })], 1, 3, 250)))
+      .mockResolvedValueOnce(refused(503, { title: 'down' }));
+
+    const walk = await repository.findEvery();
+
+    expect(walk.items.map((bot) => bot.id)).toEqual(['b-1']);
+    expect((walk.stoppedShort as AppError).code).toBe(BotsErrors.LIST_STOPPED_SHORT.code);
   });
 
   it('creates a blank bot by sending no fields, so the API names and colours it', async () => {
@@ -134,27 +176,130 @@ describe('BotsRepository', () => {
     expect(documentConflictRevision(error)).toBe(4);
   });
 
-  it('maps revisions newest first as the API sends them, keeping a revert’s source', async () => {
+  // What breaks this: the page's cursor dropped, so the history ends at its
+  // first page, or the next page asked for without the cursor it was handed.
+  it('maps a page of revisions newest first, keeping a revert’s source and the next page’s cursor', async () => {
     sdk.findBotDocumentRevisions.mockResolvedValue(
-      ok([
-        {
-          id: 'r3',
-          name: 'instructions',
-          revision: 3,
-          content: '',
-          author: 'user',
-          authorUserId: 'u',
-          note: '',
-          revertedFrom: 1,
-          createdAt: '2026-10-14T11:00:00.000Z',
-        },
-      ]),
+      ok({
+        meta: { limit: 50, nextCursor: 'older' },
+        data: [
+          {
+            id: 'r3',
+            name: 'instructions',
+            revision: 3,
+            content: '',
+            author: 'user',
+            authorUserId: 'u',
+            note: '',
+            revertedFrom: 1,
+            createdAt: '2026-10-14T11:00:00.000Z',
+          },
+        ],
+      }),
     );
 
-    const [revision] = await repository.findRevisions('bot-1', 'instructions');
+    const page = await repository.findRevisions('bot-1', 'instructions');
+    const [revision] = page.revisions;
 
     expect(revision?.revertedFrom).toBe(1);
     expect(revision?.createdAt).toEqual(new Date('2026-10-14T11:00:00.000Z'));
+    expect(page.nextCursor).toBe('older');
+    expect(sdk.findBotDocumentRevisions).toHaveBeenLastCalledWith({
+      path: { id: 'bot-1', name: 'instructions' },
+      query: {},
+    });
+
+    await repository.findRevisions('bot-1', 'instructions', 'older');
+    expect(sdk.findBotDocumentRevisions).toHaveBeenLastCalledWith({
+      path: { id: 'bot-1', name: 'instructions' },
+      query: { cursor: 'older' },
+    });
+  });
+
+  // What breaks this: the panel's follow-ups read as every status and
+  // filtered in the browser, so an active one past the first page is lost and
+  // the count of what the bot watches is the page's, not the API's.
+  it('asks for follow-ups in one status and keeps the count the API gives for it', async () => {
+    sdk.findBotFollowUps.mockResolvedValue(
+      ok({
+        meta: { limit: 3, nextCursor: 'next', total: 5 },
+        data: [
+          {
+            id: 'f1',
+            target: 'staging.example.com/health',
+            status: 'active',
+            nextCheckAt: '2026-10-14T12:00:00.000Z',
+          },
+        ],
+      }),
+    );
+
+    const page = await repository.findFollowUps('bot-1', { status: 'active', limit: 3 });
+
+    expect(sdk.findBotFollowUps).toHaveBeenCalledWith({
+      path: { id: 'bot-1' },
+      query: { status: 'active', limit: 3 },
+    });
+    expect(page.total).toBe(5);
+    expect(page.followUps).toEqual([
+      {
+        id: 'f1',
+        target: 'staging.example.com/health',
+        status: 'active',
+        nextCheckAt: new Date('2026-10-14T12:00:00.000Z'),
+      },
+    ]);
+  });
+
+  it('reads the waiting card off the page of pending approvals, and none from an empty one', async () => {
+    sdk.findBotApprovals.mockResolvedValue(ok({ meta: { limit: 1, nextCursor: null }, data: [] }));
+
+    expect(await repository.findPendingApproval('bot-1')).toBeNull();
+    expect(sdk.findBotApprovals).toHaveBeenCalledWith({
+      path: { id: 'bot-1' },
+      query: { status: 'pending', limit: 1 },
+    });
+  });
+
+  // What breaks this: Settings → Memory read as one unbounded list, the
+  // page's cursor or total dropped (the heading counts one page, the rest
+  // unreachable), or the next page asked for without its cursor.
+  it('maps a page of the facts about the person with its cursor and total, and asks after a cursor', async () => {
+    sdk.findPersonFacts.mockResolvedValue(
+      ok({
+        meta: { limit: 50, nextCursor: 'older', total: 51 },
+        data: [
+          {
+            id: 'f1',
+            content: 'Prefers squash merges.',
+            source: 'bot',
+            tier: 'profile',
+            scope: 'person',
+            botId: 'bot-2',
+            createdAt: '2026-10-14T11:00:00.000Z',
+            updatedAt: '2026-10-14T11:00:00.000Z',
+          },
+        ],
+      }),
+    );
+
+    const page = await repository.findPersonFacts();
+
+    expect(page.total).toBe(51);
+    expect(page.nextCursor).toBe('older');
+    expect(page.facts.map((fact) => [fact.id, fact.botId, fact.createdAt])).toEqual([
+      ['f1', 'bot-2', new Date('2026-10-14T11:00:00.000Z')],
+    ]);
+    expect(sdk.findPersonFacts).toHaveBeenLastCalledWith({ query: {} });
+
+    await repository.findPersonFacts('older');
+    expect(sdk.findPersonFacts).toHaveBeenLastCalledWith({ query: { cursor: 'older' } });
+  });
+
+  it('reads what the person wrote about themselves, never saved as a null time', async () => {
+    sdk.findPersonAbout.mockResolvedValue(ok({ about: '', updatedAt: null }));
+
+    expect(await repository.findPersonAbout()).toEqual({ about: '', updatedAt: null });
   });
 
   it('maps a conversation, and finds the turn Stop applies to', async () => {
@@ -314,7 +459,7 @@ describe('BotsRepository', () => {
             event: {
               kind: 'approval',
               outcome: 'approved',
-              tool: 'start_session',
+              tool: 'sessions_start',
               summary: 'Start it',
               fromBotId: null,
               fromBotName: null,

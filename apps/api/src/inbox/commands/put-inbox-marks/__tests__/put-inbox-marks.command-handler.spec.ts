@@ -1,4 +1,4 @@
-import type { InboxMarkRepositoryPort } from '../../../database/inbox-mark.repository.port';
+import { inboxMarkRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxMarkEntity } from '../../../domain/inbox-mark.entity';
 import { PutInboxMarksCommand } from '../put-inbox-marks.command';
 import { PutInboxMarksCommandHandler } from '../put-inbox-marks.command-handler';
@@ -17,7 +17,7 @@ function setup() {
   };
   return {
     marks,
-    handler: new PutInboxMarksCommandHandler(marks as unknown as InboxMarkRepositoryPort),
+    handler: new PutInboxMarksCommandHandler(inboxMarkRepositoryFake(marks)),
   };
 }
 

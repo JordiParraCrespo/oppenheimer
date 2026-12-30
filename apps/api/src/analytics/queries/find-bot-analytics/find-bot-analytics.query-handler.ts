@@ -8,7 +8,7 @@ import { AUTOMATION_RUN_REPOSITORY } from '../../../automations/automations.di-t
 import type { AutomationRunRepositoryPort } from '../../../automations/database/automation-run.repository.port';
 import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
-import type { BotToolCatalog } from '../../../bots-chat/application/bot-tool-catalog.port';
+import type { BotToolCatalog } from '../../../bots-chat/application/tools/bot-tool-catalog.port';
 import { BOT_LEDGER_READER, BOT_TOOL_CATALOG } from '../../../bots-chat/bots-chat.di-tokens';
 import type {
   BotLedgerRange,

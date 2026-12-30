@@ -65,6 +65,16 @@ describe('Translator', () => {
     expect(translator().t('en', 'inbox.nope.missing')).toBe('inbox.nope.missing');
   });
 
+  it('takes no locale for a bundle just because every object has a property of that name', () => {
+    // An account's locale and `Accept-Language` are free text. `constructor`
+    // negotiated as a locale reached `Intl`, which throws on it.
+    const subject = translator();
+
+    expect(subject.negotiate('constructor', 'toString', 'es')).toBe('es');
+    expect(subject.negotiate('__proto__')).toBe('en');
+    expect(subject.t('constructor', 'inbox.onlyEnglish')).toBe('Only in English');
+  });
+
   it('warns once per missing key, not once per call', () => {
     const onMissingKey = vi.fn();
     const subject = new Translator(bundles, { onMissingKey });

@@ -87,16 +87,26 @@ import { ListMembersHttpController } from './queries/list-members/list-members.h
 import { ListMembersQueryHandler } from './queries/list-members/list-members.query-handler';
 import { ListMyInvitationsHttpController } from './queries/list-my-invitations/list-my-invitations.http.controller';
 import { ListMyInvitationsQueryHandler } from './queries/list-my-invitations/list-my-invitations.query-handler';
+import { ListMyInvitationsPageHttpController } from './queries/list-my-invitations-page/list-my-invitations-page.http.controller';
+import { ListMyInvitationsPageQueryHandler } from './queries/list-my-invitations-page/list-my-invitations-page.query-handler';
 import { ListMyWorkspacesHttpController } from './queries/list-my-workspaces/list-my-workspaces.http.controller';
 import { ListMyWorkspacesQueryHandler } from './queries/list-my-workspaces/list-my-workspaces.query-handler';
+import { ListMyWorkspacesPageHttpController } from './queries/list-my-workspaces-page/list-my-workspaces-page.http.controller';
+import { ListMyWorkspacesPageQueryHandler } from './queries/list-my-workspaces-page/list-my-workspaces-page.query-handler';
 import { ListOrganizationInvitationsHttpController } from './queries/list-organization-invitations/list-organization-invitations.http.controller';
 import { ListOrganizationInvitationsQueryHandler } from './queries/list-organization-invitations/list-organization-invitations.query-handler';
+import { ListOrganizationInvitationsPageHttpController } from './queries/list-organization-invitations-page/list-organization-invitations-page.http.controller';
+import { ListOrganizationInvitationsPageQueryHandler } from './queries/list-organization-invitations-page/list-organization-invitations-page.query-handler';
 import { ListOrganizationsHttpController } from './queries/list-organizations/list-organizations.http.controller';
 import { ListOrganizationsQueryHandler } from './queries/list-organizations/list-organizations.query-handler';
+import { ListOrganizationsPageHttpController } from './queries/list-organizations-page/list-organizations-page.http.controller';
+import { ListOrganizationsPageQueryHandler } from './queries/list-organizations-page/list-organizations-page.query-handler';
 import { ListWorkspaceMembersHttpController } from './queries/list-workspace-members/list-workspace-members.http.controller';
 import { ListWorkspaceMembersQueryHandler } from './queries/list-workspace-members/list-workspace-members.query-handler';
 import { ListWorkspacesHttpController } from './queries/list-workspaces/list-workspaces.http.controller';
 import { ListWorkspacesQueryHandler } from './queries/list-workspaces/list-workspaces.query-handler';
+import { ListWorkspacesPageHttpController } from './queries/list-workspaces-page/list-workspaces-page.http.controller';
+import { ListWorkspacesPageQueryHandler } from './queries/list-workspaces-page/list-workspaces-page.query-handler';
 
 // Registration order is the order routes are matched and documented in: each
 // group's static segments (`check-slug`, `members/me`, `workspaces/mine`) ahead
@@ -104,6 +114,7 @@ import { ListWorkspacesQueryHandler } from './queries/list-workspaces/list-works
 const httpControllers = [
   CreateOrganizationHttpController,
   ListOrganizationsHttpController,
+  ListOrganizationsPageHttpController,
   CheckSlugHttpController,
   GetOrganizationHttpController,
   UpdateOrganizationHttpController,
@@ -117,13 +128,17 @@ const httpControllers = [
   LeaveOrganizationHttpController,
   InviteMemberHttpController,
   ListOrganizationInvitationsHttpController,
+  ListOrganizationInvitationsPageHttpController,
   ListMyInvitationsHttpController,
+  ListMyInvitationsPageHttpController,
   GetInvitationHttpController,
   AcceptInvitationHttpController,
   RejectInvitationHttpController,
   CancelInvitationHttpController,
   ListMyWorkspacesHttpController,
+  ListMyWorkspacesPageHttpController,
   ListWorkspacesHttpController,
+  ListWorkspacesPageHttpController,
   CreateWorkspaceHttpController,
   RenameWorkspaceHttpController,
   DeleteWorkspaceHttpController,
@@ -162,14 +177,19 @@ const queryHandlers: Provider[] = [
   FindWorkspaceQueryHandler,
   FindWorkspaceMemberQueryHandler,
   ListOrganizationsQueryHandler,
+  ListOrganizationsPageQueryHandler,
   CheckSlugQueryHandler,
   GetOrganizationQueryHandler,
   ListMembersQueryHandler,
   ListOrganizationInvitationsQueryHandler,
+  ListOrganizationInvitationsPageQueryHandler,
   ListMyInvitationsQueryHandler,
+  ListMyInvitationsPageQueryHandler,
   GetInvitationQueryHandler,
   ListMyWorkspacesQueryHandler,
+  ListMyWorkspacesPageQueryHandler,
   ListWorkspacesQueryHandler,
+  ListWorkspacesPageQueryHandler,
   ListWorkspaceMembersQueryHandler,
   GetMembershipQueryHandler,
 ];

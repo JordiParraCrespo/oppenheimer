@@ -205,6 +205,8 @@ test.describe('Hosts', () => {
     // is only there for a caller that asks, to name a session that outlived it.
     const remaining = (await (await api.get('/api/v1/hosts')).json()) as { id: string }[];
     expect(remaining.map((host) => host.id)).not.toContain(hostId);
+    const paged = await (await api.get('/api/v1/hosts/page?include=unpaired&limit=1')).json();
+    expect(paged.data).toEqual([expect.objectContaining({ id: hostId, status: 'unpaired' })]);
     const withRemoved = (await (await api.get('/api/v1/hosts?include=unpaired')).json()) as {
       id: string;
       status: string;

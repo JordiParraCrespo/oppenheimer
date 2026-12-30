@@ -4,9 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * The committed generations of the protocol: the samples the runner decodes,
- * and the Go structs it decodes them into. Each emitter is side-effect free on
- * `require()`, so these compare the committed file with a fresh render rather
- * than with a file the require just rewrote.
+ * and the Go structs it decodes them into, each compared with a fresh render.
  *
  * The emitters load the compiled protocol (`dist/`) cold. That load is done
  * once, here, while the file is collected, not inside a test: on a loaded CI
@@ -37,5 +35,5 @@ describe('the runner link protocol', () => {
 });
 
 function readSchema(): Record<string, unknown> {
-  return JSON.parse(readFileSync(linkEmitter.schemaPath, 'utf8'));
+  return JSON.parse(readFileSync(schemaEmitter.outputPath, 'utf8'));
 }

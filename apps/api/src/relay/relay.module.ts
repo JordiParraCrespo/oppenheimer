@@ -6,6 +6,7 @@ import { LinksModule } from '../links/links.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { HostUnpairedDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
+import { BotHomeLinkProcessor } from './infrastructure/bot-home-link.processor';
 import { BrowserAttachGateway } from './infrastructure/browser-attach.gateway';
 import { CredentialsProcessor } from './infrastructure/credentials.processor';
 import { DesktopAttachGateway } from './infrastructure/desktop-attach.gateway';
@@ -13,6 +14,7 @@ import { PreviewProxyGateway } from './infrastructure/preview-proxy.gateway';
 import { RelayEventsProcessor } from './infrastructure/relay-events.processor';
 import { RelayUpgradeGateway } from './infrastructure/relay-upgrade.gateway';
 import { RunnerLinkGateway } from './infrastructure/runner-link.gateway';
+import { SessionSpawnProcessor } from './infrastructure/session-spawn.processor';
 import { TelegramLinkProcessor } from './infrastructure/telegram-link.processor';
 import { WhatsappLinkProcessor } from './infrastructure/whatsapp-link.processor';
 
@@ -37,8 +39,10 @@ import { WhatsappLinkProcessor } from './infrastructure/whatsapp-link.processor'
   providers: [
     RelayEventsProcessor,
     CredentialsProcessor,
+    SessionSpawnProcessor,
     WhatsappLinkProcessor,
     TelegramLinkProcessor,
+    BotHomeLinkProcessor,
     RunnerLinkGateway,
     BrowserAttachGateway,
     DesktopAttachGateway,

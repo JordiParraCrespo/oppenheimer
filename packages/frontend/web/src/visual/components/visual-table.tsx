@@ -1,16 +1,41 @@
 import { Button, ChatTable, cn } from '@oppenheimer/design-system-web';
-import { ArrowDown, ArrowUp, ChevronsUpDown } from '@oppenheimer/design-system-web/icons';
-import type { VisualBlock } from '@oppenheimer/shared/schemas/visual';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronsUpDown,
+  type LucideIcon,
+} from '@oppenheimer/design-system-web/icons';
+import type { VisualBlock, VisualNumberFormat } from '@oppenheimer/shared/schemas/visual';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatVisualNumber, keyed } from '../lib/visual-format';
-import { nextVisualSort, sortVisualRows, type VisualSort } from '../lib/visual-table';
+import {
+  nextVisualSort,
+  sortVisualRows,
+  type VisualCell,
+  type VisualSort,
+} from '../lib/visual-table';
 import { VisualBlockTitle } from './visual-block-title';
 
 type Table = Extract<VisualBlock, { type: 'table' }>;
 
 /** Rows past this fold under "Show all". */
 const FOLD = 8;
+
+type SortDirection = NonNullable<VisualSort>['direction'];
+
+const SORT_ICON: Record<SortDirection, LucideIcon> = { asc: ArrowUp, desc: ArrowDown };
+
+const ARIA_SORT: Record<SortDirection, 'ascending' | 'descending'> = {
+  asc: 'ascending',
+  desc: 'descending',
+};
+
+/** What a cell reads as; null when it is empty. */
+function cellText(cell: VisualCell, format: VisualNumberFormat | undefined): string | null {
+  if (cell === null || cell === '') return null;
+  return typeof cell === 'number' ? formatVisualNumber(cell, format) : cell;
+}
 
 /**
  * Rows and columns, sortable by a click on a header (numbers largest first,
@@ -28,10 +53,11 @@ export function VisualTable({ block }: { block: Table }) {
   const rows = sortVisualRows(block.rows, sort);
   const shown = open ? rows : rows.slice(0, FOLD);
   const columns = keyed(block.columns, (column) => column.label);
-  // A column the agent aligned keeps it, as a Markdown table's `:--:` does; the rest read as the chat's tables, from the start.
+  // A column the agent aligned keeps it, as a Markdown table's `:--:` does; a column of numbers lines up on the right; the rest read from the start.
   const alignOf = (c: number) => {
     const align = block.columns[c]?.align;
-    return align ? { textAlign: align } : undefined;
+    if (align) return { textAlign: align };
+    return numeric[c] ? { textAlign: 'right' as const } : undefined;
   };
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -42,22 +68,23 @@ export function VisualTable({ block }: { block: Table }) {
             <tr>
               {columns.map(({ item: column, key }, c) => {
                 const active = sort?.column === c ? sort.direction : null;
-                const Icon =
-                  active === 'asc' ? ArrowUp : active === 'desc' ? ArrowDown : ChevronsUpDown;
+                const Icon = active ? SORT_ICON[active] : ChevronsUpDown;
                 return (
                   <th
                     key={key}
                     scope="col"
                     style={alignOf(c)}
-                    aria-sort={
-                      active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : undefined
-                    }
+                    aria-sort={active ? ARIA_SORT[active] : undefined}
                   >
                     <button
                       type="button"
                       onClick={() => setSort(nextVisualSort(sort, c, numeric[c] ?? false))}
                       title={t('common.visual.sortBy', { column: column.label })}
-                      className="group/sort inline-flex items-center gap-1 whitespace-nowrap rounded-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={cn(
+                        'group/sort inline-flex items-center gap-1 whitespace-nowrap rounded-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        // The sort glyph's room goes before a right-hand label, so the label ends where its numbers do.
+                        alignOf(c)?.textAlign === 'right' && 'flex-row-reverse',
+                      )}
                     >
                       {column.label}
                       <Icon
@@ -93,11 +120,7 @@ export function VisualTable({ block }: { block: Table }) {
                         cell === null && 'text-fg-subtle',
                       )}
                     >
-                      {cell === null || cell === ''
-                        ? t('common.visual.empty')
-                        : typeof cell === 'number'
-                          ? formatVisualNumber(cell, column.format)
-                          : cell}
+                      {cellText(cell, column.format) ?? t('common.visual.empty')}
                     </td>
                   );
                 })}

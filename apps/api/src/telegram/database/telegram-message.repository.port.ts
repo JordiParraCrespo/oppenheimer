@@ -1,4 +1,4 @@
-import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import type { DomainEvent, SendClaim } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type {
   TelegramChat,
@@ -44,7 +44,7 @@ export interface TelegramMessageRepositoryPort {
    * Stores what a bot sent, marking it the bot's: a second record of the same
    * message (a retried send) gains the bot rather than a twin.
    */
-  recordBotSend(message: TelegramMessageDraft): Promise<void>;
+  recordBotSend(message: TelegramMessageDraft, claimId?: string): Promise<void>;
   /** Deletes up to `limit` of the account's messages sent before `before`; answers how many. */
   pruneBefore(account: TelegramAccountRef, before: Date, limit: number): Promise<number>;
   /** Deletes up to `limit` of the account's oldest messages past its newest `keep`; answers how many. */
@@ -68,6 +68,13 @@ export interface TelegramMessageRepositoryPort {
     chatId: string,
     externalId: string,
   ): Promise<TelegramMessage | null>;
-  /** How many messages bots sent through the account since `since`. */
-  countBotSendsSince(account: TelegramAccountRef, since: Date): Promise<number>;
+  /**
+   * Takes a place in the account's share for a send about to go: refused when
+   * the bots' messages since `since` and the sends still under way reach `cap`.
+   * Claims on one account are made one at a time, so two sends at once never
+   * both take the last place.
+   */
+  claimBotSend(account: TelegramAccountRef, since: Date, cap: number): Promise<SendClaim>;
+  /** Gives back the place of a send that did not go. */
+  releaseBotSend(account: TelegramAccountRef, claimId: string): Promise<void>;
 }

@@ -17,7 +17,7 @@ The gallery reads the design system from source, but the agent catalog it
 renders comes from `@oppenheimer/shared`, which resolves to that package's
 `dist/`. `dev` builds it first, so a fresh clone or a pull that touched
 `packages/shared` needs only `pnpm install` before it. A build or lint after
-such a pull needs `pnpm --filter @oppenheimer/shared build` by hand.
+such a pull needs `pnpm --filter @oppenheimer/shared... build` by hand.
 
 ## Layout
 
@@ -33,7 +33,6 @@ added there and then given a page here.
 ## Depends on / used by
 
 Depends on `@oppenheimer/design-system-web` and, for the agent catalog,
-`@oppenheimer/shared`. Nothing depends on it; it is an
-optional app the starter prunes with `scripts/starter/features.json`.
+`@oppenheimer/shared`. Nothing depends on it.
 
 See [`AGENTS.md`](./AGENTS.md) for the conventions.

@@ -15,6 +15,11 @@ describe('Plan stats period', () => {
     ]);
   });
 
+  // The schema takes any four-digit year, and a week further is not one: a loop to `to` never ended.
+  it('ends at the last week a four-digit year has', () => {
+    expect(planStatsWeeks('9999-12-20', '9999-12-31')).toEqual(['9999-12-20', '9999-12-27']);
+  });
+
   it('compares with the period of the same length that ends the day before', () => {
     expect(previousPlanStatsPeriod('2026-10-01', '2026-10-28')).toEqual({
       from: '2026-09-03',

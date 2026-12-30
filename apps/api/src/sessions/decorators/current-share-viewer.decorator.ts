@@ -1,5 +1,5 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
-import type { SessionShareViewer } from '../domain/session-share.entity';
+import type { SessionShareViewer } from '../domain/sharing/session-share.entity';
 
 /**
  * Who is opening a shared session: the signed-in account

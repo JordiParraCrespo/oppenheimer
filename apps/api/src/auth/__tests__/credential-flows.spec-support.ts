@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { EmailService } from '@oppenheimer/backend-email';
 import { DataSource } from 'typeorm';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
+import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import type { SessionCachePort } from '../application/session-cache.port';
 import { SESSION_CACHE } from '../auth.di-tokens';
 
@@ -68,9 +69,6 @@ export async function startCredentialApi(): Promise<CredentialApi> {
 
 export async function stopCredentialApi(api: CredentialApi | undefined): Promise<void> {
   await api?.app.close();
-  // `app.close()` does not reach it: see `emailQueue`.
-  const { emailQueue } = await import('../infrastructure/email-queue.util');
-  await emailQueue.close().catch(() => {});
 }
 
 export interface CallOptions {
@@ -283,8 +281,12 @@ export function credentialFlows(api: () => CredentialApi) {
 
 /** An `EmailService` whose every send succeeds and goes nowhere. */
 function deliveredNowhere(): EmailService {
-  return new Proxy({} as EmailService, {
-    get: (_target, key) =>
-      typeof key === 'string' && key.startsWith('send') ? async () => undefined : undefined,
+  const sent = async () => undefined;
+  return emailServiceFake({
+    sendPasswordReset: sent,
+    sendEmailVerification: sent,
+    sendWelcome: sent,
+    sendInvitation: sent,
+    sendAction: sent,
   });
 }

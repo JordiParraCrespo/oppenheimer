@@ -1,11 +1,12 @@
-import { EventEmitter } from 'node:events';
 import { WorkerHost } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { type ErrorReportContext, ErrorReporter } from '@oppenheimer/backend-error-reporting';
-import type { Job, Worker } from 'bullmq';
+import { type Job, Worker } from 'bullmq';
+import type { Redis } from 'ioredis';
 import { describe, expect, it } from 'vitest';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import { JobFailureReportingAdapter } from '../infrastructure/job-failure-reporting.adapter';
 
 class RecordingReporter extends ErrorReporter {
@@ -20,12 +21,23 @@ class RecordingReporter extends ErrorReporter {
   }
 }
 
-/** A processor as `@nestjs/bullmq` leaves it: its worker made, an event emitter. */
+/** A worker with no processor and no connection: it takes no job, only emits what a test makes it. */
+function idleWorker(): Worker {
+  const connection: Redis = redisFake({ duplicate: () => connection });
+  connection.options.maxRetriesPerRequest = null;
+  return new Worker('automation-runs', null, {
+    connection,
+    autorun: false,
+    skipVersionCheck: true,
+  });
+}
+
+/** A processor as `@nestjs/bullmq` leaves it: its worker made. */
 @Injectable()
 class SomeProcessor extends WorkerHost {
-  readonly fake = Object.assign(new EventEmitter(), { name: 'automation-runs' });
+  private readonly made = idleWorker();
   override get worker(): Worker {
-    return this.fake as unknown as Worker;
+    return this.made;
   }
   async process(): Promise<void> {}
 }
@@ -45,7 +57,7 @@ async function boot() {
     ],
   }).compile();
   await moduleRef.init();
-  return { reporter, worker: moduleRef.get(SomeProcessor).fake };
+  return { reporter, worker: moduleRef.get(SomeProcessor).worker };
 }
 
 // Regression: a job that ran out of retries vanishing into Bull Board's failed
@@ -55,10 +67,10 @@ describe('JobFailureReportingAdapter', () => {
     const { reporter, worker } = await boot();
     const error = new Error('boom');
 
-    worker.emit('failed', job(3, 8), error);
+    worker.emit('failed', job(3, 8), error, 'active');
     expect(reporter.reports).toEqual([]);
 
-    worker.emit('failed', job(8, 8), error);
+    worker.emit('failed', job(8, 8), error, 'active');
     expect(reporter.reports).toEqual([
       {
         error: expect.objectContaining({ name: 'Error', message: 'boom', stack: error.stack }),
@@ -74,9 +86,9 @@ describe('JobFailureReportingAdapter', () => {
 
   it('reports a single-attempt job and an unrecoverable one on the first failure', async () => {
     const { reporter, worker } = await boot();
-    worker.emit('failed', job(1, undefined), new Error('once'));
+    worker.emit('failed', job(1, undefined), new Error('once'), 'active');
     const unrecoverable = Object.assign(new Error('stop'), { name: 'UnrecoverableError' });
-    worker.emit('failed', job(1, 8), unrecoverable);
+    worker.emit('failed', job(1, 8), unrecoverable, 'active');
     expect(reporter.reports.map((report) => report.error)).toEqual([
       expect.objectContaining({ message: 'once' }),
       expect.objectContaining({ name: 'UnrecoverableError', message: 'stop' }),
@@ -92,7 +104,7 @@ describe('JobFailureReportingAdapter', () => {
     const cause = new Error('provider overloaded');
     const error = Object.assign(new Error('summary failed', { cause }), { name: 'SummaryError' });
 
-    worker.emit('failed', job(8, 8), error);
+    worker.emit('failed', job(8, 8), error, 'active');
 
     const [report] = reporter.reports;
     expect(report?.error).not.toBe(error);

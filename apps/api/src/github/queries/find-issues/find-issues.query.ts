@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { RepositoryAddress } from '../../application/pull-request-access.port';
+import type { RepositoryAddress } from '../../application/pull-requests/pull-request-access.port';
 import type { GithubIssueFilter } from '../../infrastructure/github-issues.port';
 
 /**

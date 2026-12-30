@@ -1,4 +1,4 @@
-import { reviewEffort } from '../domain/bot-review-effort.policy';
+import { reviewEffort } from '../domain/approvals/bot-review-effort.policy';
 
 /**
  * The effort the goal and rule reviewers run at: the lowest a model offers,

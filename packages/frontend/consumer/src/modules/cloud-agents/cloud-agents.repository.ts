@@ -1,5 +1,5 @@
 import { heyApiSdk } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import type { CloudAgentProviderId } from '@oppenheimer/shared/schemas/cloud-agent';
 import { injectable } from 'inversify';
 import type { CloudAgentModel, CloudAgentStatusEntity } from './cloud-agent.entity';

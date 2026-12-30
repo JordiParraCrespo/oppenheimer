@@ -10,8 +10,14 @@ import { normalizeGmailDelivery } from '../infrastructure/gmail-event-normalizer
  * breaks this: a message read twice firing twice, or a subject line reaching
  * the attributes a trigger matches on.
  */
-const delivery = (payload: Record<string, unknown>): InboundDelivery =>
-  ({ payload }) as unknown as InboundDelivery;
+const delivery = (payload: Record<string, unknown>): InboundDelivery => ({
+  id: 'delivery-1',
+  source: 'gmail',
+  deliveryId: 'conn-1:100:200',
+  eventName: 'mail_received',
+  payload,
+  receivedAt: new Date('2026-10-29T12:05:00Z'),
+});
 
 describe('normalizeGmailDelivery', () => {
   it('makes one event per message, keyed by account and message, with the matched queries', () => {

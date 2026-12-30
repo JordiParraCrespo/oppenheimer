@@ -1,11 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import {
+  botDocumentRepositoryFake,
+  botRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
+import { BotHomeDocumentPolicy } from '../../../application/home/bot-home-document.policy';
+import type { BotHomeFilesPort } from '../../../application/home/bot-home-files.port';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotDocumentRepositoryPort } from '../../../database/bot-document.repository.port';
 import { BotEntity } from '../../../domain/bot.entity';
-import { BotDocumentEntity } from '../../../domain/bot-document.entity';
+import { BotDocumentEntity } from '../../../domain/documents/bot-document.entity';
 import { RevertBotDocumentCommand } from '../revert-bot-document.command';
 import { RevertBotDocumentCommandHandler } from '../revert-bot-document.command-handler';
 
@@ -20,7 +26,7 @@ const scope: AccessScope = {
   bypass: false,
 };
 
-function setup() {
+function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
   const bot = BotEntity.createNew({
     organizationId,
     createdByUserId: userId,
@@ -28,9 +34,10 @@ function setup() {
     description: '',
     avatarColor: 'mint',
     groupId: null,
-    homeHostId: null,
+    homeHostId: onHost ? 'host-1' : null,
     provider: 'anthropic',
   });
+  if (onHost) bot.edit({ runtime: 'host' });
   const document = BotDocumentEntity.create({
     id: `${bot.id}:soul`,
     props: {
@@ -65,13 +72,19 @@ function setup() {
   const bots = {
     findOneById: vi.fn<BotRepositoryPort['findOneById']>(async () => Some(bot)),
   } satisfies Pick<BotRepositoryPort, 'findOneById'>;
+  const homes = {
+    write: vi.fn<BotHomeFilesPort['write']>(async () => onHost ?? { kind: 'written' }),
+    look: vi.fn<BotHomeFilesPort['look']>(),
+    read: vi.fn<BotHomeFilesPort['read']>(),
+  } satisfies BotHomeFilesPort;
   const handler = new RevertBotDocumentCommandHandler(
-    new BotLookupResolver(bots as unknown as BotRepositoryPort),
-    documents as unknown as BotDocumentRepositoryPort,
+    new BotLookupResolver(botRepositoryFake(bots)),
+    botDocumentRepositoryFake(documents),
+    new BotHomeDocumentPolicy(homes),
   );
   const revert = (revision: number) =>
     handler.execute(new RevertBotDocumentCommand({ scope, botId: bot.id, name: 'soul', revision }));
-  return { document, documents, revert };
+  return { document, documents, homes, revert };
 }
 
 describe('RevertBotDocumentCommandHandler', () => {
@@ -80,6 +93,24 @@ describe('RevertBotDocumentCommandHandler', () => {
     await revert(1);
     expect(documents.save).toHaveBeenCalledWith(document);
     expect(document.pendingRevision).toMatchObject({ revision: 3, content: 'v1', revertedFrom: 1 });
+  });
+
+  // What breaks this: a restore of a bot that works on its host saved only
+  // here, then the next backup of its home writes the replaced text back.
+  it('writes a restore into the home of a bot that works on its host before saving it', async () => {
+    const { documents, homes, revert } = setup({ kind: 'written' });
+    await revert(1);
+    expect(homes.write).toHaveBeenCalledWith(
+      'host-1',
+      expect.objectContaining({ file: 'SOUL.md', content: 'v1', base: 'v2' }),
+    );
+    expect(documents.save).toHaveBeenCalled();
+  });
+
+  it('saves nothing when the bot changed the document on its host since', async () => {
+    const { documents, revert } = setup({ kind: 'changed' });
+    await expect(revert(1)).rejects.toMatchObject({ code: 'BOTS_006' });
+    expect(documents.save).not.toHaveBeenCalled();
   });
 
   it('refuses a revision the document never had with BOTS_007 and writes nothing', async () => {

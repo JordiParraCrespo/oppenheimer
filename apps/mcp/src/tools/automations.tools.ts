@@ -12,18 +12,46 @@ interface ProjectView {
   repositories: ProjectRepositoryView[];
 }
 
+/** `list_automations`'s arguments as `GET /automations` reads them. */
+export function listAutomationsQuery(args: {
+  project_id?: string;
+  status?: 'active' | 'paused';
+  search?: string;
+  page?: number;
+  limit?: number;
+}) {
+  return {
+    projectId: args.project_id,
+    status: args.status,
+    q: args.search,
+    page: args.page ?? 1,
+    limit: args.limit ?? 25,
+  };
+}
+
 export const automationTools = [
   defineTool({
     name: 'list_automations',
     title: 'List automations',
     description:
-      'List automations: tasks that start a session on a host on a schedule (or on a GitHub or Gmail event). Each one’s id, name, status (active, paused, running), next run and run count.',
+      'List automations, oldest first, a page at a time: tasks that start a session on a host on a schedule (or on a GitHub or Gmail event). Each one’s id, name, status (active, paused, running), next run and run count in `data`; `meta.total` is how many match in all and `meta.totalPages` how many pages there are: ask for the next `page` until you have read what you need. `counts` holds how many are active and paused.',
     requiredScopes: ['automations:read'],
     inputSchema: z.object({
       project_id: z.string().uuid().optional().describe('Only this project’s automations'),
+      status: z
+        .enum(['active', 'paused'])
+        .optional()
+        .describe('Only the active or the paused ones'),
+      search: z
+        .string()
+        .max(200)
+        .optional()
+        .describe('Only those whose name, or project’s name, holds this text'),
+      page: z.number().int().min(1).optional().describe('Which page, from 1 (default 1)'),
+      limit: z.number().int().min(1).max(100).optional().describe('Page size, max 100'),
     }),
     annotations: { readOnlyHint: true, idempotentHint: true },
-    handler: ({ project_id }, { client }) => client.get('/automations', { projectId: project_id }),
+    handler: (args, { client }) => client.get('/automations', listAutomationsQuery(args)),
   }),
 
   defineTool({

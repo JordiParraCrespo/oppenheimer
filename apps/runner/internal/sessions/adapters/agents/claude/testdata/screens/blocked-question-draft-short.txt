@@ -1,0 +1,16 @@
+  Which currency first?
+    1. Euro
+       Choose Euro when it fits the wallet
+    2. Dollar
+       Choose Dollar when it fits the wallet
+    3. Type something else
+
+ ↑ 3 more lines
+  Send or clear your message to answer · ctrl+s to stash
+                                                                                          ◐ medium · /effort
+─── ↑ 4 more ─────────────────────────────────────────────────────────────────────────────────────────────────
+  row 4
+  row 5
+  row 6
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on

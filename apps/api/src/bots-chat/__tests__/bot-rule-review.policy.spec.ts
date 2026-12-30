@@ -1,5 +1,9 @@
-import { composeRuleReview, rulesToReview, ruleVerdict } from '../domain/bot-rule-review.policy';
-import { NO_PERMISSIONS } from '../domain/bot-tool-permission.policy';
+import {
+  composeRuleReview,
+  rulesToReview,
+  ruleVerdict,
+} from '../domain/approvals/bot-rule-review.policy';
+import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
 
 /**
  * How the owner's rules turn the reviewer's answer into a decision. What breaks

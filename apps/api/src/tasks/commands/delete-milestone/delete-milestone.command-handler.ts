@@ -1,9 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  TaskMilestoneNotFoundError,
+  TaskVersionConflictError,
+} from '../../application/task-errors.factory';
 import type { MilestoneRepositoryPort } from '../../database/milestone.repository.port';
-import { TaskErrors } from '../../domain/tasks.errors';
 import { MILESTONE_REPOSITORY } from '../../tasks.di-tokens';
 import { DeleteMilestoneCommand } from './delete-milestone.command';
 
@@ -25,7 +28,7 @@ export class DeleteMilestoneCommandHandler
   }: DeleteMilestoneCommand): Promise<AggregateID> {
     const milestone = requireFound(
       await this.milestones.findOneById(scope, milestoneId),
-      TaskErrors.MILESTONE_NOT_FOUND,
+      TaskMilestoneNotFoundError,
       {
         detail: `No milestone with id ${milestoneId}`,
       },
@@ -33,7 +36,7 @@ export class DeleteMilestoneCommandHandler
     milestone.actingAs(actor).expectVersion(expectedVersion);
     const outcome = await this.milestones.delete(milestone);
     if (outcome === 'version-conflict') {
-      throw new AppError(TaskErrors.VERSION_CONFLICT, {
+      throw new TaskVersionConflictError({
         detail: `Milestone ${milestone.id} is no longer at version ${milestone.expectedVersion}`,
       });
     }

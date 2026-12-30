@@ -1,14 +1,14 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { isChannelOrigin } from '@oppenheimer/shared';
-import { BotChannelReplyResolver } from '../../application/bot-channel-reply.resolver';
-import { BotHeldReplyResolver } from '../../application/bot-held-reply.resolver';
-import { BotVoiceReplyResolver } from '../../application/bot-voice-reply.resolver';
+import { BotChannelReplyResolver } from '../../application/channels/bot-channel-reply.resolver';
+import { BotHeldReplyResolver } from '../../application/channels/bot-held-reply.resolver';
+import { BotVoiceReplyResolver } from '../../application/channels/bot-voice-reply.resolver';
 import { BOT_MESSAGE_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { contactReplyOf, unsentTexts } from '../../domain/bot-channel-turn.policy';
-import type { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { contactReplyOf, unsentTexts } from '../../domain/channels/bot-channel-turn.policy';
+import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { DeliverChannelReplyCommand } from './deliver-channel-reply.command';
 
 /**
@@ -16,8 +16,8 @@ import { DeliverChannelReplyCommand } from './deliver-channel-reply.command';
  * text not sent yet (a turn that sends as it goes has sent what it wrote
  * before its last tool calls), or what happened to it, as a reply to the
  * message that opened it (`BotChannelReplyResolver`). A turn that ended on
- * an approval card adds the bot's address in the console, where the card is
- * answered. On the owner's chat, an answer the person wrote again before
+ * a card (an approval, a form, questions) adds the bot's address in the
+ * console, where the card is answered. On the owner's chat, an answer the person wrote again before
  * (and the turn never took) is held for the turn their new message opened,
  * which sends first what it did not say it replaces (`BotHeldReplyResolver`).
  * A contact's reply the bot marked to be heard goes as a voice
@@ -56,7 +56,7 @@ export class DeliverChannelReplyCommandHandler
       for (const earlier of await this.held.released(turn, reply.replaces)) {
         await this.channel.send(turn, earlier, metadata.correlationId);
       }
-      await this.channel.send(turn, reply.text, metadata.correlationId);
+      if (reply.text) await this.channel.send(turn, reply.text, metadata.correlationId);
     } finally {
       // The turn is over whether its answer went or not.
       await this.channel.ended(turn).catch(() => undefined);

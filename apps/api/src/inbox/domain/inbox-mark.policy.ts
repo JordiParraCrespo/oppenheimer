@@ -22,8 +22,3 @@ export function inboxMarkProblem(
   if (!input.until) return 'until_missing';
   return input.until.getTime() > now.getTime() ? null : 'until_past';
 }
-
-/** Whether a stored mark still holds at `now`: a snooze whose end has passed no longer does. */
-export function isInboxMarkInForce(mark: InboxMark, until: Date | null, now: Date): boolean {
-  return mark !== 'snoozed' || (until !== null && until.getTime() > now.getTime());
-}

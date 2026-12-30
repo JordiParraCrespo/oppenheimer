@@ -9,9 +9,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotMapper } from '../../bot.mapper';
 import type { BotEntity } from '../../domain/bot.entity';
 import { BotResponseDto } from '../../dtos/bot.response.dto';
+import { BotResponseMapper } from '../../dtos/bot-response.mapper';
 import { FindBotQuery } from '../../queries/find-bot/find-bot.query';
 import { CreateBotCommand } from './create-bot.command';
 import { CreateBotRequest } from './create-bot.request.dto';
@@ -26,7 +26,7 @@ export class CreateBotHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotMapper,
+    private readonly mapper: BotResponseMapper,
   ) {}
 
   @Post()
@@ -43,6 +43,11 @@ export class CreateBotHttpController {
     status: 400,
     description: 'No active workspace',
     code: 'TENANT_001',
+  })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The bot was deleted before it could be read back',
+    code: 'BOTS_001',
   })
   @ApiProblemResponse({ status: 404, description: 'Bot group not found', code: 'BOTS_003' })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })

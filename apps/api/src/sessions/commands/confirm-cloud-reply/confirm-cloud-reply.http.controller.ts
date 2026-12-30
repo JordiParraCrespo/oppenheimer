@@ -12,7 +12,7 @@ import {
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -45,6 +45,7 @@ export class ConfirmCloudReplyHttpController {
       'What the browser extension says once claude.ai took a reply it claimed and posted: the claim stops lapsing, so the session’s Stop hook or a host never delivers it again. `delivered: false` when it was not the caller’s claim, or it lapsed and another way took it.',
   })
   @ApiOkResponse({ type: ConfirmedCloudReplyResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
   async confirm(
     @CurrentAccessScope() scope: AccessScope,
     @CurrentUser('id') userId: string,

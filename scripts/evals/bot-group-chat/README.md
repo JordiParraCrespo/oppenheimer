@@ -9,8 +9,7 @@ group, saying their line before was for Adri, and the bot cut in with
 "Jaja, perdona, me colé". A group's turn is now told
 (`core/turn-context.contact-group-who`) to read the last messages, work out
 who the new one is for, answer only what is for it, and otherwise reply
-`[silent]`, which `contactReplyOf` sends to no one. The design is
-`product/design/channels/answering-on-telegram-and-whatsapp.md` §5 (2026-11-25).
+`[silent]`, which `contactReplyOf` sends to no one.
 
 The unit specs prove that a `[silent]` reply reaches no one
 (`deliver-channel-reply.command-handler.spec.ts`). This eval proves the half
@@ -46,8 +45,7 @@ pnpm eval:bot-group-chat --control                          # without the group 
 It passes when every case is right on a majority of its runs. Each run's
 reply goes to `reports/`.
 
-Marks: `A` answered, `S` kept out, `a` answered a line that was not for it,
-`s` kept out of a line that was, `-` the turn failed.
+Each run's line says whether it was right and what it sent.
 
 ## Cases
 

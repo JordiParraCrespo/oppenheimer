@@ -1,10 +1,12 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  FeatureFlagRepositoryPort,
-  FlagTransaction,
-} from '../../../database/feature-flag.repository.port';
-import type { FlagSegmentRepositoryPort } from '../../../database/flag-segment.repository.port';
+import { entityManagerFake } from '../../../../__tests__/store-fakes.spec-support';
+import {
+  type FeatureFlagRepositoryFake,
+  type FlagSegmentRepositoryFake,
+  featureFlagRepositoryFake,
+  flagSegmentRepositoryFake,
+} from '../../../__tests__/feature-flags-ports.spec-support';
 import { FeatureFlagEntity } from '../../../domain/feature-flag.entity';
 import { FeatureFlagErrors } from '../../../domain/feature-flags.errors';
 import { FlagSegmentEntity } from '../../../domain/flag-segment.entity';
@@ -22,36 +24,36 @@ function staff(): FlagSegmentEntity {
   );
 }
 
-const manager = {} as FlagTransaction;
+const manager = entityManagerFake({});
 
 describe('DeleteFlagSegmentCommandHandler', () => {
-  let segments: Pick<FlagSegmentRepositoryPort, 'findOneByKey' | 'delete'>;
-  let flags: Pick<FeatureFlagRepositoryPort, 'findAll' | 'serialized'>;
+  let segments: FlagSegmentRepositoryFake;
+  let flags: FeatureFlagRepositoryFake;
   let handler: DeleteFlagSegmentCommandHandler;
 
   beforeEach(() => {
-    segments = {
-      findOneByKey: vi.fn().mockResolvedValue(Some(staff())),
-      delete: vi.fn().mockResolvedValue(true),
-    };
-    flags = { findAll: vi.fn().mockResolvedValue([]), serialized: vi.fn((work) => work(manager)) };
-    handler = new DeleteFlagSegmentCommandHandler(
-      segments as FlagSegmentRepositoryPort,
-      flags as FeatureFlagRepositoryPort,
-    );
+    segments = flagSegmentRepositoryFake({
+      findOneByKey: async () => Some(staff()),
+      delete: async () => true,
+    });
+    flags = featureFlagRepositoryFake({
+      findAll: async () => [],
+      serialized: (work) => work(manager),
+    });
+    handler = new DeleteFlagSegmentCommandHandler(segments, flags);
   });
 
   it('deletes an unused segment and audits it', async () => {
     await handler.execute(new DeleteFlagSegmentCommand({ key: 'staff', actorId: 'admin-1' }));
 
-    const deleted = vi.mocked(segments.delete).mock.calls[0]?.[0] as FlagSegmentEntity;
+    const deleted = segments.delete.mock.calls[0]?.[0];
     expect(segments.delete).toHaveBeenCalledWith(deleted, manager);
     expect(flags.findAll).toHaveBeenCalledWith(manager);
     expect(deleted.domainEvents.at(-1)).toMatchObject({ action: 'segment_deleted' });
   });
 
   it('checks the flags and deletes under the flag write lock', async () => {
-    vi.mocked(flags.serialized).mockImplementation(async () => 'held');
+    vi.spyOn(flags, 'serialized').mockImplementation(async () => 'held');
 
     expect(
       await handler.execute(new DeleteFlagSegmentCommand({ key: 'staff', actorId: 'admin-1' })),
@@ -76,7 +78,7 @@ describe('DeleteFlagSegmentCommandHandler', () => {
       },
       { actorId: null },
     );
-    vi.mocked(flags.findAll).mockResolvedValue([flag]);
+    flags.findAll.mockResolvedValue([flag]);
 
     await expect(
       handler.execute(new DeleteFlagSegmentCommand({ key: 'staff', actorId: 'admin-1' })),
@@ -88,7 +90,7 @@ describe('DeleteFlagSegmentCommandHandler', () => {
   });
 
   it('reports a missing segment as not found', async () => {
-    vi.mocked(segments.findOneByKey).mockResolvedValue(None);
+    segments.findOneByKey.mockResolvedValue(None);
     await expect(
       handler.execute(new DeleteFlagSegmentCommand({ key: 'ghost', actorId: null })),
     ).rejects.toMatchObject({ code: FeatureFlagErrors.SEGMENT_NOT_FOUND.code });

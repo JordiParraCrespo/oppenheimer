@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NodemailerEmailService } from './nodemailer-email.service';
@@ -6,8 +6,7 @@ import { NodemailerEmailService } from './nodemailer-email.service';
 vi.mock('nodemailer', () => ({ createTransport: vi.fn(() => ({})) }));
 
 const transportOptions = (smtp: Record<string, unknown>) => {
-  const config = { get: (key: string) => smtp[key.replace('email.', '')] };
-  new NodemailerEmailService(config as unknown as ConfigService);
+  new NodemailerEmailService(new ConfigService({ email: { from: 'mail@example.com', ...smtp } }));
   return vi.mocked(nodemailer.createTransport).mock.calls[0][0] as Record<string, unknown>;
 };
 

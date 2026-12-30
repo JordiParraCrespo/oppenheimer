@@ -1,6 +1,5 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { WORKSPACE_BOT_APPROVALS_MAX } from '@oppenheimer/shared';
 import {
   BOT_APPROVAL_REPOSITORY,
   BOT_FORM_REPOSITORY,
@@ -37,14 +36,14 @@ export class FindBotActivityQueryHandler
   async execute({ scope }: FindBotActivityQuery): Promise<BotActivity> {
     const [working, approvals, questions, forms, failed] = await Promise.all([
       this.turns.findWorkingBotIds(scope),
-      this.approvals.findInWorkspace(scope, 'pending', WORKSPACE_BOT_APPROVALS_MAX),
+      this.approvals.findPendingBotIds(scope),
       this.questions.findPendingBotIds(scope),
       this.forms.findPendingBotIds(scope),
       this.turns.findBotIdsWithUnreadFailure(scope),
     ]);
     const busy = new Set(working);
     const waiting = new Set([
-      ...approvals.map((approval) => approval.botId),
+      ...approvals,
       ...questions,
       ...forms,
       ...failed.filter((botId) => !busy.has(botId)),

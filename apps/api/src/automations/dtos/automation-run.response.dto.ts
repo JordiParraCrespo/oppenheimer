@@ -177,26 +177,6 @@ export class RunStatusCountsResponseDto {
   running!: number;
 }
 
-export class AutomationRunPageResponseDto {
-  @ApiProperty({ type: [AutomationRunResponseDto] })
-  items!: AutomationRunResponseDto[];
-
-  @ApiProperty()
-  total!: number;
-
-  @ApiProperty()
-  page!: number;
-
-  @ApiProperty()
-  limit!: number;
-
-  @ApiProperty({
-    type: RunStatusCountsResponseDto,
-    description: 'Per status tab, under the same facets but not the status filter.',
-  })
-  counts!: RunStatusCountsResponseDto;
-}
-
 export class RunHistoryDayResponseDto {
   @ApiProperty({ description: 'The local calendar day, `YYYY-MM-DD`.', example: '2026-09-25' })
   date!: string;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { UserMapper } from '../database/user.mapper';
 import { UserOrmEntity } from '../database/user.orm-entity';
 import { UserEntity } from '../domain/user.entity';
 import { Email } from '../domain/value-objects/email.value-object';
-import { UserMapper } from '../user.mapper';
 
 function makeUser(
   firstName: string,
@@ -57,6 +57,20 @@ describe('UserMapper.toPersistence', () => {
 
 describe('UserMapper.toDomain', () => {
   const mapper = new UserMapper();
+
+  /**
+   * GitHub and Google sign-ups store one-word names with an empty last name.
+   * Refusing to read that row broke everything that reads the person: their
+   * profile, starting a session, their host's hello.
+   */
+  it('reads an account that has no last name', () => {
+    const record = mapper.toPersistence(makeUser('Cher', ''));
+    record.createdAt = new Date('2030-01-01T00:00:00.000Z');
+    record.updatedAt = record.createdAt;
+
+    expect(mapper.toDomain(record).lastName).toBe('');
+    expect(record.name).toBe('Cher');
+  });
 
   function recordWith(overrides: Partial<UserOrmEntity>): UserOrmEntity {
     return Object.assign(new UserOrmEntity(), {

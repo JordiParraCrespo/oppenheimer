@@ -2,7 +2,9 @@
 
 NestJS **Domain-Driven Hexagon** API. The authoritative references are
 [`ARCHITECTURE.md`](./ARCHITECTURE.md) (layer model, module anatomy, the
-"add a module" cookbook) and the scoped rules in `.agents/rules/`
+"add a module" cookbook), [`CONTRIBUTING.md`](./CONTRIBUTING.md) (which file to
+copy for each kind of change, what checks it and what is only partly adopted)
+and the scoped rules in `.agents/rules/`
 (`nestjs-architecture.md`, `nestjs-di.md`, `typeorm.md`, `database-design.md`, `api-config.md`,
 `rbac-roles.md`). Boundaries are enforced by `.dependency-cruiser.cjs`
 (`pnpm --filter @oppenheimer/api arch`). This file adds the conventions that are easy
@@ -13,8 +15,9 @@ to get wrong.
 **Any operation that shapes, normalizes, or builds a data structure belongs in a
 mapper — not inline in a service, handler, or controller.** This includes:
 
-- Domain ↔ ORM ↔ response-DTO conversion (`Mapper<Domain, Orm, Response>`:
-  `toPersistence` / `toDomain` / `toResponse`).
+- Domain ↔ ORM conversion (`toPersistence` / `toDomain`, in `database/`) and
+  domain → response DTO (`toResponse`, in `dtos/`). Where each mapper goes is
+  `ARCHITECTURE.md`, "Mapper".
 - Building a props object for a domain method (e.g. a `toSyncProps(data)` that
   assembles the fields for `entity.sync(props)`).
 - Normalizing an external API result into a DTO (coercion, date parsing,
@@ -37,31 +40,38 @@ helper, so callers pass values cast-free. Never write `x as unknown as { ... }`
 double-casts or repeated `as Record<string, unknown>` at call sites.
 
 ```ts
-// GOOD — mapper narrows once; the service is cast-free
-export function mapMember(input: unknown): MemberResponseDto {
-  const m = asRecord(input);
-  return {
-    id: String(m.id),
-    userId: String(m.userId),
-    role: String(m.role) /* ... */,
-  };
+// GOOD — the mapper narrows once; the gateway is cast-free
+export class OrganizationAuthMapper {
+  static toMember(input: unknown): MemberResponseDto {
+    const m = asRecord(input);
+    return {
+      id: String(m.id),
+      userId: String(m.userId),
+      role: String(m.role) /* ... */,
+    };
+  }
 }
-// service:  return mapMember(unwrap(result, 'member'));
+// gateway:  return OrganizationAuthMapper.toMember(unwrap(result, 'member'));
 
-// BAD — dirty casts leaking into the service
+// BAD — dirty casts leaking into the gateway
 const member =
   (result as unknown as { member?: Raw }).member ?? (result as unknown as Raw);
 ```
 
-Shared shaping helpers (`asRecord`, `asArray`, `unwrap`, `unwrapArray`) live in
-`src/auth/infrastructure/better-auth.util.ts`.
+For what Better Auth answers, the shaping helpers (`asRecord`, `asArray`, `unwrap`,
+`unwrapArray`) are in `src/auth/infrastructure/better-auth.util.ts`. Only an
+`infrastructure/` and the two mappers that the import rule
+`better-auth-toolkit-is-for-adapters` names may import them. What is not Better Auth's
+is not narrowed with them: where a helper for that goes is "Reuse" in
+`.agents/rules/readable-code.md`.
 
 **One mapper per aggregate, named for it** — `subscription.mapper.ts`, not a
 `*.mappers.ts` bag of loose functions. `pnpm check:api-structure` rejects the
-plural name. Array and envelope mappers belong on the aggregate's mapper beside
-the scalar ones, as methods. Where Better Auth owns the record and there is no
-aggregate, the same holds: `admin-user.mapper.ts` and `organization.mapper.ts`
-are one class each, a static method per shape the plugin returns.
+plural name. Array and envelope mappers belong on the aggregate's response mapper
+beside the scalar ones, as methods. Where Better Auth owns the record and there is no
+aggregate, the same holds: `infrastructure/admin-user.mapper.ts` and
+`infrastructure/organization-auth.mapper.ts` are one class each, a static method
+per shape the plugin returns.
 
 ## What a model is told is prose, in `domain/prompts/`
 
@@ -69,7 +79,7 @@ Text written for a model to read (a system prompt's sections, what a wake
 asks) is Markdown in the module's `domain/prompts/`, never a string in
 a `*.policy.ts`. A folder, one level deep, is a capability: what the bot
 can do in one area, and every word about it (`core/` for the bot itself:
-who it is, how a turn goes, the rules, what every turn carries; then
+who it is, how it does the work, the rules, what every turn carries; then
 `mail/`, `sessions/`, `github/`, `whatsapp/`…). A file's name says where its
 words are sent, by its first word: `system` for a section of the system
 prompt, `turn` for what a turn carries besides its opening (its context,
@@ -86,7 +96,7 @@ says which, when a capability has several (`mail/tools-write.md`,
 `sessions/wake-failed.md`). Folder and file are the id
 (`core/system-rules`), so a new capability is a new folder, and everything
 it tells a model is in it, plus one row in `BOT_CAPABILITIES`
-(`bots-chat/domain/bot-capability.policy.ts`): its "What you can do"
+(`bots-chat/domain/tools/bot-capability.policy.ts`): its "What you can do"
 label, what a new bot's hello says of it, the sections that hold on every
 turn offering its tools, and its built-in skills. The prompt's core names
 no capability; it reads that list. A module with few prompts (`src/sessions/`) keeps one
@@ -98,7 +108,7 @@ whoever edits the file (why a sentence is there, the incident behind it) and
 is never sent. `apps/api/scripts/prompt-files.mjs` says the rest.
 
 The code reads the words by id through the module's `promptText`
-(`bots-chat/domain/bot-prompt-text.policy.ts`), typed by
+(`bots-chat/domain/tools/bot-prompt-text.policy.ts`), typed by
 `prompts/prompts.gen.ts`: a prompt renamed or a slot left unfilled does not
 compile. After editing a `.md`, run
 `pnpm --filter @oppenheimer/api generate:prompts` and commit the module
@@ -114,11 +124,11 @@ prompt, or raise the number and say why. The same spec fails a prompt no
 source file reads.
 
 `pnpm check:prompt-strings` holds the other side: in a module that has
-prompt files, a sentence written as a string literal fails (four words and
-28 characters or more; an exception's message, a log line and a query are
-not counted). Text that is not for a model (shown to the person, stored as
-state) is listed in the check's ledger with why; `--excused` lists every
-sentence it passes over and the place that excuses it.
+prompt files, and in those inside it, a sentence written as a string literal
+fails (four words and 28 characters or more; an exception's message, a log
+line and a query are not counted). Text that is not for a model (shown to the
+person, stored as state) is listed in the check's ledger with why; `--excused`
+lists every sentence it passes over and the place that excuses it.
 
 ## Delegating façades (organizations, admin)
 
@@ -210,13 +220,28 @@ copy of every row it deletes. The handlers of `update-user`, `delete-user`,
 are the worked examples.
 
 **Wrap every `auth.api.*` call in the module's own invoker** —
-`invokeOrganizationApi` (`organizations/infrastructure/organization-error.util.ts`)
-or `invokeAdminApi` (`admin/infrastructure/admin-error.util.ts`), both built
-with `betterAuthInvoker` and kept beside the gateways that call them. They fold Better Auth's `APIError` onto the module's error
-catalog so the response is a proper problem document with an `ORG_*`/`ADMIN_*`
-code, keeping the upstream code as an `upstreamCode` extension. Throwing a bare
+`invokeOrganizationApi` (`organizations/infrastructure/organization-error.util.ts`),
+`invokeAdminApi` (`admin/infrastructure/admin-error.util.ts`) or `invokeProfileApi`
+(`profile/infrastructure/profile-error.util.ts`), each built
+with `betterAuthInvoker` and kept beside the gateways that call it. They fold Better Auth's `APIError` onto the module's error
+catalog so the response is a proper problem document with an `ORG_*`,
+`ADMIN_*` or `PROFILE_*` code, keeping the upstream code as an `upstreamCode` extension. Throwing a bare
 `HttpException` here loses the code entirely — see "Structured errors" in
 `.agents/rules/nestjs-architecture.md`.
+
+## Raise a catalog entry as its named class
+
+A module raises its own `<module>.errors.ts` entries as classes. Its
+`application/<module>-errors.factory.ts` builds one for every entry with
+`namedCatalogErrors`, and exports the ones the code throws
+(`throw new SessionNotFoundError({ detail })`,
+`requireFound(found, SessionNotFoundError)`); the three Better Auth façades
+keep theirs beside the invoker. An entry picked while running goes through the
+factory's `raise` (`throw sessionErrorOf(refusal, { detail })`) and is the same
+class. Another module's entry is `new AppError(XErrors.KEY, …)`, so a caller
+matches `error.code` and never a class from elsewhere.
+`src/__tests__/named-errors.spec.ts` holds this; what stays plain, and why, is
+in `apps/docs/docs/errors.md`.
 
 ## Third-party services are providers
 
@@ -257,7 +282,7 @@ pnpm --filter @oppenheimer/api arch               # dependency-cruiser boundary 
 pnpm --filter @oppenheimer/api test               # unit tests
 pnpm --filter @oppenheimer/api test:integration   # needs Docker (Postgres + Redis)
 pnpm --filter @oppenheimer/api test:relay-e2e     # the real Go runner against the relay (go, tmux, git, network)
-pnpm migration:new <module> <PascalName>          # start a migration: src/<module>/database/migrations/<now>-<Name>.ts (`shared` when it spans modules: src/database/migrations/)
+pnpm migration:new <module> <PascalName>          # start a migration: src/<module>/database/migrations/<now>-<Name>.ts (<module>/modules/<part> for one inside another, `shared` when it spans modules: src/database/migrations/)
 pnpm --filter @oppenheimer/api migration:generate -- src/<module>/database/migrations/<Name>  # diff entities against a database (foreign keys are not in the entities)
 pnpm --filter @oppenheimer/api migration:run
 pnpm --filter @oppenheimer/api generate:openapi   # emit openapi.json

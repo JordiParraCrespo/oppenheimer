@@ -1,14 +1,14 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotSubagentRun } from '@oppenheimer/shared';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import {
   SUBAGENT_CALLS_PER_TURN,
   SUBAGENT_DATA_KEY,
   SUBAGENT_TASKS_MAX,
-} from '../../domain/bot-subagent.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotSubagentToolsFactory } from '../bot-subagent-tools.factory';
-import type { BotSubagentRunner, BotToolContext } from '../bot-tool.factory';
+} from '../../domain/turns/bot-subagent.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotSubagentRunner, BotToolContext } from '../tools/bot-tool.factory';
+import { BotSubagentToolsFactory } from '../turns/bot-subagent-tools.factory';
 
 /**
  * `delegate` as the model sees it: its tasks handed to the turn's runner
@@ -34,6 +34,7 @@ function setup(subagents?: BotSubagentRunner) {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',
@@ -71,8 +72,8 @@ describe('BotSubagentToolsFactory', () => {
       'call-1',
     );
     expect(result.isError).toBe(false);
-    expect(result.content).toContain('2 subagents ran; 1 did not complete.');
-    expect(result.content).toContain('Subagent 2: timed_out.');
+    expect(result.content).toContain('2 helpers ran; 1 did not complete.');
+    expect(result.content).toContain('Helper 2: timed_out.');
     expect(result.content.match(/<\/subagent_result>/g)).toHaveLength(2);
     expect(JSON.parse(result.data?.[SUBAGENT_DATA_KEY] ?? '')).toEqual(runs);
   });

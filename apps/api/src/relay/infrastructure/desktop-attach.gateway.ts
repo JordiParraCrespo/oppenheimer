@@ -11,12 +11,12 @@ import type { CredentialOwnerPort } from '../../auth/application/credential-owne
 import { CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
 import {
   DESKTOP_SOCKET_PATH,
-  DESKTOP_TICKET_PREFIX,
   type DesktopTicket,
-} from '../../hosts/application/desktop-ticket.port';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+  desktopTicketKey,
+} from '../../hosts/application/desktop/desktop-ticket.port';
 import { HOST_ACCESS } from '../../hosts/hosts.di-tokens';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import { LINK_REGISTRY } from '../../links/links.di-tokens';
@@ -84,7 +84,7 @@ export class DesktopAttachGateway {
   }
 
   private async judge(ws: WebSocket, ticket: string, early: EarlyFrame[]): Promise<void> {
-    const claim = await this.cache.take<DesktopTicket>(`${DESKTOP_TICKET_PREFIX}${ticket}`);
+    const claim = await this.cache.take(desktopTicketKey(ticket));
     if (!claim) {
       endSocket(ws, 'unauthorized', ATTACH_CLOSE_CODES.UNAUTHORIZED);
       return;

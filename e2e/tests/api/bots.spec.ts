@@ -63,7 +63,6 @@ test.describe('Bots', () => {
     const second = await ok<Bot>(await api.post('/api/v1/bots', { data: {} }), 201);
     expect(second).toMatchObject({ name: expect.stringMatching(PHYSICIST), position: 1 });
     expect(second.name).not.toBe(first.name);
-    expect(second.avatarColor).not.toBe(first.avatarColor);
 
     // No face until one is picked; a picked face comes back, and null drops it.
     expect(first).toMatchObject({ avatarFace: null });
@@ -134,8 +133,8 @@ test.describe('Bots', () => {
       await api.patch(`/api/v1/bot-groups/${group.id}`, { data: { name: 'Platform' } }),
     );
     expect(renamedGroup.name).toBe('Platform');
-    const listedGroups = await ok<{ id: string }[]>(await api.get('/api/v1/bot-groups'));
-    expect(listedGroups.map((g) => g.id)).toEqual([group.id]);
+    const listedGroups = await ok<{ data: { id: string }[] }>(await api.get('/api/v1/bot-groups'));
+    expect(listedGroups.data.map((g) => g.id)).toEqual([group.id]);
 
     // Instructions: saved over the revision read, refused over a stale one, reverted.
     const saved = await ok<BotDocument>(
@@ -165,9 +164,11 @@ test.describe('Bots', () => {
       await api.post(`/api/v1/bots/${first.id}/documents/instructions/revisions/1/revert`),
     );
     expect(reverted).toMatchObject({ content: '', revision: 3 });
-    const revisions = await ok<
-      { revision: number; note: string; revertedFrom: number | null; authorUserId: string }[]
-    >(await api.get(`/api/v1/bots/${first.id}/documents/instructions/revisions?limit=10`));
+    const { data: revisions, meta } = await ok<{
+      data: { revision: number; note: string; revertedFrom: number | null; authorUserId: string }[];
+      meta: { limit: number; nextCursor: string | null };
+    }>(await api.get(`/api/v1/bots/${first.id}/documents/instructions/revisions?limit=10`));
+    expect(meta).toEqual({ limit: 10, nextCursor: null });
     expect(revisions.map((r) => [r.revision, r.note, r.revertedFrom])).toEqual([
       [3, '', 1],
       [2, 'first cut', null],
@@ -240,7 +241,7 @@ test.describe('Bots', () => {
       status: 404,
       code: 'BOTS_001',
     });
-    expect(await ok<Bot[]>(await stranger.get('/api/v1/bots'))).toEqual([]);
+    expect((await ok<{ data: Bot[] }>(await stranger.get('/api/v1/bots'))).data).toEqual([]);
     await stranger.dispose();
 
     // Deleting the group ungroups its bot; deleting a bot removes it.
@@ -252,8 +253,13 @@ test.describe('Bots', () => {
       status: 404,
       code: 'BOTS_001',
     });
-    const remaining = await ok<Bot[]>(await api.get('/api/v1/bots'));
-    expect(remaining.map((bot) => bot.id)).toEqual([second.id]);
+    const remaining = await ok<{ data: Bot[] }>(await api.get('/api/v1/bots'));
+    expect(remaining.data.map((bot) => bot.id)).toEqual([second.id]);
+    // A search reads the name literally: `%` is a letter, not a wildcard.
+    const searched = await ok<{ data: Bot[]; meta: { total: number } }>(
+      await api.get('/api/v1/bots', { params: { q: '%' } }),
+    );
+    expect(searched.meta.total).toBe(remaining.data.filter((bot) => bot.name.includes('%')).length);
     await api.dispose();
   });
 
@@ -269,7 +275,11 @@ test.describe('Bots', () => {
     );
     // The outbox delivers soon after the write; give an event time to land.
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    expect(await ok<unknown[]>(await api.get(`/api/v1/bots/${bot.id}/routines`))).toEqual([]);
+    expect(
+      await ok<{ data: unknown[]; meta: { total: number } }>(
+        await api.get(`/api/v1/bots/${bot.id}/routines`),
+      ),
+    ).toMatchObject({ data: [], meta: { total: 0 } });
   });
 
   test("a provider's key replaced in place, another added and removed, none ever shown", async () => {

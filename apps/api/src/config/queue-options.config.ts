@@ -1,3 +1,4 @@
+import { Duration } from '@oppenheimer/backend-core';
 import type { DefaultJobOptions } from 'bullmq';
 
 /**
@@ -16,22 +17,25 @@ import type { DefaultJobOptions } from 'bullmq';
  * carry the same options.
  */
 export const DEFAULT_JOB_OPTIONS = {
-  removeOnComplete: { age: 60 * 60, count: 1_000 },
-  removeOnFail: { age: 7 * 24 * 60 * 60 },
+  removeOnComplete: { age: Duration.hours(1).toSeconds(), count: 1_000 },
+  removeOnFail: { age: Duration.days(7).toSeconds() },
 } as const satisfies DefaultJobOptions;
 
 /**
  * Retries for work whose owing row lives in Postgres. The outbox marks a row
  * processed once the job is added, so the retries are the queue's: a job that
  * throws on a transient fault (the database, GitHub, a session create) is
- * tried again with backoff. What outlives the retries — or a Redis entry lost
- * outright — is re-staged by each module's sweep, from the rows still owed.
+ * tried again with backoff. What outlives the retries, or a Redis entry lost
+ * outright, is staged again only where a sweep looks for the rows still owed:
+ * `restageUnprocessed` for inbound events, `restageStalled` for automation runs.
+ * Every other queue gives such a job up, so work that must not be lost there
+ * needs a sweep of its own.
  */
 export const DURABLE_JOB_OPTIONS = {
   attempts: 8,
   backoff: { type: 'exponential', delay: 5_000 },
-  removeOnComplete: { age: 24 * 60 * 60, count: 10_000 },
-  removeOnFail: { age: 7 * 24 * 60 * 60 },
+  removeOnComplete: { age: Duration.days(1).toSeconds(), count: 10_000 },
+  removeOnFail: { age: Duration.days(7).toSeconds() },
 } as const satisfies DefaultJobOptions;
 
 /**

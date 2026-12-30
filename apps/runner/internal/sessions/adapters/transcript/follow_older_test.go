@@ -49,7 +49,7 @@ func followAsking(t *testing.T, projects string, sink *batches) chan<- int64 {
 	go func() {
 		defer close(done)
 		_ = transcript.New(transcript.Options{ClaudeProjects: projects}).
-			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, older, sink.emit)
+			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, older, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 	return older
@@ -72,22 +72,22 @@ func uuids(got []app.ChatBatch) []string {
 
 // page is the older page received after the history: its batches, once the
 // one that ends it has come.
-func (b *batches) page(t *testing.T, from int) []app.ChatBatch {
+func olderPage(t *testing.T, b *batches, from int) []app.ChatBatch {
 	t.Helper()
 	eventually(t, "the older page", func() bool {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		for _, batch := range b.got[from:] {
+		b.Mu.Lock()
+		defer b.Mu.Unlock()
+		for _, batch := range b.Got[from:] {
 			if batch.Older == app.HistoryEnd {
 				return true
 			}
 		}
 		return false
 	})
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.Mu.Lock()
+	defer b.Mu.Unlock()
 	var page []app.ChatBatch
-	for _, batch := range b.got[from:] {
+	for _, batch := range b.Got[from:] {
 		if batch.Older != "" {
 			page = append(page, batch)
 		}
@@ -100,15 +100,15 @@ func TestAnAttachSendsTheLastTurnsFromWhereTheFirstOfThemOpens(t *testing.T) {
 	projects := write(t, lines...)
 	sink := &batches{}
 	followAsking(t, projects, sink)
-	eventually(t, "the tail", func() bool { return len(sink.entries()) == 160 })
+	eventually(t, "the tail", func() bool { return len(sink.Entries()) == 160 })
 
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
-	first := sink.got[0]
+	sink.Mu.Lock()
+	defer sink.Mu.Unlock()
+	first := sink.Got[0]
 	if !first.Reset || first.Before != offsetOf(lines, 240) {
 		t.Fatalf("the tail's reset says it starts at %d, not at turn 60's prompt (%d)", first.Before, offsetOf(lines, 240))
 	}
-	if got := uuids(sink.got); got[0] != "p60" || got[len(got)-1] != "a99" {
+	if got := uuids(sink.Got); got[0] != "p60" || got[len(got)-1] != "a99" {
 		t.Fatalf("the tail runs %s..%s, not p60..a99", got[0], got[len(got)-1])
 	}
 }
@@ -122,11 +122,11 @@ func TestAReaderThatCannotAskGetsTheWholeHistory(t *testing.T) {
 	projects := write(t, lines...)
 	sink := &batches{}
 	follow(t, projects, sink)
-	eventually(t, "the whole history", func() bool { return len(sink.entries()) == 400 })
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
-	if sink.got[0].Before != 0 {
-		t.Fatalf("a history sent whole says it starts at %d", sink.got[0].Before)
+	eventually(t, "the whole history", func() bool { return len(sink.Entries()) == 400 })
+	sink.Mu.Lock()
+	defer sink.Mu.Unlock()
+	if sink.Got[0].Before != 0 {
+		t.Fatalf("a history sent whole says it starts at %d", sink.Got[0].Before)
 	}
 }
 
@@ -134,11 +134,11 @@ func TestAShortConversationIsSentWholeWithNothingOlder(t *testing.T) {
 	projects := write(t, turnLines(10)...)
 	sink := &batches{}
 	followAsking(t, projects, sink)
-	eventually(t, "the history", func() bool { return len(sink.entries()) == 40 })
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
-	if sink.got[0].Before != 0 {
-		t.Fatalf("a conversation sent whole says it starts at %d", sink.got[0].Before)
+	eventually(t, "the history", func() bool { return len(sink.Entries()) == 40 })
+	sink.Mu.Lock()
+	defer sink.Mu.Unlock()
+	if sink.Got[0].Before != 0 {
+		t.Fatalf("a conversation sent whole says it starts at %d", sink.Got[0].Before)
 	}
 }
 
@@ -147,13 +147,13 @@ func TestEachOffsetAskedIsAnsweredWithTheTurnsBeforeIt(t *testing.T) {
 	projects := write(t, lines...)
 	sink := &batches{}
 	older := followAsking(t, projects, sink)
-	eventually(t, "the tail", func() bool { return len(sink.entries()) == 160 })
+	eventually(t, "the tail", func() bool { return len(sink.Entries()) == 160 })
 
-	sink.mu.Lock()
-	from := len(sink.got)
-	sink.mu.Unlock()
+	sink.Mu.Lock()
+	from := len(sink.Got)
+	sink.Mu.Unlock()
 	older <- offsetOf(lines, 240)
-	page := sink.page(t, from)
+	page := olderPage(t, sink, from)
 	if got := uuids(page); len(got) != 160 || got[0] != "p20" || got[len(got)-1] != "a59" {
 		t.Fatalf("the first older page is %d entries from %v, not turns 20..59", len(got), got[:1])
 	}
@@ -167,11 +167,11 @@ func TestEachOffsetAskedIsAnsweredWithTheTurnsBeforeIt(t *testing.T) {
 		}
 	}
 
-	sink.mu.Lock()
-	from = len(sink.got)
-	sink.mu.Unlock()
+	sink.Mu.Lock()
+	from = len(sink.Got)
+	sink.Mu.Unlock()
 	older <- last.Before
-	page = sink.page(t, from)
+	page = olderPage(t, sink, from)
 	if got := uuids(page); len(got) != 80 || got[0] != "p0" {
 		t.Fatalf("the last older page is %d entries from %v, not turns 0..19", len(got), got[:1])
 	}
@@ -179,7 +179,7 @@ func TestEachOffsetAskedIsAnsweredWithTheTurnsBeforeIt(t *testing.T) {
 		t.Fatalf("the page that reaches the first line says %d is older", page[len(page)-1].Before)
 	}
 	// What the console holds live is untouched by the pages.
-	if n := len(sink.entries()); n != 160 {
+	if n := len(sink.Entries()); n != 160 {
 		t.Fatalf("the pages changed the live history: %d entries", n)
 	}
 }
@@ -189,12 +189,12 @@ func TestAnOffsetThatIsNotALineStartIsAnsweredWithNothingOlder(t *testing.T) {
 	projects := write(t, lines...)
 	sink := &batches{}
 	older := followAsking(t, projects, sink)
-	eventually(t, "the tail", func() bool { return len(sink.entries()) == 160 })
-	sink.mu.Lock()
-	from := len(sink.got)
-	sink.mu.Unlock()
+	eventually(t, "the tail", func() bool { return len(sink.Entries()) == 160 })
+	sink.Mu.Lock()
+	from := len(sink.Got)
+	sink.Mu.Unlock()
 	older <- offsetOf(lines, 240) + 3
-	page := sink.page(t, from)
+	page := olderPage(t, sink, from)
 	if len(uuids(page)) != 0 || page[len(page)-1].Before != 0 {
 		t.Fatalf("an offset inside a line was answered with %d entries, before %d", len(uuids(page)), page[len(page)-1].Before)
 	}
@@ -213,13 +213,13 @@ func TestATurnLongerThanOneReadIsCutAtALine(t *testing.T) {
 	sink := &batches{}
 	followAsking(t, projects, sink)
 	eventually(t, "the tail", func() bool {
-		sink.mu.Lock()
-		defer sink.mu.Unlock()
-		return len(sink.got) > 0 && sink.got[len(sink.got)-1].History == app.HistoryEnd
+		sink.Mu.Lock()
+		defer sink.Mu.Unlock()
+		return len(sink.Got) > 0 && sink.Got[len(sink.Got)-1].History == app.HistoryEnd
 	})
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
-	before := sink.got[0].Before
+	sink.Mu.Lock()
+	defer sink.Mu.Unlock()
+	before := sink.Got[0].Before
 	starts := false
 	for i := range lines {
 		starts = starts || offsetOf(lines, i) == before

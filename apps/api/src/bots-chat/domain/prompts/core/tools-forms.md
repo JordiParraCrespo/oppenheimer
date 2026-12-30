@@ -2,7 +2,11 @@
 
 <!-- fragment: ask-form -->
 
-Asks the person to fill a form on a card in the chat (a title, what it is for, {{fieldsMin}} to {{fieldsMax}} fields) and ends your turn; what they send opens your next one, each value under its field's id. Use it when you need several values from them at once, most of all values they type (a name, an address, a number, a date, a few lines of text): one form instead of a string of questions. For one choice among a few likely answers, use ask_user instead. Do not use it for a yes to an action: the actions that need one ask on their own. Ask only for what you cannot find yourself, mark a field required only when you cannot go on without it, and fill a default when you can guess well. One card waits at a time, a form, questions or an approval.
+Asks the person for several values at once on a form card; ends your turn.
+
+Puts a form card in the person's chat in Oppenheimer (a title, what it is for, and its fields) and ends your turn; what they send opens your next one, each value under its field's id. Use it when you need several values from them at once, most of all values they type (a name, an address, a number, a date, a few lines of text): one form instead of a string of questions. For one choice among a few likely answers, use ask_user. Not for a yes to an action: the actions that need one ask on their own. Ask only for what you cannot find yourself, mark a field required only when you cannot go on without it, and fill a default when you can guess well.
+
+Limits: {{fieldsMin}} to {{fieldsMax}} fields; one card waits at a time, a form, questions or an approval.
 
 <!-- fragment: title -->
 
@@ -34,11 +38,11 @@ The field's name as the person reads it ("Due date").
 
 <!-- fragment: field-placeholder -->
 
-An example shown in the empty field ("v2.4.0").
+An example shown in the empty field ("v2.4.0"). Optional.
 
 <!-- fragment: field-required -->
 
-True when the form cannot be sent without it.
+True when the form cannot be sent without it; false when left out.
 
 <!-- fragment: field-default -->
 
@@ -58,7 +62,7 @@ For a select field: the values to pick one of, {{optionsMin}} to {{optionsMax}}.
 
 <!-- fragment: asked-form -->
 
-Asked: your form ({{fields}}) is now on a card in the chat, waiting for the person to fill it. End your turn now without guessing the values or acting on them; what they send opens your next turn.
+Asked: your form ({{fields}}) is on a card in Oppenheimer, waiting for the person to fill it. End your turn now without guessing the values or acting on them; what they send opens your next turn.
 
 <!-- fragment: waiting-for-answer -->
 

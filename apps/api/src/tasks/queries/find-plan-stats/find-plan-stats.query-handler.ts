@@ -1,16 +1,19 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
+import { SafeMath } from '@oppenheimer/math';
 import { planStatsWeeks, previousPlanStatsPeriod } from '@oppenheimer/shared';
-import { costOf } from '@oppenheimer/shared/pricing';
+import { CostTally } from '@oppenheimer/shared/pricing';
 import type { SessionUsageReader } from '../../../sessions/database/session-usage.repository.port';
+import { sumCosts } from '../../../sessions/domain/usage/session-cost.policy';
 import { SESSION_USAGE_READER } from '../../../sessions/sessions.di-tokens';
 import type {
   PlanEventRangeInput,
   PlanEventRepositoryPort,
 } from '../../database/plan-event.repository.port';
+import type { PlanUsageWeek } from '../../domain/plan-usage.types';
 import type { PlanStatsResponseDto } from '../../dtos/plan-stats.response.dto';
-import { PlanStatsMapper, type PlanUsageWeek } from '../../plan-stats.mapper';
+import { PlanStatsResponseMapper } from '../../dtos/plan-stats-response.mapper';
 import { PLAN_EVENT_REPOSITORY } from '../../tasks.di-tokens';
 import { FindPlanStatsQuery } from './find-plan-stats.query';
 
@@ -28,7 +31,7 @@ export class FindPlanStatsQueryHandler
     private readonly events: PlanEventRepositoryPort,
     @Inject(SESSION_USAGE_READER)
     private readonly sessionUsage: SessionUsageReader,
-    private readonly mapper: PlanStatsMapper,
+    private readonly mapper: PlanStatsResponseMapper,
   ) {}
 
   async execute({ scope, period }: FindPlanStatsQuery): Promise<PlanStatsResponseDto> {
@@ -61,16 +64,20 @@ export class FindPlanStatsQueryHandler
   /**
    * Tokens and cost of the turns that ended in the range. A turn's cost is
    * what its agent reported (headless turns do), or else the price table's for
-   * its tokens (`costOf`), so Stats and Analytics price a turn alike; tokens of
+   * its tokens (`CostTally`), so Stats and Analytics price a turn alike; tokens of
    * a model with no price add nothing.
    */
   private async usage(range: PlanEventRangeInput): Promise<PlanUsageWeek[]> {
     const weeks = await this.sessionUsage.weeklyUsage(range);
     return weeks
-      .filter((week) => week.inputTokens + week.outputTokens > 0 || week.costUsd > 0)
-      .map(({ unreported, ...week }) => ({
-        ...week,
-        costUsd: week.costUsd + (costOf({ model: week.model, tokens: unreported }) ?? 0),
-      }));
+      .filter(
+        (week) =>
+          week.inputTokens + week.outputTokens > 0 || SafeMath.compare(week.costUsd, '0') > 0,
+      )
+      .map(({ unreported, ...week }) => {
+        const priced = new CostTally();
+        priced.add(week.model, unreported);
+        return { ...week, costUsd: sumCosts([week.costUsd, priced.usdDecimal() ?? '0']) };
+      });
   }
 }

@@ -1,10 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotErrors } from '../../../bots/domain/bots.errors';
-import { BotFollowUpResolver } from '../../application/bot-follow-up.resolver';
+import { BotsChatFollowUpNotFoundError } from '../../application/bots-chat-errors.factory';
+import { BotFollowUpResolver } from '../../application/follow-ups/bot-follow-up.resolver';
 import { CancelBotFollowUpCommand } from './cancel-bot-follow-up.command';
 
 /**
@@ -31,7 +30,7 @@ export class CancelBotFollowUpCommandHandler
       metadata.correlationId,
     );
     if (result.outcome === 'missing') {
-      throw new AppError(BotErrors.FOLLOW_UP_NOT_FOUND, {
+      throw new BotsChatFollowUpNotFoundError({
         detail: `The bot has no follow-up ${followUpId}`,
         extensions: { followUpId },
       });

@@ -1,12 +1,16 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { cloudRunsFake } from '../../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
-import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
-import type { SessionPlanFactory } from '../../../application/session-plan.factory';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { storedSession } from '../../../__tests__/session-rows.spec-support';
+import {
+  sessionNamingResolverFake,
+  sessionPlanFactoryFake,
+} from '../../../__tests__/sessions-collaborators.spec-support';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import type { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { StartCloudSessionCommand } from '../start-cloud-session.command';
@@ -44,34 +48,24 @@ const project = ProjectEntity.createNew({
 });
 
 function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
-  const sessions: Pick<WorkSessionRepositoryPort, 'findOneByIdempotencyKey' | 'createIfUnclaimed'> =
-    {
-      findOneByIdempotencyKey: vi.fn().mockResolvedValue(existing ? Some(existing) : None),
-      createIfUnclaimed: vi.fn(async (session: WorkSessionEntity) => ({
-        session,
-        created: true,
-        refused: null,
-      })),
-    };
-  const runs: CloudRunsPort = { launch: vi.fn(launch), read: vi.fn() };
-  const plan = {
+  const sessions = workSessionRepositoryFake({
+    findOneByIdempotencyKey: async () => (existing ? Some(existing) : None),
+    createIfUnclaimed: async (session) => ({ session, created: true, refused: null }),
+  });
+  const runs = cloudRunsFake({ launch, find: async () => null });
+  const plan = sessionPlanFactoryFake({
     resolveProject: vi.fn().mockResolvedValue(project),
     cloudSourceOf: vi.fn().mockResolvedValue({
       repositoryUrl: 'https://github.com/acme/api',
       startingRef: 'main',
     }),
-  } as unknown as SessionPlanFactory;
-  const naming = {
+  });
+  const naming = sessionNamingResolverFake({
     propose: vi.fn().mockResolvedValue(null),
     record: vi.fn(),
-  } as unknown as SessionNamingResolver;
-  const handler = new StartCloudSessionCommandHandler(
-    sessions as WorkSessionRepositoryPort,
-    runs,
-    plan,
-    naming,
-  );
-  return { handler, sessions, runs };
+  });
+  const handler = new StartCloudSessionCommandHandler(sessions, runs, plan, naming);
+  return { handler, sessions, runs, plan };
 }
 
 const command = (idempotencyKey: string | null = null) =>
@@ -105,7 +99,7 @@ describe('StartCloudSessionCommandHandler', () => {
         model: 'grok-4.7',
       },
     );
-    const [stored, events] = vi.mocked(sessions.createIfUnclaimed).mock.calls[0];
+    const [stored, events] = sessions.createIfUnclaimed.mock.calls[0];
     expect(stored).toMatchObject({ id: sessionId, place: 'cloud', hostId: null, agent: 'cursor' });
     expect(stored.cloudRun).toMatchObject({ externalId: `bc-${sessionId}`, status: 'running' });
     expect(events.map((event) => event.kind)).toEqual([
@@ -126,7 +120,7 @@ describe('StartCloudSessionCommandHandler', () => {
   });
 
   it('answers a retry with the session it already started, without asking the vendor again', async () => {
-    const existing = { id: 'session-1' } as WorkSessionEntity;
+    const existing = storedSession('session-1', { hostId: null, place: 'cloud' });
     const { handler, runs, sessions } = setup(vi.fn(), existing);
 
     await expect(handler.execute(command('key-1'))).resolves.toEqual({
@@ -136,4 +130,99 @@ describe('StartCloudSessionCommandHandler', () => {
     expect(runs.launch).not.toHaveBeenCalled();
     expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
   });
+
+  // What breaks this: a new id per attempt, so each retry of a lost launch starts another agent on the person's key.
+  it('asks again under the same id after a launch whose answer was lost, and under another for another key', async () => {
+    const { handler, runs, sessions } = setup(async () => {
+      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE);
+    });
+    for (const key of ['automation-run:1', 'automation-run:1', 'automation-run:2', null, null]) {
+      await expect(handler.execute(command(key))).rejects.toMatchObject({
+        code: 'CLOUD_AGENTS_006',
+      });
+    }
+
+    const [first, retry, ...others] = vi.mocked(runs.launch).mock.calls.map(([, , { id }]) => id);
+    expect(retry).toBe(first);
+    expect(new Set([first, ...others]).size).toBe(4);
+    expect(first).toMatch(/^[\da-f]{8}-[\da-f]{4}-8[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+    expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a recovery that falls back to asking the vendor to start the agent.
+  it('records the agent a lost launch started, or refuses with SESSIONS_001, and never starts one', async () => {
+    const { handler, runs, sessions } = setup(vi.fn());
+    const recovery = new StartCloudSessionCommand({
+      scope: SCOPE,
+      userId: 'user-1',
+      input: INPUT,
+      idempotencyKey: 'automation-run:1',
+      origin: 'automation',
+      recoverOnly: true,
+    });
+    await expect(handler.execute(recovery)).rejects.toMatchObject({ code: 'SESSIONS_001' });
+    expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
+
+    vi.mocked(runs.find).mockImplementation(async (_owner, _provider, id) => ({
+      externalId: `bc-${id}`,
+      name: 'Fix the login redirect loop',
+      url: null,
+      run: { runId: 'run-1', status: 'running', branch: null, pullRequestUrl: null, summary: null },
+    }));
+    const { sessionId } = await handler.execute(recovery);
+
+    const [stored] = sessions.createIfUnclaimed.mock.calls[0];
+    expect(stored.cloudRun).toMatchObject({ externalId: `bc-${sessionId}` });
+    expect(runs.launch).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: an edit saved between two attempts of a run giving the second one its own agent.
+  it('asks for one agent per automation run, whatever changed between its attempts', async () => {
+    const { handler, runs } = setup(async () => {
+      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE);
+    });
+    for (const prompt of ['Do it', 'Do it differently']) {
+      const attempt = new StartCloudSessionCommand({
+        scope: SCOPE,
+        userId: 'user-1',
+        input: { ...INPUT, prompt },
+        idempotencyKey: 'automation-run:1',
+        origin: 'automation',
+      });
+      await expect(handler.execute(attempt)).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+    }
+
+    const [first, retry] = vi.mocked(runs.launch).mock.calls.map(([, , { id }]) => id);
+    expect(retry).toBe(first);
+  });
+
+  // What breaks this: GitHub's answer in the id, where a renamed repository or default branch starts a second agent.
+  it.each(['person', 'automation'] as const)(
+    'asks a %s’s retry for the same agent when GitHub names another default branch and repository',
+    async (origin) => {
+      const { handler, runs, plan } = setup(async () => {
+        throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE);
+      });
+      const attempt = () =>
+        handler.execute(
+          new StartCloudSessionCommand({
+            scope: SCOPE,
+            userId: 'user-1',
+            input: INPUT,
+            idempotencyKey: 'key-1',
+            origin,
+          }),
+        );
+      await expect(attempt()).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+      vi.mocked(plan.cloudSourceOf).mockResolvedValue({
+        repositoryUrl: 'https://github.com/acme/renamed',
+        startingRef: 'trunk',
+      });
+      await expect(attempt()).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+
+      const [first, retry] = vi.mocked(runs.launch).mock.calls.map(([, , launch]) => launch);
+      expect(retry.startingRef).toBe('trunk');
+      expect(retry.id).toBe(first.id);
+    },
+  );
 });

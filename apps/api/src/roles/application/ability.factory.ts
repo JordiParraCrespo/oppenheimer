@@ -1,10 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
-import { requestMemo } from '@oppenheimer/backend-core';
+import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import { loggedStack, requestMemo } from '@oppenheimer/backend-core';
 import {
   type AppAbility,
   defineAbilitiesFromPermissions,
   type PermissionDefinition,
+  PLATFORM_ROLES,
   SYSTEM_ROLE_PERMISSIONS,
 } from '@oppenheimer/shared';
 import type { AbilityPort } from '../../auth/application/ability.port';
@@ -23,6 +24,14 @@ export interface AuthenticatedUser {
   /** Better Auth's `user.role`: platform role names, comma-separated. */
   role?: string;
   [key: string]: unknown;
+}
+
+/** The names in `user.role`. */
+function platformRoleNames(role: string | undefined): string[] {
+  return (role ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
 }
 
 /** `requestMemo` keys: the resolved role set, and the ability built from it. */
@@ -72,7 +81,7 @@ interface RoleSet {
  * Builds a CASL ability for an authenticated user from the union of every role
  * assigned to them: roles through the `user_role` join, then the Better Auth
  * `user.role` column (the global role of that name, then the seeded system-role
- * permissions).
+ * permissions). A superadmin's come from the `superadmin` role alone.
  *
  * Every resolution first reads three version counters in one query
  * (`AuthzVersionRepositoryPort`): the organization's `roleVersion`, the global role
@@ -182,10 +191,12 @@ export class AbilityFactory implements AbilityPort {
       this.platformPermissions(user.role, versions.catalog),
     ]);
 
-    return {
-      roleIds: assigned.roleIds,
-      permissions: [...assigned.permissions, ...platform],
-    };
+    // A deny in any role beats every allow, and an `admin` may edit the roles
+    // everybody holds: counted here, one would take the API from every superadmin.
+    const permissions = platformRoleNames(user.role).includes(PLATFORM_ROLES.SUPERADMIN)
+      ? platform
+      : [...assigned.permissions, ...platform];
+    return { roleIds: assigned.roleIds, permissions };
   }
 
   /**
@@ -198,14 +209,14 @@ export class AbilityFactory implements AbilityPort {
     organizationId: string | null,
     versions: AuthzVersions,
   ): Promise<RoleSet> {
-    const key = [
+    const key = cacheKey<RoleSet>(
       'authz:roles:v1',
       userId,
       organizationId ?? '-',
       versions.organization ?? '-',
       versions.catalog,
       versions.user,
-    ].join(':');
+    );
 
     // Not `CacheService.getOrSet`: it fails open silently, and this read must
     // see a Redis failure to warn once per outage and say when it recovered.
@@ -240,10 +251,8 @@ export class AbilityFactory implements AbilityPort {
 
     // Each name resolves independently, so `user,admin` receives the same
     // permissions as a single `admin` role.
-    const names = role
-      .split(',')
-      .map((name) => name.trim())
-      .filter(Boolean);
+    const held = platformRoleNames(role);
+    const names = held.includes(PLATFORM_ROLES.SUPERADMIN) ? [PLATFORM_ROLES.SUPERADMIN] : held;
 
     const permissions: PermissionDefinition[] = [];
     for (const name of names) {
@@ -255,9 +264,9 @@ export class AbilityFactory implements AbilityPort {
     return permissions;
   }
 
-  private async cacheGet(key: string): Promise<RoleSet | undefined> {
+  private async cacheGet(key: CacheKey<RoleSet>): Promise<RoleSet | undefined> {
     try {
-      const value = await this.cache.get<RoleSet>(key);
+      const value = await this.cache.get(key);
       this.cacheRecovered();
       return value;
     } catch (error) {
@@ -266,7 +275,7 @@ export class AbilityFactory implements AbilityPort {
     }
   }
 
-  private async cacheSet(key: string, value: RoleSet): Promise<void> {
+  private async cacheSet(key: CacheKey<RoleSet>, value: RoleSet): Promise<void> {
     try {
       await this.cache.set(key, value, ROLE_SET_TTL_SECONDS);
       this.cacheRecovered();
@@ -281,7 +290,7 @@ export class AbilityFactory implements AbilityPort {
     this.cacheFailing = true;
     this.logger.warn(
       { message: 'authz cache unavailable; resolving permissions from the database' },
-      error instanceof Error ? error.stack : String(error),
+      loggedStack(error),
     );
   }
 

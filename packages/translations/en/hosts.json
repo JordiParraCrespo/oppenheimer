@@ -156,5 +156,48 @@
     "telegram": "Telegram",
     "search": "Search",
     "noMatch": "Nothing matches “{{query}}”."
+  },
+  "problems": {
+    "failed": "Couldn’t check this host. Try again in a moment.",
+    "checkAgain": "Check again",
+    "checking": "Checking…",
+    "severity": {
+      "fail": "Problem",
+      "warn": "Warning"
+    },
+    "title": {
+      "DOCTOR_001": "One check could not be made",
+      "DOCTOR_011": "An older runner is still running",
+      "DOCTOR_012": "The runner won’t start again on its own",
+      "DOCTOR_013": "The runner’s service is stopped",
+      "DOCTOR_014": "The runner stops when you log out",
+      "DOCTOR_015": "The runner crashed this week",
+      "DOCTOR_030": "The runner can’t work on this machine",
+      "DOCTOR_031": "A tool every session needs is missing",
+      "DOCTOR_032": "No coding agent is installed",
+      "DOCTOR_033": "The disk is almost full",
+      "DOCTOR_034": "Sessions have no folder to work in",
+      "DOCTOR_040": "Sessions are not being saved",
+      "DOCTOR_041": "A session’s file was damaged",
+      "DOCTOR_042": "The runner can’t use its own folder",
+      "DOCTOR_050": "The last update failed",
+      "DOCTOR_051": "The last update was undone"
+    },
+    "fix": {
+      "DOCTOR_011": "On the machine, run `oppenheimer-runner install` to switch to the installed version.",
+      "DOCTOR_012": "On the machine, run `oppenheimer-runner install`.",
+      "DOCTOR_013": "On the machine, run `oppenheimer-runner install` to start it.",
+      "DOCTOR_014": "On the machine, run `sudo loginctl enable-linger $USER`.",
+      "DOCTOR_015": "It restarted and works. To help fix the bug, run `oppenheimer-runner doctor --report report.txt` on the machine and send the file.",
+      "DOCTOR_030": "Run it as an ordinary user on macOS, Debian or Ubuntu.",
+      "DOCTOR_032": "Start a session with the agent you want: it offers to install it.",
+      "DOCTOR_033": "Close sessions you’re done with, or free some space on the machine.",
+      "DOCTOR_034": "Give the runner’s user the right to write there, or choose another folder with `oppenheimer-runner workspaces --set <folder>`.",
+      "DOCTOR_040": "Free some space, and check that the runner’s user can write there. Until it saves, a restart forgets what changed.",
+      "DOCTOR_041": "Check that none of your sessions is missing. The damaged file is kept on the machine.",
+      "DOCTOR_042": "Give the runner’s user the right to read and write there.",
+      "DOCTOR_050": "The version before it keeps running. Update the runner from this host’s menu to try again.",
+      "DOCTOR_051": "The version before it is running, and the next release installs on its own."
+    }
   }
 }

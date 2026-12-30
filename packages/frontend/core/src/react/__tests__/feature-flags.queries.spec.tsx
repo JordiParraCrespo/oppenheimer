@@ -1,9 +1,9 @@
+import type { ClientFeatureFlags } from '@oppenheimer/shared/feature-flags';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { OppenheimerApp } from '../../di/oppenheimer-app';
-import { createAuthStore } from '../../modules/auth/auth.state';
+import { testKernel } from '../../__tests__/test-kernel';
 import { OppenheimerProvider } from '../context';
 import {
   featureFlagKeys,
@@ -12,15 +12,11 @@ import {
   useFeatureFlagValue,
 } from '../feature-flags.queries';
 
-function setup(flags: Record<string, boolean | string> = {}) {
-  const get = vi.fn().mockResolvedValue({ version: 'v1', flags });
-  const recordExposure = vi.fn();
-  const store = createAuthStore();
-
-  const app = {
-    featureFlags: { get, recordExposure },
-    auth: { store },
-  } as unknown as OppenheimerApp;
+function setup(flags: ClientFeatureFlags['flags'] = {}) {
+  const app = testKernel();
+  const get = vi.spyOn(app.featureFlags, 'get').mockResolvedValue({ version: 'v1', flags });
+  const recordExposure = vi.spyOn(app.featureFlags, 'recordExposure').mockReturnValue();
+  const { store } = app.auth;
 
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Number.POSITIVE_INFINITY } },
@@ -81,6 +77,18 @@ describe('useFeatureFlag', () => {
 
     await waitFor(() => expect(recordExposure).toHaveBeenCalledWith('api_token_creation', false));
     expect(recordExposure).not.toHaveBeenCalledWith('api_token_creation', true);
+  });
+
+  it('reports a value a refetch changed, and each value once however often it renders', async () => {
+    const { wrapper, get, recordExposure, queryClient } = setup({ api_token_creation: false });
+    const { rerender } = renderHook(() => useFeatureFlag('api_token_creation'), { wrapper });
+    await waitFor(() => expect(recordExposure).toHaveBeenCalledTimes(1));
+    rerender();
+
+    get.mockResolvedValue({ version: 'v2', flags: { api_token_creation: true } });
+    await act(() => queryClient.invalidateQueries({ queryKey: featureFlagKeys.all }));
+    await waitFor(() => expect(recordExposure).toHaveBeenCalledTimes(2));
+    expect(recordExposure.mock.calls.map(([, value]) => value)).toEqual([false, true]);
   });
 });
 

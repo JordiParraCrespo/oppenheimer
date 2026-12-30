@@ -1,4 +1,4 @@
-import { assignProps } from '@oppenheimer/frontend-core';
+import { assignProps } from '@oppenheimer/frontend-core/kernel';
 import {
   CODING_AGENTS,
   type CodingAgentId,
@@ -16,6 +16,7 @@ import {
 import type { SessionAgentId, SessionPlace } from '@oppenheimer/shared/schemas/session';
 import type { SessionAgentReport } from '@oppenheimer/shared/schemas/session-agent-report';
 import type { SessionDecision } from '@oppenheimer/shared/schemas/session-decision';
+import type { SessionHostReadState } from '@oppenheimer/shared/schemas/session-host-read';
 import type {
   OpenedSessionWindowResponse,
   SessionTerminalWindow,
@@ -153,7 +154,7 @@ export interface SessionPort {
  * nothing (no link now, or a runner that cannot list them).
  */
 export interface SessionPorts {
-  state: 'listed' | 'host_offline' | 'not_supported';
+  state: SessionHostReadState;
   ports: SessionPort[];
 }
 
@@ -272,6 +273,7 @@ export type SessionEntityProps = Pick<
       | 'cloudSessionId'
       | 'hidden'
       | 'botId'
+      | 'parentSessionId'
       | 'unreadReport'
       | 'lastReport'
       | 'lastActivityAt'
@@ -355,6 +357,8 @@ export class SessionEntity {
   readonly hidden: boolean = false;
   /** The bot that started it; null for one a person, a script or an automation started. */
   readonly botId: string | null = null;
+  /** The session whose agent started this one, which the sidebar draws it under; null for every other. */
+  readonly parentSessionId: string | null = null;
   /**
    * The finished turn nobody has read yet (`turn:<seq>`), the same while it
    * stays unread whatever else the log records; null once read or with none.
@@ -453,14 +457,26 @@ export class SessionEntity {
     return this.lifecycle === 'open' && this.stoppedAt === null;
   }
 
+  /**
+   * Whether the agent is at work right now: the `working` group of a session
+   * that is up and not being deleted. `ready-for-review` draws green too, and
+   * is done.
+   */
+  get isWorking(): boolean {
+    return this.state === 'working' && this.isLive && !this.isClosing;
+  }
+
   /** Whether the host closed it: pushed, removed its worktrees, done for good. */
   get isResolved(): boolean {
     return this.lifecycle === 'resolved';
   }
 
-  /** Whether the host has not picked this session up yet. */
+  /**
+   * Whether the host has not picked this session up yet. One stopped before it
+   * did is not on its way: it is stopped, and waits for a restart.
+   */
   get isProvisioning(): boolean {
-    return this.lifecycle === 'starting';
+    return this.lifecycle === 'starting' && this.stoppedAt === null;
   }
 
   /** The checkout the agent was launched in, or the first one, or none. */
@@ -471,7 +487,7 @@ export class SessionEntity {
 
   /**
    * `repo · branch` for the status line, with a count when there are more; the
-   * folder's path for a folder session (`folderLabel` shortens it under home);
+   * folder's path for a folder session (shortened under home where it is drawn);
    * the repository and, once it pushed one, the vendor's branch for a cloud one.
    */
   get scopeLabel(): string | null {

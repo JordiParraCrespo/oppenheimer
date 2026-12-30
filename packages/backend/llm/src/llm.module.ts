@@ -1,5 +1,6 @@
 import { type DynamicModule, type FactoryProvider, Global, Logger, Module } from '@nestjs/common';
 import { createLlmService } from './llm.factory';
+import { llmProviderIncompleteLog, llmProviderLog, noLlmProviderLog } from './llm.log';
 import { LlmService } from './llm.service';
 import type { LlmConfig } from './llm.types';
 
@@ -33,15 +34,11 @@ export class LlmModule {
             const service = createLlmService(config);
             const logger = new Logger(LlmModule.name);
             if (config.provider === 'none') {
-              logger.log('No LLM provider configured');
+              logger.log(noLlmProviderLog());
             } else if (!service.isConfigured()) {
-              logger.warn(
-                `LLM provider "${config.provider}" is missing its key or base URL; every call will fall back`,
-              );
+              logger.warn(llmProviderIncompleteLog(config));
             } else {
-              logger.log(
-                `LLM provider: ${config.provider} (default model: ${config.model ?? 'none'})`,
-              );
+              logger.log(llmProviderLog(config));
             }
             return service;
           },

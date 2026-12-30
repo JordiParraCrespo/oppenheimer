@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * As with the organization catalog, Better Auth's admin plugin raises its own
@@ -50,5 +50,10 @@ export const AdminErrors = {
     code: 'ADMIN_009',
     message: 'No such session for that user',
     httpStatus: 404,
+  },
+  SUPERADMIN_PROTECTED: {
+    code: 'ADMIN_010',
+    message: 'Only a superadmin can change a superadmin’s account',
+    httpStatus: 403,
   },
 } as const satisfies Record<string, ErrorDefinition>;

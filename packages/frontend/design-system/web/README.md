@@ -31,9 +31,9 @@ Wire the styles into the app's CSS entry alongside Tailwind:
   `@theme` mapping. Utilities: `figures` (tabular mono), `eyebrow` (the 11px
   uppercase label), `glass`, `scrollbar-thin`, `scrollbar-strong` (the chat's
   bar, in muted ink with a longer thumb).
-- No vendored faces: `--font-sans` / `--font-display` / `--font-mono` are the
-  system stacks (SF Pro and SF Mono on Apple platforms, the platform's UI face
-  elsewhere)
+- One vendored face: `--font-sans` / `--font-display` are Inter, its variable
+  files in `src/assets/fonts/`; `--font-mono` is the system stack (SF Mono on
+  Apple platforms)
 - `src/assets/imagery/` — the auth carousel photographs.
 - `src/hooks/` — the generic React hooks every UI layer shares, exported from
   the root: `useControlled` (a controlled/uncontrolled `value`, written once),
@@ -44,12 +44,11 @@ Wire the styles into the app's CSS entry alongside Tailwind:
   knows about the product or fetches.
 - `src/components/drag.tsx` — the drag layer every surface that moves
   things composes (`DragProvider`, `useDraggable`, `useDroppable`,
-  `SortableGroup`, `SortableItem`, `useSortableGroups`, `DropSlot`), over
+  `SortableGroup`, `SortableItem`, `useSortableGroups`), over
   `@dnd-kit/core` and `@dnd-kit/sortable`, with the motion built in.
-- `src/components/diff-view.tsx` and `diff-file-tree.tsx` — a pull
-  request's diff and its file tree, over `@pierre/diffs` and
-  `@pierre/trees` (Shiki highlighting, the trees' file-type icon set,
-  which `file-icon.tsx` also draws), themed to the tokens.
+- `src/components/diff-view.tsx` — one file's diff, over `@pierre/diffs`
+  (Shiki highlighting), themed to the tokens; `file-icon.tsx` draws
+  `@pierre/trees`' file-type icon set.
 - `src/components/chat-*.tsx` — the agent chat, one file per family of the
   export's Chat Components inventory: the transcript, work and tools, the
   cards a turn leaves, dividers and status, what stacks on the composer, the
@@ -59,10 +58,8 @@ Wire the styles into the app's CSS entry alongside Tailwind:
   every file under the section that draws it.
 - `src/internal/` — the building blocks only those components import
   (`Checkbox`, `Label`, `Empty`, `Sheet`, the month helpers and the one
-  month grid `MonthCalendar` and `DatePicker` share, `AuthorMark` (a
-  session's or a person's glyph), `DataTone` (the one tone set charts and
-  stat bars take) and `CommentField` (the review's and the diff draft's
-  comment box)); not exported.
+  month grid `MonthCalendar` and `DatePicker` share, and `DataTone` (the
+  one tone set charts and stat bars take)); not exported.
 - `src/lib/utils` — `cn()`.
 
 The rules are in [`../AGENTS.md`](../AGENTS.md); the rendered reference is the

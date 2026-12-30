@@ -6,6 +6,7 @@ import { addressOf, installationIdOf } from '../../github/domain/repository-addr
 import { PullRequestResource } from '../pull-requests.resource';
 import { WatchedRepositoryOrmEntity } from './watched-repository.orm-entity';
 import type {
+  RepositoryReader,
   RepositoryWatch,
   WatchedRepositoryRepositoryPort,
 } from './watched-repository.repository.port';
@@ -48,6 +49,23 @@ export class WatchedRepositoryRepository
       ...this.rowOf(scope, watch),
       installationId: installationIdOf(watch) ?? IsNull(),
     });
+  }
+
+  async readerForSystem(
+    organizationId: string,
+    githubRepoId: number,
+  ): Promise<RepositoryReader | null> {
+    const row = await this.unscopedQuery('the sync names the workspace it reads for')
+      .where('watch.organizationId = :organizationId AND watch.githubRepoId = :githubRepoId', {
+        organizationId,
+        githubRepoId: String(githubRepoId),
+      })
+      .orderBy('watch.installationId IS NULL', 'ASC')
+      .addOrderBy('watch.createdAt', 'ASC')
+      .getOne();
+    return row
+      ? { userId: row.userId, address: addressOf(row.installationId, Number(row.githubRepoId)) }
+      : null;
   }
 
   private rowOf(scope: AccessScope, watch: RepositoryWatch) {

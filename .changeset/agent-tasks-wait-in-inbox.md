@@ -7,8 +7,7 @@
 "@oppenheimer/translations": minor
 ---
 
-A task an agent made waits in Plan's Inbox until its person takes it up
-(`product/design/console/inbox.md`, "Tasks an agent made").
+A task an agent made waits in Plan's Inbox until its person takes it up.
 
 - `@oppenheimer/api`: `task` gains `origin` (`person` | `agent`) and
   `triagedAt` (migration `AddTaskOriginAndTriage`). A task made by a bot or on

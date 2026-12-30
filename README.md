@@ -46,8 +46,7 @@ are still there.
 
 > [!NOTE]
 > Oppenheimer is pre-release and moves fast. What is built, and what is not
-> yet, is written down in [`product/design/`](product/design/README.md); the
-> order of what comes next is the [roadmap](product/roadmap.md).
+> yet, is in the README of each app; the order of what comes next is the [roadmap](product/roadmap.md).
 
 ## Quick start
 
@@ -58,7 +57,7 @@ installs what needs no root and tells you what is left:
 scripts/dev/bootstrap.sh     # check and install the toolchain (mise.toml pins it)
 cp .env.example .env         # one .env, at the repo root
 pnpm docker:dev              # PostgreSQL and Redis
-pnpm dev:mvp                 # the API, the console and a runner
+pnpm dev:mvp                 # the API and the console
 ```
 
 Open **http://localhost:3000**, create an account, and add this machine as a
@@ -71,6 +70,7 @@ with the agent already running.
 | API | http://localhost:3001 · [Swagger](http://localhost:3001/api/docs) |
 | Docs (`pnpm dev`) | http://localhost:3003 |
 | Design system (`pnpm dev`) | http://localhost:3002 |
+| Landing page (`pnpm dev`) | http://localhost:3004 |
 
 ## How it works
 
@@ -126,7 +126,7 @@ served through the runner's own link: no tunnel, no open port. iOS simulators
 and Android emulators stream into a Simulator tab.
 
 **Review and ship.** Diff, commit, push and open pull requests from the
-console, with a Pull requests queue that says whose turn it is.
+console, and see how the work goes in Analytics' GitHub tab.
 
 **An inbox for what needs you.** Sessions waiting on an answer, bot approvals,
 pull requests for you and failed runs, one at a time.
@@ -147,8 +147,9 @@ opp sessions wait <id>    # until it is through, or needs you
 
 ## Repository
 
-A Turborepo + pnpm monorepo. `pnpm dev:mvp` starts the API, the console and
-the runner; `pnpm dev` starts every app.
+A Turborepo + pnpm monorepo. `pnpm dev:mvp` starts the API and the console;
+`pnpm dev` starts every app. Launch the desktop window separately, after the
+console starts.
 
 | Path | What it is |
 | --- | --- |
@@ -158,8 +159,10 @@ the runner; `pnpm dev` starts every app.
 | [`apps/docs`](apps/docs) | Docusaurus docs and the error catalog |
 | [`apps/mobile`](apps/mobile) | The Expo phone app |
 | [`apps/cli`](apps/cli) · [`apps/mcp`](apps/mcp) | `opp` and the MCP server |
+| [`apps/desktop`](apps/desktop) | Electron console with local runner access. Start with `pnpm --filter @oppenheimer/desktop start` |
 | [`apps/extension`](apps/extension) | A Chrome extension that tells you which of your Claude Code cloud sessions need you |
 | [`apps/web-showcase`](apps/web-showcase) | The gallery of the web design system |
+| [`apps/landing`](apps/landing) | The public landing page, a static Astro site |
 | [`packages/`](packages) | Shared schemas and the link protocol, the backend and frontend kits, the design systems, the Go modules |
 | [`e2e`](e2e) | Playwright suites against the real stack |
 
@@ -178,7 +181,7 @@ the runner; `pnpm dev` starts every app.
 <summary><strong>Commands</strong></summary>
 
 ```bash
-pnpm dev:mvp              # the API, the console and a runner
+pnpm dev:mvp              # the API and the console
 pnpm dev                  # every app
 pnpm build                # build everything
 pnpm test                 # unit tests
@@ -205,25 +208,6 @@ CI is local: `pnpm ci:local` checks what a branch affects before it is pushed,
 and `main` runs everything on a schedule. Commits are conventional, versions
 are Changesets. Agents working here read [`AGENTS.md`](AGENTS.md) first; people
 can too.
-
-<!-- oppenheimer:begin starter -->
-<details>
-<summary><strong>Adapting the monorepo</strong></summary>
-
-Oppenheimer started from the Flama full-stack starter. Every app except the
-API is optional and can be removed cleanly:
-
-```bash
-pnpm starter:prune --list
-pnpm starter:prune --without web-showcase,docs
-```
-
-Or ask a coding agent to run the `/starter-init` skill. Optional-app references
-are tracked in `scripts/starter/features.json`, and `pnpm starter:check` makes
-sure pruning leaves no dead configuration or documentation behind.
-
-</details>
-<!-- oppenheimer:end starter -->
 
 ## License
 

@@ -17,9 +17,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotMemoryDreamMapper } from '../../bot-memory-dream.mapper';
-import type { DreamState } from '../../domain/bot-dream.policy';
+import type { DreamState } from '../../domain/memory/bot-dream.policy';
 import { BotMemoryDreamStateResponseDto } from '../../dtos/bot-memory-dream.response.dto';
+import { BotMemoryDreamResponseMapper } from '../../dtos/bot-memory-dream-response.mapper';
 import { FindBotMemoryDreamQuery } from './find-bot-memory-dream.query';
 
 @ApiTags('Bots')
@@ -31,7 +31,7 @@ import { FindBotMemoryDreamQuery } from './find-bot-memory-dream.query';
 export class FindBotMemoryDreamHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotMemoryDreamMapper,
+    private readonly mapper: BotMemoryDreamResponseMapper,
   ) {}
 
   @Get(':id/memory/dream')

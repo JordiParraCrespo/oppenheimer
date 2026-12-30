@@ -1,9 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
+import { RoleNotFoundError } from '../../application/role-errors.factory';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import type { RoleEntity } from '../../domain/role.entity';
-import { RoleErrors } from '../../domain/role.errors';
 import { ROLE_REPOSITORY } from '../../roles.di-tokens';
 import { FindRoleByIdQuery } from './find-role-by-id.query';
 
@@ -16,6 +16,6 @@ export class FindRoleByIdQueryHandler implements IQueryHandler<FindRoleByIdQuery
 
   async execute(query: FindRoleByIdQuery): Promise<RoleEntity> {
     const found = await this.roleRepository.findOneById(query.roleId, query.organizationId);
-    return requireFound(found, RoleErrors.NOT_FOUND);
+    return requireFound(found, RoleNotFoundError);
   }
 }

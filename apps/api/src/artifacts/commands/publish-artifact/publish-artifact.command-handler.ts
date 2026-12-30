@@ -1,11 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { ARTIFACTS_PER_WORKSPACE_MAX } from '@oppenheimer/shared';
+import {
+  ArtifactArtifactNotFoundError,
+  ArtifactTooManyArtifactsError,
+} from '../../application/artifact-errors.factory';
 import { ARTIFACT_REPOSITORY } from '../../artifacts.di-tokens';
 import type { ArtifactRepositoryPort } from '../../database/artifact.repository.port';
 import { ArtifactEntity } from '../../domain/artifact.entity';
-import { ArtifactsErrors } from '../../domain/artifacts.errors';
 import { PublishArtifactCommand, type PublishedArtifact } from './publish-artifact.command';
 
 /**
@@ -27,14 +29,14 @@ export class PublishArtifactCommandHandler
     if (command.artifactId === null) {
       const artifact = ArtifactEntity.publish(command.organizationId, command.botId, page);
       if (!(await this.artifacts.insertWithin(artifact, ARTIFACTS_PER_WORKSPACE_MAX))) {
-        throw new AppError(ArtifactsErrors.TOO_MANY_ARTIFACTS, {
+        throw new ArtifactTooManyArtifactsError({
           detail: `The workspace keeps ${ARTIFACTS_PER_WORKSPACE_MAX} artifacts`,
         });
       }
       return { artifactId: artifact.id, revised: false, unshared: false };
     }
     const found = await this.artifacts.findOne(command.organizationId, command.artifactId);
-    const notFound = new AppError(ArtifactsErrors.ARTIFACT_NOT_FOUND, {
+    const notFound = new ArtifactArtifactNotFoundError({
       detail: `No artifact ${command.artifactId} of this bot`,
     });
     if (found.isNone() || !found.unwrap().isPublishedBy(command.botId)) throw notFound;

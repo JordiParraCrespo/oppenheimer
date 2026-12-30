@@ -12,7 +12,6 @@ in the owner's own chat:
   result;
 - the turn's end sends only what came after its last call.
 
-The design is `product/design/channels/answering-on-telegram-and-whatsapp.md` §4.
 The unit and integration specs prove the plumbing. This eval proves the
 half only a model can: that a bot, reading its real prompt, writes the
 short line first, answers the mid-work question, and still brings the
@@ -57,24 +56,13 @@ phone for every run.
 | `thanks-whatsapp` | WhatsApp | one reply, no line before it |
 | `what-can-you-do-telegram` | Telegram | one reply |
 
-Marks:
-
-- `A`: acknowledged, then the result, with the mid-work question answered
-  when there is one.
-- `S`: a single reply.
-- `a`: no short line before the work, or no result after it.
-- `s`: more than one reply when one was due.
-- `m`: the mid-work question went unanswered.
-- `-`: the phone got nothing.
-
-For the steer cases, the summary also counts how often the mid-work
-question was answered in a line of its own before the result, not folded
-into it.
+Each run's line says whether it was right and, when it was not, what the
+phone was missing, with the phone below it.
 
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-channel-ack                             # every case, 3 runs each
 pnpm eval:bot-channel-ack --case thanks-whatsapp      # one case
 pnpm eval:bot-channel-ack --control                   # without the as-it-goes line

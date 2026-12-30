@@ -1,0 +1,4 @@
+interface:
+  display_name: "Refactor"
+  short_description: "Plan and dispatch Oppenheimer refactoring campaigns"
+  default_prompt: "Use $refactor to inspect the plan and report the next ready campaigns."

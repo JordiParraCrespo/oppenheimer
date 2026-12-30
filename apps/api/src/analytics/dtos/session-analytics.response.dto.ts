@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SESSION_PLACES, type SessionPlace } from '@oppenheimer/shared';
-import { SESSION_ORIGINS, type SessionOrigin } from '../../sessions/domain/session-turn.policy';
 import { AnalyticsRangeResponseDto } from './analytics-range.response.dto';
 
 /** The range's headline figures. */
@@ -158,7 +157,7 @@ export class SessionHostCountDto {
   workingSeconds!: number;
 }
 
-/** The figures a session, project or task row carries. */
+/** The figures a session, project or task row of the tab's table carries. */
 export class SessionAnalyticsFiguresDto {
   @ApiProperty({
     description:
@@ -190,62 +189,8 @@ export class SessionAnalyticsFiguresDto {
   costUsd!: number | null;
 }
 
-export class SessionAnalyticsSessionDto extends SessionAnalyticsFiguresDto {
-  @ApiProperty({ format: 'uuid' })
-  sessionId!: string;
-
-  @ApiProperty()
-  name!: string;
-
-  @ApiProperty({ format: 'uuid' })
-  projectId!: string;
-
-  @ApiPropertyOptional({ nullable: true, type: String, format: 'uuid' })
-  hostId!: string | null;
-
-  @ApiProperty({ example: 'claude-code' })
-  agent!: string;
-
-  @ApiProperty({ enum: SESSION_PLACES })
-  place!: SessionPlace;
-
-  @ApiProperty({ enum: SESSION_ORIGINS })
-  origin!: SessionOrigin;
-
-  @ApiProperty({ type: [String] })
-  taskIds!: string[];
-
-  @ApiProperty()
-  failedStarts!: number;
-}
-
-export class SessionAnalyticsProjectDto extends SessionAnalyticsFiguresDto {
-  @ApiProperty({ format: 'uuid' })
-  projectId!: string;
-
-  @ApiProperty()
-  sessions!: number;
-}
-
-export class SessionAnalyticsTaskDto extends SessionAnalyticsFiguresDto {
-  @ApiProperty({ format: 'uuid' })
-  taskId!: string;
-
-  @ApiProperty()
-  title!: string;
-
-  @ApiProperty()
-  sessions!: number;
-}
-
 /** `GET /analytics/sessions`: what the sessions did over a range of the reader's days. */
 export class SessionAnalyticsResponseDto extends AnalyticsRangeResponseDto {
-  @ApiProperty({
-    description:
-      'More sessions lived in the range than one read takes; the figures cover the most recently active.',
-  })
-  truncated!: boolean;
-
   @ApiProperty({ type: SessionAnalyticsTotalsDto })
   totals!: SessionAnalyticsTotalsDto;
 
@@ -285,13 +230,4 @@ export class SessionAnalyticsResponseDto extends AnalyticsRangeResponseDto {
     description: 'Cloud sessions run on no host and are not here.',
   })
   hosts!: SessionHostCountDto[];
-
-  @ApiProperty({ type: [SessionAnalyticsSessionDto] })
-  sessions!: SessionAnalyticsSessionDto[];
-
-  @ApiProperty({ type: [SessionAnalyticsProjectDto] })
-  projects!: SessionAnalyticsProjectDto[];
-
-  @ApiProperty({ type: [SessionAnalyticsTaskDto] })
-  tasks!: SessionAnalyticsTaskDto[];
 }

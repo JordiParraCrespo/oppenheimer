@@ -1,15 +1,26 @@
 import type { RepositoryPort } from '@oppenheimer/backend-ddd';
+import type { ApiTokenListState } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { ApiTokenEntity } from '../domain/api-token.entity';
 
 /** What `insertWithinLimit` did with the token. */
 export type InsertOutcome = 'inserted' | 'limit_reached';
 
+/** Which tokens a page holds: those that authenticate at `now`, those that no longer do, or both. */
+export interface ApiTokenListFilter {
+  state?: ApiTokenListState;
+  now: Date;
+}
+
 /**
- * Not `RepositoryPort.insert`: a token is only ever written through
- * `insertWithinLimit`, so there is no unlimited path to it.
+ * Not `RepositoryPort`'s writes. A token is only ever inserted through
+ * `insertWithinLimit`, so there is no unlimited path to it, and is kept once
+ * revoked, so nothing deletes one. No `save`: a use is stamped on the row while
+ * a request holds a copy, and saving that copy would put `lastUsedAt` back.
  */
-export interface ApiTokenRepositoryPort extends Omit<RepositoryPort<ApiTokenEntity>, 'insert'> {
+export interface ApiTokenRepositoryPort
+  extends Omit<RepositoryPort<ApiTokenEntity>, 'insert' | 'save' | 'delete'> {
   /** Look a token up by the SHA-256 digest of the presented secret. */
   findOneByHash(tokenHash: string): Promise<Option<ApiTokenEntity>>;
 
@@ -19,6 +30,13 @@ export interface ApiTokenRepositoryPort extends Omit<RepositoryPort<ApiTokenEnti
    * expired ones. Revoking keeps the row, so those are the ones that pile up.
    */
   findByUserId(userId: string, now: Date): Promise<ApiTokenEntity[]>;
+
+  /** One page of a user's tokens, newest first, none cut, and how many `filter` keeps in all. */
+  findPageForUser(
+    userId: string,
+    filter: ApiTokenListFilter,
+    page: ListPageRequest,
+  ): Promise<ListPage<ApiTokenEntity>>;
 
   /**
    * Insert the token unless its owner already holds `limit` usable ones (not
@@ -36,6 +54,14 @@ export interface ApiTokenRepositoryPort extends Omit<RepositoryPort<ApiTokenEnti
    * replicas write it at most once a minute.
    */
   touchLastUsedAt(id: string, at: Date): Promise<void>;
+
+  /**
+   * Revoke the token at `now`, in one transaction that stages its
+   * `ApiTokenRevokedDomainEvent` and writes `revokedAt` alone. Resolves whether
+   * this call revoked it: one already revoked keeps its first timestamp and
+   * stages nothing.
+   */
+  revoke(id: string, now: Date): Promise<boolean>;
 
   /**
    * Revoke every token of `userId` that still authenticates at `now` and whose

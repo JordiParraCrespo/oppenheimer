@@ -1,0 +1,40 @@
+ Pi can explain its own features and look up its docs. Ask it how to use or extend Pi.
+
+
+ Fix the wallet
+
+
+
+ read README.md
+
+ # Wallet
+
+ Adds up what you have.
+
+
+
+ $ ls src
+
+ empty.js
+ wallet.js
+
+ Took 0.0s
+
+
+ Done: sum starts at 0.
+
+
+ Explain
+
+
+ Sentence 0 says a distinct thing about reduce. Sentence 1 says a distinct thing about reduce. Sentence 2 says a
+ distinct thing about reduce. Sentence 3 says a distinct thing about reduce. Sentence 4 says a distinct thing about
+ reduce. Sentence 5 says a distinct thing about reduce. Sentence 6 says a distinct thing about reduce.
+
+ ⠇ Working...
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/pi/work/app (master)
+0.0%/128k (auto)                                                                                                stand-in

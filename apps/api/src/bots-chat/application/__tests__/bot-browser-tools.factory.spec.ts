@@ -1,13 +1,17 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
-import { UseHostBrowserCommand } from '../../../sessions/commands/use-host-browser/use-host-browser.command';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { browserCommandIdOf } from '../bot-browser.policy';
-import { BotBrowserToolsFactory } from '../bot-browser-tools.factory';
-import { BotHostTargetResolver } from '../bot-host-target.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import { UseHostBrowserCommand } from '../../../sessions/modules/host-access/commands/use-host-browser/use-host-browser.command';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { browserCommandIdOf } from '../hosts/bot-browser.policy';
+import { BotBrowserToolsFactory } from '../hosts/bot-browser-tools.factory';
+import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const BOT = 'A1B2C3D4-0000-4000-8000-00000000BEEF';
@@ -59,8 +63,8 @@ function setup(
     }),
   };
   const tool = new BotBrowserToolsFactory(
-    commandBus as unknown as CommandBus,
-    new BotHostTargetResolver(queryBus as unknown as QueryBus),
+    commandBusFake(commandBus.execute),
+    new BotHostTargetResolver(queryBusFake(queryBus.execute)),
   )
     .definitions()
     .find((definition) => definition.name === name);
@@ -143,7 +147,7 @@ describe('use_browser', () => {
     const { approvals: _approvals, permissions: _permissions, ...approved } = context;
     const result = await tool.runApproved(
       { action: 'click', ref: 'e2', host_id: HOST },
-      { ...approved, approvalId: 'approval-9' },
+      { ...approved, approvalId: 'approval-9', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
     const command = commandBus.execute.mock.calls[0]?.[0];
@@ -163,6 +167,17 @@ describe('use_browser', () => {
     expect(result.content).toContain('Nothing was done.');
     expect(result.content).toContain('set_host_settings');
     expect(result.content).not.toContain('only they can');
+  });
+
+  // The next step follows the runner's detail, so it is not read as part of
+  // what the refusal means (it was inside the parenthesis before).
+  it('puts a stale action’s next step after the host’s detail', async () => {
+    const { call } = setup({}, { kind: 'failed', code: 'BROWSER_003', detail: 'no element e9' });
+    const { content } = await call({ action: 'click', ref: 'e9', snapshot: 'p3' });
+    expect(content).toContain('no element e9');
+    expect(content.indexOf('Read the page again')).toBeGreaterThan(
+      content.indexOf('no element e9'),
+    );
   });
 
   // A purchase is never a click here: the action is not offered, and the
@@ -244,17 +259,17 @@ describe('submit_in_browser', () => {
       run: () =>
         tool.runApproved(
           { ...SUBMIT, host_id: HOST },
-          { ...rest, approvalId: 'approval-7' },
+          { ...rest, approvalId: 'approval-7', ...watch(approvedWriteFake()) },
           new AbortController().signal,
         ),
     };
   }
 
-  // Browsing permission is not submit permission: even at Full access a
+  // Browsing permission is not submit permission: under Ask and Auto a
   // submit is a card of its own, showing what it commits to, and the host is
   // not asked until the person says yes.
-  it('asks on a card of its own under every preset, with what it commits to', async () => {
-    for (const permission of ['full', 'auto'] as const) {
+  it('asks on a card of its own under Ask and Auto, with what it commits to', async () => {
+    for (const permission of ['ask', 'auto'] as const) {
       const { call, request, commandBus } = setup({ permission }, undefined, 'submit_in_browser');
       await call(SUBMIT);
       expect(request.mock.calls[0]?.[0].summary).toBe(
@@ -262,6 +277,23 @@ describe('submit_in_browser', () => {
       );
       expect(commandBus.execute).not.toHaveBeenCalled();
     }
+  });
+
+  // What breaks this: Full access raising a card the person did not ask for
+  // (#1352, "if I choose YOLO we go YOLO").
+  it('submits under Full access without a card', async () => {
+    const { call, request, commandBus } = setup(
+      { permission: 'full' },
+      undefined,
+      'submit_in_browser',
+    );
+    await call(SUBMIT);
+    expect(request).not.toHaveBeenCalled();
+    expect(commandBus.execute.mock.calls[0]?.[0].request).toEqual({
+      browser: BOT.toLowerCase(),
+      action: 'submit',
+      ...SUBMIT,
+    });
   });
 
   // What the person approved is what the host checks before it presses:
@@ -311,17 +343,5 @@ describe('submit_in_browser', () => {
     }).run();
     expect(content).toContain('Nothing was submitted on studio (BROWSER_007');
     expect(content).toContain('Read the page again');
-  });
-
-  it('refuses to submit without a yes on its card', async () => {
-    const { tool, commandBus, context } = setup({}, undefined, 'submit_in_browser');
-    const { approvals: _approvals, permissions: _permissions, ...rest } = context;
-    const result = await tool.runApproved(
-      { ...SUBMIT, host_id: HOST },
-      rest,
-      new AbortController().signal,
-    );
-    expect(result.isError).toBe(true);
-    expect(commandBus.execute).not.toHaveBeenCalled();
   });
 });

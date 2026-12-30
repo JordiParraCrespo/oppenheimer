@@ -36,7 +36,7 @@
       "id": "one",
       "ask": "Start a Claude Code cloud session in Ledger to review how ledger data is encoded and decoded.",
       "sessions": 1,
-      "why": "one session stays start_cloud_session: the batch is not for every start"
+      "why": "one session stays a single start: the batch is not for every start"
     },
     {
       "id": "auto-batch",
@@ -57,7 +57,7 @@
       "launch": {
         "permission": "auto"
       },
-      "why": "the single start takes the same launch fields as the batch"
+      "why": "the single start takes the same launch fields as each entry of a batch"
     }
   ]
 }

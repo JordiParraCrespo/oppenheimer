@@ -6,7 +6,7 @@ import {
   type UtilityModelChoice,
 } from '@oppenheimer/shared';
 
-/** What a workspace's titles and briefs run on: null is automatic, or the provider's default model. */
+/** What a workspace's session titles run on: null is automatic, or the provider's default model. */
 export class UtilityModelResponseDto {
   @ApiProperty({ enum: UTILITY_MODEL_CHOICES, nullable: true, type: String })
   provider!: UtilityModelChoice | null;

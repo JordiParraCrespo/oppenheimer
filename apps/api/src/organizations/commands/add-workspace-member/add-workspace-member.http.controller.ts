@@ -40,7 +40,10 @@ export class AddWorkspaceMemberHttpController {
   @Version('1')
   @RequireScopes('workspaces:write')
   @CheckPolicies({ action: 'update', subject: 'Workspace' })
-  @ApiOperation({ summary: 'Add a user to a workspace' })
+  @ApiOperation({
+    summary: 'Add a user to a workspace',
+    description: 'The person must already be a member of the organization.',
+  })
   @ApiResponse({ status: 201, type: WorkspaceMemberResponseDto })
   async addMember(
     @Req() req: Request,

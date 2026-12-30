@@ -12,25 +12,16 @@
  *   node scripts/emit-prompts.mjs          write the modules
  *   node scripts/emit-prompts.mjs --check  fail when a committed module is stale
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readPrompts, renderPromptModule } from './prompt-files.mjs';
+import { promptDirsIn, readPrompts, renderPromptModule } from './prompt-files.mjs';
 
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const srcDir = join(apiRoot, 'src');
-
-/** The `domain/prompts` directory of every module that has one. */
-function promptDirs() {
-  return readdirSync(srcDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(srcDir, entry.name, 'domain', 'prompts'))
-    .filter((dir) => existsSync(dir));
-}
 
 const check = process.argv.includes('--check');
 let stale = false;
-for (const dir of promptDirs()) {
+for (const dir of promptDirsIn(join(apiRoot, 'src'))) {
   const outputPath = join(dir, 'prompts.gen.ts');
   const where = relative(apiRoot, outputPath);
   const wanted = renderPromptModule(readPrompts(dir));

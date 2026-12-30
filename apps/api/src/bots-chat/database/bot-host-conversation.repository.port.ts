@@ -1,0 +1,20 @@
+/** Which chat on which host: the conversation's id is the console chat's (the bot's) or a channel's. */
+export interface BotHostChat {
+  organizationId: string;
+  botId: string;
+  conversationId: string;
+  hostId: string;
+}
+
+/**
+ * The Claude Code conversation each chat continues on each host, so a turn
+ * on the bot's home host resumes its own conversation by id. Clear history
+ * erases a bot's rows with the rest of its chats
+ * (`BotConversationRepositoryPort.deleteWithin`).
+ */
+export interface BotHostConversationRepositoryPort {
+  /** The conversation the chat continues on the host, or null before its first turn there. */
+  find(chat: BotHostChat): Promise<string | null>;
+  /** Keeps the conversation the host's run reported, replacing an earlier one. */
+  remember(chat: BotHostChat, claudeConversationId: string): Promise<void>;
+}

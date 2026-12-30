@@ -7,12 +7,17 @@
  * `enqueueLoopRun`). Whether a busy bot skips is the repository's, under its
  * lock (the integration suite).
  */
-import type { BotLoopResolver } from '../../../application/bot-loop.resolver';
+
+import {
+  botLoopRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botLoopResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotLoopRepositoryPort } from '../../../database/bot-loop.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotLoopEntity } from '../../../domain/bot-loop.entity';
-import { loopSourceKey } from '../../../domain/bot-loop.policy';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import { BotLoopEntity } from '../../../domain/follow-ups/bot-loop.entity';
+import { loopSourceKey } from '../../../domain/follow-ups/bot-loop.policy';
 import { RunBotLoopCommand } from '../run-bot-loop.command';
 import { RunBotLoopCommandHandler } from '../run-bot-loop.command-handler';
 
@@ -56,10 +61,10 @@ function setup(stored: BotLoopEntity | null, owned = true) {
     runProps: vi.fn(async () => (owned ? PROPS : null)),
   };
   const handler = new RunBotLoopCommandHandler(
-    loops as unknown as BotLoopRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
-    stream as unknown as BotStreamPort,
-    loopsOf as unknown as BotLoopResolver,
+    botLoopRepositoryFake(loops),
+    botTurnRepositoryFake(turns),
+    botStreamFake(stream),
+    botLoopResolverFake(loopsOf),
   );
   return { handler, turns, stream, loopsOf };
 }

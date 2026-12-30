@@ -1,26 +1,27 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  FeatureFlagRepositoryPort,
-  FlagTransaction,
-} from '../../../database/feature-flag.repository.port';
+import { entityManagerFake } from '../../../../__tests__/store-fakes.spec-support';
+import {
+  type FeatureFlagRepositoryFake,
+  featureFlagRepositoryFake,
+} from '../../../__tests__/feature-flags-ports.spec-support';
 import { FeatureFlagEntity } from '../../../domain/feature-flag.entity';
 import { ToggleFeatureFlagCommand } from '../toggle-feature-flag.command';
 import { ToggleFeatureFlagCommandHandler } from '../toggle-feature-flag.command-handler';
 
-const manager = {} as FlagTransaction;
+const manager = entityManagerFake({});
 
 describe('ToggleFeatureFlagCommandHandler', () => {
-  let flags: Pick<FeatureFlagRepositoryPort, 'findOneByKey' | 'save' | 'serialized'>;
+  let flags: FeatureFlagRepositoryFake;
   let handler: ToggleFeatureFlagCommandHandler;
 
   beforeEach(() => {
-    flags = {
-      findOneByKey: vi.fn().mockResolvedValue(None),
-      save: vi.fn().mockImplementation(async (flag) => flag),
-      serialized: vi.fn((work) => work(manager)),
-    };
-    handler = new ToggleFeatureFlagCommandHandler(flags as FeatureFlagRepositoryPort);
+    flags = featureFlagRepositoryFake({
+      findOneByKey: async () => None,
+      save: async (flag) => flag,
+      serialized: (work) => work(manager),
+    });
+    handler = new ToggleFeatureFlagCommandHandler(flags);
   });
 
   it('pulls a kill switch nobody has configured yet', async () => {
@@ -32,7 +33,7 @@ describe('ToggleFeatureFlagCommandHandler', () => {
       }),
     );
 
-    const saved = vi.mocked(flags.save).mock.calls[0]?.[0] as FeatureFlagEntity;
+    const saved = flags.save.mock.calls[0]?.[0];
     expect(saved.enabled).toBe(false);
     expect(saved.domainEvents).toHaveLength(1);
     // Read and written on the transaction that holds the lock.
@@ -41,7 +42,7 @@ describe('ToggleFeatureFlagCommandHandler', () => {
   });
 
   it('reads and saves under the flag write lock, so no edit lands in between', async () => {
-    vi.mocked(flags.serialized).mockImplementation(async () => 'held');
+    vi.spyOn(flags, 'serialized').mockImplementation(async () => 'held');
 
     const result = await handler.execute(
       new ToggleFeatureFlagCommand({
@@ -60,7 +61,7 @@ describe('ToggleFeatureFlagCommandHandler', () => {
     const flag = FeatureFlagEntity.createFor('api_token_creation', true);
     flag.setEnabled(false, { actorId: null });
     flag.clearEvents();
-    vi.mocked(flags.findOneByKey).mockResolvedValue(Some(flag));
+    flags.findOneByKey.mockResolvedValue(Some(flag));
 
     await handler.execute(
       new ToggleFeatureFlagCommand({

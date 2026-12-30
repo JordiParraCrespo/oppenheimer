@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Write the runner's `agent.decision` payload from the shared schema.
  *
@@ -6,31 +5,19 @@
  * reports when its agent waits on a person: an `AskUserQuestion` it read off
  * the transcript, or a permission dialog it read off the screen. The runner
  * builds it in Go; the structs and the bounds are generated here as part of
- * `pnpm --filter @oppenheimer/shared build`, like `turn.ended`, and
+ * `pnpm --filter @oppenheimer/shared generate`, like `turn.ended`, and
  * committed. `session-decision.spec.ts` fails when the committed file is
  * stale, and when STRUCTS no longer names every key of the schema.
  */
-const { writeFileSync } = require('node:fs');
-const { join, relative } = require('node:path');
 
+const { constGroup, runnerPath, struct } = require('./emitter.cjs');
 const {
   AGENT_DECISION_EVENT_KIND,
   DECISION_ANSWERED_EVENT_KIND,
   SESSION_DECISION_LIMITS,
 } = require('../dist/schemas/session-decision.schema.js');
 
-const outputPath = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  'apps',
-  'runner',
-  'internal',
-  'sessions',
-  'domain',
-  'session_decision.gen.go',
-);
+const outputPath = runnerPath('sessions', 'domain', 'session_decision.gen.go');
 
 /**
  * Each struct, its doc line and its fields: the JSON name, the Go name, the
@@ -96,22 +83,6 @@ const LIMIT_NAMES = {
   other: 'DecisionOtherMax',
 };
 
-/** gofmt aligns a const group's `=` to its widest name. */
-function constGroup(entries) {
-  const width = Math.max(...entries.map(([name]) => name.length));
-  return ['const (', ...entries.map(([name, value]) => `\t${name.padEnd(width)} = ${value}`), ')'];
-}
-
-function struct([name, doc, fields]) {
-  const nameWidth = Math.max(...fields.map(([, goName]) => goName.length));
-  const typeWidth = Math.max(...fields.map(([, , type]) => type.length));
-  const lines = fields.map(([json, goName, type, omit]) => {
-    const tag = omit ? `json:"${json},omitempty"` : `json:"${json}"`;
-    return `\t${goName.padEnd(nameWidth)} ${type.padEnd(typeWidth)} \`${tag}\``;
-  });
-  return [`// ${name} ${doc}`, `type ${name} struct {`, ...lines, '}'];
-}
-
 function render() {
   const missing = Object.keys(SESSION_DECISION_LIMITS).filter((key) => !LIMIT_NAMES[key]);
   if (missing.length) throw new Error(`no Go name for the limits ${missing.join(', ')}`);
@@ -140,26 +111,10 @@ function render() {
       ['DecisionPermissionKind', 'DecisionKind("permission")'],
     ]),
     '',
-    ...STRUCTS.flatMap((entry) => [...struct(entry), '']),
+    ...STRUCTS.flatMap(([name, doc, fields]) => [...struct(name, doc, fields), '']),
   ].join('\n');
 }
 
-// Only when run: `require()` must not rewrite the committed file, or the spec
-// that compares it with render() would compare a fresh render with itself.
-if (require.main === module) {
-  const output = render();
-  if (process.argv.includes('--check')) {
-    const { readFileSync } = require('node:fs');
-    if (readFileSync(outputPath, 'utf8') !== output) {
-      console.error(
-        `${relative(process.cwd(), outputPath)} is stale; run pnpm --filter @oppenheimer/shared build`,
-      );
-      process.exit(1);
-    }
-    process.exit(0);
-  }
-  writeFileSync(outputPath, output, 'utf8');
-  console.log(`runner agent.decision payload written to ${relative(process.cwd(), outputPath)}`);
-}
+const outputs = () => [[outputPath, render()]];
 
-module.exports = { render, outputPath, STRUCTS };
+module.exports = { outputs, render, outputPath, STRUCTS };

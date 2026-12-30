@@ -1,4 +1,4 @@
-// uncatalogued: a plain primitive; MergePath and RoutineSteps cover the stepped surfaces
+// uncatalogued: a plain primitive; RoutineSteps covers the stepped surfaces
 import { CheckIcon } from 'lucide-react';
 import type * as React from 'react';
 
@@ -19,6 +19,11 @@ type Step = {
   note?: React.ReactNode;
   state: StepState;
 };
+
+function StepMark({ state }: { state: StepState }) {
+  if (state === 'done') return <CheckIcon className="size-2.5" strokeWidth={3} />;
+  return state === 'failed' ? '×' : null;
+}
 
 /**
  * Stepper — the provisioning pane. A session is not instant: the host has to
@@ -68,11 +73,7 @@ function Stepper({
                   step.state === 'failed' && 'border-danger bg-danger text-white',
                 )}
               >
-                {step.state === 'done' ? (
-                  <CheckIcon className="size-2.5" strokeWidth={3} />
-                ) : step.state === 'failed' ? (
-                  '×'
-                ) : null}
+                <StepMark state={step.state} />
               </span>
               {index < steps.length - 1 ? (
                 <span

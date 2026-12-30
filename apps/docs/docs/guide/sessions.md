@@ -30,11 +30,11 @@ A **folder session** works in your own folder, on whatever branch it is on, with
 
 ## The sidebar
 
-The Sessions sidebar lists sessions under their projects, with **Pinned** at the top, a search by name, project or repository, filters (project, repository, agent, host) and a sort. The repository and host filters each take several values at once, a session matching any pick, and each pick shows as its own chip. A session is named from its first task, and named once more after the agent has answered your second prompt, when the conversation says more about what it is for. Renaming it yourself keeps your name for good. A row's menu has **Rename**, **Hide**, **Move to project…**, **Pin**, **Share…** and **Delete**; Select acts on several rows at once.
+The Sessions sidebar lists sessions under their projects, with **Pinned** at the top, a search by name, project or repository, filters (project, repository, agent, host) and a sort. The repository and host filters each take several values at once, a session matching any pick, and each pick shows as its own chip. A session is named from its first task, and named once more after the agent has answered your second prompt, which says more about what it is for. Renaming it yourself keeps your name for good. A row's menu has **Rename**, **Hide**, **Move to project…**, **Pin**, **Share…** and **Delete**; Select acts on several rows at once.
 
 ### Hidden sessions
 
-A hidden session keeps running but stays out of the sidebar. You hide one from its row's menu. A bot, a script or an agent can also start one hidden: `start_session` with `hidden` for a bot or over MCP, `opp sessions run --hidden` from the CLI. To see hidden sessions, turn on **Show hidden sessions** in the filter menu, which also counts them. They are listed with an eye-off icon, and **Show** in a row's menu brings that session back for good. Every device sees the same hidden sessions, and the toggle is kept per device.
+A hidden session keeps running but stays out of the sidebar. You hide one from its row's menu. A bot, a script or an agent can also start one hidden: `hidden` on a bot's `sessions_start` or on MCP's `start_session`, or `opp sessions run --hidden`. To see hidden sessions, turn on **Show hidden sessions** in the filter menu, which also counts them. They are listed with an eye-off icon, and **Show** in a row's menu brings that session back for good. Every device sees the same hidden sessions, and the toggle is kept per device.
 
 ## The state dot
 
@@ -53,12 +53,12 @@ Sessions that need input, failed, or have not started after a minute also appear
 
 ## Terminal and Chat
 
-The session pane has a bar with the name, the state, **Terminal / Chat**, the preview toggle and **Share**.
+The session pane has a bar with the name, the state, **Chat / Terminal**, the preview toggle and **Share**.
 
-- **Terminal** (the default) is the agent's real terminal. Type into it as you would locally. A plain drag selects and copies text. Paste or drop files onto it and their paths land in the agent's prompt.
-- **Chat** shows the same conversation read from the agent's transcript on the host: your messages, the agent's replies, its tool calls grouped ("read 3 files, ran 2 commands"), images it read, and files it shared. You can write to the agent and attach files from the chat's composer. After a turn, when Claude Code suggests your next message in its own input box, the chat's empty composer shows that suggestion; press **Tab** to put it in the composer, then edit it or send it. Chat works for Claude Code, Codex, OpenCode, Grok, ZCode, Hermes (read from Hermes' own database, `~/.hermes/state.db`), Qwen Code (from its conversation files, `~/.qwen/projects/`) and Antigravity (from its conversation transcripts, `~/.gemini/antigravity-cli/brain/`); Pi and Oh My Pi are terminal only for now, and a blank terminal has none.
+- **Terminal** is the agent's real terminal. A shared session, or one whose agent has no chat, opens here. Type into it as you would locally. A plain drag selects and copies text. Paste or drop files onto it and their paths land in the agent's prompt.
+- **Chat** (the default) shows the same conversation, read from the agent's transcript on the host: messages, tool calls grouped ("read 3 files, ran 2 commands"), images it read, and files it shared. Write to the agent and attach files from its composer. Answer the agent's permissions and questions there too, in your own words if you like (Claude Code, Codex, OpenCode and Antigravity; Qwen Code's questions only). When it waits on something only the terminal shows, the chat says so, with **Open Terminal**. When Claude Code suggests your next message, the empty composer shows it; press **Tab** to take it, then edit or send it. Chat works for Claude Code, Codex, OpenCode, Grok, ZCode, Hermes, Qwen Code and Antigravity; Pi, Oh My Pi and a blank terminal have none.
 
-The console shows window 0, the agent's window. Extra shell windows can be made from the host with `runner sessions window`, but the console has no tab strip for them yet.
+The console shows window 0, the agent's window. `runner sessions window` makes extra shell windows on the host; the console has no tab strip for them yet.
 
 ## Preview: Browser and Simulator
 

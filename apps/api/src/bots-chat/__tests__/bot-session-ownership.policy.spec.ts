@@ -1,4 +1,4 @@
-import { botSessionRefusal } from '../domain/bot-session-ownership.policy';
+import { botSessionRefusal } from '../domain/sessions/bot-session-ownership.policy';
 
 /**
  * Whose sessions a bot may close: the ones it started itself and no other.

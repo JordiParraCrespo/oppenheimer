@@ -87,7 +87,7 @@ Read it with get_task (task_id {{taskId}}) before you act on it.
 <!-- fragment: still-subscribed -->
 <!-- A watch on a project lasts until the bot unwatches it or loses the project, so no wake is its last. -->
 
-You stay subscribed; unwatch_{{scope}} stops that.
+You stay subscribed; plan_unwatch with scope {{scope}} stops that.
 
 <!-- fragment: ask -->
 

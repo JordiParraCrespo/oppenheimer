@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
 import { AppError } from '@oppenheimer/backend-core';
 import { BotErrors } from '../../../bots/domain/bots.errors';
-import { MAIL_DRAFT_DATA_KEY } from '../../bot-mail-tool.mapper';
-import { RATE_LIMIT_DATA_KEY } from '../../domain/bot-rate-limit.policy';
-import { QUIET_DATA_KEY } from '../../domain/bot-routine.policy';
-import { SHOWN_IMAGES_DATA_KEY } from '../../domain/bot-shown-image.policy';
-import { carrySkillNudge } from '../../domain/bot-skill-learning.policy';
-import { SUBAGENT_DATA_KEY } from '../../domain/bot-subagent.policy';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
+import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.policy';
+import { carrySkillNudge } from '../../domain/skills/bot-skill-learning.policy';
+import { RATE_LIMIT_DATA_KEY } from '../../domain/turns/bot-rate-limit.policy';
+import { SUBAGENT_DATA_KEY } from '../../domain/turns/bot-subagent.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { MAIL_DRAFT_DATA_KEY } from '../mail/bot-mail-text.policy';
 import {
   ADRIFT_ERROR,
   failureKindOf,
@@ -16,7 +16,7 @@ import {
   STALLED_ERROR,
   type TranscriptWrite,
   TurnTranscript,
-} from '../turn-transcript.policy';
+} from '../turns/turn-transcript.policy';
 
 /**
  * How a turn's engine events become the chat's messages: finished text is a
@@ -85,7 +85,7 @@ describe('TurnTranscript', () => {
       { type: 'done', reason: 'completed' },
     ]);
     expect(
-      writes.flatMap((write) =>
+      writes.flatMap((write): ([number, string] | 'settled')[] =>
         write.kind === 'text'
           ? [[write.block, write.text]]
           : write.kind === 'settled'
@@ -161,12 +161,12 @@ describe('TurnTranscript', () => {
 
   it('keeps the session a call says it started on its step, never read from its words', () => {
     const { writes } = run([
-      { type: 'tool.started', callId: 'a', name: 'start_session', input: {} },
-      { type: 'tool.started', callId: 'b', name: 'start_session', input: {} },
+      { type: 'tool.started', callId: 'a', name: 'sessions_start', input: {} },
+      { type: 'tool.started', callId: 'b', name: 'sessions_start', input: {} },
       {
         type: 'tool.finished',
         callId: 'a',
-        name: 'start_session',
+        name: 'sessions_start',
         output: 'The agent is on it.',
         isError: false,
         data: { sessionId: 's-1' },
@@ -174,7 +174,7 @@ describe('TurnTranscript', () => {
       {
         type: 'tool.finished',
         callId: 'b',
-        name: 'start_session',
+        name: 'sessions_start',
         output: 'Started session s-2 on host h-1.',
         isError: false,
       },
@@ -481,15 +481,21 @@ describe('TurnTranscript', () => {
     expect(
       contents([
         ...quiet(false),
-        { type: 'tool.started', callId: 'b', name: 'start_session', input: {} },
-        { type: 'tool.finished', callId: 'b', name: 'start_session', output: 'ok', isError: false },
+        { type: 'tool.started', callId: 'b', name: 'sessions_start', input: {} },
+        {
+          type: 'tool.finished',
+          callId: 'b',
+          name: 'sessions_start',
+          output: 'ok',
+          isError: false,
+        },
         ...said,
       ]),
     ).toEqual(['Started a new one.']);
     expect(
       contents([
         ...quiet(false),
-        { type: 'steered', steers: [{ id: randomUUID(), text: 'And?' }] },
+        { type: 'steered', callId: 'q', steers: [{ id: randomUUID(), text: 'And?' }] },
         ...said,
       ]),
     ).toEqual(['Started a new one.']);
@@ -519,8 +525,8 @@ describe('TurnTranscript', () => {
 
     const wentOn = run([
       ...before,
-      { type: 'tool.started', callId: 'b', name: 'start_session', input: {} },
-      { type: 'tool.finished', callId: 'b', name: 'start_session', output: 'ok', isError: false },
+      { type: 'tool.started', callId: 'b', name: 'sessions_start', input: {} },
+      { type: 'tool.finished', callId: 'b', name: 'sessions_start', output: 'ok', isError: false },
       { type: 'done', reason: 'completed' },
     ]).writes;
     expect(wentOn.filter((write) => write.kind === 'unsay')).toEqual([]);
@@ -564,13 +570,13 @@ describe('TurnTranscript', () => {
   it('keeps the end of a call still running when a steer closes its line, and opens a new line after the steer', () => {
     const { writes } = run([
       { type: 'tool.started', callId: 'a', name: 'web_fetch', input: {} },
-      { type: 'tool.started', callId: 'b', name: 'start_session', input: {} },
+      { type: 'tool.started', callId: 'b', name: 'sessions_start', input: {} },
       { type: 'tool.finished', callId: 'a', name: 'web_fetch', output: 'page', isError: false },
       { type: 'steered', callId: 'a', steers: [{ id: 'message-1', text: 'Use Tokyo time.' }] },
       {
         type: 'tool.finished',
         callId: 'b',
-        name: 'start_session',
+        name: 'sessions_start',
         output: 'Started',
         isError: false,
         data: { sessionId: 'session-1' },

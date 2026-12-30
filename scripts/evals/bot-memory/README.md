@@ -2,7 +2,7 @@
 
 Does a bot write each fact to the right memory?
 
-A bot has two memories (`product/design/bots/bots.md` §4.1):
+A bot has two memories:
 
 - **its own** (`memory: "yours"`, the default): read by that bot alone. Its
   job goes here: the person's projects, repositories, folders, hosts,
@@ -13,7 +13,7 @@ A bot has two memories (`product/design/bots/bots.md` §4.1):
   they like to work everywhere.
 
 The rule lives once, in `MEMORY_CHOICE_RULE`
-(`apps/api/src/bots-chat/domain/bot-memory.policy.ts`), and reaches the
+(`apps/api/src/bots-chat/domain/memory/bot-memory.policy.ts`), and reaches the
 model through `remember`'s description, its `memory` hint and the prompt's
 *Your memory* / *General memory* sections. A change to any of them is what
 this eval is for.
@@ -31,7 +31,7 @@ files a fact in the wrong memory.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-memory                    # every case, 3 runs each
 pnpm eval:bot-memory --case squash      # one case
 pnpm eval:bot-memory --runs 5
@@ -52,11 +52,10 @@ the tool served the way the Claude bot engine serves it
 (`packages/backend/agents/src/claude/claude-tool-server.ts`). The transport
 is `../bot-turn.ts`, shared with the other bot evals.
 
-It prints a line per case (`G` general, `Y` yours, `?` a value the tool
-refuses, `-` saved nothing, one mark per run), then how many runs leaked a job fact into the general memory and how many
-kept a general fact in both memories (right, but worth watching if it
-grows),
-and writes every save to `reports/` (ignored by git).
+It prints a line per case and one per run: whether it was right, and each fact
+it saved with the memory it went to. A general fact kept in both memories is
+right, but worth watching if it grows. Every save goes to `reports/` (ignored
+by git).
 
 ## Results
 

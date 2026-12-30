@@ -35,7 +35,7 @@ function SidebarFoldLabel({
       aria-expanded={open}
       onClick={() => onOpenChange(!open)}
       className={cn(
-        'group/fold inline-flex max-w-full items-center gap-1 text-left uppercase outline-none transition-colors duration-fast hover:text-fg focus-visible:text-fg',
+        'group/fold inline-flex max-w-full items-center gap-1 text-left uppercase transition-colors duration-fast hover:text-fg focus-visible:text-fg rounded-xs',
         className,
       )}
       {...props}

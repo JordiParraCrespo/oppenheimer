@@ -238,6 +238,13 @@ const TRACE_OUTPUT_LABELS: TraceOutputLabels = {
   less: 'Show less',
 };
 
+function outputToggleLabel(label: TraceOutputLabels, expanded: boolean, lineCount: number, maxLines: number): string {
+  if (expanded) return label.less;
+  if (maxLines === 0) return label.raw;
+  if (lineCount > maxLines) return label.more(lineCount - maxLines);
+  return label.full;
+}
+
 function TraceOutput({
   maxLines,
   labels,
@@ -265,13 +272,7 @@ function TraceOutput({
         onClick={() => setExpanded(!expanded)}
         className="mb-2.5 self-start rounded-xs text-[13px] text-fg-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {expanded
-          ? label.less
-          : maxLines === 0
-            ? label.raw
-            : all.length > maxLines
-              ? label.more(all.length - maxLines)
-              : label.full}
+        {outputToggleLabel(label, expanded, all.length, maxLines)}
       </button>
     ) : null;
   if (lines.length === 0) return toggle;

@@ -1,10 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionShareRepositoryPort } from '../../database/session-share.repository.port';
-import { SessionShareEntity } from '../../domain/session-share.entity';
+import { SessionShareEntity } from '../../domain/sharing/session-share.entity';
 import { SESSION_SHARE_REPOSITORY } from '../../sessions.di-tokens';
 import { PutSessionShareCommand } from './put-session-share.command';
 
@@ -30,20 +30,16 @@ export class PutSessionShareCommandHandler
     const session = await this.loader.requireLiveOnHost(command.scope, command.sessionId);
     await this.hosts.assertUsable(command.scope, session.hostId);
 
-    const found = await this.shares.findOneBySession(session.organizationId, session.id);
-    let share: SessionShareEntity;
-    if (found.isSome()) {
-      share = found.unwrap();
-      share.reshare(command.userId, command.share);
-    } else {
-      share = SessionShareEntity.share({
+    // Always a new share: the write keeps the address of the one there is. Loading
+    // that one first would bring its address back after a stop in between.
+    const stored = await this.shares.upsert(
+      SessionShareEntity.share({
         organizationId: session.organizationId,
         sessionId: session.id,
         sharedByUserId: command.userId,
         settings: command.share,
-      });
-    }
-    const stored = await this.shares.upsert(share);
+      }),
+    );
     return stored.id;
   }
 }

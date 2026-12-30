@@ -6,6 +6,7 @@ import {
   type MongoQuery,
   subject as tagSubject,
 } from '@casl/ability';
+import { evaluableConditions, PLACEHOLDER } from './conditions.js';
 
 /**
  * Instance-level permission check: does `ability` allow `action` on this
@@ -149,8 +150,6 @@ export interface AbilityScopeContext {
   grants?: Readonly<Record<string, ScopeGrant>>;
 }
 
-const PLACEHOLDER = /^\$\{([^}]+)\}$/;
-
 /**
  * Marks a placeholder that resolved to "no restriction at all" — an `'all'`
  * grant. The branch it appears in is dropped from the conditions rather than
@@ -274,8 +273,31 @@ function denyLast(permissions: readonly PermissionDefinition[]): PermissionDefin
 }
 
 /**
+ * Whether `context` can say what a placeholder stands for. A part of the
+ * context left out altogether (a client that builds an ability with none, to
+ * ask type-level questions) is not a failure to resolve; a part that is there
+ * without the field is, and so is any path no context has. A missing `scope`
+ * counts too: it resolves to "no teams, no grants", which would switch a deny off.
+ */
+function resolvesIn(context: AbilityContext): (path: string) => boolean {
+  return (path) => {
+    const [root] = path.split('.');
+    if (root === 'scope') {
+      return context.scope !== undefined && resolvePath(path, context) !== undefined;
+    }
+    if (root === 'user') return !context.user || resolvePath(path, context) !== undefined;
+    // Plain ids: a path into one names nothing.
+    return path === 'activeOrganizationId' || path === 'activeTeamId';
+  };
+}
+
+/**
  * Build a CASL ability from a flat list of permission definitions — typically
  * the union of every role assigned to a user.
+ *
+ * A rule whose conditions the engine cannot evaluate (saved before role writes
+ * refused them) fails closed: an allow grants nothing, and a deny applies to
+ * every row, since which rows it meant cannot be known.
  */
 export function defineAbilitiesFromPermissions(
   permissions: PermissionDefinition[],
@@ -285,9 +307,16 @@ export function defineAbilitiesFromPermissions(
 
   for (const permission of denyLast(permissions)) {
     const apply = permission.inverted ? cannot : can;
-    const conditions = permission.conditions
+    let conditions = permission.conditions
       ? interpolateConditions(permission.conditions, context)
       : undefined;
+    if (
+      permission.conditions &&
+      !evaluableConditions(permission.conditions, conditions, resolvesIn(context))
+    ) {
+      if (!permission.inverted) continue;
+      conditions = undefined;
+    }
 
     // Call the correct CASL overload: `(action, subject, fields, conditions)`
     // when fields are present, otherwise `(action, subject, conditions)` — so a

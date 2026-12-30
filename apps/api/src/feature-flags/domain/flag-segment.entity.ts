@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import type { FlagCondition, FlagSegment } from '@oppenheimer/shared/feature-flags';
 import {
   type FlagChangeAction,

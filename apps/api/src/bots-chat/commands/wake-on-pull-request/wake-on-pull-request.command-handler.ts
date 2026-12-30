@@ -1,16 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotSessionWakeResolver } from '../../application/bot-session-wake.resolver';
-import { BotSubscriptionSubjectResolver } from '../../application/bot-subscription-subject.resolver';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
+import { BotSessionWakeResolver } from '../../application/sessions/bot-session-wake.resolver';
+import { BotSubscriptionSubjectResolver } from '../../application/subscriptions/bot-subscription-subject.resolver';
+import { wakeTurnOf } from '../../application/turns/bot-wake-turn.factory';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import {
   pullRequestWakeFor,
   pullRequestWakeOf,
   pullRequestWakeTurn,
-} from '../../domain/bot-pull-request-wake.policy';
-import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../domain/bot-subscription.policy';
+} from '../../domain/github/bot-pull-request-wake.policy';
+import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../domain/subscriptions/bot-subscription.policy';
 import { WakeOnPullRequestCommand } from './wake-on-pull-request.command';
 
 /**
@@ -33,7 +33,6 @@ export class WakeOnPullRequestCommandHandler
     @Inject(BOT_SUBSCRIPTION_REPOSITORY)
     private readonly subscriptions: BotSubscriptionRepositoryPort,
     private readonly subjects: BotSubscriptionSubjectResolver,
-    private readonly mapper: BotSubscriptionMapper,
     private readonly wakes: BotSessionWakeResolver,
   ) {}
 
@@ -62,7 +61,7 @@ export class WakeOnPullRequestCommandHandler
       },
     );
     const built = pullRequestWakeTurn(
-      this.mapper.toWakeTurnProps(subscription, acting.bot, acting.ownerUserId),
+      wakeTurnOf(subscription, acting.bot, acting.ownerUserId),
       wake,
     );
     const queued = await this.wakes.queueTurn(

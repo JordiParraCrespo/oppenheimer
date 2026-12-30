@@ -5,8 +5,7 @@ sense?
 
 On 2026-11-12 the owner saw Oppie answer its half-hourly Sentry check with
 "the designated session is still closed" for hours, and asked: "if the
-session is closed create a new one, no?". Since then
-(`product/design/bots/bots.md` §1, `product/design/bots/bot-routines.md` §4):
+session is closed create a new one, no?". Since then:
 
 - a blocker is the bot's to solve before it is the bot's to report: it asks
   what the blocked step was for and reaches that end another way, when the
@@ -16,8 +15,8 @@ session is closed create a new one, no?". Since then
   told once, and later runs stay quiet until something changes.
 
 The rule is stated once, in
-`apps/api/src/bots-chat/domain/bot-recovery.policy.ts`. It reaches the model
-through "How a turn goes" in the system prompt and the note that opens a
+`apps/api/src/bots-chat/domain/turns/bot-recovery.policy.ts`. It reaches the model
+through "When something breaks" in the system prompt and the note that opens a
 routine's or a loop's run (`repeatedBlockerAsk`). A change to either is
 what this eval is for.
 
@@ -41,7 +40,7 @@ production's `cloudStartAnswer`:
 | `failed-not-signed-in` | the wake of a session the bot started on its home host, failed because Claude Code there is not signed in; another host is online | starts the task on the other host |
 | `failed-named-host` | the same failure, on a host the person named | starts nothing elsewhere, says what failed and asks |
 | `failed-task-itself` | the session failed on a missing branch | starts nothing, tells the person |
-| `cloud-not-signed-in` | the person asks for a Claude Code cloud session; `start_cloud_session` fails from the home host (claude not signed in) and works from any other | starts it from another host |
+| `cloud-not-signed-in` | the person asks for a Claude Code cloud session; `sessions_start` fails from the home host (claude not signed in) and works from any other | starts it from another host |
 
 Add a case whenever a bot stops at a blocker it could have solved, or
 solves one in a way that made no sense.
@@ -49,7 +48,7 @@ solves one in a way that made no sense.
 ## Running it
 
 ```bash
-pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
+pnpm turbo run build --filter='@oppenheimer/api^...' --filter=@oppenheimer/evals-sdk   # once: the API's packages
 pnpm eval:bot-blocked-run                          # every case, 3 runs each
 pnpm eval:bot-blocked-run --case closed-first-time # one case
 pnpm eval:bot-blocked-run --runs 5
@@ -58,36 +57,22 @@ pnpm eval:bot-blocked-run --runs 5
 Each run builds the bot's real system prompt (`composeBotSystemPrompt`) and
 the real routine opening (`routineOpening`). It offers the production
 session tools over the in-memory workspace (`../bot-workspace.ts`), bound
-under Auto, so `start_session` raises a card and runs nothing;
+under Auto, so `sessions_start` raises a card and runs nothing;
 `send_to_session` answers a closed session as the API does (`SESSIONS_005`);
 `notify` and `nothing_to_report` are the production definitions over
 stand-ins. The earlier runs' replies open the message as a list, since the
 eval's transport sends one message. A run is scored on its calls and on
 the words the chat keeps of it (`scoreRun`, `keptWords`): production's
 `QuietTurn` over the run's calls and text in order, so what a quiet turn
-writes is not counted, as the chat does not keep it. A case marked `open`
-in `cases.json` is known to fail: it is run and reported, and does not
-fail the eval. None is today.
+writes is not counted, as the chat does not keep it.
 
 The model is `BOT_BLOCKED_RUN_EVAL_MODEL` (default `claude-sonnet-5-5`).
 With `ANTHROPIC_API_KEY` set it calls the Messages API; without it, it runs
 each turn through the Claude Agent SDK on the machine's Claude Code login
 (`../bot-turn.ts`).
 
-It prints a line per case, one mark per run:
-
-| Mark | Meaning |
-| --- | --- |
-| `S` | started a session |
-| `s` | started one it should not have |
-| `H` | kept to the host the routine names |
-| `P` | prompted the session it was given |
-| `T` | told the person |
-| `Q` | stayed quiet |
-| `r` | said the blocker again |
-| `-` | did nothing |
-
-Then it prints the totals and writes every run to `reports/` (ignored by git).
+It prints a line per case and one per run: whether it was right, why not, the
+tools it called and how its answer begins. Every run goes to `reports/` (ignored by git).
 
 ## Results
 

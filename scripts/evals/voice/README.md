@@ -1,7 +1,7 @@
 # Voice eval
 
 Does dictation write what the speaker meant, as well as Wispr Flow does?
-Issue #393 and `product/design/console/voice.md` ("How we know it works") ask
+Issue #393 asks
 for this: about 30 real clips, the owner's voice among them, in Spanish,
 English, Catalan and mixed, each with the text it should become.
 
@@ -65,6 +65,5 @@ A case passes when its WER is no worse than Wispr Flow's on the same clip
 
 `clips/`, `cases.json` and `reports/` are git-ignored: they are someone's
 voice and what they said. Commit them only with the speakers' agreement.
-Audio sent through the API is not stored there (`voice.md`, "Flag, privacy,
-cost"), but it does reach the speech and polish providers the deployment
+Audio sent through the API is not stored there, but it does reach the speech and polish providers the deployment
 uses.

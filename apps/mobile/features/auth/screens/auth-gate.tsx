@@ -1,7 +1,11 @@
 import { Button } from '@oppenheimer/design-system-mobile/button';
 import { LoadingIndicator } from '@oppenheimer/design-system-mobile/loading-indicator';
 import { Text } from '@oppenheimer/design-system-mobile/text';
-import { useAuthState, useSessionRestore } from '@oppenheimer/frontend-core/react';
+import {
+  useActiveAccountSync,
+  useAuthState,
+  useSessionRestore,
+} from '@oppenheimer/frontend-core/react';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -10,6 +14,8 @@ export function AuthGate() {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuthState();
   const { isLoading, isError, isFetching, refetch } = useSessionRestore();
+  // A change of the account the app acts as cancels and clears the cache.
+  useActiveAccountSync();
 
   return (
     <>

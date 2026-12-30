@@ -1,19 +1,38 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   canAccessRow,
   describePermission,
   ungrantablePermissions,
 } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
-import type { PermissionDefinition } from '@oppenheimer/shared';
+import { type PermissionDefinition, PLATFORM_ROLES } from '@oppenheimer/shared';
+import { isSuperadmin } from '../../auth/domain/superadmin-protection.policy';
 import type { RoleEntity } from '../domain/role.entity';
-import { RoleErrors } from '../domain/role.errors';
 import { AbilityFactory } from './ability.factory';
+import {
+  RoleCrossOrganizationRoleError,
+  RolePermissionNotGrantableError,
+  RoleSuperadminProtectedError,
+} from './role-errors.factory';
 
 export interface RoleActor {
   id: string;
   role?: string;
   organizationId?: string | null;
+}
+
+/** Who asked for a role write, off its command; none for an internal caller (a seed, a backfill). */
+export function roleActorOf(command: {
+  readonly actorId?: string;
+  readonly actorRole?: string;
+  readonly organizationId?: string | null;
+}): RoleActor | undefined {
+  if (!command.actorId) return undefined;
+  return {
+    id: command.actorId,
+    role: command.actorRole,
+    organizationId: command.organizationId,
+  };
 }
 
 /**
@@ -26,7 +45,10 @@ export interface RoleActor {
  */
 @Injectable()
 export class RoleGrantPolicy {
-  constructor(private readonly abilityFactory: AbilityFactory) {}
+  constructor(
+    private readonly abilityFactory: AbilityFactory,
+    private readonly config: ConfigService,
+  ) {}
 
   async assertGrantable(
     actor: RoleActor | undefined,
@@ -68,7 +90,7 @@ export class RoleGrantPolicy {
       .filter(Boolean)
       .join('. ');
 
-    throw new AppError(RoleErrors.PERMISSION_NOT_GRANTABLE, {
+    throw new RolePermissionNotGrantableError({
       detail,
       extensions: { ungrantable },
     });
@@ -80,7 +102,8 @@ export class RoleGrantPolicy {
    * roles alongside the tenant's. The tenant `owner`'s `manage Role` is conditioned on
    * `organizationId = ${activeOrganizationId}`, which a global role (`null`) does not
    * match; without this check an organization owner could rewrite the default `user`
-   * role for every tenant. A platform admin's `manage all` matches any row.
+   * role for every tenant. A platform admin's `manage all` matches any row, the
+   * `superadmin` role's included, so that one is asked separately.
    */
   async assertCanModify(actor: RoleActor | undefined, role: RoleEntity): Promise<void> {
     if (!actor) return;
@@ -91,13 +114,26 @@ export class RoleGrantPolicy {
     );
 
     const row = { id: role.id, organizationId: role.organizationId };
-    if (canAccessRow(ability, 'update', 'Role', row)) return;
+    if (canAccessRow(ability, 'update', 'Role', row)) {
+      this.assertMayEditSuperadminRole(actor, role);
+      return;
+    }
 
-    throw new AppError(RoleErrors.CROSS_ORGANIZATION_ROLE, {
+    throw new RoleCrossOrganizationRoleError({
       detail: role.isGlobal()
         ? 'Global roles are managed by the platform, not from within an organization.'
         : 'That role belongs to another organization.',
     });
+  }
+
+  /**
+   * An `admin` holds `manage all` too, so nothing above keeps it from the one
+   * role that says what superadmins may do (`AbilityFactory` reads no other).
+   */
+  private assertMayEditSuperadminRole(actor: RoleActor, role: RoleEntity): void {
+    if (!role.isGlobal() || role.name !== PLATFORM_ROLES.SUPERADMIN) return;
+    if (isSuperadmin(actor, this.config.getOrThrow<string[]>('admin.superadminIds'))) return;
+    throw new RoleSuperadminProtectedError();
   }
 
   /**
@@ -116,7 +152,7 @@ export class RoleGrantPolicy {
     );
     if (ability.can('manage', 'all')) return;
 
-    throw new AppError(RoleErrors.PERMISSION_NOT_GRANTABLE, {
+    throw new RolePermissionNotGrantableError({
       detail: 'Creating a global role takes "manage all" on the platform.',
     });
   }

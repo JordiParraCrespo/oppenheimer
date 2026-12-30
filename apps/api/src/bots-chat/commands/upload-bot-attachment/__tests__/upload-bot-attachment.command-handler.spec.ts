@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
+import { botAttachmentRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../../database/bot-attachment.repository.port';
-import type { BotAttachmentEntity } from '../../../domain/bot-attachment.entity';
+import type { BotAttachmentEntity } from '../../../domain/messages/bot-attachment.entity';
 import type { BotAttachmentFilesPort } from '../../../infrastructure/bot-attachment-files.port';
 import { UploadBotAttachmentCommand } from '../upload-bot-attachment.command';
 import { UploadBotAttachmentCommandHandler } from '../upload-bot-attachment.command-handler';
@@ -46,7 +47,7 @@ function setup(provider: BotEntity['provider'] = 'anthropic') {
   } satisfies BotAttachmentFilesPort;
   const handler = new UploadBotAttachmentCommandHandler(
     { bot: async () => bot } satisfies BotLookupPort,
-    attachments as unknown as BotAttachmentRepositoryPort,
+    botAttachmentRepositoryFake(attachments),
     files,
   );
   const upload = (file: Buffer, name = 'screenshot.png') =>

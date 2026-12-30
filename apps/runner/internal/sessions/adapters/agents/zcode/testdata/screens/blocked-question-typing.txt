@@ -1,0 +1,40 @@
+
+                                                                                                                      ▲
+
+
+   + Thought
+
+   Let me look.
+
+   Tool AskUserQuestion pending
+     questions: [1 items]
+
+   Done with that.
+
+
+
+   pick one
+
+
+
+   + Thought
+                                                                                                                      █
+   Let me look.                                                                                                       █
+                                                                                                                      █
+   Tool AskUserQuestion pending                                                                                       █
+     questions: [1 items]                                                                                             █
+                                                                                                                      █
+                                                                                                                      ▼
+
+ ┌─Question 1/1: Total────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │                                                                                                                    │
+ │ Which total should an empty wallet have?                                                                           │
+ │ Other:                                                                                                             │
+ │ Type custom answer. Enter accepts, Esc cancels.                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+

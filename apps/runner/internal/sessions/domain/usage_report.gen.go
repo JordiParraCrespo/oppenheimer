@@ -8,12 +8,13 @@ const UsageReportedKind = "usage.reported"
 
 // The bounds of a usage report, in characters (bytes here) and items.
 const (
-	UsageSourceMax = 128
-	UsageModelMax  = 64
-	UsageToolMax   = 128
-	UsageTokensMax = 64
-	UsageToolsMax  = 64
-	UsageLimitsMax = 8
+	UsageSourceMax   = 128
+	UsageModelMax    = 64
+	UsageToolMax     = 128
+	UsageTokensMax   = 64
+	UsageToolsMax    = 64
+	UsageLimitsMax   = 8
+	UsageCountingMax = 32767
 )
 
 // The plan's windows a UsageLimit names.
@@ -53,7 +54,8 @@ type UsageLimit struct {
 
 // UsageReportedPayload is the payload of a UsageReportedKind event.
 type UsageReportedPayload struct {
-	Tokens []UsageTokens `json:"tokens,omitempty"`
-	Tools  []UsageTool   `json:"tools,omitempty"`
-	Limits []UsageLimit  `json:"limits,omitempty"`
+	Counting int64         `json:"counting,omitempty"`
+	Tokens   []UsageTokens `json:"tokens,omitempty"`
+	Tools    []UsageTool   `json:"tools,omitempty"`
+	Limits   []UsageLimit  `json:"limits,omitempty"`
 }

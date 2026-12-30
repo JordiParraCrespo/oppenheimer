@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -25,6 +26,13 @@ type CreateInput struct {
 	// session's folder and its store sit under; zero is domain.LocalTenant,
 	// what a session the CLI makes uses.
 	Tenant domain.Tenant
+	// Owner is the account the session belongs to (domain.Session.Owner):
+	// the identity whose link asked for it, the parent's for a child, the
+	// one `--account` names for the host's own CLI.
+	Owner string
+	// GitAuthor is who the session's commits are by (domain.Session.GitAuthor):
+	// its creator, as the control plane names them; a child's parent's.
+	GitAuthor domain.GitAuthor
 	// WorkspaceSlug is the workspace's slug, recorded in its folder's marker
 	// for a person reading the work folder; the folder is named by the id.
 	WorkspaceSlug string
@@ -40,6 +48,11 @@ type CreateInput struct {
 	Remote string
 	// BaseBranch is what the session's branch is cut from.
 	BaseBranch string
+	// StartCommit, when set, is the commit the session's new branch is cut
+	// from instead of BaseBranch's tip: a child's own worktree starts where
+	// its parent's HEAD is. BaseBranch stays what its changes are read
+	// against.
+	StartCommit string
 	// Branch, when empty, means a new branch named after the session.
 	Branch string
 	// Existing checks out Branch instead of creating it.
@@ -59,8 +72,8 @@ type CreateInput struct {
 	// repository reads as it always did.
 	More []CheckoutInput
 	// Files are the files attached to the first task, already pulled.
-	// Each is saved outside the worktree just before the agent starts, and
-	// its path appended to the prompt the agent is launched with.
+	// Each is saved outside the worktree before anything is made, and its
+	// path appended to the prompt the agent is launched with.
 	Files []CreateFile
 	// Parent, OutliveParent and Quiet make the session a child of another
 	// session's agent (Delegate).
@@ -84,6 +97,7 @@ type CheckoutInput struct {
 	Repo         string
 	Remote       string
 	BaseBranch   string
+	StartCommit  string
 	CheckoutID   string
 	GithubRepoID int64
 }
@@ -92,7 +106,7 @@ type CheckoutInput struct {
 func (in CreateInput) checkouts() []CheckoutInput {
 	first := CheckoutInput{
 		Directory: in.Directory, Repo: in.Repo, Remote: in.Remote, BaseBranch: in.BaseBranch,
-		CheckoutID: in.CheckoutID, GithubRepoID: in.GithubRepoID,
+		StartCommit: in.StartCommit, CheckoutID: in.CheckoutID, GithubRepoID: in.GithubRepoID,
 	}
 	return append([]CheckoutInput{first}, in.More...)
 }
@@ -144,21 +158,138 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 	now := s.now().UTC()
 	session.ID, session.Agent, session.Launch = id, agent, in.Launch
 	session.Parent, session.OutliveParent, session.Quiet = in.Parent, in.OutliveParent, in.Quiet
-	session.Keep = in.Keep
+	session.Keep, session.Owner, session.GitAuthor = in.Keep, in.Owner, in.GitAuthor
+	if s.readers != nil && in.Owner != "" {
+		_, session.OwnHomes = s.readers(in.Owner)
+	}
 	session.State, session.Created, session.Updated = domain.StateCreating, now, now
 	session.Windows = []domain.Window{{Index: 0, Name: string(agent), Agent: true}}
-	// Idempotent by session id: a create redelivered after a reconnect finds
-	// the session it already made, or joins the create still making it.
-	c, first, existing := s.begin(session)
+	session.Unfinished = in.unfinished()
+	// Idempotent by session id: a create redelivered after a reconnect joins
+	// the create still making the session, or finds the session it made.
+	if running, owner := s.creationOf(id); running != nil {
+		if owner != session.Owner {
+			return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
+		}
+		return running.wait(ctx)
+	}
+	release, err := s.takeTurn(ctx, id)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	defer release()
+	if left, ok := s.leftUnfinished(id); ok && left.Unfinished.Stopped && left.Owner == session.Owner {
+		// Sent before the control plane heard of the stop, which it hears again.
+		left.State = domain.StateStopped
+		s.announce(left)
+		return domain.Session{}, stoppedWhileCreated(id)
+	}
+	work, cut := context.WithCancelCause(ctx)
+	defer cut(nil)
+	c, existing := s.begin(session, cut)
 	if existing != nil {
 		return *existing, nil
 	}
-	if !first {
-		return c.wait(ctx)
+	if c == nil {
+		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
 	}
-	created, err := s.create(domain.WithSession(ctx, id), in, session)
-	s.end(c, created, err)
-	return created, err
+	return s.settle(c, func() (domain.Session, error) {
+		// The files go to disk, then the record that names them, then the work: a
+		// runner that dies anywhere past here leaves a create that can be
+		// finished (finish), its first task included.
+		files, err := s.saveFiles(id, in.Files)
+		if err != nil {
+			return domain.Session{}, err
+		}
+		session.Unfinished.Files = files
+		if len(in.Files) == 0 && c.left != nil {
+			session.Unfinished.Files = c.left.Unfinished.Files
+		}
+		s.leave(session)
+		created, err := s.create(domain.WithSession(work, id), in, session)
+		// A create that was cancelled (the runner stopping, or a command that
+		// came to end the session) did not fail: it stays there to be finished.
+		// One that failed is answered as failed, and a retry sends it whole again.
+		if err != nil && work.Err() == nil {
+			s.forget(id)
+		}
+		return created, cutShort(work, id, err)
+	})
+}
+
+// ErrCutShort is a create that did not fail but was stopped, by a command that
+// came to end its session (Ending).
+var ErrCutShort = errors.New("the session was stopped or closed while it was being created")
+
+// errCut is what such a create's context is cancelled with.
+var errCut = errors.New("cut short")
+
+// cutShort is a create's err, said as ErrCutShort when that is why it stopped.
+func cutShort(work context.Context, id string, err error) error {
+	if err == nil || !errors.Is(context.Cause(work), errCut) {
+		return err
+	}
+	return stoppedWhileCreated(id)
+}
+
+func stoppedWhileCreated(id string) error {
+	return domain.ErrNotRunning.WithDetail("session %s was stopped or closed while it was being created", id).WithCause(ErrCutShort)
+}
+
+// finish makes a session whose create an earlier runner did not get to
+// finish, from what that create left recorded: the same session, on the
+// same first task. One that cannot be finished now is kept for the next try.
+func (s *Service) finish(ctx context.Context, left domain.Session) (domain.Session, error) {
+	if left.Unfinished.Stopped {
+		left = stoppedCreate(left, false)
+		s.leave(left)
+	}
+	work, cut := context.WithCancelCause(ctx)
+	defer cut(nil)
+	c, existing := s.begin(left, cut)
+	switch {
+	case existing != nil:
+		return *existing, nil
+	case c == nil:
+		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", left.ID)
+	}
+	return s.settle(c, func() (domain.Session, error) {
+		created, err := s.create(domain.WithSession(work, left.ID), unfinishedInput(left), left)
+		return created, cutShort(work, left.ID, err)
+	})
+}
+
+// unfinished is what is recorded of the create for finish.
+func (in CreateInput) unfinished() *domain.Unfinished {
+	left := &domain.Unfinished{Existing: in.Existing, WorkspaceSlug: in.WorkspaceSlug}
+	if in.Folder != "" {
+		return left
+	}
+	for _, checkout := range in.checkouts() {
+		left.Sources = append(left.Sources, domain.Source{Remote: checkout.Remote, StartCommit: checkout.StartCommit})
+	}
+	return left
+}
+
+// unfinishedInput is the create that left recorded, as far as create reads
+// it: the names and paths are the session's already.
+func unfinishedInput(left domain.Session) CreateInput {
+	in := CreateInput{
+		Launch: left.Launch, Branch: left.Branch,
+		Existing: left.Unfinished.Existing, WorkspaceSlug: left.Unfinished.WorkspaceSlug,
+	}
+	for i, checkout := range left.Checkouts() {
+		from := CheckoutInput{Repo: checkout.Repo, BaseBranch: checkout.BaseBranch}
+		if i < len(left.Unfinished.Sources) {
+			from.Remote, from.StartCommit = left.Unfinished.Sources[i].Remote, left.Unfinished.Sources[i].StartCommit
+		}
+		if i == 0 {
+			in.Repo, in.Remote, in.BaseBranch, in.StartCommit = from.Repo, from.Remote, from.BaseBranch, from.StartCommit
+			continue
+		}
+		in.More = append(in.More, from)
+	}
+	return in
 }
 
 // stageRunner runs one stage of a create, reporting it started, then landed
@@ -175,6 +306,9 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 	// Every stage runs through run, so "started, then landed or failed" is
 	// the one shape a stage can have, and a new stage cannot report half of it.
 	run := stageRunner(func(start domain.StageEvent, fn func() error) error {
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
 		stage, started := start.Stage, s.now()
 		if in.Progress != nil {
 			start.Session = session.Clone()
@@ -207,36 +341,54 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 		if err != nil {
 			return err
 		}
+		// A runner killed mid-create leaves its terminal behind. No session
+		// is recorded in it, or this create would not have begun, so it goes:
+		// tmux refuses a second one of the same name.
+		if up, err := s.terminalUp(ctx, session); err != nil {
+			return err
+		} else if up {
+			if err := s.endTerminal(ctx, session); err != nil {
+				return err
+			}
+		}
 		return s.terminals.Create(ctx, session.TmuxName(), dir, "", s.sessionEnv(session))
 	}); err != nil {
 		return domain.Session{}, err
 	}
-	// A stage that fails from here leaves no pane behind: the session never
-	// became one, and a terminal nothing is running in is not a session.
-	abandon := func(err error) (domain.Session, error) {
-		_ = s.terminals.Kill(context.WithoutCancel(ctx), session.TmuxName())
-		return domain.Session{}, err
-	}
+	// A create that ends early from here, by an error or a panic, leaves no
+	// pane behind: the session never became one, and a terminal nothing is
+	// running in is not a session.
+	made := false
+	defer func() {
+		if !made {
+			_ = s.terminals.Kill(context.WithoutCancel(ctx), session.TmuxName())
+		}
+	}()
 	// The pane exists, so an attach waiting on it may go. Nothing else changes:
 	// the create holds its lane to the end, so a stop, a list or an unpair
 	// still see the session only once it has landed.
 	s.paneReady(session)
 
 	if err := s.checkout(ctx, in, session, run); err != nil {
-		return abandon(err)
+		return domain.Session{}, err
 	}
 	session.State = domain.StateStarting
 	if err := run(domain.StageEvent{Stage: domain.StageAgent}, func() error {
-		launch, err := s.saveFiles(session.ID, in)
-		if err != nil {
-			return err
+		// Only the command line gets the files' paths: session.Launch keeps
+		// the task as typed, so a restart, by which time the files have been
+		// discarded with the tmux session, names no file that is gone.
+		launch := in.Launch
+		if files := session.Unfinished.Files; len(files) > 0 {
+			launch.Prompt = domain.PromptWithFiles(launch.Prompt, files)
 		}
 		launch.Server = session.Launch.Server
 		s.decorate(&launch, session.Agent, session, true)
-		defer s.holdLaunch(ctx, session.Agent)()
+		defer s.holdLaunch(ctx, session.ID, session.Agent)()
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
 		line, missing := s.commandLine(launch, session.Agent, session.ID, 0)
 		if err := s.terminals.Launch(ctx, session.Target(0), session.Cwd(), line); err != nil {
-			s.discardFiles(session.ID)
 			return err
 		}
 		if missing {
@@ -248,8 +400,10 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 		// Leave the worktree and its folder: they are on disk, the work in
 		// them is the user's, and a half-created session they can see beats
 		// one that vanished.
-		return abandon(err)
+		return domain.Session{}, err
 	}
+	session.Unfinished = nil
+	made = true
 	return session, nil
 }
 
@@ -283,54 +437,80 @@ func (s *Service) checkFiles(files []CreateFile, prompt string) error {
 }
 
 // saveFiles writes the first task's files where pasted ones go and returns
-// the launch that names them. Only the command line gets the paths:
-// session.Launch keeps the task as typed, so a restart, by which time the
-// files have been discarded with the tmux session, names no file that is gone.
-func (s *Service) saveFiles(id string, in CreateInput) (domain.Launch, error) {
-	launch := in.Launch
-	if len(in.Files) == 0 {
-		return launch, nil
+// their paths.
+func (s *Service) saveFiles(id string, files []CreateFile) ([]string, error) {
+	if len(files) == 0 {
+		return nil, nil
 	}
-	paths := make([]string, 0, len(in.Files))
-	for _, file := range in.Files {
+	paths := make([]string, 0, len(files))
+	for _, file := range files {
 		ext, _ := domain.FileExtension(file.MediaType)
 		path, err := s.files.Save(id, file.ID+ext, file.Data)
 		if err != nil {
 			s.discardFiles(id)
-			return launch, domain.ErrFile.WithDetail("write the file: %v", err).WithCause(err)
+			return nil, domain.ErrFile.WithDetail("write the file: %v", err).WithCause(err)
 		}
 		paths = append(paths, path)
 	}
-	launch.Prompt = domain.PromptWithFiles(launch.Prompt, paths)
-	return launch, nil
+	return paths, nil
 }
 
 type creation struct {
 	session domain.Session
-	done    chan struct{}
-	result  domain.Session
-	err     error
+	// cut stops the create where it is, with why.
+	cut    context.CancelCauseFunc
+	done   chan struct{}
+	result domain.Session
+	err    error
 	// pane is closed once the session's tmux session exists, which is well
 	// before the create lands: the terminal is made before the clone runs. An
 	// attach waits on it; nothing else does.
 	pane chan struct{}
+	// left is the session an earlier runner left unfinished under this id,
+	// which this create takes over; nil for none.
+	left *domain.Session
 }
 
-// begin registers a create, or finds what is already there for its id: a
-// recorded session (existing), or a create still running (first is false).
-func (s *Service) begin(session domain.Session) (c *creation, first bool, existing *domain.Session) {
+// creationOf is the create running for id and the account it is for; nil for
+// none.
+func (s *Service) creationOf(id string) (*creation, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if recorded, ok := s.sessions[session.ID]; ok {
-		clone := recorded.Clone()
-		return nil, false, &clone
+	c := s.creationLocked(id)
+	if c == nil {
+		return nil, ""
 	}
-	if running, ok := s.creating[session.ID]; ok {
-		return running, false, nil
+	return c, c.session.Owner
+}
+
+// begin registers a create, or answers the session already recorded under its
+// id (existing). Neither is an id another account holds, which is refused as
+// unknown rather than handed over. The caller holds the session's turn, so no
+// other create for it is running. cut stops the create, which happens at once
+// when a command has come to end the session already.
+func (s *Service) begin(session domain.Session, cut context.CancelCauseFunc) (c *creation, existing *domain.Session) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e := s.entryLocked(session.ID)
+	if e.known {
+		if e.session.Owner != session.Owner {
+			return nil, nil
+		}
+		clone := e.session.Clone()
+		return nil, &clone
 	}
-	c = &creation{session: session, done: make(chan struct{}), pane: make(chan struct{})}
-	s.creating[session.ID] = c
-	return c, true, nil
+	c = &creation{session: session, cut: cut, done: make(chan struct{}), pane: make(chan struct{})}
+	if e.unfinished != nil {
+		if e.unfinished.Owner != session.Owner {
+			return nil, nil
+		}
+		c.left = e.unfinished
+	}
+	e.creation = c
+	if e.ending > 0 {
+		cut(errCut)
+	}
+	return c, nil
 }
 
 // paneReady releases the attaches waiting on this session's terminal: its tmux
@@ -340,8 +520,8 @@ func (s *Service) begin(session domain.Session) (c *creation, first bool, existi
 func (s *Service) paneReady(session domain.Session) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, creating := s.creating[session.ID]
-	if !creating {
+	c := s.creationLocked(session.ID)
+	if c == nil {
 		return
 	}
 	c.session = session
@@ -367,7 +547,7 @@ func (s *Service) paneReady(session domain.Session) {
 // session, so a create that has not landed is still not a session to act on.
 func (s *Service) awaitAttachable(ctx context.Context, id string) (domain.Session, error) {
 	s.mu.Lock()
-	if recorded, ok := s.sessions[id]; ok {
+	if recorded, ok := s.recordLocked(id); ok {
 		session := recorded.Clone()
 		s.mu.Unlock()
 		if !session.State.Live() {
@@ -376,9 +556,9 @@ func (s *Service) awaitAttachable(ctx context.Context, id string) (domain.Sessio
 		}
 		return session, nil
 	}
-	c, creating := s.creating[id]
+	c := s.creationLocked(id)
 	s.mu.Unlock()
-	if !creating {
+	if c == nil {
 		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
 	}
 
@@ -395,7 +575,7 @@ func (s *Service) awaitAttachable(ctx context.Context, id string) (domain.Sessio
 	// making a pane leaves neither, and that is a refusal.
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if recorded, ok := s.sessions[id]; ok {
+	if recorded, ok := s.recordLocked(id); ok {
 		session := recorded.Clone()
 		if !session.State.Live() {
 			return domain.Session{}, domain.ErrNotRunning.WithDetail(
@@ -420,10 +600,24 @@ func (s *Service) end(c *creation, session domain.Session, err error) {
 		s.record(session)
 	}
 	s.mu.Lock()
-	delete(s.creating, c.session.ID)
+	e := s.entryLocked(c.session.ID)
+	e.creation = nil
+	s.tidyLocked(c.session.ID)
 	c.result, c.err = session, err
 	s.mu.Unlock()
 	close(c.done)
+}
+
+// errBroke is what the creates that joined one which panicked are answered.
+var errBroke = errors.New("a bug in the runner stopped the session from being created")
+
+// settle does the work of c and ends it with the outcome. A panic ends it too,
+// on its way up: the next command for the session would wait for ever for a
+// create nobody is making.
+func (s *Service) settle(c *creation, work func() (domain.Session, error)) (session domain.Session, err error) {
+	err = errBroke
+	defer func() { s.end(c, session, err) }()
+	return work()
 }
 
 // wait is a joined create: the first one's outcome, or ctx's end.

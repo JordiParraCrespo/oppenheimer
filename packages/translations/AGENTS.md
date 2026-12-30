@@ -29,6 +29,9 @@ So:
 - the default locale, bundled, in a browser → `@oppenheimer/translations/en/browser.json`
   (generated; `NOT_IN_BROWSER` in `scripts/assemble.mjs` lists what it leaves
   out — a screen that starts reading one of those takes it off the list)
+- the landing page's copy → `@oppenheimer/translations/en/landing.json`: English
+  only, so it is not a namespace, no catalog holds it, and only
+  `apps/landing` imports it
 - every catalog at once → `@oppenheimer/translations`
 
 Adding a locale means a directory, an entry in `locales.ts`, and a line in
@@ -47,15 +50,15 @@ template-string import.
 - **New translations go in `packages/translations/{locale}/{area}.json`** — not
   inline in app code. Run `pnpm --filter @oppenheimer/translations assemble` so
   `{locale}/index.json` matches. Call sites keep `t('auth.login')`.
-- Keep the key structure identical across every locale; add a key to _all_
-  locales when introducing new copy so nothing falls back silently.
+- **A key exists in every locale, with the same `{{parameters}}`**, and
+  `pnpm check:practices` says so. The build does not: it types `t()` over English
+  alone.
 - The console and the API's email templates consume the same bundles, so keys
   must stay platform-neutral.
 - The `validation.*` keys back form validation: `createZodErrorMap` in
   `@oppenheimer/frontend-core/validation` (`packages/frontend/core/src/validation/`) resolves a Zod issue code to one of them. Adding
-  a case there means adding the key here, in every locale — the apps type `t()`
-  against this catalog, so a missing entry fails the build rather than shipping
-  a raw key. See [`.agents/rules/forms.md`](../../.agents/rules/forms.md).
+  a case there means adding the key here, in every locale.
+  See [`.agents/rules/forms.md`](../../.agents/rules/forms.md).
 - Interpolate validation bounds with named params (`{{min}}`, `{{max}}`), not
   `count` — i18next reads `count` as a pluralisation trigger and looks for
   `_one` / `_other` variants.
@@ -70,5 +73,6 @@ template-string import.
 ## Commands
 
 ```bash
-pnpm --filter @oppenheimer/translations lint
+pnpm --filter @oppenheimer/translations assemble   # rebuild index.json and browser.json
+pnpm --filter @oppenheimer/translations lint       # fails when they are stale; writes nothing
 ```

@@ -20,6 +20,7 @@ import {
 @Check('CHK_bot_skill_description', `char_length(btrim("description")) > 0`)
 @Check('CHK_bot_skill_body', `char_length(btrim("body")) > 0 AND char_length("body") <= 10000`)
 @Check('CHK_bot_skill_source', `"source" IN ('user', 'bot')`)
+@Check('CHK_bot_skill_pinned_not_archived', `NOT ("pinned" AND "archivedAt" IS NOT NULL)`)
 export class BotSkillOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -49,6 +50,18 @@ export class BotSkillOrmEntity {
 
   @Column({ type: 'varchar', length: 8, default: 'user' })
   source!: string;
+
+  /** The person keeps it out of the curator: never merged away, never archived. */
+  @Column({ type: 'boolean', default: false })
+  pinned!: boolean;
+
+  /** When it was put away: not listed to the model, not runnable; null while in use. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  archivedAt!: Date | null;
+
+  /** When `use_skill` read it or a slash command ran it; null for never since the column came. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  lastUsedAt!: Date | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

@@ -31,8 +31,11 @@ export class UnbanUserHttpController {
   @Version('1')
   @RequireScopes('admin:write')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: 'Unban a user' })
-  @ApiResponse({ status: 200, type: AdminUserResponseDto })
+  @ApiOperation({
+    summary: 'Unban a user',
+    description: 'The person can sign in again. The sessions the ban ended do not come back.',
+  })
+  @ApiResponse({ status: 201, type: AdminUserResponseDto })
   async unban(
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,

@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
-import type { FlagEvaluatorPort } from '../../../../feature-flags/application/flag-evaluator.port';
+import { flagEvaluatorFake } from '../../../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { artifactRepositoryFake } from '../../../__tests__/artifacts-ports.spec-support';
 import type { ArtifactRepositoryPort } from '../../../database/artifact.repository.port';
 import { ArtifactEntity } from '../../../domain/artifact.entity';
 import { ShareArtifactCommand } from '../share-artifact.command';
@@ -54,8 +55,8 @@ function setup(
   } satisfies Partial<ArtifactRepositoryPort>;
   const flags = { isEnabled: vi.fn((key: string) => !off.includes(key)) };
   const handler = new ShareArtifactCommandHandler(
-    artifacts as unknown as ArtifactRepositoryPort,
-    flags as unknown as FlagEvaluatorPort,
+    artifactRepositoryFake(artifacts),
+    flagEvaluatorFake(flags),
   );
   const share = (
     botId: string | null = null,

@@ -54,10 +54,11 @@ test("a bot's routine on its Routines tab, from the card to Delete", async ({ pa
     .locator('[data-slot="routine-card"]')
     .filter({ hasText: 'Evening PR digest' });
   await expect(edited).toContainText('List the pull requests merged today.');
-  const [stored] = (await (await owner.api.get(`/api/v1/bots/${bot.id}/routines`)).json()) as {
-    name: string;
-    prompt: string;
-  }[];
+  const {
+    data: [stored],
+  } = (await (await owner.api.get(`/api/v1/bots/${bot.id}/routines`)).json()) as {
+    data: { name: string; prompt: string }[];
+  };
   expect(stored).toMatchObject({
     name: 'Evening PR digest',
     prompt: 'List the pull requests merged today.',

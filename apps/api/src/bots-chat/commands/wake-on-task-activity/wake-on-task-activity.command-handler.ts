@@ -1,13 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotPlanWatchResolver } from '../../application/bot-plan-watch.resolver';
-import { BotSessionWakeResolver } from '../../application/bot-session-wake.resolver';
-import { BotSubscriptionSubjectResolver } from '../../application/bot-subscription-subject.resolver';
-import { toTaskWake } from '../../bot-plan-tool.mapper';
-import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
+import { toTaskWake } from '../../application/projects/bot-plan-text.policy';
+import { BotPlanWatchResolver } from '../../application/projects/bot-plan-watch.resolver';
+import { BotSessionWakeResolver } from '../../application/sessions/bot-session-wake.resolver';
+import { BotSubscriptionSubjectResolver } from '../../application/subscriptions/bot-subscription-subject.resolver';
+import { wakeTurnOf } from '../../application/turns/bot-wake-turn.factory';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import { taskWakeFor, taskWakeTurn } from '../../domain/bot-task-wake.policy';
+import { taskWakeFor, taskWakeTurn } from '../../domain/subscriptions/bot-task-wake.policy';
 import { WakeOnTaskActivityCommand } from './wake-on-task-activity.command';
 
 /**
@@ -27,7 +27,6 @@ export class WakeOnTaskActivityCommandHandler
     private readonly subscriptions: BotSubscriptionRepositoryPort,
     private readonly subjects: BotSubscriptionSubjectResolver,
     private readonly plans: BotPlanWatchResolver,
-    private readonly mapper: BotSubscriptionMapper,
     private readonly wakes: BotSessionWakeResolver,
   ) {}
 
@@ -45,10 +44,7 @@ export class WakeOnTaskActivityCommandHandler
       followedName,
       ownerUserId: acting.ownerUserId,
     });
-    const built = taskWakeTurn(
-      this.mapper.toWakeTurnProps(subscription, acting.bot, acting.ownerUserId),
-      wake,
-    );
+    const built = taskWakeTurn(wakeTurnOf(subscription, acting.bot, acting.ownerUserId), wake);
     const queued = await this.wakes.queueTurn(
       subscription,
       acting,

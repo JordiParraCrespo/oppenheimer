@@ -54,6 +54,11 @@ import type { AgentObservedState, SessionNameSource } from '../domain/session-st
   `"closeRefusalDetail" IS NULL OR "closeRefusalCode" IS NOT NULL`,
 )
 @Check('CHK_work_session_bot', `"botId" IS NULL OR origin = 'bot'`)
+@Check('CHK_work_session_parent_options', `"parentSessionId" IS NULL OR "childOptions" IS NOT NULL`)
+// A session's children, for its tree and the live-children cap.
+@Index('IDX_work_session_parent', ['parentSessionId', 'organizationId'], {
+  where: '"parentSessionId" IS NOT NULL',
+})
 @Index('IDX_work_session_bot', ['organizationId', 'botId'], { where: '"botId" IS NOT NULL' })
 @Index('IDX_work_session_project_state', ['projectId', 'state'])
 @Index('IDX_work_session_host_state', ['hostId', 'state'])
@@ -71,7 +76,7 @@ import type { AgentObservedState, SessionNameSource } from '../domain/session-st
 @Index('IDX_work_session_watching_pulls', ['organizationId'], {
   where: `"watchedPulls" <> '[]'::jsonb`,
 })
-// GIN over to_tsvector('simple', "name"), for search_sessions (`AddSessionSearch`).
+// GIN over to_tsvector('simple', "name"), for sessions_list (`AddSessionSearch`).
 @Index('IDX_work_session_name_search', { synchronize: false })
 @Unique('UQ_work_session_organization_slug', ['organizationId', 'slug'])
 @Unique('UQ_work_session_organization_id', ['organizationId', 'id'])
@@ -160,6 +165,13 @@ export class WorkSessionOrmEntity {
   /** When the agent and the tmux session last ended. The checkouts stay on disk. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   stoppedAt!: Date | null;
+
+  /**
+   * Since when a stop is owed to the host: one the API recorded and the host
+   * has not been seen to carry out. A hello and a heartbeat send it again.
+   */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  stopOwedSince!: Date | null;
 
   /**
    * Where the agent is launched: inside that checkout, with the others as
@@ -284,14 +296,14 @@ export class WorkSessionOrmEntity {
    * The pull requests the agent asked to be woken by (`SessionWatchedPull[]`),
    * folded from `pull.watched`; `[]` for none. Read back through the schema.
    */
-  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
   watchedPulls!: unknown;
 
   /**
    * The files the agent shared (`SessionSharedFile[]`), folded from
    * `file.shared`, the last 20; `[]` for none. Read back through the schema.
    */
-  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
   sharedFiles!: unknown;
 
   /**
@@ -303,8 +315,8 @@ export class WorkSessionOrmEntity {
 
   /**
    * Who asked for the session: `person`, `automation` (whose run points back
-   * here), `review` (a pull request's review session, which the Sessions
-   * list leaves out) or `bot` (a bot acting for its owner).
+   * here), `review` (a pull request's review session) or `bot` (a bot acting
+   * for its owner).
    */
   @Column({ type: 'varchar', length: 16, default: 'person' })
   origin!: 'person' | 'automation' | 'review' | 'bot';
@@ -316,6 +328,17 @@ export class WorkSessionOrmEntity {
    */
   @Column({ type: 'uuid', nullable: true })
   botId!: string | null;
+
+  /**
+   * The session whose agent started this one (`AddWorkSessionParent`), in the
+   * same workspace by its composite key; null for every other session.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  parentSessionId!: string | null;
+
+  /** How the host keeps a child (`session.create`'s `child`); set exactly when it was spawned. */
+  @Column({ type: 'jsonb', nullable: true })
+  childOptions!: { outliveParent: boolean; quiet: boolean; keep: boolean } | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

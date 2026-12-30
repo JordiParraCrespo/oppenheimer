@@ -1,6 +1,8 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
-import type { BotMemoryFactEntity } from '../domain/bot-memory-fact.entity';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
+import type { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
 
 export interface BotMemoryFactRepositoryPort {
   /**
@@ -8,11 +10,25 @@ export interface BotMemoryFactRepositoryPort {
    * first; a shared fact names the bot that keeps it (`botId`).
    */
   findAll(scope: AccessScope, botId: string): Promise<BotMemoryFactEntity[]>;
+  /** One page of what `findAll` answers, newest first, and how many there are in all. */
+  findPageForBot(
+    scope: AccessScope,
+    botId: string,
+    page: ListPageRequest,
+  ): Promise<ListPage<BotMemoryFactEntity>>;
   /**
-   * Every `person` fact the caller's own bots keep about them, newest first:
-   * Settings → Memory, where each is changed on the bot that keeps it.
+   * One page of the `person` facts the caller's own bots keep about them,
+   * newest first on `(createdAt, id)` across the bots, at most `limit`, after
+   * `after` when it is given: Settings → Memory, where each is changed on the
+   * bot that keeps it.
    */
-  findAboutPerson(scope: AccessScope): Promise<BotMemoryFactEntity[]>;
+  findAboutPerson(
+    scope: AccessScope,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<KeysetPage<BotMemoryFactEntity>>;
+  /** How many `person` facts the caller's own bots keep about them. */
+  countAboutPerson(scope: AccessScope): Promise<number>;
   /** The same, for a turn the worker runs in the bot's workspace. */
   findAllForTurn(organizationId: string, botId: string): Promise<BotMemoryFactEntity[]>;
   /** One of the bot's own facts; a fact shared by another bot is that bot's to change. */
@@ -32,6 +48,7 @@ export interface BotMemoryFactRepositoryPort {
     max: number,
     makeRoom?: boolean,
   ): Promise<'inserted' | 'full' | 'missing'>;
+  /** Write what the fact's edits changed; the rest keeps what a concurrent edit wrote. */
   save(fact: BotMemoryFactEntity): Promise<'saved' | 'missing'>;
   delete(fact: BotMemoryFactEntity): Promise<void>;
   /** Every fact of the bot, and its latest dream, which an undo would bring them back from. */

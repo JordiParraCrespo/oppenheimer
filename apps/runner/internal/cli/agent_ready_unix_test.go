@@ -10,6 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 )
 
 // The window waiting for a missing agent starts it when `runner agents
@@ -17,8 +19,8 @@ import (
 // would start a file still being copied, fail, and close.
 func TestAgentReadyWaitsForAnInstallToLetGo(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv(EnvHome, home)
-	paths := Paths{Home: home}
+	t.Setenv(layout.EnvHome, home)
+	paths := layout.Paths{Home: home}
 	if err := os.MkdirAll(paths.Run(), 0o700); err != nil {
 		t.Fatal(err)
 	}

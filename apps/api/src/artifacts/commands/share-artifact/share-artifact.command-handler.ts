@@ -5,10 +5,13 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import { FeatureFlagErrors } from '../../../feature-flags/domain/feature-flags.errors';
 import { FLAG_EVALUATOR } from '../../../feature-flags/feature-flags.di-tokens';
+import {
+  ArtifactArtifactChangedError,
+  ArtifactArtifactNotFoundError,
+} from '../../application/artifact-errors.factory';
 import { ARTIFACT_REPOSITORY } from '../../artifacts.di-tokens';
 import type { ArtifactRepositoryPort } from '../../database/artifact.repository.port';
 import type { ArtifactEntity } from '../../domain/artifact.entity';
-import { ArtifactsErrors } from '../../domain/artifacts.errors';
 import { ShareArtifactCommand } from './share-artifact.command';
 
 /**
@@ -77,11 +80,11 @@ export class ShareArtifactCommandHandler implements ICommandHandler<ShareArtifac
 }
 
 function notFound(artifactId: string): AppError {
-  return new AppError(ArtifactsErrors.ARTIFACT_NOT_FOUND, { detail: `No artifact ${artifactId}` });
+  return new ArtifactArtifactNotFoundError({ detail: `No artifact ${artifactId}` });
 }
 
 function changed(artifactId: string): AppError {
-  return new AppError(ArtifactsErrors.ARTIFACT_CHANGED, {
+  return new ArtifactArtifactChangedError({
     detail: `Artifact ${artifactId} changed since the share was decided`,
   });
 }

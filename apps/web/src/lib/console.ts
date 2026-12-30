@@ -42,7 +42,6 @@ export type ConsoleList =
   | 'sessions'
   | 'bots'
   | 'automations'
-  | 'pulls'
   | 'tasks'
   | 'calendar'
   | 'analytics';
@@ -51,8 +50,7 @@ export type ConsoleList =
  * Which of the console's lists the matched routes are under: `inbox` for the
  * Inbox's page; `analytics` for Analytics; `bots` for the
  * Employees section under `/bots`, a bot's settings included; `automations`
- * for everything under `/automations`, the editor included; `pulls` for the
- * queue, a pull request and analytics under `/pulls`; Plan's two,
+ * for everything under `/automations`, the editor included; Plan's two,
  * `calendar` under `/plan/calendar` (Google's return included) and `tasks`
  * for the rest of `/plan`, Artifacts included; and `sessions` for everything else. One predicate,
  * so the rail's current item and the sidebar beside it can never disagree.
@@ -72,8 +70,8 @@ export function useConsoleList(): ConsoleList {
 
 /**
  * The route-id prefix each list owns, first match wins. A prefix without its
- * slash covers a section's layout and the routes un-nested from it (`pulls_`,
- * `plan_`, `bots_`), so a new un-nested route needs no line here; the
+ * slash covers a section's layout and the routes un-nested from it (`plan_`,
+ * `bots_`), so a new un-nested route needs no line here; the
  * calendar comes before the rest of Plan. Everything else is `sessions`.
  */
 const LIST_BY_PREFIX: readonly (readonly [string, ConsoleList])[] = [
@@ -81,7 +79,6 @@ const LIST_BY_PREFIX: readonly (readonly [string, ConsoleList])[] = [
   ['/_authenticated/analytics', 'analytics'],
   ['/_authenticated/bots', 'bots'],
   ['/_authenticated/automations', 'automations'],
-  ['/_authenticated/pulls', 'pulls'],
   ['/_authenticated/plan/calendar', 'calendar'],
   ['/_authenticated/plan', 'tasks'],
 ];

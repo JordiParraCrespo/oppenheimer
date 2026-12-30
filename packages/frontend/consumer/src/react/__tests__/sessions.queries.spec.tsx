@@ -531,7 +531,10 @@ describe('useSessionOpening', () => {
     const create = vi.fn().mockResolvedValue(live);
     const { wrapper } = setup({ startProgress, create });
     const { result: send } = renderHook(() => useCreateSession(), { wrapper });
-    await send.current.mutateAsync({ input: {} as never, idempotencyKey: 'k-1' });
+    await send.current.mutateAsync({
+      input: { hostId: 'h-1', agent: 'claude-code', folder: '/srv/app' },
+      idempotencyKey: 'k-1',
+    });
 
     const { result } = renderHook(() => useSessionOpening(live), { wrapper });
 
@@ -569,6 +572,40 @@ describe('useSessionOpening', () => {
     expect(result.current).toBe(false);
     await pause(100);
     expect(startProgress).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a step still running', 'running', true],
+    ['no step at all, as a log that was cut', 'pending', false],
+  ])('reads the log when asked to, and with %s answers from it', async (_, state, opening) => {
+    const steps = [{ id: 'clone', state, durationMs: null, download: false }];
+    const startProgress = vi.fn().mockResolvedValue({ ...progress(false), steps });
+    const { wrapper } = setup({ startProgress });
+    const { result, rerender } = renderHook(({ ask }) => useSessionOpening(live, { ask }), {
+      wrapper,
+      initialProps: { ask: false },
+    });
+    rerender({ ask: true });
+    await waitFor(() => expect(startProgress).toHaveBeenCalled());
+    await pause(50);
+    expect(result.current).toBe(opening);
+    // Asked again later, or not asked: never held as a start this cache watched.
+    rerender({ ask: false });
+    expect(result.current).toBe(false);
+  });
+
+  it.each([
+    ['names no step', () => Promise.resolve({ ...progress(false), steps: [] })],
+    ['cannot be read', () => Promise.reject(new Error('down'))],
+  ])('does not poll an asked log that %s', async (_, startProgress) => {
+    const read = vi.fn(startProgress);
+    const { wrapper } = setup({ startProgress: read });
+    const { result } = renderHook(() => useSessionOpening(live, { ask: true }), { wrapper });
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    const calls = read.mock.calls.length;
+    await pause(2_500);
+    expect(read.mock.calls.length).toBe(calls);
+    expect(result.current).toBe(false);
   });
 
   /**

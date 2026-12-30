@@ -6,45 +6,56 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
-import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
-import type { CacheService } from '@oppenheimer/backend-cache';
+import { ConfigService } from '@nestjs/config';
+import { HttpAdapterHost } from '@nestjs/core';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import type { AbilityPort } from '../../auth/application/ability.port';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
+import { abilityFake } from '../../auth/__tests__/auth-ports.spec-support';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
-import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
-import { HostAssertionResolver } from '../../hosts/application/host-assertion.resolver';
-import type { HostKeyPort } from '../../hosts/application/host-key.port';
-import type { HostPresencePort } from '../../hosts/application/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
-import type { HostRepositoryPort } from '../../hosts/database/host.repository.port';
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
+import {
+  hostAccessFake,
+  hostKeyFake,
+  hostRepositoryFake,
+} from '../../hosts/__tests__/hosts-ports.spec-support';
+import { HostAssertionResolver } from '../../hosts/application/credentials/host-assertion.resolver';
+import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HostEntity } from '../../hosts/domain/host.entity';
 import { keyFingerprint } from '../../hosts/infrastructure/host-assertion.util';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
+import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
-import { RelayHostBrowserAdapter } from '../../links/infrastructure/relay-host-browser.adapter';
-import { RelayHostComputerAdapter } from '../../links/infrastructure/relay-host-computer.adapter';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
+import { sessionSpawnFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import type {
   RecordSessionEventsPort,
   RunnerEventBatch,
-} from '../../sessions/application/record-session-events.port';
+} from '../../sessions/application/runner-events/record-session-events.port';
+import type { SessionReconciliationPort } from '../../sessions/application/runner-events/session-reconciliation.port';
 import type {
   AttachTicket,
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
-import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
+import { RelayHostBrowserAdapter } from '../../sessions/modules/host-access/infrastructure/relay-host-browser.adapter';
+import { RelayHostComputerAdapter } from '../../sessions/modules/host-access/infrastructure/relay-host-computer.adapter';
 import { HostUnpairedDomainEventHandler } from '../application/event-handlers/host-unpaired.domain-event-handler';
+import { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
 import { CredentialsProcessor } from '../infrastructure/credentials.processor';
 import { DesktopAttachGateway } from '../infrastructure/desktop-attach.gateway';
 import { RelayEventsProcessor } from '../infrastructure/relay-events.processor';
 import { RelayUpgradeGateway } from '../infrastructure/relay-upgrade.gateway';
 import { RunnerLinkGateway } from '../infrastructure/runner-link.gateway';
+import { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
+import { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor';
+import { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
 const remoteControl: HostRemoteControlPort = {
@@ -153,26 +164,22 @@ async function boot(): Promise<World> {
       issuedVerified: true,
     },
   });
-  const hosts = {
+  const hosts = hostRepositoryFake({
     findOneByIdForMachine: vi.fn().mockResolvedValue(Some(host)),
-  } as unknown as HostRepositoryPort;
+  });
   const tickets = new Map<string, AttachTicket>();
-  const cache = {
-    setIfAbsent: vi.fn().mockResolvedValue(true),
-    take: vi.fn(async (key: string) => {
-      const value = tickets.get(key);
-      tickets.delete(key);
-      return value;
-    }),
-  } as unknown as CacheService;
-  const config = {
-    get: (key: string) =>
-      ({
-        'hosts.controlPlaneUrl': origin,
-        'hosts.signingKeyFingerprint': CP_FINGERPRINT,
-        'app.frontendUrl': 'http://localhost:3000',
-      })[key],
-  } as unknown as ConfigService;
+  const cache = memoryCacheFake();
+  cache.setIfAbsent.mockResolvedValue(true);
+  cache.take.mockImplementation(async (key) => {
+    const value = tickets.get(key);
+    tickets.delete(key);
+    return value;
+  });
+  const config = new ConfigService({
+    'hosts.controlPlaneUrl': origin,
+    'hosts.signingKeyFingerprint': CP_FINGERPRINT,
+    'app.frontendUrl': 'http://localhost:3000',
+  });
 
   const batches: RunnerEventBatch[] = [];
   const events: RecordSessionEventsPort = {
@@ -190,7 +197,10 @@ async function boot(): Promise<World> {
     connectedFrom: vi.fn().mockResolvedValue(undefined),
   };
   const reconciliation: SessionReconciliationPort = {
-    reconcile: vi.fn().mockResolvedValue({ redispatched: [], stopped: [], reclosed: [] }),
+    reconcile: vi
+      .fn()
+      .mockResolvedValue({ redispatched: [], stopped: [], reclosed: [], restopped: [] }),
+    settleStops: vi.fn().mockResolvedValue(undefined),
   };
   const lookup: SessionLookupPort = {
     findAttachTarget: async (id) =>
@@ -202,6 +212,7 @@ async function boot(): Promise<World> {
     slugOf: vi.fn().mockResolvedValue('jordi'),
     isMember: vi.fn().mockResolvedValue(true),
     ownedBy: vi.fn().mockResolvedValue([]),
+    ownedOnlyBy: vi.fn().mockResolvedValue([]),
     ownerOf: vi.fn().mockResolvedValue(null),
   };
 
@@ -218,14 +229,14 @@ async function boot(): Promise<World> {
     assertions,
     registry,
     new RelayEventsProcessor(events, presence, reconciliation, remoteControl),
-    new CredentialsProcessor(
-      lookup,
-      { mintRepositoryToken: vi.fn() } as unknown as RepositoryAccessPort,
-      { publicKeyOf: vi.fn() } as unknown as HostKeyPort,
-      owners,
-    ),
+    new CredentialsProcessor(lookup, repositoryAccessFake(), hostKeyFake(), owners),
+    new SessionSpawnProcessor(sessionSpawnFake()),
     config,
     replies,
+    new WhatsappLinkProcessor(commandBusFake()),
+    new TelegramLinkProcessor(commandBusFake()),
+    new InProcessLinkStreams(),
+    new BotHomeLinkProcessor(commandBusFake()),
   );
   const browsers = new BrowserAttachGateway(
     cache,
@@ -233,24 +244,24 @@ async function boot(): Promise<World> {
     registry,
     workspaces_,
     config,
-    { resolve: vi.fn().mockResolvedValue({}) } as unknown as ScopeResolverPort,
-    { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) } as HostAccessPort,
+    scopeResolverFake({ resolve: async () => emptyScope(USER, ORG) }),
+    hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) }),
     owners,
-    { forRequest: vi.fn() } as unknown as AbilityPort,
-    // The direct path (`product/design/runner/direct-terminal-path.md`) stays off here: this suite proves the relay's.
-    { isEnabled: () => false } as unknown as FlagEvaluatorPort,
+    abilityFake(),
+    // The direct path stays off here: this suite proves the relay's.
+    flagEvaluatorFake({ isEnabled: () => false }),
   );
   const desktops = new DesktopAttachGateway(
     cache,
     registry,
     workspaces_,
     config,
-    { resolve: vi.fn().mockResolvedValue({}) } as unknown as ScopeResolverPort,
-    { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) } as HostAccessPort,
+    scopeResolverFake({ resolve: async () => emptyScope(USER, ORG) }),
+    hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) }),
     owners,
-    { isEnabled: () => true } as unknown as FlagEvaluatorPort,
+    flagEvaluatorFake({ isEnabled: () => true }),
   );
-  new RelayUpgradeGateway({} as never, runners, browsers, desktops).mount(server);
+  new RelayUpgradeGateway(new HttpAdapterHost(), runners, browsers, desktops).mount(server);
 
   const log: string[] = [];
   const runner = spawn(join(bin, 'runner'), ['run'], {
@@ -479,8 +490,8 @@ describe('the runner and the relay, end to end', () => {
     );
   }, 30_000);
 
-  // A bot's computer use, from the API's port to a real screen and back
-  // (`product/design/bots/bots.md` §4.2): the host refuses until its own switch is on, then a
+  // A bot's computer use, from the API's port to a real screen and back:
+  // the host refuses until its own switch is on, then a
   // click moves the real pointer and the answer is a picture of that screen.
   // The screen is the virtual one the runner starts where there is none, so
   // it needs xdotool, Xvfb, xauth and ImageMagick's import on this machine.
@@ -521,7 +532,7 @@ describe('the runner and the relay, end to end', () => {
   );
 
   // A bot's browser, from the API's port to a real Chrome on the host and
-  // back (`product/design/bots/bots.md` §4.2): refused until the host's own switch is on, then
+  // back: refused until the host's own switch is on, then
   // a page read as refs, a click on a ref that changes it, and the browser
   // closed. It needs Chrome or Chromium on this machine.
   it.skipIf(!['google-chrome', 'chromium', 'chromium-browser'].some(onPath))(
@@ -584,8 +595,8 @@ describe('the runner and the relay, end to end', () => {
     90_000,
   );
 
-  // A submit over the real link (`product/design/bots/bots.md` §4.2, "Signing
-  // in and submitting"): the page names its state and the control that
+  // A submit over the real link:
+  // the page names its state and the control that
   // orders, a plain click on it is refused, a submit on a total the page no
   // longer shows places nothing, and one on the page as it is places one
   // order, confirmed by the receipt. A made-up shop on loopback.

@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { SessionCloudActivityDomainEvent } from '../../domain/events/session-cloud-activity.domain-event';
 import { SESSION_INTERACTION } from '../../sessions.di-tokens';
-import type { SessionInteractionPort } from '../session-interaction.port';
+import type { SessionInteractionPort } from '../activity/session-interaction.port';
 
 /**
  * Turns an outbox-staged cloud chat write into a `session.interacted` entry on

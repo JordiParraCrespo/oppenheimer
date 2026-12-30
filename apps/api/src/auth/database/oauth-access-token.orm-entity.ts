@@ -15,6 +15,7 @@ export class OAuthAccessTokenOrmEntity {
   @Column({ type: 'varchar', nullable: true })
   accessToken!: string | null;
 
+  @Index()
   @Column({ type: 'varchar', nullable: true })
   refreshToken!: string | null;
 

@@ -1,4 +1,4 @@
-import { RequestContextService } from '@oppenheimer/backend-ddd';
+import { RequestContextService } from '@oppenheimer/backend-ddd/domain';
 import { describe, expect, it, vi } from 'vitest';
 import { RequestContextMiddleware } from '../request-context.middleware';
 

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 export class InstallationResponseDto {
   @ApiProperty({
@@ -45,3 +46,6 @@ export class InstallationResponseDto {
   @ApiProperty()
   updatedAt!: Date;
 }
+
+/** One page of a workspace’s GitHub installations, newest first. */
+export class InstallationPageResponseDto extends ListPageResponseDto(InstallationResponseDto) {}

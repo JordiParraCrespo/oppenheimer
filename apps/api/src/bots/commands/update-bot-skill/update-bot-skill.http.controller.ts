@@ -18,9 +18,9 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { BotSkillMapper } from '../../bot-skill.mapper';
-import type { BotSkillEntity } from '../../domain/bot-skill.entity';
+import type { BotSkillEntity } from '../../domain/skills/bot-skill.entity';
 import { BotSkillResponseDto } from '../../dtos/bot-skill.response.dto';
+import { BotSkillResponseMapper } from '../../dtos/bot-skill-response.mapper';
 import { FindBotSkillQuery } from '../../queries/find-bot-skill/find-bot-skill.query';
 import { UpdateBotSkillCommand } from './update-bot-skill.command';
 import { UpdateBotSkillRequest } from './update-bot-skill.request.dto';
@@ -35,14 +35,18 @@ export class UpdateBotSkillHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly mapper: BotSkillMapper,
+    private readonly mapper: BotSkillResponseMapper,
   ) {}
 
   @Patch(':id/skills/:skillId')
   @Version('1')
   @CheckPolicies({ action: 'update', subject: 'Bot' })
   @RequireScopes('bots:write')
-  @ApiOperation({ summary: "Change a bot's skill" })
+  @ApiOperation({
+    summary: "Change a bot's skill",
+    description:
+      'A field left out stays as it was. An archived skill is kept but not offered to the bot, and a pinned one is never archived for being unused.',
+  })
   @ApiResponse({ status: 200, type: BotSkillResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Skill not found', code: 'BOTS_038' })
   @ApiProblemResponse({ status: 409, description: 'The name is taken', code: 'BOTS_039' })

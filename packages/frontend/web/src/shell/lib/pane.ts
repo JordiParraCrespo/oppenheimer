@@ -43,9 +43,8 @@ declare module '@tanstack/react-router' {
      */
     bar?: 'own';
     /**
-     * `none`: the page stands beside the rail with no sidebar (the console's
-     * Inbox, whose list column is its own). Absent, the shell draws the
-     * sidebar.
+     * `none`: the page stands beside the rail with no sidebar (a Plan
+     * artifact, which takes the window). Absent, the shell draws the sidebar.
      */
     sidebar?: 'none';
     /**

@@ -1,7 +1,8 @@
 'use client';
-import { useContext, useEffect } from 'react';
+import { useContext } from 'react';
 import type { ErrorReportContext } from '../modules/error-reporting/error-reporting.client';
 import { OppenheimerContext } from './context';
+import { useOncePer } from './effects';
 
 /**
  * The app's `errors.capture`, for a boundary's `onError`. Outside an
@@ -22,8 +23,6 @@ export function useCaptureError(): (error: unknown, context?: ErrorReportContext
  */
 export function useReportError(error: unknown, boundary: string): void {
   const app = useContext(OppenheimerContext);
-
-  useEffect(() => {
-    app?.errors.capture(error, { tags: { boundary } });
-  }, [app, error, boundary]);
+  // `throw null` is a bug to report too, and a `null` key would wait.
+  useOncePer(error ?? boundary, () => app?.errors.capture(error, { tags: { boundary } }));
 }

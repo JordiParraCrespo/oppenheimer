@@ -9,7 +9,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { CalendarEventMapper } from '../../calendar-event.mapper';
+import { ApiDayRangeQuery } from '../../decorators/api-day-range-query.decorator';
+import { CalendarEventResponseMapper } from '../../dtos/calendar-event-response.mapper';
 import { GoogleCalendarEventsResponseDto } from '../../dtos/google-calendar-events.response.dto';
 import { FindGoogleCalendarEventsQuery } from './find-google-calendar-events.query';
 import type { GoogleCalendarEventsRead } from './find-google-calendar-events.query-handler';
@@ -24,7 +25,7 @@ import { FindGoogleCalendarEventsRequest } from './find-google-calendar-events.r
 export class FindGoogleCalendarEventsHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: CalendarEventMapper,
+    private readonly mapper: CalendarEventResponseMapper,
   ) {}
 
   @Get('google/events')
@@ -36,20 +37,7 @@ export class FindGoogleCalendarEventsHttpController {
     description:
       'Every connected account, read through to Google in parallel and not stored; times in `timeZone`. A meeting invited to two of the accounts comes back once. One account failing marks only itself in `accounts`. Read-only: these events cannot be changed here.',
   })
-  @ApiQuery({
-    name: 'from',
-    required: true,
-    type: String,
-    format: 'date',
-    description: 'The first day.',
-  })
-  @ApiQuery({
-    name: 'to',
-    required: true,
-    type: String,
-    format: 'date',
-    description: 'The last day, included.',
-  })
+  @ApiDayRangeQuery()
   @ApiQuery({
     name: 'timeZone',
     required: true,

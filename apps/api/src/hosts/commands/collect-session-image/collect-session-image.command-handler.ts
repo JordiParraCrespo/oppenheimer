@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { ParkedFile, ParkedFilePort } from '../../../links/application/parked-file.port';
 import { PARKED_FILES } from '../../../links/links.di-tokens';
-import { HostErrors } from '../../domain/hosts.errors';
+import { HostFileNotParkedError } from '../../application/host-errors.factory';
 import { CollectSessionImageCommand } from './collect-session-image.command';
 
 /**
@@ -22,7 +21,7 @@ export class CollectSessionImageCommandHandler
 
   async execute(command: CollectSessionImageCommand): Promise<ParkedFile> {
     const image = await this.files.collect(command.commandId, command.hostId);
-    if (!image) throw new AppError(HostErrors.FILE_NOT_PARKED);
+    if (!image) throw new HostFileNotParkedError();
     return image;
   }
 }

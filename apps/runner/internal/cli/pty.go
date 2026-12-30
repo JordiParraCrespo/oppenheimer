@@ -8,7 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/statuspty"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 )
 
 // PTY is `runner pty --report FILE -- program [args…]`, what window 0 of a
@@ -27,24 +28,24 @@ func PTY(ctx context.Context, args []string, stderr io.Writer) (int, error) {
 	if len(argv) == 0 {
 		return ExitUsage, errors.New("usage: runner pty [--report FILE] -- program [args…]")
 	}
-	return statuspty.Run(ctx, statuspty.RunOptions{Argv: argv, Report: *report, In: os.Stdin, Out: os.Stdout})
+	return sessions.RunUnderPTY(ctx, argv, *report, os.Stdin, os.Stdout)
 }
 
 // programStatusDir is where each wrapped session's report file lives.
-func programStatusDir(paths Paths) string {
+func programStatusDir(paths layout.Paths) string {
 	return filepath.Join(paths.State(), "program-status")
 }
 
 // linkRunner points `<bin>/path/runner` at this binary, best effort: a
 // session without it still runs, its agent just cannot call `runner` by name.
-func linkRunner(paths Paths) {
+func linkRunner(paths layout.Paths) {
 	pointRunnerAt(paths, runnerExecutable())
 }
 
 // pointRunnerAt points `<bin>/path/runner` at executable. A runner started
 // through the link itself leaves it alone: macOS names a binary by the path
 // it was started by, and pointing the link there would point it at itself.
-func pointRunnerAt(paths Paths, executable string) {
+func pointRunnerAt(paths layout.Paths, executable string) {
 	if executable == "" {
 		return
 	}
@@ -71,7 +72,7 @@ func pointRunnerAt(paths Paths, executable string) {
 // runnerPATH is path with the directory of `runner` appended, for the
 // runner's own process: tmux gives a pane the PATH of the client that made
 // it, the runner, and drops one set on the session with `-e`.
-func runnerPATH(path string, paths Paths) string {
+func runnerPATH(path string, paths layout.Paths) string {
 	return WithDir(path, paths.Commands())
 }
 
@@ -79,7 +80,7 @@ func runnerPATH(path string, paths Paths) string {
 // session's agent. The runner by its path, not its name: an agent looks the
 // command up on its own PATH, which may not reach `runner`, or may find
 // another program by that name first.
-func sessionTools(paths Paths, session string) []string {
+func sessionTools(paths layout.Paths, session string) []string {
 	return []string{filepath.Join(paths.Commands(), "runner"), "mcp", "--session", session, "--socket", paths.Socket()}
 }
 
@@ -87,7 +88,7 @@ func sessionTools(paths Paths, session string) []string {
 // current, or this binary when there is no link (a runner started by hand).
 // A command a session runs later, such as the window that waits for its
 // agent, could outlive this binary's file: an update prunes older versions.
-func stableRunner(paths Paths) string {
+func stableRunner(paths layout.Paths) string {
 	link := filepath.Join(paths.Commands(), "runner")
 	if _, err := os.Stat(link); err == nil {
 		return link

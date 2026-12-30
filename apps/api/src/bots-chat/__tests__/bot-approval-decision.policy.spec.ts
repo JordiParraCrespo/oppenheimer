@@ -4,8 +4,11 @@ import {
   type BotApprovalPlan,
   type BotApprovalVerdict,
   decideApproval,
-} from '../domain/bot-approval-decision.policy';
-import { type BotPermissions, NO_PERMISSIONS } from '../domain/bot-tool-permission.policy';
+} from '../domain/approvals/bot-approval-decision.policy';
+import {
+  type BotPermissions,
+  NO_PERMISSIONS,
+} from '../domain/approvals/bot-tool-permission.policy';
 
 /**
  * The order an asking call's checks run in, as one decision table: escalate,

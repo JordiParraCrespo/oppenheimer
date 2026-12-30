@@ -26,7 +26,10 @@ export class GetUserHttpController {
   @Version('1')
   @RequireScopes('admin:read')
   @CheckPolicies({ action: 'manage', subject: 'User' })
-  @ApiOperation({ summary: 'Get a user' })
+  @ApiOperation({
+    summary: 'Get a user',
+    description: 'The account as the identity provider holds it, with its role and any ban.',
+  })
   @ApiResponse({ status: 200, type: AdminUserResponseDto })
   getUser(
     @Req() req: Request,

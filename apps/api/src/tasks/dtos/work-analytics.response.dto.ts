@@ -203,12 +203,6 @@ export class WorkAnalyticsResponseDto {
   @ApiProperty({ type: [String], description: 'The Mondays of the weeks the range touches.' })
   weeks!: string[];
 
-  @ApiProperty({
-    description:
-      'More tasks qualified than one read follows; the figures are of the first ones only.',
-  })
-  truncated!: boolean;
-
   @ApiProperty({ type: WorkTilesDto })
   tiles!: WorkTilesDto;
 
@@ -224,11 +218,11 @@ export class WorkAnalyticsResponseDto {
   @ApiProperty({ type: [WorkStageWeekDto], description: 'Per week, in the order of `weeks`.' })
   stages!: WorkStageWeekDto[];
 
-  @ApiProperty({ type: [WorkMilestoneDto], description: 'Open milestones, late ones first.' })
-  milestones!: WorkMilestoneDto[];
-
-  @ApiProperty()
-  milestonesTruncated!: boolean;
+  @ApiProperty({
+    description:
+      'Milestones with tasks not all done, whatever the range; `GET /plan/analytics/milestones` lists them a page at a time.',
+  })
+  openMilestones!: number;
 
   @ApiPropertyOptional({
     nullable: true,

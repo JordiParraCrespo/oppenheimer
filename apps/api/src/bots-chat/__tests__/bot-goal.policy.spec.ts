@@ -9,7 +9,7 @@
  * queues two; a `/goal` that shows or clears the goal spending a turn.
  */
 import { BOT_GOAL_IDLE_TURNS, type BotTurnFailure } from '@oppenheimer/shared';
-import { BotGoalEntity, type BotGoalProps } from '../domain/bot-goal.entity';
+import { BotGoalEntity, type BotGoalProps } from '../domain/follow-ups/bot-goal.entity';
 import {
   type EndedTurn,
   goalContinuationTurn,
@@ -21,8 +21,8 @@ import {
   goalPauseLine,
   goalSourceKey,
   isDecidedTurn,
-} from '../domain/bot-goal.policy';
-import { heldBy } from '../domain/bot-rate-limit.policy';
+} from '../domain/follow-ups/bot-goal.policy';
+import { heldBy } from '../domain/turns/bot-rate-limit.policy';
 
 function goal(props: Partial<BotGoalProps> = {}): BotGoalEntity {
   return BotGoalEntity.create({
@@ -72,7 +72,8 @@ const CONTINUATION_PROPS = {
 
 describe('goalDecision', () => {
   it('goes on after the turn that set it, or one of its continuations, with no limit', () => {
-    const origin: EndedTurn = {
+    const origin: Parameters<typeof goalDecision>[1] = {
+      provider: 'anthropic',
       id: 'turn-0',
       sourceKey: null,
       status: 'completed',
@@ -89,7 +90,8 @@ describe('goalDecision', () => {
   // continuation waits, queuing a second one beside it.
   it('changes nothing when a turn that is not the goal’s ends, or the goal is paused', () => {
     for (const status of ['completed', 'failed', 'cancelled'] as const) {
-      const other: EndedTurn = {
+      const other: Parameters<typeof goalDecision>[1] = {
+        provider: 'anthropic',
         id: 'other',
         sourceKey: 'routine:a:b',
         status,

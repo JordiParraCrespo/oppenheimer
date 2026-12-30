@@ -7,30 +7,33 @@
 // the Claude bot engine serves them
 // (`packages/backend/agents/src/claude/claude-tool-server.ts`).
 //
-// Also the evals' common plumbing: their flags, a bounded pool, and the
-// report each writes under its own `reports/`.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+// `agentic-ui`, which is not on `evalCommand`, takes its flags, pool and report
+// from here too: the SDK's, passed on.
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type Anthropic from '@anthropic-ai/sdk';
 import { startEvalRecording } from '../../.agents/hooks/verification.mjs';
-import { BotCheckBackToolsFactory } from '../../apps/api/src/bots-chat/application/bot-check-back-tools.factory';
-import { BotFormToolsFactory } from '../../apps/api/src/bots-chat/application/bot-form-tools.factory';
-import { BotGoalToolsFactory } from '../../apps/api/src/bots-chat/application/bot-goal-tools.factory';
-import { BotGuideToolsFactory } from '../../apps/api/src/bots-chat/application/bot-guide-tools.factory';
-import { BotLoopToolsFactory } from '../../apps/api/src/bots-chat/application/bot-loop-tools.factory';
-import { BotNoticeToolsFactory } from '../../apps/api/src/bots-chat/application/bot-notice-tools.factory';
-import { BotQuestionToolsFactory } from '../../apps/api/src/bots-chat/application/bot-question-tools.factory';
-import { BotSelfToolsFactory } from '../../apps/api/src/bots-chat/application/bot-self-tools.factory';
-import { BotSkillToolsFactory } from '../../apps/api/src/bots-chat/application/bot-skill-tools.factory';
-import { alwaysLoaded } from '../../apps/api/src/bots-chat/application/bot-toolbox.factory';
-import { BotVisualToolsFactory } from '../../apps/api/src/bots-chat/application/bot-visual-tools.factory';
+import { BotCheckBackToolsFactory } from '../../apps/api/src/bots-chat/application/follow-ups/bot-check-back-tools.factory';
+import { BotGoalToolsFactory } from '../../apps/api/src/bots-chat/application/follow-ups/bot-goal-tools.factory';
+import { BotLoopToolsFactory } from '../../apps/api/src/bots-chat/application/follow-ups/bot-loop-tools.factory';
+import { BotVisualToolsFactory } from '../../apps/api/src/bots-chat/application/messages/bot-visual-tools.factory';
+import { BotNoticeToolsFactory } from '../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
+import { BotFormToolsFactory } from '../../apps/api/src/bots-chat/application/questions/bot-form-tools.factory';
+import { BotQuestionToolsFactory } from '../../apps/api/src/bots-chat/application/questions/bot-question-tools.factory';
+import { BotSkillToolsFactory } from '../../apps/api/src/bots-chat/application/skills/bot-skill-tools.factory';
+import { BotGuideToolsFactory } from '../../apps/api/src/bots-chat/application/tools/bot-guide-tools.factory';
+import { BotSelfToolsFactory } from '../../apps/api/src/bots-chat/application/tools/bot-self-tools.factory';
+import { alwaysLoaded } from '../../apps/api/src/bots-chat/application/tools/bot-toolbox.factory';
 import {
   claudeSystemPrompt,
   DEFER_TOOLS_ABOVE_CHARS,
 } from '../../packages/backend/agents/src/claude/claude-options';
+
+export { pool } from '@oppenheimer/evals-sdk';
+export { arg, writeReport } from '@oppenheimer/evals-sdk/node';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -96,23 +99,62 @@ export interface TurnRequest {
 }
 
 export interface Transport {
-  engine: 'messages-api' | 'claude-code';
+  engine: 'messages-api' | 'claude-code' | 'own';
   model: string;
   turn(request: TurnRequest): Promise<Turn>;
 }
 
-/** The value after `--<name>` on the command line. */
-export function arg(name: string): string | undefined {
-  const at = process.argv.indexOf(`--${name}`);
-  return at === -1 ? undefined : process.argv[at + 1];
+/** The ways a transport says the turn reached its cap: the model was working, and is graded on what it did. */
+const AT_CAP = /max_turns|maximum number of turns/i;
+
+/**
+ * One turn that has to have happened. A model that could not be reached (no
+ * login, a refused key, a provider's error) throws, so the run is unsure:
+ * Claude Code writes such an error as the answer, and a check on that answer
+ * alone can call it right.
+ */
+export async function actualTurn(via: Transport, request: TurnRequest): Promise<Turn> {
+  const turn = await via.turn(request);
+  if (turn.stopped && !AT_CAP.test(turn.stopped)) throw new Error(`no turn: ${turn.stopped}`);
+  return turn;
+}
+
+/** What a judge model says of one thing: a grading turn with no tools. */
+export async function judgeSays(
+  via: Transport,
+  { system, message, maxTokens }: { system: string; message: string; maxTokens?: number },
+): Promise<string> {
+  const turn = await actualTurn(via, {
+    grading: true,
+    system,
+    message,
+    tools: [],
+    maxTurns: 1,
+    ...(maxTokens ? { maxTokens } : {}),
+    temperature: 0,
+  });
+  return turn.answer;
+}
+
+/** What a run's line shows of its turn: the tools called, in order, and how the answer begins. */
+export function turnLine(turn: Turn): string {
+  const tools = turn.calls.map((call) => `${call.tool}${call.isError ? '!' : ''}`).join(', ');
+  const stopped = turn.stopped ? ` stopped: ${turn.stopped};` : '';
+  return `[${tools}]${stopped} ${JSON.stringify(turn.answer.replace(/\s+/g, ' ').slice(0, 240))}`;
 }
 
 /**
- * The transport this machine can run: the Messages API when
- * `ANTHROPIC_API_KEY` is set, else the Agent SDK on the Claude Code login.
+ * The transport this machine can run: Oppenheimer's own loop when
+ * `BOT_EVAL_ENGINE=own` (on `BOT_EVAL_PROVIDER`, GLM unless set, its key in
+ * `BOT_EVAL_PROVIDER_KEY`, its model in `BOT_EVAL_MODEL`), else the Messages
+ * API when `ANTHROPIC_API_KEY` is set, else the Agent SDK on the Claude Code
+ * login.
  */
 export function transport(model: string): Transport {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
+  if (process.env.BOT_EVAL_ENGINE === 'own') {
+    const own = process.env.BOT_EVAL_MODEL ?? model;
+    return { engine: 'own', model: own, turn: ownLoop(own) };
+  }
   const apiKey = process.env.ANTHROPIC_API_KEY;
   return apiKey
     ? { engine: 'messages-api', model, turn: messagesApi(apiKey, model) }
@@ -191,6 +233,56 @@ function messagesApi(apiKey: string, model: string): Transport['turn'] {
 }
 
 /**
+ * A turn on Oppenheimer's own loop (`engine: 'own'`), through the same
+ * `createBotEngine` the API builds, so what is evaluated is the adapter, the
+ * turn and the provider port the bots run on.
+ */
+function ownLoop(model: string): Transport['turn'] {
+  const agents = fromAgents('./dist/index.js') as typeof import('@oppenheimer/backend-agents');
+  const engine = agents.createBotEngine();
+  const provider = (process.env.BOT_EVAL_PROVIDER ??
+    'glm') as import('@oppenheimer/backend-agents').BotProvider;
+  const apiKey = process.env.BOT_EVAL_PROVIDER_KEY ?? 'set-by-the-proxy';
+  return async (request) => {
+    const calls: TurnCall[] = [];
+    const said: Turn['blocks'] = [];
+    const usage = { input: 0, output: 0 };
+    let stopped: string | undefined;
+    for await (const event of engine.run({
+      provider,
+      apiKey,
+      model,
+      systemPrompt: request.system,
+      history: [],
+      message: request.message,
+      tools: request.tools.map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: { type: 'object', ...tool.inputSchema },
+        run: async (input: unknown) => {
+          const made = await runCall(request.tools, tool.name, input);
+          calls.push(made);
+          return { content: made.content, isError: made.isError };
+        },
+      })),
+      maxSteps: request.maxTurns,
+      signal: new AbortController().signal,
+      engine: 'own',
+    })) {
+      if (event.type === 'text.done') said.push({ text: event.text, after: calls.length });
+      if (event.type === 'usage') {
+        usage.input = event.inputTokens;
+        usage.output = event.outputTokens;
+      }
+      if (event.type === 'done' && event.reason !== 'completed') {
+        stopped = event.reason === 'max_steps' ? 'max_turns' : (event.error ?? event.reason);
+      }
+    }
+    return { calls, answer: answerOf(said), blocks: said, usage, ...(stopped ? { stopped } : {}) };
+  };
+}
+
+/**
  * Claude Code's tool search for the eval's turns, from `BOT_EVAL_TOOL_SEARCH`:
  * `engine` (the default) defers the tools that may wait when the engine
  * would (`claudeToolSearch`: past `DEFER_TOOLS_ABOVE_CHARS` together),
@@ -198,7 +290,6 @@ function messagesApi(apiKey: string, model: string): Transport['turn'] {
  * them all, as before 2026-11-23.
  */
 function toolSearchMode(): 'engine' | 'true' | 'false' {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
   const mode = process.env.BOT_EVAL_TOOL_SEARCH ?? 'engine';
   if (mode !== 'engine' && mode !== 'true' && mode !== 'false') {
     throw new Error(`BOT_EVAL_TOOL_SEARCH is engine, true or false, not "${mode}".`);
@@ -210,14 +301,14 @@ function toolSearchMode(): 'engine' | 'true' | 'false' {
 function ownToolNames(): ReadonlySet<string> {
   const none = undefined as never;
   return alwaysLoaded([
-    new BotSelfToolsFactory(none, none, none),
-    new BotSkillToolsFactory(none, none),
+    new BotSelfToolsFactory(none, none),
+    new BotSkillToolsFactory(none, none, none),
     new BotGuideToolsFactory(none),
     new BotGoalToolsFactory(none, none),
-    new BotLoopToolsFactory(none, none),
+    new BotLoopToolsFactory(none, none, none),
     new BotQuestionToolsFactory(none, none),
     new BotNoticeToolsFactory(none, none),
-    new BotCheckBackToolsFactory(none, none),
+    new BotCheckBackToolsFactory(none, none, none),
     new BotVisualToolsFactory(none),
     new BotFormToolsFactory(none, none),
   ]);
@@ -363,9 +454,7 @@ function claudeCode(model: string): Transport['turn'] {
  * `BOT_EVAL_EFFORT` an effort level. Either set, the run ends with what each
  * model spent, the advisor's apart.
  */
-// biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
 const EVAL_ADVISOR = process.env.BOT_EVAL_ADVISOR;
-// biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
 const EVAL_EFFORT = process.env.BOT_EVAL_EFFORT as
   | 'low'
   | 'medium'
@@ -378,7 +467,6 @@ const EVAL_EFFORT = process.env.BOT_EVAL_EFFORT as
  * system prompt telling it to consult the advisor before it acts, to
  * measure whether advice it is made to ask for changes what it gets right.
  */
-// biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
 const EVAL_ADVISOR_NUDGE = process.env.BOT_EVAL_ADVISOR_NUDGE === '1';
 const ADVISOR_NUDGE =
   'You have an advisor. Before you take an action that changes something (a merge, a session, a message sent, a look set or not set), call the advisor once with what you plan to do, and weigh its answer.';
@@ -417,30 +505,4 @@ if (EVAL_ADVISOR || EVAL_EFFORT) {
       );
     }
   });
-}
-
-/** Runs `work` over `items`, at most `limit` at a time, in order. */
-export async function pool<T, R>(
-  items: T[],
-  limit: number,
-  work: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const at = next++;
-      results[at] = await work(items[at] as T);
-    }
-  });
-  await Promise.all(workers);
-  return results;
-}
-
-/** Writes `data` to `<dir>/reports/<now>.json` and says where. */
-export function writeReport(dir: string, data: unknown): string {
-  mkdirSync(join(dir, 'reports'), { recursive: true });
-  const report = join(dir, 'reports', `${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-  writeFileSync(report, `${JSON.stringify(data, null, 2)}\n`);
-  return report;
 }

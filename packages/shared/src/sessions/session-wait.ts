@@ -2,8 +2,7 @@
  * When a client of the API (`opp`, the MCP server) may stop waiting on a
  * session. Pure: each client polls with its own HTTP client and asks these.
  *
- * Zod-free, like the rest of `sessions/`, so the MCP server's Zod 4 never
- * meets this package's Zod 3 through it.
+ * Zod-free, like the rest of `sessions/`.
  */
 
 /** A session as `GET /sessions/{id}` answers it, narrowed to what a wait reads. */

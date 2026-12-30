@@ -26,6 +26,11 @@ Every command takes `--json`. Exit codes are a contract: `0` ok, `1` failure
 (a `wait` that timed out included), `2` usage, `3` not signed in, `4` not
 permitted, `5` not found, `6` API unreachable.
 
+Each account is a profile: `opp login` writes `default`, `opp --profile acme
+login` another beside it, and `opp --profile acme …` or `OPP_PROFILE=acme`
+acts as that one. `opp profiles` lists them; each is a `0600` file under
+`~/.config/oppenheimer/profiles/`.
+
 A token carries only the scopes it was given, never more than its creator
 holds, and acts inside a workspace only when it is pinned to one. `opp login`
 and `opp tokens create` pin it to yours. `apps/cli/README.md` lists every

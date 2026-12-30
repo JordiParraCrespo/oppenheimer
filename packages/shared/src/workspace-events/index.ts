@@ -10,12 +10,13 @@
  * A session's and a run's changes go to the streams of their workspace, and
  * so does a report sent to its Inbox. A host and its pairing tokens belong to
  * the person who paired them, not to a workspace, so theirs go to that
- * person's streams; so do a person's Inbox marks, which are theirs alone.
+ * person's streams; so do a person's Inbox marks, WhatsApp numbers and Gmail
+ * accounts, which are theirs alone.
  */
 export const WORKSPACE_EVENT_TYPES = [
   /** A session's row changed: created, a start step landed, opened, failed, stopped, restarted, closed. */
   'session.changed',
-  /** A host's row changed: it came online or went offline, or was paired, renamed or removed. */
+  /** A host was paired, renamed or removed; one that comes online or goes offline sends nothing. */
   'host.changed',
   /** A pairing token was spent; `hostId` is the machine it paired. */
   'pairing.spent',
@@ -39,24 +40,36 @@ export const WORKSPACE_EVENT_TYPES = [
   'inboxReport.changed',
   /** A page was published, replaced, shared, unshared or deleted in Artifacts; `id` is the artifact. */
   'artifact.changed',
+  /** One of the person's WhatsApp numbers was lost, or linked again; sent to that person only. */
+  'whatsappAccount.changed',
+  /** Google dropped one of the person's Gmail accounts, or it was reconnected; sent to that person only. */
+  'gmailConnection.changed',
 ] as const;
 
 export type WorkspaceEventType = (typeof WORKSPACE_EVENT_TYPES)[number];
 
+/** One change: its type, and ids alone. A field that says what the row now is does not compile. */
+type Changed<
+  Type extends WorkspaceEventType,
+  Ids extends 'id' | 'itemKey' | `${string}Id` = 'id',
+> = { type: Type } & Record<Ids, string>;
+
 export type WorkspaceEvent =
-  | { type: 'session.changed'; id: string }
-  | { type: 'host.changed'; id: string }
-  | { type: 'pairing.spent'; id: string; hostId: string }
-  | { type: 'automationRun.changed'; id: string; automationId: string }
-  | { type: 'task.changed'; id: string }
-  | { type: 'milestone.changed'; id: string }
-  | { type: 'project.changed'; id: string }
-  | { type: 'botApproval.changed'; id: string; botId: string }
-  | { type: 'botNotice.changed'; id: string; botId: string }
-  | { type: 'botTurn.changed'; id: string; botId: string }
-  | { type: 'inboxMark.changed'; itemKey: string }
-  | { type: 'inboxReport.changed'; id: string }
-  | { type: 'artifact.changed'; id: string };
+  | Changed<'session.changed'>
+  | Changed<'host.changed'>
+  | Changed<'pairing.spent', 'id' | 'hostId'>
+  | Changed<'automationRun.changed', 'id' | 'automationId'>
+  | Changed<'task.changed'>
+  | Changed<'milestone.changed'>
+  | Changed<'project.changed'>
+  | Changed<'botApproval.changed', 'id' | 'botId'>
+  | Changed<'botNotice.changed', 'id' | 'botId'>
+  | Changed<'botTurn.changed', 'id' | 'botId'>
+  | Changed<'inboxMark.changed', 'itemKey'>
+  | Changed<'inboxReport.changed'>
+  | Changed<'artifact.changed'>
+  | Changed<'whatsappAccount.changed'>
+  | Changed<'gmailConnection.changed'>;
 
 /**
  * The SSE `event:` name of the frame the API sends once a stream is
@@ -81,6 +94,8 @@ export function isWorkspaceEvent(value: unknown): value is WorkspaceEvent {
     case 'project.changed':
     case 'inboxReport.changed':
     case 'artifact.changed':
+    case 'whatsappAccount.changed':
+    case 'gmailConnection.changed':
       return true;
     case 'pairing.spent':
       return typeof event.hostId === 'string';

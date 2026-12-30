@@ -1,0 +1,4071 @@
+{
+  "sessions": [
+    {
+      "id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "parent_id": null,
+      "directory": "/home/dev/src/app",
+      "time_created": 1798129088431,
+      "time_updated": 1798129157751
+    },
+    {
+      "id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "parent_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "directory": "/home/dev/src/app",
+      "time_created": 1798129121717,
+      "time_updated": 1798129122022
+    }
+  ],
+  "messages": [
+    {
+      "id": "msg_my1rmsag_a3ce969f-2fdf-4b60-95c3-31a4d89cb899",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088445,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129088445 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_9b7f464b-25ad-439b-a428-ce8bb90c85c3",
+          "origin": "realUser",
+          "sourceCommandId": "query_a0983390-94c3-4361-b720-14a20c145811"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_a0983390-94c3-4361-b720-14a20c145811",
+            "queueItemId": "query_a0983390-94c3-4361-b720-14a20c145811",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 1,
+            "admittedAt": 1798129088244,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_a0983390-94c3-4361-b720-14a20c145811",
+            "queueItemId": "query_a0983390-94c3-4361-b720-14a20c145811",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "hello",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 1 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129088244
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "msg_my1rmsb1_55b3faea-81bb-4fd1-875b-1a49c89603d0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088461,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129088461 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "system_reminder",
+          "source": "environment",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "msg_my1rmsb7_60cbe869-a7ee-4a7c-9665-4d70cc865de0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088467,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129088467 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "system_reminder",
+          "source": "model",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "msg_my1rmsbe_46c1c57e-a017-41bf-87aa-9c196d7a1f20",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088474,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129088474 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "system_reminder",
+          "source": "agent_listing_delta",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "msg_my1rmsbk_4fa95fa9-5a27-42db-9803-e73d0518e804",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088480,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129088480 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "system_reminder",
+          "source": "skills_listing",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "msg_my1rmsbx_da3537f3-d67a-40ce-98cf-f945a782c94e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088493,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129088493 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "system_reminder",
+          "source": "session_context",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 5
+    },
+    {
+      "id": "msg_my1rmsc4_b28198f1-5d84-46c1-a2be-c95f07451519",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088500,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129088500 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "system_reminder",
+          "source": "date",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 6
+    },
+    {
+      "id": "msg_my1rmscd_b1dfe6f8-cb48-43a6-a1a4-5cd956038c05",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088511,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129088511, "completed": 1798129088886 },
+        "parentID": "msg_my1rmsag_a3ce969f-2fdf-4b60-95c3-31a4d89cb899",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 1540,
+          "input": 1500,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_9b7f464b-25ad-439b-a428-ce8bb90c85c3",
+          "historyRoundCount": 1,
+          "orderedMessageIds": [
+            "msg_my1rmsag_a3ce969f-2fdf-4b60-95c3-31a4d89cb899",
+            "msg_my1rmsb1_55b3faea-81bb-4fd1-875b-1a49c89603d0",
+            "msg_my1rmsb7_60cbe869-a7ee-4a7c-9665-4d70cc865de0",
+            "msg_my1rmsbe_46c1c57e-a017-41bf-87aa-9c196d7a1f20",
+            "msg_my1rmsbk_4fa95fa9-5a27-42db-9803-e73d0518e804",
+            "msg_my1rmsbx_da3537f3-d67a-40ce-98cf-f945a782c94e",
+            "msg_my1rmsc4_b28198f1-5d84-46c1-a2be-c95f07451519",
+            "msg_my1rmscd_b1dfe6f8-cb48-43a6-a1a4-5cd956038c05"
+          ],
+          "boundaryMessageId": "msg_my1rmscd_b1dfe6f8-cb48-43a6-a1a4-5cd956038c05",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 7
+    },
+    {
+      "id": "msg_my1rmv65_a3a7171e-0f6c-4fb3-8de7-1b52ce00de16",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129092176,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129092176 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_b333398d-ba59-4f3b-95b8-8e6b3dde0120",
+          "origin": "realUser",
+          "sourceCommandId": "query_5ec94f12-5c40-4fb7-988d-5bf0a4a478f6"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_5ec94f12-5c40-4fb7-988d-5bf0a4a478f6",
+            "queueItemId": "query_5ec94f12-5c40-4fb7-988d-5bf0a4a478f6",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 2,
+            "admittedAt": 1798129092166,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_5ec94f12-5c40-4fb7-988d-5bf0a4a478f6",
+            "queueItemId": "query_5ec94f12-5c40-4fb7-988d-5bf0a4a478f6",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "run it",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 2 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129092166
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 8
+    },
+    {
+      "id": "msg_my1rmv6q_31af5105-1770-4ce0-b92a-444a9c7bab05",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129092194,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129092194, "completed": 1798129097383 },
+        "parentID": "msg_my1rmv65_a3a7171e-0f6c-4fb3-8de7-1b52ce00de16",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 1840,
+          "input": 1800,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "tool-calls",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_b333398d-ba59-4f3b-95b8-8e6b3dde0120" }
+      },
+      "sequence": 9
+    },
+    {
+      "id": "msg_my1rmz72_d9209d3f-dd25-4fad-9319-ae9bd39ddb24",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129097390,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129097390, "completed": 1798129097571 },
+        "parentID": "msg_my1rmv65_a3a7171e-0f6c-4fb3-8de7-1b52ce00de16",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 2140,
+          "input": 2100,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_b333398d-ba59-4f3b-95b8-8e6b3dde0120",
+          "historyRoundCount": 2,
+          "orderedMessageIds": [
+            "msg_my1rmv65_a3a7171e-0f6c-4fb3-8de7-1b52ce00de16",
+            "msg_my1rmv6q_31af5105-1770-4ce0-b92a-444a9c7bab05",
+            "msg_my1rmz72_d9209d3f-dd25-4fad-9319-ae9bd39ddb24"
+          ],
+          "boundaryMessageId": "msg_my1rmz72_d9209d3f-dd25-4fad-9319-ae9bd39ddb24",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 10
+    },
+    {
+      "id": "msg_my1rn1mu_ce5eec49-0485-4eff-b0ea-832fc22cd207",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129100552,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129100552 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_91c2df69-bde9-4b03-b648-ade8a0aa8845",
+          "origin": "realUser",
+          "sourceCommandId": "query_7ae21285-679c-4572-b9b5-1768761e723d"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_7ae21285-679c-4572-b9b5-1768761e723d",
+            "queueItemId": "query_7ae21285-679c-4572-b9b5-1768761e723d",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 3,
+            "admittedAt": 1798129100543,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_7ae21285-679c-4572-b9b5-1768761e723d",
+            "queueItemId": "query_7ae21285-679c-4572-b9b5-1768761e723d",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "read it",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 3 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129100543
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 11
+    },
+    {
+      "id": "msg_my1rn1na_1dd0441a-bd0f-460c-aab0-813227c2761f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129100566,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129100566, "completed": 1798129100993 },
+        "parentID": "msg_my1rn1mu_ce5eec49-0485-4eff-b0ea-832fc22cd207",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 2440,
+          "input": 2400,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "tool-calls",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_91c2df69-bde9-4b03-b648-ade8a0aa8845" }
+      },
+      "sequence": 12
+    },
+    {
+      "id": "msg_my1rn1zc_518f533e-7d9f-42a7-ac6d-fe6d21c46c7a",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129101000,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129101000, "completed": 1798129101163 },
+        "parentID": "msg_my1rn1mu_ce5eec49-0485-4eff-b0ea-832fc22cd207",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 2740,
+          "input": 2700,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_91c2df69-bde9-4b03-b648-ade8a0aa8845",
+          "historyRoundCount": 2,
+          "orderedMessageIds": [
+            "msg_my1rn1mu_ce5eec49-0485-4eff-b0ea-832fc22cd207",
+            "msg_my1rn1na_1dd0441a-bd0f-460c-aab0-813227c2761f",
+            "msg_my1rn1zc_518f533e-7d9f-42a7-ac6d-fe6d21c46c7a"
+          ],
+          "boundaryMessageId": "msg_my1rn1zc_518f533e-7d9f-42a7-ac6d-fe6d21c46c7a",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 13
+    },
+    {
+      "id": "msg_my1rn49s_9d0339f4-2173-4973-8413-aedfcb71a55d",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129103971,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129103971 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_dcaf08b2-cebf-425d-abc7-073df12c14e4",
+          "origin": "realUser",
+          "sourceCommandId": "query_2df0038c-50e3-47b8-ba72-489152ef5f59"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_2df0038c-50e3-47b8-ba72-489152ef5f59",
+            "queueItemId": "query_2df0038c-50e3-47b8-ba72-489152ef5f59",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 4,
+            "admittedAt": 1798129103960,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_2df0038c-50e3-47b8-ba72-489152ef5f59",
+            "queueItemId": "query_2df0038c-50e3-47b8-ba72-489152ef5f59",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "patch it",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 4 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129103960
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 14
+    },
+    {
+      "id": "msg_my1rn4ag_ca5d6989-5294-4a17-b4c2-43eb51c26e94",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129103992,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129103992, "completed": 1798129107889 },
+        "parentID": "msg_my1rn49s_9d0339f4-2173-4973-8413-aedfcb71a55d",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 3040,
+          "input": 3000,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "tool-calls",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_dcaf08b2-cebf-425d-abc7-073df12c14e4" }
+      },
+      "sequence": 15
+    },
+    {
+      "id": "msg_my1rn7av_cd8d7b2f-807a-450d-9589-e228d803b187",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129107895,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129107895, "completed": 1798129108065 },
+        "parentID": "msg_my1rn49s_9d0339f4-2173-4973-8413-aedfcb71a55d",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 3340,
+          "input": 3300,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_dcaf08b2-cebf-425d-abc7-073df12c14e4",
+          "historyRoundCount": 2,
+          "orderedMessageIds": [
+            "msg_my1rn49s_9d0339f4-2173-4973-8413-aedfcb71a55d",
+            "msg_my1rn4ag_ca5d6989-5294-4a17-b4c2-43eb51c26e94",
+            "msg_my1rn7av_cd8d7b2f-807a-450d-9589-e228d803b187"
+          ],
+          "boundaryMessageId": "msg_my1rn7av_cd8d7b2f-807a-450d-9589-e228d803b187",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 16
+    },
+    {
+      "id": "msg_my1rn9mq_12a5a6b1-04fd-42fe-b3c1-c9786dec4953",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129110919,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129110919 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_1cef5def-be92-4358-b3b2-def3a5ebeabf",
+          "origin": "realUser",
+          "sourceCommandId": "query_79112d3f-a659-40d5-898e-b043174b410e"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_79112d3f-a659-40d5-898e-b043174b410e",
+            "queueItemId": "query_79112d3f-a659-40d5-898e-b043174b410e",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 5,
+            "admittedAt": 1798129110908,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_79112d3f-a659-40d5-898e-b043174b410e",
+            "queueItemId": "query_79112d3f-a659-40d5-898e-b043174b410e",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "new file",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 5 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129110908
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 17
+    },
+    {
+      "id": "msg_my1rn9nd_b4b5b193-3994-4ca0-b1de-ce7a796cee44",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129110937,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129110937, "completed": 1798129114510 },
+        "parentID": "msg_my1rn9mq_12a5a6b1-04fd-42fe-b3c1-c9786dec4953",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 3640,
+          "input": 3600,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "tool-calls",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_1cef5def-be92-4358-b3b2-def3a5ebeabf" }
+      },
+      "sequence": 18
+    },
+    {
+      "id": "msg_my1rncet_cc91dfc8-3446-464c-876d-670d506268e8",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129114517,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129114517, "completed": 1798129114688 },
+        "parentID": "msg_my1rn9mq_12a5a6b1-04fd-42fe-b3c1-c9786dec4953",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 3940,
+          "input": 3900,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_1cef5def-be92-4358-b3b2-def3a5ebeabf",
+          "historyRoundCount": 2,
+          "orderedMessageIds": [
+            "msg_my1rn9mq_12a5a6b1-04fd-42fe-b3c1-c9786dec4953",
+            "msg_my1rn9nd_b4b5b193-3994-4ca0-b1de-ce7a796cee44",
+            "msg_my1rncet_cc91dfc8-3446-464c-876d-670d506268e8"
+          ],
+          "boundaryMessageId": "msg_my1rncet_cc91dfc8-3446-464c-876d-670d506268e8",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 19
+    },
+    {
+      "id": "msg_my1rnezn_6d30ffdb-9e61-4cfa-b15d-922c6e286429",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129117862,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129117862 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_be77bd46-c66c-4f06-a13f-7075101d6a68",
+          "origin": "realUser",
+          "sourceCommandId": "query_5e441cd0-bf27-4c94-a64a-9fdd3586aa15"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_5e441cd0-bf27-4c94-a64a-9fdd3586aa15",
+            "queueItemId": "query_5e441cd0-bf27-4c94-a64a-9fdd3586aa15",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 6,
+            "admittedAt": 1798129117852,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_5e441cd0-bf27-4c94-a64a-9fdd3586aa15",
+            "queueItemId": "query_5e441cd0-bf27-4c94-a64a-9fdd3586aa15",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "plan it",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 6 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129117852
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 20
+    },
+    {
+      "id": "msg_my1rnf09_623edb8e-2b98-486d-9ebb-4b64d78936c0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129117881,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129117881, "completed": 1798129118312 },
+        "parentID": "msg_my1rnezn_6d30ffdb-9e61-4cfa-b15d-922c6e286429",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 4240,
+          "input": 4200,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "tool-calls",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_be77bd46-c66c-4f06-a13f-7075101d6a68" }
+      },
+      "sequence": 21
+    },
+    {
+      "id": "msg_my1rnfcc_9730e419-4999-496e-9251-9cfb2554b5f5",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129118316,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129118316, "completed": 1798129118489 },
+        "parentID": "msg_my1rnezn_6d30ffdb-9e61-4cfa-b15d-922c6e286429",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 4540,
+          "input": 4500,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_be77bd46-c66c-4f06-a13f-7075101d6a68",
+          "historyRoundCount": 2,
+          "orderedMessageIds": [
+            "msg_my1rnezn_6d30ffdb-9e61-4cfa-b15d-922c6e286429",
+            "msg_my1rnf09_623edb8e-2b98-486d-9ebb-4b64d78936c0",
+            "msg_my1rnfcc_9730e419-4999-496e-9251-9cfb2554b5f5"
+          ],
+          "boundaryMessageId": "msg_my1rnfcc_9730e419-4999-496e-9251-9cfb2554b5f5",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 22
+    },
+    {
+      "id": "msg_my1rnhmf_c7f872cb-bb51-432d-b566-d56b58b426f2",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121274,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129121274 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_649ff8db-8a87-400b-91e1-c913f4f4c27b",
+          "origin": "realUser",
+          "sourceCommandId": "query_31d908d0-5663-4952-a036-f6f61b5c6867"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_31d908d0-5663-4952-a036-f6f61b5c6867",
+            "queueItemId": "query_31d908d0-5663-4952-a036-f6f61b5c6867",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 7,
+            "admittedAt": 1798129121266,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_31d908d0-5663-4952-a036-f6f61b5c6867",
+            "queueItemId": "query_31d908d0-5663-4952-a036-f6f61b5c6867",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "send someone",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 7 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129121266
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 23
+    },
+    {
+      "id": "msg_my1rnhn2_f4e14cd2-d87a-43c8-bb5b-3b9a47474f6e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121294,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129121294, "completed": 1798129121775 },
+        "parentID": "msg_my1rnhmf_c7f872cb-bb51-432d-b566-d56b58b426f2",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 4840,
+          "input": 4800,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "tool-calls",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_649ff8db-8a87-400b-91e1-c913f4f4c27b" }
+      },
+      "sequence": 24
+    },
+    {
+      "id": "msg_my1rni0p_33a642d1-4b53-4d68-8964-8f198abb15ff",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121785,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129121785, "completed": 1798129121956 },
+        "parentID": "msg_my1rnhmf_c7f872cb-bb51-432d-b566-d56b58b426f2",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 5440,
+          "input": 5400,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_649ff8db-8a87-400b-91e1-c913f4f4c27b",
+          "historyRoundCount": 2,
+          "orderedMessageIds": [
+            "msg_my1rnhmf_c7f872cb-bb51-432d-b566-d56b58b426f2",
+            "msg_my1rnhn2_f4e14cd2-d87a-43c8-bb5b-3b9a47474f6e",
+            "msg_my1rni0p_33a642d1-4b53-4d68-8964-8f198abb15ff"
+          ],
+          "boundaryMessageId": "msg_my1rni0p_33a642d1-4b53-4d68-8964-8f198abb15ff",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 25
+    },
+    {
+      "id": "msg_my1rni7m_018f7cd0-b889-4a76-a935-416f329ed46f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129122035,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129122035 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "background_notification",
+          "source": "background_task",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 26
+    },
+    {
+      "id": "msg_my1rni80_4a35796a-1646-44e0-b967-00a20a7c579b",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129122048,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129122048, "completed": 1798129122240 },
+        "parentID": "msg_my1rni7m_018f7cd0-b889-4a76-a935-416f329ed46f",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 5740,
+          "input": 5700,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_5b5d00d8-fdf0-4632-a97a-263c39764c81",
+          "historyRoundCount": 1,
+          "orderedMessageIds": [
+            "msg_my1rni7m_018f7cd0-b889-4a76-a935-416f329ed46f",
+            "msg_my1rni80_4a35796a-1646-44e0-b967-00a20a7c579b"
+          ],
+          "boundaryMessageId": "msg_my1rni80_4a35796a-1646-44e0-b967-00a20a7c579b",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 27
+    },
+    {
+      "id": "msg_my1rnlsx_55dafb58-c97d-4249-be79-f23258ea7bd6",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129126694,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129126694 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_3f13275d-e8e0-4b73-975a-3b66d46f3799",
+          "origin": "realUser",
+          "sourceCommandId": "query_5ddfe4c3-7293-4abb-9845-05065b895fd5"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_5ddfe4c3-7293-4abb-9845-05065b895fd5",
+            "queueItemId": "query_5ddfe4c3-7293-4abb-9845-05065b895fd5",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 8,
+            "admittedAt": 1798129126683,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_5ddfe4c3-7293-4abb-9845-05065b895fd5",
+            "queueItemId": "query_5ddfe4c3-7293-4abb-9845-05065b895fd5",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "ask me",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 8 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129126683
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 28
+    },
+    {
+      "id": "msg_my1rnlto_9f188ba5-11d4-4386-a2bb-952db681322b",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129126716,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129126716, "completed": 1798129134165 },
+        "parentID": "msg_my1rnlsx_55dafb58-c97d-4249-be79-f23258ea7bd6",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 6040,
+          "input": 6000,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "tool-calls",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_3f13275d-e8e0-4b73-975a-3b66d46f3799" }
+      },
+      "sequence": 29
+    },
+    {
+      "id": "msg_my1rnrkq_178d4bb1-da65-4b81-a40f-df0f0823973e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129134170,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129134170, "completed": 1798129134345 },
+        "parentID": "msg_my1rnlsx_55dafb58-c97d-4249-be79-f23258ea7bd6",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 6340,
+          "input": 6300,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_3f13275d-e8e0-4b73-975a-3b66d46f3799",
+          "historyRoundCount": 2,
+          "orderedMessageIds": [
+            "msg_my1rnlsx_55dafb58-c97d-4249-be79-f23258ea7bd6",
+            "msg_my1rnlto_9f188ba5-11d4-4386-a2bb-952db681322b",
+            "msg_my1rnrkq_178d4bb1-da65-4b81-a40f-df0f0823973e"
+          ],
+          "boundaryMessageId": "msg_my1rnrkq_178d4bb1-da65-4b81-a40f-df0f0823973e",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 30
+    },
+    {
+      "id": "msg_my1rnu7m_6ce6707a-18e4-4492-8762-b8197d7610fa",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129137590,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129137590 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_d7173fdd-30b3-4538-a326-5eec22649bf7",
+          "origin": "realUser",
+          "sourceCommandId": "query_55a0a735-5063-4892-b989-4219400a9b1f"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_55a0a735-5063-4892-b989-4219400a9b1f",
+            "queueItemId": "query_55a0a735-5063-4892-b989-4219400a9b1f",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 9,
+            "admittedAt": 1798129137580,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_55a0a735-5063-4892-b989-4219400a9b1f",
+            "queueItemId": "query_55a0a735-5063-4892-b989-4219400a9b1f",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "wait for it",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 9 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129137580
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 31
+    },
+    {
+      "id": "msg_my1rnu8a_109789b9-2906-4531-97d9-636e1eaaed32",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129137610,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129137610, "completed": 1798129144611 },
+        "parentID": "msg_my1rnu7m_6ce6707a-18e4-4492-8762-b8197d7610fa",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 6640,
+          "input": 6600,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "tool-calls",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_d7173fdd-30b3-4538-a326-5eec22649bf7" }
+      },
+      "sequence": 32
+    },
+    {
+      "id": "msg_my1rnzmu_f2e4c201-7a14-4c55-baff-4c18c1562f6a",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129144614,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129144614 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "system_reminder",
+          "source": "interrupt_marker",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 33
+    },
+    {
+      "id": "msg_my1ro2bn_58cee499-4a2d-4d13-b262-9e11c3ccc48f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129148105,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129148105 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_ab08c0b0-40fa-440c-a0da-e7e300d55fa8",
+          "origin": "realUser",
+          "sourceCommandId": "query_b5d7b6ce-cca4-42d2-86f1-b1bbd92dffab"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_b5d7b6ce-cca4-42d2-86f1-b1bbd92dffab",
+            "queueItemId": "query_b5d7b6ce-cca4-42d2-86f1-b1bbd92dffab",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 11,
+            "admittedAt": 1798129148092,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_b5d7b6ce-cca4-42d2-86f1-b1bbd92dffab",
+            "queueItemId": "query_b5d7b6ce-cca4-42d2-86f1-b1bbd92dffab",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "run it",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 11 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129148092
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 34
+    },
+    {
+      "id": "msg_my1ro2ch_e323d74d-fbb7-4b79-b4c3-527f82fa6ce0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129148129,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129148129, "completed": 1798129151136 },
+        "parentID": "msg_my1ro2bn_58cee499-4a2d-4d13-b262-9e11c3ccc48f",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 6940,
+          "input": 6900,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "tool-calls",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_ab08c0b0-40fa-440c-a0da-e7e300d55fa8" }
+      },
+      "sequence": 35
+    },
+    {
+      "id": "msg_my1ro4o6_e24ebc6b-8f28-4d09-a52f-cda66ae728f7",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129151142,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129151142, "completed": 1798129151297 },
+        "parentID": "msg_my1ro2bn_58cee499-4a2d-4d13-b262-9e11c3ccc48f",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 7240,
+          "input": 7200,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_ab08c0b0-40fa-440c-a0da-e7e300d55fa8",
+          "historyRoundCount": 2,
+          "orderedMessageIds": [
+            "msg_my1ro2bn_58cee499-4a2d-4d13-b262-9e11c3ccc48f",
+            "msg_my1ro2ch_e323d74d-fbb7-4b79-b4c3-527f82fa6ce0",
+            "msg_my1ro4o6_e24ebc6b-8f28-4d09-a52f-cda66ae728f7"
+          ],
+          "boundaryMessageId": "msg_my1ro4o6_e24ebc6b-8f28-4d09-a52f-cda66ae728f7",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 36
+    },
+    {
+      "id": "msg_my1ro7aa_91d5f597-1258-4823-986a-b6d22b1d1c4f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129154534,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129154534 },
+        "agent": "zcode-agent",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_8317e5ec-30eb-4d27-a9ef-e085382acd14",
+          "origin": "realUser",
+          "sourceCommandId": "query_f8ef75c9-2d85-4128-a96c-b6e4725184e6"
+        },
+        "tools": {
+          "Agent": true,
+          "AskUserQuestion": true,
+          "Bash": true,
+          "Edit": true,
+          "EnterPlanMode": true,
+          "ExitPlanMode": true,
+          "Read": true,
+          "SendMessage": true,
+          "Skill": true,
+          "TaskStop": true,
+          "TodoRead": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "Write": true,
+          "ListSessions": true,
+          "ReadSession": true,
+          "CreateSession": true,
+          "ForkSession": true,
+          "SendToSession": true,
+          "WaitSessions": true,
+          "InterruptSession": true,
+          "RenameSession": true,
+          "DeferredToolCall": true,
+          "ListModels": true
+        },
+        "metadata": {
+          "inputIntent": {
+            "sourceCommandId": "query_f8ef75c9-2d85-4128-a96c-b6e4725184e6",
+            "queueItemId": "query_f8ef75c9-2d85-4128-a96c-b6e4725184e6",
+            "clientId": "cli",
+            "kind": "sendText",
+            "admissionSeq": 12,
+            "admittedAt": 1798129154526,
+            "requestedDelivery": "auto",
+            "admittedDelivery": "startNow",
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            }
+          },
+          "conversationInputIntent": {
+            "sourceCommandId": "query_f8ef75c9-2d85-4128-a96c-b6e4725184e6",
+            "queueItemId": "query_f8ef75c9-2d85-4128-a96c-b6e4725184e6",
+            "clientId": "cli",
+            "kind": "sendText",
+            "text": "ask me",
+            "attachments": [],
+            "modelSelection": {
+              "providerId": "standin",
+              "modelId": "glm-5.3",
+              "options": { "reasoningLevel": "max" }
+            },
+            "delivery": { "requested": "auto", "admitted": "startNow" },
+            "order": { "admissionSeq": 12 },
+            "steer": { "state": "notRequested" },
+            "dispatch": { "state": "drained" },
+            "admittedAt": 1798129154526
+          },
+          "inputClientId": "cli"
+        },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 37
+    },
+    {
+      "id": "msg_my1ro7b4_4860250f-bdf8-4e38-9d05-05e908fce326",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129154560,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129154560, "completed": 1798129157572 },
+        "parentID": "msg_my1ro7aa_91d5f597-1258-4823-986a-b6d22b1d1c4f",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 7840,
+          "input": 7800,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "tool-calls",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_8317e5ec-30eb-4d27-a9ef-e085382acd14" }
+      },
+      "sequence": 38
+    },
+    {
+      "id": "msg_my1ro9mv_acad116c-774b-4431-9e1d-b96682edc744",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129157575,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129157575 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "todo_reminder",
+          "source": "todo_reminder",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 39
+    },
+    {
+      "id": "msg_my1ro9n5_b13afd94-a8e5-4b95-92c4-efd12e045975",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129157585,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129157585, "completed": 1798129157744 },
+        "parentID": "msg_my1ro7aa_91d5f597-1258-4823-986a-b6d22b1d1c4f",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-agent",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 8140,
+          "input": 8100,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_8317e5ec-30eb-4d27-a9ef-e085382acd14",
+          "historyRoundCount": 2,
+          "orderedMessageIds": [
+            "msg_my1ro7aa_91d5f597-1258-4823-986a-b6d22b1d1c4f",
+            "msg_my1ro7b4_4860250f-bdf8-4e38-9d05-05e908fce326",
+            "msg_my1ro9mv_acad116c-774b-4431-9e1d-b96682edc744",
+            "msg_my1ro9n5_b13afd94-a8e5-4b95-92c4-efd12e045975"
+          ],
+          "boundaryMessageId": "msg_my1ro9n5_b13afd94-a8e5-4b95-92c4-efd12e045975",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 40
+    },
+    {
+      "id": "msg_part_my1rnhz1_662bc220-54e9-43b9-869a-f7f4f7ef787e_message",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121739,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129121739, "completed": 1798129121739 },
+        "parentID": "msg_part_my1rnhz1_662bc220-54e9-43b9-869a-f7f4f7ef787e_message",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-Explore",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": { "input": 0, "output": 0, "reasoning": 0, "cache": { "read": 0, "write": 0 } },
+        "finish": "completed",
+        "semantics": {
+          "origin": "system",
+          "kind": "timeline_event",
+          "uiVisibility": "visible",
+          "providerVisibility": "hidden",
+          "transcriptVisibility": "visible"
+        }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "msg_my1rnhzd_cbeeb749-903b-4a56-a4a5-d49108d49086",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121746,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129121746 },
+        "agent": "zcode-Explore",
+        "modelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" }
+        },
+        "contextSnapshot": {
+          "envInfo": {
+            "cwd": "/home/dev/src/app",
+            "platform": "linux",
+            "shell": "bash",
+            "osVersion": "linux 6.18.44-fc-v5705 x64",
+            "nodeVersion": "v24.24.0",
+            "isGitRepository": true,
+            "gitBranch": "master",
+            "gitMainBranch": "main",
+            "gitStatus": "dirty",
+            "gitStatusLines": ["?? wallet.js"],
+            "recentCommits": []
+          }
+        },
+        "semantics": {
+          "origin": "real_user",
+          "kind": "user_prompt",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": { "turnId": "turn_8eb73eaa-4103-4f77-a909-e066bd000060", "origin": "realUser" },
+        "tools": {
+          "Bash": true,
+          "Read": true,
+          "TodoWrite": true,
+          "ToolSearch": true,
+          "WebFetch": true,
+          "WebSearch": true,
+          "DeferredToolCall": true,
+          "RespondToCoordinator": true
+        },
+        "metadata": { "inputPresentation": "coordinator_input" },
+        "model": { "providerID": "standin", "modelID": "glm-5.3", "variant": "max" }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "msg_my1rnhzs_1b31aae2-7320-4666-b8e7-72d10e09e98e",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121752,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129121752 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "system_reminder",
+          "source": "environment",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "msg_my1rnhzw_0e8bb0c6-c8bf-4b19-a16e-fd8edc147eef",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121756,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129121756 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "system_reminder",
+          "source": "model",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "msg_my1rni05_2aa4af79-8f4d-4bcf-b94b-1ae126519bd2",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121765,
+      "data": {
+        "role": "user",
+        "time": { "created": 1798129121765 },
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "system_reminder",
+          "source": "date",
+          "uiVisibility": "hidden",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "hidden"
+        },
+        "metadata": { "visibility": "model-only" }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "msg_my1rni09_8e8484e3-c77a-4d5b-9957-3992b62c022a",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121769,
+      "data": {
+        "role": "assistant",
+        "time": { "created": 1798129121769, "completed": 1798129122017 },
+        "parentID": "msg_my1rnhzd_cbeeb749-903b-4a56-a4a5-d49108d49086",
+        "modelId": "glm-5.3",
+        "providerId": "standin",
+        "mode": "build",
+        "planEnabled": false,
+        "agent": "zcode-Explore",
+        "path": { "cwd": "/home/dev/src/app", "root": "/home/dev/src/app" },
+        "cost": 0,
+        "tokens": {
+          "total": 5140,
+          "input": 5100,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        },
+        "finish": "stop",
+        "semantics": {
+          "origin": "agent_runtime",
+          "kind": "assistant_response",
+          "uiVisibility": "visible",
+          "providerVisibility": "visible",
+          "transcriptVisibility": "visible"
+        },
+        "anchor": {
+          "turnId": "turn_8eb73eaa-4103-4f77-a909-e066bd000060",
+          "historyRoundCount": 1,
+          "orderedMessageIds": [
+            "msg_my1rnhzd_cbeeb749-903b-4a56-a4a5-d49108d49086",
+            "msg_my1rnhzs_1b31aae2-7320-4666-b8e7-72d10e09e98e",
+            "msg_my1rnhzw_0e8bb0c6-c8bf-4b19-a16e-fd8edc147eef",
+            "msg_my1rni05_2aa4af79-8f4d-4bcf-b94b-1ae126519bd2",
+            "msg_my1rni09_8e8484e3-c77a-4d5b-9957-3992b62c022a"
+          ],
+          "boundaryMessageId": "msg_my1rni09_8e8484e3-c77a-4d5b-9957-3992b62c022a",
+          "goalBoundary": { "kind": "none" }
+        }
+      },
+      "sequence": 5
+    }
+  ],
+  "parts": [
+    {
+      "id": "part_my1rmsal_f8f2ebfc-e190-4a2d-8b86-98fc13999668",
+      "message_id": "msg_my1rmsag_a3ce969f-2fdf-4b60-95c3-31a4d89cb899",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088445,
+      "data": {
+        "type": "text",
+        "text": "hello",
+        "time": { "start": 1798129088445, "end": 1798129088445 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmsb1_5055d354-ad96-4824-8746-8cbf4efd328e",
+      "message_id": "msg_my1rmsb1_55b3faea-81bb-4fd1-875b-1a49c89603d0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088461,
+      "data": { "type": "text", "text": "# Environment", "synthetic": true },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmsb7_98dd4af5-b335-47cf-972d-f4781fff5f24",
+      "message_id": "msg_my1rmsb7_60cbe869-a7ee-4a7c-9665-4d70cc865de0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088467,
+      "data": {
+        "type": "text",
+        "text": "You are powered by the model named standin/glm-5.3.",
+        "synthetic": true
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmsbe_d4e6a992-a7a9-45ad-8e81-b6e32562bd76",
+      "message_id": "msg_my1rmsbe_46c1c57e-a017-41bf-87aa-9c196d7a1f20",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088474,
+      "data": {
+        "type": "text",
+        "text": "Available agent types for the Agent tool:",
+        "synthetic": true
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmsbk_b8083945-8fc2-45b0-b20e-316265ccd2d9",
+      "message_id": "msg_my1rmsbk_4fa95fa9-5a27-42db-9803-e73d0518e804",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088480,
+      "data": {
+        "type": "text",
+        "text": "The following skills are available for use with the Skill tool:",
+        "synthetic": true
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmsbx_b10db14c-8899-4136-9ee6-6e7f4a6b3607",
+      "message_id": "msg_my1rmsbx_da3537f3-d67a-40ce-98cf-f945a782c94e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088493,
+      "data": {
+        "type": "text",
+        "text": "As you answer the user's questions, you can use the following context:",
+        "synthetic": true
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmsc4_9fc224a8-b49c-4756-8b13-f3806ca072a8",
+      "message_id": "msg_my1rmsc4_b28198f1-5d84-46c1-a2be-c95f07451519",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088500,
+      "data": { "type": "text", "text": "Today's date is 2026-12-24.", "synthetic": true },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmsci_94c6f257-b021-4270-816b-50038185768b",
+      "message_id": "msg_my1rmscd_b1dfe6f8-cb48-43a6-a1a4-5cd956038c05",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088514,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmsma_bf33e36e-7a9a-48e8-aee0-fcfaa3899a35",
+      "message_id": "msg_my1rmscd_b1dfe6f8-cb48-43a6-a1a4-5cd956038c05",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088511,
+      "data": {
+        "type": "text",
+        "text": "Hello from the stand-in model.",
+        "blockIndex": 0,
+        "time": { "start": 1798129088511, "end": 1798129088866 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rmsms_81aeb246-d153-48ea-9e07-3b107356dff3",
+      "message_id": "msg_my1rmscd_b1dfe6f8-cb48-43a6-a1a4-5cd956038c05",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129088884,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 1540,
+          "input": 1500,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rmv68_e748e313-502d-457a-8d0b-ba425ae7c844",
+      "message_id": "msg_my1rmv65_a3a7171e-0f6c-4fb3-8de7-1b52ce00de16",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129092176,
+      "data": {
+        "type": "text",
+        "text": "run it",
+        "time": { "start": 1798129092176, "end": 1798129092176 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmv6s_9d8ac66d-7d8a-4674-b7eb-5ccde1948e1b",
+      "message_id": "msg_my1rmv6q_31af5105-1770-4ce0-b92a-444a9c7bab05",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129092196,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmvh5_1e91f0c4-3ae0-4939-8053-1f0f0c66f068",
+      "message_id": "msg_my1rmv6q_31af5105-1770-4ce0-b92a-444a9c7bab05",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129092194,
+      "data": {
+        "type": "reasoning",
+        "text": "The total has no start value.",
+        "blockIndex": 0,
+        "time": { "start": 1798129092194, "end": 1798129092569 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rmvh8_bcef166a-3678-4028-8a61-dc689e3718be",
+      "message_id": "msg_my1rmv6q_31af5105-1770-4ce0-b92a-444a9c7bab05",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129092194,
+      "data": {
+        "type": "text",
+        "text": "Let me look. ",
+        "blockIndex": 1,
+        "time": { "start": 1798129092194, "end": 1798129092572 }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rmvhe_d633cf89-0fb9-4e15-82e4-d1b1058d76e9",
+      "message_id": "msg_my1rmv6q_31af5105-1770-4ce0-b92a-444a9c7bab05",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129092579,
+      "data": {
+        "type": "tool",
+        "callID": "call_2",
+        "blockIndex": 2,
+        "tool": "Bash",
+        "metadata": {},
+        "state": {
+          "status": "completed",
+          "input": { "command": "cat wallet.js && exit 3", "description": "Show the wallet" },
+          "output": "Exit code 3\nexport const total = (rows) => rows.reduce((a, b) => a + b);",
+          "title": "Bash",
+          "metadata": {
+            "schemaVersion": 1,
+            "serialization": {
+              "truncated": false,
+              "originalBytes": 72,
+              "returnedBytes": 72,
+              "budgetStrategy": "artifact"
+            },
+            "providerIsError": true
+          },
+          "time": { "start": 1798129097133, "end": 1798129097363 }
+        }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "part_my1rmz6s_8108f4ad-622c-45c6-b7a4-3ab72b444a1d",
+      "message_id": "msg_my1rmv6q_31af5105-1770-4ce0-b92a-444a9c7bab05",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129097380,
+      "data": {
+        "type": "step-finish",
+        "reason": "tool-calls",
+        "cost": 0,
+        "tokens": {
+          "total": 1840,
+          "input": 1800,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "part_my1rmz75_953478f5-e2e5-4a74-abb7-de4a1a1e73b0",
+      "message_id": "msg_my1rmz72_d9209d3f-dd25-4fad-9319-ae9bd39ddb24",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129097394,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rmzbt_ab3fb0f6-b544-4f08-aef3-dce29bfac2e2",
+      "message_id": "msg_my1rmz72_d9209d3f-dd25-4fad-9319-ae9bd39ddb24",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129097390,
+      "data": {
+        "type": "text",
+        "text": "Done with that.",
+        "blockIndex": 0,
+        "time": { "start": 1798129097390, "end": 1798129097561 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rmzc0_74ae70e5-c9e5-4b9d-9268-b0afdd2a030c",
+      "message_id": "msg_my1rmz72_d9209d3f-dd25-4fad-9319-ae9bd39ddb24",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129097568,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 2140,
+          "input": 2100,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rn1mw_4a06fe5e-f4e7-4061-88f7-5fe25ef44575",
+      "message_id": "msg_my1rn1mu_ce5eec49-0485-4eff-b0ea-832fc22cd207",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129100552,
+      "data": {
+        "type": "text",
+        "text": "read it",
+        "time": { "start": 1798129100552, "end": 1798129100552 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rn1nd_2d881732-53f9-40f6-84e0-f4e9c54e3398",
+      "message_id": "msg_my1rn1na_1dd0441a-bd0f-460c-aab0-813227c2761f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129100569,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rn1xh_337e4772-b367-4b08-b40d-8c20ef883c5f",
+      "message_id": "msg_my1rn1na_1dd0441a-bd0f-460c-aab0-813227c2761f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129100933,
+      "data": {
+        "type": "tool",
+        "callID": "call_4",
+        "blockIndex": 2,
+        "tool": "Read",
+        "metadata": {},
+        "state": {
+          "status": "completed",
+          "input": { "file_path": "/home/dev/src/app/wallet.js" },
+          "output": "1\texport const total = (rows) => rows.reduce((a, b) => a + b);\n2\t",
+          "title": "Read",
+          "metadata": {
+            "schemaVersion": 1,
+            "serialization": {
+              "truncated": false,
+              "originalBytes": 65,
+              "returnedBytes": 65,
+              "budgetStrategy": "truncate"
+            },
+            "readFileState": {
+              "schemaVersion": 1,
+              "tool": "Read",
+              "path": "/home/dev/src/app/wallet.js",
+              "contentSha256": "d860e001f7f931267501944b9bb73ecd702527c3c213aa9f62c466bab5c8d8bd",
+              "isPartialView": false,
+              "readAtMs": 1798129100976,
+              "revisionId": "mtime:1798129081779:size:61",
+              "mtimeMs": 1798129081779,
+              "sizeBytes": 61,
+              "snapshotIndex": 0
+            }
+          },
+          "time": { "start": 1798129100950, "end": 1798129100978 }
+        }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rn1y6_2494ab6b-df25-44b0-a541-50083c9606fd",
+      "message_id": "msg_my1rn1na_1dd0441a-bd0f-460c-aab0-813227c2761f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129100566,
+      "data": {
+        "type": "reasoning",
+        "text": "The total has no start value.",
+        "blockIndex": 0,
+        "time": { "start": 1798129100566, "end": 1798129100958 }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rn1y9_28e7cd23-2fef-4487-849c-0d822377366c",
+      "message_id": "msg_my1rn1na_1dd0441a-bd0f-460c-aab0-813227c2761f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129100566,
+      "data": {
+        "type": "text",
+        "text": "Let me look. ",
+        "blockIndex": 1,
+        "time": { "start": 1798129100566, "end": 1798129100961 }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "part_my1rn1z2_e5718d66-865e-47c5-953c-704f5ceb7f0b",
+      "message_id": "msg_my1rn1na_1dd0441a-bd0f-460c-aab0-813227c2761f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129100990,
+      "data": {
+        "type": "step-finish",
+        "reason": "tool-calls",
+        "cost": 0,
+        "tokens": {
+          "total": 2440,
+          "input": 2400,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "part_my1rn1ze_e66f03e4-b7b5-4dd6-84cc-563dc461ee6c",
+      "message_id": "msg_my1rn1zc_518f533e-7d9f-42a7-ac6d-fe6d21c46c7a",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129101002,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rn23n_b9e7587e-ac9b-4cc3-a30b-24260f89ae3a",
+      "message_id": "msg_my1rn1zc_518f533e-7d9f-42a7-ac6d-fe6d21c46c7a",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129101000,
+      "data": {
+        "type": "text",
+        "text": "Done with that.",
+        "blockIndex": 0,
+        "time": { "start": 1798129101000, "end": 1798129101155 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rn23u_a8ee0955-960f-48b9-908a-cd70e191bfa0",
+      "message_id": "msg_my1rn1zc_518f533e-7d9f-42a7-ac6d-fe6d21c46c7a",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129101162,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 2740,
+          "input": 2700,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rn49v_4951276a-d45c-4da5-89cc-03ae57696084",
+      "message_id": "msg_my1rn49s_9d0339f4-2173-4973-8413-aedfcb71a55d",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129103971,
+      "data": {
+        "type": "text",
+        "text": "patch it",
+        "time": { "start": 1798129103971, "end": 1798129103971 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rn4aj_e1693846-f0b8-4996-b650-43885ed1c559",
+      "message_id": "msg_my1rn4ag_ca5d6989-5294-4a17-b4c2-43eb51c26e94",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129103995,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rn4l1_eaf27e53-2d3b-49f1-9ba4-8ab098b05012",
+      "message_id": "msg_my1rn4ag_ca5d6989-5294-4a17-b4c2-43eb51c26e94",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129103992,
+      "data": {
+        "type": "reasoning",
+        "text": "The total has no start value.",
+        "blockIndex": 0,
+        "time": { "start": 1798129103992, "end": 1798129104373 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rn4l4_6fa71b5c-62a6-4278-97bf-a1702ce7ea1f",
+      "message_id": "msg_my1rn4ag_ca5d6989-5294-4a17-b4c2-43eb51c26e94",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129103992,
+      "data": {
+        "type": "text",
+        "text": "Let me look. ",
+        "blockIndex": 1,
+        "time": { "start": 1798129103992, "end": 1798129104376 }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rn4l9_29dabe0a-474c-4bfd-bfdc-a0d700a31cdc",
+      "message_id": "msg_my1rn4ag_ca5d6989-5294-4a17-b4c2-43eb51c26e94",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129104381,
+      "data": {
+        "type": "tool",
+        "callID": "call_6",
+        "blockIndex": 2,
+        "tool": "Edit",
+        "metadata": {},
+        "state": {
+          "status": "completed",
+          "input": {
+            "file_path": "/home/dev/src/app/wallet.js",
+            "old_string": "a + b)",
+            "new_string": "a + b, 0)"
+          },
+          "output": "The file /home/dev/src/app/wallet.js has been updated successfully. (file state is current in your context — no need to Read it back)",
+          "title": "Edit",
+          "metadata": {
+            "schemaVersion": 1,
+            "display": {
+              "kind": "file_diff",
+              "filePath": "/home/dev/src/app/wallet.js",
+              "additions": 1,
+              "deletions": 1,
+              "structuredPatch": [
+                {
+                  "oldStart": 1,
+                  "oldLines": 1,
+                  "newStart": 1,
+                  "newLines": 1,
+                  "lines": [
+                    "-export const total = (rows) => rows.reduce((a, b) => a + b);",
+                    "+export const total = (rows) => rows.reduce((a, b) => a + b, 0);"
+                  ]
+                }
+              ],
+              "truncated": false
+            },
+            "serialization": {
+              "truncated": false,
+              "originalBytes": 129,
+              "returnedBytes": 129,
+              "budgetStrategy": "truncate"
+            },
+            "readFileState": {
+              "schemaVersion": 1,
+              "tool": "Edit",
+              "path": "/home/dev/src/app/wallet.js",
+              "contentSha256": "0a3aa267caef4a958bc9df689e7935d16edcff0f497ee8262c058f96791bb87a",
+              "isPartialView": false,
+              "readAtMs": 1798129107539,
+              "revisionId": "mtime:1798129107523:size:64",
+              "mtimeMs": 1798129107523,
+              "sizeBytes": 64,
+              "snapshotIndex": 1
+            }
+          },
+          "time": { "start": 1798129107498, "end": 1798129107547 }
+        }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "part_my1rn7am_29ee1215-00b5-4bc9-a26f-c29579dc4d19",
+      "message_id": "msg_my1rn4ag_ca5d6989-5294-4a17-b4c2-43eb51c26e94",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129107886,
+      "data": {
+        "type": "step-finish",
+        "reason": "tool-calls",
+        "cost": 0,
+        "tokens": {
+          "total": 3040,
+          "input": 3000,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "part_my1rn7ay_18bb71e3-762e-4a7c-a640-a0e2e165c5ba",
+      "message_id": "msg_my1rn7av_cd8d7b2f-807a-450d-9589-e228d803b187",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129107898,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rn7fa_d24334dc-e3d1-4906-b392-2d2f2987dd62",
+      "message_id": "msg_my1rn7av_cd8d7b2f-807a-450d-9589-e228d803b187",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129107895,
+      "data": {
+        "type": "text",
+        "text": "Done with that.",
+        "blockIndex": 0,
+        "time": { "start": 1798129107895, "end": 1798129108054 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rn7fj_f1a2253f-fb54-486f-88a8-f79dbe15213a",
+      "message_id": "msg_my1rn7av_cd8d7b2f-807a-450d-9589-e228d803b187",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129108063,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 3340,
+          "input": 3300,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rn9mv_351ec507-adfa-4aa9-bcb5-971eb4922abb",
+      "message_id": "msg_my1rn9mq_12a5a6b1-04fd-42fe-b3c1-c9786dec4953",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129110919,
+      "data": {
+        "type": "text",
+        "text": "new file",
+        "time": { "start": 1798129110919, "end": 1798129110919 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rn9nf_033752c6-a455-4e8c-b0c9-8cbc988d6fe7",
+      "message_id": "msg_my1rn9nd_b4b5b193-3994-4ca0-b1de-ce7a796cee44",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129110939,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rn9xt_d38c9708-f0dc-4cb1-9c28-f1444fc8ca7e",
+      "message_id": "msg_my1rn9nd_b4b5b193-3994-4ca0-b1de-ce7a796cee44",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129110937,
+      "data": {
+        "type": "reasoning",
+        "text": "The total has no start value.",
+        "blockIndex": 0,
+        "time": { "start": 1798129110937, "end": 1798129111313 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rn9xw_199c21be-1d1b-4002-9c0a-cd413ed982ab",
+      "message_id": "msg_my1rn9nd_b4b5b193-3994-4ca0-b1de-ce7a796cee44",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129110937,
+      "data": {
+        "type": "text",
+        "text": "Let me look. ",
+        "blockIndex": 1,
+        "time": { "start": 1798129110937, "end": 1798129111316 }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rn9y3_b469a112-7528-4a8c-9b24-dc7a19095a06",
+      "message_id": "msg_my1rn9nd_b4b5b193-3994-4ca0-b1de-ce7a796cee44",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129111323,
+      "data": {
+        "type": "tool",
+        "callID": "call_8",
+        "blockIndex": 2,
+        "tool": "Write",
+        "metadata": {},
+        "state": {
+          "status": "completed",
+          "input": {
+            "file_path": "/home/dev/src/app/notes.md",
+            "content": "An empty wallet adds up to 0.\n"
+          },
+          "output": "File created successfully at: /home/dev/src/app/notes.md (file state is current in your context — no need to Read it back)",
+          "title": "Write",
+          "metadata": {
+            "schemaVersion": 1,
+            "serialization": {
+              "truncated": false,
+              "originalBytes": 118,
+              "returnedBytes": 118,
+              "budgetStrategy": "truncate"
+            },
+            "readFileState": {
+              "schemaVersion": 1,
+              "tool": "Write",
+              "path": "/home/dev/src/app/notes.md",
+              "contentSha256": "234eafb15338a9385757b29b19f3b77e3469e8574cbf8a332f720f5d69c85a74",
+              "isPartialView": false,
+              "readAtMs": 1798129114477,
+              "revisionId": "mtime:1798129114467:size:30",
+              "mtimeMs": 1798129114467,
+              "sizeBytes": 30,
+              "snapshotIndex": 2
+            }
+          },
+          "time": { "start": 1798129114438, "end": 1798129114480 }
+        }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "part_my1rncej_370e58a0-a916-46b2-8962-d44c1009511b",
+      "message_id": "msg_my1rn9nd_b4b5b193-3994-4ca0-b1de-ce7a796cee44",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129114507,
+      "data": {
+        "type": "step-finish",
+        "reason": "tool-calls",
+        "cost": 0,
+        "tokens": {
+          "total": 3640,
+          "input": 3600,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "part_my1rncew_09e82773-e9db-4c6f-9387-f3aa63f93d32",
+      "message_id": "msg_my1rncet_cc91dfc8-3446-464c-876d-670d506268e8",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129114520,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rncja_34107665-6444-4736-b615-29469732174a",
+      "message_id": "msg_my1rncet_cc91dfc8-3446-464c-876d-670d506268e8",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129114517,
+      "data": {
+        "type": "text",
+        "text": "Done with that.",
+        "blockIndex": 0,
+        "time": { "start": 1798129114517, "end": 1798129114678 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rncjh_acdd8faa-3efa-4823-9163-0ce8251cdd36",
+      "message_id": "msg_my1rncet_cc91dfc8-3446-464c-876d-670d506268e8",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129114685,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 3940,
+          "input": 3900,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rnezq_25be0379-4207-4834-ae11-e028019a81a4",
+      "message_id": "msg_my1rnezn_6d30ffdb-9e61-4cfa-b15d-922c6e286429",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129117862,
+      "data": {
+        "type": "text",
+        "text": "plan it",
+        "time": { "start": 1798129117862, "end": 1798129117862 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnf0c_13169ea7-7130-4bd9-a44c-96273ca463b3",
+      "message_id": "msg_my1rnf09_623edb8e-2b98-486d-9ebb-4b64d78936c0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129117884,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnfas_cc921073-e97f-4764-8dda-ade1ff963b16",
+      "message_id": "msg_my1rnf09_623edb8e-2b98-486d-9ebb-4b64d78936c0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129117881,
+      "data": {
+        "type": "reasoning",
+        "text": "The total has no start value.",
+        "blockIndex": 0,
+        "time": { "start": 1798129117881, "end": 1798129118260 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rnfav_c340fe44-9696-4891-b3d6-8897335cb534",
+      "message_id": "msg_my1rnf09_623edb8e-2b98-486d-9ebb-4b64d78936c0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129117881,
+      "data": {
+        "type": "text",
+        "text": "Let me look. ",
+        "blockIndex": 1,
+        "time": { "start": 1798129117881, "end": 1798129118263 }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rnfb3_efc913ff-8533-4a45-ad5d-cfdb4ebf1fb3",
+      "message_id": "msg_my1rnf09_623edb8e-2b98-486d-9ebb-4b64d78936c0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129118271,
+      "data": {
+        "type": "tool",
+        "callID": "call_10",
+        "blockIndex": 2,
+        "tool": "TodoWrite",
+        "metadata": {},
+        "state": {
+          "status": "completed",
+          "input": {
+            "todos": [
+              { "content": "Fix the total", "status": "completed", "priority": "high" },
+              { "content": "Add a test", "status": "in_progress", "priority": "medium" }
+            ]
+          },
+          "output": "{\"oldTodos\":[],\"todos\":[{\"content\":\"Fix the total\",\"status\":\"completed\",\"priority\":\"high\"},{\"content\":\"Add a test\",\"status\":\"in_progress\",\"priority\":\"medium\"}],\"summary\":{\"total\":2,\"pending\":0,\"inProgress\":1,\"completed\":1}}",
+          "title": "TodoWrite",
+          "metadata": {
+            "schemaVersion": 1,
+            "serialization": {
+              "truncated": false,
+              "originalBytes": 223,
+              "returnedBytes": 223,
+              "budgetStrategy": "truncate"
+            }
+          },
+          "time": { "start": 1798129118289, "end": 1798129118298 }
+        }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "part_my1rnfc6_88048052-657d-41d3-829d-ea908ae4a496",
+      "message_id": "msg_my1rnf09_623edb8e-2b98-486d-9ebb-4b64d78936c0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129118310,
+      "data": {
+        "type": "step-finish",
+        "reason": "tool-calls",
+        "cost": 0,
+        "tokens": {
+          "total": 4240,
+          "input": 4200,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "part_my1rnfce_32dd4af4-9eb7-42a8-8df1-e7add89e525a",
+      "message_id": "msg_my1rnfcc_9730e419-4999-496e-9251-9cfb2554b5f5",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129118319,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnfgy_b05de366-9b81-4e00-bac5-a5efd406073d",
+      "message_id": "msg_my1rnfcc_9730e419-4999-496e-9251-9cfb2554b5f5",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129118316,
+      "data": {
+        "type": "text",
+        "text": "Done with that.",
+        "blockIndex": 0,
+        "time": { "start": 1798129118316, "end": 1798129118482 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rnfh4_be484cc4-a408-42e2-9b6a-74017074192e",
+      "message_id": "msg_my1rnfcc_9730e419-4999-496e-9251-9cfb2554b5f5",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129118488,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 4540,
+          "input": 4500,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rnhmj_59245f76-4520-42e0-91aa-4210873ade6b",
+      "message_id": "msg_my1rnhmf_c7f872cb-bb51-432d-b566-d56b58b426f2",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121274,
+      "data": {
+        "type": "text",
+        "text": "send someone",
+        "time": { "start": 1798129121274, "end": 1798129121274 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnhn4_79d8105e-d232-428e-829e-2c6f94a28688",
+      "message_id": "msg_my1rnhn2_f4e14cd2-d87a-43c8-bb5b-3b9a47474f6e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121296,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnhxk_531c6add-4deb-4525-b545-65aef46ab1c2",
+      "message_id": "msg_my1rnhn2_f4e14cd2-d87a-43c8-bb5b-3b9a47474f6e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121294,
+      "data": {
+        "type": "reasoning",
+        "text": "The total has no start value.",
+        "blockIndex": 0,
+        "time": { "start": 1798129121294, "end": 1798129121672 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rnhxn_f98a5f54-043d-4dff-a9ad-b80048370df7",
+      "message_id": "msg_my1rnhn2_f4e14cd2-d87a-43c8-bb5b-3b9a47474f6e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121294,
+      "data": {
+        "type": "text",
+        "text": "Let me look. ",
+        "blockIndex": 1,
+        "time": { "start": 1798129121294, "end": 1798129121675 }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rnhxs_0655bc17-c699-4800-b011-89374e71821e",
+      "message_id": "msg_my1rnhn2_f4e14cd2-d87a-43c8-bb5b-3b9a47474f6e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121680,
+      "data": {
+        "type": "tool",
+        "callID": "call_12",
+        "blockIndex": 2,
+        "tool": "Agent",
+        "metadata": {
+          "agentId": "agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+          "childSessionId": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+          "background": true,
+          "outputFile": "/home/dev/.zcode/cli/agents/sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e/agent_53aab36d-ce0e-417f-9da7-281ad9ffaede/output.txt"
+        },
+        "state": {
+          "status": "completed",
+          "input": {
+            "description": "Find the total",
+            "prompt": "Say hello.",
+            "subagent_type": "Explore"
+          },
+          "output": "Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)\nagentId: agent_53aab36d-ce0e-417f-9da7-281ad9ffaede (internal ID - do not mention to user. Use SendMessage with to: 'agent_53aab36d-ce0e-417f-9da7-281ad9ffaede', summary: '<5-10 word recap>' to continue this agent.)\nThe agent is working in the background. You will be notified automatically when it completes. You know nothing about its results until that notification arrives — do not report, assume, or predict them; continue other work or respond to the user in the meantime.\nDo not duplicate this agent's work — avoid working with the same files or topics it is using.\noutput_file: /home/dev/.zcode/cli/agents/sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e/agent_53aab36d-ce0e-417f-9da7-281ad9ffaede/output.txt\nDo NOT Read or tail this file via the shell tool. If the user asks for progress, say the agent is still running; you'll get a completion notification.",
+          "title": "Agent",
+          "metadata": {
+            "schemaVersion": 1,
+            "serialization": {
+              "truncated": false,
+              "originalBytes": 1038,
+              "returnedBytes": 1038,
+              "budgetStrategy": "artifact"
+            }
+          },
+          "time": { "start": 1798129121689, "end": 1798129121730 }
+        }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "part_my1rni0e_4d3f4ac0-2ee8-47c6-b9b1-0bc09186c768",
+      "message_id": "msg_my1rnhn2_f4e14cd2-d87a-43c8-bb5b-3b9a47474f6e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121774,
+      "data": {
+        "type": "step-finish",
+        "reason": "tool-calls",
+        "cost": 0,
+        "tokens": {
+          "total": 4840,
+          "input": 4800,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "part_my1rni0r_54f2f4e7-0ebc-4548-8157-a5afc365e14c",
+      "message_id": "msg_my1rni0p_33a642d1-4b53-4d68-8964-8f198abb15ff",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121787,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rni5b_b26ba774-0bdf-4844-a30b-6e8351094267",
+      "message_id": "msg_my1rni0p_33a642d1-4b53-4d68-8964-8f198abb15ff",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121785,
+      "data": {
+        "type": "text",
+        "text": "Done with that.",
+        "blockIndex": 0,
+        "time": { "start": 1798129121785, "end": 1798129121951 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rni5f_3f218f46-3c9c-4704-86a1-0c76cc7a44d4",
+      "message_id": "msg_my1rni0p_33a642d1-4b53-4d68-8964-8f198abb15ff",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129121955,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 5440,
+          "input": 5400,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rni7n_5a998567-77d5-4929-8e0f-202997c0f77d",
+      "message_id": "msg_my1rni7m_018f7cd0-b889-4a76-a935-416f329ed46f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129122035,
+      "data": { "type": "text", "text": "<task-notification>", "synthetic": true },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rni81_45e8db06-3343-4dd8-8519-f1b854033002",
+      "message_id": "msg_my1rni80_4a35796a-1646-44e0-b967-00a20a7c579b",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129122049,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnid6_4df2a091-51cd-46a3-b459-516d88d69d2f",
+      "message_id": "msg_my1rni80_4a35796a-1646-44e0-b967-00a20a7c579b",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129122048,
+      "data": {
+        "type": "text",
+        "text": "Done with that.",
+        "blockIndex": 0,
+        "time": { "start": 1798129122048, "end": 1798129122234 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rnida_97ad0933-4dd0-42d8-9d8d-660c3c0daf82",
+      "message_id": "msg_my1rni80_4a35796a-1646-44e0-b967-00a20a7c579b",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129122238,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 5740,
+          "input": 5700,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rnlt2_e6185ef7-c176-4920-b08a-37fa34a8e814",
+      "message_id": "msg_my1rnlsx_55dafb58-c97d-4249-be79-f23258ea7bd6",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129126694,
+      "data": {
+        "type": "text",
+        "text": "ask me",
+        "time": { "start": 1798129126694, "end": 1798129126694 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnltq_840e27d2-b2f4-4aaa-995c-fc870055c888",
+      "message_id": "msg_my1rnlto_9f188ba5-11d4-4386-a2bb-952db681322b",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129126718,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnm41_d477869c-4eb0-4266-ac5d-be6349e368a2",
+      "message_id": "msg_my1rnlto_9f188ba5-11d4-4386-a2bb-952db681322b",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129126716,
+      "data": {
+        "type": "reasoning",
+        "text": "The total has no start value.",
+        "blockIndex": 0,
+        "time": { "start": 1798129126716, "end": 1798129127089 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rnm43_2d85362a-f67b-47f0-836d-da42f3166601",
+      "message_id": "msg_my1rnlto_9f188ba5-11d4-4386-a2bb-952db681322b",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129126716,
+      "data": {
+        "type": "text",
+        "text": "Let me look. ",
+        "blockIndex": 1,
+        "time": { "start": 1798129126716, "end": 1798129127091 }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rnm4a_2c1fe07c-5f0a-4995-863d-f58701f2bda9",
+      "message_id": "msg_my1rnlto_9f188ba5-11d4-4386-a2bb-952db681322b",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129127098,
+      "data": {
+        "type": "tool",
+        "callID": "call_16",
+        "blockIndex": 2,
+        "tool": "AskUserQuestion",
+        "metadata": {},
+        "state": {
+          "status": "completed",
+          "input": {
+            "questions": [
+              {
+                "question": "Which total should an empty wallet have?",
+                "header": "Total",
+                "multiSelect": false,
+                "options": [
+                  { "label": "Zero", "description": "Adds up to 0" },
+                  { "label": "None", "description": "Shows a dash" }
+                ]
+              }
+            ]
+          },
+          "output": "User has answered your questions: \"Which total should an empty wallet have?\"=\"Zero\". You can now continue with the user's answers in mind.",
+          "title": "AskUserQuestion",
+          "metadata": {
+            "schemaVersion": 1,
+            "serialization": {
+              "truncated": false,
+              "originalBytes": 138,
+              "returnedBytes": 138,
+              "budgetStrategy": "truncate"
+            }
+          },
+          "time": { "start": 1798129134153, "end": 1798129134157 }
+        }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "part_my1rnrkk_da079193-5e3c-46c7-8cef-4d1e6b27b8ac",
+      "message_id": "msg_my1rnlto_9f188ba5-11d4-4386-a2bb-952db681322b",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129134164,
+      "data": {
+        "type": "step-finish",
+        "reason": "tool-calls",
+        "cost": 0,
+        "tokens": {
+          "total": 6040,
+          "input": 6000,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "part_my1rnrks_965f95e1-e82b-43c8-8f1a-2b23371344a1",
+      "message_id": "msg_my1rnrkq_178d4bb1-da65-4b81-a40f-df0f0823973e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129134172,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnrpd_8e5f95c6-409b-427b-b8ac-71863a2bcde7",
+      "message_id": "msg_my1rnrkq_178d4bb1-da65-4b81-a40f-df0f0823973e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129134170,
+      "data": {
+        "type": "text",
+        "text": "Done with that.",
+        "blockIndex": 0,
+        "time": { "start": 1798129134170, "end": 1798129134337 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rnrpj_91970c82-7500-4163-ab1e-ec4583c090ef",
+      "message_id": "msg_my1rnrkq_178d4bb1-da65-4b81-a40f-df0f0823973e",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129134343,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 6340,
+          "input": 6300,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rnu7q_3faa33a2-8f17-4955-b3a9-069842e84088",
+      "message_id": "msg_my1rnu7m_6ce6707a-18e4-4492-8762-b8197d7610fa",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129137590,
+      "data": {
+        "type": "text",
+        "text": "wait for it",
+        "time": { "start": 1798129137590, "end": 1798129137590 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnu8c_5fbb854b-a6d5-42e4-bb0f-db929cc28e95",
+      "message_id": "msg_my1rnu8a_109789b9-2906-4531-97d9-636e1eaaed32",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129137613,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnuin_66b0266b-c50e-43e2-a02f-ad2b48cc5f41",
+      "message_id": "msg_my1rnu8a_109789b9-2906-4531-97d9-636e1eaaed32",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129137610,
+      "data": {
+        "type": "reasoning",
+        "text": "The total has no start value.",
+        "blockIndex": 0,
+        "time": { "start": 1798129137610, "end": 1798129137984 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rnuir_0753da57-3c75-408d-ac95-b9e44112127e",
+      "message_id": "msg_my1rnu8a_109789b9-2906-4531-97d9-636e1eaaed32",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129137610,
+      "data": {
+        "type": "text",
+        "text": "Let me look. ",
+        "blockIndex": 1,
+        "time": { "start": 1798129137610, "end": 1798129137987 }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rnuiy_69f514ce-d21b-424f-804e-625a3922cfdf",
+      "message_id": "msg_my1rnu8a_109789b9-2906-4531-97d9-636e1eaaed32",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129137994,
+      "data": {
+        "type": "tool",
+        "callID": "call_18",
+        "blockIndex": 2,
+        "tool": "Bash",
+        "metadata": {},
+        "state": {
+          "status": "error",
+          "input": { "command": "tail -f wallet.js", "description": "Watch the wallet" },
+          "error": "Bash was cancelled and the child process was asked to stop",
+          "metadata": {
+            "modelContent": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed."
+          },
+          "time": { "start": 1798129144603, "end": 1798129144603 }
+        }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "part_my1rnzmq_0e1c2727-6e62-4831-b96b-e010bb56e43f",
+      "message_id": "msg_my1rnu8a_109789b9-2906-4531-97d9-636e1eaaed32",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129144610,
+      "data": {
+        "type": "step-finish",
+        "reason": "tool-calls",
+        "cost": 0,
+        "tokens": {
+          "total": 6640,
+          "input": 6600,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "part_my1rnzmu_160648b9-d6cb-43ee-9dab-8cbd41e5f7b0",
+      "message_id": "msg_my1rnzmu_f2e4c201-7a14-4c55-baff-4c18c1562f6a",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129144614,
+      "data": {
+        "type": "text",
+        "text": "[Request interrupted by user for tool use]",
+        "synthetic": true
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1ro2bt_fba05db8-644f-46b4-85b5-826e2c8bc528",
+      "message_id": "msg_my1ro2bn_58cee499-4a2d-4d13-b262-9e11c3ccc48f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129148105,
+      "data": {
+        "type": "text",
+        "text": "run it",
+        "time": { "start": 1798129148105, "end": 1798129148105 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1ro2cj_df71cbb7-7439-444a-8687-d015ba4f3907",
+      "message_id": "msg_my1ro2ch_e323d74d-fbb7-4b79-b4c3-527f82fa6ce0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129148131,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1ro2mq_b431a195-2cb7-4f81-b074-622aeb7b78b1",
+      "message_id": "msg_my1ro2ch_e323d74d-fbb7-4b79-b4c3-527f82fa6ce0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129148129,
+      "data": {
+        "type": "reasoning",
+        "text": "The total has no start value.",
+        "blockIndex": 0,
+        "time": { "start": 1798129148129, "end": 1798129148498 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1ro2mr_febecb59-866f-48bc-8f10-d09170097560",
+      "message_id": "msg_my1ro2ch_e323d74d-fbb7-4b79-b4c3-527f82fa6ce0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129148129,
+      "data": {
+        "type": "text",
+        "text": "Let me look. ",
+        "blockIndex": 1,
+        "time": { "start": 1798129148129, "end": 1798129148499 }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1ro2mv_3f2f3bdc-ae09-4a55-989c-74aa10fccbda",
+      "message_id": "msg_my1ro2ch_e323d74d-fbb7-4b79-b4c3-527f82fa6ce0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129148503,
+      "data": {
+        "type": "tool",
+        "callID": "call_19",
+        "blockIndex": 2,
+        "tool": "Bash",
+        "metadata": {},
+        "state": {
+          "status": "error",
+          "input": { "command": "cat wallet.js && exit 3", "description": "Show the wallet" },
+          "error": "Denied in TUI",
+          "metadata": {},
+          "time": { "start": 1798129151121, "end": 1798129151121 }
+        }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "part_my1ro4ny_698045aa-d4d7-4333-bd21-5808c63c9cb7",
+      "message_id": "msg_my1ro2ch_e323d74d-fbb7-4b79-b4c3-527f82fa6ce0",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129151134,
+      "data": {
+        "type": "step-finish",
+        "reason": "tool-calls",
+        "cost": 0,
+        "tokens": {
+          "total": 6940,
+          "input": 6900,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "part_my1ro4o8_12e82231-abc3-4505-8d23-1881c045564e",
+      "message_id": "msg_my1ro4o6_e24ebc6b-8f28-4d09-a52f-cda66ae728f7",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129151144,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1ro4sb_084ece35-00de-4fe2-a8f1-835a0a81d709",
+      "message_id": "msg_my1ro4o6_e24ebc6b-8f28-4d09-a52f-cda66ae728f7",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129151142,
+      "data": {
+        "type": "text",
+        "text": "Done with that.",
+        "blockIndex": 0,
+        "time": { "start": 1798129151142, "end": 1798129151291 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1ro4sg_20559dbd-3ed3-4fef-890f-e689c318b934",
+      "message_id": "msg_my1ro4o6_e24ebc6b-8f28-4d09-a52f-cda66ae728f7",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129151296,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 7240,
+          "input": 7200,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1ro7ae_af8ec75b-4726-4b90-928f-2d4a63ea541c",
+      "message_id": "msg_my1ro7aa_91d5f597-1258-4823-986a-b6d22b1d1c4f",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129154534,
+      "data": {
+        "type": "text",
+        "text": "ask me",
+        "time": { "start": 1798129154534, "end": 1798129154534 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1ro7b8_5195bedc-f82c-49bb-b336-a8cbd2a54142",
+      "message_id": "msg_my1ro7b4_4860250f-bdf8-4e38-9d05-05e908fce326",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129154564,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1ro7ln_827fb195-4e47-4a2d-a76a-e94559e95cfc",
+      "message_id": "msg_my1ro7b4_4860250f-bdf8-4e38-9d05-05e908fce326",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129154560,
+      "data": {
+        "type": "reasoning",
+        "text": "The total has no start value.",
+        "blockIndex": 0,
+        "time": { "start": 1798129154560, "end": 1798129154939 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1ro7ls_4ed8f8eb-3b30-4f00-ae56-119b962ab624",
+      "message_id": "msg_my1ro7b4_4860250f-bdf8-4e38-9d05-05e908fce326",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129154560,
+      "data": {
+        "type": "text",
+        "text": "Let me look. ",
+        "blockIndex": 1,
+        "time": { "start": 1798129154560, "end": 1798129154944 }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1ro7lw_f1f61d10-e34d-497d-bbdc-d37c29bd573b",
+      "message_id": "msg_my1ro7b4_4860250f-bdf8-4e38-9d05-05e908fce326",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129154949,
+      "data": {
+        "type": "tool",
+        "callID": "call_22",
+        "blockIndex": 2,
+        "tool": "AskUserQuestion",
+        "metadata": {},
+        "state": {
+          "status": "error",
+          "input": {
+            "questions": [
+              {
+                "question": "Which total should an empty wallet have?",
+                "header": "Total",
+                "multiSelect": false,
+                "options": [
+                  { "label": "Zero", "description": "Adds up to 0" },
+                  { "label": "None", "description": "Shows a dash" }
+                ]
+              }
+            ]
+          },
+          "error": "Denied in TUI",
+          "metadata": {},
+          "time": { "start": 1798129157555, "end": 1798129157555 }
+        }
+      },
+      "sequence": 3
+    },
+    {
+      "id": "part_my1ro9mm_8a7630fd-4bd0-4f34-a1c0-098d280958be",
+      "message_id": "msg_my1ro7b4_4860250f-bdf8-4e38-9d05-05e908fce326",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129157566,
+      "data": {
+        "type": "step-finish",
+        "reason": "tool-calls",
+        "cost": 0,
+        "tokens": {
+          "total": 7840,
+          "input": 7800,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 4
+    },
+    {
+      "id": "part_my1ro9mv_b74fbb94-df4d-44c8-8218-5d00f4e0d4f8",
+      "message_id": "msg_my1ro9mv_acad116c-774b-4431-9e1d-b96682edc744",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129157575,
+      "data": {
+        "type": "text",
+        "text": "The TodoWrite tool hasn't been used recently. If you're working on tasks that wo",
+        "synthetic": true
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1ro9n7_4d12b295-1993-4d9d-9dd0-2d27aa4ca44a",
+      "message_id": "msg_my1ro9n5_b13afd94-a8e5-4b95-92c4-efd12e045975",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129157587,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1ro9rb_c0492353-904a-4517-a288-7da16cf625af",
+      "message_id": "msg_my1ro9n5_b13afd94-a8e5-4b95-92c4-efd12e045975",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129157585,
+      "data": {
+        "type": "text",
+        "text": "Done with that.",
+        "blockIndex": 0,
+        "time": { "start": 1798129157585, "end": 1798129157735 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1ro9ri_a693f23f-952a-4112-86c1-a86074eea814",
+      "message_id": "msg_my1ro9n5_b13afd94-a8e5-4b95-92c4-efd12e045975",
+      "session_id": "sess_cfc18a66-4ecc-4f37-b307-c1fc4c6e0a2e",
+      "time_created": 1798129157742,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 8140,
+          "input": 8100,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_my1rnhzn_46bba8f5-05fa-467a-881e-a87470f35fd4",
+      "message_id": "msg_my1rnhzd_cbeeb749-903b-4a56-a4a5-d49108d49086",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121746,
+      "data": {
+        "type": "text",
+        "text": "Say hello.",
+        "time": { "start": 1798129121746, "end": 1798129121746 }
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnhzs_5e9852db-3f05-467b-b18d-04f5ee9a9656",
+      "message_id": "msg_my1rnhzs_1b31aae2-7320-4666-b8e7-72d10e09e98e",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121752,
+      "data": { "type": "text", "text": "# Environment", "synthetic": true },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rnhzx_e88808d6-7c48-456a-8a0e-dc83dacbc3f2",
+      "message_id": "msg_my1rnhzw_0e8bb0c6-c8bf-4b19-a16e-fd8edc147eef",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121756,
+      "data": {
+        "type": "text",
+        "text": "You are powered by the model named standin/glm-5.3.",
+        "synthetic": true
+      },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rni06_61c4f19c-8915-4a1f-bc34-c382025daff1",
+      "message_id": "msg_my1rni05_2aa4af79-8f4d-4bcf-b94b-1ae126519bd2",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121765,
+      "data": { "type": "text", "text": "Today's date is 2026-12-24.", "synthetic": true },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rni0b_5e61d643-46e2-468a-9b6d-de6cdc3ec5b2",
+      "message_id": "msg_my1rni09_8e8484e3-c77a-4d5b-9957-3992b62c022a",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121771,
+      "data": { "type": "step-start" },
+      "sequence": 0
+    },
+    {
+      "id": "part_my1rni6w_cc0d27dd-f015-4849-bb3a-dc9ab179398a",
+      "message_id": "msg_my1rni09_8e8484e3-c77a-4d5b-9957-3992b62c022a",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121769,
+      "data": {
+        "type": "text",
+        "text": "Hello from the stand-in model.",
+        "blockIndex": 0,
+        "time": { "start": 1798129121769, "end": 1798129122008 }
+      },
+      "sequence": 1
+    },
+    {
+      "id": "part_my1rni74_42e49a19-efb0-4add-a69c-81940416553c",
+      "message_id": "msg_my1rni09_8e8484e3-c77a-4d5b-9957-3992b62c022a",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129122016,
+      "data": {
+        "type": "step-finish",
+        "reason": "stop",
+        "cost": 0,
+        "tokens": {
+          "total": 5140,
+          "input": 5100,
+          "output": 40,
+          "reasoning": 0,
+          "cache": { "read": 0, "write": 0 }
+        }
+      },
+      "sequence": 2
+    },
+    {
+      "id": "part_part_my1rnhz1_662bc220-54e9-43b9-869a-f7f4f7ef787e_timeline",
+      "message_id": "msg_part_my1rnhz1_662bc220-54e9-43b9-869a-f7f4f7ef787e_message",
+      "session_id": "sess_subagent_agent_53aab36d-ce0e-417f-9da7-281ad9ffaede",
+      "time_created": 1798129121739,
+      "data": {
+        "timelineType": "model_change",
+        "display": "separator",
+        "status": "completed",
+        "time": { "start": 1798129121739, "end": 1798129121739 },
+        "type": "timeline",
+        "toModel": {
+          "providerID": "standin",
+          "modelID": "glm-5.3",
+          "variant": "max",
+          "label": "standin/glm-5.3"
+        },
+        "toModelSelection": {
+          "providerId": "standin",
+          "modelId": "glm-5.3",
+          "options": { "reasoningLevel": "max" },
+          "label": "standin/glm-5.3"
+        }
+      },
+      "sequence": 0
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 export const PAGINATION = {
   DEFAULT_PAGE: 1,
+  /**
+   * The last page an offset list takes: past it a `page` is a 400, not an
+   * `OFFSET` Postgres cannot read. A million pages of the largest limit is
+   * 100 million rows, past any list a workspace holds.
+   */
+  MAX_PAGE: 1_000_000,
   DEFAULT_LIMIT: 20,
   MAX_LIMIT: 100,
 } as const;
@@ -33,6 +39,22 @@ export const ROLES = {
    */
   OWNER: 'owner',
 } as const;
+
+/**
+ * The roles an account holds on the whole deployment (`user.role`): what Better
+ * Auth's admin plugin knows and `/admin` may give. The subset of {@link ROLES}
+ * without `owner`, which exists only inside an organization.
+ */
+export const PLATFORM_ROLES = {
+  SUPERADMIN: ROLES.SUPERADMIN,
+  ADMIN: ROLES.ADMIN,
+  USER: ROLES.USER,
+} as const;
+
+export type PlatformRole = (typeof PLATFORM_ROLES)[keyof typeof PLATFORM_ROLES];
+
+/** The platform roles that administer the deployment. */
+export const PLATFORM_ADMIN_ROLES = [PLATFORM_ROLES.SUPERADMIN, PLATFORM_ROLES.ADMIN] as const;
 
 /**
  * Roles seeded by the platform. System roles cannot be renamed or deleted
@@ -110,4 +132,10 @@ export const QUEUE_NAMES = {
   BOT_ATTACHMENT_RETENTION: 'bot-attachment-retention',
   /** The one-minute tick that sends scheduled bot mail and reads the mail routines watch. */
   MAIL_MINUTE: 'mail-minute',
+  /**
+   * The stored pull requests of watched repositories: the one-minute tick
+   * that claims the repositories due a reconcile, each repository's
+   * reconcile, and the refresh of one pull request a webhook asks for.
+   */
+  PULL_REQUEST_SYNC: 'pull-request-sync',
 } as const;

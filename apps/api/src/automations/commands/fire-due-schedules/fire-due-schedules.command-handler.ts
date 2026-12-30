@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type {
@@ -8,13 +9,11 @@ import type {
   FiringContext,
   TriggerCandidate,
 } from '../../database/automation.repository.port';
-import { AutomationRunEntity } from '../../domain/automation-run.entity';
-import { firstRefusal, missedSlotGuard, rateGuard } from '../../domain/fire-guard.policy';
-import { scheduleCauseSummary } from '../../domain/run-launch.policy';
-import { nextFireOf } from '../../domain/trigger-config.policy';
+import { AutomationRunEntity } from '../../domain/runs/automation-run.entity';
+import { firstRefusal, missedSlotGuard, rateGuard } from '../../domain/runs/fire-guard.policy';
+import { scheduleCauseSummary } from '../../domain/runs/run-launch.policy';
+import { nextFireOf } from '../../domain/triggers/trigger-config.policy';
 import { FireDueSchedulesCommand } from './fire-due-schedules.command';
-
-const HOUR = 60 * 60 * 1000;
 
 /**
  * The scheduler. The database is the truth: due triggers are claimed
@@ -39,7 +38,7 @@ export class FireDueSchedulesCommandHandler
     const queued = await this.automations.fireDueSchedules(
       now,
       this.limits.schedulerBatch,
-      new Date(now.getTime() - HOUR),
+      Time.fromDate(now).subtract(Duration.hours(1)).toDate(),
       (candidate, scheduledFor, context) => this.decide(candidate, scheduledFor, context, now),
       command.metadata.correlationId,
     );

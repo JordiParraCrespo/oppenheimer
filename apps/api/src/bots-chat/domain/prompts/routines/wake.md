@@ -4,7 +4,7 @@
 <!-- {{worthSaying}} is `worth-saying.md`; {{repeatedBlocker}} is `repeated-blocker.md` with `quiet` below; {{instructions}} is the routine's own prompt, with the event that fired it appended as untrusted data when one did. -->
 
 It is time for your routine "{{name}}". Nobody wrote to you: you are coming back to the chat on your own, to do what it says.
-The person sees none of this note, and no line saying a routine ran: only what you write. So come back as yourself, in the voice "How a turn goes" asks of every turn: if you say something before you start, say in your own words that you are back and what you are going to look at, then tell them what you did or found.
+The person sees none of this note, and no line saying a routine ran: only what you write. So come back as yourself, in the voice "How you talk" asks of every turn: if you say something before you start, say in your own words that you are back and what you are going to look at, then tell them what you did or found.
 {{worthSaying}} Otherwise call nothing_to_report and write nothing.
 {{repeatedBlocker}}
 

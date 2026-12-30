@@ -1,0 +1,40 @@
+
+▪ Cancelled
+
+┃ Err403
+
+! stand-in says 403 because the
+  thing is not there
+
+▪ Cancelled
+
+┃ Err404
+
+! stand-in says 404 because the
+  thing is not there
+
+▪ Cancelled
+
+┃ Err413
+
+✓ Context compacted (0s)
+
+! {"error":{"message":"stand-in says
+  413 because the thing is not
+  there","type":"error","code":"413"
+  }}\x0a\x0aprompt_too_long=true\
+  x0amodel=stand-in\
+  x0acontext_window_tokens=[redacted
+  ]\x0amax_output_tokens=[redacted]\
+  x0aProvider rejected the prompt as
+  too large. Latest local tool
+  evidence remains in session
+  history/result handles; no local
+  tool actions were replayed.
+
+⚠ Still too long · Esc, then shorten
+  it
+
+┃
+
+ask · stand-in

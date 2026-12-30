@@ -14,21 +14,21 @@ import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import { BotMapper } from '../../bots/bot.mapper';
-import { BotDocumentMapper } from '../../bots/bot-document.mapper';
-import { BotMemoryFactMapper } from '../../bots/bot-memory-fact.mapper';
-import { BotSkillMapper } from '../../bots/bot-skill.mapper';
+import { BotMapper } from '../../bots/database/bot.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
+import { BotDocumentMapper } from '../../bots/database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
+import { BotMemoryFactMapper } from '../../bots/database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from '../../bots/database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from '../../bots/database/bot-memory-fact.repository';
+import { BotSkillMapper } from '../../bots/database/bot-skill.mapper';
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { type BotActor, userActor } from '../../bots/domain/bot.types';
-import { BotDocumentEntity } from '../../bots/domain/bot-document.entity';
-import { BotMemoryFactEntity } from '../../bots/domain/bot-memory-fact.entity';
-import { BotMemoryDreamMapper } from '../bot-memory-dream.mapper';
+import { BotDocumentEntity } from '../../bots/domain/documents/bot-document.entity';
+import { BotMemoryFactEntity } from '../../bots/domain/memory/bot-memory-fact.entity';
+import { BotMemoryDreamMapper } from '../database/bot-memory-dream.mapper';
 import { BotMemoryDreamOrmEntity } from '../database/bot-memory-dream.orm-entity';
 import { BotMemoryDreamRepository } from '../database/bot-memory-dream.repository';
 import type { DreamWrite } from '../database/bot-memory-dream.repository.port';
@@ -315,5 +315,29 @@ describe('BotMemoryDreamRepository (integration)', () => {
     );
     expect(staged).toHaveLength(1);
     expect(await dreams.stageDream(organizationId, ada.id, 0, null)).toBe(true);
+  });
+
+  it('claims the curator’s day on the bot, apart from the dream’s, so a second turn stages none', async () => {
+    const ada = await createBot();
+    const day = 24 * 60 * 60 * 1000;
+    const timing = { intervalMs: day, delayMs: 30 * 60 * 1000 };
+    const due = (intervalMs = day) => dreams.isCurationDue(organizationId, ada.id, intervalMs);
+
+    // Asking claims nothing; the staging does, and the answer follows it.
+    expect([await due(), await due()]).toEqual([true, true]);
+    expect(await dreams.isCurationDue(randomUUID(), ada.id, day)).toBe(false);
+    expect(await dreams.stageCuration(organizationId, ada.id, timing, null)).toBe(true);
+    expect([await due(), await due(0)]).toEqual([false, true]);
+    expect(await dreams.stageCuration(organizationId, ada.id, timing, null)).toBe(false);
+    const staged: { eventName: string; availableAt: Date }[] = await dataSource.query(
+      `SELECT "eventName", "availableAt" FROM outbox_message WHERE "aggregateId" = $1 AND topic = 'bot-dreams'`,
+      [ada.id],
+    );
+    expect(staged.map((row) => row.eventName)).toEqual(['curate-bot-skills']);
+    expect(new Date(staged[0].availableAt).getTime()).toBeGreaterThan(Date.now() + 20 * 60 * 1000);
+    // The dream's day and its count of memory writes are untouched.
+    expect((await dreams.weigh(organizationId, ada.id)).lastDreamAt).toBeNull();
+    expect(await dreams.stageDream(organizationId, ada.id, day, null)).toBe(true);
+    expect(await dreams.stageCuration(organizationId, randomUUID(), timing, null)).toBe(false);
   });
 });

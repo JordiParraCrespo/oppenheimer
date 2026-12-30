@@ -2,6 +2,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { loggedError } from '@oppenheimer/backend-core';
 import { BROWSER_ATTACH_PATH, BrowserAttachGateway } from './browser-attach.gateway';
 import { DESKTOP_ATTACH_PATH, DesktopAttachGateway } from './desktop-attach.gateway';
 import { RUNNER_LINK_PATH, RunnerLinkGateway } from './runner-link.gateway';
@@ -57,7 +58,7 @@ export class RelayUpgradeGateway implements OnApplicationBootstrap {
     // peer that resets while a gateway awaits (the runner's assertion) would
     // otherwise raise an 'error' nobody hears, which takes the process down.
     socket.on('error', (error) => {
-      this.logger.debug({ message: 'upgrade socket error', pathname, error: error.message });
+      this.logger.debug({ message: 'upgrade socket error', pathname, error: loggedError(error) });
     });
     try {
       switch (pathname) {
@@ -74,7 +75,7 @@ export class RelayUpgradeGateway implements OnApplicationBootstrap {
           refuseUpgrade(socket, 404, 'no such socket');
       }
     } catch (error) {
-      this.logger.error({ message: 'upgrade failed', pathname, error: String(error) });
+      this.logger.error({ message: 'upgrade failed', pathname, error: loggedError(error) });
       refuseUpgrade(socket, 500, 'upgrade failed');
     }
   }

@@ -7,18 +7,20 @@ import {
   BOT_FACE_MOUTHS,
   BOT_PERMISSIONS,
   BOT_PROVIDERS,
+  BOT_RUNTIMES,
   BOT_SECTIONS,
   BOT_URGENT_CHANNELS,
   type BotAvatarColor,
   type BotFace,
   type BotPermission,
   type BotProvider,
+  type BotRuntime,
   type BotSection,
   type BotUrgentChannel,
 } from '@oppenheimer/shared';
 import { SESSION_EFFORTS, type SessionEffort } from '@oppenheimer/shared/agents';
 
-/** The face a bot's owner picked: its hat, eyes and mouth. */
+/** The drawn face a bot had before it was a character: its hat, eyes and mouth. */
 export class BotFaceDto {
   @ApiProperty({ enum: BOT_FACE_HATS })
   hat!: BotFace['hat'];
@@ -42,14 +44,16 @@ export class BotResponseDto {
 
   @ApiProperty({
     enum: BOT_AVATAR_COLORS,
-    description: 'The colour its face is drawn in.',
+    description:
+      'Its avatar colour, which is the character it is: Meitner (mint), Oppie (tangerine), Albert (snow), Bohr (sky), Curie (lilac), Noether (lemon), Feynman (coral) or Wu (moss).',
   })
   avatarColor!: BotAvatarColor;
 
   @ApiProperty({
     type: BotFaceDto,
     nullable: true,
-    description: 'The face its owner picked; null wears the one its id picks.',
+    description:
+      'A drawn face picked before bots were characters; null when none was. The console no longer shows it.',
   })
   avatarFace!: BotFaceDto | null;
 
@@ -103,6 +107,13 @@ export class BotResponseDto {
 
   @ApiProperty({ description: 'Whether what it decides to remember is saved without asking.' })
   learnAutomatically!: boolean;
+
+  @ApiProperty({
+    enum: BOT_RUNTIMES,
+    description:
+      'Where its owner turns run: `oppenheimer`, in the API, or `host`, as Claude Code in its own folder on its home host.',
+  })
+  runtime!: BotRuntime;
 
   @ApiProperty({
     enum: BOT_URGENT_CHANNELS,

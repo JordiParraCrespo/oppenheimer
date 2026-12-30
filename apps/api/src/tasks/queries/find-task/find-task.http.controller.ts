@@ -19,7 +19,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { TaskEntity } from '../../domain/task.entity';
 import { TaskResponseDto } from '../../dtos/task.response.dto';
-import { TaskMapper } from '../../task.mapper';
+import { TaskResponseMapper } from '../../dtos/task-response.mapper';
 import { FindTaskQuery } from './find-task.query';
 
 @ApiTags('Tasks')
@@ -31,14 +31,18 @@ import { FindTaskQuery } from './find-task.query';
 export class FindTaskHttpController {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly mapper: TaskMapper,
+    private readonly mapper: TaskResponseMapper,
   ) {}
 
   @Get(':id')
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Task' })
   @RequireScopes('tasks:read')
-  @ApiOperation({ summary: 'Read one task, with the sessions on it' })
+  @ApiOperation({
+    summary: 'Read one task, with the sessions on it',
+    description:
+      'The task with the ids of the sessions attached to it and its `version`, which a write sends back to change the task only if nobody else has.',
+  })
   @ApiResponse({ status: 200, type: TaskResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Task not found', code: 'TASKS_001' })
   async find(

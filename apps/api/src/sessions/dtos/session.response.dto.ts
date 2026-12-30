@@ -5,6 +5,7 @@ import type {
   CloudAgentStatus,
   SessionAgentId,
   SessionEffortDto,
+  SessionHostReadState,
   SessionPermissionDto,
   SessionPlace,
 } from '@oppenheimer/shared';
@@ -14,6 +15,7 @@ import {
   SESSION_AGENT_IDS,
   SESSION_EFFORTS,
   SESSION_GROUPS,
+  SESSION_HOST_READ_STATES,
   SESSION_PERMISSIONS,
   SESSION_PLACES,
   SESSION_STATES,
@@ -266,7 +268,7 @@ export class SessionResponseDto {
   @ApiProperty({
     enum: SESSION_PLACES,
     description:
-      "Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written (`product/design/sessions/session-places.md`), or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).",
+      "Where the session runs: `worktree`, a checkout the runner made for each repository, `folder`, a folder already on the host, where nothing is cloned or written, or `cloud`, a vendor's cloud: Claude Code's, started from the host and living on claude.ai/code, or one the control plane launched with no host (Cursor's, with `cloud` set).",
     example: 'worktree',
   })
   place!: SessionPlace;
@@ -295,7 +297,7 @@ export class SessionResponseDto {
   @ApiProperty({
     enum: SESSION_GROUPS,
     description:
-      'The derived group the sidebar dot shows, computed from the row by `sessionGroup` (`product/design/foundations/control-plane.md`).',
+      'The derived group the sidebar dot shows, computed from the row by `sessionGroup`.',
   })
   state!: (typeof SESSION_GROUPS)[number];
 
@@ -323,7 +325,7 @@ export class SessionResponseDto {
 
   @ApiPropertyOptional({
     description:
-      'When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox, `product/design/console/inbox.md` §3).',
+      'When the agent entered the state it was last observed in (`blocked`, `working`…); null until a second report of that state is recorded. A blocked wait is named by it (the Inbox).',
     nullable: true,
     type: Date,
   })
@@ -367,6 +369,15 @@ export class SessionResponseDto {
       'The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted.',
   })
   botId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The session whose agent started this one (`runner sessions run`), which the console lists it under. Null for a session a person, a bot, a script or an automation started, and once that session’s row is gone.',
+  })
+  parentSessionId!: string | null;
 
   @ApiProperty({
     type: String,
@@ -540,19 +551,6 @@ export class AttachTicketResponseDto {
   window!: number;
 }
 
-export class SessionPreviewResponseDto {
-  @ApiProperty({
-    description:
-      "Where the preview opens: the port's own origin under the deployment's preview domain, carrying a single-use ticket that lives 60 seconds. Open it in the Browser tab's frame or a tab of its own; the origin keeps the reader in a cookie of its own from there.",
-    example:
-      'http://p5173-3f0d9e2c6a4b4e9a9c3d7b1e5a2f8c40.preview.localhost:3011/__oppenheimer/enter?ticket=…&path=%2F&embed=1',
-  })
-  url!: string;
-
-  @ApiProperty({ description: 'The ticket in `url` is refused after this.' })
-  expiresAt!: Date;
-}
-
 /** `POST /sessions/{id}/prompt`: where the prompt landed in the log, and the session. */
 export class SentSessionPromptResponseDto {
   @ApiProperty({
@@ -604,11 +602,11 @@ export class SessionTerminalWindowDto {
 
 export class SessionWindowsResponseDto {
   @ApiProperty({
-    enum: ['listed', 'host_offline', 'not_supported'],
+    enum: SESSION_HOST_READ_STATES,
     description:
       '`listed`: `windows` is what the session holds now. `host_offline`: the host has no link. `not_supported`: its runner cannot list them.',
   })
-  state!: 'listed' | 'host_offline' | 'not_supported';
+  state!: SessionHostReadState;
 
   @ApiProperty({
     type: [SessionTerminalWindowDto],
@@ -634,27 +632,4 @@ export class ClosedSessionWindowResponseDto {
     description: 'The session’s tmux windows left, in index order.',
   })
   windows!: SessionTerminalWindowDto[];
-}
-
-export class SessionPortDto {
-  @ApiProperty({ example: 5173 })
-  port!: number;
-
-  @ApiProperty({ required: false, description: 'The command listening on it.', example: 'node' })
-  process?: string;
-}
-
-export class SessionPortsResponseDto {
-  @ApiProperty({
-    enum: ['listed', 'host_offline', 'not_supported'],
-    description:
-      '`listed`: `ports` is what the session listens on now. `host_offline`: the host has no link. `not_supported`: its runner cannot list ports.',
-  })
-  state!: 'listed' | 'host_offline' | 'not_supported';
-
-  @ApiProperty({
-    type: [SessionPortDto],
-    description: 'The TCP ports the session’s own processes listen on, from 1024 up, in order.',
-  })
-  ports!: SessionPortDto[];
 }

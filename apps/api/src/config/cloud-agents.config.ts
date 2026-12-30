@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv } from './env';
 
@@ -16,7 +17,7 @@ const schema = z.object({
    * Cursor's API, defaulted rather than optional: a deployment talks to
    * Cursor, and this is the seam an end-to-end run points at a stub.
    */
-  cursorApiUrl: z.string().url().default('https://api.cursor.com'),
+  cursorApiUrl: absoluteUrlSchema.default('https://api.cursor.com'),
 });
 
 export const cloudAgentsConfig = registerAs('cloudAgents', () =>

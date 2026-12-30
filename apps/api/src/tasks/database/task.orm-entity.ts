@@ -27,11 +27,15 @@ import {
 @Entity('task')
 @Unique('UQ_task_rank', ['organizationId', 'status', 'rank'])
 @Unique('UQ_task_organization_id', ['organizationId', 'id'])
-@Index('IDX_task_project', ['organizationId', 'projectId'])
+@Index('IDX_task_project_column', ['organizationId', 'projectId', 'status', 'rank'])
 @Index('IDX_task_milestone', ['organizationId', 'milestoneId', 'projectId'], {
   where: '"milestoneId" IS NOT NULL',
 })
 @Index('IDX_task_due', ['organizationId', 'dueDate'], { where: '"dueDate" IS NOT NULL' })
+@Index('IDX_task_focus', ['organizationId', 'focusDate'], { where: '"focusDate" IS NOT NULL' })
+@Index('IDX_task_awaiting_triage', ['organizationId', 'status', 'rank'], {
+  where: `"triagedAt" IS NULL AND status <> 'done'`,
+})
 @Index('IDX_task_created_by', ['createdByUserId'], { where: '"createdByUserId" IS NOT NULL' })
 @Check('CHK_task_status', `"status" IN ('todo', 'doing', 'review', 'done')`)
 @Check('CHK_task_due_time', `"dueTime" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`)

@@ -51,7 +51,7 @@ describe('BotEntity', () => {
 
   it('shows in no section until named, and keeps a set of them in catalog order', () => {
     expect(newBot().sections).toEqual([]);
-    expect(newBot({ sections: ['pulls', 'sessions'] }).sections).toEqual(['sessions', 'pulls']);
+    expect(newBot({ sections: ['plan', 'sessions'] }).sections).toEqual(['sessions', 'plan']);
     const bot = BotEntity.create({ id: randomUUID(), props: { ...newBot().getProps() } });
     bot.edit({ sections: ['plan', 'automations', 'plan'] });
     expect(bot.sections).toEqual(['automations', 'plan']);

@@ -3,42 +3,48 @@
  * and what it waits for. Building the list runs nothing, so the selection is
  * testable (`plan.test.mjs`); `run.mjs` executes it.
  *
- * A step is `{ id, job, name, command, args, env?, after? }`. Steps of one job
- * run in order and the job stops at its first failure; jobs run side by side.
- * `after` names steps of other jobs this one waits for, and a step whose wait
- * failed does not run. The waits are what keeps two Turborepo runs from
- * building the same package at once: `test/turbo build` is the one build, and
- * everything that reads `dist/` waits for it.
+ * A step is `{ id, job, name, command, args, env?, after?, lane? }`. The steps of
+ * a job, or of a lane of it, run in order and stop at the first that fails; jobs
+ * run side by side, and so do the lanes of one. `after` names steps of other jobs
+ * this one waits for, and a step whose wait failed does not run. The waits are
+ * what keeps two Turborepo runs from building the same package at once:
+ * `test/turbo build` is the one build, and everything that reads `dist/` waits
+ * for it.
  */
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isTool } from './selection.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export const JOBS = ['lint', 'evals', 'go', 'test', 'services', 'integration', 'e2e'];
-/** The jobs `--skip` accepts; `services` follows from integration and e2e. */
+/** The jobs `--skip` accepts; `services`, the one other, follows from integration and e2e. */
 export const SKIPPABLE = ['lint', 'evals', 'go', 'test', 'integration', 'e2e'];
 
 const BUILD = 'test/turbo build';
+/** What builds the stack's API when the job above is skipped. */
+const BUILD_API = 'services/build the API';
+const REACHED = 'Console tests the change reaches';
+/** The step that runs the unit tests: the console's reached ones, or every selected package's. */
+const unitTests = (consoleFiles) => `test/${consoleFiles ? REACHED : 'turbo test'}`;
+const GOVULNCHECK = 'golang.org/x/vuln/cmd/govulncheck@v1.11.0';
 
-// oppenheimer:begin extension
 /**
- * The extension's Playwright suite. With `CI_EXTENSION_IN_DOCKER` set it runs
+ * A package's own Playwright suite, the one in `dir`. With `CI_EXTENSION_IN_DOCKER` set it runs
  * in Playwright's own image for the installed version, which carries Chromium
  * and the system libraries it loads: the CI runner has neither, nor the root
  * to install them. The checkout is mounted at its own path so the hoisted
  * node_modules resolve, and the container runs as this user so what it
  * writes stays ours.
  */
-function extensionSuite(env) {
+function browserSuite(name, dir, env) {
   if (!env.CI_EXTENSION_IN_DOCKER) {
-    return ['pnpm', ['--filter', '@oppenheimer/extension', 'e2e']];
+    return ['pnpm', ['--filter', name, 'e2e']];
   }
-  const dir = join(ROOT, 'apps', 'extension');
-  // Resolved as the extension resolves it: the linker hoists it to the root.
+  // Resolved as the package resolves it: the linker hoists it to the root.
   const locate = createRequire(join(dir, 'package.json')).resolve;
   const { version } = JSON.parse(readFileSync(locate('@playwright/test/package.json'), 'utf8'));
   const user = `${process.getuid()}:${process.getgid()}`;
@@ -47,21 +53,60 @@ function extensionSuite(env) {
   const run = ['run', '--rm', '--ipc=host', '--user', user, '-e', 'HOME=/tmp', '-v', mount];
   return ['docker', [...run, '-w', dir, image, 'node', locate('@playwright/test/cli'), 'test']];
 }
-// oppenheimer:end extension
+
+/**
+ * How many packages' tests run at a time, rather than the fifteen of `turbo.json`:
+ * each runs its own pool of workers. On GitHub's VM two, since many at once starved
+ * it until a test on the real clock ran past its timeout and the runner was lost
+ * (main-red #1066, as #595 was for every job at once). A contributor's machine takes
+ * half its cores, unless `TURBO_CONCURRENCY` says otherwise: with all fifteen, four
+ * cores time tests out too.
+ */
+function testConcurrency(env, cores) {
+  if (env.GITHUB_ACTIONS) return ['--concurrency=2'];
+  if (env.TURBO_CONCURRENCY) return [];
+  return [`--concurrency=${Math.max(2, Math.floor(cores / 2))}`];
+}
+
+const AGENTS_SDK = '@oppenheimer/agents-sdk';
 const STACK_UP = 'services/stack up';
 
 /**
  * @param {object} selection  `affected.mjs`'s outputs: scope, packages,
- *   filters, lintOnly (the changed files only the lint job reads), apiSuites
- *   (false when the API is affected only through copy it never reads)
+ *   filters, lintOnly (the changed files that the lint job reads and that force
+ *   no full run), apiSuites (false when nothing that the API's suites check has
+ *   changed), go (false when nothing the Go job reads changed, though a package
+ *   it covers is affected), auditEval (false when nothing the frontend audit
+ *   eval runs changed),
+ *   consoleFiles (the changed console sources, when they are all that needs
+ *   the console's tests; null runs the whole suite)
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
- *   left out; env: the environment (`CI_EXTENSION_IN_DOCKER`, and
+ *   left out; fresh: reuse no test result of an earlier run; cores: the
+ *   machine's; env: the environment (`CI_EXTENSION_IN_DOCKER`, and
  *   `GITHUB_ACTIONS`, which caps the unit tests' concurrency)
  */
 export function plan(
-  { scope, packages, filters, lintOnly = [], apiSuites = true },
-  { dirty = false, skip = new Set(), env = process.env } = {},
+  {
+    scope,
+    packages,
+    filters,
+    lintOnly = [],
+    apiSuites = true,
+    go = true,
+    auditEval = true,
+    consoleFiles = null,
+  },
+  {
+    dirty = false,
+    skip = new Set(),
+    fresh = false,
+    env = process.env,
+    cores = availableParallelism(),
+  } = {},
 ) {
+  // Runs a task whose saved result Turborepo could replay. `--only`, since
+  // `--force` alone would build the dependencies again, beside the one build.
+  const force = fresh ? ['--force', '--only'] : [];
   const touches = (name) => packages.includes(name);
   const any = packages.length > 0;
   const steps = [];
@@ -69,80 +114,114 @@ export function plan(
     if (skip.has(job)) return;
     steps.push({ id: `${job}/${name}`, job, name, command, args, ...extra });
   };
-  /** Waits for the build, when this run has one. */
-  const afterBuild = () => (any && !dirty && !skip.has('test') ? { after: [BUILD] } : {});
 
   const apiChanged = touches('@oppenheimer/api') && apiSuites;
   const needsIntegration = !dirty && apiChanged && !skip.has('integration');
-  // oppenheimer:begin e2e
   const needsE2e = !dirty && (apiChanged || touches('@oppenheimer/e2e')) && !skip.has('e2e');
-  // oppenheimer:end e2e
   const needsStack = needsIntegration || needsE2e;
-  // The backend packages' declarations, checked whatever else the diff touched.
-  const needsPublicApi =
-    scope === 'all' || packages.some((name) => name.startsWith('@oppenheimer/backend-'));
 
-  // lint — always.
+  /** The step that builds: the test job's, or the stack's own when that job is skipped. */
+  const findBuildStep = () => {
+    if (!any || dirty) return null;
+    if (!skip.has('test')) return BUILD;
+    return needsStack ? BUILD_API : null;
+  };
+  const buildStep = findBuildStep();
+  /** Waits for the build, when this run has one. */
+  const afterBuild = () => (buildStep ? { after: [buildStep] } : {});
+
+  // The backend packages' and the agents SDK's declarations, checked whatever else the diff touched.
+  const needsPublicApi =
+    scope === 'all' ||
+    touches(AGENTS_SDK) ||
+    packages.some((name) => name.startsWith('@oppenheimer/backend-'));
+
+  // `apps/api/openapi.json` and the client generated from it: the API side
+  // and the client side can each go stale alone.
+  const needsApiClient = apiChanged || touches('@oppenheimer/api-client');
+
+  // The tests of our own tools take minutes, and only a change of a tool breaks them.
+  const toolsChanged = scope === 'all' || lintOnly.some(isTool);
+  // The evals start some of the tools, and this pipeline's own tests read both, and the scripts
+  // of the root package.json.
+  const evalsChanged =
+    toolsChanged || lintOnly.some((file) => /^(scripts\/evals\/|package\.json$)/.test(file));
+
+  // The checks that read the API alone have nothing to say about a change to
+  // the console; an edit to a check itself (`lintOnly`) runs them all.
+  const backend = scope === 'all' || lintOnly.length > 0 || apiChanged || needsPublicApi;
+
+  // lint — always. Its steps are independent reads of the tree, so they run in
+  // lanes: one after another they were the longest job of a small change.
   // `pnpm check` is the contributor's command and writes the fixes it can; a
   // drift Biome could fix would then pass. Check without writing.
   add('lint', 'Biome', 'pnpm', ['exec', 'biome', 'check', '.']);
   add('lint', 'pnpm check:biome-plugins', 'pnpm', ['check:biome-plugins']);
-  // oppenheimer:begin web|web-showcase
   add('lint', 'Design-system lint (reports, never fails)', 'pnpm', ['lint:design']);
-  // oppenheimer:end web|web-showcase
-  add('lint', 'API structure', 'pnpm', ['check:api-structure']);
+  if (backend) add('lint', 'API structure', 'pnpm', ['check:api-structure'], { lane: 'lint api' });
   // What a model is told is prose in a module's prompt files, never a sentence in its code.
-  add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings']);
+  if (backend)
+    add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings'], { lane: 'lint api' });
   // The comment standard (`.claude/skills/deslop/SKILL.md`): its five mechanical shapes.
-  add('lint', 'Comment standard', 'pnpm', ['check:comments']);
+  add('lint', 'Comment standard', 'pnpm', ['check:comments'], { lane: 'lint repo' });
+  // The written rules a script can see (`scripts/practices/`), against ledgers of
+  // the old breaches. With them, the tests of our tools that read the repository: any
+  // branch can break one.
+  add('lint', 'Practices', 'pnpm', ['check:practices'], { lane: 'lint practices' });
+  if (toolsChanged) {
+    // The practices one by one.
+    add('lint', 'Tests of the practices', 'pnpm', ['test:practices'], { lane: 'lint practices' });
+    // What the hooks of an agent's session (`.agents/hooks/`) refuse and let through, case by case.
+    add('lint', 'Agent hooks', 'pnpm', ['check:hooks'], { lane: 'lint repo' });
+  }
+  // Which workspace package may depend on which: a new edge joins the list or fails. With it,
+  // two tests that read files of several packages, so any branch can break one: of `.env.example`,
+  // and of the two copies of the cloud chat hook.
+  add('lint', 'Dependency map', 'pnpm', ['check:dependency-map'], { lane: 'lint repo' });
   add('lint', 'Feature flags', 'pnpm', ['check:flags']);
-  // The agent git guard (`.agents/hooks/git-guard.mjs`): its policy, case by case.
-  add('lint', 'Agent git guard', 'pnpm', ['check:hooks']);
-  add('lint', 'Dev bootstrap', 'pnpm', ['check:bootstrap']);
-  // The bot launch eval's grader and cases (`scripts/evals/bot-session-launch/`):
-  // the eval itself needs a bot on a model, so it runs by hand.
-  add('lint', 'Bot launch eval grader', 'node', [
-    '--test',
-    'scripts/evals/bot-session-launch/run.test.mjs',
-  ]);
-  // The autoreview eval's fixtures and grader (`scripts/evals/autoreview/`):
-  // every case parses, adds only new files and is graded as its pull request
-  // says. The eval itself needs a reviewer on a model, so it runs by hand.
-  add('lint', 'Autoreview eval fixtures', 'node', [
-    '--test',
-    'scripts/evals/autoreview/run.test.mjs',
-  ]);
+  add('lint', 'Dev bootstrap', 'pnpm', ['check:bootstrap'], { lane: 'lint repo' });
+  // The tests an eval has of its own: that its cases can be read, and that its
+  // grader tells a good answer from a bad one. The evals themselves need an
+  // agent on a model, so they run by hand. `run.test.mjs` holds the cases to the
+  // repository, so it runs whatever changed.
+  const evalTests = `scripts/evals/*/${evalsChanged ? '*' : 'run'}.test.mjs`;
+  add('lint', 'Eval graders and cases', 'node', ['--test', evalTests]);
   // This pipeline's own selection and runner.
-  add('lint', 'CI selection and runner', 'pnpm', ['check:ci']);
+  if (evalsChanged) {
+    add('lint', 'CI selection and runner', 'pnpm', ['check:ci'], { lane: 'lint repo' });
+  }
   // The pending changesets assemble into the plan the Release workflow builds
   // on main; a changeset mixing an ignored package with versioned ones fails here.
   add('lint', 'Changesets', 'pnpm', ['check:changesets']);
   // How much of the code is a copy, held under `scripts/duplication-budget.json`;
   // raising a ceiling is the user's call, like the bundle budget's.
-  add('lint', 'Duplication budget', 'pnpm', ['check:duplication']);
-  // oppenheimer:begin runner
+  add('lint', 'Duplication budget', 'pnpm', ['check:duplication'], { lane: 'lint repo' });
   // The runner release path's refusals: no keys, unsigned, tampered.
-  add('lint', 'Runner release publishing', 'pnpm', ['check:runner-release']);
-  // oppenheimer:end runner
-  // oppenheimer:begin web
-  add('lint', 'Frontend structure', 'pnpm', ['check:structure']);
+  add('lint', 'Runner release publishing', 'pnpm', ['check:runner-release'], { lane: 'lint repo' });
+  add('lint', 'Desktop release publishing', 'pnpm', ['check:desktop-release'], {
+    lane: 'lint repo',
+  });
+  // A server's setting never breaks the release already running on it.
+  add('lint', 'Dev deployment', 'pnpm', ['check:deploy'], { lane: 'lint repo' });
+  add('lint', 'Frontend structure', 'pnpm', ['check:structure'], { lane: 'lint web' });
   // The design-system catalog names only public components, and every
   // component has a row or an `// uncatalogued:` reason (`scripts/ui-catalog.mjs`).
-  add('lint', 'UI catalog', 'pnpm', ['check:ui-catalog']);
+  add('lint', 'UI catalog', 'pnpm', ['check:ui-catalog'], { lane: 'lint web' });
   // Every control stands on the 28 / 34 / 42 ramp; a hand-written height
-  // fails beyond the campaign's debt (`scripts/control-heights.mjs`).
-  add('lint', 'Control heights', 'pnpm', ['check:control-heights']);
+  // fails beyond its debt (`scripts/control-heights.mjs`).
+  add('lint', 'Control heights', 'pnpm', ['check:control-heights'], { lane: 'lint web' });
   // The React Compiler gives up silently on a function it cannot compile (the
   // build prints nothing). The web tier is at zero bail-outs; keep it.
-  add('lint', 'React Compiler bail-outs', 'pnpm', ['check:compiler', '--strict']);
+  add('lint', 'React Compiler bail-outs', 'pnpm', ['check:compiler', '--strict'], {
+    lane: 'lint web',
+  });
   // Unused exports, files and dependencies in the console and the frontend
   // packages (knip, `knip.json`): an export nobody imports is deleted.
-  add('lint', 'Unused code', 'pnpm', ['check:unused']);
+  add('lint', 'Unused code', 'pnpm', ['check:unused'], { lane: 'lint web' });
   // `pnpm check:singletons`: apps/web's module-state libraries, once each.
   if (touches('@oppenheimer/web')) {
     add('lint', 'One copy of each React singleton', 'pnpm', ['check:singletons']);
   }
-  // oppenheimer:end web
   // The assembled catalogs (`index.json`, `browser.json`) match their namespaces.
   if (touches('@oppenheimer/translations')) {
     add('lint', 'Translations assembled', 'node', [
@@ -164,7 +243,6 @@ export function plan(
       'node scripts/check-product-sync.mjs && node --test scripts/check-product-sync.test.mjs',
     ]);
   }
-  // oppenheimer:begin docs
   // The guide every bot reads (`@oppenheimer/shared/guide`) is the docs
   // site's `docs/guide` as generated by `pnpm generate:guide`.
   if (touches('@oppenheimer/docs') || touches('@oppenheimer/shared')) {
@@ -174,7 +252,6 @@ export function plan(
       'check:guide',
     ]);
   }
-  // oppenheimer:end docs
   if (!dirty) {
     // The hexagon audit's eval plants its violations by anchoring on exact
     // lines of apps/api; a refactor that moves one silently retires the eval.
@@ -185,16 +262,13 @@ export function plan(
       'dir=$(mktemp -d) && git worktree add -q --detach "$dir/planted" HEAD && node .agents/routines/evals/hexagon-audit/plant.mjs "$dir/planted"; status=$?; git worktree remove --force "$dir/planted"; rm -rf "$dir"; exit $status',
     ]);
   }
-  // oppenheimer:begin web
   // The frontend audit's fixtures: each case still typechecks, and the
-  // mechanical checks fail only where the case says they should. Slow (a
-  // worktree and a typecheck per case, six minutes), so it is a job of its
-  // own, and runs when the eval changes and on the scheduled run, which
-  // catches the console moving under a case.
-  if (
-    !dirty &&
-    (scope === 'all' || lintOnly.some((f) => f.startsWith('scripts/evals/frontend-audit/')))
-  ) {
+  // mechanical checks fail only where the case says they should. Slow (its
+  // own worktree, and every whole-console check run over it), so it is a job of its
+  // own, and runs when the eval or a check that it uses changed, and with `--all`:
+  // the scheduled run catches the console moving under a case. What a new practice
+  // refuses in one shows in the eval's own tests, above.
+  if (!dirty && auditEval) {
     // After the unit tests, not beside them: the two are the run's heaviest
     // CPU, and together on four cores a synchronous 300ms test hit vitest's
     // five-second timeout.
@@ -203,46 +277,49 @@ export function plan(
       'Frontend audit eval fixtures',
       'node',
       ['scripts/evals/frontend-audit/run.mjs', '--validate'],
-      any && !skip.has('test') ? { after: ['test/turbo test'] } : {},
+      any && !skip.has('test') ? { after: [unitTests(consoleFiles)] } : {},
     );
   }
-  // oppenheimer:end web
   // The same for the backend packages (`knip.backend.json`): an export of
   // `packages/backend/*` that neither the API nor another package imports is
-  // deleted. The API's own files and the authz, llm and agents packages are
-  // read for what they import but not reported on (its `ignore`).
-  add('lint', 'Unused backend exports', 'pnpm', ['check:unused:backend']);
-  // oppenheimer:begin starter
-  add('lint', 'Starter manifest', 'pnpm', ['starter:check']);
-  // oppenheimer:end starter
-  // Last: both read the workspace packages' `dist/`, so they wait for the build.
+  // deleted. The API's own files and the authz, llm, agents and engine
+  // packages are read for what they import but not reported on (its `ignore`).
+  if (backend)
+    add('lint', 'Unused backend exports', 'pnpm', ['check:unused:backend'], { lane: 'lint api' });
+  // These two read the workspace packages' `dist/`, so they wait for the build, where this
+  // run has one, in a lane of their own: the rest of the job does not wait with them.
   if (any) {
-    add(
-      'lint',
-      'Architecture boundaries',
-      'pnpm',
-      ['turbo', 'run', 'arch', ...filters],
-      afterBuild(),
-    );
-    add('lint', 'Typecheck', 'pnpm', ['turbo', 'run', 'typecheck', ...filters], afterBuild());
+    add('lint', 'Architecture boundaries', 'pnpm', ['turbo', 'run', 'arch', ...filters], {
+      ...afterBuild(),
+      lane: 'lint built',
+    });
+    add('lint', 'Typecheck', 'pnpm', ['turbo', 'run', 'typecheck', ...filters], {
+      ...afterBuild(),
+      lane: 'lint built',
+    });
   }
 
   if (dirty) return steps;
 
-  // oppenheimer:begin runner
-  let goTouched =
-    packages.some((name) => name.startsWith('@oppenheimer/go-')) || touches('@oppenheimer/runner');
-  // oppenheimer:begin e2e
-  // e2e/netsim, the network simulator, is a Go module inside the e2e package.
-  goTouched ||= touches('@oppenheimer/e2e');
-  // oppenheimer:end e2e
-  if (goTouched) {
+  // Three ways in: the shared modules, the runner, and the network simulator
+  // (`e2e/netsim`), a Go module inside the e2e package.
+  const goSelected =
+    packages.some((name) => name.startsWith('@oppenheimer/go-')) ||
+    touches('@oppenheimer/runner') ||
+    touches('@oppenheimer/e2e');
+  if (go && goSelected) {
     // After the build and the generated-files check: both have
     // `packages/shared` write the runner's `*.gen.go`, and a Go step reading
     // one mid-write fails to parse it.
     const regenerates = touches('@oppenheimer/shared') || touches('@oppenheimer/runner');
-    const goAfter = afterBuild().after
-      ? { after: [BUILD, ...(regenerates ? ['test/Generated files unchanged'] : [])] }
+    const built = afterBuild().after;
+    const goAfter = built
+      ? {
+          after: [
+            ...built,
+            ...(regenerates && !skip.has('test') ? ['test/Generated files unchanged'] : []),
+          ],
+        }
       : {};
     add('go', 'go vet', 'go', ['vet', 'github.com/jordiparracrespo/oppenheimer/...'], goAfter);
     // NUL-delimited, like `packages/go/Makefile`: unquoted, the module
@@ -252,7 +329,24 @@ export function plan(
       '-c',
       `go list -m -f '{{.Dir}}/...' | tr '\\n' '\\0' | xargs -0 golangci-lint run`,
     ]);
-    add('go', 'go test', 'go', ['test', '-count=1', 'github.com/jordiparracrespo/oppenheimer/...']);
+    // Under the race detector wherever Go has a C compiler to build it with
+    // (`CGO_ENABLED` is 0 without one); a machine that lacks it says so in the
+    // step's log and runs the same tests plain. Always
+    // `-count=1`: Go's own cache does not notice a change to a file outside
+    // the module, and tests here read some (`errors.md`, the link's schema).
+    add('go', 'go test', 'sh', [
+      '-c',
+      `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race -count=1 github.com/jordiparracrespo/oppenheimer/...`,
+    ]);
+    // On a full run only: an advisory is published whenever someone finds a
+    // hole, whatever a branch changed. The scheduled run on main is the one
+    // meant to find it; a branch that needs a full run has it too.
+    if (scope === 'all') {
+      add('go', 'known vulnerabilities', 'sh', [
+        '-c',
+        `dirs=$(go list -m -f '{{.Dir}}') || exit 1; printf '%s\\n' "$dirs" | while IFS= read -r dir; do (cd "$dir" && go run ${GOVULNCHECK} ./...) || exit 1; done`,
+      ]);
+    }
     add('go', 'build the runner', 'sh', [
       '-c',
       'cd apps/runner && go build -trimpath -o /dev/null ./cmd/runner',
@@ -265,7 +359,6 @@ export function plan(
       ]);
     }
   }
-  // oppenheimer:end runner
 
   if (any) {
     // The one build. A selection names its packages and Turborepo adds their
@@ -273,12 +366,11 @@ export function plan(
     // never start a build of their own. A full run builds everything already.
     const extra = [];
     if (filters.length && needsPublicApi) extra.push('--filter=./packages/backend/*');
-    if (filters.length && needsStack) extra.push('--filter=@oppenheimer/api');
+    if (filters.length && (needsStack || needsApiClient)) extra.push('--filter=@oppenheimer/api');
     add('test', 'turbo build', 'pnpm', ['turbo', 'run', 'build', ...filters, ...extra]);
     // The backend packages must compile against their dependencies' built
     // declarations, every one of them, whenever any is affected.
     if (needsPublicApi) add('test', 'Backend public API', 'pnpm', ['check:public-api']);
-    // oppenheimer:begin runner
     if (touches('@oppenheimer/shared') || touches('@oppenheimer/runner')) {
       add('test', 'Generated files are committed', 'pnpm', [
         '--filter',
@@ -294,36 +386,62 @@ export function plan(
         'apps/runner/internal',
       ]);
     }
-    // oppenheimer:end runner
-    // oppenheimer:begin runner
-    // The go job runs every Go module's tests once; Turborepo would run them again.
-    const notGo = goTouched ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner'] : [];
-    // oppenheimer:end runner
-    // On GitHub's VM, two packages' tests at a time rather than Turborepo's
-    // ten: each runs its own pool of workers, and ten at once starved the VM
-    // until a test on the real clock ran past its timeout and the runner was
-    // lost (main-red #1066, as #595 was for every job at once). A
-    // contributor's machine keeps the default.
-    const testConcurrency = env.GITHUB_ACTIONS ? ['--concurrency=2'] : [];
-    add('test', 'turbo test', 'pnpm', [
-      'turbo',
-      'run',
-      'test',
-      ...filters,
-      ...notGo,
-      ...testConcurrency,
-    ]);
-    // oppenheimer:begin extension
+    // In this job, so after the build: it reads the API's `dist/`, generates
+    // in a temporary directory and compares, writing nothing here.
+    if (needsApiClient) {
+      add('test', 'API document and client are current', 'sh', [
+        '-c',
+        'node scripts/check-api-client.mjs && node --test scripts/check-api-client.test.mjs',
+      ]);
+    }
+    // The go job runs every Go module's tests once, or has none to run;
+    // Turborepo would run them again.
+    const notGo = goSelected
+      ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner']
+      : [];
+    if (consoleFiles) {
+      // Vitest follows the imports from each spec, `import()` included, and
+      // runs those that lead to one of these files. A spec that reads a source
+      // from disk imports nothing, so `affected.mjs` names those every time.
+      add('test', REACHED, 'pnpm', [
+        '--filter',
+        '@oppenheimer/web',
+        'exec',
+        'vitest',
+        'related',
+        '--run',
+        '--passWithNoTests',
+        ...consoleFiles.map((file) => join(ROOT, file)),
+      ]);
+    } else {
+      add('test', 'turbo test', 'pnpm', [
+        'turbo',
+        'run',
+        'test',
+        ...filters,
+        ...notGo,
+        ...testConcurrency(env, cores),
+        ...force,
+      ]);
+    }
     // The built extension in Chromium against a fake claude.ai: the page
     // tap, the poll, the badge, the notifications and the popup.
     if (touches('@oppenheimer/extension')) {
-      add('test', 'Extension in Chromium', ...extensionSuite(env));
+      add(
+        'test',
+        'Extension in Chromium',
+        ...browserSuite('@oppenheimer/extension', join(ROOT, 'apps', 'extension'), env),
+      );
     }
-    // oppenheimer:end extension
-    // oppenheimer:begin web
+    // The agents SDK as others get it: packed and installed with nothing
+    // beside it, then its built modules and its example in Chromium.
+    if (touches(AGENTS_SDK)) {
+      add('test', 'Agents SDK, packed', 'pnpm', ['--filter', AGENTS_SDK, 'smoke']);
+      const suite = browserSuite(AGENTS_SDK, join(ROOT, 'packages', 'agents-sdk'), env);
+      add('test', 'Agents SDK in Chromium', ...suite);
+    }
     // The build above built the web app; this weighs it.
     if (touches('@oppenheimer/web')) add('test', 'First-load budgets', 'pnpm', ['check:bundle']);
-    // oppenheimer:end web
   }
 
   // Both suites need the stack's services: `stack.mjs up` uses a Postgres and
@@ -348,32 +466,41 @@ export function plan(
       'api-port-free',
     ]);
     add('services', 'stack services', 'node', ['scripts/stack/stack.mjs', 'up', '--no-api']);
+    // With the test job skipped, nothing else builds the API the stack runs.
+    if (buildStep === BUILD_API) {
+      add('services', 'build the API', 'pnpm', [
+        'turbo',
+        'run',
+        'build',
+        '--filter=@oppenheimer/api',
+        '--filter=@oppenheimer/e2e',
+      ]);
+    }
     add('services', 'stack up', 'node', ['scripts/stack/stack.mjs', 'up', '--no-build'], {
-      after: [BUILD],
+      after: [buildStep],
     });
     if (needsIntegration) {
       // Ryuk is one more image to pull from Docker Hub; every suite stops its
       // own containers.
-      add('integration', 'pnpm test:integration', 'pnpm', ['test:integration'], {
+      add('integration', 'pnpm test:integration', 'pnpm', ['test:integration', ...force], {
         env: { TESTCONTAINERS_RYUK_DISABLED: 'true' },
         after: [STACK_UP],
       });
     }
-    // oppenheimer:begin e2e
     if (needsE2e) {
       add('e2e', 'e2e:api', 'pnpm', ['--filter', '@oppenheimer/e2e', 'e2e:api'], {
         after: [STACK_UP],
       });
     }
-    // oppenheimer:end e2e
   }
 
   return steps;
 }
 
-/** What to run once every step has finished, whatever happened. */
-export function teardown(steps) {
-  if (!steps.some((s) => s.job === 'services')) return null;
+/** What to run once the run is over, whatever happened, by the rows of its steps. */
+export function teardown(rows) {
+  // A stack that no step has touched is still the one of whoever brought it up.
+  if (!rows.some(({ job, status }) => job === 'services' && status !== 'not run')) return null;
   // The stack decides: a console it serves (`up --web`, for the screenshots)
   // keeps it up, with the API this run built; otherwise it comes down.
   return ['node', ['scripts/stack/stack.mjs', 'down', '--keep-console']];

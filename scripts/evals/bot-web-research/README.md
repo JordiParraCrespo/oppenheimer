@@ -34,10 +34,14 @@ A run is right when both hold; a case passes on a majority of its runs.
 
 `--baseline` runs the tool as it was before `find`: no `find` in the
 schema, the old description and no "Researching on the web" section.
+`--compare` runs both on every case and says whether the tool as it is does
+better. A verdict the judge did not give in the form asked leaves the run
+unsure; until 2026-12-28 it counted as wrong.
 
 ```bash
 pnpm eval:bot-web-research                       # every case, 3 runs each
 pnpm eval:bot-web-research --baseline            # the same, before find
+pnpm eval:bot-web-research --compare             # both, side by side
 pnpm eval:bot-web-research --case bib-pickup-entrance --runs 1
 ```
 

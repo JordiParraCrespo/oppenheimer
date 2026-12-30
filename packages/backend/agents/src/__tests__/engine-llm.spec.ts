@@ -96,6 +96,28 @@ describe('engineLlm', () => {
     expect(called).toBe(false);
   });
 
+  it('refuses history, or a first message not from the person, before calling', async () => {
+    let called = false;
+    const engine = new FakeBotEngine(() => {
+      called = true;
+      return [{ type: 'text.done', text: 'ok' }];
+    });
+    const llm = engineLlm(engine, BINDING);
+
+    await expect(
+      llm.complete({
+        messages: [
+          { role: 'user', content: 'hi' },
+          { role: 'assistant', content: 'hello' },
+        ],
+      }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      llm.complete({ messages: [{ role: 'assistant', content: 'hello' }] }),
+    ).rejects.toThrow(TypeError);
+    expect(called).toBe(false);
+  });
+
   it('is not configured without a credential, and refuses before calling', async () => {
     let called = false;
     const engine = new FakeBotEngine(() => {

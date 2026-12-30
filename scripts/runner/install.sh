@@ -22,8 +22,10 @@
 #      into this script (the runner checks every later update itself)
 #   5. downloads the artifact and checks its SHA-256 against that manifest
 #   6. installs it under ~/.oppenheimer/bin and links `current`
-#   7. registers this host — or, when it is already paired to this control
-#      plane, keeps that pairing without spending the token
+#   7. registers this host for the account the token belongs to. A machine
+#      another account already paired keeps that pairing and gains this one:
+#      one runner, one host in each account. A machine this account already
+#      paired keeps its pairing (no second host for the same account)
 #   8. installs the launchd agent or the systemd user unit and starts it
 #   9. installs the coding-agent CLIs chosen in step 3 (Claude Code and the
 #      GitHub CLI unless told otherwise), as this user and without sudo,
@@ -51,6 +53,9 @@ usage: OPPENHEIMER_REGISTRATION_TOKEN=<token> install.sh --url <control plane UR
                 asked on a terminal when not given)
   --name        a name for this host (default: this machine's hostname)
   --channel     stable (default) or beta
+  --account     the account the token belongs to (the install command sets
+                OPPENHEIMER_REGISTRATION_ACCOUNT), so a machine that account
+                already paired keeps its pairing without spending the token
   --release-base
                 where the signed manifest and artifacts are served from; your
                 control plane puts its own in the command it hands you
@@ -238,12 +243,24 @@ ensure_tools() {
 	done
 }
 
+# already_paired — whether a runner on this machine holds an identity: the
+# per-account layout's index, or an older runner's single config.json.
+already_paired() {
+	[ -f "$RUNNER_HOME/identities.json" ] || [ -f "$RUNNER_HOME/config.json" ]
+}
+
 # choose_workspaces — where sessions' code lives. Asked on a terminal when not
 # given; the default otherwise. The runner makes the final checks (it creates
 # the directory, proves it writable, resolves symlinks); these are the ones
 # worth failing on before anything is downloaded.
 choose_workspaces() {
 	default="$HOME/oppenheimer"
+	# A machine already paired keeps its work folder: it is the machine's, and
+	# an account added to it works there too.
+	if [ -z "$WORKSPACES" ] && already_paired; then
+		say "    this machine is already a host; this account joins it, and its sessions live in the machine's work folder"
+		return
+	fi
 	if [ -z "$WORKSPACES" ] && has_tty; then
 		WORKSPACES="$(ask 'Where should session code live on this machine?' "$default")"
 	fi
@@ -351,6 +368,10 @@ main() {
 	TOKEN="${OPPENHEIMER_REGISTRATION_TOKEN:-}"
 	NAME=""
 	WORKSPACES=""
+	# The account the token pairs, as the install command names it: in the
+	# environment, which an older installer or runner ignores, where it would
+	# stop on a flag it does not know.
+	ACCOUNT="${OPPENHEIMER_REGISTRATION_ACCOUNT:-}"
 	ALLOW_CONTAINER=""
 	AGENTS="${OPPENHEIMER_AGENTS:-}"
 	RUNNER_HOME="${RUNNER_HOME:-$HOME/.oppenheimer}"
@@ -363,6 +384,7 @@ main() {
 		--channel) CHANNEL="${2:-}"; shift 2 ;;
 		--release-base) RELEASE_BASE="${2:-}"; shift 2 ;;
 		--workspaces) WORKSPACES="${2:-}"; shift 2 ;;
+		--account) ACCOUNT="${2:-}"; shift 2 ;;
 		--allow-container) ALLOW_CONTAINER="--allow-container"; shift ;;
 		--agents) AGENTS="${2:-}"; [ -n "$AGENTS" ] || AGENTS="none"; shift 2 ;;
 		--yes | -y | --no-deps)
@@ -373,7 +395,7 @@ main() {
 	done
 	# Not inherited by anything this script starts except `register`, which
 	# gets it explicitly.
-	unset OPPENHEIMER_REGISTRATION_TOKEN
+	unset OPPENHEIMER_REGISTRATION_TOKEN OPPENHEIMER_REGISTRATION_ACCOUNT
 
 	# 1. Never as root. The runner owns the user's sessions and their git
 	#    credentials; running it as root would hand the agent the whole machine
@@ -531,14 +553,17 @@ Stop here and tell us; do not retry with a different mirror."
 
 	# 7. Register. The token goes to the runner in its environment, never on a
 	#    command line, and is spent there and never written to disk. A host
-	#    already paired to this control plane keeps its pairing (--keep-existing),
-	#    which is what makes running this command again a repair.
+	#    already paired with this account keeps its pairing (--keep-existing),
+	#    which is what makes running this command again a repair; a host paired
+	#    with other accounts gains this one beside them. The account, when the
+	#    command names it, tells the two apart before the token is spent; it
+	#    goes in the environment, which a runner older than it ignores.
 	step "registering with $CONTROL_PLANE"
 	set -- --url "$CONTROL_PLANE" --channel "$CHANNEL" --keep-existing
 	[ -z "$NAME" ] || set -- "$@" --name "$NAME"
 	[ -z "$WORKSPACES" ] || set -- "$@" --workspaces "$WORKSPACES"
 	[ -z "$ALLOW_CONTAINER" ] || set -- "$@" "$ALLOW_CONTAINER"
-	OPPENHEIMER_REGISTRATION_TOKEN="$TOKEN" "$RUNNER" register "$@"
+	OPPENHEIMER_REGISTRATION_ACCOUNT="$ACCOUNT" OPPENHEIMER_REGISTRATION_TOKEN="$TOKEN" "$RUNNER" register "$@"
 	TOKEN=""
 
 	# 8. The service.

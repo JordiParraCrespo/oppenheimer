@@ -3,7 +3,7 @@ import { type FileTreeIconConfig, getBuiltInSpriteSheet, type RemappedIcon } fro
 import VENDOR_MARKS from './file-icon-marks.json';
 
 /**
- * The file-type marks `FileIcon` and `DiffFileTree` draw: @pierre/trees'
+ * The file-type marks `FileIcon` draws: @pierre/trees'
  * `complete` set, corrected and widened.
  *
  * - The set draws HTML as a `#`, which reads as CSS; markup is `</>` on the

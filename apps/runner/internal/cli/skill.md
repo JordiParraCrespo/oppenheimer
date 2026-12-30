@@ -15,11 +15,19 @@ runner sessions run --agent codex --name tests "Write table tests for parse()."
 
 It prints the child's id. The task is the child's first message.
 
-- By default the child runs **in your folder, beside you**, on the same
-  files. Give it work that does not collide with yours: reading, reviewing,
-  a different directory, or tell it to stay read-only.
-- `--repo owner/name [--base main]` gives it a checkout of its own instead,
-  cut from a branch that is already pushed.
+- By default the child gets **a worktree of its own** of your repository,
+  on a branch of its own, cut from your HEAD: it starts from what you have
+  committed, and the two of you never write over each other's files.
+  **Commit first** what it should build on; your uncommitted changes stay
+  with you. Merge its branch back when it reports.
+- `--here` runs it **in your folder, beside you**, on the same files
+  instead. Give it work that does not collide with yours: reading,
+  reviewing, a different directory, or tell it to stay read-only. A
+  session in a plain folder, or over several repositories, always shares
+  its folder this way.
+- `--base main` cuts its worktree from that branch on origin instead of
+  your HEAD; `--repo owner/name` makes it a worktree of another of your
+  session's repositories.
 - `--agent` is `claude` (default), `codex`, `opencode`, `grok` or `shell`.
 - Children end when you end. `--outlive-parent` keeps one running.
 - `--keep` brings it back on its own after the host reboots, reopening its
@@ -179,6 +187,12 @@ thing.
 
 ## What the person sees
 
-Every session, children included, is a terminal on this host. The console
-shows the sessions the person started; a child you start is yours to manage
-and to end (`runner sessions close <id>`) when its work is in.
+Every session, children included, is a terminal on this host. While this
+host is linked to the control plane, the console lists a child you start
+under your session, where the person can open it; a tree is then at most
+three sessions deep, a session runs at most eight children at once, and a
+refusal says which (`SESS_026`). A child's task is at most 2 KB there: put a
+longer brief in a file and name the file in the task. When the host is not
+linked, the child is made here alone, and the console does not list it.
+Either way it is yours to manage and to end (`runner sessions close <id>`)
+when its work is in.

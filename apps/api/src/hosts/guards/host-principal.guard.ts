@@ -1,10 +1,9 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import type { CredentialScopePort } from '../../auth/application/credential-scope.port';
 import { CREDENTIAL_SCOPE } from '../../auth/auth.di-tokens';
 import { isHostCredential, type ScopedRequest } from '../../auth/domain/scope-context.types';
+import { HostAssertionRejectedError } from '../application/host-errors.factory';
 import { HOST_PRINCIPAL, type HostPrincipalRequest } from '../decorators/current-host.decorator';
-import { HostErrors } from '../domain/hosts.errors';
 
 /**
  * Admits a request only when its credential is a host's own boot assertion, and
@@ -37,7 +36,7 @@ export class HostPrincipalGuard implements CanActivate {
     if (!isHostCredential(credential)) {
       // Returning `false` would hand back Nest's own codeless 403; the catalog
       // error is what the runner reads a `detail` out of.
-      throw new AppError(HostErrors.ASSERTION_REJECTED, {
+      throw new HostAssertionRejectedError({
         detail: 'This endpoint is reachable only by a host presenting its own boot assertion.',
       });
     }

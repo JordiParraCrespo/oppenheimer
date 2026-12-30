@@ -1,19 +1,25 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  BotDocumentConflictError,
+  BotDocumentNotFoundError,
+} from '../../application/bot-errors.factory';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
+import { BotHomeDocumentPolicy } from '../../application/home/bot-home-document.policy';
 import { BOT_DOCUMENT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotDocumentRepositoryPort } from '../../database/bot-document.repository.port';
 import { userActor } from '../../domain/bot.types';
-import { BotErrors } from '../../domain/bots.errors';
 import { UpdateBotDocumentCommand } from './update-bot-document.command';
 
 /**
  * Save a document from Settings → Instructions. It lands only over the
  * revision the editor loaded: a stale save is refused with the revision that is
  * current now, never merged and never silently winning. Saving what is already
- * there makes no revision.
+ * there makes no revision. For a bot that works on its host the document is
+ * written into its home there first, and saved here only once the host took
+ * it: a host that is away or refuses leaves both as they were.
  */
 @CommandHandler(UpdateBotDocumentCommand)
 export class UpdateBotDocumentCommandHandler
@@ -23,6 +29,7 @@ export class UpdateBotDocumentCommandHandler
     private readonly lookup: BotLookupResolver,
     @Inject(BOT_DOCUMENT_REPOSITORY)
     private readonly documents: BotDocumentRepositoryPort,
+    private readonly homes: BotHomeDocumentPolicy,
   ) {}
 
   async execute(command: UpdateBotDocumentCommand): Promise<AggregateID> {
@@ -31,8 +38,11 @@ export class UpdateBotDocumentCommandHandler
     const bot = await this.lookup.bot(scope, botId);
     const document = requireFound(
       await this.documents.findOne(scope, bot.id, documentName),
-      BotErrors.DOCUMENT_NOT_FOUND,
+      BotDocumentNotFoundError,
     );
+    // What Settings showed, so the host refuses a save over an edit the bot
+    // made there that has not reached this record yet.
+    const base = document.content;
     const outcome = document.write({
       content: input.content,
       baseRevision: input.baseRevision,
@@ -40,13 +50,20 @@ export class UpdateBotDocumentCommandHandler
       note: input.note,
     });
     if (outcome === 'stale') {
-      throw new AppError(BotErrors.DOCUMENT_CONFLICT, {
+      throw new BotDocumentConflictError({
         detail: `${documentName} is at revision ${document.revision}, not ${input.baseRevision}`,
         extensions: { revision: document.revision },
       });
     }
+    if (outcome === 'written') {
+      await this.homes.writeThrough(bot, documentName, {
+        content: input.content,
+        base,
+        revision: input.baseRevision,
+      });
+    }
     if (outcome === 'written' && (await this.documents.save(document)) === 'conflict') {
-      throw new AppError(BotErrors.DOCUMENT_CONFLICT, {
+      throw new BotDocumentConflictError({
         detail: `${documentName} was saved by someone else at the same time`,
       });
     }

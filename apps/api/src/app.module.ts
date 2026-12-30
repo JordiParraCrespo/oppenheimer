@@ -10,6 +10,7 @@ import { CacheModule } from '@oppenheimer/backend-cache';
 import {
   AllExceptionsFilter,
   createAuthRouteLoggingMiddleware,
+  Duration,
   LoggingModule,
   MetricsModule,
   RequestContextMiddleware,
@@ -38,10 +39,12 @@ import { AuthzModule } from './authz/authz.module';
 import { AutomationsModule } from './automations/automations.module';
 import { BotsModule } from './bots/bots.module';
 import { BotsChatModule } from './bots-chat/bots-chat.module';
+import { PlacesModule } from './bots-chat/modules/places/places.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { CapabilitiesModule } from './capabilities/capabilities.module';
 import { CloudAgentsModule } from './cloud-agents/cloud-agents.module';
 import {
+  adminConfig,
   appConfig,
   automationsConfig,
   botsConfig,
@@ -91,6 +94,8 @@ import { REDIS_CLIENT } from './redis/redis.di-tokens';
 import { RedisModule } from './redis/redis.module';
 import { RelayModule } from './relay/relay.module';
 import { RolesModule } from './roles/roles.module';
+import { HostAccessModule } from './sessions/modules/host-access/host-access.module';
+import { PreviewsModule } from './sessions/modules/previews/previews.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { SlackModule } from './slack/slack.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -108,6 +113,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     ConfigModule.forRoot({
       isGlobal: true,
       load: [
+        adminConfig,
         appConfig,
         databaseConfig,
         redisConfig,
@@ -202,7 +208,10 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
         const throttling = configService.getOrThrow<ThrottlingConfig>('throttling');
         return {
           throttlers: [
-            { ttl: throttling.defaultWindowSeconds * 1000, limit: throttling.defaultLimit },
+            {
+              ttl: Duration.seconds(throttling.defaultWindowSeconds).toMilliseconds(),
+              limit: throttling.defaultLimit,
+            },
           ],
           // Integration tests drive many requests through the same pipeline in
           // seconds; rate limiting there measures nothing but the limit itself.
@@ -292,6 +301,8 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     FeatureFlagsModule,
     ProjectsModule,
     SessionsModule,
+    HostAccessModule,
+    PreviewsModule,
     AutomationsModule,
     // The console's change feed, published from the outbox after each commit.
     WorkspaceEventsModule,
@@ -306,6 +317,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     PullRequestsModule,
     BotsModule,
     BotsChatModule,
+    PlacesModule,
     VoiceModule,
     InboxModule,
     ArtifactsModule,

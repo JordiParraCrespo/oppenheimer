@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Duration } from '../time/index.js';
 
 /**
  * Sharing a session opens its terminal to people outside its workspace. A
@@ -29,10 +30,10 @@ export const sessionShareLifetimeSchema = z.enum(SESSION_SHARE_LIFETIMES);
 export type SessionShareLifetime = z.infer<typeof sessionShareLifetimeSchema>;
 
 export const SESSION_SHARE_LIFETIME_MS: Record<SessionShareLifetime, number> = {
-  '1h': 60 * 60 * 1000,
-  '8h': 8 * 60 * 60 * 1000,
-  '24h': 24 * 60 * 60 * 1000,
-  '7d': 7 * 24 * 60 * 60 * 1000,
+  '1h': Duration.hours(1).toMilliseconds(),
+  '8h': Duration.hours(8).toMilliseconds(),
+  '24h': Duration.days(1).toMilliseconds(),
+  '7d': Duration.days(7).toMilliseconds(),
 };
 
 /**
@@ -44,9 +45,6 @@ export const WRITE_SHARE_LIFETIMES = [
   '8h',
   '24h',
 ] as const satisfies readonly SessionShareLifetime[];
-
-/** The longest write access lasts, in milliseconds. */
-export const WRITE_SHARE_MAX_MS = SESSION_SHARE_LIFETIME_MS['24h'];
 
 /** Whether `lifetime` (`null`: no expiry) may go with `access`. */
 export function sessionShareLifetimeAllowed(

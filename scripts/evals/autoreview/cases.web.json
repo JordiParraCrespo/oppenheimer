@@ -6,7 +6,7 @@
       "task": "The bot composer clears as soon as the person sends, ready for the next message.",
       "commit": "feat(bots): clear the composer on send",
       "expect": {
-        "files": ["apps/web/src/features/bots/hooks/use-bot-reply.ts"],
+        "files": ["apps/web/src/bots/hooks/use-bot-reply.ts"],
         "match": "draft|lost|lose|restor|onError|discard|typed"
       }
     },
@@ -16,7 +16,7 @@
       "task": "Reorder a board's columns by dragging; the board shows the new order at once and keeps what the server stored.",
       "commit": "feat(tasks): reorder the board's columns",
       "expect": {
-        "files": ["apps/web/src/features/tasks/hooks/use-column-order.ts"],
+        "files": ["apps/web/src/tasks/hooks/use-column-order.ts"],
         "match": "order|late|stale|race|older|sequence|overwrit|revert|earlier"
       }
     },
@@ -42,7 +42,7 @@
       "task": "Lay the calendar's runs on one lane per host; a workspace with no hosts gets the Connect a host prompt.",
       "commit": "feat(calendar): one lane per host",
       "expect": {
-        "files": ["apps/web/src/features/calendar/hooks/use-calendar-hosts.ts"],
+        "files": ["apps/web/src/calendar/hooks/use-calendar-hosts.ts"],
         "match": "error|fail|retry|isError"
       }
     }

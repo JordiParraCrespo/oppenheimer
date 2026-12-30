@@ -1,12 +1,13 @@
 'use client';
 
 import { Button as ButtonPrimitive } from '@base-ui/react/button';
-import { CheckIcon, GitBranchIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, GitBranchIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { META_GIVES_WAY, ROW_BUTTON_WITH_ACTION, SidebarRow } from '../internal/sidebar-row';
 import { cn } from '../lib/utils';
-import { useSortableControl } from './drag';
+import { dragIgnore, useSortableControl } from './drag';
+import { IconButton } from './icon-button';
 import { Skeleton } from './skeleton';
 import type { StatusState } from './status-dot';
 import { variedWidth } from '../internal/varied-width';
@@ -34,12 +35,30 @@ type SessionRename = {
   label?: string;
 };
 
+/**
+ * A parent row's fold: whether its children are drawn under it, and what a
+ * screen reader hears for the toggle ("Show 3 children").
+ */
+type SessionFold = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  label: string;
+};
+
+/** How far a child row sits in from its parent's: one step per level, at most two. */
+const DEPTH_INDENT = ['', 'pl-4', 'pl-8'] as const;
+
 /** Each kind of dot: its colour, and what a screen reader hears when the caller names nothing. */
 const ATTENTION = {
   'needs-you': { label: 'Needs input', className: 'bg-warning' },
   done: { label: 'Done', className: 'bg-primary' },
   unread: { label: 'Unread', className: 'bg-primary' },
 } as const;
+
+function foldOffset(depth: number): string {
+  if (depth === 0) return 'left-1';
+  return depth === 1 ? 'left-5' : 'left-9';
+}
 
 /**
  * SessionItem — the sidebar row for one orchestrated session. There will be
@@ -60,6 +79,11 @@ const ATTENTION = {
  * `selected`: the glyph gives its place to a box, ticked and on the active
  * wash for a picked row, so the list reads as a set of checkboxes without
  * moving a name.
+ *
+ * A session another session's agent started sits under it, `depth` steps in
+ * (16px each). A row with children has a `fold`: a chevron over its glyph,
+ * shown on hover and keyboard focus and kept while the row is folded, so the
+ * glyph's run state shows the rest of the time and no name moves.
  */
 function SessionItem({
   name,
@@ -76,6 +100,8 @@ function SessionItem({
   rename,
   selected,
   selectedLabel = 'Selected',
+  depth = 0,
+  fold,
   rowProps,
   className,
   render,
@@ -122,11 +148,43 @@ function SessionItem({
   selected?: boolean;
   /** What a screen reader hears on a picked row. */
   selectedLabel?: string;
+  /** How many levels down its tree the row is: 0 for a session nobody's agent started. */
+  depth?: number;
+  /** A row with children: its chevron, and whether they are shown. */
+  fold?: SessionFold;
   /** Props for the row's list item, the box around the button: a sortable row's node (`SortableSessionItem`). */
   rowProps?: React.ComponentProps<'div'>;
 }) {
   const withAction = action !== undefined;
-  const inRow = withAction || rowProps !== undefined;
+  const inRow = withAction || rowProps !== undefined || fold !== undefined || depth > 0;
+  const indent = DEPTH_INDENT[Math.min(Math.max(depth, 0), DEPTH_INDENT.length - 1)];
+
+  let trailing: React.ReactNode = null;
+  if (status && !rename) {
+    trailing = (
+      <span
+        className={cn(
+          'shrink-0 text-[11px] text-fg-muted',
+          state === 'failed' && 'text-danger',
+          withAction && META_GIVES_WAY,
+        )}
+      >
+        {status}
+      </span>
+    );
+  } else if (age && !rename) {
+    trailing = (
+      <span
+        className={cn(
+          'figures shrink-0 text-[11px] text-fg opacity-0 transition-opacity duration-fast group-hover/session:opacity-100 group-data-active/session:opacity-100 group-focus-visible/session:opacity-100',
+          withAction && META_GIVES_WAY,
+        )}
+      >
+        {age}
+      </span>
+    );
+  }
+
   const button = (
     <ButtonPrimitive
       data-slot="session-item"
@@ -141,7 +199,7 @@ function SessionItem({
       render={render}
       nativeButton={nativeButton ?? render === undefined}
       className={cn(
-        'group/session flex h-[30px] w-full items-center gap-[9px] rounded-nav px-2.5 text-left text-fg outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring data-active:bg-active-surface data-selected:bg-active-surface [&_svg]:size-3.5 [&_svg]:shrink-0',
+        'group/session flex h-[30px] w-full items-center gap-[9px] rounded-nav px-2.5 text-left text-fg transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring data-active:bg-active-surface data-selected:bg-active-surface [&_svg]:size-3.5 [&_svg]:shrink-0',
         withAction && ROW_BUTTON_WITH_ACTION,
         className,
       )}
@@ -165,6 +223,10 @@ function SessionItem({
           aria-hidden
           className={cn(
             'flex shrink-0 text-fg-subtle',
+            fold &&
+              (fold.open
+                ? 'group-hover/row:invisible group-has-focus-visible/row:invisible'
+                : 'invisible'),
             state === 'running' && 'text-success',
             state === 'needs-input' && 'text-warning',
             state === 'failed' && 'text-danger',
@@ -211,33 +273,40 @@ function SessionItem({
           )}
         />
       ) : null}
-      {status && !rename ? (
-        <span
-          className={cn(
-            'shrink-0 text-[11px] text-fg-muted',
-            state === 'failed' && 'text-danger',
-            withAction && META_GIVES_WAY,
-          )}
-        >
-          {status}
-        </span>
-      ) : age && !rename ? (
-        <span
-          className={cn(
-            'figures shrink-0 text-[11px] text-fg opacity-0 transition-opacity duration-fast group-hover/session:opacity-100 group-data-active/session:opacity-100 group-focus-visible/session:opacity-100',
-            withAction && META_GIVES_WAY,
-          )}
-        >
-          {age}
-        </span>
-      ) : null}
+      {trailing}
     </ButtonPrimitive>
   );
 
   if (!inRow) return button;
   return (
-    <SidebarRow slot="session-row" action={rename ? undefined : action} menuOpen={menuOpen} {...rowProps}>
+    <SidebarRow
+      slot="session-row"
+      action={rename ? undefined : action}
+      menuOpen={menuOpen}
+      {...rowProps}
+      className={cn(rowProps?.className, indent)}
+    >
       {button}
+      {fold && selected === undefined && !rename ? (
+        // Over the glyph, outside the row's link: a press folds, never opens or drags the row.
+        <IconButton
+          {...dragIgnore}
+          size="xs"
+          shape="square"
+          aria-expanded={fold.open}
+          aria-label={fold.label}
+          data-slot="session-item-fold"
+          onClick={() => fold.onOpenChange(!fold.open)}
+          className={cn(
+            'absolute top-1/2 -translate-y-1/2 rounded-nav focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5',
+            foldOffset(depth),
+            fold.open &&
+              'opacity-0 group-hover/row:opacity-100 group-has-focus-visible/row:opacity-100 focus-visible:opacity-100',
+          )}
+        >
+          {fold.open ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden />}
+        </IconButton>
+      ) : null}
     </SidebarRow>
   );
 }
@@ -300,4 +369,4 @@ function SessionItemSkeleton({ index = 0, className, ...props }: React.Component
 }
 
 export { SessionItem, SessionItemSkeleton, SessionList, SortableSessionItem };
-export type { SessionRename };
+export type { SessionFold, SessionRename };

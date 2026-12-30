@@ -1,35 +1,54 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type KeysetCursor,
+  type KeysetOrder,
+  type KeysetPage,
+  keysetAfter,
+  keysetPage,
+  OutboxService,
+} from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { type BotApprovalStatus, QUEUE_NAMES } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager } from 'typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { BotResource } from '../../bots/bots.resource';
-import { BotErrors } from '../../bots/domain/bots.errors';
-import { BotApprovalMapper } from '../bot-approval.mapper';
-import { BotMessageMapper } from '../bot-message.mapper';
-import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
-import { BotTurnMapper } from '../bot-turn.mapper';
-import type { BotApprovalEntity } from '../domain/bot-approval.entity';
+import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
+import { BotsChatToolGrantsFullError } from '../application/bots-chat-errors.factory';
+import type { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { BotApprovalMapper } from './bot-approval.mapper';
 import { BotApprovalOrmEntity } from './bot-approval.orm-entity';
-import type { BotApprovalEffects, BotApprovalRepositoryPort } from './bot-approval.repository.port';
+import type {
+  BotApprovalEffects,
+  BotApprovalRepositoryPort,
+  NamedBotApproval,
+} from './bot-approval.repository.port';
 import { recordDecisionWithin } from './bot-ledger.repository';
+import { BotMessageMapper } from './bot-message.mapper';
 import { insertMessageWithin } from './bot-message.repository';
+import { BotToolPermissionMapper } from './bot-tool-permission.mapper';
 import { insertGrantWithin, upsertDecisionWithin } from './bot-tool-permission.repository';
+import { BotTurnMapper } from './bot-turn.mapper';
 import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository';
 
 /** The job that carries out an approved call; its payload is `{ approvalId, by }`. */
 export const RUN_APPROVED_CALL_JOB = 'run-approved-call';
 
+/** Approvals newest first: a bot's by `IDX_bot_approval_bot`, a workspace's by `IDX_bot_approval_org_status`, read backwards. */
+const BOT_PAGE_ORDER: KeysetOrder = {
+  key: '"approval"."createdAt"',
+  keyType: 'timestamptz',
+  id: '"approval"."id"',
+  idType: 'uuid',
+  direction: 'DESC',
+};
+
 /** The insert broke `UQ_bot_approval_pending`: the bot already has a card waiting. */
 function isPendingTaken(error: unknown): boolean {
-  const own = error as { code?: string; constraint?: string };
-  const driver = (error as { driverError?: typeof own }).driverError ?? own;
-  return driver.code === '23505' && driver.constraint === 'UQ_bot_approval_pending';
+  return uniqueViolationOf(error) === 'UQ_bot_approval_pending';
 }
 
 @Injectable()
@@ -106,31 +125,92 @@ export class BotApprovalRepository
     botId: string,
     status: BotApprovalStatus | undefined,
     limit: number,
-  ): Promise<BotApprovalEntity[]> {
-    // IDX_bot_approval_bot, read backwards.
-    const query = this.scopedQuery(scope).andWhere('approval.botId = :botId', { botId });
+    after?: KeysetCursor,
+  ): Promise<KeysetPage<BotApprovalEntity>> {
+    // IDX_bot_approval_bot, read backwards from the cursor.
+    const query = this.scopedQuery(scope)
+      .andWhere('approval.botId = :botId', { botId })
+      .addSelect(`(${BOT_PAGE_ORDER.key})::text`, 'sortKey')
+      .orderBy(BOT_PAGE_ORDER.key, 'DESC')
+      .addOrderBy(BOT_PAGE_ORDER.id, 'DESC')
+      // One more than asked for, so "is there another page" needs no count.
+      .limit(limit + 1);
     if (status) query.andWhere('approval.status = :status', { status });
-    const records = await query
-      .orderBy('approval.createdAt', 'DESC')
-      .addOrderBy('approval.id', 'DESC')
-      .take(limit)
-      .getMany();
-    return records.map((record) => this.mapper.toDomain(record));
+    if (after) {
+      const predicate = keysetAfter(BOT_PAGE_ORDER, after);
+      query.andWhere(predicate.sql, predicate.params);
+    }
+    const { entities, raw } = await query.getRawAndEntities<{ sortKey: string }>();
+    const page = keysetPage(
+      entities.map((record, index) => ({ record, sortKey: String(raw[index]?.sortKey) })),
+      limit,
+      (row) => ({ key: row.sortKey, id: row.record.id }),
+    );
+    return { items: page.items.map((row) => this.mapper.toDomain(row.record)), next: page.next };
   }
 
   async findInWorkspace(
     scope: AccessScope,
     status: BotApprovalStatus,
-    limit: number,
+    limit: number | null,
   ): Promise<BotApprovalEntity[]> {
     // IDX_bot_approval_org_status, read backwards.
-    const records = await this.scopedQuery(scope)
+    const query = this.scopedQuery(scope)
       .andWhere('approval.status = :status', { status })
       .orderBy('approval.createdAt', 'DESC')
-      .addOrderBy('approval.id', 'DESC')
-      .take(limit)
-      .getMany();
+      .addOrderBy('approval.id', 'DESC');
+    if (limit !== null) query.take(limit);
+    const records = await query.getMany();
     return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  findWorkspacePage(
+    scope: AccessScope,
+    status: BotApprovalStatus,
+    page: ListPageRequest,
+  ): Promise<ListPage<NamedBotApproval>> {
+    // IDX_bot_approval_org_status, read backwards; the bot by PK_bot, so an
+    // approval whose bot is gone is out of the rows and of the total alike.
+    const query = this.scopedQuery(scope)
+      .andWhere('approval.status = :status', { status })
+      .innerJoin(
+        'bot',
+        'bot',
+        'bot."organizationId" = approval."organizationId" AND bot.id = approval."botId"',
+      )
+      .addSelect('bot.name', 'botName');
+    return readListPage(query, BOT_PAGE_ORDER, page, (record, raw) => ({
+      approval: this.mapper.toDomain(record),
+      botName: String(raw.botName),
+    }));
+  }
+
+  async findPendingBotIds(scope: AccessScope): Promise<string[]> {
+    // IDX_bot_approval_org_status, read backwards; UQ_bot_approval_pending: one
+    // pending card per bot at most.
+    const rows: { botId: string }[] = await this.scopedQuery(scope)
+      .select('approval.botId', 'botId')
+      .andWhere(`approval.status = 'pending'`)
+      .orderBy('approval.createdAt', 'DESC')
+      .addOrderBy('approval.id', 'DESC')
+      .getRawMany();
+    return rows.map((row) => row.botId);
+  }
+
+  async startCall(approval: BotApprovalEntity, at: Date): Promise<boolean> {
+    const result = await this.repository.update(
+      {
+        id: approval.id,
+        organizationId: approval.organizationId,
+        status: 'approved',
+        result: IsNull(),
+        callStartedAt: IsNull(),
+      },
+      { callStartedAt: at },
+    );
+    if (result.affected !== 1) return false;
+    approval.holdCall(at);
+    return true;
   }
 
   saveTransition(
@@ -159,7 +239,12 @@ export class BotApprovalRepository
           at: approval.statusAtLoad,
         });
       // An approved call's result is written once: a retried job finds it there and stops.
-      if (approval.statusAtLoad === 'approved') update.andWhere('"result" IS NULL');
+      // Nor by a worker that does not hold the claim on its write: the one that does may have sent it.
+      if (approval.statusAtLoad === 'approved') {
+        update
+          .andWhere('"result" IS NULL')
+          .andWhere('"callStartedAt" IS NOT DISTINCT FROM :held', { held: approval.callStartedAt });
+      }
       const result = await update.execute();
       if (result.affected !== 1) return false;
       // The ledger keeps how it ended, with the move, past a cleared chat.
@@ -206,7 +291,7 @@ export class BotApprovalRepository
       return;
     }
     if ((await insertGrantWithin(manager, record, maxGrants)) === 'full') {
-      throw new AppError(BotErrors.TOOL_GRANTS_FULL);
+      throw new BotsChatToolGrantsFullError();
     }
   }
 }

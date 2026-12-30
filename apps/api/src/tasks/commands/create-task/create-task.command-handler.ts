@@ -2,13 +2,18 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { followMilestone } from '../../application/follow-milestone.policy';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
 import type { TaskRepositoryPort } from '../../database/task.repository.port';
 import { TaskEntity } from '../../domain/task.entity';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
 import { CreateTaskCommand } from './create-task.command';
 
-/** A new task, filed by the request's project and milestone, at the end of its column. */
+/**
+ * A new task, filed by the request's project and milestone, at the end of its
+ * column. A milestone moved or deleted while the task was being filed is read
+ * again, so the task follows it to its project or is refused.
+ */
 @CommandHandler(CreateTaskCommand)
 export class CreateTaskCommandHandler implements ICommandHandler<CreateTaskCommand, AggregateID> {
   constructor(
@@ -17,14 +22,19 @@ export class CreateTaskCommandHandler implements ICommandHandler<CreateTaskComma
     private readonly filing: TaskFilingResolver,
   ) {}
 
-  async execute({
+  async execute(command: CreateTaskCommand): Promise<AggregateID> {
+    const { id } = await followMilestone(() => this.create(command));
+    return id;
+  }
+
+  private async create({
     scope,
     userId,
     actor,
     origin,
     idempotencyKey,
     input,
-  }: CreateTaskCommand): Promise<AggregateID> {
+  }: CreateTaskCommand): Promise<{ id: AggregateID } | 'milestone-changed'> {
     requireTenant(scope);
     const filed = await this.filing.resolve(scope, {
       projectId: input.projectId,
@@ -50,6 +60,7 @@ export class CreateTaskCommandHandler implements ICommandHandler<CreateTaskComma
       status: input.status,
       after: { kind: 'last' },
     });
-    return typeof outcome === 'object' ? outcome.existingId : task.id;
+    if (outcome === 'milestone-changed') return outcome;
+    return { id: typeof outcome === 'object' ? outcome.existingId : task.id };
   }
 }

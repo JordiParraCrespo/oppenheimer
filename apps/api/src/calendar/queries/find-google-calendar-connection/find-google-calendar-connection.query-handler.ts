@@ -1,9 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
+import { CalendarGoogleNotConnectedError } from '../../application/calendar-errors.factory';
 import { CALENDAR_CONNECTION_REPOSITORY } from '../../calendar.di-tokens';
 import type { CalendarConnectionRepositoryPort } from '../../database/calendar-connection.repository.port';
-import { CalendarErrors } from '../../domain/calendar.errors';
 import type { CalendarConnectionEntity } from '../../domain/calendar-connection.entity';
 import { FindGoogleCalendarConnectionQuery } from './find-google-calendar-connection.query';
 
@@ -22,6 +22,6 @@ export class FindGoogleCalendarConnectionQueryHandler
     id,
   }: FindGoogleCalendarConnectionQuery): Promise<CalendarConnectionEntity> {
     const found = await this.connections.findOwnById(scope, id);
-    return requireFound(found, CalendarErrors.GOOGLE_NOT_CONNECTED);
+    return requireFound(found, CalendarGoogleNotConnectedError);
   }
 }

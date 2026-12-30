@@ -1,0 +1,29 @@
+// The console keeps device-local state through `accountStorage` (an account's
+// drafts, marks, orders) or `deviceStorage` / `tabStorage` (the device's
+// theme, the tab's account), from the frontend kernel. The browser's
+// own stores hold every account signed in on the device in one place, so a
+// key written there directly is read by whichever account the next tab is on.
+// Cases: biome-plugins/fixtures/storage-through-the-account.ts.
+language js
+
+or {
+  `$owner.$store` where {
+    $owner <: or {
+      `window`,
+      `globalThis`,
+      `self`
+    },
+    $store <: or {
+      `localStorage`,
+      `sessionStorage`
+    }
+  },
+  `$store.$call` where {
+    $store <: or {
+      `localStorage`,
+      `sessionStorage`
+    }
+  }
+} as $direct where {
+  register_diagnostic(span=$direct, message="Keep device-local state through `accountStorage` (an account's state) or `deviceStorage` / `tabStorage` (the device's or the tab's) from the frontend kernel, never the browser's store: it is shared by every account signed in on the device.")
+}

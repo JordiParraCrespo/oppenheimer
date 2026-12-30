@@ -32,6 +32,11 @@ export function advanceQuestion(state: QuestionStep, parts: readonly QuestionPar
   return { state, submit: state.picks.map((chosen) => [...chosen]) };
 }
 
+function toggled(chosen: readonly number[], index: number): number[] {
+  if (chosen.includes(index)) return chosen.filter((value) => value !== index);
+  return [...chosen, index].sort((a, b) => a - b);
+}
+
 /**
  * A tap on option `index` of the current part. A single-select part takes it
  * and moves on (or sends, on the last part); a multi-select part toggles it
@@ -45,11 +50,7 @@ export function pickInQuestion(
   const part = parts[state.step];
   if (!part) return { state, submit: null };
   const chosen = state.picks[state.step] ?? [];
-  const next = part.multiSelect
-    ? chosen.includes(index)
-      ? chosen.filter((value) => value !== index)
-      : [...chosen, index].sort((a, b) => a - b)
-    : [index];
+  const next = part.multiSelect ? toggled(chosen, index) : [index];
   const picks = [...state.picks];
   picks[state.step] = next;
   const picked = { ...state, picks };

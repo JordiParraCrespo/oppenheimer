@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PAGINATION } from '../constants/index.js';
 import {
   codingAgentSchema,
   displayNameSchema,
@@ -6,6 +7,7 @@ import {
   gitRefSchema,
   installationIdSchema,
 } from './primitives.js';
+import { uuidSchema } from './scalars.js';
 
 /**
  * A project is a **saved scope a person creates**: the repositories its
@@ -64,7 +66,7 @@ const projectFields = {
   name: displayNameSchema,
   repositories: projectRepositoriesSchema,
   /** A host the caller can use. Null clears it. A suggestion, never a grant. */
-  defaultHostId: z.string().uuid().nullable(),
+  defaultHostId: uuidSchema.nullable(),
   /** An agent from the catalog. Null clears it. */
   defaultAgent: codingAgentSchema.nullable(),
 };
@@ -80,28 +82,82 @@ export const createProjectSchema = z.object({
 export type CreateProjectDto = z.infer<typeof createProjectSchema>;
 
 /**
- * `PATCH /projects/{id}`. Every field optional, so a name-only caller keeps
- * working; an absent field is left as it is, and `null` clears a default.
+ * `PATCH /projects/{id}`: the create body with every field optional, so a
+ * name-only caller keeps working; an absent field is left as it is, and `null`
+ * clears a default.
  */
-export const updateProjectSchema = z.object({
-  name: projectFields.name.optional(),
-  repositories: projectFields.repositories.optional(),
-  defaultHostId: projectFields.defaultHostId.optional(),
-  defaultAgent: projectFields.defaultAgent.optional(),
-});
+export const updateProjectSchema = createProjectSchema.partial();
 
 export type UpdateProjectDto = z.infer<typeof updateProjectSchema>;
 
+/** The projects a page lists unless it asks for another number. */
+export const PROJECTS_PAGE_SIZE = 50;
+
+/** The longest search the projects list takes. */
+export const PROJECTS_QUERY_MAX = 200;
+
+/** The most slugs `GET /projects` reads at once: a view's `?project=` picks. */
+export const PROJECT_SLUGS_MAX = 50;
+
+/** The most ids `GET /projects` reads at once: one page of them. */
+export const PROJECT_IDS_MAX = 100;
+
+/** No slug the API derives is longer. */
+const PROJECT_SLUG_MAX = 60;
+
+/** A `true`/`false` query flag, read as itself: `z.coerce.boolean()` reads `false` as true. */
+const queryFlag = z
+  .enum(['true', 'false'])
+  .optional()
+  .transform((value) => value === 'true');
+
 /**
- * `GET /projects`.
+ * `GET /projects`: one page of the workspace's projects, newest first.
  *
  * Archived projects are left out by default: a retired project's slug stays
  * claimed for ever so it is never reissued, which means the listing would
  * otherwise grow monotonically with rows nobody can put work in.
  * `includeArchived` asks for the history too.
+ *
+ * `q` keeps the projects whose name, or one of whose repositories' `owner/repo`,
+ * holds the term, case-insensitive and literally. The Unassigned project
+ * matches by the label the reader sees, which only the console knows: it
+ * resolves that label and sends `unassigned`. `slugs` (comma-separated) keeps
+ * only the projects with those slugs, the Unassigned project too when one of
+ * them is `unassigned`, which is how the console names it in an address:
+ * a view reads the projects its address picks without walking the list.
+ * `ids` (comma-separated) keeps only those projects: the ones a read names
+ * by id that the walk of the list may not reach.
+ * `cursor` is the previous page's `meta.nextCursor`, for the page after it.
  */
 export const listProjectsQuerySchema = z.object({
-  includeArchived: z.coerce.boolean().optional(),
+  includeArchived: queryFlag,
+  // A NUL can come in a query string and Postgres refuses it in a text parameter.
+  q: z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', ''))
+    .pipe(z.string().trim().max(PROJECTS_QUERY_MAX))
+    .optional(),
+  unassigned: queryFlag,
+  slugs: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+      z.array(z.string().trim().min(1).max(PROJECT_SLUG_MAX)).min(1).max(PROJECT_SLUGS_MAX),
+    )
+    .optional(),
+  ids: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+      z.array(z.string().trim().guid()).min(1).max(PROJECT_IDS_MAX),
+    )
+    .optional(),
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(PAGINATION.MAX_LIMIT)
+    .default(PROJECTS_PAGE_SIZE),
 });
 
 export type ListProjectsQueryDto = z.infer<typeof listProjectsQuerySchema>;

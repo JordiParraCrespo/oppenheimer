@@ -12,7 +12,12 @@
     "noRuns": "Todavía no hay ejecuciones.",
     "running": "En curso",
     "paused": "En pausa",
-    "loadFailed": "No se han podido cargar tus automatizaciones."
+    "loadFailed": "No se han podido cargar tus automatizaciones.",
+    "loadMore_one": "Cargar {{count}} más",
+    "loadMore_other": "Cargar {{count}} más",
+    "loadMore_many": "Cargar {{count}} más",
+    "loadingMore": "Cargando automatizaciones…",
+    "moreFailed": "No se han podido cargar más automatizaciones."
   },
   "page": {
     "tabs": {
@@ -224,7 +229,12 @@
   },
   "history": {
     "title": "Historial de ejecuciones",
-    "range": "Últimos 30 días",
+    "range": {
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "d7": "Últimos 7 días",
+      "d30": "Últimos 30 días"
+    },
     "succeeded": "Correctas",
     "failed": "Fallidas",
     "runs_one": "{{count}} ejecución",
@@ -241,11 +251,26 @@
     "automation": "Automatización",
     "time": "Hora",
     "allAutomations": "Todas las automatizaciones",
+    "automationsLoading": "Cargando automatizaciones…",
+    "automationsFailed": "No se pudieron cargar las automatizaciones.",
+    "projectsFailed": "No se pudieron cargar tus proyectos.",
+    "automationUnread": "Automatización no cargada",
+    "moreAutomations_one": "{{count}} más: escribe para acotar",
+    "moreAutomations_other": "{{count}} más: escribe para acotar",
+    "moreAutomations_many": "{{count}} más: escribe para acotar",
     "allProjects": "Todos los proyectos",
-    "window": {
-      "24h": "Últimas 24 horas",
-      "7d": "Últimos 7 días",
-      "30d": "Últimos 30 días"
+    "period": {
+      "label": "Periodo",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "d7": "7 días",
+      "d30": "30 días",
+      "done": "Listo",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "days_one": "{{count}} día",
+      "days_many": "{{count}} días",
+      "days_other": "{{count}} días"
     },
     "clear": "Borrar",
     "noMatch": "Ninguna ejecución coincide con estos filtros.",
@@ -378,9 +403,9 @@
   },
   "runClosed": {
     "title": "El turno de esta ejecución ha terminado",
-    "description": "Su trabajo está en {{branch}}. Al abrirla en el terminal, la sesión continúa donde la ejecución la dejó.",
-    "descriptionNoBranch": "Al abrirla en el terminal, la sesión continúa donde la ejecución la dejó.",
-    "open": "Abrir en el terminal",
+    "description": "Su trabajo está en {{branch}}. Al abrirla, la sesión continúa donde la ejecución la dejó.",
+    "descriptionNoBranch": "Al abrirla, la sesión continúa donde la ejecución la dejó.",
+    "open": "Abrir sesión",
     "opening": "Abriendo",
     "backToAutomation": "Volver a la automatización"
   },

@@ -2,20 +2,25 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { WorkspaceRepository } from '../../../../github/application/pull-request-access.port';
-import type { PullRequestDirectoryPort } from '../../../../github/application/pull-request-directory.port';
-import type { PullRequestListingPort } from '../../../../github/application/pull-request-listing.port';
-import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
+import {
+  pullRequestDirectoryFake,
+  pullRequestListingFake,
+} from '../../../../github/__tests__/github-ports.spec-support';
+import type { WorkspaceRepository } from '../../../../github/application/pull-requests/pull-request-access.port';
+import type { PullRequestListingPort } from '../../../../github/application/pull-requests/pull-request-listing.port';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import type { ProjectRepositoryProps } from '../../../../projects/domain/project-repositories.policy';
 import type { SessionPullActivityReader } from '../../../../sessions/database/session-pull-activity.repository.port';
+import { watchedRepositoriesResolverFake } from '../../../__tests__/pull-requests-collaborators.spec-support';
+import {
+  ciFindingRepositoryFake,
+  reviewSessionRepositoryFake,
+} from '../../../__tests__/pull-requests-ports.spec-support';
 import { KeptAnalyticsResolver } from '../../../application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from '../../../application/project-repositories.resolver';
-import type { WatchedRepositoriesResolver } from '../../../application/watched-repositories.resolver';
-import type { CiFindingRepositoryPort } from '../../../database/ci-finding.repository.port';
-import type { ReviewSessionRepositoryPort } from '../../../database/review-session.repository.port';
-import { PullRequestMapper } from '../../../pull-request.mapper';
-import { PullRequestKeptAnalyticsMapper } from '../../../pull-request-kept-analytics.mapper';
+import { PullRequestKeptAnalyticsResponseMapper } from '../../../dtos/pull-request-kept-analytics-response.mapper';
+import { PullRequestLiveAnalyticsResponseMapper } from '../../../dtos/pull-request-live-analytics-response.mapper';
 import { FindPullRequestAnalyticsQuery } from '../find-pull-request-analytics.query';
 import { FindPullRequestAnalyticsQueryHandler } from '../find-pull-request-analytics.query-handler';
 
@@ -86,16 +91,18 @@ function handlerWith({
   project?: ProjectEntity | null;
   watched?: WorkspaceRepository[];
   counted?: { githubRepoId: number; number: number; merged: boolean }[];
-  followed?: { githubRepoId: string; number: number }[];
+  followed?: { githubRepoId: number; number: number }[];
 }) {
   const findOneById = vi.fn().mockResolvedValue(project ? Some(project) : None);
   const listings = {
     readBudget: vi.fn().mockReturnValue({}),
-    openPullRequests: vi.fn(async (_scope, read: WorkspaceRepository) => ({
+    openPullRequests: vi.fn<PullRequestListingPort['openPullRequests']>(async (_scope, read) => ({
       repository: read,
       snapshots: [],
       deferred: 0,
+      listed: [],
       gaps: [],
+      stoppedShort: false,
     })),
     closedPullRequests: vi.fn().mockResolvedValue({ pulls: [], counted, complete: true }),
   };
@@ -103,7 +110,7 @@ function handlerWith({
     tallyIn: vi.fn().mockResolvedValue([]),
     latestIn: vi.fn().mockResolvedValue([]),
   };
-  const reviews = { startedIn: vi.fn().mockResolvedValue([]) };
+  const reviews = { startedIn: vi.fn().mockResolvedValue({ items: [], next: null }) };
   const sessions = {
     followedPulls: vi
       .fn()
@@ -114,19 +121,19 @@ function handlerWith({
     starts: vi.fn().mockResolvedValue([]),
   } satisfies SessionPullActivityReader;
   const handler = new FindPullRequestAnalyticsQueryHandler(
-    { viewerLogin: vi.fn().mockResolvedValue('me') } as unknown as PullRequestDirectoryPort,
-    listings as unknown as PullRequestListingPort,
-    {
+    pullRequestDirectoryFake({ viewerLogin: vi.fn().mockResolvedValue('me') }),
+    pullRequestListingFake(listings),
+    watchedRepositoriesResolverFake({
       anyWatched: vi.fn().mockResolvedValue(watched.length > 0),
       watched: vi.fn().mockResolvedValue(watched),
-    } as unknown as WatchedRepositoriesResolver,
-    new PullRequestMapper(),
-    new ProjectRepositoriesResolver({ findOneById } as unknown as ProjectLookupPort),
+    }),
+    new PullRequestLiveAnalyticsResponseMapper(),
+    new PullRequestKeptAnalyticsResponseMapper(),
+    new ProjectRepositoriesResolver(projectLookupFake({ findOneById })),
     new KeptAnalyticsResolver(
-      findings as unknown as CiFindingRepositoryPort,
-      reviews as unknown as ReviewSessionRepositoryPort,
+      ciFindingRepositoryFake(findings),
+      reviewSessionRepositoryFake(reviews),
       sessions,
-      new PullRequestKeptAnalyticsMapper(),
     ),
   );
   return { handler, listings, findOneById, findings, reviews, sessions };
@@ -165,6 +172,23 @@ describe('FindPullRequestAnalyticsQueryHandler, narrowed to a project', () => {
     expect(readRepositories(listings)).toEqual(['acme/web', 'acme/api', 'acme/docs']);
     expect(findOneById).not.toHaveBeenCalled();
     expect(answer.project).toBeNull();
+  });
+
+  // Regression: a repository with more open pull requests than are listed drew its waiting figures as whole.
+  it('is not complete when one repository’s open listing stopped short', async () => {
+    const { handler, listings } = handlerWith({});
+    await expect(handler.execute(query())).resolves.toMatchObject({ complete: true });
+
+    listings.openPullRequests.mockImplementationOnce(async (_scope, read) => ({
+      repository: read,
+      snapshots: [],
+      deferred: 0,
+      listed: [],
+      gaps: [],
+      stoppedShort: true,
+    }));
+
+    await expect(handler.execute(query())).resolves.toMatchObject({ complete: false });
   });
 
   // A project the scoped lookup cannot see is missing or another workspace's:
@@ -253,18 +277,21 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
     const { handler, reviews, sessions } = handlerWith({});
     const sessionId = '6d2f1c64-0a8f-4c55-9a52-3b1e5a1f0c11';
     const created = new Date(Date.now() - 60 * 60 * 1000);
-    reviews.startedIn.mockResolvedValue([
-      {
-        sessionId,
-        installationId: 'installation',
-        githubRepoId: 1,
-        number: 7,
-        repository: 'acme/web',
-        title: 'Fix the redirect',
-        headRef: 'fix/redirect',
-        createdAt: new Date(created.getTime() + 30 * 60 * 1000),
-      },
-    ]);
+    reviews.startedIn.mockResolvedValue({
+      items: [
+        {
+          sessionId,
+          installationId: 'installation',
+          githubRepoId: 1,
+          number: 7,
+          repository: 'acme/web',
+          title: 'Fix the redirect',
+          headRef: 'fix/redirect',
+          createdAt: new Date(created.getTime() + 30 * 60 * 1000),
+        },
+      ],
+      next: null,
+    });
     sessions.starts.mockResolvedValue([{ sessionId, createdAt: created }]);
     sessions.endings.mockResolvedValue([
       {
@@ -279,6 +306,41 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
     expect(answer.reviewSessions.finished).toBe(1);
     expect(answer.reviewSessions.open).toBe(0);
     expect(answer.reviewSessions.medianHours).toBe(0.25);
+  });
+
+  // The figures counted only the 500 newest and said so: past them a busy
+  // quarter's median was a sample. Every batch is read now, and measured.
+  it('counts and measures every review session, batch after batch', async () => {
+    const { handler, reviews, sessions } = handlerWith({});
+    const hour = 60 * 60 * 1000;
+    const start = Date.now() - 10 * hour;
+    const review = (index: number) => ({
+      sessionId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      installationId: 'installation',
+      githubRepoId: 1,
+      number: index,
+      repository: 'acme/web',
+      title: `Review ${index}`,
+      headRef: 'fix',
+      createdAt: new Date(start),
+    });
+    reviews.startedIn
+      .mockResolvedValueOnce({ items: [review(1), review(2)], next: { key: 'k', id: 'i' } })
+      .mockResolvedValueOnce({ items: [review(3)], next: null });
+    sessions.endings.mockImplementation(async (_organization, ids: readonly string[]) =>
+      ids.map((sessionId, index) => ({
+        sessionId,
+        kind: 'session.stopped' as const,
+        occurredAt: new Date(start + (index + 1) * hour),
+      })),
+    );
+
+    const answer = await handler.execute(query());
+
+    expect(reviews.startedIn).toHaveBeenCalledTimes(2);
+    expect(reviews.startedIn.mock.calls[1]?.[2]).toMatchObject({ after: { key: 'k', id: 'i' } });
+    expect(answer.reviewSessions).toMatchObject({ started: 3, finished: 3, open: 0 });
+    expect(answer.reviewSessions.latest.map((row) => row.number)).toEqual([1, 2, 3]);
   });
 
   it('answers an empty period with nothing kept read and nothing measured', async () => {

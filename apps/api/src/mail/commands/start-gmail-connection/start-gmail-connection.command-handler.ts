@@ -1,11 +1,15 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import { GmailConnectStateResolver } from '../../application/gmail-connect-state.resolver';
+import {
+  MailGmailAccountLimitReachedError,
+  MailGmailNotConfiguredError,
+  MailGmailNotConnectedError,
+} from '../../application/mail-errors.factory';
 import type { GmailConnectionRepositoryPort } from '../../database/gmail-connection.repository.port';
 import { canConnectAnotherGmailAccount } from '../../domain/gmail-accounts.policy';
-import { MailErrors } from '../../domain/mail.errors';
 import type { GmailProviderPort } from '../../infrastructure/gmail-provider.port';
 import type { TokenSealerPort } from '../../infrastructure/token-sealer.port';
 import {
@@ -45,7 +49,7 @@ export class StartGmailConnectionCommandHandler
   async execute({ scope, input }: StartGmailConnectionCommand): Promise<StartedGmailConnection> {
     requireTenant(scope);
     if (!this.provider.isConfigured() || !this.sealer.isConfigured()) {
-      throw new AppError(MailErrors.GMAIL_NOT_CONFIGURED);
+      throw new MailGmailNotConfiguredError();
     }
     const loginHint = await this.loginHint(scope, input.connectionId);
     const { state, expiresAt } = await this.states.mint(scope.userId, scope.organizationId);
@@ -59,11 +63,11 @@ export class StartGmailConnectionCommandHandler
   ): Promise<string | undefined> {
     if (connectionId) {
       const found = await this.connections.findOwnById(scope, connectionId);
-      return requireFound(found, MailErrors.GMAIL_NOT_CONNECTED).accountEmail;
+      return requireFound(found, MailGmailNotConnectedError).accountEmail;
     }
     const held = await this.connections.findAllOwn(scope);
     if (!canConnectAnotherGmailAccount(held.length)) {
-      throw new AppError(MailErrors.GMAIL_ACCOUNT_LIMIT_REACHED);
+      throw new MailGmailAccountLimitReachedError();
     }
     return undefined;
   }

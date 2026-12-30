@@ -94,7 +94,7 @@ describe('analyticsPeriod', () => {
     );
     expect(period.sessions.map((row) => row.sessionId)).toEqual(['s1']);
     expect(period.totals.sevenDayPercent).toBeCloseTo(3);
-    expect(period.totals.costUsd).toBeCloseTo(3);
+    expect(period.totals.costUsd).toBe('3');
   });
 
   // A cloud session runs on no account whose limits we read: its share is
@@ -130,7 +130,7 @@ describe('analyticsPeriod', () => {
     expect(byId.get('s3')).toMatchObject({ costUsd: null, unpricedTokens: 500, tokens: 500 });
     expect(period.unpricedModels).toEqual(['some-new-model']);
     expect(period.totals).toMatchObject({ tokens: 600_500, unpricedTokens: 500 });
-    expect(period.totals.costUsd).toBeCloseTo(3);
+    expect(period.totals.costUsd).toBe('3');
     expect(period.models.find((m) => m.model === 'some-new-model')?.costUsd).toBeNull();
   });
 
@@ -212,6 +212,31 @@ const botSpend = (model: string, over: Partial<BotSpendHour> = {}): BotSpendHour
   ...over,
 });
 
+describe('analyticsPeriod, exact costs', () => {
+  // Three rows of $0.075 are $0.225, a half cent. Regression: summed as floats
+  // they are 0.22499999999999998, and the total lost a cent when rounded.
+  it('adds sessions, bots, days and models to the last digit', () => {
+    // claude-opus-4-5 input is $5 per million: 15,000 tokens are $0.075.
+    const period = analyticsPeriod(
+      sources({
+        tokens: [tokens(S1, 'claude-opus-4-5', 15_000), tokens(S2, 'claude-opus-4-5', 15_000)],
+        bots: { usage: [botSpend('claude-opus-4-5', { inputTokens: 15_000 })], tools: [] },
+      }),
+      DAYS,
+      null,
+    );
+    expect(period.totals.costUsd).toBe('0.225');
+    expect(period.costByDay).toEqual(['0.225']);
+    expect(period.bySource.sessions.costUsd).toBe('0.15');
+    expect(period.models[0]).toMatchObject({ costUsd: '0.225', costByDay: ['0.225'] });
+    expect(period.models[0]?.sources.bots).toEqual({
+      tokens: 15_000,
+      messages: 1,
+      costUsd: '0.075',
+    });
+  });
+});
+
 describe('analyticsPeriod, by source', () => {
   const spent = {
     inputTokens: 1_000,
@@ -234,11 +259,11 @@ describe('analyticsPeriod, by source', () => {
     );
     const price = costOf({ model: 'claude-opus-4-5', tokens: spent });
     expect(price).not.toBeNull();
-    expect(period.bySource.sessions.costUsd).toBeCloseTo(price ?? 0);
-    expect(period.bySource.bots?.costUsd).toBeCloseTo(price ?? 0);
+    expect(period.bySource.sessions.costUsd).toBe(String(price));
+    expect(period.bySource.bots?.costUsd).toBe(String(price));
     expect(period.bySource.bots).toMatchObject({ tokens: 1_200, cacheReadTokens: 9_000 });
     expect(period.totals.tokens).toBe(2_400);
-    expect(period.totals.costUsd).toBeCloseTo(2 * (price ?? 0));
+    expect(period.totals.costUsd).toBe(String(2 * (price ?? 0)));
     expect(period.tokensByDay).toEqual([2_400]);
     // Time is the sessions' alone: a bot adds spend, not attention.
     expect(period.totals.attendedSeconds).toBe(0);
@@ -320,7 +345,7 @@ describe('sumTotals', () => {
       { ...row('b'), attendedSeconds: 30 },
     ]);
     expect(totals.costUsd).toBeNull();
-    expect(sumTotals([]).costUsd).toBe(0);
+    expect(sumTotals([]).costUsd).toBe('0');
   });
 });
 
@@ -347,7 +372,7 @@ function row(sessionId: string): AnalyticsSessionRow {
     attendedSeconds: 0,
     openSeconds: 0,
     tokens: 0,
-    costUsd: 0,
+    costUsd: '0',
     unpricedTokens: 0,
     fiveHourPercent: null,
     sevenDayPercent: null,

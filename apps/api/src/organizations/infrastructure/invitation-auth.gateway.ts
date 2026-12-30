@@ -2,10 +2,10 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { Injectable } from '@nestjs/common';
 import type { InviteMemberDto } from '@oppenheimer/shared';
 import { auth } from '../../auth/infrastructure/better-auth.config';
-import { asRecord, betterAuthHeaders, unwrap } from '../../auth/infrastructure/better-auth.util';
+import { betterAuthHeaders, unwrap } from '../../auth/infrastructure/better-auth.util';
 import type { InvitationResponseDto } from '../dtos/organization.response.dto';
-import { OrganizationMapper } from '../organization.mapper';
 import type { AcceptedInvitation, InvitationAuthPort } from './invitation-auth.port';
+import { OrganizationAuthMapper } from './organization-auth.mapper';
 import { invokeOrganizationApi } from './organization-error.util';
 
 @Injectable()
@@ -26,7 +26,7 @@ export class InvitationAuthGateway implements InvitationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toInvitation(result);
+    return OrganizationAuthMapper.toInvitation(result);
   }
 
   async accept(headers: IncomingHttpHeaders, invitationId: string): Promise<AcceptedInvitation> {
@@ -36,10 +36,7 @@ export class InvitationAuthGateway implements InvitationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return {
-      invitation: OrganizationMapper.toInvitation(unwrap(result, 'invitation')),
-      userId: String(asRecord(unwrap(result, 'member')).userId),
-    };
+    return OrganizationAuthMapper.toAcceptedInvitation(result);
   }
 
   async reject(headers: IncomingHttpHeaders, invitationId: string): Promise<InvitationResponseDto> {
@@ -49,7 +46,7 @@ export class InvitationAuthGateway implements InvitationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toInvitation(unwrap(result, 'invitation'));
+    return OrganizationAuthMapper.toInvitation(unwrap(result, 'invitation'));
   }
 
   async cancel(headers: IncomingHttpHeaders, invitationId: string): Promise<InvitationResponseDto> {
@@ -59,7 +56,7 @@ export class InvitationAuthGateway implements InvitationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toInvitation(result);
+    return OrganizationAuthMapper.toInvitation(result);
   }
 
   async get(headers: IncomingHttpHeaders, invitationId: string): Promise<InvitationResponseDto> {
@@ -69,7 +66,7 @@ export class InvitationAuthGateway implements InvitationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toInvitation(result);
+    return OrganizationAuthMapper.toInvitation(result);
   }
 
   async listForOrganization(
@@ -82,13 +79,13 @@ export class InvitationAuthGateway implements InvitationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return OrganizationMapper.toPendingInvitations(result);
+    return OrganizationAuthMapper.toPendingInvitations(result);
   }
 
   async listForCaller(headers: IncomingHttpHeaders): Promise<InvitationResponseDto[]> {
     const result = await invokeOrganizationApi(() =>
       auth.api.listUserInvitations({ headers: betterAuthHeaders(headers) }),
     );
-    return OrganizationMapper.toPendingInvitations(result);
+    return OrganizationAuthMapper.toPendingInvitations(result);
   }
 }

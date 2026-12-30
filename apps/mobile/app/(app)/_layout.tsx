@@ -32,7 +32,6 @@ export default function AppLayout() {
             options={{ headerShown: true, headerBackButtonDisplayMode: 'minimal', title: '' }}
           />
           <Stack.Screen name="automations/index" options={PUSHED_SCREEN_OPTIONS} />
-          <Stack.Screen name="pull-requests" options={PUSHED_SCREEN_OPTIONS} />
           <Stack.Screen
             name="automations/[id]"
             options={{ headerShown: true, headerBackButtonDisplayMode: 'minimal', title: '' }}

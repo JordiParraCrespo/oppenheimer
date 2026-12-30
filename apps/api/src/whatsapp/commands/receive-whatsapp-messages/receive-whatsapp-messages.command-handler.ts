@@ -1,17 +1,17 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, loggedStack, Time } from '@oppenheimer/backend-core';
 import { WHATSAPP_MESSAGES_KEPT_MAX, WHATSAPP_RETENTION_DAYS } from '@oppenheimer/shared';
 import { WhatsappAnswerResolver } from '../../application/whatsapp-answer.resolver';
+import { whatsappAnsweringFailedLog } from '../../application/whatsapp-delivery-log.factory';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
+import { receivedDraftOf } from '../../domain/whatsapp-message-draft.factory';
 import { WHATSAPP_ACCOUNT_REPOSITORY, WHATSAPP_MESSAGE_REPOSITORY } from '../../whatsapp.di-tokens';
-import { WhatsappMessageMapper } from '../../whatsapp-message.mapper';
 import { ReceiveWhatsappMessagesCommand } from './receive-whatsapp-messages.command';
 
 /** Old messages one intake deletes at most, so a batch never waits on a long purge. */
 export const WHATSAPP_PRUNE_BATCH = 500;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Keeps what a host's number saw, and answers the outbox keys the host may
@@ -41,7 +41,6 @@ export class ReceiveWhatsappMessagesCommandHandler
     private readonly accounts: WhatsappAccountRepositoryPort,
     @Inject(WHATSAPP_MESSAGE_REPOSITORY)
     private readonly messages: WhatsappMessageRepositoryPort,
-    private readonly mapper: WhatsappMessageMapper,
     private readonly answers: WhatsappAnswerResolver,
   ) {}
 
@@ -52,13 +51,13 @@ export class ReceiveWhatsappMessagesCommandHandler
     const account = found.unwrap();
     const batch = await this.answers.decide(
       account,
-      messages.map((message) => this.mapper.fromInbound(account, message)),
+      messages.map((message) => receivedDraftOf(account, message)),
     );
     const stored = await this.messages.insertMany(batch.drafts, this.answers.owed(account, batch));
     const ref = { organizationId: account.organizationId, accountId: account.id };
     await this.messages.pruneBefore(
       ref,
-      new Date(Date.now() - WHATSAPP_RETENTION_DAYS * DAY_MS),
+      Time.now().subtract(Duration.days(WHATSAPP_RETENTION_DAYS)).toDate(),
       WHATSAPP_PRUNE_BATCH,
     );
     await this.messages.pruneBeyond(ref, WHATSAPP_MESSAGES_KEPT_MAX, WHATSAPP_PRUNE_BATCH);
@@ -68,8 +67,8 @@ export class ReceiveWhatsappMessagesCommandHandler
         .answer(account, stored, batch)
         .catch((error: unknown) =>
           this.logger.error(
-            { message: 'Answering WhatsApp messages failed', accountId: account.id },
-            error instanceof Error ? error.stack : String(error),
+            whatsappAnsweringFailedLog({ accountId: account.id }),
+            loggedStack(error),
           ),
         );
     }

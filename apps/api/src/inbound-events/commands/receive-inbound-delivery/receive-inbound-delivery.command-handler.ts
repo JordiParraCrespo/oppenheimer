@@ -1,9 +1,11 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { ExternalEventSourceRegistry } from '../../application/external-event-source.registry';
+import {
+  InboundEventDeliveryIdMissingError,
+  InboundEventUnknownSourceError,
+} from '../../application/inbound-event-errors.factory';
 import type { InboundEventRepositoryPort } from '../../database/inbound-event.repository.port';
-import { InboundEventErrors } from '../../domain/inbound-events.errors';
 import { INBOUND_EVENT_REPOSITORY } from '../../inbound-events.di-tokens';
 import { ReceiveInboundDeliveryCommand } from './receive-inbound-delivery.command';
 
@@ -30,8 +32,8 @@ export class ReceiveInboundDeliveryCommandHandler
 
   async execute(command: ReceiveInboundDeliveryCommand): Promise<ReceiveOutcome> {
     const source = this.sources.find(command.source);
-    if (!source) throw new AppError(InboundEventErrors.UNKNOWN_SOURCE);
-    if (!command.deliveryId) throw new AppError(InboundEventErrors.DELIVERY_ID_MISSING);
+    if (!source) throw new InboundEventUnknownSourceError();
+    if (!command.deliveryId) throw new InboundEventDeliveryIdMissingError();
     if (!source.accepts(command.eventName)) {
       this.logger.debug({
         message: 'Dropped a delivery whose event no trigger listens to',

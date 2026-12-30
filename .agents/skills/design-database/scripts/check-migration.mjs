@@ -26,9 +26,8 @@
 // Migrations run for real: queries get real results, and a migration that
 // sets `transaction = false` runs without the wrapping transaction.
 // Exit code 0 means every step passed.
-import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire, registerHooks } from 'node:module';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -89,12 +88,23 @@ if (candidates.length === 0) {
 }
 const existing = migrationFiles(join(root, 'apps/api/src')).filter((f) => !candidates.includes(f));
 
-// A migration file only imports types from typeorm; strip the imports and load it.
+// Node runs the TypeScript as it is; what it lacks is the extension the API's
+// compiler leaves out of a relative import (`./initial-schema` is a directory).
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith('.') && context.parentURL?.endsWith('.ts')) {
+      const path = fileURLToPath(new URL(specifier, context.parentURL));
+      const file = [`${path}.ts`, join(path, 'index.ts')].find((f) => existsSync(f));
+      if (file) return nextResolve(pathToFileURL(file).href, context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+// A migration may import domain code and `@oppenheimer/shared`, which has to be built.
+// Its types from typeorm come through `import type`, the only kind Node leaves out.
 const load = async (file) => {
-  const src = readFileSync(file, 'utf8').replace(/^import[^;]*from\s+['"][^'"]+['"];?\s*$/gm, '');
-  const out = join(mkdtempSync(join(tmpdir(), 'migcheck-')), 'm.mts');
-  writeFileSync(out, src);
-  const mod = await import(out);
+  const mod = await import(pathToFileURL(file).href);
   const Migration = Object.values(mod).find((v) => typeof v === 'function');
   return new Migration();
 };

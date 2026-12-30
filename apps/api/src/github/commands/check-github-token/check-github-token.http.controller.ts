@@ -23,7 +23,7 @@ import {
   GithubTokenProblemResponses,
 } from '../../decorators/github-token-problem-responses.decorator';
 import { GithubTokenResponseDto } from '../../dtos/github-token.response.dto';
-import { FindGithubTokensQuery } from '../../queries/find-github-tokens/find-github-tokens.query';
+import { FindGithubTokenQuery } from '../../queries/find-github-token/find-github-token.query';
 import { CheckGithubTokenCommand } from './check-github-token.command';
 
 @ApiTags('GitHub tokens')
@@ -56,9 +56,6 @@ export class CheckGithubTokenHttpController {
     @Param('id', ParseUUIDPipe) tokenId: string,
   ): Promise<GithubTokenResponseDto> {
     await this.commandBus.execute(new CheckGithubTokenCommand({ userId: scope.userId, tokenId }));
-    const [token] = await this.queryBus.execute<FindGithubTokensQuery, GithubTokenResponseDto[]>(
-      new FindGithubTokensQuery({ userId: scope.userId, tokenId }),
-    );
-    return token as GithubTokenResponseDto;
+    return this.queryBus.execute(new FindGithubTokenQuery({ userId: scope.userId, tokenId }));
   }
 }

@@ -1,6 +1,38 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { KeysetCursor } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { ProjectEntity } from '../domain/project.entity';
+
+/** What narrows the projects list. */
+export interface ProjectListFilter {
+  /** Retired projects too. */
+  includeArchived?: boolean;
+  /**
+   * Only the projects whose name, or one of whose repositories' `owner/repo`,
+   * holds this, case-insensitive and literally.
+   */
+  q?: string;
+  /** The search matched the reader's label for the Unassigned project: keep it too. */
+  unassigned?: boolean;
+  /** Only these projects. */
+  ids?: readonly string[];
+  /**
+   * Only the projects with one of these names as a person reads them: any
+   * case, the ends trimmed and each run of spaces one space.
+   */
+  names?: readonly string[];
+  /** Only the projects with these slugs; `unassigned` names the Unassigned project too. */
+  slugs?: readonly string[];
+  /** Only the workspace's Unassigned project. */
+  unassignedOnly?: boolean;
+}
+
+/** One page of projects, how many the filter keeps, and where the next page starts. */
+export interface ProjectListPage {
+  items: ProjectEntity[];
+  total: number;
+  next: KeysetCursor | null;
+}
 
 /**
  * What inserting a project came back with. The only race is the slug: another
@@ -42,14 +74,15 @@ export interface ProjectRepositoryPort {
    */
   insert(entity: ProjectEntity): Promise<ProjectInsertOutcome>;
   /**
-   * Write what a person may change — the name, the defaults and the
-   * repositories as a whole set — to a project that is still active,
-   * returning the stored project.
+   * Write the settings this edit changed (the name, the defaults, the
+   * repositories as a whole set) to a project that is still active, returning
+   * the stored project. A setting it left alone keeps what a concurrent edit
+   * wrote.
    *
    * `None` when nothing was updated: the project is gone or archived. A targeted
    * `UPDATE … WHERE "archivedAt" IS NULL` rather than writing the whole
    * aggregate back, so a save that loaded before an archive cannot carry a
-   * stale `archivedAt` over it; the repositories are replaced in the same
+   * stale `archivedAt` over it; edited repositories are replaced in the same
    * transaction, and only when that update landed.
    */
   saveSettingsIfActive(scope: AccessScope, entity: ProjectEntity): Promise<Option<ProjectEntity>>;
@@ -74,11 +107,18 @@ export interface ProjectRepositoryPort {
    */
   restoreIfArchived(scope: AccessScope, projectId: string): Promise<RestoreOutcome>;
   /**
-   * Projects the caller can reach, newest first. Archived rows are left out unless
-   * asked for: a retired project keeps its slug for ever, so the listing would
-   * otherwise fill with rows nobody can put work in.
+   * One page of the projects the caller can reach under `filter`, newest first
+   * on `(createdAt, id)`, after `after` when it is set, and how many the filter
+   * keeps in all. Archived rows are left out unless asked for: a retired
+   * project keeps its slug for ever, so the listing would otherwise fill with
+   * rows nobody can put work in.
    */
-  findAll(scope: AccessScope, options?: { includeArchived?: boolean }): Promise<ProjectEntity[]>;
+  findPage(
+    scope: AccessScope,
+    filter: ProjectListFilter,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<ProjectListPage>;
   /** `None` both for a missing project and for one outside the caller's scope. */
   findOneById(scope: AccessScope, id: string): Promise<Option<ProjectEntity>>;
   /** The workspace's Unassigned project, when it has been provisioned. */

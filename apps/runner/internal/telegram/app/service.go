@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
@@ -52,9 +54,13 @@ type Service struct {
 	pollWait time.Duration
 	pacer    *domain.Pacer
 
+	// work is the goroutine Start leaves behind.
+	work sync.WaitGroup
+
 	mu        sync.Mutex
 	opened    bool
 	life      context.Context
+	end       context.CancelFunc
 	status    domain.Status
 	token     string
 	publisher Publisher
@@ -76,14 +82,7 @@ func New(opts Options) *Service {
 	}
 	sleep := opts.Sleep
 	if sleep == nil {
-		sleep = func(ctx context.Context, d time.Duration) {
-			t := time.NewTimer(d)
-			defer t.Stop()
-			select {
-			case <-ctx.Done():
-			case <-t.C:
-			}
-		}
+		sleep = func(ctx context.Context, d time.Duration) { _ = retry.Wait(ctx, d) }
 	}
 	logger := opts.Logger
 	if logger == nil {
@@ -107,8 +106,28 @@ func (s *Service) SetPublisher(p Publisher) {
 	s.mu.Unlock()
 }
 
+// Run keeps the service up for as long as ctx lives, starting it when nothing
+// has; it returns once the poller has.
+func (s *Service) Run(ctx context.Context) error {
+	if err := s.Start(ctx); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	s.mu.Lock()
+	end := s.end
+	s.mu.Unlock()
+	end()
+	// A link under way may be replacing the poller.
+	s.linking.Lock()
+	defer s.linking.Unlock()
+	s.stopPolling()
+	s.work.Wait()
+	return nil
+}
+
 // Start reads the held bot and, when there is one, polls for it from its
-// stored offset, then keeps offering the link what waits until ctx ends.
+// stored offset, then keeps offering the link what waits until ctx ends or Run
+// has returned.
 func (s *Service) Start(ctx context.Context) error {
 	s.mu.Lock()
 	opened := s.opened
@@ -120,8 +139,9 @@ func (s *Service) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	ctx, end := context.WithCancel(ctx)
 	s.mu.Lock()
-	s.opened, s.life = true, ctx
+	s.opened, s.life, s.end = true, ctx, end
 	if held.Token != "" {
 		s.token = held.Token
 		s.status = domain.Status{State: domain.StateConnecting, Bot: held.Bot}
@@ -130,7 +150,11 @@ func (s *Service) Start(ctx context.Context) error {
 	if held.Token != "" {
 		s.startPoll(false)
 	}
-	go s.retry(ctx)
+	// A link that came up first heard of no bot.
+	s.publish()
+	crash.GoIn(&s.work, "offering Telegram's messages again", func() {
+		crash.Keep(ctx, "offering Telegram's messages again", s.retry)
+	})
 	return nil
 }
 
@@ -327,10 +351,10 @@ func (s *Service) startPoll(fresh bool) {
 		wait: s.pollWait, token: s.token, report: s.on, kept: s.Flush,
 	}
 	s.mu.Unlock()
-	go func() {
+	crash.Go("reading Telegram", func() {
 		defer close(done)
-		p.run(ctx, fresh)
-	}()
+		crash.Keep(ctx, "reading Telegram", func(ctx context.Context) { p.run(ctx, fresh) })
+	})
 }
 
 // stopPolling ends the running poller, if any, and waits for it.

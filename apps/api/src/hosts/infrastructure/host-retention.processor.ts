@@ -1,6 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import { purgeInBatches } from '../../config/purge-in-batches';
@@ -43,12 +44,11 @@ export class HostRetentionProcessor extends WorkerHost implements OnApplicationB
 
   async process(): Promise<{ networks: number; timeline: number }> {
     const retention = this.config.getOrThrow<RetentionConfig>('retention');
-    const now = Date.now();
-    const day = 24 * 60 * 60 * 1000;
+    const now = Time.now();
     // An IP address is personal data: where a laptop has been is kept only so
     // long past its last use. The timeline answers "what changed this season".
-    const networkCutoff = new Date(now - retention.hostNetworkDays * day);
-    const timelineCutoff = new Date(now - retention.hostTimelineDays * day);
+    const networkCutoff = now.subtract(Duration.days(retention.hostNetworkDays)).toDate();
+    const timelineCutoff = now.subtract(Duration.days(retention.hostTimelineDays)).toDate();
     const networks = await purgeInBatches(
       (limit) => this.metadata.deleteNetworksUnseenSince(networkCutoff, limit),
       retention,

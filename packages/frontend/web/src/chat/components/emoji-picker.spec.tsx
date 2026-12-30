@@ -13,7 +13,9 @@ afterEach(cleanup);
 describe('EmojiPicker', () => {
   it("shows the pointed emoji's shortcode at its foot, and no cell has a native tooltip", async () => {
     const { container } = render(<EmojiPicker onPick={() => {}} />);
-    const cell = await screen.findByRole('button', { name: /zany face/ }, { timeout: 5000 });
+    // By label, not by role: a role query computes every cell's accessible
+    // name on each retry, which over the whole grid starved a loaded CI run.
+    const cell = await screen.findByLabelText(/zany face/, {}, { timeout: 5000 });
     expect(container.querySelector('[title^=":"]')).toBeNull();
     expect(screen.queryByText(':zany_face:')).toBeNull();
 

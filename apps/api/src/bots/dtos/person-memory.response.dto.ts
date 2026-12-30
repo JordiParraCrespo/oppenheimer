@@ -1,4 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PaginatedResponseDto } from '@oppenheimer/backend-core';
+import { PERSON_FACTS_PAGE_DEFAULT } from '@oppenheimer/shared';
 import { BotMemoryFactResponseDto } from './bot-memory-fact.response.dto';
 
 export class PersonAboutResponseDto {
@@ -17,17 +19,28 @@ export class PersonAboutResponseDto {
   updatedAt!: string | null;
 }
 
-export class PersonMemoryResponseDto {
-  @ApiProperty({
-    type: PersonAboutResponseDto,
-    description: "In every one of the person's bots' system prompt; the bots never change it.",
-  })
-  about!: PersonAboutResponseDto;
+export class PersonFactPageMetaDto {
+  @ApiProperty({ description: 'Facts per page, as asked for.', example: PERSON_FACTS_PAGE_DEFAULT })
+  limit!: number;
 
   @ApiProperty({
-    type: [BotMemoryFactResponseDto],
+    type: String,
+    nullable: true,
     description:
-      'Every fact about the person (`scope: person`) that any of their bots keeps, newest first. Each is changed on the bot that keeps it (`botId`).',
+      'Send it back as `cursor` for the older facts after this page. Null on the last page.',
   })
-  facts!: BotMemoryFactResponseDto[];
+  nextCursor!: string | null;
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'How many facts about you your bots keep in all, on every page alike.',
+    example: 12,
+  })
+  total!: number;
 }
+
+/** One page of the facts about the person that any of their bots keeps, newest first. */
+export class PersonFactPageResponseDto extends PaginatedResponseDto(
+  BotMemoryFactResponseDto,
+  PersonFactPageMetaDto,
+) {}

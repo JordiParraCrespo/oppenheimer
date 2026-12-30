@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotProvider, ModelProvider } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
-import type { ModelProviderCredentialEntity } from '../domain/model-provider-credential.entity';
+import type { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
 
 /** How adding a key went: stored, or refused because the provider holds `MODEL_PROVIDER_KEYS_MAX` already. */
 export type AddModelProviderKeyOutcome = 'added' | 'full';

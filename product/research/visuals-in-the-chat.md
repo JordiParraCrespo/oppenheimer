@@ -286,7 +286,7 @@ What exists today, read from the code:
 - **A bot's tool can already put a card in the chat.** A tool's answer to
   the model is text; beside it travels a side channel the model never
   reads, which is how `show_image` and the mail draft card work
-  (`apps/api/src/bots-chat/application/bot-tool.factory.ts:575`).
+  (`apps/api/src/bots-chat/application/tools/bot-tool.factory.ts:575`).
 - **A session's agent is not ours to give tools to**: it is Claude Code
   or Codex in tmux, and the runner attaches no MCP server. What it has is
   `runner sessions send-file`, taught by `runner --skill`, which writes

@@ -5,42 +5,49 @@ import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
+import { allowWhatsappChat } from '../../whatsapp/__tests__/whatsapp-chat-grant.spec-support';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
-import { NewBotProviderResolver } from '../application/new-bot-provider.resolver';
-import { BotMapper } from '../bot.mapper';
-import { BotDocumentMapper } from '../bot-document.mapper';
-import { BotGroupMapper } from '../bot-group.mapper';
-import { BotMemoryFactMapper } from '../bot-memory-fact.mapper';
-import { BotSkillMapper } from '../bot-skill.mapper';
+import { ModelProviderResolver } from '../application/model-access/model-provider.resolver';
+import { NewBotProviderResolver } from '../application/model-access/new-bot-provider.resolver';
 import { CreateBotCommand } from '../commands/create-bot/create-bot.command';
 import { CreateBotCommandHandler } from '../commands/create-bot/create-bot.command-handler';
 import { DeleteBotCommand } from '../commands/delete-bot/delete-bot.command';
 import { DeleteBotCommandHandler } from '../commands/delete-bot/delete-bot.command-handler';
+import { DeleteModelProviderCredentialCommand } from '../commands/delete-model-provider-credential/delete-model-provider-credential.command';
+import { DeleteModelProviderCredentialCommandHandler } from '../commands/delete-model-provider-credential/delete-model-provider-credential.command-handler';
+import { BotMapper } from '../database/bot.mapper';
 import { BotOrmEntity } from '../database/bot.orm-entity';
 import { BotRepository } from '../database/bot.repository';
+import { BotDocumentMapper } from '../database/bot-document.mapper';
 import { BotDocumentOrmEntity } from '../database/bot-document.orm-entity';
 import { BotDocumentRepository } from '../database/bot-document.repository';
 import { BotDocumentRevisionOrmEntity } from '../database/bot-document-revision.orm-entity';
+import { BotGroupMapper } from '../database/bot-group.mapper';
 import { BotGroupOrmEntity } from '../database/bot-group.orm-entity';
 import { BotGroupRepository } from '../database/bot-group.repository';
+import { BotMemoryFactMapper } from '../database/bot-memory-fact.mapper';
 import { BotMemoryFactOrmEntity } from '../database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from '../database/bot-memory-fact.repository';
+import { BotSkillMapper } from '../database/bot-skill.mapper';
 import { BotSkillOrmEntity } from '../database/bot-skill.orm-entity';
 import { BotSkillRepository } from '../database/bot-skill.repository';
+import { ModelProviderCredentialMapper } from '../database/model-provider-credential.mapper';
 import { ModelProviderCredentialOrmEntity } from '../database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from '../database/model-provider-credential.repository';
+import { PersonMemoryMapper } from '../database/person-memory.mapper';
 import { PersonMemoryOrmEntity } from '../database/person-memory.orm-entity';
 import { PersonMemoryRepository } from '../database/person-memory.repository';
+import { UtilityModelSettingsOrmEntity } from '../database/utility-model-settings.orm-entity';
+import { UtilityModelSettingsRepository } from '../database/utility-model-settings.repository';
 import { BotEntity } from '../domain/bot.entity';
 import { userActor } from '../domain/bot.types';
-import { BotDocumentEntity } from '../domain/bot-document.entity';
-import { BotGroupEntity } from '../domain/bot-group.entity';
-import { BotMemoryFactEntity } from '../domain/bot-memory-fact.entity';
-import { BotSkillEntity } from '../domain/bot-skill.entity';
-import { ModelProviderCredentialEntity } from '../domain/model-provider-credential.entity';
-import { ModelProviderCredentialMapper } from '../model-provider-credential.mapper';
-import { PersonMemoryMapper } from '../person-memory.mapper';
+import { BotDocumentEntity } from '../domain/documents/bot-document.entity';
+import { BotMemoryFactEntity } from '../domain/memory/bot-memory-fact.entity';
+import { ModelProviderCredentialEntity } from '../domain/model-access/model-provider-credential.entity';
+import { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
+import { BotSkillEntity } from '../domain/skills/bot-skill.entity';
+import { botRepositoryFake, providerKeySealerFake } from './bots-ports.spec-support';
 
 /**
  * Bots against a real Postgres: the migration's keys and checks, the sidebar
@@ -85,6 +92,7 @@ describe('bots (integration)', () => {
         BotSkillOrmEntity,
         ModelProviderCredentialOrmEntity,
         PersonMemoryOrmEntity,
+        UtilityModelSettingsOrmEntity,
         OutboxMessageSchema,
       ],
       synchronize: false,
@@ -219,7 +227,8 @@ describe('bots (integration)', () => {
       ['instructions', 1],
     ]);
     const history = await documents.findRevisions(scope(), bea.id, 'soul', 50);
-    expect(history).toMatchObject([
+    expect(history.next).toBeNull();
+    expect(history.items).toMatchObject([
       { revision: 1, content: 'You are Bea.', author: 'user', authorUserId: userId },
     ]);
   });
@@ -365,6 +374,53 @@ describe('bots (integration)', () => {
     ]);
   });
 
+  it('pages the bots in the same order, searches their names literally and narrows by id and by name', async () => {
+    const ops = await addGroup('Ops_team');
+    const made = [
+      await create('50% off'),
+      await create('50x off'),
+      await create('snake_case', { groupId: ops.id }),
+      await create('snakeXcase'),
+      await create('Café ☕'),
+    ];
+    const everyName = (await bots.findAll(scope())).map((bot) => bot.name);
+
+    // Page after page, in the Employees order, each bot once.
+    const paged: string[] = [];
+    for (let offset = 0; offset < made.length; offset += 2) {
+      const page = await bots.findPage(scope(), {}, offset, 2);
+      expect(page.total).toBe(made.length);
+      paged.push(...page.items.map((bot) => bot.name));
+    }
+    expect(paged).toEqual(everyName);
+
+    const named = async (filter: { q?: string; ids?: string[]; names?: string[] }) =>
+      (await bots.findPage(scope(), filter, 0, 50)).items.map((bot) => bot.name);
+    // `%` and `_` are letters, not wildcards.
+    expect(await named({ q: '50%' })).toEqual(['50% off']);
+    expect(await named({ q: 'snake_' })).toEqual(['snake_case']);
+    expect(await named({ q: '☕' })).toEqual(['Café ☕']);
+    expect(await named({ q: 'CAFÉ' })).toEqual(['Café ☕']);
+    expect(await named({ ids: [made[1].id] })).toEqual(['50x off']);
+    expect(await named({ ids: [] })).toEqual([]);
+    // A name as people write it, whichever page the bot is on: case, ends and separators aside.
+    expect(await named({ names: [' SNAKE-case '] })).toEqual(['snake_case']);
+    expect(await named({ names: ['50%   OFF', 'café ☕'] })).toEqual(['50% off', 'Café ☕']);
+    expect(await named({ names: ['snake'] })).toEqual([]);
+    expect(await named({ names: [] })).toEqual([]);
+
+    const groupNames = async (q: string) =>
+      (await groups.findPage(scope(), { q }, 0, 50)).items.map((group) => group.name);
+    await addGroup('OpsXteam');
+    expect(await groupNames('ops_')).toEqual(['Ops_team']);
+    // A group by its id or its name in any case, as the unique index compares names.
+    const groupsBy = async (filter: { ids?: string[]; names?: string[] }) =>
+      (await groups.findPage(scope(), filter, 0, 50)).items.map((group) => group.name);
+    expect(await groupsBy({ names: ['OPS_TEAM'] })).toEqual(['Ops_team']);
+    expect(await groupsBy({ ids: [ops.id] })).toEqual(['Ops_team']);
+    expect(await groupsBy({ names: [] })).toEqual([]);
+  });
+
   it('lets one of two writers that read the same revision win, and records only its revision', async () => {
     const bot = await create('Ana');
     const first = (await documents.findOne(scope(), bot.id, 'instructions')).unwrap();
@@ -378,7 +434,7 @@ describe('bots (integration)', () => {
     const current = (await documents.findOne(scope(), bot.id, 'instructions')).unwrap();
     expect([current.content, current.revision]).toEqual(['Ship on Thursdays.', 2]);
     const history = await documents.findRevisions(scope(), bot.id, 'instructions', 50);
-    expect(history.map((revision) => [revision.revision, revision.content])).toEqual([
+    expect(history.items.map((revision) => [revision.revision, revision.content])).toEqual([
       [2, 'Ship on Thursdays.'],
       [1, ''],
     ]);
@@ -398,12 +454,41 @@ describe('bots (integration)', () => {
 
     const history = await documents.findRevisions(scope(), bot.id, 'soul', 2);
     expect(
-      history.map((revision) => [revision.revision, revision.content, revision.revertedFrom]),
+      history.items.map((revision) => [revision.revision, revision.content, revision.revertedFrom]),
     ).toEqual([
       [4, 'one', 2],
       [3, 'two', null],
     ]);
+    expect(history.next).toBe(3);
     expect((await documents.findRevision(scope(), bot.id, 'soul', 2 ** 40)).isNone()).toBe(true);
+  });
+
+  // What breaks this: the history read as one capped page (the newest 50,
+  // and nothing older reachable), or a cursor that skips or repeats a revision.
+  it('walks a history longer than a page down to the first revision, each once, newest first', async () => {
+    const bot = await create('Ana');
+    for (let index = 2; index <= 7; index += 1) {
+      const document = (await documents.findOne(scope(), bot.id, 'soul')).unwrap();
+      document.write({
+        content: `soul ${index}`,
+        baseRevision: document.revision,
+        actor: userActor(userId),
+      });
+      expect(await documents.save(document)).toBe('saved');
+    }
+
+    const walked: number[] = [];
+    const pages: number[] = [];
+    let before: number | undefined;
+    do {
+      const page = await documents.findRevisions(scope(), bot.id, 'soul', 3, before);
+      walked.push(...page.items.map((revision) => revision.revision));
+      pages.push(page.items.length);
+      before = page.next ?? undefined;
+    } while (before !== undefined && pages.length < 5);
+
+    expect(walked).toEqual([7, 6, 5, 4, 3, 2, 1]);
+    expect(pages).toEqual([3, 3, 1]);
   });
 
   it('lets only one of two adders take the last memory place', async () => {
@@ -489,6 +574,30 @@ describe('bots (integration)', () => {
     expect(await memory.findAll(scope(), bot.id)).toEqual([]);
   });
 
+  it('keeps both of two edits of a fact made from the same copy: its words and its tier', async () => {
+    const bot = await create('Ana');
+    const fact = BotMemoryFactEntity.createNew({
+      organizationId,
+      botId: bot.id,
+      content: 'Releases go out on Thursdays.',
+      actor: { kind: 'bot' },
+    });
+    await memory.insert(fact, 10);
+    const read = async () => (await memory.findOneById(scope(), bot.id, fact.id)).unwrap();
+    const [reworded, moved, shared] = [await read(), await read(), await read()];
+    reworded.edit({ content: 'Releases go out on Fridays.' }, userActor(userId));
+    // The console sends the words as it read them along with the tier: that is no change of them.
+    moved.edit({ content: moved.content, tier: 'log' }, userActor(userId));
+    shared.edit({ scope: 'person' }, userActor(userId));
+    for (const edited of [reworded, moved, shared]) expect(await memory.save(edited)).toBe('saved');
+    expect(await read()).toMatchObject({
+      content: 'Releases go out on Fridays.',
+      source: 'user',
+      tier: 'log',
+      scope: 'person',
+    });
+  });
+
   it("shares a fact about the person with the person's other bots, and nothing else", async () => {
     const ana = await create('Ana');
     const bea = await create('Bea');
@@ -532,9 +641,69 @@ describe('bots (integration)', () => {
       'Eva works in Lisbon.',
     ]);
     // Settings → Memory: every bot of the caller's, nobody else's, about them only.
-    expect(seen(await memory.findAboutPerson(scope()))).toEqual([
+    expect(seen((await memory.findAboutPerson(scope(), 50)).items)).toEqual([
       ['Ana prefers squash merges.', 'profile', 'person', true],
     ]);
+    expect(await memory.countAboutPerson(scope())).toBe(1);
+  });
+
+  // What breaks this: Settings → Memory read as every fact of every bot at
+  // once (up to 500 a bot, times the bots), or a walk across the bots that
+  // pages each bot apart, keys on a `Date` (dropping microseconds) or breaks
+  // a tie on the time by anything but the id, so a fact is read twice or never.
+  it('walks the facts about the person past one page across their bots, newest first, each once', async () => {
+    const ana = await create('Ana');
+    const bea = await create('Bea');
+    const cy = await create('Cy');
+    const otherUserId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
+       VALUES ($1, 'Eva', $2, 'Eva', 'Ruiz')`,
+      [otherUserId, `${otherUserId}@example.com`],
+    );
+    const evas = await create('Evas', { createdBy: otherUserId });
+    const keep = async (bot: BotEntity, at: string, kept: { scope?: 'person' } = {}) => {
+      const fact = BotMemoryFactEntity.createNew({
+        organizationId,
+        botId: bot.id,
+        content: `${bot.name} at ${at}`,
+        ...kept,
+        actor: { kind: 'bot' },
+      });
+      expect(await memory.insert(fact, 10)).toBe('inserted');
+      // Microseconds, which no `Date` carries, set by hand.
+      await dataSource.query(`UPDATE bot_memory_fact SET "createdAt" = $2 WHERE id = $1`, [
+        fact.id,
+        at,
+      ]);
+      return fact.id;
+    };
+    const oldest = await keep(cy, '2026-10-01 08:00:00+00', { scope: 'person' });
+    const tied = [
+      await keep(ana, '2026-10-02 08:00:00+00', { scope: 'person' }),
+      await keep(bea, '2026-10-02 08:00:00+00', { scope: 'person' }),
+    ]
+      .sort()
+      .reverse();
+    const older = await keep(bea, '2026-10-03 08:00:00.0001+00', { scope: 'person' });
+    const newer = await keep(ana, '2026-10-03 08:00:00.0002+00', { scope: 'person' });
+    const newest = await keep(cy, '2026-10-04 08:00:00+00', { scope: 'person' });
+    await keep(ana, '2026-10-05 08:00:00+00');
+    await keep(evas, '2026-10-05 09:00:00+00', { scope: 'person' });
+
+    const walked: string[] = [];
+    const pages: number[] = [];
+    let after: Awaited<ReturnType<typeof memory.findAboutPerson>>['next'] = null;
+    do {
+      const page = await memory.findAboutPerson(scope(), 2, after ?? undefined);
+      walked.push(...page.items.map((fact) => fact.id));
+      pages.push(page.items.length);
+      after = page.next;
+    } while (after && pages.length < 10);
+
+    expect(walked).toEqual([newest, newer, older, ...tied, oldest]);
+    expect(pages).toEqual([2, 2, 2]);
+    expect(await memory.countAboutPerson(scope())).toBe(6);
   });
 
   // What breaks this: a save that writes a second row, or keeps the old text,
@@ -569,7 +738,7 @@ describe('bots (integration)', () => {
     expect((await bots.findOneById(scope(), theirs.id)).isNone()).toBe(true);
     expect(await bots.findAll(scope())).toEqual([]);
     expect(await documents.findAll(scope(), theirs.id)).toEqual([]);
-    expect(await documents.findRevisions(scope(), theirs.id, 'soul', 50)).toEqual([]);
+    expect((await documents.findRevisions(scope(), theirs.id, 'soul', 50)).items).toEqual([]);
     expect(await memory.findAll(scope(), theirs.id)).toEqual([]);
     expect(await bots.findAll(scopeOf(null))).toEqual([]);
   });
@@ -639,6 +808,16 @@ describe('bots (integration)', () => {
     expect(await deleting(onWhatsapp)).toBe(onWhatsapp.id);
   });
 
+  it('refuses to delete a bot that answers in an allowed WhatsApp chat: BOTS_043', async () => {
+    const { botId } = await allowWhatsappChat(dataSource, { userId, organizationId });
+    const remove = new DeleteBotCommandHandler(new BotLookupResolver(bots), bots);
+
+    await expect(
+      remove.execute(new DeleteBotCommand({ scope: scope(), botId })),
+    ).rejects.toMatchObject({ code: 'BOTS_043' });
+    expect((await bots.findOneById(scope(), botId)).isSome()).toBe(true);
+  });
+
   describe('skills', () => {
     const skill = (botId: string, name: string, organization = organizationId) =>
       BotSkillEntity.createNew({
@@ -678,6 +857,206 @@ describe('bots (integration)', () => {
       deploy.edit({ name: 'triage' }, userActor(userId));
       expect(await skills.save(deploy)).toBe('taken');
       expect((await skills.findOneById(scope(), ana.id, deploy.id)).unwrap().name).toBe('deploy');
+    });
+
+    it('writes a change made on a body only while the skill still holds it, and is the bot’s', async () => {
+      const bot = await create('Ana');
+      const read = skill(bot.id, 'deploy');
+      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      await skills.insert(read, 10);
+      const expected = { body: 'Pull, then deploy.', source: 'bot' as const };
+      const person = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      person.edit({ body: 'Pull, migrate, then deploy.' }, userActor(userId));
+      expect(await skills.save(person)).toBe('saved');
+      read.edit({ body: 'Pull, build, then deploy.' }, { kind: 'bot' });
+      expect(await skills.save(read, expected)).toBe('changed');
+      const kept = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      expect(kept).toMatchObject({ body: 'Pull, migrate, then deploy.', source: 'user' });
+      const fresh = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      fresh.edit({ body: 'Pull, migrate, build, then deploy.' }, { kind: 'bot' });
+      expect(await skills.save(fresh, { body: kept.body, source: 'user' })).toBe('saved');
+    });
+
+    it('keeps an archived skill and its pin, leaves it out of a turn, and marks a use without moving it back', async () => {
+      const bot = await create('Ana');
+      const archived = skill(bot.id, 'old-deploy');
+      const kept = skill(bot.id, 'triage');
+      await skills.insert(archived, 10);
+      await skills.insert(kept, 10);
+      archived.edit({ archived: true }, { kind: 'bot' });
+      kept.edit({ pinned: true }, userActor(userId));
+      expect(await skills.save(archived)).toBe('saved');
+      expect(await skills.save(kept)).toBe('saved');
+      expect(
+        (await skills.findAllForTurn(organizationId, bot.id)).map((each) => each.name),
+      ).toEqual(['triage']);
+      const all = await skills.findAll(scope(), bot.id);
+      expect(all.find((each) => each.name === 'old-deploy')?.archivedAt).toBeInstanceOf(Date);
+      expect(all.find((each) => each.name === 'triage')?.pinned).toBe(true);
+      const before = (await skills.findOneByName(scope(), bot.id, 'triage')).unwrap();
+      const later = new Date('2026-12-19T10:00:00Z');
+      await skills.markUsed(organizationId, bot.id, 'triage', later);
+      await skills.markUsed(organizationId, bot.id, 'triage', new Date('2026-12-01T10:00:00Z'));
+      const used = (await skills.findOneByName(scope(), bot.id, 'triage')).unwrap();
+      expect(used.lastUsedAt).toEqual(later);
+      expect(used.updatedAt).toEqual(before.updatedAt);
+    });
+
+    it('writes a bot’s change only while the skill is unpinned, when asked to check it', async () => {
+      const bot = await create('Ana');
+      const read = skill(bot.id, 'deploy');
+      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      await skills.insert(read, 10);
+      const person = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      person.edit({ pinned: true }, userActor(userId));
+      expect(await skills.save(person)).toBe('saved');
+      read.edit({ body: 'Merged steps.' }, { kind: 'bot' });
+      const expected = { body: 'Pull, then deploy.', source: 'bot' as const, pinned: false };
+      expect(await skills.save(read, expected)).toBe('changed');
+      expect((await skills.findOneById(scope(), bot.id, read.id)).unwrap().body).toBe(
+        'Pull, then deploy.',
+      );
+    });
+
+    // What breaks this: the curator archiving as unused a skill a turn used
+    // while it waited on the model (Codex review of #1387).
+    it('archives a skill as unused only while nothing used it since the curator read it', async () => {
+      const bot = await create('Ana');
+      const used = skill(bot.id, 'deploy');
+      const idle = skill(bot.id, 'triage');
+      await skills.insert(used, 10);
+      await skills.insert(idle, 10);
+      const readAt = new Date('2026-12-19T10:00:00Z');
+      await skills.markUsed(organizationId, bot.id, 'deploy', new Date('2026-12-19T10:00:05Z'));
+      const expected = {
+        body: used.body,
+        source: used.source,
+        pinned: false,
+        unusedSince: readAt,
+      };
+      used.edit({ archived: true }, { kind: 'bot' });
+      idle.edit({ archived: true }, { kind: 'bot' });
+      expect(await skills.save(used, expected)).toBe('changed');
+      expect(await skills.save(idle, { ...expected, body: idle.body, source: idle.source })).toBe(
+        'saved',
+      );
+      const all = await skills.findAll(scope(), bot.id);
+      expect(all.find((each) => each.name === 'deploy')?.archivedAt).toBeNull();
+      expect(all.find((each) => each.name === 'triage')?.archivedAt).toBeInstanceOf(Date);
+    });
+
+    /** A stored skill as two requests read it at once. */
+    async function readTwice(): Promise<
+      [BotSkillEntity, BotSkillEntity, () => Promise<BotSkillEntity>]
+    > {
+      const bot = await create('Ana');
+      const stored = skill(bot.id, 'deploy');
+      await skills.insert(stored, 10);
+      const read = async () => (await skills.findOneById(scope(), bot.id, stored.id)).unwrap();
+      return [await read(), await read(), read];
+    }
+
+    it('keeps both of two edits made from the same copy: the bot’s new steps and its owner’s pin and rename', async () => {
+      const [improved, renamed, read] = await readTwice();
+      improved.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      renamed.edit({ name: 'ship', pinned: true }, userActor(userId));
+      expect(await skills.save(improved)).toBe('saved');
+      expect(await skills.save(renamed)).toBe('saved');
+      expect(await read()).toMatchObject({
+        name: 'ship',
+        body: 'Pull, then deploy.',
+        pinned: true,
+        source: 'user',
+      });
+    });
+
+    // What breaks this: `source` written only when it differs from the copy
+    // read, so the person's words stay under the bot's name and the curator
+    // may rewrite them.
+    it('names the person as the source of words they wrote over a bot’s edit made at once', async () => {
+      const [improved, reworded, read] = await readTwice();
+      improved.edit({ description: 'Ships it.' }, { kind: 'bot' });
+      reworded.edit({ body: 'Ask first.' }, userActor(userId));
+      await skills.save(improved);
+      await skills.save(reworded);
+      expect(await read()).toMatchObject({
+        description: 'Ships it.',
+        body: 'Ask first.',
+        source: 'user',
+      });
+    });
+
+    // What breaks this: the bot named as the source whatever the row holds, so
+    // words its owner wrote just before are the bot's and the curator rewrites them.
+    it.each(['bot', 'user'] as const)(
+      'keeps a person as the source of words they wrote just before a bot’s edit of a skill of the %s landed',
+      async (source) => {
+        const [stored, , read] = await readTwice();
+        await dataSource.query('UPDATE bot_skill SET source = $2 WHERE id = $1', [
+          stored.id,
+          source,
+        ]);
+        const [reworded, improved] = [await read(), await read()];
+        reworded.edit({ body: 'Ask first.' }, userActor(userId));
+        // `save_skill` sends every field, the ones it leaves alone included.
+        improved.edit({ description: 'Ships it.', body: improved.body }, { kind: 'bot' });
+        await skills.save(reworded);
+        await skills.save(improved);
+        expect(await read()).toMatchObject({
+          description: 'Ships it.',
+          body: 'Ask first.',
+          source: 'user',
+        });
+      },
+    );
+
+    it('names the bot as the source of a person’s skill it reworded with nothing written in between', async () => {
+      const [improved, pinned, read] = await readTwice();
+      improved.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      pinned.edit({ pinned: true }, userActor(userId));
+      await skills.save(pinned);
+      await skills.save(improved);
+      expect(await read()).toMatchObject({
+        body: 'Pull, then deploy.',
+        source: 'bot',
+        pinned: true,
+      });
+    });
+
+    it('stays a skill someone can run when two edits each turn off one of the two', async () => {
+      const [byPerson, byBot, read] = await readTwice();
+      byPerson.edit({ userInvocable: false }, userActor(userId));
+      byBot.edit({ modelInvocable: false }, userActor(userId));
+      await skills.save(byPerson);
+      expect(await skills.save(byBot)).toBe('saved');
+      expect(await read()).toMatchObject({ userInvocable: true, modelInvocable: false });
+    });
+
+    it('is archived or pinned, whichever came last, when both are asked for at once', async () => {
+      const [pinned, archived, read] = await readTwice();
+      pinned.edit({ pinned: true }, userActor(userId));
+      archived.edit({ archived: true }, userActor(userId));
+      await skills.save(pinned);
+      expect(await skills.save(archived)).toBe('saved');
+      expect(await read()).toMatchObject({ pinned: false, archived: true });
+    });
+
+    it('saves an edit that changes nothing', async () => {
+      const [same, , read] = await readTwice();
+      same.edit({ name: same.name, userInvocable: true }, userActor(userId));
+      expect(await skills.save(same)).toBe('saved');
+      expect((await read()).name).toBe('deploy');
+    });
+
+    it('refuses a skill both pinned and archived', async () => {
+      const bot = await create('Ana');
+      const both = skill(bot.id, 'triage');
+      await skills.insert(both, 10);
+      await expect(
+        dataSource.query(`UPDATE bot_skill SET pinned = true, "archivedAt" = now() WHERE id = $1`, [
+          both.id,
+        ]),
+      ).rejects.toThrow(/CHK_bot_skill_pinned_not_archived/);
     });
 
     it('lets only one of two adders take the last skill place', async () => {
@@ -755,7 +1134,7 @@ describe('bots (integration)', () => {
       await dataSource.query(
         `INSERT INTO bot_tool_permission ("organizationId", "botId", tool, decision, "subjectKind", "subjectKey", "subjectLabel")
          VALUES ($1, $2, 'merge_pull_request', 'off', NULL, NULL, NULL),
-                ($1, $2, 'send_mail', 'ask', NULL, NULL, NULL),
+                ($1, $2, 'mail_send', 'ask', NULL, NULL, NULL),
                 ($1, $2, 'merge_pull_request', 'allow', 'repository', 'acme/app', 'acme/app')`,
         [organizationId, ana.id],
       );
@@ -782,14 +1161,34 @@ describe('bots (integration)', () => {
         [copy.id],
       );
       expect(decisions).toEqual([
+        { tool: 'mail_send', decision: 'ask', subjectKey: null },
         { tool: 'merge_pull_request', decision: 'off', subjectKey: null },
-        { tool: 'send_mail', decision: 'ask', subjectKey: null },
       ]);
       const rules = await dataSource.query(
         `SELECT effect, text FROM bot_permission_rule WHERE "botId" = $1`,
         [copy.id],
       );
       expect(rules).toEqual([{ effect: 'ask', text: 'Ask before merging anything.' }]);
+    });
+
+    // Regression: the copy was stored without the source's tool decisions and
+    // rules, so it could do what the source had to ask for.
+    it('answers missing for a duplicate whose source was deleted before the write, writing nothing', async () => {
+      const ana = await create('Ana');
+      const copy = BotEntity.duplicateOf(ana, {
+        createdByUserId: userId,
+        name: 'Ana 2',
+        avatarColor: 'sky',
+        homeHostId: null,
+      });
+      expect(await bots.delete(ana)).toBe('deleted');
+
+      expect(
+        await bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}), {
+          copyOf: ana.id,
+        }),
+      ).toBe('missing');
+      expect((await bots.findOneById(scope(), copy.id)).isNone()).toBe(true);
     });
 
     it('writes nothing of a duplicate whose skill cannot be stored', async () => {
@@ -935,6 +1334,25 @@ describe('bots (integration)', () => {
     expect(await credentials.deleteKey(scope(), 'openai', first.id)).toBe(false);
   });
 
+  // What breaks this: removing a provider's key that takes another provider's, or leaves its spares.
+  it("forgets every key of the provider removed and no other's, and refuses one that is not a provider", async () => {
+    await credentials.put(credential('first-key-1111'));
+    await credentials.add(credential('second-key-2222'));
+    await credentials.put(credential('openai-key-3333', organizationId, 'openai'));
+    const remove = new DeleteModelProviderCredentialCommandHandler(
+      new ModelProviderResolver(providerKeySealerFake()),
+      credentials,
+    );
+    const removing = (provider: string) =>
+      remove.execute(new DeleteModelProviderCredentialCommand({ scope: scope(), provider }));
+
+    await removing('glm');
+    await removing('glm');
+    await expect(removing('nobody')).rejects.toMatchObject({ code: 'BOTS_012' });
+
+    expect((await credentials.findAll(scope())).map((key) => key.provider)).toEqual(['openai']);
+  });
+
   it("reads and deletes no other workspace's key", async () => {
     const other = await insertOrganization();
     await credentials.put(credential('theirs-9999', other));
@@ -1041,6 +1459,20 @@ describe('bots (integration)', () => {
     expect((await credentials.findForRun(organizationId, 'chatgpt')).isNone()).toBe(true);
   });
 
+  it('keeps one utility model choice per workspace, automatic until it is made', async () => {
+    const settings = new UtilityModelSettingsRepository(
+      dataSource.getRepository(UtilityModelSettingsOrmEntity),
+    );
+    const elsewhere = await insertOrganization();
+    expect(await settings.find(organizationId)).toEqual({ provider: null, model: null });
+
+    await settings.put(organizationId, { provider: 'glm', model: 'glm-5.3' });
+    await settings.put(organizationId, { provider: 'off', model: null });
+
+    expect(await settings.find(organizationId)).toEqual({ provider: 'off', model: null });
+    expect(await settings.find(elsewhere)).toEqual({ provider: null, model: null });
+  });
+
   describe('made by a bot', () => {
     async function madeBy(
       creator: BotEntity,
@@ -1128,11 +1560,15 @@ describe('bots (integration)', () => {
       await dataSource.query(`UPDATE bot SET permission = 'full' WHERE id = $1`, [ada.id]);
       // The owner lowers Ada to Auto after the handler checked her
       // level (it reads the names it numbers by after the check), before the insert.
-      const lowering = Object.create(bots) as BotRepository;
-      lowering.namesIn = async (caller) => {
-        await dataSource.query(`UPDATE bot SET permission = 'auto' WHERE id = $1`, [ada.id]);
-        return bots.namesIn(caller);
-      };
+      const lowering = botRepositoryFake({
+        findOneById: (...asked) => bots.findOneById(...asked),
+        findOneByIdempotencyKey: (...asked) => bots.findOneByIdempotencyKey(...asked),
+        insert: (...asked) => bots.insert(...asked),
+        namesIn: async (caller) => {
+          await dataSource.query(`UPDATE bot SET permission = 'auto' WHERE id = $1`, [ada.id]);
+          return bots.namesIn(caller);
+        },
+      });
       const racing = new CreateBotCommandHandler(
         lowering,
         groups,

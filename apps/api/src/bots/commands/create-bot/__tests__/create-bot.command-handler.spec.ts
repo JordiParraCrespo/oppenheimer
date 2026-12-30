@@ -7,18 +7,22 @@ import {
   botSoulFor,
 } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
-import { NewBotProviderResolver } from '../../../application/new-bot-provider.resolver';
+import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import {
+  botGroupRepositoryFake,
+  botRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
+import { NewBotProviderResolver } from '../../../application/model-access/new-bot-provider.resolver';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotGroupRepositoryPort } from '../../../database/bot-group.repository.port';
 import type { ModelProviderCredentialRepositoryPort } from '../../../database/model-provider-credential.repository.port';
 import type { BotEntity } from '../../../domain/bot.entity';
 import { BotEntity as Bot } from '../../../domain/bot.entity';
-import type { BotDocumentEntity } from '../../../domain/bot-document.entity';
-import { BotGroupEntity } from '../../../domain/bot-group.entity';
-import { BOT_FIRST_NAMES } from '../../../domain/bot-naming.policy';
-import type { ModelProviderCredentialEntity } from '../../../domain/model-provider-credential.entity';
-import { defaultBotProvider } from '../../../domain/model-provider-default.policy';
+import { BOT_FIRST_NAMES } from '../../../domain/creation/bot-naming.policy';
+import type { BotDocumentEntity } from '../../../domain/documents/bot-document.entity';
+import { ModelProviderCredentialEntity } from '../../../domain/model-access/model-provider-credential.entity';
+import { defaultBotProvider } from '../../../domain/model-access/model-provider-default.policy';
+import { BotGroupEntity } from '../../../domain/sidebar/bot-group.entity';
 import { CreateBotCommand } from '../create-bot.command';
 import { CreateBotCommandHandler } from '../create-bot.command-handler';
 
@@ -59,12 +63,22 @@ function setup(names: string[] = [], keyed: BotProvider[] = []) {
   } satisfies HostAccessPort;
   const credentials = {
     defaultProvider: vi.fn<ModelProviderCredentialRepositoryPort['defaultProvider']>(async () =>
-      defaultBotProvider(keyed.map((provider) => ({ provider }) as ModelProviderCredentialEntity)),
+      defaultBotProvider(
+        keyed.map((provider) =>
+          ModelProviderCredentialEntity.createNew({
+            organizationId,
+            provider,
+            sealedKey: Buffer.from('sealed'),
+            keyHint: 'k3y4',
+            updatedByUserId: userId,
+          }),
+        ),
+      ),
     ),
   } satisfies Pick<ModelProviderCredentialRepositoryPort, 'defaultProvider'>;
   const handler = new CreateBotCommandHandler(
-    bots as unknown as BotRepositoryPort,
-    groups as unknown as BotGroupRepositoryPort,
+    botRepositoryFake(bots),
+    botGroupRepositoryFake(groups),
     hosts,
     new NewBotProviderResolver(credentials),
   );
@@ -115,6 +129,19 @@ describe('CreateBotCommandHandler', () => {
       BOT_AVATAR_COLORS[BOT_FIRST_NAMES.length % BOT_AVATAR_COLORS.length],
     );
     expect(bot.createdByUserId).toBe(userId);
+  });
+
+  it('starts a bot named after a character as that character', async () => {
+    const { handler, written } = setup(['Scout']);
+    await handler.execute(new CreateBotCommand({ scope: scope(), input: { name: 'Feynman' } }));
+    expect(written().bot.avatarColor).toBe('coral');
+  });
+
+  it('keeps the colour it is given over its namesake', async () => {
+    const { handler, written } = setup();
+    const input = { name: 'Feynman', avatarColor: 'moss' as const };
+    await handler.execute(new CreateBotCommand({ scope: scope(), input }));
+    expect(written().bot.avatarColor).toBe('moss');
   });
 
   it('numbers a name it is given when the workspace already has it', async () => {
@@ -258,6 +285,23 @@ describe('CreateBotCommandHandler', () => {
       expect(bots.insert.mock.calls[0][2]).toEqual({
         creator: { botId: creator.id, permission: 'full' },
       });
+    });
+
+    it('answers not found when the bot its key already made was deleted before it could be read', async () => {
+      const { handler, bots } = setup();
+      const creator = creatorOn('full');
+      bots.findOneById.mockResolvedValueOnce(Some(creator));
+      bots.insert.mockResolvedValueOnce('taken');
+
+      await expect(
+        handler.execute(
+          new CreateBotCommand({
+            scope: scope(),
+            input: { name: 'Scout', provider: 'glm' },
+            ...extras(creator),
+          }),
+        ),
+      ).rejects.toMatchObject({ code: 'BOTS_001' });
     });
 
     it('lets the console create with none of it: no creator check, no key lookup', async () => {

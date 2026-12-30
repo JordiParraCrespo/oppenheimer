@@ -13,7 +13,9 @@ export type WhatsappChatAnswer =
  * wrote, who answers it there (`answer`), read off its grant, and how an
  * allowed chat stands (`health`): `stopped` while its person asked the number
  * to stop writing, `unanswered` when the number's last messages there went
- * unanswered.
+ * unanswered. The reader's own chat with the number (`isOwner`) is listed
+ * among the people too, always answered by the number's default bot and
+ * never routed.
  */
 export class WhatsappChatRouteEntity {
   constructor(
@@ -28,6 +30,7 @@ export class WhatsappChatRouteEntity {
     /** Its grant while it is answered; null when no one answers it. */
     public readonly grant: WhatsappChatGrantEntity | null,
     public readonly health: WhatsappChatHealth = 'ok',
+    public readonly isOwner = false,
   ) {}
 
   get isGroup(): boolean {
@@ -46,6 +49,7 @@ export class WhatsappChatRouteEntity {
   }
 
   get answer(): WhatsappChatAnswer {
+    if (this.isOwner) return { kind: 'default' };
     if (!this.grant) return { kind: 'none' };
     return this.grant.botId ? { kind: 'bot', botId: this.grant.botId } : { kind: 'default' };
   }

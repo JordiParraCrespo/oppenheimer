@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const MailErrors = {
   /** No such Gmail account of the caller's, or Google revoked it: Connect again. */

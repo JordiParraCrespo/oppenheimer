@@ -6,8 +6,7 @@
 "@oppenheimer/api-client": patch
 ---
 
-Bots get built-in commands, as Claude Code has, and `/goal` is the first
-(`product/design/bots/bots.md` §4.1).
+Bots get built-in commands, as Claude Code has, and `/goal` is the first.
 
 - `@oppenheimer/api`: a message `/goal <condition>` sets the bot's goal on
   the turn it queues, with up to 20 continuations, and that turn starts on

@@ -215,17 +215,24 @@ function split(args, withValue = new Set()) {
   return { options, operands };
 }
 
-/** Whether a short-option cluster (`-fu`) or a long option names `short` or `long`. */
+/**
+ * Whether a short-option cluster (`-fu`) or a long option names `short` or
+ * `long`. git takes any unambiguous prefix of a long option (`--delet`), so a
+ * prefix of two letters or more counts as the option.
+ */
 function has(options, short, ...long) {
   return options.some(
     (option) =>
-      long.some((name) => option === name || option.startsWith(`${name}=`)) ||
+      long.some((name) => {
+        const given = option.split('=')[0];
+        return given === name || (given.length >= 4 && name.startsWith(given));
+      }) ||
       (short && /^-[A-Za-z]+$/.test(option) && option.slice(1).includes(short)),
   );
 }
 
 function refName(ref) {
-  return ref.replace(/^refs\/heads\//, '');
+  return ref.replace(/^(?:refs\/)?heads\//, '');
 }
 
 function checkPush(args) {
@@ -247,6 +254,9 @@ function checkPush(args) {
     const colon = refspec.indexOf(':');
     if (colon === 0) return 'Do not delete remote branches (a :refspec). Ask the person to.';
     const destination = refName(colon === -1 ? refspec : refspec.slice(colon + 1));
+    if (/[*{]/.test(refspec)) {
+      return 'Do not push a pattern: it can name main. Push your branch by name.';
+    }
     if (PROTECTED.has(destination)) {
       return 'Do not push to main or master. Push a branch and open a pull request (the steward skill).';
     }

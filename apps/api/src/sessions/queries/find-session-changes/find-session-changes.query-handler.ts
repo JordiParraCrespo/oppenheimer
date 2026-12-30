@@ -1,13 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { SessionChangesResponse } from '@oppenheimer/shared';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
-import type { SessionChangesPort } from '../../application/session-changes.port';
+import type { SessionChangesPort } from '../../application/checkouts/session-changes.port';
+import { SessionFoldersTimedOutError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
-import { SessionErrors } from '../../domain/sessions.errors';
-import { SessionChangesMapper } from '../../session-changes.mapper';
+import { SessionChangesResponseMapper } from '../../dtos/session-changes-response.mapper';
 import { SESSION_CHANGES } from '../../sessions.di-tokens';
 import { FindSessionChangesQuery } from './find-session-changes.query';
 
@@ -42,7 +41,7 @@ export class FindSessionChangesQueryHandler
         return {
           state: 'listed',
           scope: query.compare,
-          checkouts: outcome.checkouts.map(SessionChangesMapper.toResponse),
+          checkouts: outcome.checkouts.map(SessionChangesResponseMapper.toResponse),
         };
       case 'host_offline':
       case 'not_supported':
@@ -51,7 +50,7 @@ export class FindSessionChangesQueryHandler
         // The session is not on the host (`SESS_001`), or git failed on it.
         return { state: 'not_supported', scope: query.compare, checkouts: [] };
       case 'timed_out':
-        throw new AppError(SessionErrors.FOLDERS_TIMED_OUT, {
+        throw new SessionFoldersTimedOutError({
           detail: 'The host did not read the session’s changes in time',
         });
     }

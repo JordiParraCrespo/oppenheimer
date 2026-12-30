@@ -5,23 +5,32 @@
  */
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import {
+  createMetricsProvider,
+  METRICS_REGISTRY,
+  MetricsModule,
+  type Registry,
+} from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MetricsProbeController, presentsToken } from '../probes/metrics.probe.controller';
+import { expressResponse } from './express-response.spec-support';
 
+const REQUESTS = 'http_requests_total';
 const TOKEN = 'a'.repeat(40);
 const basic = (user: string, password: string) =>
   `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
 
-function controller(token: string | undefined) {
-  const registry = {
-    contentType: 'text/plain; version=0.0.4; charset=utf-8',
-    metrics: async () => 'http_requests_total{route="hosts",status_class="2xx"} 1\n',
-  };
+async function controller(token: string | undefined) {
+  const metrics = await Test.createTestingModule({
+    imports: [MetricsModule.forRoot({ defaultMetrics: false })],
+    providers: createMetricsProvider({
+      [REQUESTS]: { type: 'counter', help: 'Requests served' },
+    }),
+  }).compile();
   const config = new ConfigService({ health: { metricsToken: token } });
-  return new MetricsProbeController(registry as never, config);
+  return new MetricsProbeController(metrics.get<Registry>(METRICS_REGISTRY), config);
 }
-
-const response = () => ({ setHeader: vi.fn() });
 
 describe('the metrics scrape', () => {
   const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
@@ -29,7 +38,7 @@ describe('the metrics scrape', () => {
 
   it('does not exist on a deployment without METRICS_TOKEN', async () => {
     await expect(
-      controller(undefined).scrape(basic('prometheus', TOKEN), response() as never),
+      (await controller(undefined)).scrape(basic('prometheus', TOKEN), expressResponse()),
     ).rejects.toMatchObject({ httpStatus: 404 });
   });
 
@@ -40,7 +49,7 @@ describe('the metrics scrape', () => {
     ['a header with no password', `Basic ${Buffer.from('prometheus').toString('base64')}`],
   ])('answers the same 404 to %s', async (_label, authorization) => {
     await expect(
-      controller(TOKEN).scrape(authorization, response() as never),
+      (await controller(TOKEN)).scrape(authorization, expressResponse()),
     ).rejects.toMatchObject({ httpStatus: 404 });
     // the operator learns a scrape was refused; the presented value is not logged
     expect(warn).toHaveBeenCalledTimes(1);
@@ -48,8 +57,9 @@ describe('the metrics scrape', () => {
   });
 
   it('renders the registry for the token, with its content type', async () => {
-    const res = response();
-    const body = await controller(TOKEN).scrape(basic('anyone', TOKEN), res as never);
+    const res = expressResponse();
+    vi.spyOn(res, 'setHeader');
+    const body = await (await controller(TOKEN)).scrape(basic('anyone', TOKEN), res);
 
     expect(res.setHeader).toHaveBeenCalledWith(
       'Content-Type',

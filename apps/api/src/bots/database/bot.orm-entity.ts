@@ -38,6 +38,7 @@ import {
 )
 @Check('CHK_bot_position', `"position" >= 0`)
 @Check('CHK_bot_permission', `"permission" IN ('ask', 'auto', 'full')`)
+@Check('CHK_bot_runtime', `"runtime" IN ('oppenheimer', 'host')`)
 @Check(
   'CHK_bot_urgent_notices_to',
   `"urgentNoticesTo" IS NULL OR "urgentNoticesTo" IN ('telegram', 'whatsapp', 'slack')`,
@@ -48,7 +49,7 @@ import {
 )
 @Check(
   'CHK_bot_sections',
-  `"sections" <@ ARRAY['sessions', 'automations', 'plan', 'pulls']::character varying(16)[]`,
+  `"sections" <@ ARRAY['sessions', 'automations', 'plan']::character varying(16)[]`,
 )
 export class BotOrmEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -77,7 +78,7 @@ export class BotOrmEntity {
   @Column({ type: 'varchar', length: 16, default: 'mint' })
   avatarColor!: string;
 
-  /** The face its owner picked; null draws the one its id picks (`1794077408785-AddBotAvatarFace`). */
+  /** The drawn face picked before bots were characters; the console no longer shows it (`1794077408785-AddBotAvatarFace`). */
   @Column({ type: 'jsonb', nullable: true })
   avatarFace!: { hat: string; eyes: string; mouth: string } | null;
 
@@ -104,6 +105,17 @@ export class BotOrmEntity {
 
   @Column({ type: 'boolean', default: true })
   learnAutomatically!: boolean;
+
+  /**
+   * When the skill curator's day was last claimed (`stageCuration`); null
+   * before the first. Written by that one statement, never by the mapper.
+   */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  skillsCuratedAt!: Date | null;
+
+  /** Where its owner turns run (`AddBotRuntime`): `oppenheimer` or `host`. */
+  @Column({ type: 'varchar', length: 16, default: 'oppenheimer' })
+  runtime!: string;
 
   /** Where its urgent notices also go (`1795950000001-AddBotUrgentNotices`); null for the Inbox alone. */
   @Column({ type: 'varchar', length: 8, nullable: true })

@@ -1,4 +1,7 @@
-import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
+import type {
+  CloudAgentRepositoryListing,
+  CloudAgentRunState,
+} from '../application/cloud-agent-provider.port';
 
 /** A Cursor key, and what its calls count against (`CursorCloudAgentsGateway`). */
 export interface CursorAccess {
@@ -44,7 +47,10 @@ export interface CursorModel {
  */
 export interface CursorCloudAgentsPort {
   me(apiKey: string): Promise<CursorKeyOwner>;
+  /** Starts the agent, or answers the one an earlier launch under the same id already started. */
   launch(access: CursorAccess, launch: CursorLaunch): Promise<CursorAgentRun>;
+  /** The agent a launch under this id started, or null when Cursor has none. Starts nothing. */
+  find(access: CursorAccess, launchId: string): Promise<CursorAgentRun | null>;
   read(access: CursorAccess, agentId: string, runId: string): Promise<CloudAgentRunState>;
   /**
    * A next instruction to an agent that is not on a run: a new run
@@ -54,5 +60,5 @@ export interface CursorCloudAgentsPort {
   /** Cached per account for an hour: the list changes with Cursor's releases. */
   models(access: CursorAccess): Promise<CursorModel[]>;
   /** Cached per account for ten minutes: Cursor allows one call a minute. */
-  repositories(access: CursorAccess): Promise<string[]>;
+  repositories(access: CursorAccess): Promise<CloudAgentRepositoryListing>;
 }

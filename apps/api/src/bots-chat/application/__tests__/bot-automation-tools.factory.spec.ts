@@ -1,12 +1,12 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { FindAutomationQuery } from '../../../automations/queries/find-automation/find-automation.query';
 import { FindAutomationRunsQuery } from '../../../automations/queries/find-automation-runs/find-automation-runs.query';
 import { FindAutomationsQuery } from '../../../automations/queries/find-automations/find-automations.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotAutomationToolsFactory } from '../bot-automation-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotAutomationToolsFactory } from '../follow-ups/bot-automation-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The automation tools a bot reads through: each dispatches the automations
@@ -20,6 +20,7 @@ const context: BotToolContext = {
   owner,
   organizationId: 'org-1',
   botId: 'bot-1',
+  conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'Europe/Madrid',
@@ -36,7 +37,7 @@ const SESSION = '33333333-3333-4333-8333-333333333333';
 
 function setup(answer: (query: unknown) => unknown) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answer(query)) };
-  const factory = new BotAutomationToolsFactory(queryBus as unknown as QueryBus);
+  const factory = new BotAutomationToolsFactory(queryBusFake(queryBus.execute));
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
     if (!found) throw new Error(`no tool ${name}`);
@@ -115,13 +116,20 @@ describe('BotAutomationToolsFactory', () => {
     const { queryBus, call } = setup(() => ({
       automations: [automation],
       digests: new Map([[AUTOMATION, { running: false, runCount: 4, lastRuns: [run()] }]]),
+      total: 1,
     }));
 
     const result = await call('list_automations', { project_id: PROJECT });
 
     const query = queryBus.execute.mock.calls[0][0] as FindAutomationsQuery;
     expect(query).toBeInstanceOf(FindAutomationsQuery);
-    expect(query).toMatchObject({ scope: owner, projectId: PROJECT });
+    // One page the size the tool asked for: the list is no longer read whole to be cut here.
+    expect(query).toMatchObject({
+      scope: owner,
+      filter: { projectId: PROJECT, status: 'all' },
+      page: 1,
+      limit: 25,
+    });
     expect(result.content).toContain(`${AUTOMATION} "Nightly tests" [active; project ${PROJECT}`);
     expect(result.content).toContain(
       'schedule daily at 02:30 Europe/Madrid, next 16 Oct 2026, 02:30',
@@ -131,7 +139,7 @@ describe('BotAutomationToolsFactory', () => {
   });
 
   it('says in words that there are no automations, rather than an empty list', async () => {
-    const { call } = setup(() => ({ automations: [], digests: new Map() }));
+    const { call } = setup(() => ({ automations: [], digests: new Map(), total: 0 }));
     expect((await call('list_automations', {})).content).toContain(
       'The workspace has no automations',
     );

@@ -25,15 +25,11 @@ import { fileURLToPath } from 'node:url';
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-// oppenheimer:begin web
 /** The app whose build runs the compiler; `oxc-transform-react` is its dependency. */
 const APP = 'apps/web';
-// oppenheimer:end web
 /** What the app compiles: its own source and every frontend package it bundles. */
 const SOURCES = [
-  // oppenheimer:begin web
   'apps/web/src',
-  // oppenheimer:end web
   'packages/frontend/core/src',
   'packages/frontend/consumer/src',
   'packages/frontend/web/src',

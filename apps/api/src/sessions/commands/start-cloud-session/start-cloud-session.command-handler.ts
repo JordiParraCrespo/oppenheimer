@@ -1,24 +1,26 @@
-import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { CLOUD_PROVIDER_AGENT } from '@oppenheimer/shared';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CLOUD_RUNS } from '../../../cloud-agents/cloud-agents.di-tokens';
-import { throwIfRefused } from '../../application/session-create-refusal.policy';
-import { SessionNamingResolver } from '../../application/session-naming.resolver';
-import { SessionPlanFactory } from '../../application/session-plan.factory';
+import { cloudLaunchOf, launchedRunOf } from '../../application/cloud/cloud-launch.factory';
+import { throwIfRefused } from '../../application/launch/session-create-refusal.policy';
+import { SessionPlanFactory } from '../../application/launch/session-plan.factory';
+import { SessionNamingResolver } from '../../application/naming/session-naming.resolver';
+import {
+  SessionNoActiveOrganizationError,
+  SessionNotFoundError,
+} from '../../application/session-errors.factory';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import { cloudSessionIdOf } from '../../domain/cloud/cloud-session-id.policy';
+import { mintSessionSlug } from '../../domain/naming/session-slug.policy';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import {
   cloudRequestEntries,
   cloudRunEntries,
   firstPromptKey,
 } from '../../domain/session-log-entry.factory';
-import { mintSessionSlug } from '../../domain/session-slug.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import { SessionCloudRunMapper } from '../../session-cloud-run.mapper';
 import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { StartCloudSessionCommand } from './start-cloud-session.command';
 
@@ -32,7 +34,10 @@ import { StartCloudSessionCommand } from './start-cloud-session.command';
  * reach, a plan out of usage) is the caller's answer with nothing stored. The
  * row, its vendor half and its first entries — the request, the task, and
  * what the vendor said about the run it started — then commit together. A
- * retry with the same `Idempotency-Key` returns the session already there.
+ * retry with the same `Idempotency-Key` returns the session already there, and
+ * the same request after a launch whose answer was lost asks for that agent again, so the
+ * vendor never runs the task twice. A `recoverOnly` request looks that agent
+ * up instead and can never start one.
  */
 @CommandHandler(StartCloudSessionCommand)
 export class StartCloudSessionCommandHandler
@@ -49,7 +54,7 @@ export class StartCloudSessionCommandHandler
 
   async execute(command: StartCloudSessionCommand): Promise<SessionCommandResult> {
     const { scope, input } = command;
-    if (!scope.organizationId) throw new AppError(SessionErrors.NO_ACTIVE_ORGANIZATION);
+    if (!scope.organizationId) throw new SessionNoActiveOrganizationError();
 
     if (command.idempotencyKey) {
       const existing = await this.sessions.findOneByIdempotencyKey(scope, command.idempotencyKey);
@@ -58,19 +63,23 @@ export class StartCloudSessionCommandHandler
 
     const project = await this.plan.resolveProject(scope, input);
     const source = await this.plan.cloudSourceOf(scope, input.checkout);
-    const id = randomUUID();
     const owner = { organizationId: scope.organizationId, userId: command.userId };
-    const launched = await this.runs.launch(
+    const id = cloudSessionIdOf(
       owner,
-      input.provider,
-      SessionCloudRunMapper.toLaunch(id, input, source),
+      command.idempotencyKey,
+      command.origin === 'automation' ? null : input,
     );
+    const launch = cloudLaunchOf(id, input, source);
+    const launched = command.recoverOnly
+      ? await this.runs.find(owner, input.provider, id)
+      : await this.runs.launch(owner, input.provider, launch);
+    if (!launched) throw new SessionNotFoundError({ detail: 'The vendor has no such agent' });
 
     const now = new Date();
     const agent = CLOUD_PROVIDER_AGENT[input.provider];
     const session = WorkSessionEntity.requestCloud({
       id,
-      cloudRun: SessionCloudRunMapper.toLaunched(
+      cloudRun: launchedRunOf(
         { id, organizationId: scope.organizationId },
         input,
         launched,

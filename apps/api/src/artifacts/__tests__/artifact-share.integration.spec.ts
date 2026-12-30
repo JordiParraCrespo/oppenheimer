@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
-import { ArtifactMapper } from '../artifact.mapper';
+import { ArtifactMapper } from '../database/artifact.mapper';
 import { ArtifactOrmEntity } from '../database/artifact.orm-entity';
 import { ArtifactRepository } from '../database/artifact.repository';
 import { ArtifactEntity } from '../domain/artifact.entity';

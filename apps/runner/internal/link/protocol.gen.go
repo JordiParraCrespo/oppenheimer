@@ -71,9 +71,39 @@ const ChatBatchMaxEntries = 256
 // ChatCommandsMax is the most slash commands one `attachment.chat` names.
 const ChatCommandsMax = 200
 
+// HostDiagnosisMaxFindings is the most findings one `host.diagnosis` carries.
+const HostDiagnosisMaxFindings = 100
+
+// HostFindingMaxText is the longest sentence of a finding, in UTF-16 units.
+const HostFindingMaxText = 2000
+
 // ExecOutputMaxBytes is how many bytes of each stream `host.exec.result`
 // keeps: the last ones.
 const ExecOutputMaxBytes = 32768
+
+// BotTurnOutputMaxLines is the most lines one `bot.turn.output` carries.
+const BotTurnOutputMaxLines = 256
+
+// BotTurnOutputLineMaxChars is the longest line `bot.turn.output` carries:
+// one stream-json event; the runner drops a longer one whole.
+const BotTurnOutputLineMaxChars = 160000
+
+// BotToolJSONMaxChars is the most UTF-16 units of JSON a `bot.tool.call` carries as its arguments.
+const BotToolJSONMaxChars = 64000
+
+// BotHomeBundleMaxBytes is the largest bundle of a home the runner uploads
+// for moving it, and the largest it restores.
+const BotHomeBundleMaxBytes = 7340032
+
+// BotComputerEntriesMax is the most entries `bot.computer.view` lists.
+const BotComputerEntriesMax = 2000
+
+// BotComputerJobsMax is the most jobs `bot.computer.view` lists, newest first.
+const BotComputerJobsMax = 50
+
+// BotComputerFileMaxChars is the most UTF-16 units of text `bot.computer.file` carries:
+// the start of a file, the end of a job's log.
+const BotComputerFileMaxChars = 64000
 
 // TerminalScreenMaxBytes is how much of a captured screen `terminal.screen`
 // carries: the last bytes.
@@ -116,6 +146,7 @@ const (
 	CapabilityAttachmentChat           = "attachment.chat"
 	CapabilityAttachmentChatOlder      = "attachment.chat.older"
 	CapabilityAttachmentHistory        = "attachment.history"
+	CapabilityAttachmentInputReceived  = "attachment.input.received"
 	CapabilityDeviceScreen             = "device.screen"
 	CapabilityPortForward              = "port.forward"
 	CapabilityDesktopStream            = "desktop.stream"
@@ -135,6 +166,14 @@ const (
 	CapabilitySharedPreview            = "shared.preview"
 	CapabilityTranscriptRead           = "transcript.read"
 	CapabilityHostExec                 = "host.exec"
+	CapabilityBotTurn                  = "bot.turn"
+	CapabilityBotHome                  = "bot.home"
+	CapabilityBotHomeWrite             = "bot.home.write"
+	CapabilityBotComputer              = "bot.computer"
+	CapabilityBotTools                 = "bot.tools"
+	CapabilityBotGuests                = "bot.guests"
+	CapabilityBotSubscription          = "bot.subscription"
+	CapabilityBotJob                   = "bot.job"
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
 	CapabilityBrowserUse               = "browser.use"
@@ -145,6 +184,7 @@ const (
 	CapabilityHostSettings             = "host.settings"
 	CapabilityHostPreferences          = "host.preferences"
 	CapabilityHostRemoteControl        = "host.remote-control"
+	CapabilityHostDiagnose             = "host.diagnose"
 )
 
 // The `type` of every message on the link.
@@ -174,10 +214,14 @@ const (
 	TypeSessionStop             = "session.stop"
 	TypeSessionRestart          = "session.restart"
 	TypeHostPreflight           = "host.preflight"
+	TypeHostDiagnose            = "host.diagnose"
+	TypeHostDiagnosis           = "host.diagnosis"
 	TypeHostUpdate              = "host.update"
 	TypeCredentialsToken        = "credentials.token"
 	TypeCredentialsGrant        = "credentials.grant"
 	TypeCredentialsRevoke       = "credentials.revoke"
+	TypeSessionSpawn            = "session.spawn"
+	TypeSessionSpawned          = "session.spawned"
 	TypeRepositoryPrepare       = "repository.prepare"
 	TypeFsList                  = "fs.list"
 	TypeFsListing               = "fs.listing"
@@ -201,6 +245,7 @@ const (
 	TypeAttachmentChatOlder     = "attachment.chat.older"
 	TypeAttachmentHistory       = "attachment.history"
 	TypeAttachmentHistoryPage   = "attachment.history.page"
+	TypeAttachmentInputReceived = "attachment.input.received"
 	TypeDeviceAttach            = "device.attach"
 	TypeDeviceInfo              = "device.info"
 	TypeDeviceInput             = "device.input"
@@ -218,6 +263,22 @@ const (
 	TypeDesktopClose            = "desktop.close"
 	TypeCloudReply              = "cloud.reply"
 	TypeCloudReplied            = "cloud.replied"
+	TypeBotTurn                 = "bot.turn"
+	TypeBotTurnOutput           = "bot.turn.output"
+	TypeBotTurnEnded            = "bot.turn.ended"
+	TypeBotTurnStop             = "bot.turn.stop"
+	TypeBotHomeBackup           = "bot.home.backup"
+	TypeBotJobEnded             = "bot.job.ended"
+	TypeBotHomeWrite            = "bot.home.write"
+	TypeBotHomeWritten          = "bot.home.written"
+	TypeBotComputerLook         = "bot.computer.look"
+	TypeBotComputerView         = "bot.computer.view"
+	TypeBotComputerRead         = "bot.computer.read"
+	TypeBotComputerFile         = "bot.computer.file"
+	TypeBotToolList             = "bot.tool.list"
+	TypeBotToolListed           = "bot.tool.listed"
+	TypeBotToolCall             = "bot.tool.call"
+	TypeBotToolResult           = "bot.tool.result"
 	TypeWhatsappLink            = "whatsapp.link"
 	TypeWhatsappUnlink          = "whatsapp.unlink"
 	TypeWhatsappState           = "whatsapp.state"
@@ -273,10 +334,14 @@ var MessageTypes = []string{
 	TypeSessionStop,
 	TypeSessionRestart,
 	TypeHostPreflight,
+	TypeHostDiagnose,
+	TypeHostDiagnosis,
 	TypeHostUpdate,
 	TypeCredentialsToken,
 	TypeCredentialsGrant,
 	TypeCredentialsRevoke,
+	TypeSessionSpawn,
+	TypeSessionSpawned,
 	TypeRepositoryPrepare,
 	TypeFsList,
 	TypeFsListing,
@@ -300,6 +365,7 @@ var MessageTypes = []string{
 	TypeAttachmentChatOlder,
 	TypeAttachmentHistory,
 	TypeAttachmentHistoryPage,
+	TypeAttachmentInputReceived,
 	TypeDeviceAttach,
 	TypeDeviceInfo,
 	TypeDeviceInput,
@@ -317,6 +383,22 @@ var MessageTypes = []string{
 	TypeDesktopClose,
 	TypeCloudReply,
 	TypeCloudReplied,
+	TypeBotTurn,
+	TypeBotTurnOutput,
+	TypeBotTurnEnded,
+	TypeBotTurnStop,
+	TypeBotHomeBackup,
+	TypeBotJobEnded,
+	TypeBotHomeWrite,
+	TypeBotHomeWritten,
+	TypeBotComputerLook,
+	TypeBotComputerView,
+	TypeBotComputerRead,
+	TypeBotComputerFile,
+	TypeBotToolList,
+	TypeBotToolListed,
+	TypeBotToolCall,
+	TypeBotToolResult,
 	TypeWhatsappLink,
 	TypeWhatsappUnlink,
 	TypeWhatsappState,
@@ -399,6 +481,10 @@ func NewMessage(messageType string) (any, bool) {
 		return new(SessionRestart), true
 	case TypeHostPreflight:
 		return new(HostPreflight), true
+	case TypeHostDiagnose:
+		return new(HostDiagnose), true
+	case TypeHostDiagnosis:
+		return new(HostDiagnosis), true
 	case TypeHostUpdate:
 		return new(HostUpdate), true
 	case TypeCredentialsToken:
@@ -407,6 +493,10 @@ func NewMessage(messageType string) (any, bool) {
 		return new(CredentialsGrant), true
 	case TypeCredentialsRevoke:
 		return new(CredentialsRevoke), true
+	case TypeSessionSpawn:
+		return new(SessionSpawn), true
+	case TypeSessionSpawned:
+		return new(SessionSpawned), true
 	case TypeRepositoryPrepare:
 		return new(RepositoryPrepare), true
 	case TypeFsList:
@@ -453,6 +543,8 @@ func NewMessage(messageType string) (any, bool) {
 		return new(AttachmentHistory), true
 	case TypeAttachmentHistoryPage:
 		return new(AttachmentHistoryPage), true
+	case TypeAttachmentInputReceived:
+		return new(AttachmentInputReceived), true
 	case TypeDeviceAttach:
 		return new(DeviceAttach), true
 	case TypeDeviceInfo:
@@ -487,6 +579,38 @@ func NewMessage(messageType string) (any, bool) {
 		return new(CloudReply), true
 	case TypeCloudReplied:
 		return new(CloudReplied), true
+	case TypeBotTurn:
+		return new(BotTurn), true
+	case TypeBotTurnOutput:
+		return new(BotTurnOutput), true
+	case TypeBotTurnEnded:
+		return new(BotTurnEnded), true
+	case TypeBotTurnStop:
+		return new(BotTurnStop), true
+	case TypeBotHomeBackup:
+		return new(BotHomeBackup), true
+	case TypeBotJobEnded:
+		return new(BotJobEnded), true
+	case TypeBotHomeWrite:
+		return new(BotHomeWrite), true
+	case TypeBotHomeWritten:
+		return new(BotHomeWritten), true
+	case TypeBotComputerLook:
+		return new(BotComputerLook), true
+	case TypeBotComputerView:
+		return new(BotComputerView), true
+	case TypeBotComputerRead:
+		return new(BotComputerRead), true
+	case TypeBotComputerFile:
+		return new(BotComputerFile), true
+	case TypeBotToolList:
+		return new(BotToolList), true
+	case TypeBotToolListed:
+		return new(BotToolListed), true
+	case TypeBotToolCall:
+		return new(BotToolCall), true
+	case TypeBotToolResult:
+		return new(BotToolResult), true
 	case TypeWhatsappLink:
 		return new(WhatsappLink), true
 	case TypeWhatsappUnlink:
@@ -554,6 +678,9 @@ type Hello struct {
 	Capabilities  []string          `json:"capabilities"`
 }
 
+// MessageType implements Body.
+func (Hello) MessageType() string { return TypeHello }
+
 // Range is Hello.Protocol.
 type Range struct {
 	Min int `json:"min"`
@@ -570,6 +697,9 @@ type Heartbeat struct {
 	Sessions []SessionSnapshot `json:"sessions"`
 }
 
+// MessageType implements Body.
+func (Heartbeat) MessageType() string { return TypeHeartbeat }
+
 // Load is Heartbeat.Load.
 type Load struct {
 	LoadAverage1m        float64 `json:"loadAverage1m"`
@@ -584,6 +714,9 @@ type Hint struct {
 	Detail            string `json:"detail,omitempty"`
 }
 
+// MessageType implements Body.
+func (Hint) MessageType() string { return TypeHint }
+
 // Welcome is the `welcome` message.
 type Welcome struct {
 	Type           string `json:"type"`
@@ -593,6 +726,9 @@ type Welcome struct {
 	Epoch          uint64 `json:"epoch"`
 }
 
+// MessageType implements Body.
+func (Welcome) MessageType() string { return TypeWelcome }
+
 // CommandFailed is the `command.failed` message.
 type CommandFailed struct {
 	Type      string `json:"type"`
@@ -600,6 +736,9 @@ type CommandFailed struct {
 	Code      string `json:"code"`
 	Detail    string `json:"detail,omitempty"`
 }
+
+// MessageType implements Body.
+func (CommandFailed) MessageType() string { return TypeCommandFailed }
 
 // SessionDetach is the `session.detach` message.
 type SessionDetach struct {
@@ -609,12 +748,19 @@ type SessionDetach struct {
 	AttachmentID uint32 `json:"attachmentId"`
 }
 
+// MessageType implements Body.
+func (SessionDetach) MessageType() string { return TypeSessionDetach }
+
 // AttachmentClosed is the `attachment.closed` message.
 type AttachmentClosed struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 	Reason       string `json:"reason,omitempty"`
+	Reattach     bool   `json:"reattach,omitempty"`
 }
+
+// MessageType implements Body.
+func (AttachmentClosed) MessageType() string { return TypeAttachmentClosed }
 
 // EventsAppend is the `events.append` message.
 type EventsAppend struct {
@@ -623,6 +769,9 @@ type EventsAppend struct {
 	SessionID string  `json:"sessionId"`
 	Events    []Event `json:"events"`
 }
+
+// MessageType implements Body.
+func (EventsAppend) MessageType() string { return TypeEventsAppend }
 
 // Event is EventsAppend.Events.
 type Event struct {
@@ -640,6 +789,9 @@ type EventsAck struct {
 	Rejected []EventsAckRejected `json:"rejected,omitempty"`
 }
 
+// MessageType implements Body.
+func (EventsAck) MessageType() string { return TypeEventsAck }
+
 // EventsAckRejected is EventsAck.Rejected.
 type EventsAckRejected struct {
 	IdempotencyKey string `json:"idempotencyKey"`
@@ -648,23 +800,28 @@ type EventsAckRejected struct {
 
 // SessionCreate is the `session.create` message.
 type SessionCreate struct {
-	Type             string                `json:"type"`
-	CommandID        string                `json:"commandId"`
-	SessionID        string                `json:"sessionId"`
-	OrganizationSlug string                `json:"organizationSlug"`
-	WorkspaceID      string                `json:"workspaceId"`
-	SessionSlug      string                `json:"sessionSlug"`
-	Agent            string                `json:"agent"`
-	Launch           LaunchOptions         `json:"launch"`
-	Prompt           string                `json:"prompt,omitempty"`
-	Images           []SessionCreateImages `json:"images,omitempty"`
-	Branch           string                `json:"branch,omitempty"`
-	Folder           string                `json:"folder,omitempty"`
-	Checkouts        []Checkout            `json:"checkouts"`
-	CwdCheckoutID    *string               `json:"cwdCheckoutId"`
-	Cloud            *SessionCreateCloud   `json:"cloud,omitempty"`
-	CodexEnvironment string                `json:"codexEnvironment,omitempty"`
+	Type             string                  `json:"type"`
+	CommandID        string                  `json:"commandId"`
+	SessionID        string                  `json:"sessionId"`
+	OrganizationSlug string                  `json:"organizationSlug"`
+	WorkspaceID      string                  `json:"workspaceId"`
+	SessionSlug      string                  `json:"sessionSlug"`
+	Agent            string                  `json:"agent"`
+	Launch           LaunchOptions           `json:"launch"`
+	Prompt           string                  `json:"prompt,omitempty"`
+	Images           []SessionCreateImages   `json:"images,omitempty"`
+	Branch           string                  `json:"branch,omitempty"`
+	Folder           string                  `json:"folder,omitempty"`
+	Checkouts        []Checkout              `json:"checkouts"`
+	CwdCheckoutID    *string                 `json:"cwdCheckoutId"`
+	Cloud            *SessionCreateCloud     `json:"cloud,omitempty"`
+	CodexEnvironment string                  `json:"codexEnvironment,omitempty"`
+	GitAuthor        *SessionCreateGitAuthor `json:"gitAuthor,omitempty"`
+	Child            *SessionCreateChild     `json:"child,omitempty"`
 }
+
+// MessageType implements Body.
+func (SessionCreate) MessageType() string { return TypeSessionCreate }
 
 // LaunchOptions is SessionCreate.Launch.
 type LaunchOptions struct {
@@ -695,12 +852,27 @@ type Checkout struct {
 	RepositoryFullName string `json:"repositoryFullName"`
 	DirectoryName      string `json:"directoryName"`
 	BaseBranch         string `json:"baseBranch"`
+	StartCommit        string `json:"startCommit,omitempty"`
 }
 
 // SessionCreateCloud is SessionCreate.Cloud.
 type SessionCreateCloud struct {
 	Sealed    string    `json:"sealed"`
 	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// SessionCreateGitAuthor is SessionCreate.GitAuthor.
+type SessionCreateGitAuthor struct {
+	Name  string `json:"name"`
+	Email string `json:"email,omitempty"`
+}
+
+// SessionCreateChild is SessionCreate.Child.
+type SessionCreateChild struct {
+	ParentSessionID string `json:"parentSessionId"`
+	OutliveParent   bool   `json:"outliveParent"`
+	Quiet           bool   `json:"quiet"`
+	Keep            bool   `json:"keep"`
 }
 
 // SessionAttach is the `session.attach` message.
@@ -714,7 +886,11 @@ type SessionAttach struct {
 	Rows         int    `json:"rows"`
 	ReadOnly     bool   `json:"readOnly,omitempty"`
 	ChatTail     bool   `json:"chatTail,omitempty"`
+	InputStream  string `json:"inputStream,omitempty"`
 }
+
+// MessageType implements Body.
+func (SessionAttach) MessageType() string { return TypeSessionAttach }
 
 // SessionInput is the `session.input` message.
 type SessionInput struct {
@@ -725,6 +901,9 @@ type SessionInput struct {
 	Data      string `json:"data"`
 }
 
+// MessageType implements Body.
+func (SessionInput) MessageType() string { return TypeSessionInput }
+
 // SessionImage is the `session.image` message.
 type SessionImage struct {
 	Type      string `json:"type"`
@@ -734,12 +913,18 @@ type SessionImage struct {
 	MediaType string `json:"mediaType"`
 }
 
+// MessageType implements Body.
+func (SessionImage) MessageType() string { return TypeSessionImage }
+
 // AttachmentCredit is the `attachment.credit` message.
 type AttachmentCredit struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 	Bytes        int    `json:"bytes"`
 }
+
+// MessageType implements Body.
+func (AttachmentCredit) MessageType() string { return TypeAttachmentCredit }
 
 // SessionResize is the `session.resize` message.
 type SessionResize struct {
@@ -750,6 +935,9 @@ type SessionResize struct {
 	Cols         int    `json:"cols"`
 	Rows         int    `json:"rows"`
 }
+
+// MessageType implements Body.
+func (SessionResize) MessageType() string { return TypeSessionResize }
 
 // SessionWindowOpen is the `session.window.open` message.
 type SessionWindowOpen struct {
@@ -764,6 +952,9 @@ type SessionWindowOpen struct {
 	Prompt     string `json:"prompt,omitempty"`
 }
 
+// MessageType implements Body.
+func (SessionWindowOpen) MessageType() string { return TypeSessionWindowOpen }
+
 // SessionWindowClose is the `session.window.close` message.
 type SessionWindowClose struct {
 	Type      string `json:"type"`
@@ -772,12 +963,18 @@ type SessionWindowClose struct {
 	Window    int    `json:"window"`
 }
 
+// MessageType implements Body.
+func (SessionWindowClose) MessageType() string { return TypeSessionWindowClose }
+
 // SessionWindowsList is the `session.windows.list` message.
 type SessionWindowsList struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
 	SessionID string `json:"sessionId"`
 }
+
+// MessageType implements Body.
+func (SessionWindowsList) MessageType() string { return TypeSessionWindowsList }
 
 // SessionWindows is the `session.windows` message.
 type SessionWindows struct {
@@ -788,6 +985,9 @@ type SessionWindows struct {
 	Opened    int      `json:"opened,omitempty"`
 }
 
+// MessageType implements Body.
+func (SessionWindows) MessageType() string { return TypeSessionWindows }
+
 // SessionClose is the `session.close` message.
 type SessionClose struct {
 	Type               string `json:"type"`
@@ -795,6 +995,9 @@ type SessionClose struct {
 	SessionID          string `json:"sessionId"`
 	AcceptUnpushedWork bool   `json:"acceptUnpushedWork"`
 }
+
+// MessageType implements Body.
+func (SessionClose) MessageType() string { return TypeSessionClose }
 
 // SessionWatch is the `session.watch` message.
 type SessionWatch struct {
@@ -806,6 +1009,9 @@ type SessionWatch struct {
 	Count     int    `json:"count,omitempty"`
 }
 
+// MessageType implements Body.
+func (SessionWatch) MessageType() string { return TypeSessionWatch }
+
 // SessionUnwatch is the `session.unwatch` message.
 type SessionUnwatch struct {
 	Type      string `json:"type"`
@@ -814,12 +1020,18 @@ type SessionUnwatch struct {
 	WatchID   string `json:"watchId"`
 }
 
+// MessageType implements Body.
+func (SessionUnwatch) MessageType() string { return TypeSessionUnwatch }
+
 // SessionStop is the `session.stop` message.
 type SessionStop struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
 	SessionID string `json:"sessionId"`
 }
+
+// MessageType implements Body.
+func (SessionStop) MessageType() string { return TypeSessionStop }
 
 // SessionRestart is the `session.restart` message.
 type SessionRestart struct {
@@ -828,10 +1040,45 @@ type SessionRestart struct {
 	SessionID string `json:"sessionId"`
 }
 
+// MessageType implements Body.
+func (SessionRestart) MessageType() string { return TypeSessionRestart }
+
 // HostPreflight is the `host.preflight` message.
 type HostPreflight struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
+}
+
+// MessageType implements Body.
+func (HostPreflight) MessageType() string { return TypeHostPreflight }
+
+// HostDiagnose is the `host.diagnose` message.
+type HostDiagnose struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+}
+
+// MessageType implements Body.
+func (HostDiagnose) MessageType() string { return TypeHostDiagnose }
+
+// HostDiagnosis is the `host.diagnosis` message.
+type HostDiagnosis struct {
+	Type      string        `json:"type"`
+	CommandID string        `json:"commandId"`
+	Findings  []HostFinding `json:"findings"`
+}
+
+// MessageType implements Body.
+func (HostDiagnosis) MessageType() string { return TypeHostDiagnosis }
+
+// HostFinding is HostDiagnosis.Findings.
+type HostFinding struct {
+	Check  string     `json:"check"`
+	Status string     `json:"status"`
+	Code   string     `json:"code,omitempty"`
+	Says   string     `json:"says"`
+	Fix    string     `json:"fix,omitempty"`
+	Since  *time.Time `json:"since,omitempty"`
 }
 
 // HostUpdate is the `host.update` message.
@@ -842,6 +1089,9 @@ type HostUpdate struct {
 	Channel   string `json:"channel"`
 }
 
+// MessageType implements Body.
+func (HostUpdate) MessageType() string { return TypeHostUpdate }
+
 // CredentialsToken is the `credentials.token` message.
 type CredentialsToken struct {
 	Type         string `json:"type"`
@@ -850,6 +1100,9 @@ type CredentialsToken struct {
 	CheckoutID   string `json:"checkoutId"`
 	GithubRepoID int64  `json:"githubRepoId"`
 }
+
+// MessageType implements Body.
+func (CredentialsToken) MessageType() string { return TypeCredentialsToken }
 
 // CredentialsGrant is the `credentials.grant` message.
 type CredentialsGrant struct {
@@ -861,6 +1114,9 @@ type CredentialsGrant struct {
 	ExpiresAt  time.Time `json:"expiresAt"`
 }
 
+// MessageType implements Body.
+func (CredentialsGrant) MessageType() string { return TypeCredentialsGrant }
+
 // CredentialsRevoke is the `credentials.revoke` message.
 type CredentialsRevoke struct {
 	Type       string `json:"type"`
@@ -868,6 +1124,39 @@ type CredentialsRevoke struct {
 	SessionID  string `json:"sessionId"`
 	CheckoutID string `json:"checkoutId"`
 }
+
+// MessageType implements Body.
+func (CredentialsRevoke) MessageType() string { return TypeCredentialsRevoke }
+
+// SessionSpawn is the `session.spawn` message.
+type SessionSpawn struct {
+	Type            string `json:"type"`
+	RequestID       string `json:"requestId"`
+	ParentSessionID string `json:"parentSessionId"`
+	Agent           string `json:"agent"`
+	Prompt          string `json:"prompt"`
+	Name            string `json:"name,omitempty"`
+	Folder          string `json:"folder,omitempty"`
+	GithubRepoID    int64  `json:"githubRepoId,omitempty"`
+	BaseBranch      string `json:"baseBranch,omitempty"`
+	StartCommit     string `json:"startCommit,omitempty"`
+	OutliveParent   bool   `json:"outliveParent"`
+	Quiet           bool   `json:"quiet"`
+	Keep            bool   `json:"keep"`
+}
+
+// MessageType implements Body.
+func (SessionSpawn) MessageType() string { return TypeSessionSpawn }
+
+// SessionSpawned is the `session.spawned` message.
+type SessionSpawned struct {
+	Type      string `json:"type"`
+	RequestID string `json:"requestId"`
+	SessionID string `json:"sessionId"`
+}
+
+// MessageType implements Body.
+func (SessionSpawned) MessageType() string { return TypeSessionSpawned }
 
 // RepositoryPrepare is the `repository.prepare` message.
 type RepositoryPrepare struct {
@@ -881,12 +1170,18 @@ type RepositoryPrepare struct {
 	ExpiresAt          time.Time `json:"expiresAt"`
 }
 
+// MessageType implements Body.
+func (RepositoryPrepare) MessageType() string { return TypeRepositoryPrepare }
+
 // FsList is the `fs.list` message.
 type FsList struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
 	Path      string `json:"path,omitempty"`
 }
+
+// MessageType implements Body.
+func (FsList) MessageType() string { return TypeFsList }
 
 // FsListing is the `fs.listing` message.
 type FsListing struct {
@@ -899,6 +1194,9 @@ type FsListing struct {
 	Entries   []FsListingEntries `json:"entries"`
 	Truncated bool               `json:"truncated,omitempty"`
 }
+
+// MessageType implements Body.
+func (FsListing) MessageType() string { return TypeFsListing }
 
 // FsListingEntries is FsListing.Entries.
 type FsListingEntries struct {
@@ -914,6 +1212,9 @@ type FsFind struct {
 	Path      string `json:"path,omitempty"`
 }
 
+// MessageType implements Body.
+func (FsFind) MessageType() string { return TypeFsFind }
+
 // FsFound is the `fs.found` message.
 type FsFound struct {
 	Type      string           `json:"type"`
@@ -923,6 +1224,9 @@ type FsFound struct {
 	Entries   []FsFoundEntries `json:"entries"`
 	Truncated bool             `json:"truncated,omitempty"`
 }
+
+// MessageType implements Body.
+func (FsFound) MessageType() string { return TypeFsFound }
 
 // FsFoundEntries is FsFound.Entries.
 type FsFoundEntries struct {
@@ -940,6 +1244,9 @@ type HostExec struct {
 	TimeoutSeconds int      `json:"timeoutSeconds"`
 }
 
+// MessageType implements Body.
+func (HostExec) MessageType() string { return TypeHostExec }
+
 // HostExecResult is the `host.exec.result` message.
 type HostExecResult struct {
 	Type            string `json:"type"`
@@ -953,6 +1260,9 @@ type HostExecResult struct {
 	Cwd             string `json:"cwd"`
 	DurationMs      int64  `json:"durationMs"`
 }
+
+// MessageType implements Body.
+func (HostExecResult) MessageType() string { return TypeHostExecResult }
 
 // HostSettingsSet is the `host.settings.set` message.
 type HostSettingsSet struct {
@@ -971,6 +1281,9 @@ type HostSettingsSet struct {
 	RemoteControl     string   `json:"remoteControl,omitempty"`
 }
 
+// MessageType implements Body.
+func (HostSettingsSet) MessageType() string { return TypeHostSettingsSet }
+
 // HostSettings is the `host.settings` message.
 type HostSettings struct {
 	Type          string           `json:"type"`
@@ -982,6 +1295,9 @@ type HostSettings struct {
 	Preferences   *HostPreferences `json:"preferences,omitempty"`
 	RemoteControl string           `json:"remoteControl,omitempty"`
 }
+
+// MessageType implements Body.
+func (HostSettings) MessageType() string { return TypeHostSettings }
 
 // HostPreferences is HostSettings.Preferences.
 type HostPreferences struct {
@@ -1008,6 +1324,9 @@ type TerminalDrive struct {
 	History     int      `json:"history,omitempty"`
 }
 
+// MessageType implements Body.
+func (TerminalDrive) MessageType() string { return TypeTerminalDrive }
+
 // TerminalScreen is the `terminal.screen` message.
 type TerminalScreen struct {
 	Type      string `json:"type"`
@@ -1016,6 +1335,9 @@ type TerminalScreen struct {
 	Matched   bool   `json:"matched"`
 	WaitedMs  int64  `json:"waitedMs"`
 }
+
+// MessageType implements Body.
+func (TerminalScreen) MessageType() string { return TypeTerminalScreen }
 
 // ComputerAct is the `computer.act` message.
 type ComputerAct struct {
@@ -1033,6 +1355,9 @@ type ComputerAct struct {
 	Seconds   int      `json:"seconds,omitempty"`
 }
 
+// MessageType implements Body.
+func (ComputerAct) MessageType() string { return TypeComputerAct }
+
 // ComputerScreen is the `computer.screen` message.
 type ComputerScreen struct {
 	Type      string `json:"type"`
@@ -1042,6 +1367,9 @@ type ComputerScreen struct {
 	Height    int    `json:"height"`
 	Display   string `json:"display,omitempty"`
 }
+
+// MessageType implements Body.
+func (ComputerScreen) MessageType() string { return TypeComputerScreen }
 
 // BrowserAct is the `browser.act` message.
 type BrowserAct struct {
@@ -1064,6 +1392,9 @@ type BrowserAct struct {
 	Confirm   string   `json:"confirm,omitempty"`
 }
 
+// MessageType implements Body.
+func (BrowserAct) MessageType() string { return TypeBrowserAct }
+
 // BrowserPage is the `browser.page` message.
 type BrowserPage struct {
 	Type          string                `json:"type"`
@@ -1080,6 +1411,9 @@ type BrowserPage struct {
 	HandedOff     bool                  `json:"handedOff,omitempty"`
 	Submitted     string                `json:"submitted,omitempty"`
 }
+
+// MessageType implements Body.
+func (BrowserPage) MessageType() string { return TypeBrowserPage }
 
 // BrowserPageElements is BrowserPage.Elements.
 type BrowserPageElements struct {
@@ -1098,12 +1432,18 @@ type AttachmentDirectOffer struct {
 	IceServers   []string `json:"iceServers"`
 }
 
+// MessageType implements Body.
+func (AttachmentDirectOffer) MessageType() string { return TypeAttachmentDirectOffer }
+
 // AttachmentDirectAnswer is the `attachment.direct.answer` message.
 type AttachmentDirectAnswer struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 	Sdp          string `json:"sdp"`
 }
+
+// MessageType implements Body.
+func (AttachmentDirectAnswer) MessageType() string { return TypeAttachmentDirectAnswer }
 
 // AttachmentDirectRefused is the `attachment.direct.refused` message.
 type AttachmentDirectRefused struct {
@@ -1112,12 +1452,18 @@ type AttachmentDirectRefused struct {
 	Reason       string `json:"reason"`
 }
 
+// MessageType implements Body.
+func (AttachmentDirectRefused) MessageType() string { return TypeAttachmentDirectRefused }
+
 // AttachmentPath is the `attachment.path` message.
 type AttachmentPath struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 	Offset       uint64 `json:"offset"`
 }
+
+// MessageType implements Body.
+func (AttachmentPath) MessageType() string { return TypeAttachmentPath }
 
 // AttachmentChat is the `attachment.chat` message.
 type AttachmentChat struct {
@@ -1130,6 +1476,9 @@ type AttachmentChat struct {
 	Entries      []string                 `json:"entries"`
 	Commands     []AttachmentChatCommands `json:"commands,omitempty"`
 }
+
+// MessageType implements Body.
+func (AttachmentChat) MessageType() string { return TypeAttachmentChat }
 
 // AttachmentChatCommands is AttachmentChat.Commands.
 type AttachmentChatCommands struct {
@@ -1145,12 +1494,18 @@ type AttachmentChatOlder struct {
 	Before       int64  `json:"before"`
 }
 
+// MessageType implements Body.
+func (AttachmentChatOlder) MessageType() string { return TypeAttachmentChatOlder }
+
 // AttachmentHistory is the `attachment.history` message.
 type AttachmentHistory struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 	Lines        int    `json:"lines"`
 }
+
+// MessageType implements Body.
+func (AttachmentHistory) MessageType() string { return TypeAttachmentHistory }
 
 // AttachmentHistoryPage is the `attachment.history.page` message.
 type AttachmentHistoryPage struct {
@@ -1161,6 +1516,20 @@ type AttachmentHistoryPage struct {
 	Failed       bool   `json:"failed,omitempty"`
 }
 
+// MessageType implements Body.
+func (AttachmentHistoryPage) MessageType() string { return TypeAttachmentHistoryPage }
+
+// AttachmentInputReceived is the `attachment.input.received` message.
+type AttachmentInputReceived struct {
+	Type         string `json:"type"`
+	AttachmentID uint32 `json:"attachmentId"`
+	Bytes        int64  `json:"bytes"`
+	Resumed      bool   `json:"resumed,omitempty"`
+}
+
+// MessageType implements Body.
+func (AttachmentInputReceived) MessageType() string { return TypeAttachmentInputReceived }
+
 // DeviceAttach is the `device.attach` message.
 type DeviceAttach struct {
 	Type         string `json:"type"`
@@ -1168,6 +1537,9 @@ type DeviceAttach struct {
 	SessionID    string `json:"sessionId"`
 	AttachmentID uint32 `json:"attachmentId"`
 }
+
+// MessageType implements Body.
+func (DeviceAttach) MessageType() string { return TypeDeviceAttach }
 
 // DeviceInfo is the `device.info` message.
 type DeviceInfo struct {
@@ -1178,6 +1550,9 @@ type DeviceInfo struct {
 	Platform     string              `json:"platform"`
 	Devices      []DeviceInfoDevices `json:"devices,omitempty"`
 }
+
+// MessageType implements Body.
+func (DeviceInfo) MessageType() string { return TypeDeviceInfo }
 
 // DeviceInfoDevices is DeviceInfo.Devices.
 type DeviceInfoDevices struct {
@@ -1203,12 +1578,18 @@ type DeviceInput struct {
 	Button       string  `json:"button,omitempty"`
 }
 
+// MessageType implements Body.
+func (DeviceInput) MessageType() string { return TypeDeviceInput }
+
 // DeviceSelect is the `device.select` message.
 type DeviceSelect struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 	Serial       string `json:"serial"`
 }
+
+// MessageType implements Body.
+func (DeviceSelect) MessageType() string { return TypeDeviceSelect }
 
 // DeviceDetach is the `device.detach` message.
 type DeviceDetach struct {
@@ -1218,6 +1599,9 @@ type DeviceDetach struct {
 	AttachmentID uint32 `json:"attachmentId"`
 }
 
+// MessageType implements Body.
+func (DeviceDetach) MessageType() string { return TypeDeviceDetach }
+
 // PortList is the `port.list` message.
 type PortList struct {
 	Type      string `json:"type"`
@@ -1225,12 +1609,18 @@ type PortList struct {
 	SessionID string `json:"sessionId"`
 }
 
+// MessageType implements Body.
+func (PortList) MessageType() string { return TypePortList }
+
 // PortListing is the `port.listing` message.
 type PortListing struct {
 	Type      string       `json:"type"`
 	CommandID string       `json:"commandId"`
 	Ports     []ListedPort `json:"ports"`
 }
+
+// MessageType implements Body.
+func (PortListing) MessageType() string { return TypePortListing }
 
 // ListedPort is PortListing.Ports.
 type ListedPort struct {
@@ -1247,17 +1637,26 @@ type PortOpen struct {
 	Port         int    `json:"port"`
 }
 
+// MessageType implements Body.
+func (PortOpen) MessageType() string { return TypePortOpen }
+
 // PortOpened is the `port.opened` message.
 type PortOpened struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 }
 
+// MessageType implements Body.
+func (PortOpened) MessageType() string { return TypePortOpened }
+
 // PortClose is the `port.close` message.
 type PortClose struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 }
+
+// MessageType implements Body.
+func (PortClose) MessageType() string { return TypePortClose }
 
 // DesktopOpen is the `desktop.open` message.
 type DesktopOpen struct {
@@ -1267,11 +1666,17 @@ type DesktopOpen struct {
 	Control      bool   `json:"control"`
 }
 
+// MessageType implements Body.
+func (DesktopOpen) MessageType() string { return TypeDesktopOpen }
+
 // DesktopOpened is the `desktop.opened` message.
 type DesktopOpened struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 }
+
+// MessageType implements Body.
+func (DesktopOpened) MessageType() string { return TypeDesktopOpened }
 
 // DesktopControl is the `desktop.control` message.
 type DesktopControl struct {
@@ -1279,6 +1684,9 @@ type DesktopControl struct {
 	AttachmentID uint32 `json:"attachmentId"`
 	Control      bool   `json:"control"`
 }
+
+// MessageType implements Body.
+func (DesktopControl) MessageType() string { return TypeDesktopControl }
 
 // DesktopPointer is the `desktop.pointer` message.
 type DesktopPointer struct {
@@ -1290,11 +1698,17 @@ type DesktopPointer struct {
 	Height       float64 `json:"height"`
 }
 
+// MessageType implements Body.
+func (DesktopPointer) MessageType() string { return TypeDesktopPointer }
+
 // DesktopClose is the `desktop.close` message.
 type DesktopClose struct {
 	Type         string `json:"type"`
 	AttachmentID uint32 `json:"attachmentId"`
 }
+
+// MessageType implements Body.
+func (DesktopClose) MessageType() string { return TypeDesktopClose }
 
 // CloudReply is the `cloud.reply` message.
 type CloudReply struct {
@@ -1304,10 +1718,301 @@ type CloudReply struct {
 	Text           string `json:"text"`
 }
 
+// MessageType implements Body.
+func (CloudReply) MessageType() string { return TypeCloudReply }
+
 // CloudReplied is the `cloud.replied` message.
 type CloudReplied struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
+}
+
+// MessageType implements Body.
+func (CloudReplied) MessageType() string { return TypeCloudReplied }
+
+// BotTurn is the `bot.turn` message.
+type BotTurn struct {
+	Type         string             `json:"type"`
+	CommandID    string             `json:"commandId"`
+	Home         string             `json:"home"`
+	Conversation string             `json:"conversation,omitempty"`
+	Message      string             `json:"message"`
+	SystemPrompt string             `json:"systemPrompt,omitempty"`
+	Model        string             `json:"model"`
+	Effort       string             `json:"effort,omitempty"`
+	Credential   *BotTurnCredential `json:"credential,omitempty"`
+	MaxSeconds   int                `json:"maxSeconds"`
+	TurnID       string             `json:"turnId,omitempty"`
+	Bot          *BotTurnBot        `json:"bot,omitempty"`
+	Manual       string             `json:"manual,omitempty"`
+	UserFile     string             `json:"userFile,omitempty"`
+	Seed         *BotTurnSeed       `json:"seed,omitempty"`
+	Tools        bool               `json:"tools,omitempty"`
+	Guest        bool               `json:"guest,omitempty"`
+}
+
+// MessageType implements Body.
+func (BotTurn) MessageType() string { return TypeBotTurn }
+
+// BotTurnCredential is BotTurn.Credential.
+type BotTurnCredential struct {
+	ApiKey       string `json:"apiKey"`
+	BaseURL      string `json:"baseUrl,omitempty"`
+	Bearer       bool   `json:"bearer,omitempty"`
+	Subscription bool   `json:"subscription,omitempty"`
+}
+
+// BotTurnBot is BotTurn.Bot.
+type BotTurnBot struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	WorkspaceID string `json:"workspaceId"`
+}
+
+// BotTurnSeed is BotTurn.Seed.
+type BotTurnSeed struct {
+	Soul         string `json:"soul,omitempty"`
+	Instructions string `json:"instructions,omitempty"`
+	Memory       string `json:"memory,omitempty"`
+}
+
+// BotTurnOutput is the `bot.turn.output` message.
+type BotTurnOutput struct {
+	Type      string   `json:"type"`
+	CommandID string   `json:"commandId"`
+	Seq       int      `json:"seq"`
+	Lines     []string `json:"lines"`
+}
+
+// MessageType implements Body.
+func (BotTurnOutput) MessageType() string { return TypeBotTurnOutput }
+
+// BotTurnEnded is the `bot.turn.ended` message.
+type BotTurnEnded struct {
+	Type       string `json:"type"`
+	CommandID  string `json:"commandId"`
+	ExitCode   *int   `json:"exitCode"`
+	Stopped    bool   `json:"stopped"`
+	TimedOut   bool   `json:"timedOut"`
+	Outputs    int    `json:"outputs"`
+	Stderr     string `json:"stderr"`
+	DurationMs int64  `json:"durationMs"`
+}
+
+// MessageType implements Body.
+func (BotTurnEnded) MessageType() string { return TypeBotTurnEnded }
+
+// BotTurnStop is the `bot.turn.stop` message.
+type BotTurnStop struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+}
+
+// MessageType implements Body.
+func (BotTurnStop) MessageType() string { return TypeBotTurnStop }
+
+// BotHomeBackup is the `bot.home.backup` message.
+type BotHomeBackup struct {
+	Type      string                 `json:"type"`
+	Bot       string                 `json:"bot"`
+	Commit    string                 `json:"commit"`
+	Step      string                 `json:"step"`
+	Documents BotHomeBackupDocuments `json:"documents"`
+	Entries   []BotHomeBackupEntries `json:"entries"`
+}
+
+// MessageType implements Body.
+func (BotHomeBackup) MessageType() string { return TypeBotHomeBackup }
+
+// BotHomeBackupDocuments is BotHomeBackup.Documents.
+type BotHomeBackupDocuments struct {
+	Soul         *string `json:"soul"`
+	Instructions *string `json:"instructions"`
+	Memory       *string `json:"memory"`
+}
+
+// BotHomeBackupEntries is BotHomeBackup.Entries.
+type BotHomeBackupEntries struct {
+	Path  string `json:"path"`
+	Bytes int64  `json:"bytes"`
+}
+
+// BotJobEnded is the `bot.job.ended` message.
+type BotJobEnded struct {
+	Type string         `json:"type"`
+	Bot  string         `json:"bot"`
+	Turn *string        `json:"turn"`
+	Job  BotJobEndedJob `json:"job"`
+}
+
+// MessageType implements Body.
+func (BotJobEnded) MessageType() string { return TypeBotJobEnded }
+
+// BotJobEndedJob is BotJobEnded.Job.
+type BotJobEndedJob struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Command    string   `json:"command"`
+	State      string   `json:"state"`
+	ExitCode   *int     `json:"exitCode"`
+	DurationMs int64    `json:"durationMs"`
+	Reason     string   `json:"reason"`
+	Published  []string `json:"published"`
+	LogTail    string   `json:"logTail"`
+}
+
+// BotHomeWrite is the `bot.home.write` message.
+type BotHomeWrite struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Home      string `json:"home"`
+	Bot       string `json:"bot"`
+	File      string `json:"file"`
+	Content   string `json:"content"`
+	Base      string `json:"base"`
+	Step      string `json:"step"`
+}
+
+// MessageType implements Body.
+func (BotHomeWrite) MessageType() string { return TypeBotHomeWrite }
+
+// BotHomeWritten is the `bot.home.written` message.
+type BotHomeWritten struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Commit    string `json:"commit"`
+}
+
+// MessageType implements Body.
+func (BotHomeWritten) MessageType() string { return TypeBotHomeWritten }
+
+// BotComputerLook is the `bot.computer.look` message.
+type BotComputerLook struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Home      string `json:"home"`
+}
+
+// MessageType implements Body.
+func (BotComputerLook) MessageType() string { return TypeBotComputerLook }
+
+// BotComputerView is the `bot.computer.view` message.
+type BotComputerView struct {
+	Type      string             `json:"type"`
+	CommandID string             `json:"commandId"`
+	LaidOut   bool               `json:"laidOut"`
+	Entries   []BotComputerEntry `json:"entries"`
+	Truncated bool               `json:"truncated"`
+	Jobs      []BotComputerJob   `json:"jobs"`
+}
+
+// MessageType implements Body.
+func (BotComputerView) MessageType() string { return TypeBotComputerView }
+
+// BotComputerEntry is BotComputerView.Entries.
+type BotComputerEntry struct {
+	Path       string    `json:"path"`
+	Bytes      int64     `json:"bytes"`
+	ModifiedAt time.Time `json:"modifiedAt"`
+}
+
+// BotComputerJob is BotComputerView.Jobs.
+type BotComputerJob struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Command   string     `json:"command"`
+	State     string     `json:"state"`
+	StartedAt time.Time  `json:"startedAt"`
+	EndedAt   *time.Time `json:"endedAt"`
+	ExitCode  *int       `json:"exitCode"`
+	Reason    string     `json:"reason"`
+}
+
+// BotComputerRead is the `bot.computer.read` message.
+type BotComputerRead struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Home      string `json:"home"`
+	Path      string `json:"path,omitempty"`
+	Job       string `json:"job,omitempty"`
+}
+
+// MessageType implements Body.
+func (BotComputerRead) MessageType() string { return TypeBotComputerRead }
+
+// BotComputerFile is the `bot.computer.file` message.
+type BotComputerFile struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Text      string `json:"text"`
+	Bytes     int64  `json:"bytes"`
+	Truncated bool   `json:"truncated"`
+	Binary    bool   `json:"binary"`
+}
+
+// MessageType implements Body.
+func (BotComputerFile) MessageType() string { return TypeBotComputerFile }
+
+// BotToolList is the `bot.tool.list` message.
+type BotToolList struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	RequestID string `json:"requestId"`
+}
+
+// MessageType implements Body.
+func (BotToolList) MessageType() string { return TypeBotToolList }
+
+// BotToolListed is the `bot.tool.listed` message.
+type BotToolListed struct {
+	Type      string               `json:"type"`
+	CommandID string               `json:"commandId"`
+	RequestID string               `json:"requestId"`
+	Tools     []BotToolListedTools `json:"tools"`
+}
+
+// MessageType implements Body.
+func (BotToolListed) MessageType() string { return TypeBotToolListed }
+
+// BotToolListedTools is BotToolListed.Tools.
+type BotToolListedTools struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	InputSchema string `json:"inputSchema"`
+	ReadOnly    bool   `json:"readOnly,omitempty"`
+	AlwaysLoad  bool   `json:"alwaysLoad,omitempty"`
+}
+
+// BotToolCall is the `bot.tool.call` message.
+type BotToolCall struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	RequestID string `json:"requestId"`
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+	ToolUseID string `json:"toolUseId,omitempty"`
+}
+
+// MessageType implements Body.
+func (BotToolCall) MessageType() string { return TypeBotToolCall }
+
+// BotToolResult is the `bot.tool.result` message.
+type BotToolResult struct {
+	Type      string                `json:"type"`
+	CommandID string                `json:"commandId"`
+	RequestID string                `json:"requestId"`
+	Text      string                `json:"text"`
+	Images    []BotToolResultImages `json:"images,omitempty"`
+	IsError   bool                  `json:"isError"`
+}
+
+// MessageType implements Body.
+func (BotToolResult) MessageType() string { return TypeBotToolResult }
+
+// BotToolResultImages is BotToolResult.Images.
+type BotToolResultImages struct {
+	Data     string `json:"data"`
+	MimeType string `json:"mimeType"`
 }
 
 // WhatsappLink is the `whatsapp.link` message.
@@ -1316,11 +2021,17 @@ type WhatsappLink struct {
 	CommandID string `json:"commandId"`
 }
 
+// MessageType implements Body.
+func (WhatsappLink) MessageType() string { return TypeWhatsappLink }
+
 // WhatsappUnlink is the `whatsapp.unlink` message.
 type WhatsappUnlink struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
 }
+
+// MessageType implements Body.
+func (WhatsappUnlink) MessageType() string { return TypeWhatsappUnlink }
 
 // WhatsappState is the `whatsapp.state` message.
 type WhatsappState struct {
@@ -1333,11 +2044,17 @@ type WhatsappState struct {
 	Reason      string     `json:"reason,omitempty"`
 }
 
+// MessageType implements Body.
+func (WhatsappState) MessageType() string { return TypeWhatsappState }
+
 // WhatsappMessages is the `whatsapp.messages` message.
 type WhatsappMessages struct {
 	Type     string            `json:"type"`
 	Messages []WhatsappInbound `json:"messages"`
 }
+
+// MessageType implements Body.
+func (WhatsappMessages) MessageType() string { return TypeWhatsappMessages }
 
 // WhatsappInbound is WhatsappMessages.Messages.
 type WhatsappInbound struct {
@@ -1364,6 +2081,9 @@ type WhatsappChats struct {
 	Chats []WhatsappKnownChat `json:"chats"`
 }
 
+// MessageType implements Body.
+func (WhatsappChats) MessageType() string { return TypeWhatsappChats }
+
 // WhatsappKnownChat is WhatsappChats.Chats.
 type WhatsappKnownChat struct {
 	ChatID   string `json:"chatId"`
@@ -1377,6 +2097,9 @@ type WhatsappIdentities struct {
 	Changes []WhatsappIdentitiesChanges `json:"changes"`
 }
 
+// MessageType implements Body.
+func (WhatsappIdentities) MessageType() string { return TypeWhatsappIdentities }
+
 // WhatsappIdentitiesChanges is WhatsappIdentities.Changes.
 type WhatsappIdentitiesChanges struct {
 	Phone string    `json:"phone"`
@@ -1389,6 +2112,9 @@ type WhatsappAck struct {
 	Keys []string `json:"keys"`
 }
 
+// MessageType implements Body.
+func (WhatsappAck) MessageType() string { return TypeWhatsappAck }
+
 // WhatsappSend is the `whatsapp.send` message.
 type WhatsappSend struct {
 	Type      string               `json:"type"`
@@ -1397,6 +2123,9 @@ type WhatsappSend struct {
 	Text      string               `json:"text"`
 	ReplyTo   *WhatsappSendReplyTo `json:"replyTo,omitempty"`
 }
+
+// MessageType implements Body.
+func (WhatsappSend) MessageType() string { return TypeWhatsappSend }
 
 // WhatsappSendReplyTo is WhatsappSend.ReplyTo.
 type WhatsappSendReplyTo struct {
@@ -1414,6 +2143,9 @@ type WhatsappSendVoice struct {
 	Seconds   int    `json:"seconds"`
 }
 
+// MessageType implements Body.
+func (WhatsappSendVoice) MessageType() string { return TypeWhatsappSendVoice }
+
 // WhatsappReact is the `whatsapp.react` message.
 type WhatsappReact struct {
 	Type      string `json:"type"`
@@ -1424,6 +2156,9 @@ type WhatsappReact struct {
 	Emoji     string `json:"emoji"`
 }
 
+// MessageType implements Body.
+func (WhatsappReact) MessageType() string { return TypeWhatsappReact }
+
 // WhatsappSent is the `whatsapp.sent` message.
 type WhatsappSent struct {
 	Type      string    `json:"type"`
@@ -1431,6 +2166,9 @@ type WhatsappSent struct {
 	ID        string    `json:"id"`
 	SentAt    time.Time `json:"sentAt"`
 }
+
+// MessageType implements Body.
+func (WhatsappSent) MessageType() string { return TypeWhatsappSent }
 
 // WhatsappMediaGet is the `whatsapp.media.get` message.
 type WhatsappMediaGet struct {
@@ -1441,6 +2179,9 @@ type WhatsappMediaGet struct {
 	Kind      string `json:"kind,omitempty"`
 }
 
+// MessageType implements Body.
+func (WhatsappMediaGet) MessageType() string { return TypeWhatsappMediaGet }
+
 // WhatsappMedia is the `whatsapp.media` message.
 type WhatsappMedia struct {
 	Type      string `json:"type"`
@@ -1449,6 +2190,9 @@ type WhatsappMedia struct {
 	Data      string `json:"data"`
 }
 
+// MessageType implements Body.
+func (WhatsappMedia) MessageType() string { return TypeWhatsappMedia }
+
 // TelegramLink is the `telegram.link` message.
 type TelegramLink struct {
 	Type      string `json:"type"`
@@ -1456,11 +2200,17 @@ type TelegramLink struct {
 	Token     string `json:"token"`
 }
 
+// MessageType implements Body.
+func (TelegramLink) MessageType() string { return TypeTelegramLink }
+
 // TelegramUnlink is the `telegram.unlink` message.
 type TelegramUnlink struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
 }
+
+// MessageType implements Body.
+func (TelegramUnlink) MessageType() string { return TypeTelegramUnlink }
 
 // TelegramState is the `telegram.state` message.
 type TelegramState struct {
@@ -1472,11 +2222,17 @@ type TelegramState struct {
 	Reason   string `json:"reason,omitempty"`
 }
 
+// MessageType implements Body.
+func (TelegramState) MessageType() string { return TypeTelegramState }
+
 // TelegramMessages is the `telegram.messages` message.
 type TelegramMessages struct {
 	Type     string                     `json:"type"`
 	Messages []TelegramMessagesMessages `json:"messages"`
 }
+
+// MessageType implements Body.
+func (TelegramMessages) MessageType() string { return TypeTelegramMessages }
 
 // TelegramMessagesMessages is TelegramMessages.Messages.
 type TelegramMessagesMessages struct {
@@ -1500,6 +2256,9 @@ type TelegramAck struct {
 	Keys []string `json:"keys"`
 }
 
+// MessageType implements Body.
+func (TelegramAck) MessageType() string { return TypeTelegramAck }
+
 // TelegramSend is the `telegram.send` message.
 type TelegramSend struct {
 	Type      string `json:"type"`
@@ -1509,6 +2268,9 @@ type TelegramSend struct {
 	ReplyToID string `json:"replyToId,omitempty"`
 }
 
+// MessageType implements Body.
+func (TelegramSend) MessageType() string { return TypeTelegramSend }
+
 // TelegramSent is the `telegram.sent` message.
 type TelegramSent struct {
 	Type      string    `json:"type"`
@@ -1516,6 +2278,9 @@ type TelegramSent struct {
 	ID        string    `json:"id"`
 	SentAt    time.Time `json:"sentAt"`
 }
+
+// MessageType implements Body.
+func (TelegramSent) MessageType() string { return TypeTelegramSent }
 
 // SharedPreviewGet is the `shared.preview.get` message.
 type SharedPreviewGet struct {
@@ -1525,6 +2290,9 @@ type SharedPreviewGet struct {
 	FileID    string `json:"fileId"`
 }
 
+// MessageType implements Body.
+func (SharedPreviewGet) MessageType() string { return TypeSharedPreviewGet }
+
 // SharedPreview is the `shared.preview` message.
 type SharedPreview struct {
 	Type      string `json:"type"`
@@ -1532,6 +2300,9 @@ type SharedPreview struct {
 	MediaType string `json:"mediaType"`
 	Data      string `json:"data"`
 }
+
+// MessageType implements Body.
+func (SharedPreview) MessageType() string { return TypeSharedPreview }
 
 // TranscriptRead is the `transcript.read` message.
 type TranscriptRead struct {
@@ -1542,6 +2313,9 @@ type TranscriptRead struct {
 	After        int64  `json:"after,omitempty"`
 	Limit        int    `json:"limit"`
 }
+
+// MessageType implements Body.
+func (TranscriptRead) MessageType() string { return TypeTranscriptRead }
 
 // TranscriptPage is the `transcript.page` message.
 type TranscriptPage struct {
@@ -1557,6 +2331,9 @@ type TranscriptPage struct {
 	Partial      bool     `json:"partial,omitempty"`
 }
 
+// MessageType implements Body.
+func (TranscriptPage) MessageType() string { return TypeTranscriptPage }
+
 // SessionChangesRead is the `session.changes.read` message.
 type SessionChangesRead struct {
 	Type      string `json:"type"`
@@ -1564,6 +2341,9 @@ type SessionChangesRead struct {
 	SessionID string `json:"sessionId"`
 	Scope     string `json:"scope"`
 }
+
+// MessageType implements Body.
+func (SessionChangesRead) MessageType() string { return TypeSessionChangesRead }
 
 // SessionChanges is the `session.changes` message.
 type SessionChanges struct {
@@ -1573,6 +2353,9 @@ type SessionChanges struct {
 	Scope     string            `json:"scope"`
 	Checkouts []CheckoutChanges `json:"checkouts"`
 }
+
+// MessageType implements Body.
+func (SessionChanges) MessageType() string { return TypeSessionChanges }
 
 // CheckoutChanges is SessionChanges.Checkouts.
 type CheckoutChanges struct {

@@ -76,7 +76,6 @@ if (routes.length === 0) {
   console.error('screens: name at least one route, e.g. pnpm screens /sessions');
   process.exit(2);
 }
-// oppenheimer:begin e2e
 for (const route of routes.filter((entry) => entry.startsWith('spec:'))) {
   const spec = resolve(ROOT, 'e2e/tests/screens/local', `${route.slice('spec:'.length)}.spec.ts`);
   if (!existsSync(spec)) {
@@ -84,7 +83,6 @@ for (const route of routes.filter((entry) => entry.startsWith('spec:'))) {
     process.exit(2);
   }
 }
-// oppenheimer:end e2e
 
 const webUrl = new URL(process.env.WEB_URL ?? 'http://localhost:3000');
 const up = await new Promise((done) => {
@@ -109,7 +107,6 @@ env.SCREENS = routes.join(',');
 // Named for the specs that launch a browser of their own, too.
 const chromium = chromiumPath(env);
 if (chromium) env.PLAYWRIGHT_CHROMIUM_PATH = chromium;
-// oppenheimer:begin e2e
 const result = spawnSync('pnpm', ['--filter', '@oppenheimer/e2e', 'screens'], {
   cwd: ROOT,
   env,
@@ -121,4 +118,3 @@ if (result.status === 0) {
   writeFileSync(manifest, `${JSON.stringify({ fingerprint: taken, ...written }, null, 2)}\n`);
 }
 process.exit(result.status ?? 1);
-// oppenheimer:end e2e

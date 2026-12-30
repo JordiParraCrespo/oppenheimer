@@ -15,6 +15,7 @@ src/
 ├── llm.config.ts         # llmIsConfigured: a pure read of the config
 ├── llm.factory.ts        # createLlmService: the only thing that news a provider
 ├── llm.module.ts         # @Global LlmModule.forRoot / forRootAsync
+├── llm.log.ts            # the one line said at boot: provider and model, never the key or URL
 ├── http.ts               # the one JSON POST with a deadline
 ├── parse.ts              # shared body-reading helpers, for every wire format
 ├── providers/            # one class per provider; presets extend openai-compatible

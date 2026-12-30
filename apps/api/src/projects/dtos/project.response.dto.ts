@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { nullableEnum } from '@oppenheimer/backend-core';
+import { nullableEnum, PaginatedResponseDto } from '@oppenheimer/backend-core';
 import { CODING_AGENT_IDS } from '@oppenheimer/shared/agents';
 
 /** One repository a project holds, in the project's order. */
@@ -83,3 +83,25 @@ export class ProjectResponseDto {
   @ApiProperty()
   updatedAt!: Date;
 }
+
+export class ProjectPageMetaDto {
+  @ApiProperty({ type: 'integer', description: 'How many projects match the filters in all.' })
+  total!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Projects per page, as asked for.', example: 50 })
+  limit!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.',
+  })
+  nextCursor!: string | null;
+}
+
+/** One page of the projects, newest first. */
+export class ProjectPageResponseDto extends PaginatedResponseDto(
+  ProjectResponseDto,
+  ProjectPageMetaDto,
+) {}

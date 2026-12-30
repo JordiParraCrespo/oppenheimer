@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 import { HostResponseDto } from './host.response.dto';
 
 export class PairingTokenResponseDto {
@@ -96,3 +97,6 @@ export class PairingTokenStatusResponseDto extends PairingTokenResponseDto {
   })
   host!: HostResponseDto | null;
 }
+
+/** One page of a person’s pairing tokens, newest first. */
+export class PairingTokenPageResponseDto extends ListPageResponseDto(PairingTokenResponseDto) {}

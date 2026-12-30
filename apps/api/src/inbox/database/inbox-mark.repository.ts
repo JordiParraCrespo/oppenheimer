@@ -3,10 +3,19 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
+import {
+  byInstant,
+  type ListPage,
+  type ListPageRequest,
+  readListPage,
+} from '../../config/list-page';
 import type { InboxMarkEntity } from '../domain/inbox-mark.entity';
-import { InboxMarkMapper } from '../inbox-mark.mapper';
+import { InboxMarkMapper } from './inbox-mark.mapper';
 import { InboxMarkOrmEntity } from './inbox-mark.orm-entity';
 import type { InboxMarkRepositoryPort } from './inbox-mark.repository.port';
+
+/** The newest changed first: a mark set again between two pages moves above the walk. */
+const MARKS_ORDER = byInstant('inbox', 'DESC', 'updatedAt');
 
 /**
  * A person's marks, read and written by workspace and person, never by id:
@@ -81,6 +90,43 @@ export class InboxMarkRepository implements InboxMarkRepositoryPort {
       .orderBy('inbox.updatedAt', 'DESC')
       .addOrderBy('inbox.id', 'DESC')
       .take(limit)
+      .getMany();
+    return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  findInForcePage(
+    organizationId: string,
+    userId: string,
+    now: Date,
+    page: ListPageRequest,
+  ): Promise<ListPage<InboxMarkEntity>> {
+    // UQ_inbox_mark_item's prefix; no index holds `updatedAt`, so the person's marks are sorted.
+    const query = this.repository
+      .createQueryBuilder('inbox')
+      .where('inbox.organizationId = :organizationId AND inbox.userId = :userId', {
+        organizationId,
+        userId,
+      })
+      .andWhere(`(inbox.mark <> 'snoozed' OR inbox.until > :now)`, { now });
+    return readListPage(query, MARKS_ORDER, page, (record) => this.mapper.toDomain(record));
+  }
+
+  async findByKeys(
+    organizationId: string,
+    userId: string,
+    itemKeys: readonly string[],
+    now: Date,
+  ): Promise<InboxMarkEntity[]> {
+    if (itemKeys.length === 0) return [];
+    // UQ_inbox_mark_item, one probe per key.
+    const records = await this.repository
+      .createQueryBuilder('inbox')
+      .where('inbox.organizationId = :organizationId AND inbox.userId = :userId', {
+        organizationId,
+        userId,
+      })
+      .andWhere('inbox.itemKey IN (:...itemKeys)', { itemKeys: [...new Set(itemKeys)] })
+      .andWhere(`(inbox.mark <> 'snoozed' OR inbox.until > :now)`, { now })
       .getMany();
     return records.map((record) => this.mapper.toDomain(record));
   }

@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * Error catalog for the guards that protect every route.
@@ -23,6 +23,33 @@ export const AuthErrors = {
     code: 'AUTH_002',
     message: 'You do not have permission to perform this action',
     httpStatus: 403,
+  },
+  /**
+   * The account a request names (`X-Oppenheimer-Account`, or `?account=` on a
+   * stream) has no live signed session on this device. Refused rather than
+   * served as the device's default account: a tab must never act as an account
+   * it did not pick.
+   */
+  ACCOUNT_NOT_SIGNED_IN: {
+    code: 'AUTH_003',
+    message: 'That account is not signed in on this device',
+    httpStatus: 401,
+  },
+  /** The account a request names is not a user id, refused before anything is read. */
+  ACCOUNT_INVALID: {
+    code: 'AUTH_004',
+    message: 'The account this request names is not a valid id',
+    httpStatus: 400,
+  },
+  /**
+   * A bearer credential (an API token, an OAuth grant, a session token, a
+   * host) and an account header that names someone else. A token is one
+   * account already; the header can only agree with it.
+   */
+  ACCOUNT_MISMATCH: {
+    code: 'AUTH_005',
+    message: 'The account this request names is not the credential’s',
+    httpStatus: 401,
   },
   /**
    * Deliberately a 500. A route that reached production without declaring what
