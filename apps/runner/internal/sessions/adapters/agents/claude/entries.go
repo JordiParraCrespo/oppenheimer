@@ -81,18 +81,74 @@ type contentBlock struct {
 	Source    json.RawMessage `json:"source"`
 }
 
-// chatEntry turns one transcript line into a chat entry, or reports none
-// for a line the chat does not show: the CLI's bookkeeping, a message with
-// nothing left in it. An empty thinking block (the CLI keeps only its
-// signature) is dropped, and long text is cut at a rune boundary with the
-// block marked truncated. An image, pasted or in a tool's result, is sent as
-// a preview the entry's bytes still have room for, under max, and only named
-// when none fits. What the person sent also says the CLI's version and folder;
-// a tool's result, which is most of a transcript's lines, does not.
+// chatEntry turns one transcript line into a chat entry (`compactLine`). An
+// image, pasted or in a tool's result, is sent as a preview the entry's bytes
+// still have room for, under max, and only named when none fits.
 func (Conversations) chatEntry(line []byte, max int) ([]byte, bool) {
-	in, ok := readMessage(line)
+	entry, blocks, ok := compactLine(line)
 	if !ok {
 		return nil, false
+	}
+	encoded, err := json.Marshal(entry)
+	if err != nil {
+		return nil, false
+	}
+	return chat.WithPreviews(entry, blocks, encoded, max), true
+}
+
+// namingTranscriber is chatEntry for a console that asks for each image: the
+// entry says where it is (chat.NameImages) and no image is decoded.
+type namingTranscriber struct {
+	chat.LineByLine
+	at int64
+}
+
+// LineAt implements chat.LinePlacer.
+func (n *namingTranscriber) LineAt(at int64) { n.at = at }
+
+// entry names the line's images where the names still have room under max;
+// a message is sent without them rather than not at all.
+func (n *namingTranscriber) entry(line []byte, max int) ([]byte, bool) {
+	entry, blocks, ok := compactLine(line)
+	if !ok {
+		return nil, false
+	}
+	bare, err := json.Marshal(entry)
+	if err != nil || len(blocks) == 0 {
+		return bare, err == nil
+	}
+	chat.NameImages(blocks, n.at)
+	if named, err := json.Marshal(entry); err == nil && len(named) <= max {
+		return named, true
+	}
+	return bare, true
+}
+
+// NamingTranscriber implements chat.ImageNamer.
+func (Conversations) NamingTranscriber() chat.Transcriber {
+	n := &namingTranscriber{}
+	n.LineByLine = n.entry
+	return n
+}
+
+// LineImages implements chat.ImageNamer.
+func (Conversations) LineImages(line []byte) []json.RawMessage {
+	_, blocks, _ := compactLine(line)
+	return chat.LineImages(blocks)
+}
+
+// compactLine reads one transcript line as a chat entry, or reports none for
+// a line the chat does not show: the CLI's bookkeeping, a message with
+// nothing left in it. An empty thinking block (the CLI keeps only its
+// signature) is dropped, and long text is cut at a rune boundary with the
+// block marked truncated. What the person sent also says the CLI's version and
+// folder; a tool's result, which is most of a transcript's lines, does not.
+// blocks is the entry's content when it is blocks,
+// the same slice, so an image filled in there is in the entry.
+func compactLine(line []byte) (entry chat.Entry, blocks []chat.Block, ok bool) {
+	in, ok := readMessage(line)
+	if !ok {
+		return chat.Entry{}, nil, false
 	}
 	out := chat.Entry{
 		Type: in.Type, UUID: in.UUID, Timestamp: in.Timestamp,
@@ -105,43 +161,28 @@ func (Conversations) chatEntry(line []byte, max int) ([]byte, bool) {
 	isPrompt := in.Type == "user" && !in.IsSidechain
 	var text string
 	if json.Unmarshal(in.Message.Content, &text) == nil {
-		if text == "" {
-			return nil, false
-		}
+		cut, _ := chat.Truncate(text, chat.TextMax)
+		out.Message.Content = cut
 		if isPrompt {
 			out.Version, out.Cwd = in.Version, in.Cwd
 		}
-		cut, _ := chat.Truncate(text, chat.TextMax)
-		out.Message.Content = cut
-	} else {
-		var blocks []contentBlock
-		if json.Unmarshal(in.Message.Content, &blocks) != nil {
-			return nil, false
-		}
-		kept := make([]chat.Block, 0, len(blocks))
-		for _, block := range blocks {
-			if compact, ok := compactBlock(block); ok {
-				kept = append(kept, compact)
-			}
-		}
-		if len(kept) == 0 {
-			return nil, false
-		}
-		if isPrompt && kept[0].Type != "tool_result" {
-			out.Version, out.Cwd = in.Version, in.Cwd
-		}
-		out.Message.Content = kept
-		encoded, err := json.Marshal(out)
-		if err != nil {
-			return nil, false
-		}
-		return chat.WithPreviews(out, kept, encoded, max), true
+		return out, nil, text != ""
 	}
-	encoded, err := json.Marshal(out)
-	if err != nil {
-		return nil, false
+	var content []contentBlock
+	if json.Unmarshal(in.Message.Content, &content) != nil {
+		return chat.Entry{}, nil, false
 	}
-	return encoded, true
+	kept := make([]chat.Block, 0, len(content))
+	for _, block := range content {
+		if compact, shown := compactBlock(block); shown {
+			kept = append(kept, compact)
+		}
+	}
+	out.Message.Content = kept
+	if isPrompt && len(kept) > 0 && kept[0].Type != "tool_result" {
+		out.Version, out.Cwd = in.Version, in.Cwd
+	}
+	return out, kept, len(kept) > 0
 }
 
 func compactBlock(block contentBlock) (chat.Block, bool) {

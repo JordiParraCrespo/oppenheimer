@@ -38,6 +38,10 @@ type Reader struct {
 	// shared files are kept (SaveShared); empty sends none.
 	filesDir string
 
+	// previews keeps the image previews lately made for a chat, over every
+	// attachment.
+	previews *previewCache
+
 	// mu guards meters, each session's usage so far (Usage), asked from the
 	// poll loop; the loop alone reads a meter.
 	mu     sync.Mutex
@@ -52,7 +56,7 @@ func New(opts Options) *Reader {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Reader{agents: agentReaders(opts), logger: logger, statusDir: opts.StatusDir, filesDir: opts.FilesDir}
+	return &Reader{agents: agentReaders(opts), logger: logger, statusDir: opts.StatusDir, filesDir: opts.FilesDir, previews: &previewCache{}}
 }
 
 // ServedConversation implements app.Transcripts: the one the agent's own API

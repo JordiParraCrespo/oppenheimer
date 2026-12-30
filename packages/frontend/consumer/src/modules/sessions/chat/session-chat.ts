@@ -13,7 +13,7 @@
  */
 
 import type { CodingAgentClear } from '@oppenheimer/shared/agents';
-import type { ChatCommand } from '@oppenheimer/shared/protocol';
+import type { ChatCommand, ChatImageRef } from '@oppenheimer/shared/protocol';
 import {
   type ChatAnswer,
   PERMISSION_KEY_GAP_MS,
@@ -38,6 +38,7 @@ import {
   withSharedFiles,
 } from './session-chat-files';
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
+import { ChatImages } from './session-chat-images';
 import { type ChatSending, SentMessages } from './session-chat-sending';
 import { type ChatStart, sameStart } from './session-chat-start';
 import { type ChatStatus, STATUS_ENTRY, statusOf } from './session-chat-status';
@@ -216,6 +217,8 @@ export class SessionChat {
   private stopAgainMs: number | null = null;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
   private askOlder: ((before: number) => void) | null = null;
+  /** The images its entries name, asked of the host as they are drawn. */
+  readonly images = new ChatImages();
   /** Where in the transcript the lines held start: 0 for its first line. */
   private heldFrom = 0;
   /** The lines of an older page still coming, while one is asked for. */
@@ -252,6 +255,7 @@ export class SessionChat {
     const from = batch.before ?? 0;
     let changed = false;
     if (batch.reset) {
+      this.images.attached();
       // An older page asked of the attachment before this one never comes.
       this.olderLines = null;
       // A tail is checked against what is held from where it starts, and
@@ -518,6 +522,7 @@ export class SessionChat {
     this.sentQueued = null;
     this.olderLines = null;
     this.sent.drop();
+    this.images.detach();
     if (this.loading) {
       this.firstLoad.end();
       this.transcript.reset(false);
@@ -539,8 +544,8 @@ export class SessionChat {
 
   /**
    * Lends the chat a way to type into the session's PTY, and to ask its host
-   * for older turns; the function returned takes them back. The Enter that
-   * sends a message carries the id of its card (`ChatSending`), for a source
+   * for older turns and for images; the function returned takes them back. The
+   * Enter that sends a message carries the id of its card (`ChatSending`), for a source
    * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
@@ -555,11 +560,13 @@ export class SessionChat {
       clear,
       bracketed = false,
       stopAgainMs,
+      askImage,
     }: {
       interruptible?: boolean;
       clear?: CodingAgentClear;
       bracketed?: boolean;
       stopAgainMs?: number;
+      askImage?: (ref: ChatImageRef) => void;
     } = {},
   ): () => void {
     this.type = type;
@@ -567,12 +574,14 @@ export class SessionChat {
     this.bracketed = bracketed;
     this.stopAgainMs = stopAgainMs ?? null;
     this.askOlder = askOlder ?? null;
+    this.images.connect(askImage ?? null);
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
     return () => {
       // Only the connection still lent the chat gives it back; a later one
       // keeps what it said.
       if (this.type !== type) return;
       this.type = null;
+      this.images.connect(null);
       if (askOlder && this.askOlder === askOlder) this.askOlder = null;
       if (!this.state.interruptible) this.publish({ ...this.state, interruptible: true });
     };

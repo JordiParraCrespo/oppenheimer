@@ -2,7 +2,10 @@ import {
   ChatImage,
   ChatImageButton,
   ChatImageRemove,
+  ChatImageRetry,
+  ChatImageUnavailable,
   ChatImageViewer,
+  ChatImageViewerFailed,
   ChatImageViewerImage,
 } from '@oppenheimer/design-system-web';
 import { useState } from 'react';
@@ -14,7 +17,8 @@ import type { ChatGalleryImage } from '../lib/chat-images';
  * press on one opens it whole in the viewer over the page, and ← and → go
  * through the others of the same message, the way Claude's own chat shows
  * them. An image still loading holds its tile, breathing; one that could
- * not be read says so on it and does not open. With `remove`, each tile
+ * not be read says so on it and does not open, or asks for it again where it
+ * can (`onRetry`). With `remove`, each tile
  * carries the cross that takes it off, for a composer's images.
  */
 export function ChatImageGallery({
@@ -32,6 +36,25 @@ export function ChatImageGallery({
   return (
     <>
       {images.map((image, index) => {
+        if (image.failed && image.onRetry) {
+          return (
+            <ChatImageRetry
+              key={image.key}
+              title={t('common.chat.images.unavailable')}
+              aria-label={`${t('common.retry')}, ${image.name}`}
+              onClick={image.onRetry}
+            >
+              {t('common.retry')}
+            </ChatImageRetry>
+          );
+        }
+        if (image.failed && size === 'lg' && !remove) {
+          return (
+            <ChatImageUnavailable key={image.key}>
+              {t('common.chat.images.unavailable')}
+            </ChatImageUnavailable>
+          );
+        }
         const tile = image.src ? (
           <ChatImageButton
             key={image.key}
@@ -79,7 +102,15 @@ export function ChatImageGallery({
             t('common.chat.images.position', { position, total: count }),
         }}
       >
-        <ChatImageViewerImage src={shown?.src} alt={shown?.name ?? ''} />
+        {shown?.failed ? (
+          <ChatImageViewerFailed
+            retry={shown.onRetry ? { label: t('common.retry'), onClick: shown.onRetry } : undefined}
+          >
+            {t('common.chat.images.unavailable')}
+          </ChatImageViewerFailed>
+        ) : (
+          <ChatImageViewerImage src={shown?.src} alt={shown?.name ?? ''} />
+        )}
       </ChatImageViewer>
     </>
   );

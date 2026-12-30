@@ -103,8 +103,16 @@ describe('AttachSessionStream', () => {
     socket.open();
     // `chatTail`: this stream asks for a chat's older turns, so the host may
     // send the conversation tail first; without it, the whole history.
+    // `chatImages`: and for its images, so the host may name them.
     expect(socket.controls()).toEqual([
-      { type: 'resize', cols: 120, rows: 40, chatTail: true, inputStream: expect.any(String) },
+      {
+        type: 'resize',
+        cols: 120,
+        rows: 40,
+        chatTail: true,
+        chatImages: true,
+        inputStream: expect.any(String),
+      },
     ]);
   });
 
@@ -120,6 +128,26 @@ describe('AttachSessionStream', () => {
     socket.text({ type: 'attached', window: 0 });
     socket.bytes('later');
     expect(socket.controls()).toContainEqual({ type: 'credit', bytes: 5 });
+  });
+
+  it('asks the host for an image of the chat, and hands over its answer', async () => {
+    const h = harness();
+    await h.flush();
+    const socket = h.sockets[0];
+    socket.open();
+    socket.text({ type: 'attached', window: 0 });
+    const answers: unknown[] = [];
+    h.stream.onChatImage?.((image) => answers.push(image));
+    h.stream.askChatImage?.({ at: 64, index: 1, agentId: 'a1' });
+    expect(socket.controls()).toContainEqual({
+      type: 'chat.image',
+      at: 64,
+      index: 1,
+      agentId: 'a1',
+    });
+    const answer = { type: 'chat.image.data', at: 64, index: 1, agentId: 'a1', data: 'aW1hZ2U=' };
+    socket.text(answer);
+    expect(answers).toEqual([answer]);
   });
 
   it('asks for a watcher’s scrollback only of a host that said it answers', async () => {

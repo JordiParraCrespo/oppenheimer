@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerTextOf, blocksOf, type ChatBlock, foldedBlocks } from '../chat-blocks';
+import { answerTextOf, blocksOf, type ChatBlock, foldedBlocks, shownImages } from '../chat-blocks';
 import { modelName, planParts, tailLinesOf } from '../chat-text';
 import { SessionChat } from '../session-chat';
 
@@ -41,7 +41,7 @@ function turnOf(content: unknown[]) {
 }
 
 describe('blocksOf', () => {
-  it('puts the images a run of calls read after the run, which they do not split, and leaves out one the host only named', () => {
+  it('keeps the images a call read in the call, which does not split its run, and leaves out one the host only named', () => {
     const chat = new SessionChat();
     const jpeg = { source: { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' } };
     chat.apply({
@@ -77,16 +77,18 @@ describe('blocksOf', () => {
     const turn = chat.snapshot().turns[0];
     if (!turn) throw new Error('no turn');
     const blocks = blocksOf(turn);
-    expect(blocks.map((block) => block.kind)).toEqual(['explored', 'images']);
+    expect(blocks.map((block) => block.kind)).toEqual(['explored']);
     expect(blocks[0]?.kind === 'explored' && blocks[0].calls.map((call) => call.id)).toEqual([
       '1',
       '2',
       '3',
     ]);
-    expect(blocks[1]).toMatchObject({
-      source: '/tmp/shot.png',
-      images: [{ src: 'data:image/jpeg;base64,AAAA' }],
-    });
+    const calls = blocks[0]?.kind === 'explored' ? blocks[0].calls : [];
+    expect(calls.map((call) => shownImages(call.images).map(({ src }) => src))).toEqual([
+      ['data:image/jpeg;base64,AAAA'],
+      [],
+      [],
+    ]);
   });
 
   it('folds reads into an Explored group that a command ends (a task list does not), keeps a reply and a plan apart, and leaves the task list to the composer', () => {

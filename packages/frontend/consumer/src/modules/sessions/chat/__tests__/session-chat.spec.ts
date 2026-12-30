@@ -101,15 +101,15 @@ describe('toTurns', () => {
 
     expect(turns[0]?.prompt?.files).toBe(4);
     expect(turns[0]?.prompt?.images).toEqual([
-      { src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' },
-      { src: null },
-      { src: null },
-      { src: null },
+      { src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', asked: null },
+      { src: null, asked: null },
+      { src: null, asked: null },
+      { src: null, asked: null },
     ]);
     const read = turns[0]?.steps[0];
     expect(read?.kind === 'tool' && read.call.images).toEqual([
-      { src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' },
-      { src: null },
+      { src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', asked: null },
+      { src: null, asked: null },
     ]);
   });
 

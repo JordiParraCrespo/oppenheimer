@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatImageGallery } from './chat-image-gallery';
 
@@ -36,6 +36,31 @@ describe('ChatImageGallery', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' });
     // Round the end and back to the first.
     expect(screen.getByRole('dialog').querySelector('img')?.getAttribute('alt')).toBe('before.png');
+  });
+
+  it('says in words that an image did not come, on its tile and in the viewer', () => {
+    // What breaks this: a viewer that breathes for ever on an image that
+    // failed, or a tile whose reason only a screen reader hears.
+    const onRetry = vi.fn();
+    const whole = images.slice(0, 1);
+    const { rerender } = render(
+      <ChatImageGallery images={[...whole, { key: 'd', name: 'gone.png', failed: true }]} />,
+    );
+    expect(screen.getByText('common.chat.images.unavailable')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' });
+    const viewer = screen.getByRole('dialog');
+    expect(within(viewer).getByText('common.chat.images.unavailable')).toBeTruthy();
+    expect(viewer.querySelector('[aria-busy]')).toBeNull();
+    expect(within(viewer).queryByRole('button', { name: 'common.retry' })).toBeNull();
+
+    rerender(
+      <ChatImageGallery
+        images={[...whole, { key: 'd', name: 'late.png', failed: true, onRetry }]}
+      />,
+    );
+    fireEvent.click(within(viewer).getByRole('button', { name: 'common.retry' }));
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 
   it('offers the open image to save, under its own name', () => {

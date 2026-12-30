@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { chatCommandSchema } from './chat-command.js';
+import { chatImageRefSchema } from './chat-image.js';
 import { DEVICE_CHOICES_MAX, deviceChoiceSchema, deviceSwipeDurationSchema } from './devices.js';
 import { attachTicketHintSchema } from './hint.js';
 import {
@@ -8,6 +9,7 @@ import {
   CHAT_BATCH_MAX_ENTRIES,
   CHAT_COMMANDS_MAX,
   CHAT_ENTRY_MAX_BYTES,
+  CHAT_IMAGE_MAX_BYTES,
   DEVICE_BUTTONS,
   DEVICE_INPUT_KINDS,
   DEVICE_KEYS,
@@ -36,6 +38,12 @@ export const attachResizeSchema = z.object({
    * to a console that predates it.
    */
   chatTail: z.boolean().optional(),
+  /**
+   * This browser asks for a chat's images as it draws them (`chat.image`), so
+   * its host may name them instead of sending their previews. Read off the
+   * resize that starts the attach; absent, the previews come in the entries.
+   */
+  chatImages: z.boolean().optional(),
   /**
    * This browser's name for everything this terminal types, the same on every
    * reconnect. Read off the resize that starts the attach, and relayed as
@@ -116,6 +124,14 @@ export const attachChatOlderSchema = z.object({
 });
 
 /**
+ * The preview of one image an entry of the chat named (`ref`). Relayed as
+ * `attachment.chat.image`; answered with `chat.image.data`.
+ */
+export const attachChatImageSchema = chatImageRefSchema.extend({
+  type: z.literal('chat.image'),
+});
+
+/**
  * Up to `lines` lines of the terminal's scrollback, for a watcher on a
  * read-only share who scrolled up: its wheel never reaches tmux. Relayed as
  * `attachment.history`; answered with `history`.
@@ -144,6 +160,7 @@ export const attachClientMessageSchema = z.discriminatedUnion('type', [
   attachDeviceInputSchema,
   attachDeviceSelectSchema,
   attachChatOlderSchema,
+  attachChatImageSchema,
   attachHistoryAskSchema,
   attachDesktopControlSchema,
 ]);
@@ -243,6 +260,15 @@ export const attachChatSchema = z.object({
 });
 
 /**
+ * The runner's `attachment.chat.image.data`, relayed as it came: the JPEG
+ * preview asked for with `chat.image`, or no `data` when the host has none.
+ */
+export const attachChatImageDataSchema = chatImageRefSchema.extend({
+  type: z.literal('chat.image.data'),
+  data: z.base64().max(CHAT_IMAGE_MAX_BYTES).optional(),
+});
+
+/**
  * The runner's `attachment.history.page`, relayed as it came: the pane's
  * scrollback and screen with their colours, the screen's lines last, or
  * `failed` when the host could not read it.
@@ -314,6 +340,7 @@ export const attachServerMessageSchema = z.discriminatedUnion('type', [
   attachDirectUnavailableSchema,
   attachDirectPathSchema,
   attachChatSchema,
+  attachChatImageDataSchema,
   attachHistorySchema,
   attachInputReceivedSchema,
   attachDeviceSchema,
