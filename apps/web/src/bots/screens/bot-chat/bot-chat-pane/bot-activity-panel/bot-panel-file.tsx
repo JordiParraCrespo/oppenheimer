@@ -5,7 +5,7 @@ import { useStoredText } from '@oppenheimer/frontend-web';
 import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
 import { DOCUMENT_FILE } from '../../../../lib/document-files';
-import { fileDraftId, fileDrafts } from '../lib/file-drafts';
+import { fileDraftId, fileDrafts, unsavedDraft } from '../lib/file-drafts';
 
 const NOTE = {
   soul: 'bots.chat.file.soulNote',
@@ -23,7 +23,8 @@ export function BotPanelFile({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const unsaved = useStoredText(fileDrafts, fileDraftId(botId, document.name)) !== '';
+  const kept = useStoredText(fileDrafts, fileDraftId(botId, document.name));
+  const unsaved = unsavedDraft(kept, document.content) !== null;
 
   return (
     <ActivityPanelRow

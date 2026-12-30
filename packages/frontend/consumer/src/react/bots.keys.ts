@@ -23,6 +23,9 @@ export const botsKeys = {
   documentList: (id: string) => [...botsKeys.documents(id), 'list'] as const,
   revisions: (id: string, name: BotDocumentName) =>
     [...botsKeys.documents(id), name, 'revisions'] as const,
+  /** A save on its way, for whoever opens the file before it has landed. */
+  documentSave: (id: string, name: BotDocumentName) =>
+    [...botsKeys.documents(id), name, 'save'] as const,
   memory: (id: string) => [...botsKeys.detail(id), 'memory'] as const,
   memoryList: (id: string) => [...botsKeys.memory(id), 'list'] as const,
   memoryDream: (id: string) => [...botsKeys.memory(id), 'dream'] as const,

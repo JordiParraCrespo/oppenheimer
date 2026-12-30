@@ -182,6 +182,7 @@ export function BotFileBody({
           <MarkdownPaper
             key={draft.opened}
             content={draft.content}
+            windowsLines={draft.saved.includes('\r\n')}
             label={file}
             placeholder={t('bots.settings.instructions.placeholder', { file })}
             readOnly={false}

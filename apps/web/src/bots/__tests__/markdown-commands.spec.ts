@@ -163,6 +163,17 @@ describe('Delete over what is hidden', () => {
     expect(run('a |**b**', deleteForward)).toBe('a |');
   });
 
+  it('takes every kind of sign with the last letter', () => {
+    expect(run('a |`b` c', deleteForward)).toBe('a | c');
+    expect(run('a |~~b~~ c', deleteForward)).toBe('a | c');
+  });
+
+  it('brings the next line up past the signs that end this one, and without a quote’s own', () => {
+    expect(run('a **word|**\n\nnext', deleteForward)).toBe('a **word|**next');
+    expect(run('one|\n\n> two', deleteForward)).toBe('one|two');
+    expect(run('> > a|\n> > b', deleteForward)).toBe('> > a|b');
+  });
+
   it('leaves the plain letter, a selection and a code block to the editor', () => {
     expect(run('o|ne', deleteForward)).toBe('o|ne');
     expect(run('⟦a **b**⟧', deleteForward)).toBe('⟦a **b**⟧');

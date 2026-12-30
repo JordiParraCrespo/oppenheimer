@@ -1,9 +1,17 @@
 import type { BotDocumentEntity } from '@oppenheimer/frontend-consumer';
-import { useReloadBotDocuments, useSaveBotDocument } from '@oppenheimer/frontend-consumer/react';
+import { useBotDocumentSave, useReloadBotDocuments } from '@oppenheimer/frontend-consumer/react';
 import { useStoredText } from '@oppenheimer/frontend-web';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { fileDraftId, fileDrafts, keptFileDraft, readFileDraft } from '../../lib/file-drafts';
+import {
+  type FileDraft,
+  fileDraftId,
+  fileDrafts,
+  keptFileDraft,
+  readFileDraft,
+  sameText,
+  unsavedDraft,
+} from '../../lib/file-drafts';
 
 /**
  * One file's text as the person left it: what is saved, or what they typed
@@ -19,10 +27,12 @@ export function useFileDraft(botId: string, read: BotDocumentEntity) {
   // What a save answered with is newer than the list until the list is told.
   const document = stored.revision > read.revision ? stored : read;
   const id = fileDraftId(botId, document.name);
-  const draft = readFileDraft(useStoredText(fileDrafts, id));
-  const save = useSaveBotDocument();
+  const draft = unsavedDraft(useStoredText(fileDrafts, id), document.content);
+  const { save, saving } = useBotDocumentSave(botId, document.name);
   // From the press, before `isPending` has been drawn: a second one sends nothing.
   const sending = useRef(false);
+  /** What Discard gave up, which undo brings back over the revision it was typed on. */
+  const [discarded, setDiscarded] = useState<FileDraft | null>(null);
   const reload = useReloadBotDocuments();
   const content = draft?.content ?? document.content;
   const [held, setHeld] = useState({ content, opened: 0 });
@@ -31,25 +41,29 @@ export function useFileDraft(botId: string, read: BotDocumentEntity) {
   const write = (next: string) => {
     setHeld((current) => ({ ...current, content: next }));
     // While a save is on its way the old text is a change like any other.
-    const untouched = next === document.content && !sending.current;
-    fileDrafts.write(
-      id,
-      untouched ? '' : keptFileDraft({ base: draft?.base ?? document.revision, content: next }),
-    );
+    const untouched = sameText(next, document.content) && !saving && !sending.current;
+    if (untouched) {
+      if (draft) setDiscarded(draft);
+      fileDrafts.write(id, '');
+      return;
+    }
+    const undone = discarded !== null && sameText(discarded.content, next) ? discarded : null;
+    const base = draft?.base ?? undone?.base ?? document.revision;
+    fileDrafts.write(id, keptFileDraft({ base, content: next }));
   };
 
   return {
     content,
     revision: document.revision,
     saved: document.content,
-    dirty: draft !== null && draft.content !== document.content,
+    dirty: draft !== null,
     opened: held.opened,
     write,
-    saving: save.isPending,
+    saving,
     error: save.error,
     dismissError: save.reset,
     save: () => {
-      if (!draft || draft.content === document.content || sending.current) return;
+      if (!draft || saving || sending.current) return;
       sending.current = true;
       const settle = fileDrafts.setter(id);
       const forget = (text: string) => (kept: string) =>

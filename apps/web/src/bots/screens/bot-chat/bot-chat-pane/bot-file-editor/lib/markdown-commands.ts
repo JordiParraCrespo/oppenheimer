@@ -271,23 +271,23 @@ export const deleteForward: StateCommand = ({ state, dispatch }) => {
     );
     return true;
   };
-  if (main.head === line.to && line.length > 0 && line.number < state.doc.lines) {
+  const { hidden } = state.field(formattedMarkdown);
+  let at = main.head;
+  for (const range of hidden) if (range.kind === 'inline' && range.from === at) at = range.to;
+  if (at === line.to && line.length > 0 && line.number < state.doc.lines) {
     let next = state.doc.line(line.number + 1);
     if (next.length === 0 && next.number < state.doc.lines) next = state.doc.line(next.number + 1);
     if (inTypedBlock(state, next.from)) return false;
-    const { indent, sign } = openingOf(next);
-    return remove(main.head, next.from + indent.length + sign.length);
+    // Without what opens it: a quote in a quote has two signs.
+    let words = next.from;
+    for (const range of hidden) if (range.kind === 'line' && range.from === words) words = range.to;
+    return remove(line.to, words);
   }
-  let at = main.head;
-  for (const range of state.field(formattedMarkdown).hidden)
-    if (range.kind === 'inline' && range.from === at) at = range.to;
-  if (at === main.head || at >= line.to) return false;
+  if (at === main.head) return false;
   const end = line.from + findClusterBreak(line.text, at - line.from, true);
   const styled = syntaxTree(state).resolveInner(main.head, 1).parent;
-  const lastLetter =
-    styled !== null &&
-    styled.from === main.head &&
-    styled.getChildren('EmphasisMark').at(-1)?.from === end;
+  const closing = hidden.some((range) => range.kind === 'inline' && range.from === end);
+  const lastLetter = styled !== null && styled.from === main.head && closing;
   return lastLetter ? remove(styled.from, styled.to) : remove(at, end);
 };
 

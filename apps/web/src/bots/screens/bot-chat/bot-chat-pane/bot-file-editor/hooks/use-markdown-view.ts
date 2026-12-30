@@ -32,6 +32,7 @@ const LOOK = EditorView.theme({
  */
 export function useMarkdownView({
   content,
+  windowsLines,
   label,
   placeholder,
   readOnly,
@@ -40,6 +41,8 @@ export function useMarkdownView({
   onView,
 }: {
   content: string;
+  /** The file ends its lines as Windows does. */
+  windowsLines: boolean;
   label: string;
   placeholder: string;
   readOnly: boolean;
@@ -51,7 +54,7 @@ export function useMarkdownView({
 
   return useElement<HTMLDivElement>((parent) => {
     // The editor reads every kind of line end and writes one; a Windows file keeps its own.
-    const lineEnd = content.includes('\r\n') ? '\r\n' : '\n';
+    const lineEnd = windowsLines ? '\r\n' : '\n';
     const view = new EditorView({
       parent,
       doc: content,
@@ -69,7 +72,7 @@ export function useMarkdownView({
             preventDefault: true,
           },
           // The console's own shortcut for the sidebar is the same key.
-          { key: 'Mod-b', run: toggleInline('bold'), stopPropagation: true },
+          { key: 'Mod-b', run: toggleInline('bold'), preventDefault: true, stopPropagation: true },
           { key: 'Mod-i', run: toggleInline('italic') },
           { key: 'Enter', run: newParagraph },
           { key: 'Backspace', run: deleteBackward },

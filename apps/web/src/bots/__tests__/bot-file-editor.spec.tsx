@@ -285,6 +285,63 @@ describe('BotFileEditor', () => {
     expect(await screen.findByText(UNSAVED)).toBeTruthy();
   });
 
+  // What breaks this: a save forgotten by the editor that opens after the one that sent it.
+  it('waits for a save begun before the file was closed and opened again', async () => {
+    const answer = holdTheSave();
+    const first = await open();
+    type(' Sent.');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    first.unmount();
+    await open();
+    key('s', { ctrlKey: true });
+    act(() => editor().dispatch({ changes: { from: 13, to: editor().state.doc.length } }));
+    await act(async () => answer());
+    expect(editor().state.sliceDoc()).toBe('You are Juno.');
+    expect(await screen.findByText(UNSAVED)).toBeTruthy();
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets an undo made during a save that then failed', async () => {
+    let refuse = () => {};
+    saveDocument = () =>
+      new Promise((_, reject) => {
+        refuse = () => reject(Object.assign(new Error('down'), { status: 500 }));
+      });
+    await open();
+    type(' Oops.');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    act(() => editor().dispatch({ changes: { from: 13, to: editor().state.doc.length } }));
+    await act(async () => refuse());
+    expect(await screen.findByText(SAVED)).toBeTruthy();
+    expect(fileDrafts.read(fileDraftId('bot-1', 'soul'))).toBe('');
+  });
+
+  it('settles the draft of the account that saved it, whichever the tab is on by then', async () => {
+    const answer = holdTheSave();
+    const first = await open();
+    type(' Mine.');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    first.unmount();
+    activeAccountStore.setState({ accountId: 'account-2' });
+    await act(async () => answer());
+    activeAccountStore.setState({ accountId: 'account-1' });
+    expect(fileDrafts.read(fileDraftId('bot-1', 'soul'))).toBe('');
+  });
+
+  // What breaks this: the bot's own edit written over, by way of Discard and undo.
+  it('keeps the revision a discarded draft was typed on when undo brings it back', async () => {
+    fileDrafts.write(fileDraftId('bot-1', 'soul'), '2\nOld draft');
+    await open();
+    await pick(/discard/);
+    await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are Juno.'));
+    key('z', { ctrlKey: true });
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenCalledWith('bot-1', 'soul', 'Old draft', 2));
+  });
+
   // What breaks this: the bot's own edit written over, with nobody told.
   it('saves a kept draft over the revision it was typed on, not the one of today', async () => {
     fileDrafts.write(fileDraftId('bot-1', 'soul'), '2\nOne\n\nTwo');
@@ -339,6 +396,18 @@ describe('BotFileEditor', () => {
     key('s', { ctrlKey: true });
     await act(async () => answer());
     expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Bold’s shortcut from the page in a code block too, where it does nothing', async () => {
+    documents = [soul('```\ncode', 3), rules];
+    const page = vi.fn();
+    window.addEventListener('keydown', page);
+    await open();
+    act(() => editor().dispatch({ selection: { anchor: 6 } }));
+    key('b', { ctrlKey: true });
+    window.removeEventListener('keydown', page);
+    expect(page).not.toHaveBeenCalled();
+    expect(editor().state.sliceDoc()).toBe('```\ncode');
   });
 
   it('reads an earlier revision without editing it, and reverts to that one', async () => {

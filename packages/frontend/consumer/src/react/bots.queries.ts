@@ -22,6 +22,7 @@ import {
   type UseMutationOptions,
   type UseQueryOptions,
   type UseQueryResult,
+  useIsMutating,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -675,6 +676,17 @@ export const useSaveBotDocument = mutation<BotDocumentEntity, SaveBotDocumentVar
   run: (app, { id, name, input }) => app.bots.saveDocument(id, name, input),
   update: (queryClient, saved, { id }) => settleDocument(queryClient, id, saved),
 });
+
+/**
+ * {@link useSaveBotDocument} for one file, and whether any save of it is on its
+ * way: one begun by an editor that has closed since counts too.
+ */
+export function useBotDocumentSave(id: string, name: BotDocumentName) {
+  const mutationKey = botsKeys.documentSave(id, name);
+  const save = useSaveBotDocument({ mutationKey });
+  const saving = useIsMutating({ mutationKey }) > 0;
+  return { save, saving };
+}
 
 export interface RevertBotDocumentVariables {
   id: string;

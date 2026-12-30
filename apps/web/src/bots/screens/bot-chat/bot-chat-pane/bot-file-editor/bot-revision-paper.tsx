@@ -73,6 +73,7 @@ export function BotRevisionPaper({
       />
       <MarkdownPaper
         content={revision.content}
+        windowsLines={false}
         label={DOCUMENT_FILE[revision.name]}
         placeholder={t('bots.settings.instructions.placeholder', {
           file: DOCUMENT_FILE[revision.name],
