@@ -37,6 +37,36 @@ describe('watchAgentStart', () => {
     expect(started).toHaveBeenCalledTimes(1);
   });
 
+  // What breaks this: a message typed into the question a CLI opens on, whose
+  // Enter picks an answer nobody chose.
+  it('waits out a question the agent opens on, however long it stands', () => {
+    const started = vi.fn();
+    let asking = true;
+    const start = watchAgentStart(started, () => !asking);
+    start.drew();
+    vi.advanceTimersByTime(60_000);
+    expect(started).not.toHaveBeenCalled();
+
+    asking = false;
+    start.wrote();
+    vi.advanceTimersByTime(500);
+    expect(started).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts soon after the answer, though the agent never goes still again', () => {
+    const started = vi.fn();
+    let asking = true;
+    const start = watchAgentStart(started, () => !asking);
+    start.drew();
+    vi.advanceTimersByTime(60_000);
+    asking = false;
+    for (let at = 0; at < 3000; at += 100) {
+      start.wrote();
+      vi.advanceTimersByTime(100);
+    }
+    expect(started).toHaveBeenCalledTimes(1);
+  });
+
   it('says nothing once stopped', () => {
     const started = vi.fn();
     const start = watchAgentStart(started);

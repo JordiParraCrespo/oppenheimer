@@ -255,6 +255,29 @@ function antigravityQuestionKeys(
   });
 }
 
+/**
+ * The keys that answer Grok's `ask_user_question`, one write each. Played into
+ * 1.0.122 in tmux: one choice is answered by its number, which moves on;
+ * several are ticked by their numbers, and Enter moves on. `z` opens a field
+ * for the person's words in both, and Enter after them moves on too. The last
+ * question sends: no review. Only the first nine options have a number, and
+ * its reader leaves a question with more to the terminal.
+ */
+function grokQuestionKeys(
+  questions: readonly KeyedQuestion[],
+  answers: readonly ChatAnswer[],
+): string[] {
+  return questions.flatMap((question, index) => {
+    const answer = answers[index] ?? UNANSWERED;
+    const other = ownWords(answer);
+    const words = other ? ['z', pasted(other), ENTER] : [];
+    if (question.multiSelect) {
+      return [...answer.picks.map((pick) => String(pick + 1)), ...(other ? words : [ENTER])];
+    }
+    return other ? words : [String((answer.picks[0] ?? 0) + 1)];
+  });
+}
+
 const CLAUDE_CODE_QUESTIONS: QuestionPicker = {
   keys: questionKeys,
   gapMs: QUESTION_KEY_GAP_MS,
@@ -273,6 +296,7 @@ const QUESTION_PICKERS: Partial<Record<CodingAgentId, QuestionPicker>> = {
   opencode: { keys: openCodeQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
   antigravity: { keys: antigravityQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
   qwen: QWEN_QUESTIONS,
+  grok: { keys: grokQuestionKeys, gapMs: QUESTION_KEY_GAP_MS },
 };
 
 /**

@@ -59,17 +59,20 @@ export function permissionStatus(
   {
     choices,
     picked,
+    opening,
     caution,
     agent,
   }: {
     choices: readonly PermissionChoice[];
     picked: number | null;
+    opening: boolean;
     caution: boolean;
     agent: string;
   },
   t: TFunction,
 ): string {
   const kind = choices.find((choice) => choice.option === picked)?.kind;
+  if (kind && opening) return t('sessions.chat.permission.opening');
   if (kind && kind !== 'back') {
     return kind === 'once' || kind === 'always'
       ? t('sessions.chat.permission.allowed', { agent })

@@ -23,19 +23,22 @@ import { permissionRow, permissionStatus, permissionTitle } from './lib/permissi
  *
  * `picked` is the row already chosen, by the dialog's option: the card holds
  * it filled and says where the answer stands until the transcript moves on.
- * `onAnswer` says whether the keys went; when they could not, the card stays
- * to be answered again.
+ * `onAnswer` says whether the answer was taken; when it was not, or `picked` is
+ * taken back later, the card stays to be answered again.
  */
 export function ChatPermissionCard({
   pending,
   agentName,
   picked,
+  opening = false,
   onAnswer,
 }: {
   pending: ChatPendingPermission;
   /** Who asks, named in the card's lines ("Claude Code"). */
   agentName: string;
   picked: number | null;
+  /** The dialog is still closed in the terminal, so an answer is on its way and not given. */
+  opening?: boolean;
   onAnswer: (option: number, note: string | null) => boolean;
 }) {
   const { t } = useTranslation();
@@ -46,6 +49,7 @@ export function ChatPermissionCard({
   const refusal = choices.find((choice) => choice.kind === 'deny') ?? null;
   const dismissal = refusal ?? choices.find((choice) => choice.kind === 'back');
   const answered = picked !== null;
+  const writing = noting && !answered;
   // With no call to read it off, each line the dialog says, past its `$`.
   const commands = call ? [call.kind === 'command' ? call.target : null] : prompt.detail;
   const caution = commands.some((said) => riskyCommand(said?.replace(/^\$\s/, '') ?? ''));
@@ -69,7 +73,7 @@ export function ChatPermissionCard({
       onChoose={(index) => choose(choices[index])}
       onDismiss={() => choose(dismissal)}
       foot={
-        noting && refusal ? (
+        writing && refusal ? (
           <div className="flex w-full flex-col gap-2">
             <Textarea
               rows={1}
@@ -98,7 +102,7 @@ export function ChatPermissionCard({
               <Button
                 size="sm"
                 variant="destructive"
-                disabled={!note.trim() || answered}
+                disabled={!note.trim()}
                 onClick={() => choose(refusal, note)}
               >
                 {t('sessions.chat.permission.sendNote')}
@@ -108,7 +112,7 @@ export function ChatPermissionCard({
         ) : (
           <>
             <span className="flex-1" aria-live="polite">
-              {permissionStatus({ choices, picked, caution, agent: agentName }, t)}
+              {permissionStatus({ choices, picked, opening, caution, agent: agentName }, t)}
             </span>
             {refusal && !answered ? (
               <Button variant="ghost" size="sm" onClick={() => setNoting(true)}>

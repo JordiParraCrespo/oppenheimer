@@ -345,12 +345,12 @@ export interface InstallMethod {
  * `submit` is typed after `pasteGapMs`: a CLI that reads an Enter arriving
  * with the paste as part of the paste leaves the message unsent.
  *
- * The values are herdr-core's defaults, which the CLIs here all take.
+ * The values are herdr-core's defaults, but for a CLI that takes another key (Grok's stop).
  */
 export interface CodingAgentInput {
   /** The keys that send what was typed. */
   readonly submit: string;
-  /** The keys that interrupt a turn. */
+  /** The keys that interrupt a turn, which the chat's Stop reads through `stopOf`. */
   readonly stop: string;
   /**
    * The CLI asks for `stop` twice before it interrupts, and this is how long
@@ -365,8 +365,9 @@ export interface CodingAgentInput {
    * How to empty the agent's prompt before a message is typed into it, for a
    * CLI whose prompt can hold text the person did not leave there: ZCode
    * recalls its last prompt on an Up arrow into an empty prompt (an approval
-   * dialog's Up, a wheel over the terminal), and a message typed after it
-   * would be sent joined to it. Absent: nothing is sent first. Every sender
+   * dialog's Up, a wheel over the terminal), and Claude Code, Grok and Qwen Code
+   * put back the message of a turn stopped before its first word. A message
+   * typed after it would be sent joined to it. Absent: nothing is sent first. Every sender
    * reads it through `clearOf`.
    */
   readonly clear?: CodingAgentClear;
