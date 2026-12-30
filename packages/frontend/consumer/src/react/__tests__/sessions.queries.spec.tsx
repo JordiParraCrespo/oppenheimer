@@ -15,6 +15,7 @@ import {
   useOpenSessionWindow,
   useRenameSession,
   useRestartSession,
+  useRetrySession,
   useSessionAgentMissing,
   useSessionOpening,
   useSessionStartProgress,
@@ -48,6 +49,7 @@ function setup(
     create?: unknown;
     rename?: unknown;
     restart?: unknown;
+    retry?: unknown;
     listWindows?: unknown;
     openWindow?: unknown;
     closeWindow?: unknown;
@@ -504,7 +506,7 @@ describe('session detail from the list', () => {
  */
 describe('useSessionOpening', () => {
   const live = { id: 's-1', isLive: true } as SessionEntity;
-  const progress = (settled: boolean) => ({ steps: [], failure: null, settled });
+  const progress = (settled: boolean) => ({ task: null, steps: [], failure: null, settled });
 
   it('holds a watched start that opened until the agent is running, then lets go', async () => {
     const startProgress = vi
@@ -517,8 +519,8 @@ describe('useSessionOpening', () => {
 
     const { result } = renderHook(() => useSessionOpening(live), { wrapper });
 
-    expect(result.current).toBe(true);
-    await eventually(() => expect(result.current).toBe(false), 5_000);
+    expect(result.current.opening).toBe(true);
+    await eventually(() => expect(result.current.opening).toBe(false), 5_000);
   });
 
   it('holds a session this console sent, though its row was open before any pane mounted', async () => {
@@ -535,8 +537,80 @@ describe('useSessionOpening', () => {
 
     const { result } = renderHook(() => useSessionOpening(live), { wrapper });
 
-    expect(result.current).toBe(true);
+    expect(result.current.opening).toBe(true);
     await waitFor(() => expect(startProgress).toHaveBeenCalled());
+  });
+
+  // What breaks this: the pane opens on nothing, and what was sent comes a
+  // read of the log later.
+  it('has what was sent before any read of the log answers', async () => {
+    const startProgress = vi.fn(() => new Promise(() => {}));
+    const create = vi.fn().mockResolvedValue(starting);
+    const { wrapper } = setup({ startProgress, create });
+    const { result: send } = renderHook(() => useCreateSession(), { wrapper });
+    await send.current.mutateAsync({
+      input: {
+        hostId: 'h-1',
+        agent: 'claude-code',
+        folder: '/srv/app',
+        prompt: 'Fix the empty wallet',
+        attachmentIds: ['a-1'],
+      },
+      idempotencyKey: 'k-1',
+    });
+
+    const { result } = renderHook(() => useSessionOpening(starting), { wrapper });
+
+    expect(result.current.opening).toBe(true);
+    expect(result.current.progress?.task).toEqual({ text: 'Fix the empty wallet', files: 1 });
+  });
+
+  it('reads the log of a session nobody here sent while its row is starting', async () => {
+    const startProgress = vi.fn().mockResolvedValue(progress(false));
+    const { wrapper } = setup({ startProgress });
+    const { result } = renderHook(() => useSessionOpening(starting), { wrapper });
+    expect(result.current.opening).toBe(true);
+    await waitFor(() => expect(result.current.progress).toBeDefined());
+    expect(startProgress).toHaveBeenCalledWith('s-1', { failed: false });
+  });
+
+  it('hands on that its log cannot be read, for the pane to say', async () => {
+    const startProgress = vi.fn().mockRejectedValue(new Error('no answer'));
+    const { wrapper } = setup({ startProgress });
+    const { result } = renderHook(() => useSessionOpening(starting), { wrapper });
+    await eventually(() => expect(result.current.read.error).toBeTruthy(), 5_000);
+    expect(result.current.opening).toBe(true);
+  });
+
+  // What breaks this: Try again blanks what was sent, or brings back the failure.
+  it('tries a failed start again on the task it was sent, with nothing of the last attempt', async () => {
+    const startProgress = vi.fn(() => new Promise(() => {}));
+    const retry = vi.fn().mockResolvedValue(starting);
+    const { wrapper, queryClient } = setup({ startProgress, retry });
+    const task = { text: 'Fix the empty wallet', files: 0 };
+    queryClient.setQueryData(sessionsKeys.start('s-1', true), {
+      ...progress(true),
+      task,
+      failure: { detail: 'no disk', code: null },
+    });
+    const { result: again } = renderHook(() => useRetrySession(), { wrapper });
+    await again.current.mutateAsync('s-1');
+
+    const { result } = renderHook(() => useSessionOpening(starting), { wrapper });
+    expect(result.current.progress).toMatchObject({ task, failure: null, settled: false });
+    // The attempt's clock starts with the press, not with the session.
+    expect(result.current.progress?.retriedAt).toBeInstanceOf(Date);
+    expect(queryClient.getQueryData(sessionsKeys.start('s-1', true))).toBeUndefined();
+  });
+
+  it('reads no log for a session launched at its vendor', async () => {
+    const startProgress = vi.fn().mockResolvedValue(progress(false));
+    const { wrapper } = setup({ startProgress });
+    const cloud = { id: 's-1', isProvisioning: true, cloud: {} } as SessionEntity;
+    const { result } = renderHook(() => useSessionOpening(cloud), { wrapper });
+    await advance(100);
+    expect(result.current.opening).toBe(false);
+    expect(startProgress).not.toHaveBeenCalled();
   });
 
   it('does not hold a live session that was only renamed or restarted', async () => {
@@ -553,7 +627,7 @@ describe('useSessionOpening', () => {
 
     const { result } = renderHook(() => useSessionOpening(live), { wrapper });
 
-    expect(result.current).toBe(false);
+    expect(result.current.opening).toBe(false);
   });
 
   it('opens a session it never watched start without reading its log', async () => {
@@ -562,11 +636,11 @@ describe('useSessionOpening', () => {
 
     const { result, rerender } = renderHook(() => useSessionOpening(live), { wrapper });
 
-    expect(result.current).toBe(false);
+    expect(result.current.opening).toBe(false);
     // The screen renders again when its row changes; that must not turn a
     // start nobody watched into a watched one.
     rerender();
-    expect(result.current).toBe(false);
+    expect(result.current.opening).toBe(false);
     await advance(100);
     expect(startProgress).not.toHaveBeenCalled();
   });
@@ -585,10 +659,10 @@ describe('useSessionOpening', () => {
     rerender({ ask: true });
     await waitFor(() => expect(startProgress).toHaveBeenCalled());
     await advance(50);
-    expect(result.current).toBe(opening);
+    expect(result.current.opening).toBe(opening);
     // Asked again later, or not asked: never held as a start this cache watched.
     rerender({ ask: false });
-    expect(result.current).toBe(false);
+    expect(result.current.opening).toBe(false);
   });
 
   it.each([
@@ -602,7 +676,7 @@ describe('useSessionOpening', () => {
     const calls = read.mock.calls.length;
     await advance(2_500);
     expect(read.mock.calls.length).toBe(calls);
-    expect(result.current).toBe(false);
+    expect(result.current.opening).toBe(false);
   });
 
   /**

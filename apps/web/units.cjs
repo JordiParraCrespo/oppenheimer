@@ -286,7 +286,7 @@ module.exports = {
     reads: ['session-chat-attaching-send'],
   },
   'sessions/session-pane': {
-    reads: ['session-agent-missing', 'session-share-button'],
+    reads: ['session-agent-missing', 'session-share-button', 'session-start-line'],
   },
   'sessions/session-pane/session-cloud-chat': {
     reads: ['session-cloud-chat-setup'],
