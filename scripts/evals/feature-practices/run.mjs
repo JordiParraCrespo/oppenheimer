@@ -50,6 +50,7 @@ import {
   parseVerdict,
   presenceChecks,
   score,
+  scriptIn,
   touchedModules,
 } from './grade.mjs';
 import { stepsFor } from './pipeline.mjs';
@@ -403,6 +404,7 @@ async function pipelineChecks(dir, change) {
 }
 
 async function runChecks(dir, change, task, checks) {
+  const isThere = (path) => existsSync(join(dir, path));
   const server = task.surfaces.includes('api');
   const web = task.surfaces.includes('web');
   const sources = change.files.filter(
@@ -423,11 +425,7 @@ async function runChecks(dir, change, task, checks) {
     );
   if (web) lint.push(pnpm('frontend structure', ['check:structure']));
   // A commit from before the practices has none to run.
-  if (
-    ['scripts/checks/repo/practices.mjs', 'scripts/check-practices.mjs'].some((path) =>
-      existsSync(join(dir, path)),
-    )
-  )
+  if (scriptIn(isThere, 'scripts/checks/repo/practices.mjs', 'scripts/check-practices.mjs'))
     lint.push(
       pnpm('the practices a script can see', ['check:practices']),
       pnpm('the dependency map', ['check:dependency-map']),
@@ -474,11 +472,8 @@ async function runChecks(dir, change, task, checks) {
         ...['run', '--if-present', 'typecheck'],
       ]),
     );
-  // The commits that the reference patches are made for have it at its old path.
-  const oldClientCheck = 'scripts/check-api-client.mjs';
-  const clientCheck = existsSync(join(dir, oldClientCheck))
-    ? oldClientCheck
-    : 'scripts/checks/api/client.mjs';
+  const client = 'scripts/checks/api/client.mjs';
+  const clientCheck = scriptIn(isThere, client, 'scripts/check-api-client.mjs') ?? client;
   if (api?.ok)
     tests.push(
       run('node', [clientCheck], dir).then((r) => ['openapi.json and the client are current', r]),

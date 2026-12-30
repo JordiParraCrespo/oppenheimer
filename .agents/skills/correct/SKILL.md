@@ -113,8 +113,8 @@ map"). Each correction updates it:
   change and update the line;
 - a line whose check does not fail for this rule is the worst kind, because it
   reads as safe; fix the line or the check. The script sees that the file and the
-  name in it are there, that something starts a `scripts/check-*.mjs`, that the CI
-  plan runs a script of the root `package.json`, and that a package's script does
+  name in it are there, that something starts a check in
+  `scripts/checks/<area>/`, that the CI plan runs a script of the root `package.json`, and that a package's script does
   not pass when it fails, and no more;
 - drop a rule's text once its mistake cannot happen.
 

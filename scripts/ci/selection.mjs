@@ -81,8 +81,8 @@ const isCheckOfLint = (file) =>
   file.startsWith('scripts/checks/') && !CHECKS_OF_OTHER_JOBS.some(([re]) => re.test(file));
 
 /**
- * Run or read by the lint job, which runs every time: the repo checks and their
- * tests, the tools above, and the evals' cases. A change here forces no full run.
+ * Run or read by the lint job, which runs every time, beside the checks that
+ * `isCheckOfLint` knows: the tools above, the scaffold, and the evals' cases. A change here forces no full run.
  * It selects the package that the file is in, if any, with all that depend on it
  * (the evals only for what they compile: `selectedPackages`), and those that
  * `OWNED_PATHS` has a row for.
@@ -211,7 +211,7 @@ export function rootManifestChange(before, after) {
 const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
   /^scripts\/checks\/frontend\/(structure|react-compiler)\.mjs$/,
-  /^scripts\/checks\/frontend\/structure\//,
+  /^scripts\/checks\/frontend\/structure\/[\w-]+\.mjs$/,
   /^apps\/web\/\.dependency-cruiser\.cjs$/,
   /^packages\/tsconfig\/depcruise\//,
   /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,

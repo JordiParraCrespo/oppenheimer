@@ -563,6 +563,7 @@ describe('the repository’s questions', () => {
       ['scripts/checks/frontend/structure.mjs', "    allow: ['public', 'hosts'],"],
       ['scripts/checks/frontend/structure.mjs', "const GROUND_OWNERS = ['public', 'hosts'];"],
       ['scripts/checks/frontend/control-height-debt.mjs', '      count: 2,'],
+      ['scripts/checks/frontend/structure/debt.mjs', "    reason: 'it is old',"],
       [
         'scripts/checks/frontend/structure/skeleton-slab-debt.mjs',
         "  ['apps/web/src/bots/screens/bot-page.tsx', 1],",

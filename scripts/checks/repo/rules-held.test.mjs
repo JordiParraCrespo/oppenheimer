@@ -20,7 +20,7 @@ const FILES = {
   'package.json': '{ "scripts": { "check:old": "node old.mjs", "check:left": "node left.mjs" } }',
   'scripts/ci/plan.mjs': "add('lint', 'Old', 'pnpm', ['check:old']);",
   '.linter.cjs': "{ name: 'no-loops-here' }",
-  'scripts/checks/repo/left-out.mjs': '',
+  'scripts/checks/api/left-out.mjs': '',
   'app/package.json': '{ "scripts": { "arch": "cruise src || true", "lint": "cruise src; true" } }',
 };
 
@@ -159,7 +159,7 @@ test('a check that is not there fails: its file, its name, or its step in the pl
 test('a check that nothing starts, or whose failure is let through, holds nothing', () => {
   const checkedBy = (check) =>
     problemOf({ lines: { Written: { check: [check], 'no hole known': true } } });
-  assert.match(checkedBy('scripts/checks/repo/left-out.mjs'), /nothing starts it/);
+  assert.match(checkedBy('scripts/checks/api/left-out.mjs'), /nothing starts it/);
   assert.match(checkedBy('app/package.json#arch'), /passes when it fails/);
   assert.match(checkedBy('app/package.json#lint'), /passes when it fails/);
 });

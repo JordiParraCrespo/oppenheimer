@@ -327,3 +327,8 @@ test('a comment alone in a body, class, object or array is read', () => {
     ['2 divider', '5 divider', '8 divider', '11 divider'],
   );
 });
+
+// Regression: a script that moves a folder down and still looks for the root above it reads no file, and passes.
+test('with no root named, the files of this repository are read', () => {
+  assert.ok(checkComments().files.includes('scripts/checks/repo/comments.mjs'));
+});

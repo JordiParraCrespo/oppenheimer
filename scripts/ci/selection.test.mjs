@@ -4,7 +4,7 @@
 // `turbo.json`, which a branch can change without touching the pipeline, so
 // `pnpm check:practices` runs this file on every branch.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { matchesGlob } from 'node:path';
 import { test } from 'node:test';
 import {
@@ -18,6 +18,14 @@ import {
   rootManifestChange,
   selectedPackages,
 } from './selection.mjs';
+
+// Regression: some seventy checks and helpers lay loose beside one another, and nobody found the one they needed.
+test('every script is in a folder', () => {
+  const loose = readdirSync(new URL('..', import.meta.url), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && !entry.name.startsWith('.') && entry.name !== 'README.md')
+    .map(({ name }) => name);
+  assert.deepEqual(loose, [], 'scripts/README.md says which folder is whose');
+});
 
 test('the pipeline, the lockfile and the workflow still force a full run', () => {
   for (const file of [
@@ -338,6 +346,8 @@ test('the example environment selects the API and its suites, not everything', (
 test('the frontend audit eval is needed when its cases or the checks it runs change', () => {
   assert.equal(auditEvalNeeded(['scripts/evals/frontend-audit/cases.json']), true);
   assert.equal(auditEvalNeeded(['scripts/checks/frontend/react-compiler.mjs']), true);
+  assert.equal(auditEvalNeeded(['scripts/checks/frontend/structure/debt.mjs']), true);
+  assert.equal(auditEvalNeeded(['scripts/checks/frontend/structure/list-reads.test.mjs']), false);
   assert.equal(auditEvalNeeded(['apps/web/src/main.tsx', 'pnpm-lock.yaml']), false);
 });
 

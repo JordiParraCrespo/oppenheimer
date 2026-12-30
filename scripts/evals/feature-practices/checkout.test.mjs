@@ -199,6 +199,7 @@ async function graded({ folder, dir }, task = TASK) {
     patch: entry.patch,
     guard: entry.checks.find(({ group }) => group === 'guards'),
     lint: entry.checks.filter(({ group }) => group === 'lint'),
+    tests: entry.checks.filter(({ group }) => group === 'tests'),
     // All but the rows for what the ticket has to bring.
     names: entry.checks
       .filter(({ group }) => ['guards', 'lint', 'build', 'pipeline', 'tests'].includes(group))
@@ -403,6 +404,25 @@ describe('a grade', { concurrency: true }, () => {
       older.filter((name) => [PRACTICES, DEPENDENCIES].includes(name)),
       [],
     );
+  });
+
+  // Regression: the scripts moved, and a patch on an older commit failed for a check that was not there.
+  it('finds the checks at the path that the commit has them at', async () => {
+    const work = await prepared();
+    for (const [practices, client] of [
+      ['scripts/checks/repo/practices.mjs', 'scripts/checks/api/client.mjs'],
+      ['scripts/check-practices.mjs', 'scripts/check-api-client.mjs'],
+    ]) {
+      rmSync(join(work.dir, 'scripts/checks'), { recursive: true, force: true });
+      write(work.dir, { [practices]: '', [client]: '' });
+      const { lint, tests } = await graded(work);
+      assert.ok(
+        lint.some(({ name }) => name === 'the practices a script can see'),
+        practices,
+      );
+      const ofClient = tests.find(({ name }) => name === 'openapi.json and the client are current');
+      assert.equal(ofClient.pass, true, client);
+    }
   });
 
   it('shows a judge what the author wrote, and nothing that is written again from it', async () => {

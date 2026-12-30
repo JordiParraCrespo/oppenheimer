@@ -6,7 +6,7 @@ none sits beside this one. `package.json` names the commands.
 | Folder | What is there |
 | --- | --- |
 | `checks/api/` | what the API and the backend packages must hold: modules, their graph, prompts, the generated client, public types |
-| `checks/frontend/` | what the console and the frontend packages must hold: structure, heights, the UI catalog, the compiler, bundle size. The parts of the structure check are in `structure/` |
+| `checks/frontend/` | what the console and the frontend packages must hold: structure, heights, the UI catalog, the compiler, bundle size, one copy of each React singleton. The parts of the structure check are in `structure/` |
 | `checks/repo/` | what every package must hold: the practices' runner, what holds each rule, comments, copied code, dependencies, flags, changesets, product notes |
 | `practices/` | the written rules a script can see, one file each ([README](practices/README.md)) |
 | `ci/` | the local pipeline: what a branch selects, and what runs for it |
@@ -24,5 +24,7 @@ none sits beside this one. `package.json` names the commands.
    at a time is a [practice](practices/README.md) instead.
 2. Give it a `check:<name>` command in the root `package.json`, and a step in
    `ci/plan.mjs`.
-3. A change to a file in `checks/` runs the lint job alone. A check that runs in
-   another job needs a row in `CHECKS_OF_OTHER_JOBS` (`ci/selection.mjs`).
+3. A change to a check of the lint job forces no full run: that job runs every
+   time. One that another job runs needs a row in `CHECKS_OF_OTHER_JOBS`
+   (`ci/selection.mjs`), with the package whose steps run it, or with none for a
+   full run. Without the row, an edit of it does not start that step.
