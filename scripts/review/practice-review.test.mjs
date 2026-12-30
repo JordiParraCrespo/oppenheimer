@@ -560,6 +560,7 @@ describe('the repository’s questions', () => {
         'scripts/checks/api/structure/clock-readers.mjs',
         "  'hosts/domain/host.entity.ts': HANDS_ON,",
       ],
+      ['scripts/checks/frontend/structure/polling.mjs', "const POLICY = 'slow-poll.ts';"],
       ['scripts/checks/api/structure/layout.mjs', 'export const KEBAB_CASE = /hosts/;'],
       ['scripts/checks/api/structure/clock.mjs', 'const NOT_HELD = /hosts/;'],
       ['scripts/checks/api/structure/controllers.mjs', 'const LINE_CAP = 500;'],
@@ -654,6 +655,14 @@ describe('the repository’s questions', () => {
       [
         'scripts/checks/frontend/structure/module-layout.mjs',
         '  if (SHARED.includes(group)) return null;',
+      ],
+      [
+        'scripts/checks/frontend/structure/app-components.mjs',
+        "  if (kind === 'panels') return true;",
+      ],
+      [
+        'scripts/checks/frontend/structure/declared-units.mjs',
+        "const PURE_KINDS = ['lib', 'model'];",
       ],
     ]) {
       assert.deepEqual(raisedOnExcuses(path, [line]), ASKED, `${path} gains ${line}`);

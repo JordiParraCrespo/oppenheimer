@@ -54,6 +54,7 @@ test('a debt lets one breach of its kind in its file pass, and no more', (t) => 
       .map(({ kind }) => kind);
   const todo = { path: 'src/a.mjs', kind: 'todo' };
   assert.deepEqual(owing(todo), ['no-licence', 'todo']);
+  assert.deepEqual(owing(todo, todo), ['no-licence', 'todo']);
   assert.deepEqual(owing({ ...todo, path: 'src/b.mjs' }), [
     'no-licence',
     'todo',
