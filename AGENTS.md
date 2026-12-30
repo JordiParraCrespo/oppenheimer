@@ -58,6 +58,7 @@ apps/        api (NestJS control plane) · web (Vite + TanStack Router console)
              cli (`opp`, commander) · mcp (MCP server, stdio + Streamable HTTP)
 packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on nothing)
              shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
+             api-contracts (Zod schemas of what the API answers, by module)
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
              evals-sdk (runs an eval: cases, checks, judges, one version against another)
@@ -74,7 +75,7 @@ deploy/dev/  the dev deployment (README is the runbook) · docker/ Compose · .g
 Who uses whom:
 
 ```
-tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/* · math → api, shared, backend/i18n
+tsconfig → everything · env → api · shared → api, auth, api-contracts, backend/core, frontend/* · api-contracts → api · math → api, shared, backend/i18n
 agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
 mascots → design-system/web · translations → web, landing, desktop, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, landing, frontend/web
@@ -148,8 +149,8 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
   package (`pnpm changeset`).
 - Biome lints and formats; the one ESLint-family tool is `pnpm lint:design`
   (`@shadcn/lint` through oxlint, design-system rules only).
-- Shared types and Zod schemas go in `packages/shared`, never duplicated in
-  an app. A new API endpoint needs Swagger decorators and `@RequireScopes`,
+- Shared types and Zod schemas go in `packages/shared`, and what a route answers in
+  `packages/api-contracts`, never duplicated in an app. A new API endpoint needs Swagger decorators and `@RequireScopes`,
   then `pnpm generate:api-client`. A new error code of the API or the runner needs
   a row in `apps/docs/docs/errors.md`; a client's own (`INBOX_CLIENT_001`), which
   no answer carries, does not. New copy goes in `packages/translations`.
