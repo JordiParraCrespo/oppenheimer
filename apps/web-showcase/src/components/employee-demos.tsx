@@ -552,7 +552,7 @@ export function EmployeesSection() {
             <ActivityPanelHead
               avatar={<BotAvatar option={{ initials: 'JU' }} size={104} face={{ color: 'mint' }} />}
               name="Juno"
-              status={<StatusDot state="completed" density="compact">Connected</StatusDot>}
+              status={<StatusDot state="active" density="compact" className="text-operate text-fg-muted">Connected</StatusDot>}
             />
             <ActivityPanelBody>
               <ActivityPanelSection label="Now">

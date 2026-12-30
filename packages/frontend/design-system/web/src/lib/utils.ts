@@ -35,7 +35,7 @@ const FONT_SIZES = [
 const RADII = ['pill', 'nav', 'tile', 'card'];
 
 /** The elevations it named, likewise (`--shadow-panel` and co.). */
-const SHADOWS = ['panel', 'popover', 'modal', 'menu'];
+const SHADOWS = ['float', 'panel', 'popover', 'modal', 'menu'];
 
 const twMerge = extendTailwindMerge({
   extend: {

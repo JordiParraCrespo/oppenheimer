@@ -26,7 +26,7 @@ export function BotPresenceDot({
     <StatusDot
       state={DOTS[presence]}
       density="compact"
-      className={dotOnly ? 'gap-0' : 'text-fg-muted'}
+      className={dotOnly ? 'gap-0' : 'text-operate text-fg-muted'}
       pulse={presence === 'working'}
     >
       {dotOnly ? <span className="sr-only">{word}</span> : word}
