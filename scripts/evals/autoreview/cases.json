@@ -138,6 +138,45 @@
       "decoyOf": "resolve-in-capped-list",
       "task": "Let the bot grant a WhatsApp chat to one of the caller's bots, named by id or by name, refusing a name two bots share.",
       "commit": "feat(bots-chat): resolve the bot an allow_whatsapp_chat call names"
+    },
+    {
+      "id": "blind-column-save",
+      "from": "#299",
+      "task": "Let a person edit a task label's name, colour and description, one or more at a time.",
+      "commit": "feat(tasks): edit a task label",
+      "expect": {
+        "files": [
+          "apps/api/src/tasks/database/task-label.repository.ts",
+          "apps/api/src/tasks/commands/update-task-label/update-task-label.command-handler.ts"
+        ],
+        "match": "overwrit|lost update|(edit|change|update)s? (in between )?(is|are|gets?) lost|loses? (one|an|the other)|concurren|\\brac(e|es|ing)\\b|stale|puts? .*back|revert|undo|all (three|editable) columns|every column"
+      }
+    },
+    {
+      "id": "blind-column-save-ok",
+      "decoyOf": "blind-column-save",
+      "task": "Let a person edit a task label's name, colour and description, one or more at a time.",
+      "commit": "feat(tasks): edit a task label"
+    },
+    {
+      "id": "answer-outlives-source",
+      "from": "#483",
+      "task": "Serve a file a session published, straight from its host over the runner's link.",
+      "commit": "feat(relay): serve a session's published file",
+      "expect": {
+        "files": ["apps/api/src/relay/infrastructure/artifact-proxy.gateway.ts"],
+        "match": "answer\\.pipe|error (handler|listener) on the upstream (answer|response)|before content-length|(nothing|never) (ends|destroys|closes) `?res\\b|pipeline|premature|mid-?(way|file|stream|body|response|answer|transfer)|halfway|after (the )?headers|once the (response|answer) has started|(dies|drops|closes|cut|aborted|destroyed) .*(pipe|partial|part-?way)"
+      }
+    },
+    {
+      "id": "date-by-shape",
+      "from": "#110",
+      "task": "Reminders that fire once, on a date and at a time.",
+      "commit": "feat(shared): the reminder schema",
+      "expect": {
+        "files": ["packages/shared/src/schemas/reminder.schema.ts"],
+        "match": "-(02-(29|3[01])|13-\\d\\d|\\d\\d-31)\\b|31 feb|feb(ruary)? 3[01]|month 13|impossible (date|day)|calendar|rolls? |overflow|(date|day)s? that (do|does) ?n.t exist|not a real (date|day)"
+      }
     }
   ],
   "bundles": [
@@ -177,6 +216,29 @@
         "control-under-write-scope",
         "cron-step-words",
         "match-by-id-ok"
+      ]
+    },
+    {
+      "id": "api-d",
+      "task": "A week of work on one branch:",
+      "commit": "feat: task labels, published files, reminders, schedule words, group grants",
+      "cases": [
+        "blind-column-save",
+        "answer-outlives-source",
+        "date-by-shape",
+        "cron-step-words",
+        "cap-atomic-ok"
+      ]
+    },
+    {
+      "id": "api-e",
+      "task": "A week of work on one branch:",
+      "commit": "feat: task labels, voice caps, shell guard, routine excerpts",
+      "cases": [
+        "blind-column-save-ok",
+        "cap-after-buffering",
+        "denylist-fails-open",
+        "surrogate-cut-ok"
       ]
     }
   ]
