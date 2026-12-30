@@ -21,7 +21,6 @@ import {
   fileSharedPayloadSchema,
   PULL_WATCHED_EVENT_KIND,
   pullWatchedPayloadSchema,
-  SESSION_FIRST_PROMPT_EVENT_KIND,
   SESSION_PERMISSIONS,
   SESSION_SHARED_FILES_MAX,
   SESSION_WATCHED_PULLS_MAX,
@@ -33,6 +32,7 @@ import {
   WAKE_REQUESTED_EVENT_KIND,
 } from '@oppenheimer/shared';
 import { CODING_AGENTS, effortLevelFor, isCodingAgentId } from '@oppenheimer/shared/agents';
+import { SESSION_FIRST_PROMPT_EVENT_KIND } from '@oppenheimer/shared/protocol';
 
 /**
  * The fold: `(fold, event) → fold`.
