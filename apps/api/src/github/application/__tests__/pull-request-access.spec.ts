@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, systemClock } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
@@ -33,6 +33,8 @@ import { PullRequestSnapshotResolver } from '../pull-requests/pull-request-snaps
 import { PullRequestSourceResolver } from '../pull-requests/pull-request-source.resolver';
 import { PullRequestWriteResolver } from '../pull-requests/pull-request-write.resolver';
 
+const CONNECTED_AT = new Date('2026-09-01T09:00:00Z');
+
 /**
  * The regression: one repository's checks refused with a 403 took the whole
  * queue down to an error card. A refused part costs that part, a refused
@@ -42,15 +44,18 @@ import { PullRequestWriteResolver } from '../pull-requests/pull-request-write.re
 const SCOPE = emptyScope('ana', 'org-acme');
 
 function installation() {
-  return GithubInstallationEntity.connect({
-    organizationId: 'org-acme',
-    githubInstallationId: 45678901,
-    accountLogin: 'acme-labs',
-    accountType: 'Organization',
-    repositorySelection: 'all',
-    installedByUserId: 'ana',
-    suspendedAt: null,
-  });
+  return GithubInstallationEntity.connect(
+    {
+      organizationId: 'org-acme',
+      githubInstallationId: 45678901,
+      accountLogin: 'acme-labs',
+      accountType: 'Organization',
+      repositorySelection: 'all',
+      installedByUserId: 'ana',
+      suspendedAt: null,
+    },
+    CONNECTED_AT,
+  );
 }
 
 const PULL: GithubPullRequestDetail = {
@@ -162,6 +167,7 @@ function build(
     grants,
     cache,
     githubTokenResolverFake(tokens),
+    systemClock,
   );
   // One snapshot resolver behind both reads, as the module binds it: the queue
   // and a pull request's own screen share its cache keys and its single flight.
@@ -462,15 +468,18 @@ describe('who the reader is on GitHub', () => {
     );
 
   const personal = (installedByUserId: string) =>
-    GithubInstallationEntity.connect({
-      organizationId: 'org-acme',
-      githubInstallationId: 11,
-      accountLogin: 'ana-dev',
-      accountType: 'User',
-      repositorySelection: 'all',
-      installedByUserId,
-      suspendedAt: null,
-    });
+    GithubInstallationEntity.connect(
+      {
+        organizationId: 'org-acme',
+        githubInstallationId: 11,
+        accountLogin: 'ana-dev',
+        accountType: 'User',
+        repositorySelection: 'all',
+        installedByUserId,
+        suspendedAt: null,
+      },
+      CONNECTED_AT,
+    );
 
   it('is the login their stored grant carries', async () => {
     const directory = viewerResolver('ana-dev', [personal('ana')]);
@@ -515,15 +524,18 @@ describe('who the reader is on GitHub', () => {
  * the rows of repositories a healthy installation still lists.
  */
 describe('one repository of the directory, for the reconciling read', () => {
-  const broken = GithubInstallationEntity.connect({
-    organizationId: 'org-acme',
-    githubInstallationId: 111,
-    accountLogin: 'gone-org',
-    accountType: 'Organization',
-    repositorySelection: 'all',
-    installedByUserId: 'ana',
-    suspendedAt: null,
-  });
+  const broken = GithubInstallationEntity.connect(
+    {
+      organizationId: 'org-acme',
+      githubInstallationId: 111,
+      accountLogin: 'gone-org',
+      accountType: 'Organization',
+      repositorySelection: 'all',
+      installedByUserId: 'ana',
+      suspendedAt: null,
+    },
+    CONNECTED_AT,
+  );
   const healthy = installation();
   const API = {
     githubRepoId: 42,

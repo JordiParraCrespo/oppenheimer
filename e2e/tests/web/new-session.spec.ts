@@ -34,7 +34,7 @@ test.describe('New session', () => {
     // that applied the stylesheet sees the floor: 44px is `min-h-11`, the one
     // line of `ComposerPill`, and the row of
     // choices sits under the box, not inside it. Asserted here because the
-    // composer needs a host, and pairing another would trip the per-IP throttle.
+    // composer needs a host, and pairing another may wait for the throttle.
     const composer = page.getByRole('textbox', { name: /Describe a task/ });
     const line = await composer.boundingBox();
     expect(line?.height, 'the empty composer is one 44px line').toBe(44);

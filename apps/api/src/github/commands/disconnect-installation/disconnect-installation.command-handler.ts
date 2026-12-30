@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { GithubInstallationNotFoundError } from '../../application/github-errors.factory';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
@@ -20,6 +21,7 @@ export class DisconnectInstallationCommandHandler
   constructor(
     @Inject(GITHUB_INSTALLATION_REPOSITORY)
     private readonly installations: GithubInstallationRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: DisconnectInstallationCommand): Promise<AggregateID> {
@@ -31,7 +33,7 @@ export class DisconnectInstallationCommandHandler
     }
 
     const installation = found.unwrap();
-    installation.disconnect();
+    installation.disconnect(this.clock.now().toDate());
     await this.installations.saveDisconnect(installation);
     return installation.id;
   }

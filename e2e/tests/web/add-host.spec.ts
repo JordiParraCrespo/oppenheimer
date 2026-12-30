@@ -22,7 +22,7 @@ import { provisionedUser, signInAs } from '../../support/web';
  * runner release configured, or minting answers `HOSTS_004`.
  */
 test('pairs a machine from the console and selects it for the next session', async ({ page }) => {
-  // Two registrations at an IP-throttled route; see `THROTTLE_WINDOW_MS` in support/sessions.ts.
+  // Two registrations at a throttled route; see `THROTTLE_WINDOW_MS` in support/sessions.ts.
   test.slow();
   // Pairing needs a verified address (`TOKEN_010`).
   const owner = await provisionedUser('addhost', { verified: true });

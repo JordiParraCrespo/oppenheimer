@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Clock, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { AutomationNotFoundError } from '../../application/automation-errors.factory';
 import { sessionTargetOf } from '../../application/session-target.policy';
@@ -22,6 +22,7 @@ export class DuplicateAutomationCommandHandler
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: DuplicateAutomationCommand): Promise<AggregateID> {
@@ -49,7 +50,7 @@ export class DuplicateAutomationCommandHandler
       active: !original.isPaused,
       overlap: original.overlap,
       maxRunsPerHour: original.maxRunsPerHour,
-      now: new Date(),
+      now: this.clock.now().toDate(),
     });
     await this.automations.insert(copy);
     return copy.id;

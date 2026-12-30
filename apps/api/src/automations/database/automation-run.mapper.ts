@@ -37,6 +37,13 @@ function date(value: unknown): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/** A column that is never null; a row without it is schema drift, not a run of 1970. */
+function required<T>(value: T | null, what: string): T {
+  // allow(plain-error): the column is NOT NULL, so no stored row gets here
+  if (value === null) throw new Error(`An automation run has no ${what}`);
+  return value;
+}
+
 @Injectable()
 export class AutomationRunMapper {
   toDomain(record: AutomationRunOrmEntity): AutomationRunEntity {
@@ -75,9 +82,7 @@ export class AutomationRunMapper {
    * aggregate does not model it. Leaving it unset is what keeps a save from
    * clobbering a slot another dispatch is holding.
    */
-  toRecord(
-    run: AutomationRunEntity,
-  ): Omit<AutomationRunOrmEntity, 'createdAt' | 'updatedAt' | 'claimedAt'> {
+  toRecord(run: AutomationRunEntity): Omit<AutomationRunOrmEntity, 'claimedAt'> {
     return {
       id: run.id,
       organizationId: run.organizationId,
@@ -98,6 +103,8 @@ export class AutomationRunMapper {
       botTurnId: run.botTurnId,
       requestedByUserId: run.requestedByUserId,
       dispatchedAt: run.dispatchedAt,
+      createdAt: run.createdAt,
+      updatedAt: run.updatedAt,
     };
   }
 
@@ -138,7 +145,7 @@ export class AutomationRunMapper {
       agent: optionalText(row.agent) ?? null,
       model: optionalText(row.model) ?? null,
       hostId: optionalText(row.hostId) ?? null,
-      createdAt: date(row.createdAt) ?? new Date(0),
+      createdAt: required(date(row.createdAt), 'creation time'),
       scheduledFor: date(row.scheduledFor),
       dispatchedAt: date(row.dispatchedAt),
       turn: turnState

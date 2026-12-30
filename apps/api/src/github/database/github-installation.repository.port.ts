@@ -102,9 +102,13 @@ export interface GithubInstallationRepositoryPort {
    * Deliberately not a load-mutate-save of the aggregate: a delivery that read
    * the row just before a disconnect committed would write the whole aggregate
    * back, `deletedAt` included, and resurrect a claim the workspace had given
-   * up. Ordered by `occurredAt` (see {@link InstallationStatusChange}).
+   * up. Ordered by `occurredAt` (see {@link InstallationStatusChange});
+   * `now` is only the row's `updatedAt`.
    */
-  applyStatusChange(change: InstallationStatusChange): Promise<InstallationStatusChangeResult>;
+  applyStatusChange(
+    change: InstallationStatusChange,
+    now: Date,
+  ): Promise<InstallationStatusChangeResult>;
   /**
    * Whether a row names `userId` as who connected it, in any workspace but
    * `organizationIds`. Unscoped: it is asked for deleting the account.

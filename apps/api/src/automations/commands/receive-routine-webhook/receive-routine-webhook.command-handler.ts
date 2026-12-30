@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, Time } from '@oppenheimer/backend-core';
 import { AutomationWebhookRoutinePausedError } from '../../application/automation-errors.factory';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
 import { RoutineWebhookResolver } from '../../application/routines/routine-webhook.resolver';
@@ -42,10 +42,11 @@ export class ReceiveRoutineWebhookCommandHandler
     @Inject(AUTOMATION_RUN_REPOSITORY)
     private readonly runs: AutomationRunRepositoryPort,
     private readonly limits: AutomationLimitsResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: ReceiveRoutineWebhookCommand): Promise<ReceivedWebhook> {
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const { routine, trigger } = await this.targets.require(command, now);
     if (routine.isPaused) throw new AutomationWebhookRoutinePausedError();
 

@@ -17,9 +17,6 @@ export const CLOCK_READS = {
   'database/new-migration.ts': "a migration's name carries the epoch milliseconds",
   'feature-flags/application/event-handlers/flag-configuration-changed.domain-event-handler.ts':
     "stands in for an event's missing epoch timestamp",
-  'github/application/credentials/github-user-grant.resolver.ts': 'compares an expiry',
-  'github/infrastructure/github-rest.adapter.ts':
-    "a JWT's claims and GitHub's `expires_in` are in seconds",
   'outbox/infrastructure/backlog-metrics.adapter.ts': 'Prometheus takes epoch seconds',
   'queue/infrastructure/bull-board.util.ts': IN_MEMORY,
   'relay/infrastructure/browser-attach.gateway.ts': IN_MEMORY,

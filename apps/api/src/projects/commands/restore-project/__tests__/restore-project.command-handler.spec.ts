@@ -1,3 +1,4 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
 import { projectRepositoryFake } from '../../../__tests__/project-repository.spec-support';
@@ -7,6 +8,8 @@ import { ProjectEntity } from '../../../domain/project.entity';
 import { ProjectErrors } from '../../../domain/projects.errors';
 import { RestoreProjectCommand } from '../restore-project.command';
 import { RestoreProjectCommandHandler } from '../restore-project.command-handler';
+
+const NOW = new Date('2026-12-01T10:00:00Z');
 
 /**
  * Restoring answers the project whether it was archived or already active, so
@@ -32,7 +35,10 @@ const project = () =>
 
 function handlerAnswering(outcome: RestoreOutcome) {
   const projects = projectRepositoryFake({ restoreIfArchived: async () => outcome });
-  return { projects, handler: new RestoreProjectCommandHandler(projects) };
+  return {
+    projects,
+    handler: new RestoreProjectCommandHandler(projects, new FakeClock(Time.fromDate(NOW))),
+  };
 }
 
 describe('RestoreProjectCommandHandler', () => {
@@ -50,7 +56,7 @@ describe('RestoreProjectCommandHandler', () => {
       );
 
       expect(answer).toEqual({ project: found, restored });
-      expect(projects.restoreIfArchived).toHaveBeenCalledWith(SCOPE, found.id);
+      expect(projects.restoreIfArchived).toHaveBeenCalledWith(SCOPE, found.id, NOW);
     },
   );
 

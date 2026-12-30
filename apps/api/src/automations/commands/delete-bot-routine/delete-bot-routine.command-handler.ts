@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { AutomationVersionConflictError } from '../../application/automation-errors.factory';
 import { BotRoutineResolver } from '../../application/routines/bot-routine.resolver';
@@ -16,11 +17,12 @@ export class DeleteBotRoutineCommandHandler
     private readonly routines: BotRoutineResolver,
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: DeleteBotRoutineCommand): Promise<AggregateID> {
     const routine = await this.routines.require(command.scope, command.botId, command.routineId);
-    routine.delete(new Date());
+    routine.delete(this.clock.now().toDate());
     if ((await this.automations.save(routine, routine.version)) === 'conflict') {
       throw new AutomationVersionConflictError();
     }

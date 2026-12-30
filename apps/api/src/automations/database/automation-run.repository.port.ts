@@ -91,10 +91,10 @@ export interface AutomationRunRepositoryPort {
   /**
    * The sweep: re-stage the dispatch of runs still pending since before
    * `staleBefore` — their job ran out of retries, or Redis lost it — and move
-   * their `availableAt` to now, so each is re-staged at most once per window.
+   * their `availableAt` to `now`, so each is re-staged at most once per window.
    * The dispatcher's stale guard expires what is too old to still run.
    */
-  restageStalled(staleBefore: Date, batch: number): Promise<number>;
+  restageStalled(sweep: { staleBefore: Date; now: Date; batch: number }): Promise<number>;
 
   /**
    * Write the outcome; a deferred run re-stages its dispatch for `availableAt`,

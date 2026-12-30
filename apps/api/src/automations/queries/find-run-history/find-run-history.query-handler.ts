@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Clock } from '@oppenheimer/backend-core';
 import { AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import type { RunHistory } from '../../domain/automation-read.types';
@@ -20,6 +21,7 @@ export class FindRunHistoryQueryHandler implements IQueryHandler<FindRunHistoryQ
   constructor(
     @Inject(AUTOMATION_RUN_REPOSITORY)
     private readonly runs: AutomationRunRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(query: FindRunHistoryQuery): Promise<RunHistory> {
@@ -27,7 +29,7 @@ export class FindRunHistoryQueryHandler implements IQueryHandler<FindRunHistoryQ
     const window =
       filters.from && filters.to
         ? pickedHistoryWindow(filters.from, filters.to, filters.timezone)
-        : historyWindow(new Date(), filters.days, filters.timezone);
+        : historyWindow(this.clock.now().toDate(), filters.days, filters.timezone);
     const buckets = await this.runs.history(
       query.scope,
       {

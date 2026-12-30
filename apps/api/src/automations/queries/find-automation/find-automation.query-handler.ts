@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { Duration, requireFound, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, requireFound } from '@oppenheimer/backend-core';
 import { RUN_HISTORY_DAYS } from '@oppenheimer/shared/automations';
 import { AutomationNotFoundError } from '../../application/automation-errors.factory';
 import { sessionTargetOf } from '../../application/session-target.policy';
@@ -19,6 +19,7 @@ export class FindAutomationQueryHandler
     private readonly automations: AutomationRepositoryPort,
     @Inject(AUTOMATION_RUN_REPOSITORY)
     private readonly runs: AutomationRunRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(query: FindAutomationQuery): Promise<AutomationDetail> {
@@ -31,7 +32,7 @@ export class FindAutomationQueryHandler
     const digests = await this.runs.digests(
       query.scope,
       [automation.id],
-      Time.now().subtract(Duration.days(RUN_HISTORY_DAYS)).toDate(),
+      this.clock.now().subtract(Duration.days(RUN_HISTORY_DAYS)).toDate(),
     );
     return { automation, digest: digests.get(automation.id) };
   }

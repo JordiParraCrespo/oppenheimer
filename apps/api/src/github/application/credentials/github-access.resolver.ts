@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, Time } from '@oppenheimer/backend-core';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import type { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
@@ -50,6 +50,7 @@ export class GithubAccessResolver {
     private readonly userGrants: GithubUserGrantResolver,
     private readonly cache: CacheService,
     private readonly tokens: GithubTokenResolver,
+    private readonly clock: Clock,
   ) {}
 
   /**
@@ -112,13 +113,17 @@ export class GithubAccessResolver {
    */
   async readCredential(scope: AccessScope, address: RepositoryAddress): Promise<GithubCredential> {
     if (address.kind === 'tokens') {
-      return this.tokens.credentialFor(scope.userId, address.githubRepoId, new Date());
+      return this.tokens.credentialFor(
+        scope.userId,
+        address.githubRepoId,
+        this.clock.now().toDate(),
+      );
     }
     const installation = await this.usableInstallation(scope, address.installationId);
     const githubInstallationId = installation.githubInstallationId;
     const bucket = `installation:${githubInstallationId}` as const;
     const held = this.installationTokens.get(githubInstallationId);
-    if (held?.expiresAt.subtract(TOKEN_MARGIN).isAfter(Time.now())) {
+    if (held?.expiresAt.subtract(TOKEN_MARGIN).isAfter(this.clock.now())) {
       return { token: held.token, bucket };
     }
     const minted = await this.github.mintInstallationToken(githubInstallationId);
@@ -169,14 +174,16 @@ export class GithubAccessResolver {
    */
   async tokenRepositories(scope: AccessScope): Promise<WorkspaceRepository[]> {
     if (!this.tokens.isConfigured()) return [];
-    return (await this.tokens.repositoriesOf(scope.userId, new Date())).items.map((repository) => ({
-      kind: 'tokens' as const,
-      githubRepoId: repository.githubRepoId,
-      name: repository.name,
-      fullName: repository.fullName,
-      defaultBranch: repository.defaultBranch,
-      private: repository.private,
-    }));
+    return (await this.tokens.repositoriesOf(scope.userId, this.clock.now().toDate())).items.map(
+      (repository) => ({
+        kind: 'tokens' as const,
+        githubRepoId: repository.githubRepoId,
+        name: repository.name,
+        fullName: repository.fullName,
+        defaultBranch: repository.defaultBranch,
+        private: repository.private,
+      }),
+    );
   }
 
   /** The login a token of the caller's belongs to, oldest token first; null when they have none. */
@@ -188,7 +195,11 @@ export class GithubAccessResolver {
     scope: AccessScope,
     githubRepoId: number,
   ): Promise<WorkspaceRepository> {
-    const repository = await this.tokens.repositoryOf(scope.userId, githubRepoId, new Date());
+    const repository = await this.tokens.repositoryOf(
+      scope.userId,
+      githubRepoId,
+      this.clock.now().toDate(),
+    );
     return {
       kind: 'tokens',
       githubRepoId: repository.githubRepoId,

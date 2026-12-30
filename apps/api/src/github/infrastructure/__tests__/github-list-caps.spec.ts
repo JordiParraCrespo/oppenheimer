@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import { CapabilitiesService } from '@oppenheimer/backend-core';
+import { CapabilitiesService, systemClock } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import type { GithubListRead } from '../github-app.port';
 import { type GithubFetch, GithubHttp } from '../github-http.adapter';
@@ -57,7 +57,12 @@ function githubHolding(
   });
   const http = new GithubHttp(config, impl);
   return {
-    app: new GithubRestAdapter(config, new CapabilitiesService({ github_app: true }), http),
+    app: new GithubRestAdapter(
+      config,
+      new CapabilitiesService({ github_app: true }),
+      http,
+      systemClock,
+    ),
     pulls: new GithubPullsAdapter(http),
     issues: new GithubIssuesAdapter(http),
     tokens: new GithubTokensAdapter(http),

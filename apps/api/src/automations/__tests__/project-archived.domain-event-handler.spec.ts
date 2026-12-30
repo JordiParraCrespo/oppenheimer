@@ -1,3 +1,4 @@
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import { projectLookupFake } from '../../projects/__tests__/projects-ports.spec-support';
@@ -6,6 +7,8 @@ import { ProjectArchivedPausesAutomationsDomainEventHandler } from '../applicati
 import type { AutomationEntity } from '../domain/automation.entity';
 import { sessionAutomation } from './automation-rows.spec-support';
 import { automationRepositoryFake } from './automations-ports.spec-support';
+
+const NOW = new Date('2026-12-30T10:00:00Z');
 
 /**
  * Retiring a project pauses its automations. The event is delivered at least once and
@@ -34,7 +37,11 @@ function setup(
     findOneById: async () => (restored ? Some(project) : None),
   });
   return {
-    handler: new ProjectArchivedPausesAutomationsDomainEventHandler(automations, projects),
+    handler: new ProjectArchivedPausesAutomationsDomainEventHandler(
+      automations,
+      projects,
+      new FakeClock(Time.fromDate(NOW)),
+    ),
     automations,
     projects,
   };
@@ -48,7 +55,7 @@ describe('ProjectArchivedPausesAutomationsDomainEventHandler', () => {
     await handler.handle(EVENT);
     await handler.handle(EVENT);
 
-    expect(nightly.pausedReason).toBe('project_archived');
+    expect(nightly).toMatchObject({ pausedReason: 'project_archived', pausedAt: NOW });
     expect(automations.saveForSystem).toHaveBeenCalledTimes(1);
     expect(projects.findOneById).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'org-1', bypass: false }),

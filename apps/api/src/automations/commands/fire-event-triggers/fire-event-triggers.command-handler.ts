@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, Time } from '@oppenheimer/backend-core';
 import { externalEventDefinition } from '@oppenheimer/shared/automations';
 import type { InboundEventLookupPort } from '../../../inbound-events/application/inbound-event-lookup.port';
 import { INBOUND_EVENT_LOOKUP } from '../../../inbound-events/inbound-events.di-tokens';
@@ -43,6 +43,7 @@ export class FireEventTriggersCommandHandler
     private readonly events: InboundEventLookupPort,
     private readonly limits: AutomationLimitsResolver,
     private readonly branchBots: BranchSessionBotsResolver,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: FireEventTriggersCommand): Promise<number> {
@@ -64,7 +65,7 @@ export class FireEventTriggersCommandHandler
     const found = await this.events.findOne(command.organizationId, command.inboundEventId);
     if (found.isNone()) return 0;
     const causeSummary = eventCauseSummary(eventViewOf(found.unwrap()));
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const since = Time.fromDate(now).subtract(Duration.hours(1)).toDate();
     // Every candidate is of this workspace: its overrides are read once.
     const workspace = await this.limits.workspace(command.organizationId);

@@ -186,6 +186,7 @@ describe('inbox reports (integration)', () => {
       answer: 'Roll it back',
       answeredByUserId: userId,
       answeredAt: at,
+      updatedAt: at,
     });
     expect(await staged(sent.id)).toBe(2);
   });

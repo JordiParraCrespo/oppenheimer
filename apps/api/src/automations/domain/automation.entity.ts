@@ -125,6 +125,8 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
   static createNew(props: CreateAutomationProps): AutomationEntity {
     const entity = new AutomationEntity({
       id: randomUUID(),
+      createdAt: props.now,
+      updatedAt: props.now,
       props: {
         organizationId: props.organizationId,
         target: {
@@ -165,6 +167,8 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
   static createRoutine(props: CreateRoutineProps): AutomationEntity {
     const entity = new AutomationEntity({
       id: randomUUID(),
+      createdAt: props.now,
+      updatedAt: props.now,
       props: {
         organizationId: props.organizationId,
         target: {
@@ -276,7 +280,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
       this.schedule(now);
     }
     if (renamed || changes.triggers !== undefined) this.unsaved.add('edited');
-    this.touch();
+    this.touch(now);
   }
 
   /**
@@ -295,7 +299,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
         : target.revision;
     this.revised = this.revised || revision !== target.revision;
     this.props.target = { ...target, projectId: changes.projectId ?? target.projectId, revision };
-    this.touch();
+    this.touch(now);
   }
 
   /**
@@ -327,7 +331,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
         changes.credentialScopes === undefined ? target.credentialScopes : changes.credentialScopes,
       revision,
     };
-    this.touch();
+    this.touch(now);
   }
 
   pause(reason: AutomationPausedReason, now: Date): void {
@@ -337,7 +341,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
     this.props.pausedReason = reason;
     this.schedule(now);
     this.unsaved.add('paused');
-    this.touch();
+    this.touch(now);
   }
 
   resume(now: Date): void {
@@ -347,7 +351,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
     this.props.pausedReason = null;
     this.schedule(now);
     this.unsaved.add('resumed');
-    this.touch();
+    this.touch(now);
   }
 
   /** A tombstone: the triggers stop now, and the runs are kept. Idempotent. */
@@ -356,7 +360,7 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
     this.props.deletedAt = now;
     this.schedule(now);
     this.unsaved.add('deleted');
-    this.touch();
+    this.touch(now);
   }
 
   /** The earliest time a schedule trigger fires next, or null when none will. */
@@ -384,8 +388,8 @@ export class AutomationEntity extends AggregateRoot<AutomationProps> {
     if (this.isDeleted) throw new ArgumentInvalidException('A deleted automation cannot change');
   }
 
-  private touch(): void {
-    this.setUpdatedAt(new Date());
+  private touch(now: Date): void {
+    this.setUpdatedAt(now);
     this.validate();
   }
 

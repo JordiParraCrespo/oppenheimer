@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, Time } from '@oppenheimer/backend-core';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../../auth/auth.di-tokens';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
@@ -56,15 +56,13 @@ export class HostPresenceResolver implements HostPresencePort {
     private readonly geolocation: IpGeolocationPort,
     @Inject(CREDENTIAL_OWNER)
     private readonly owners: CredentialOwnerPort,
+    private readonly clock: Clock,
   ) {}
 
-  async observe(
-    hostId: string,
-    report: PresenceReport,
-    at: Date = new Date(),
-  ): Promise<PresenceOutcome> {
+  async observe(hostId: string, report: PresenceReport): Promise<PresenceOutcome> {
+    const now = this.clock.now().toDate();
     const hello = report.connectedAt !== undefined;
-    const standing = await this.ownerStanding(hostId, at, hello);
+    const standing = await this.ownerStanding(hostId, now, hello);
     if (standing !== 'recorded') {
       this.recordedInventory.delete(hostId);
       return standing;
@@ -81,7 +79,7 @@ export class HostPresenceResolver implements HostPresencePort {
         memoryAvailableBytes: report.memoryAvailableBytes,
         diskFreeBytes: report.facts.diskFreeBytes,
       },
-      at,
+      now,
     );
     if (!paired) {
       this.recordedInventory.delete(hostId);
@@ -93,7 +91,7 @@ export class HostPresenceResolver implements HostPresencePort {
     const recorded = this.recordedInventory.get(hostId);
     if (!hello && recorded && sameInventory(recorded, inventory)) return 'recorded';
 
-    await this.metadata.recordInventory(hostId, inventory, at);
+    await this.metadata.recordInventory(hostId, inventory, now);
     this.rememberInventory(hostId, {
       factsHash: inventory.factsHash,
       // A beat that reports no channel keeps the one on file, as the write does.
@@ -110,12 +108,12 @@ export class HostPresenceResolver implements HostPresencePort {
    * statement it is; the owner id is remembered, because a host never changes
    * owner.
    */
-  private async ownerStanding(hostId: string, at: Date, hello: boolean): Promise<PresenceOutcome> {
+  private async ownerStanding(hostId: string, now: Date, hello: boolean): Promise<PresenceOutcome> {
     const memo = this.ownerChecks.get(hostId);
     if (
       !hello &&
       memo &&
-      Time.fromDate(at)
+      Time.fromDate(now)
         .since(Time.fromEpochMilliseconds(memo.checkedAt))
         .compareTo(Duration.milliseconds(OWNER_RECHECK_MS)) < 0
     )
@@ -131,7 +129,7 @@ export class HostPresenceResolver implements HostPresencePort {
       return 'owner_refused';
     }
     this.ownerChecks.delete(hostId);
-    this.ownerChecks.set(hostId, { ownerUserId, checkedAt: at.getTime() });
+    this.ownerChecks.set(hostId, { ownerUserId, checkedAt: now.getTime() });
     if (this.ownerChecks.size > INVENTORY_MEMO_MAX_HOSTS) {
       const oldest = this.ownerChecks.keys().next().value;
       if (oldest !== undefined) this.ownerChecks.delete(oldest);
@@ -139,7 +137,7 @@ export class HostPresenceResolver implements HostPresencePort {
     return 'recorded';
   }
 
-  async connectedFrom(hostId: string, address: string, at: Date = new Date()): Promise<void> {
+  async connectedFrom(hostId: string, address: string, at: Date): Promise<void> {
     const found = await this.hosts.findOneByIdForMachine(hostId);
     if (found.isNone() || found.unwrap().isUnpaired) return;
     const host = found.unwrap();

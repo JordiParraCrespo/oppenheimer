@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { acquireLock, type CacheLock, CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import { Clock, Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import type {
   GithubUserGrantRecord,
   GithubUserGrantRepositoryPort,
@@ -49,6 +49,7 @@ export class GithubUserGrantResolver {
     @Inject(GITHUB_APP)
     private readonly github: GithubAppPort,
     private readonly cache: CacheService,
+    private readonly clock: Clock,
   ) {}
 
   /** Keeps what an install redirect handed over. Without a key there is nothing to keep it under. */
@@ -72,7 +73,8 @@ export class GithubUserGrantResolver {
     if (!this.sealer.isConfigured()) return null;
     const grant = await this.grants.findByUserId(userId);
     if (!grant) return null;
-    if (isFresh(grant) || !isRefreshable(grant)) return this.use(grant);
+    const now = this.clock.now();
+    if (isFresh(grant, now) || !isRefreshable(grant, now)) return this.use(grant, now);
     let lock: CacheLock | null;
     try {
       lock = await acquireLock(
@@ -94,13 +96,14 @@ export class GithubUserGrantResolver {
       // Another request holds the refresh: read what it stored, and never drop the grant over a race.
       await new Promise((resolve) => setTimeout(resolve, 1_000));
       const after = await this.grants.findByUserId(userId);
-      return after && isFresh(after) ? this.use(after) : null;
+      const later = this.clock.now();
+      return after && isFresh(after, later) ? this.use(after, later) : null;
     }
     try {
       // Read again under the lock: a refresh that ended since the first read
       // has spent that refresh token, and GitHub would refuse it.
       const current = await this.grants.findByUserId(userId);
-      return current ? await this.use(current) : null;
+      return current ? await this.use(current, this.clock.now()) : null;
     } finally {
       await lock.release();
     }
@@ -111,11 +114,12 @@ export class GithubUserGrantResolver {
    * lapse; the caller then holds the refresh lock. A grant that fails is dropped; one
    * the person gave meanwhile, by connecting again, is neither overwritten nor dropped.
    */
-  private async use(grant: GithubUserGrantRecord): Promise<GithubActor | null> {
+  private async use(grant: GithubUserGrantRecord, now: Time): Promise<GithubActor | null> {
     const { userId } = grant;
     try {
-      if (isFresh(grant)) return this.actorOf(grant, this.sealer.open(grant.accessTokenSealed));
-      if (!isRefreshable(grant)) throw new Error('The refresh token has lapsed');
+      if (isFresh(grant, now))
+        return this.actorOf(grant, this.sealer.open(grant.accessTokenSealed));
+      if (!isRefreshable(grant, now)) throw new Error('The refresh token has lapsed');
       const tokens = await this.github.refreshUserToken(this.sealer.open(grant.refreshTokenSealed));
       await this.grants.replace(grant, { ...grant, ...this.sealed(tokens) });
       return this.actorOf(grant, tokens.accessToken);
@@ -144,17 +148,19 @@ export class GithubUserGrantResolver {
   }
 }
 
-function isFresh(grant: GithubUserGrantRecord): boolean {
+function isFresh(grant: GithubUserGrantRecord, now: Time): boolean {
   return (
     !grant.accessExpiresAt ||
-    Time.fromDate(grant.accessExpiresAt).since(Time.now()).compareTo(REFRESH_MARGIN) > 0
+    Time.fromDate(grant.accessExpiresAt).since(now).compareTo(REFRESH_MARGIN) > 0
   );
 }
 
 /** Whether it holds a refresh token GitHub would still take. */
 function isRefreshable(
   grant: GithubUserGrantRecord,
+  now: Time,
 ): grant is GithubUserGrantRecord & { refreshTokenSealed: Buffer } {
-  const lapsed = grant.refreshExpiresAt !== null && grant.refreshExpiresAt.getTime() <= Date.now();
+  const lapsed =
+    grant.refreshExpiresAt !== null && !Time.fromDate(grant.refreshExpiresAt).isAfter(now);
   return grant.refreshTokenSealed !== null && !lapsed;
 }

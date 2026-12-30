@@ -9,6 +9,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { systemClock } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
@@ -222,9 +223,16 @@ async function boot(): Promise<World> {
     findActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
     requireActiveOwner: vi.fn().mockResolvedValue({ id: USER }),
   };
-  const assertions = new HostAssertionResolver(hosts, cache, config, owners, {
-    isBurned: async () => false,
-  });
+  const assertions = new HostAssertionResolver(
+    hosts,
+    cache,
+    config,
+    owners,
+    {
+      isBurned: async () => false,
+    },
+    systemClock,
+  );
   const replies = new InProcessLinkReplies();
   const runners = new RunnerLinkGateway(
     assertions,

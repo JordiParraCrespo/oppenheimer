@@ -6,6 +6,8 @@ import {
   projectRepositoryFake,
 } from './project-repository.spec-support';
 
+const NOW = new Date('2026-12-01T10:00:00Z');
+
 /**
  * The fake the project command specs build their handlers over. It is what makes
  * those specs fail when a handler reaches the repository somewhere they did not
@@ -26,7 +28,7 @@ describe('projectRepositoryFake', () => {
       restoreIfArchived: async () => ({ result: 'not-found' }),
     });
 
-    await expect(projects.restoreIfArchived(SCOPE, 'p-1')).resolves.toEqual({
+    await expect(projects.restoreIfArchived(SCOPE, 'p-1', NOW)).resolves.toEqual({
       result: 'not-found',
     });
     expect(() => projects.findOneById(SCOPE, 'p-1')).toThrow(

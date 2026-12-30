@@ -8,9 +8,11 @@ Shared TypeScript configuration presets extended by every app and package.
 
 ```
 tsconfig.base.json      # shared compiler options every other preset extends
-tsconfig.library.json   # base for shared library packages
-tsconfig.nestjs.json    # backend (apps/api, backend/*)
+tsconfig.library.json   # library packages a bundler reads (frontend/*)
+tsconfig.node.json      # CommonJS packages Node runs (backend/*, shared, cli, mcp, …)
+tsconfig.nestjs.json    # apps/api
 tsconfig.nextjs.json    # Next.js apps (showcases)
+tsc-native.mjs          # TypeScript 7's compiler, for packages whose `typescript` is 6
 vite-chunks.mjs         # Rollup manualChunks for the Vite SPA
 vitest-frontend.mjs     # shared Vitest project config for the frontend apps/kits
 vitest-shared-world.mjs # what specs sharing a module graph must leave as they found it

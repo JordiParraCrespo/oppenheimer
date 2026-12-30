@@ -36,7 +36,7 @@
     "@oppenheimer/tsconfig": "workspace:^",
     "@types/node": "^22.20.1",
     "dependency-cruiser": "^18.1.0",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.0.0"
   }
 }

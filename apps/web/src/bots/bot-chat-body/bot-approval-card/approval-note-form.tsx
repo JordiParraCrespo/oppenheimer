@@ -1,4 +1,10 @@
-import { Button, Field, FieldError, FieldLabel, Textarea } from '@oppenheimer/design-system-web';
+import {
+  Button,
+  Field,
+  FieldError,
+  FieldLabel,
+  QuestionOwnAnswer,
+} from '@oppenheimer/design-system-web';
 import {
   DictationField,
   dictateIntoField,
@@ -33,26 +39,33 @@ export function ApprovalNoteForm({
     handleSubmit,
     getValues,
     setValue,
+    setFocus,
     formState: { errors },
   } = useForm<DenyBotApprovalDto>({
     resolver: useZodResolver(denyBotApprovalSchema),
     defaultValues: { note: '' },
   });
 
+  // The field keeps the focus while the note is on its way, so a refused one is gone on with.
+  const send = handleSubmit((values) => {
+    setFocus('note');
+    onSubmit(values);
+  });
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-3">
+    <form onSubmit={send} noValidate className="flex w-full flex-col gap-3">
       <Field data-invalid={Boolean(errors.note)}>
         <FieldLabel htmlFor="approval-note">
           {t('bots.chat.approval.noteLabel', { name })}
         </FieldLabel>
         <DictationField voice={voice} onText={dictateIntoField({ getValues, setValue }, 'note')}>
-          <Textarea
+          <QuestionOwnAnswer
             {...register('note')}
             id="approval-note"
-            rows={2}
+            autoFocus
             placeholder={t('bots.chat.approval.notePlaceholder')}
             aria-invalid={Boolean(errors.note)}
-            disabled={isPending}
+            readOnly={isPending}
           />
         </DictationField>
         <FieldError errors={[errors.note]} />
@@ -63,7 +76,6 @@ export function ApprovalNoteForm({
         </Button>
         <Button
           type="submit"
-          variant="secondary"
           size="sm"
           pending={isPending}
           pendingLabel={t('bots.chat.approval.denying')}

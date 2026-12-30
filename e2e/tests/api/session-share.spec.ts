@@ -24,8 +24,8 @@ import { connectInstallation, createSession, pairHost } from '../../support/sess
 
 /**
  * One owner, host and installation for the file: pairing goes through
- * `POST /hosts/register`, whose rate limit the whole suite shares, so each
- * test makes a session rather than a host.
+ * `POST /hosts/register`, which is rate-limited (`THROTTLE_WINDOW_MS`),
+ * so each test makes a session rather than a host.
  */
 let owner: Awaited<ReturnType<typeof signedUpContext>>;
 let hostId: string;
@@ -35,9 +35,8 @@ let installationId: string;
 test.describe.configure({ mode: 'default' });
 
 test.beforeAll(async () => {
-  // Pairing waits out the shared registration limit for up to a minute when
-  // other files spent it first, past the default timeout; automations.spec.ts
-  // gives its own pairing the same room.
+  // Pairing may wait out the registration limit for up to a minute, past the
+  // default timeout; automations.spec.ts gives its own pairing the same room.
   test.setTimeout(180_000);
   owner = await signedUpContext('sharer');
   hostId = await pairHost(owner.api, 'Shared box');

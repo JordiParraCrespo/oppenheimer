@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
@@ -11,6 +12,9 @@ import { AutomationEntity } from '../../../domain/automation.entity';
 import { triggerFromInput } from '../../../domain/triggers/trigger-config.policy';
 import { ResumeAutomationCommand } from '../resume-automation.command';
 import { ResumeAutomationCommandHandler } from '../resume-automation.command-handler';
+
+const PAUSED_AT = new Date('2026-12-01T10:00:00Z');
+const NOW = new Date('2026-12-30T10:00:00Z');
 
 /**
  * Resuming from the automations API: a routine watching Slack channels
@@ -29,9 +33,9 @@ function routine(trigger: Parameters<typeof triggerFromInput>[0]) {
     triggers: [triggerFromInput(trigger, 0, 'acct-old')],
     active: true,
     credentialScopes: null,
-    now: new Date(),
+    now: PAUSED_AT,
   });
-  automation.pause('slack_access_lost', new Date());
+  automation.pause('slack_access_lost', PAUSED_AT);
   return automation;
 }
 
@@ -50,6 +54,7 @@ function setup(automation: AutomationEntity, check: () => Promise<unknown>) {
       hostAccessFake(),
       queryBusFake(execute),
     ),
+    new FakeClock(Time.fromDate(NOW)),
   );
   const resume = () =>
     handler.execute(
@@ -105,7 +110,8 @@ describe('ResumeAutomationCommandHandler', () => {
       throw new Error('asked Slack');
     });
     await resume();
-    expect(automation.isPaused).toBe(false);
+    expect(automation).toMatchObject({ isPaused: false, updatedAt: NOW });
+    expect(automation.nextRunAt()).toEqual(new Date('2026-12-31T09:00:00.000Z'));
     expect(execute).not.toHaveBeenCalled();
   });
 });

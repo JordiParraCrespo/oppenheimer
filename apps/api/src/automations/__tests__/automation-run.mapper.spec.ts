@@ -70,7 +70,7 @@ function bareRow(): Record<string, unknown> {
     outcome: 'skipped',
     skipReason: 'paused',
     cause: 'manual',
-    createdAt: 'not a date',
+    createdAt: '2026-12-01T09:00:00.000Z',
   };
 }
 
@@ -137,7 +137,7 @@ describe('a row of the runs read model', () => {
       agent: null,
       model: null,
       hostId: null,
-      createdAt: new Date(0),
+      createdAt: new Date('2026-12-01T09:00:00.000Z'),
       scheduledFor: null,
       dispatchedAt: null,
       turn: null,
@@ -162,6 +162,15 @@ describe('a row of the runs read model', () => {
       routineTrace: null,
     });
   });
+
+  it.each([null, 'not a date'])(
+    'fails on a creation time of %s rather than answering 1970',
+    (at) => {
+      expect(() => mapper().readModelOf({ ...bareRow(), createdAt: at })).toThrow(
+        new Error('An automation run has no creation time'),
+      );
+    },
+  );
 
   it.each([
     ['status', 'exploded', 'An automation run has an unknown status: exploded'],
@@ -225,6 +234,8 @@ describe('a run’s own row', () => {
       botTurnId: 'turn-1',
       requestedByUserId: 'user-1',
       dispatchedAt: null,
+      createdAt: new Date('2026-12-01T08:00:00.000Z'),
+      updatedAt: new Date('2026-12-01T08:00:00.000Z'),
     });
   });
 
@@ -362,7 +373,7 @@ describe('what the console reads of a run', () => {
         "agent": null,
         "model": null,
         "hostId": null,
-        "createdAt": "1970-01-01T00:00:00.000Z",
+        "createdAt": "2026-12-01T09:00:00.000Z",
         "scheduledFor": null,
         "dispatchedAt": null,
         "startedAt": null,

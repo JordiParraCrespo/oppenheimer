@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HostEntity } from '../domain/host.entity';
 
+const NOW = new Date('2026-12-01T10:00:00Z');
+
 function host() {
   return HostEntity.create({
     id: 'host-1',
@@ -24,8 +26,8 @@ function host() {
 describe('HostEntity timeline', () => {
   it('projects a rename and an unpair onto the timeline, from the aggregate’s own events', () => {
     const renamed = host();
-    renamed.rename('build-02');
-    renamed.unpair();
+    renamed.rename('build-02', NOW);
+    renamed.unpair(NOW);
     expect(renamed.timelineEntries()).toEqual([
       { kind: 'renamed', payload: { from: 'optimus', to: 'build-02' } },
       { kind: 'unpaired', payload: {} },
@@ -34,7 +36,7 @@ describe('HostEntity timeline', () => {
 
   it('writes nothing for a rename to the same name', () => {
     const same = host();
-    same.rename('optimus');
+    same.rename('optimus', NOW);
     expect(same.timelineEntries()).toEqual([]);
   });
 

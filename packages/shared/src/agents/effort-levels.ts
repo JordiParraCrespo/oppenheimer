@@ -36,3 +36,6 @@ export const GEMINI_FLASH_LEVELS = ['low', 'medium', 'high'] as const;
  */
 export const GEMINI_API_LEVELS = ['low', 'medium', 'high'] as const;
 export const GEMINI_API_XHIGH_LEVELS = ['low', 'medium', 'high', 'xhigh'] as const;
+
+/** An effort level Antigravity appends to a model id in its transcript (`gemini-4-neon-high`). */
+export const MODEL_EFFORT_SUFFIX = /-(?:none|low|medium|high|xhigh|max)$/;

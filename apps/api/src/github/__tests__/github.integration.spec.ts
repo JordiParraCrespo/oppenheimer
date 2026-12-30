@@ -231,20 +231,26 @@ describe('GitHub installations schema (integration)', () => {
         const installations = repository();
 
         await expect(
-          installations.applyStatusChange({
-            githubInstallationId: 10000010,
-            occurredAt: T2,
-            suspendedAt: null,
-          }),
+          installations.applyStatusChange(
+            {
+              githubInstallationId: 10000010,
+              occurredAt: T2,
+              suspendedAt: null,
+            },
+            T2,
+          ),
         ).resolves.toBe('applied');
         // Regression: the retry of the older suspend used to win, and the
         // installation stayed suspended.
         await expect(
-          installations.applyStatusChange({
-            githubInstallationId: 10000010,
-            occurredAt: T1,
-            suspendedAt: T1,
-          }),
+          installations.applyStatusChange(
+            {
+              githubInstallationId: 10000010,
+              occurredAt: T1,
+              suspendedAt: T1,
+            },
+            T2,
+          ),
         ).resolves.toBe('stale');
 
         const row = await statusOf(10000010);
@@ -257,63 +263,87 @@ describe('GitHub installations schema (integration)', () => {
         await connect(ORG_ONE, 10000012);
         const installations = repository();
 
-        await installations.applyStatusChange({
-          githubInstallationId: 10000011,
-          occurredAt: T1,
-          suspendedAt: T1,
-        });
-        await installations.applyStatusChange({
-          githubInstallationId: 10000011,
-          occurredAt: T2,
-          suspendedAt: null,
-        });
+        await installations.applyStatusChange(
+          {
+            githubInstallationId: 10000011,
+            occurredAt: T1,
+            suspendedAt: T1,
+          },
+          T2,
+        );
+        await installations.applyStatusChange(
+          {
+            githubInstallationId: 10000011,
+            occurredAt: T2,
+            suspendedAt: null,
+          },
+          T2,
+        );
         expect((await statusOf(10000011)).suspendedAt).toBeNull();
 
-        await installations.applyStatusChange({
-          githubInstallationId: 10000012,
-          occurredAt: T1,
-          suspendedAt: null,
-        });
-        await installations.applyStatusChange({
-          githubInstallationId: 10000012,
-          occurredAt: T2,
-          suspendedAt: T2,
-        });
+        await installations.applyStatusChange(
+          {
+            githubInstallationId: 10000012,
+            occurredAt: T1,
+            suspendedAt: null,
+          },
+          T2,
+        );
+        await installations.applyStatusChange(
+          {
+            githubInstallationId: 10000012,
+            occurredAt: T2,
+            suspendedAt: T2,
+          },
+          T2,
+        );
         expect((await statusOf(10000012)).suspendedAt).toEqual(T2);
       });
 
       it('uninstalls whatever the last suspend said, and reports a missing row', async () => {
         await connect(ORG_ONE, 10000013);
         const installations = repository();
-        await installations.applyStatusChange({
-          githubInstallationId: 10000013,
-          occurredAt: T2,
-          suspendedAt: T2,
-        });
+        await installations.applyStatusChange(
+          {
+            githubInstallationId: 10000013,
+            occurredAt: T2,
+            suspendedAt: T2,
+          },
+          T2,
+        );
 
         await expect(
-          installations.applyStatusChange({
-            githubInstallationId: 10000013,
-            occurredAt: T1,
-            deletedAt: new Date(),
-          }),
+          installations.applyStatusChange(
+            {
+              githubInstallationId: 10000013,
+              occurredAt: T1,
+              deletedAt: new Date(),
+            },
+            T2,
+          ),
         ).resolves.toBe('applied');
         expect((await statusOf(10000013)).deletedAt).not.toBeNull();
 
         // A disconnected row is history: nothing matches, and it says so.
         await expect(
-          installations.applyStatusChange({
-            githubInstallationId: 10000013,
-            occurredAt: new Date('2026-09-02T00:00:00Z'),
-            suspendedAt: null,
-          }),
+          installations.applyStatusChange(
+            {
+              githubInstallationId: 10000013,
+              occurredAt: new Date('2026-09-02T00:00:00Z'),
+              suspendedAt: null,
+            },
+            T2,
+          ),
         ).resolves.toBe('missing');
         await expect(
-          installations.applyStatusChange({
-            githubInstallationId: 99999999,
-            occurredAt: T1,
-            suspendedAt: T1,
-          }),
+          installations.applyStatusChange(
+            {
+              githubInstallationId: 99999999,
+              occurredAt: T1,
+              suspendedAt: T1,
+            },
+            T2,
+          ),
         ).resolves.toBe('missing');
       });
     });

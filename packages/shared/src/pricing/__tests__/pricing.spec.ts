@@ -123,6 +123,13 @@ describe('priceOf', () => {
     expect(priceOf('claude-opus-4-5-20251101')?.output).toBe(25);
   });
 
+  // Antigravity appends its effort level (`gemini-4-neon-high`) in its transcript.
+  it('finds an effort-suffixed Antigravity model id under its base row', () => {
+    expect(priceOf('gemini-4-neon-high')).toEqual(priceOf('gemini-4-neon'));
+    expect(priceOf('gemini-4-hydrogen-medium')).toEqual(priceOf('gemini-4-hydrogen'));
+    expect(priceOf('gemini-3.8-flash-xhigh')).toEqual(priceOf('gemini-3.8-flash'));
+  });
+
   // A name that only looks like a table key on a prototype is not a model.
   it('finds nothing for a name that is not a row', () => {
     expect(priceOf('constructor')).toBeNull();

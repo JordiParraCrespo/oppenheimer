@@ -30,7 +30,7 @@ describe('InboxMarkEntity', () => {
   it('takes a snooze that ends later', () => {
     const until = new Date('2026-10-27T08:00:00Z');
     const mark = InboxMarkEntity.place({ ...props, mark: 'snoozed', until }, NOW);
-    expect(mark).toMatchObject({ mark: 'snoozed', until });
+    expect(mark).toMatchObject({ mark: 'snoozed', until, updatedAt: NOW });
   });
 
   it.each([

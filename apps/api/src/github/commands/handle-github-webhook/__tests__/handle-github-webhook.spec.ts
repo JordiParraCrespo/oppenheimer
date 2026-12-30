@@ -2,6 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { githubInstallationRepositoryFake } from '../../../__tests__/github-ports.spec-support';
@@ -12,6 +13,8 @@ import type {
 import { PullRequestTouchedDomainEvent } from '../../../domain/events/pull-request-touched.domain-event';
 import { HandleGithubWebhookCommand } from '../handle-github-webhook.command';
 import { HandleGithubWebhookCommandHandler } from '../handle-github-webhook.command-handler';
+
+const NOW = new Date('2026-09-20T10:00:00Z');
 
 /**
  * The webhook writes through a conditional update rather than the aggregate
@@ -42,6 +45,7 @@ function build(result: InstallationStatusChangeResult = 'applied') {
     configService,
     commandBusFake(commandBus.execute),
     emitter,
+    new FakeClock(Time.fromDate(NOW)),
   );
 
   return { handler, installations, commandBus, events };
@@ -76,11 +80,14 @@ describe('installation webhook', () => {
 
     await subject.handler.execute(delivery('unsuspend'));
 
-    expect(subject.installations.applyStatusChange).toHaveBeenCalledWith({
-      githubInstallationId: 45678901,
-      occurredAt: expect.any(Date),
-      suspendedAt: null,
-    });
+    expect(subject.installations.applyStatusChange).toHaveBeenCalledWith(
+      {
+        githubInstallationId: 45678901,
+        occurredAt: NOW,
+        suspendedAt: null,
+      },
+      NOW,
+    );
   });
 
   it("orders the write by GitHub's time, and suspends at that time rather than ours", async () => {
@@ -99,22 +106,24 @@ describe('installation webhook', () => {
       }),
     );
 
-    expect(subject.installations.applyStatusChange).toHaveBeenCalledWith({
-      githubInstallationId: 45678901,
-      occurredAt: new Date('2026-09-01T09:00:00Z'),
-      suspendedAt: new Date('2026-09-01T09:00:00Z'),
-    });
+    expect(subject.installations.applyStatusChange).toHaveBeenCalledWith(
+      {
+        githubInstallationId: 45678901,
+        occurredAt: new Date('2026-09-01T09:00:00Z'),
+        suspendedAt: new Date('2026-09-01T09:00:00Z'),
+      },
+      NOW,
+    );
   });
 
   it('applies a payload with no time at receipt time, and says so', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
     const subject = build();
-    const before = Date.now();
 
     await subject.handler.execute(delivery('suspend'));
 
     const [change] = subject.installations.applyStatusChange.mock.calls[0];
-    expect(change.occurredAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(change.occurredAt).toEqual(NOW);
     expect(change.suspendedAt).toEqual(change.occurredAt);
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({ message: expect.stringContaining('no time') }),

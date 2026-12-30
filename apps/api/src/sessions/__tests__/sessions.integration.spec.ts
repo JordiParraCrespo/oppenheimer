@@ -1758,7 +1758,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       const work = session();
 
       const [archive, create] = await Promise.allSettled([
-        projects.archiveIfUnused(scope(), projectId, () =>
+        projects.archiveIfUnused(scope(), projectId, new Date(), () =>
           repository.countUnresolvedForProject(scope(), projectId).then((open) => open > 0),
         ),
         repository.createIfUnclaimed(work, requested()),

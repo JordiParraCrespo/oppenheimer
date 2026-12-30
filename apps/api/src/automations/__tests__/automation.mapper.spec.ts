@@ -162,6 +162,8 @@ describe('an automation written to its rows', () => {
       overlap: 'queue',
       maxRunsPerHour: 4,
       version: 7,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
     });
     expect(mapper().revisionToRecord(entity)).toStrictEqual({
       id: 'revision-3',
@@ -170,6 +172,7 @@ describe('an automation written to its rows', () => {
       number: 3,
       prompt: 'Audit the manifests.',
       createdByUserId: 'user-1',
+      createdAt: CREATED,
       place: 'host',
       hostId: 'host-1',
       agent: 'claude-code',
@@ -195,6 +198,7 @@ describe('an automation written to its rows', () => {
       number: 1,
       prompt: 'Say whether the deploy went out.',
       createdByUserId: 'user-1',
+      createdAt: CREATED,
       place: 'host',
       hostId: null,
       agent: null,

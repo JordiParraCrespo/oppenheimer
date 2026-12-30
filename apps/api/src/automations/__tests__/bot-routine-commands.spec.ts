@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { systemClock } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { BotRoutineResolver } from '../application/routines/bot-routine.resolver';
 import { DeleteBotRoutineCommand } from '../commands/delete-bot-routine/delete-bot-routine.command';
@@ -59,8 +60,12 @@ function setup() {
     revoke: new RevokeRoutineWebhookCommandHandler(new BotRoutineResolver(automations), webhooks),
     save,
     insertFiring,
-    run: new RunBotRoutineCommandHandler(new BotRoutineResolver(automations), runs),
-    remove: new DeleteBotRoutineCommandHandler(new BotRoutineResolver(automations), automations),
+    run: new RunBotRoutineCommandHandler(new BotRoutineResolver(automations), runs, systemClock),
+    remove: new DeleteBotRoutineCommandHandler(
+      new BotRoutineResolver(automations),
+      automations,
+      systemClock,
+    ),
   };
 }
 

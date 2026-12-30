@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { retryHostWrite } from '../../application/host-write-retry.policy';
+import { Clock } from '@oppenheimer/backend-core';
+import { unpairHost } from '../../application/unpairing/host-unpair.policy';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { UninstallHostCommand } from './uninstall-host.command';
@@ -22,16 +23,12 @@ export class UninstallHostCommandHandler implements ICommandHandler<UninstallHos
   constructor(
     @Inject(HOST_REPOSITORY)
     private readonly hosts: HostRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   async execute(command: UninstallHostCommand): Promise<void> {
-    await retryHostWrite(command.hostId, async () => {
-      const found = await this.hosts.findOneByIdForMachine(command.hostId);
-      if (found.isNone()) return;
-      const host = found.unwrap();
-      if (host.isUnpaired) return;
-      host.unpair();
-      await this.hosts.save(host);
-    });
+    await unpairHost(this.hosts, this.clock, command.hostId, () =>
+      this.hosts.findOneByIdForMachine(command.hostId),
+    );
   }
 }

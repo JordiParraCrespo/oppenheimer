@@ -133,10 +133,10 @@ export class HostPairingTokenEntity extends AggregateRoot<HostPairingTokenProps>
    * `revokedAt IS NULL`, so without this write "revocable" would be a column
    * nobody reads and a revoked token would still pair a machine.
    */
-  revoke(at: Date = new Date()): void {
+  revoke(now: Date): void {
     if (this.props.revokedAt) return;
-    this.props.revokedAt = at;
-    this.setUpdatedAt(at);
+    this.props.revokedAt = now;
+    this.setUpdatedAt(now);
   }
 
   public validate(): void {

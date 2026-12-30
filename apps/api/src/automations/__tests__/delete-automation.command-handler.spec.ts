@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { FakeClock, Time } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { DeleteAutomationCommand } from '../commands/delete-automation/delete-automation.command';
 import { DeleteAutomationCommandHandler } from '../commands/delete-automation/delete-automation.command-handler';
@@ -11,6 +12,7 @@ import { automationRepositoryFake } from './automations-ports.spec-support';
  * on firing after the person was told it is gone. Synthetic data.
  */
 const scope = emptyScope('user-1', 'org-1');
+const NOW = new Date('2026-12-30T10:00:00Z');
 
 function setup(outcome: 'saved' | 'conflict', found = true) {
   const automation = sessionAutomation();
@@ -19,7 +21,7 @@ function setup(outcome: 'saved' | 'conflict', found = true) {
     save: async () => outcome,
   });
   const run = () =>
-    new DeleteAutomationCommandHandler(automations).execute(
+    new DeleteAutomationCommandHandler(automations, new FakeClock(Time.fromDate(NOW))).execute(
       new DeleteAutomationCommand({ scope, automationId: automation.id }),
     );
   return { automation, automations, run };
@@ -29,7 +31,7 @@ describe('DeleteAutomationCommandHandler', () => {
   it('writes the tombstone at the version it read', async () => {
     const { automation, automations, run } = setup('saved');
     await run();
-    expect(automation.isDeleted).toBe(true);
+    expect(automation.deletedAt).toEqual(NOW);
     expect(automations.save).toHaveBeenCalledWith(automation, 7);
   });
 

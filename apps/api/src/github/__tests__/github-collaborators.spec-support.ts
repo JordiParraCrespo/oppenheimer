@@ -1,3 +1,4 @@
+import { systemClock } from '@oppenheimer/backend-core';
 import { vi } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
@@ -31,6 +32,7 @@ export function githubUserGrantResolverFake(answers: Partial<GithubUserGrantReso
         userTokenSealerFake(),
         githubAppFake(),
         memoryCacheFake(),
+        systemClock,
       ),
       {
         keep: vi.fn(answers.keep ?? fake.unexpected('keep')),
@@ -49,6 +51,7 @@ export function githubTokenResolverFake(answers: Partial<GithubTokenResolver> = 
         githubTokenRepositoryFake(),
         githubTokensFake(),
         userTokenSealerFake(),
+        systemClock,
       ),
       {
         isConfigured: vi.fn(answers.isConfigured ?? fake.unexpected('isConfigured')),
@@ -80,6 +83,7 @@ export function githubAccessResolverFake(answers: Partial<GithubAccessResolver> 
         githubUserGrantResolverFake(),
         memoryCacheFake(),
         githubTokenResolverFake(),
+        systemClock,
       ),
       {
         repositoryOf: vi.fn(answers.repositoryOf ?? fake.unexpected('repositoryOf')),

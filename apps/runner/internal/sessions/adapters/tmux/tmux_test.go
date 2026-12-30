@@ -305,8 +305,19 @@ func TestRedrawPaintsTheWholeScreenAgain(t *testing.T) {
 			}
 		}
 	}()
+	marks := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return strings.Count(seen.String(), "on-the-screen")
+	}
 	// How many times the marker has come through, once nothing new arrives.
-	settled := func() int {
+	// It first gives one more than `past` up to `patience` to come: a busy
+	// machine can be quiet for longer than the pause below before the shell
+	// or the redraw starts.
+	settledPast := func(past int, patience time.Duration) int {
+		for deadline := time.Now().Add(patience); marks() <= past && time.Now().Before(deadline); {
+			time.Sleep(20 * time.Millisecond)
+		}
 		last, quietSince := -1, time.Now()
 		for time.Since(quietSince) < 500*time.Millisecond {
 			mu.Lock()
@@ -317,23 +328,23 @@ func TestRedrawPaintsTheWholeScreenAgain(t *testing.T) {
 			}
 			time.Sleep(20 * time.Millisecond)
 		}
-		mu.Lock()
-		defer mu.Unlock()
-		return strings.Count(seen.String(), "on-the-screen")
+		return marks()
 	}
 
 	// The marker appears only in the command's output, never in what was typed.
 	if _, err := io.WriteString(attachment, "printf 'on-%s-screen\\n' the\n"); err != nil {
 		t.Fatal(err)
 	}
-	before := settled()
+	before := settledPast(0, 5*time.Second)
 	if before == 0 {
 		t.Fatal("the command's output never came through the PTY")
 	}
 	if err := attachment.Redraw(); err != nil {
 		t.Fatalf("redraw: %v", err)
 	}
-	if after := settled(); after <= before {
+	// Short of the 5 s after which tmux paints again by itself, for a terminal
+	// that never answered what it asked on attach, as this one never does.
+	if after := settledPast(before, 2*time.Second); after <= before {
 		t.Fatalf("a redraw did not paint the screen again (marker seen %d times, then %d)", before, after)
 	}
 }

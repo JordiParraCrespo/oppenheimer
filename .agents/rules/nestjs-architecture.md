@@ -145,7 +145,8 @@ single-responsibility is enforced (no god-services).
   (`@oppenheimer/backend-core`), calls `this.clock.now()` once and hands that
   instant to every rule, entity and repository it calls. `domain/` takes it as a
   required argument, `now`, a stamp (`this.setUpdatedAt(now)`) included. Read it
-  again only after a wait the work was meant to notice.
+  again only after a wait the work was meant to notice, or inside the retry of a
+  versioned write that lost, which decides again on a fresh row (`host-unpair.policy.ts`).
 - **Money and exact numbers never go through float arithmetic or `toFixed`.**
   Which helper fits is the table in `apps/api/CONTRIBUTING.md`, section 10.
 

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import { AppError, Clock, Duration, Time } from '@oppenheimer/backend-core';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../../auth/auth.di-tokens';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
@@ -57,6 +57,7 @@ export class HostAssertionResolver implements HostAssertionPort {
     private readonly owners: CredentialOwnerPort,
     @Inject(LEGACY_REPLAY_MARKER)
     private readonly legacyMarkers: LegacyReplayMarkerPort,
+    private readonly clock: Clock,
   ) {}
 
   recognises(bearer: string): boolean {
@@ -67,7 +68,7 @@ export class HostAssertionResolver implements HostAssertionPort {
     const decoded = decodeHostAssertion(assertion);
     if (!decoded) throw this.rejected('not a compact EdDSA assertion');
 
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const hostId = this.subjectOf(decoded);
     const jti = stringClaim(decoded.claims.jti);
     if (!jti) throw this.rejected('no token id to burn');

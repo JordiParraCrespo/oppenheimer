@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { Clock } from '@oppenheimer/backend-core';
 import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import { ProjectArchivedDomainEvent } from '../../../projects/domain/events/project-archived.domain-event';
 import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
@@ -26,6 +27,7 @@ export class ProjectArchivedPausesAutomationsDomainEventHandler {
     private readonly automations: AutomationRepositoryPort,
     @Inject(PROJECT_LOOKUP)
     private readonly projects: ProjectLookupPort,
+    private readonly clock: Clock,
   ) {}
 
   @OnEvent(ProjectArchivedDomainEvent.name, { suppressErrors: false })
@@ -35,7 +37,7 @@ export class ProjectArchivedPausesAutomationsDomainEventHandler {
     // Every member of a workspace sees its projects, so no person has to be named.
     const scope = emptyScope('', event.organizationId);
     if ((await this.projects.findOneById(scope, event.aggregateId)).isSome()) return;
-    const now = new Date();
+    const now = this.clock.now().toDate();
     const affected = await this.automations.findLiveInProjectForSystem(
       event.organizationId,
       event.aggregateId,

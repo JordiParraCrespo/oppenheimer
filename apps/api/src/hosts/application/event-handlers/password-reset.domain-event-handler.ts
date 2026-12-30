@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { Clock } from '@oppenheimer/backend-core';
 import { PasswordResetDomainEvent } from '../../../auth/domain/events/password-reset.domain-event';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
@@ -35,6 +36,7 @@ export class PasswordResetUnpairsHostsDomainEventHandler {
     private readonly tokens: HostPairingTokenRepositoryPort,
     @Inject(HOST_REPOSITORY)
     private readonly hosts: HostRepositoryPort,
+    private readonly clock: Clock,
   ) {}
 
   // `suppressErrors: false`: a failure is thrown for the outbox to retry; swallowed,
@@ -42,11 +44,10 @@ export class PasswordResetUnpairsHostsDomainEventHandler {
   @OnEvent(PasswordResetDomainEvent.name, { suppressErrors: false })
   async handle(event: PasswordReset): Promise<void> {
     const resetAt = new Date(event.resetAt);
-    const now = new Date();
     const revokedTokens = await this.tokens.revokeUnspentIssuedUnverified(
       event.userId,
       resetAt,
-      now,
+      this.clock.now().toDate(),
     );
 
     let unpaired = 0;
@@ -56,11 +57,8 @@ export class PasswordResetUnpairsHostsDomainEventHandler {
     )) {
       // Each try reads the host afresh, so one another writer changed since
       // the list was read is unpaired from what it is now.
-      const outcome = await unpairHost(
-        this.hosts,
-        listed.id,
-        () => this.hosts.findOneByIdForMachine(listed.id),
-        { now },
+      const outcome = await unpairHost(this.hosts, this.clock, listed.id, () =>
+        this.hosts.findOneByIdForMachine(listed.id),
       );
       if (outcome === 'unpaired') unpaired += 1;
     }

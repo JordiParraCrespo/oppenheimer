@@ -140,7 +140,7 @@ class, so `instanceof` holds across them. Consumers move to `./testing` in their
 own changes. `src/__tests__/testing-export.spec.ts` builds the package and
 imports `./testing` with `require`, a Node ESM `import` and `tsc` under `node10`,
 `node16` and `bundler` resolution; the `typesVersions` entry is what serves
-`node10`, which the API and the backend packages compile with.
+`node10`, which the API is built with.
 
 ## What is not here
 

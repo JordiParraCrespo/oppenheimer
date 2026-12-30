@@ -97,7 +97,7 @@ export class AutomationRepository
         `UPDATE "automation"
             SET "name" = $3, "projectId" = $4, "currentRevisionId" = $5, "pausedAt" = $6,
                 "pausedReason" = $7, "deletedAt" = $8, "overlap" = $9, "maxRunsPerHour" = $10,
-                "credentialScopes" = $11, "version" = "version" + 1, "updatedAt" = now()
+                "credentialScopes" = $11, "version" = "version" + 1, "updatedAt" = $12
           WHERE "id" = $1 AND "version" = $2
           RETURNING "id"`,
         [
@@ -113,6 +113,7 @@ export class AutomationRepository
           record.maxRunsPerHour,
           // A raw jsonb parameter: the driver would send an array as a Postgres array.
           record.credentialScopes === null ? null : JSON.stringify(record.credentialScopes),
+          record.updatedAt,
         ],
       );
       if (updated.length === 0) return 'conflict' as const;
@@ -456,10 +457,10 @@ export class AutomationRepository
       // The whole claim's next times in one statement: the workspaces' firing
       // locks are held until it commits.
       await manager.query(
-        `UPDATE "automation_trigger" t SET "nextFireAt" = next."at", "updatedAt" = now()
+        `UPDATE "automation_trigger" t SET "nextFireAt" = next."at", "updatedAt" = $3
            FROM unnest($1::uuid[], $2::timestamptz[]) AS next("id", "at")
           WHERE t."id" = next."id"`,
-        [due.map((record) => record.id), nextFireAt],
+        [due.map((record) => record.id), nextFireAt, now],
       );
       return runs;
     });
@@ -532,9 +533,9 @@ export class AutomationRepository
       await manager.query(
         `INSERT INTO "automation_trigger"
            ("id", "organizationId", "automationId", "position", "source", "eventType", "config",
-            "timezone", "nextFireAt")
+            "timezone", "nextFireAt", "createdAt", "updatedAt")
          SELECT t."id", $1, $2, t."position", t."source", t."eventType", t."config"::jsonb,
-                t."timezone", t."nextFireAt"
+                t."timezone", t."nextFireAt", $10, $10
            FROM unnest($3::uuid[], $4::integer[], $5::varchar[], $6::varchar[], $7::text[],
                        $8::varchar[], $9::timestamptz[])
              AS t("id", "position", "source", "eventType", "config", "timezone", "nextFireAt")
@@ -542,7 +543,7 @@ export class AutomationRepository
            "position" = EXCLUDED."position", "source" = EXCLUDED."source",
            "eventType" = EXCLUDED."eventType", "config" = EXCLUDED."config",
            "timezone" = EXCLUDED."timezone", "nextFireAt" = EXCLUDED."nextFireAt",
-           "updatedAt" = now()`,
+           "updatedAt" = EXCLUDED."updatedAt"`,
         [
           entity.organizationId,
           entity.id,
@@ -553,6 +554,7 @@ export class AutomationRepository
           rows.map((row) => JSON.stringify(row.config)),
           rows.map((row) => row.timezone),
           rows.map((row) => row.nextFireAt),
+          entity.updatedAt,
         ],
       );
       await manager.delete(AutomationTriggerSubjectOrmEntity, { triggerId: In(kept) });

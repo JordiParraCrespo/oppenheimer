@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
+import { Duration, systemClock, Time } from '@oppenheimer/backend-core';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/shared/automations';
 import { Some } from 'oxide.ts';
@@ -136,6 +137,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       lookup,
       limits,
       new BranchSessionBotsResolver(queries),
+      systemClock,
     );
   }, 180000);
 
@@ -199,12 +201,34 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     );
   }
 
+  /** A run of the automation fired by hand at `at`, stored as firing. */
+  async function fireByHand(routine: AutomationEntity, at: Date) {
+    const run = AutomationRunEntity.fire(
+      {
+        organizationId,
+        automationId: routine.id,
+        revisionId: routine.revision.id,
+        triggerId: routine.triggers[0].id,
+        cause: 'manual',
+        causeKey: `manual:${randomUUID()}`,
+        causeSummary: { label: 'Run now', text: '', eventType: 'manual' },
+        inboundEventId: null,
+        scheduledFor: at,
+        requestedByUserId: userId,
+      },
+      at,
+    );
+    await runs.insertFiring(run, 'correlation');
+    return run;
+  }
+
   async function createAutomation(
     triggers: AutomationTriggerProps[],
     overrides: {
       org?: string;
       project?: string;
       maxRunsPerHour?: number;
+      now?: Date;
       where?: Partial<Pick<RevisionInput, 'place' | 'hostId' | 'agent'>>;
     } = {},
   ): Promise<AutomationEntity> {
@@ -230,7 +254,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       triggers,
       active: true,
       maxRunsPerHour: overrides.maxRunsPerHour ?? null,
-      now: new Date(),
+      now: overrides.now ?? new Date(),
     });
     await automations.insert(automation);
     return automation;
@@ -442,6 +466,59 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         [stored.map((trigger) => trigger.id)],
       );
       expect(subjects).toEqual([{ triggerId: stored[0]?.id, subjectRef: '101' }]);
+    });
+  });
+
+  // What breaks this: a row stamped by the database's clock, minutes off the
+  // instant the pause, the settled run or the sweep was decided at.
+  it('dates each row it writes by the instant the write was decided at', async () => {
+    const decidedAt = new Date('2026-12-01T10:00:00Z');
+    const stampsOf = async (id: string) => {
+      const [stamps] = await dataSource.query(
+        `SELECT a."updatedAt" AS automation, t."updatedAt" AS trigger, r."updatedAt" AS run,
+                r."availableAt", a."createdAt" AS "automationCreated",
+                t."createdAt" AS "triggerCreated", r."createdAt" AS "runCreated",
+                v."createdAt" AS "revisionCreated"
+           FROM "automation" a
+           JOIN "automation_trigger" t ON t."automationId" = a."id"
+           JOIN "automation_run" r ON r."automationId" = a."id"
+           JOIN "automation_revision" v ON v."id" = a."currentRevisionId"
+          WHERE a."id" = $1`,
+        [id],
+      );
+      return stamps;
+    };
+    const createdAt = new Date('2026-11-01T09:00:00Z');
+    const firedAt = new Date('2026-11-01T10:00:00Z');
+    const automation = await createAutomation([hourly(0)], { now: createdAt });
+    const pending = await fireByHand(automation, firedAt);
+    expect(await stampsOf(automation.id)).toMatchObject({
+      automation: createdAt,
+      automationCreated: createdAt,
+      revisionCreated: createdAt,
+      trigger: createdAt,
+      triggerCreated: createdAt,
+      run: firedAt,
+      runCreated: firedAt,
+    });
+
+    await runs.restageStalled({
+      staleBefore: new Date('2026-11-01T10:00:01Z'),
+      now: decidedAt,
+      batch: 100,
+    });
+    expect(await stampsOf(automation.id)).toMatchObject({ run: decidedAt, availableAt: decidedAt });
+
+    const later = new Date('2026-12-01T10:05:00Z');
+    pending.skip('paused', later);
+    await runs.save(pending, 'correlation');
+    const stored = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+    stored.pause('user', later);
+    await automations.save(stored, stored.version);
+    expect(await stampsOf(automation.id)).toMatchObject({
+      automation: later,
+      trigger: later,
+      run: later,
     });
   });
 
@@ -849,27 +926,6 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       return { botId, routine };
     }
 
-    /** A run of `routine` fired by hand at `at`, stored as firing. */
-    async function fireByHand(routine: AutomationEntity, at: Date) {
-      const run = AutomationRunEntity.fire(
-        {
-          organizationId,
-          automationId: routine.id,
-          revisionId: routine.revision.id,
-          triggerId: routine.triggers[0].id,
-          cause: 'manual',
-          causeKey: `manual:${randomUUID()}`,
-          causeSummary: { label: 'Run now', text: '', eventType: 'manual' },
-          inboundEventId: null,
-          scheduledFor: at,
-          requestedByUserId: userId,
-        },
-        at,
-      );
-      await runs.insertFiring(run, 'correlation');
-      return run;
-    }
-
     it("stores a routine with no project and no host, and reads it back as its bot's", async () => {
       const botId = await insertBot();
       const routine = AutomationEntity.createRoutine({
@@ -915,6 +971,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     // every routine, and a routine with no slot to come would take a place.
     it("lists a bot's routines by next run, only the ones with a run coming or paused", async () => {
       const { botId, routine: later } = await insertBotRoutine('Later', 'Later.', 50);
+      const secondsOn = (seconds: number) =>
+        Time.fromDate(later.createdAt).add(Duration.seconds(seconds)).toDate();
       const sooner = AutomationEntity.createRoutine({
         organizationId,
         ownerUserId: userId,
@@ -924,7 +982,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         triggers: [hourly(10)],
         active: true,
         credentialScopes: null,
-        now: new Date(),
+        now: secondsOn(1),
       });
       const paused = AutomationEntity.createRoutine({
         organizationId,
@@ -935,7 +993,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         triggers: [hourly(20)],
         active: false,
         credentialScopes: null,
-        now: new Date(),
+        now: secondsOn(2),
       });
       const hookOnly = AutomationEntity.createRoutine({
         organizationId,
@@ -946,7 +1004,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         triggers: [triggerFromInput({ source: 'webhook', event: 'webhook_received' }, 0)],
         active: true,
         credentialScopes: null,
-        now: new Date(),
+        now: secondsOn(3),
       });
       for (const routine of [sooner, paused, hookOnly]) await automations.insert(routine);
       await dataSource.query(
@@ -1035,6 +1093,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         tokenPrefix: 'owh_aaaaaa',
         signingSecretSealed: null,
         issuedVerified: true,
+        issuedAt: new Date(),
       });
       const views = () => webhooks.findViews(organizationId, [routine.id]);
 
@@ -1073,7 +1132,14 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       const webhooks = new AutomationWebhookRepository(
         dataSource.getRepository(AutomationWebhookOrmEntity),
       );
-      const issue = (automationId: string, hash: string, issuedVerified: boolean) =>
+      const resetAt = new Date('2026-12-01T10:00:00.000Z');
+      const justAfter = new Date('2026-12-01T10:00:00.001Z');
+      const issue = (
+        automationId: string,
+        hash: string,
+        issuedVerified: boolean,
+        issuedAt = resetAt,
+      ) =>
         webhooks.issue({
           organizationId,
           automationId,
@@ -1081,6 +1147,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           tokenPrefix: `owh_${hash.repeat(6)}`,
           signingSecretSealed: null,
           issuedVerified,
+          issuedAt,
         });
       const squatted = await routineWith('Squatted watch');
       const proven = await routineWith('Proven watch');
@@ -1089,9 +1156,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       await issue(proven, 'c', true);
       // A re-issue records the address as it is at the re-issue.
       await issue(proven, 'd', true);
-      const resetAt = new Date();
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      await issue(later, 'e', false);
+      // Issued before the reset too, and again just after it: the last issue counts.
+      await issue(later, 'f', false);
+      await issue(later, 'e', false, justAfter);
       const handler = new PasswordResetRevokesWebhooksDomainEventHandler(
         workspaceLookupFake({ ownedBy: async () => [organizationId] }),
         webhooks,
@@ -1100,6 +1167,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
 
       const left = await webhooks.findViews(organizationId, [squatted, proven, later]);
       expect([...left.keys()].sort()).toEqual([proven, later].sort());
+      expect(left.get(later)?.issuedAt).toEqual(justAfter);
       // Delivered again, it takes nothing more.
       await handler.handle({ userId, resetAt: resetAt.toISOString() });
       expect((await webhooks.findViews(organizationId, [proven, later])).size).toBe(2);
@@ -1375,7 +1443,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         const at = new Date(Date.now() - (60 - minute) * 60_000);
         const run = await fireByHand(routine, at);
         if (!turn) {
-          run.skip('workspace_rate_limited');
+          run.skip('workspace_rate_limited', at);
           await runs.save(run, 'correlation');
           return run.id;
         }
@@ -1648,9 +1716,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         (await runs.findOneForSystem(id)).unwrap(),
         (await runs.findOneForSystem(id)).unwrap(),
       ];
-      winner.skip('paused');
+      winner.skip('paused', new Date());
       await runs.save(winner, 'correlation');
-      late.defer(new Date());
+      late.defer(new Date(), new Date());
       await runs.save(late, 'correlation');
 
       expect((await runs.findOneForSystem(id)).unwrap()).toMatchObject({
@@ -1667,7 +1735,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       );
       launched.dispatched({ kind: 'session', sessionId }, automation.revision.id, new Date());
       await runs.save(launched, 'correlation');
-      late.skip('paused');
+      late.skip('paused', new Date());
       await runs.save(late, 'correlation');
       expect((await runs.findOneForSystem(id)).unwrap()).toMatchObject({
         outcome: 'dispatched',
@@ -1748,7 +1816,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         expect(late).toBe(false);
         await expect(attempt()).resolves.toEqual(first);
         // Another job, which read the run before it was claimed, puts it off.
-        loadedBefore.defer(new Date());
+        loadedBefore.defer(new Date(), now);
         await runs.save(loadedBefore, 'correlation');
         await expect(attempt()).resolves.toEqual(first);
         expect(first.revisionId).toBe(automation.revision.id);
