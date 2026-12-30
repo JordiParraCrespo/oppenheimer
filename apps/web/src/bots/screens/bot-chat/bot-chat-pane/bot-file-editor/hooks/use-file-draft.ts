@@ -36,7 +36,11 @@ export function useFileDraft(botId: string, read: BotDocumentEntity) {
   const reload = useReloadBotDocuments();
   const content = draft?.content ?? document.content;
   const [held, setHeld] = useState({ content, opened: 0 });
-  if (!sameText(held.content, content)) setHeld({ content, opened: held.opened + 1 });
+  if (!sameText(held.content, content)) {
+    setHeld({ content, opened: held.opened + 1 });
+    // The editor opens afresh, with nothing left to undo.
+    setGivenUp([]);
+  }
 
   const write = (next: string) => {
     setHeld((current) => ({ ...current, content: next }));
@@ -49,7 +53,7 @@ export function useFileDraft(botId: string, read: BotDocumentEntity) {
       fileDrafts.write(id, '');
       return;
     }
-    const base = draft?.base ?? undone?.base ?? document.revision;
+    const base = undone?.base ?? draft?.base ?? document.revision;
     fileDrafts.write(id, keptFileDraft({ base, content: next }));
   };
 
@@ -83,7 +87,12 @@ export function useFileDraft(botId: string, read: BotDocumentEntity) {
             // was would open the editor afresh, on the old text.
             flushSync(() => {
               setStored(saved);
-              setGivenUp([]);
+              // The person has seen the revision this made; an older one they have not.
+              setGivenUp((given) =>
+                given.map((each) =>
+                  each.base === draft.base ? { ...each, base: saved.revision } : each,
+                ),
+              );
               settle((kept) => {
                 const since = readFileDraft(forget(saved.content)(kept));
                 return since ? keptFileDraft({ ...since, base: saved.revision }) : '';

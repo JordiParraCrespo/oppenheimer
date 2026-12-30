@@ -208,8 +208,19 @@ export const newParagraph: StateCommand = (target) => {
 function onlySigns(state: EditorState, from: number, to: number): boolean {
   let at = from;
   for (const range of state.field(formattedMarkdown).hidden)
-    if (range.kind === 'inline' && range.from === at) at = range.to;
-  return at === to && to > from;
+    if (range.kind === 'inline' && range.from === at && range.to <= to) at = range.to;
+  return at === to;
+}
+
+/** What goes with the letter from `from` to `to`: every style it was the last letter of. */
+function emptiedBy(state: EditorState, from: number, to: number) {
+  let emptied = { from, to };
+  let style: SyntaxNode | null = syntaxTree(state).resolveInner(from, 1);
+  while (style && onlySigns(state, style.from, from) && onlySigns(state, to, style.to)) {
+    emptied = { from: style.from, to: style.to };
+    style = style.parent;
+  }
+  return emptied;
 }
 
 /**
@@ -245,12 +256,9 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
     if (range.kind === 'inline' && range.to === at) at = range.from;
   if (at === main.head || at <= line.from) return false;
   const start = line.from + findClusterBreak(line.text, at - line.from, false);
-  const styled = syntaxTree(state).resolveInner(at, 1).parent;
-  const lastLetter =
-    styled !== null && styled.to === main.head && onlySigns(state, styled.from, start);
   dispatch(
     state.update({
-      changes: lastLetter ? { from: styled.from, to: styled.to } : { from: start, to: at },
+      changes: emptiedBy(state, start, at),
       scrollIntoView: true,
       userEvent: 'delete.backward',
     }),
@@ -291,10 +299,8 @@ export const deleteForward: StateCommand = ({ state, dispatch }) => {
   }
   if (at === main.head) return false;
   const end = line.from + findClusterBreak(line.text, at - line.from, true);
-  const styled = syntaxTree(state).resolveInner(main.head, 1).parent;
-  const lastLetter =
-    styled !== null && styled.from === main.head && onlySigns(state, end, styled.to);
-  return lastLetter ? remove(styled.from, styled.to) : remove(at, end);
+  const emptied = emptiedBy(state, at, end);
+  return remove(emptied.from, emptied.to);
 };
 
 /** Home with the caret already at a line's words: it stays, since the bullet before them is not text. */

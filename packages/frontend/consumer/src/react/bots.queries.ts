@@ -478,11 +478,18 @@ function settleGroups(
   );
 }
 
-/** A document the server answered with, written into the pair, and its history read again. */
+/**
+ * A document the server answered with, written into the pair, and its history
+ * read again. A read of the pair under way may have left before the save, so
+ * it is dropped, and the pair is read again for what it brought of the other.
+ */
 async function settleDocument(queryClient: QueryClient, id: string, saved: BotDocumentEntity) {
-  queryClient.setQueryData<BotDocumentEntity[]>(botsKeys.documentList(id), (rows) =>
+  const list = { queryKey: botsKeys.documentList(id), exact: true };
+  await queryClient.cancelQueries(list);
+  queryClient.setQueryData<BotDocumentEntity[]>(list.queryKey, (rows) =>
     rows?.map((row) => (row.name === saved.name ? saved : row)),
   );
+  void queryClient.invalidateQueries(list);
   await queryClient.invalidateQueries({ queryKey: botsKeys.revisions(id, saved.name) });
 }
 

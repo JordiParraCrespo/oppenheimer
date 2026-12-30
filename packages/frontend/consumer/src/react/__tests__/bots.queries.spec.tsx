@@ -5,6 +5,7 @@
  * share write in place, which `query-keys.spec.ts` and the screens cover.
  * A fact about the person is read by every bot of theirs, so a change to one
  * refreshes the other bots' memory too, and a bot's own fact only its own.
+ * A read of the files that left before a save never puts the old text back.
  */
 
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
@@ -13,13 +14,20 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import { BotEntity, BotMemoryFactEntity, type UpdateBotInput } from '../../modules/bots/bot.entity';
+import {
+  BotDocumentEntity,
+  BotEntity,
+  BotMemoryFactEntity,
+  type UpdateBotInput,
+} from '../../modules/bots/bot.entity';
 import type { BotsRepository } from '../../modules/bots/bots.repository';
 import { botEntity } from '../../testing';
 import { botsKeys } from '../bots.keys';
 import {
   useDeleteBotFact,
+  useSaveBotDocument,
   useSuspenseBot,
+  useSuspenseBotDocuments,
   useUpdateBotFact,
   useUpdateBotOptimistically,
 } from '../bots.queries';
@@ -163,5 +171,56 @@ describe('a fact about the person', () => {
       own.result.current.update.mutateAsync({ id: 'bot-1', factId: 'f-1', content: 'Rebase.' }),
     );
     expect(own.stale('bot-2')).toBe(false);
+  });
+});
+
+describe('useSaveBotDocument', () => {
+  const file = (name: 'soul' | 'instructions', content: string, revision: number) =>
+    new BotDocumentEntity(name, content, revision, 'user', at);
+
+  it('keeps the saved text when a read that left before it answers after it', async () => {
+    const early = deferred<BotDocumentEntity[]>();
+    const later = deferred<BotDocumentEntity[]>();
+    const findDocuments = vi.fn().mockReturnValueOnce(early.promise).mockReturnValue(later.promise);
+    const app = fakeKernel({
+      [TOKENS.BotsRepository]: {
+        findDocuments,
+        saveDocument: async () => file('soul', 'New', 4),
+      },
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+    });
+    const list = botsKeys.documentList('bot-1');
+    const read = [file('soul', 'Old', 3), file('instructions', '# Job', 9)];
+    queryClient.setQueryData(list, read);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => ({ files: useSuspenseBotDocuments('bot-1').data, save: useSaveBotDocument() }),
+      { wrapper },
+    );
+    const texts = () => result.current.files.map((each) => each.content);
+    act(() => void queryClient.invalidateQueries({ queryKey: list }));
+    await waitFor(() => expect(findDocuments).toHaveBeenCalledTimes(1));
+
+    await act(() =>
+      result.current.save.mutateAsync({
+        id: 'bot-1',
+        name: 'soul',
+        input: { content: 'New', baseRevision: 3 },
+      }),
+    );
+    await act(async () => early.resolve(read));
+    expect(texts()).toEqual(['New', '# Job']);
+
+    // What the dropped read would have told of the other file still comes.
+    await act(async () =>
+      later.resolve([file('soul', 'New', 4), file('instructions', '# Jobs', 10)]),
+    );
+    await waitFor(() => expect(texts()).toEqual(['New', '# Jobs']));
   });
 });

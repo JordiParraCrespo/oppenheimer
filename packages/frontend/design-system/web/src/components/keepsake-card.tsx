@@ -60,12 +60,12 @@ function KeepsakeCard({
               {title}
             </span>
             {caption ? (
-              <span className="mt-0.5 font-mono text-micro uppercase tracking-wide @md:mt-1.5 @md:tracking-[0.18em] text-white/90">
+              <span className="mt-0.5 font-mono text-micro uppercase tracking-wide @md:mt-1.5 @md:tracking-[0.18em] text-white">
                 {caption}
               </span>
             ) : null}
             <span className="mt-auto flex items-end justify-between gap-3">
-              <span className="figures text-xs text-white/90 @md:text-body">{date}</span>
+              <span className="figures text-xs text-white @md:text-body">{date}</span>
               {icon ? (
                 <span className="text-white/90 [&_svg]:size-4.5 @md:[&_svg]:size-7 [&_svg]:fill-current" aria-hidden>
                   {icon}

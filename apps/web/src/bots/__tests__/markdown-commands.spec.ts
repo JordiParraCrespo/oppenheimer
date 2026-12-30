@@ -170,6 +170,15 @@ describe('Delete over what is hidden', () => {
     expect(run('a ~~b~~| c', deleteBackward)).toBe('a | c');
   });
 
+  it('takes the signs of every style that ends with the letter', () => {
+    for (const styled of ['***b***', '**`b`**', '~~**b**~~']) {
+      expect(run(`a ${styled}| c`, deleteBackward)).toBe('a | c');
+      expect(run(`a |${styled} c`, deleteForward)).toBe('a | c');
+    }
+    expect(run('a **c `b`**|', deleteBackward)).toBe('a **c **|');
+    expect(run('a |**`b`c**', deleteForward)).toBe('a |**c**');
+  });
+
   // What breaks this: a whole phrase gone for one press.
   it('keeps the words after a letter that another style follows', () => {
     expect(run('x |**a`b` c** d', deleteForward)).toBe('x |**`b` c** d');

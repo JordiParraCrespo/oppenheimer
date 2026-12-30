@@ -115,6 +115,15 @@ const type = (text: string) =>
     const at = view.state.doc.length;
     view.dispatch({ changes: { from: at, insert: text }, selection: { anchor: at + text.length } });
   });
+/** Typed after a pause, so undo takes back this and nothing before it. */
+const typeApart = (text: string) =>
+  act(() => {
+    const view = editor();
+    view.dispatch({
+      changes: { from: view.state.doc.length, insert: text },
+      annotations: isolateHistory.of('full'),
+    });
+  });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const key = (name: string, held = {}) =>
   fireEvent.keyDown(screen.getByRole('textbox'), { key: name, ...held });
@@ -360,6 +369,65 @@ describe('BotFileEditor', () => {
     expect(editor().state.sliceDoc()).toBe('Old draft');
     press(SAVE);
     await waitFor(() => expect(saved).toHaveBeenCalledWith('bot-1', 'soul', 'Old draft', 2));
+  });
+
+  it('keeps that revision past a save of something else', async () => {
+    fileDrafts.write(fileDraftId('bot-1', 'soul'), '2\nOld draft');
+    await open();
+    await pick(/discard/);
+    await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are Juno.'));
+    typeApart(' New.');
+    press(SAVE);
+    expect(await screen.findByText(SAVED)).toBeTruthy();
+    key('z', { ctrlKey: true });
+    key('z', { ctrlKey: true });
+    expect(editor().state.sliceDoc()).toBe('Old draft');
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenLastCalledWith('bot-1', 'soul', 'Old draft', 2));
+  });
+
+  it('saves the same words over the file as it is once that was read again', async () => {
+    fileDrafts.write(fileDraftId('bot-1', 'soul'), '2\nOld draft');
+    saveDocument = async () => {
+      throw Object.assign(new Error('stale'), {
+        code: 'BOTS_006',
+        status: 409,
+        problem: { revision: 3 },
+      });
+    };
+    await open();
+    await pick(/discard/);
+    key('z', { ctrlKey: true });
+    press(SAVE);
+    await screen.findByRole('alert');
+    press('bots.settings.instructions.reload');
+    await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are Juno.'));
+    act(() => editor().dispatch({ changes: { from: 0, to: 13, insert: 'Old draft' } }));
+    press(SAVE);
+    await waitFor(() => expect(saved).toHaveBeenLastCalledWith('bot-1', 'soul', 'Old draft', 3));
+  });
+
+  // What breaks this: one tab writing over what was typed in another.
+  it('shows what another tab types in the same file', async () => {
+    await open();
+    const typedElsewhere = '3\nFrom the other tab';
+    act(() => fileDrafts.write(fileDraftId('bot-1', 'soul'), typedElsewhere));
+    const entry = Object.keys(localStorage).find((name) =>
+      localStorage.getItem(name)?.includes('From the other tab'),
+    );
+    act(() => fileDrafts.write(fileDraftId('bot-1', 'soul'), ''));
+    expect(editor().state.sliceDoc()).toBe('You are Juno.');
+    act(() => {
+      localStorage.setItem(entry as string, typedElsewhere);
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: entry,
+          newValue: typedElsewhere,
+          storageArea: localStorage,
+        }),
+      );
+    });
+    await waitFor(() => expect(editor().state.sliceDoc()).toBe('From the other tab'));
   });
 
   it('saves new words typed after a discard over the file as it is', async () => {

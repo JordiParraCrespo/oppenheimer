@@ -83,7 +83,7 @@
    blue for actions, one for links and a pastel of it for the person's own
    messages, status hues only as run state, one
    typeface with size and tracking carrying the hierarchy, no shadow on any
-   surface, six radii and no others.
+   surface, six radii with an exception for a bot's character and its covers.
 
    Two layers of colour:
      · Layer 1 — the raw palette (`--op-*`). Never referenced in product code.
@@ -1525,7 +1525,7 @@
   --keepsake-far: #a4363d;
 }
 
-/* Cool: a pale tide against deep indigo, for what the bot remembers. */
+/* Cool: a blue tide against deep indigo, for what the bot remembers. */
 @utility keepsake-tide {
   --keepsake-light: #3d669b;
   --keepsake-fold: #28279a;
