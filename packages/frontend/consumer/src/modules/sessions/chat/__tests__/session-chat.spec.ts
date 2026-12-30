@@ -1,6 +1,7 @@
 import { bracketedOf, stopAgainMsOf } from '@oppenheimer/shared/agents';
 import { questionPickerOf } from '@oppenheimer/shared/sessions';
 import { describe, expect, it, vi } from 'vitest';
+import { speedOf } from '../chat-timing';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
 import { SessionChat } from '../session-chat';
 import { classify } from '../session-chat-entries';
@@ -869,6 +870,31 @@ describe('toTurns', () => {
     expect(turn?.steps[0]).toMatchObject({ call: { status: 'failed' } });
     const summary = user('k', 'Continued…', { isCompactSummary: true, ...at('20:56:00') });
     expect(toTurns([user('u1', 'Go'), call, left, summary])[0]?.working).toBe(false);
+    const after = assistant('a2', [{ type: 'text', text: 'Done.' }], '2026-10-21T21:00:00.000Z');
+    const [resumed] = toTurns([user('u1', 'Go'), call, left, summary, after]);
+    expect(resumed?.idleMs).toBe(
+      Date.parse('2026-10-21T21:00:00.000Z') - (turn?.lastAt?.getTime() ?? 0),
+    );
+  });
+
+  it('ends with its last result when Claude Code was closed after a call had finished', () => {
+    const left = { ...taskEnd('n', 'stopped', '20:55:00'), queueTranscriptOnly: true };
+    const result = user(
+      'r1',
+      [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }],
+      at('09:30:12'),
+    );
+    const [turn] = toTurns([user('u1', 'Go'), call, result, left]);
+    expect(turn?.working).toBe(false);
+    expect(turn?.lastAt?.toISOString()).toBe('2026-10-21T09:30:12.000Z');
+  });
+
+  it('times the answer that follows from the reopening, not from before the closing', () => {
+    const left = { ...taskEnd('n', 'stopped', '20:55:00'), queueTranscriptOnly: true };
+    const said = assistant('a2', [{ type: 'text', text: 'Done.' }], '2026-10-21T20:55:10.000Z');
+    const message = { ...said.message, usage: { output_tokens: 500 } };
+    const [turn] = toTurns([user('u1', 'Go'), call, left, { ...said, message }]);
+    expect(turn && speedOf(turn)).toBe(50);
   });
 
   it('goes on from there when the agent does, without the hours it was closed', () => {

@@ -82,6 +82,7 @@ export function buildTurns(
           // Work nobody has begun, a prompt or a wake, may have come with the reopening.
           if (reading.reopened && !fresh && turn.steps.some((step) => !isAside(step))) {
             endCalls(turn);
+            writing.line(reading.at);
             answered.add(turn);
             left.add(turn);
           }
@@ -207,10 +208,15 @@ function open(turns: ChatTurn[], prompt: ChatPrompt | null, id: string, at: Date
   return turn;
 }
 
-/** The process that ran these calls is gone: no result will come for the open ones. */
+/** The process that ran these calls is gone: the turn ended with its last result, and none will come for the open ones. */
 function endCalls(turn: ChatTurn): void {
   for (const step of turn.steps) {
-    if (step.kind === 'tool' && step.call.status === 'running') step.call.status = 'failed';
+    if (step.kind !== 'tool') continue;
+    const { call } = step;
+    if (call.status === 'running') call.status = 'failed';
+    if (call.finishedAt && (!turn.lastAt || call.finishedAt > turn.lastAt)) {
+      turn.lastAt = call.finishedAt;
+    }
   }
 }
 

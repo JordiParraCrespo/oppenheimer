@@ -209,9 +209,10 @@ export interface ChatTurn {
   startedAt: Date | null;
   lastAt: Date | null;
   /**
-   * How long the turn sat settled before its agent was woken again, by the
-   * host or by a background task's end, in milliseconds, added up over its wakes: not time the agent worked, so a
-   * clock of the turn's work leaves it out. Absent for none.
+   * How long nobody worked before the agent was woken again, by the host or by
+   * a background task's end, or went on after Claude Code was closed and opened
+   * again, in milliseconds, added up. A clock of the turn's work leaves it out.
+   * Absent for none.
    */
   idleMs?: number;
   /**

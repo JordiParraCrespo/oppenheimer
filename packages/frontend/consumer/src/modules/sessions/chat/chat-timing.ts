@@ -13,7 +13,7 @@ export function speedOf(turn: ChatTurn): number | null {
   return Math.round((output.tokens * 1000) / output.ms);
 }
 
-/** How long a turn's agent worked, up to when the turn ended, in milliseconds: the waits before a wake left out. */
+/** How long a turn's agent worked, up to when the turn ended, in milliseconds: the time nobody worked left out. */
 export function workedMs(turn: ChatTurn): number | null {
   if (!turn.startedAt || !turn.lastAt) return null;
   return turn.lastAt.getTime() - turn.startedAt.getTime() - (turn.idleMs ?? 0);
