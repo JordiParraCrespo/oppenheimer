@@ -1,8 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { SessionShareRepositoryPort } from '../database/session-share.repository.port';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
-import type { SessionShareViewer } from '../domain/sharing/session-share.entity';
-import { SESSION_SHARE_REPOSITORY, WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
+import { WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
 import type {
   SessionAttachTarget,
   SessionCredentialTarget,
@@ -14,24 +12,7 @@ export class SessionLookupResolver implements SessionLookupPort {
   constructor(
     @Inject(WORK_SESSION_REPOSITORY)
     private readonly sessions: WorkSessionRepositoryPort,
-    @Inject(SESSION_SHARE_REPOSITORY)
-    private readonly shares: SessionShareRepositoryPort,
   ) {}
-
-  async shareAdmits(
-    shareId: string,
-    sessionId: string,
-    sharedByUserId: string,
-    viewer: SessionShareViewer,
-    readOnly: boolean,
-  ): Promise<boolean> {
-    const found = await this.shares.findOneById(shareId);
-    if (found.isNone()) return false;
-    const share = found.unwrap();
-    if (share.sessionId !== sessionId || share.sharedByUserId !== sharedByUserId) return false;
-    if (share.refusalFor(viewer) !== null) return false;
-    return readOnly || !share.readOnly;
-  }
 
   async findAttachTarget(sessionId: string): Promise<SessionAttachTarget | null> {
     // Asked again every minute for each open terminal, so not the whole aggregate.

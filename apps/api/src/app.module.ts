@@ -96,6 +96,7 @@ import { RelayModule } from './relay/relay.module';
 import { RolesModule } from './roles/roles.module';
 import { HostAccessModule } from './sessions/modules/host-access/host-access.module';
 import { PreviewsModule } from './sessions/modules/previews/previews.module';
+import { SharingModule } from './sessions/modules/sharing/sharing.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { SlackModule } from './slack/slack.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -303,6 +304,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     SessionsModule,
     HostAccessModule,
     PreviewsModule,
+    SharingModule,
     AutomationsModule,
     // The console's change feed, published from the outbox after each commit.
     WorkspaceEventsModule,
