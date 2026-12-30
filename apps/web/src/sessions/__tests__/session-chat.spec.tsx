@@ -1510,7 +1510,7 @@ describe('the queue and the context', () => {
         chat={chat}
         agent="claude-code"
         readOnly={false}
-        attach={{ sessionId: 's-down', files: createFileHandOff() }}
+        attach={{ sessionId: 's-down', files: createFileHandOff(), unsent: createUnsentFiles() }}
         isDown
       />,
     );
