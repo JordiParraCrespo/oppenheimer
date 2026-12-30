@@ -48,14 +48,18 @@ export function buildTurns(
   for (let index = from; index < count; index += 1) {
     const reading = classify(entryAt(index), index, sidechain);
     if (!reading) continue;
-    if (reading.kind !== 'steps') {
-      writing.line(reading.kind === 'prompt' ? reading.prompt.at : reading.at);
-    }
+    if (reading.kind !== 'steps' && reading.kind !== 'prompt') writing.line(reading.at);
     switch (reading.kind) {
-      case 'prompt':
+      case 'prompt': {
+        const taken = takenAt(reading.prompt, index, entryAt, sidechain);
+        writing.line(taken);
+        // Sent while the agent worked: the turn it goes on from ran until then, its last tool included.
+        const ended = turns.at(-1);
+        if (ended && taken && reading.prompt.at && taken > reading.prompt.at) ended.lastAt = taken;
         starts.push(index);
-        open(turns, reading.prompt, reading.prompt.id, reading.prompt.at);
+        open(turns, reading.prompt, reading.prompt.id, taken);
         continue;
+      }
       case 'steps': {
         const turn = current(reading.steps[0]?.id ?? `entry-${index}`, reading.at, index);
         // The agent at work again (a background task's end woke it) after a
@@ -133,6 +137,30 @@ export function buildTurns(
   writing.settle();
   foldTasks(turns, tasks);
   return { turns, starts };
+}
+
+/**
+ * When the agent took a prompt: Claude Code stamps one sent while it worked
+ * with when it was sent, before the lines above it, and takes it after them.
+ * Read off those lines, back to the first the agent wrote, so a build that
+ * starts at the prompt finds what a build of every line held does.
+ */
+function takenAt(
+  prompt: ChatPrompt,
+  index: number,
+  entryAt: (index: number) => unknown,
+  sidechain: boolean,
+): Date | null {
+  let taken = prompt.at;
+  if (!taken) return null;
+  for (let above = index - 1; above >= 0; above -= 1) {
+    const reading = classify(entryAt(above), above, sidechain);
+    if (!reading) continue;
+    const at = reading.kind === 'prompt' ? reading.prompt.at : reading.at;
+    if (at && at > taken) taken = at;
+    if (at && reading.kind !== 'prompt') break;
+  }
+  return taken;
 }
 
 function open(turns: ChatTurn[], prompt: ChatPrompt | null, id: string, at: Date | null): ChatTurn {

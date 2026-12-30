@@ -2,7 +2,7 @@ import type { Visual } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { BotMessageMapper } from '../database/bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
-import { toMailDraft } from '../domain/mail/bot-mail-draft.policy';
+import { toMailDraft } from '../domain/messages/bot-mail-draft.policy';
 import { toShownImages } from '../domain/messages/bot-shown-image.policy';
 import { toVisual } from '../domain/messages/bot-visual.policy';
 import { toSubagentRuns } from '../domain/turns/bot-subagent.policy';

@@ -43,9 +43,6 @@ import { BotComputerToolsFactory } from '../hosts/bot-computer-tools.factory';
 import { BotHostCommandToolsFactory } from '../hosts/bot-host-command-tools.factory';
 import { BotHostSettingsToolsFactory } from '../hosts/bot-host-settings-tools.factory';
 import { BotHostToolsFactory } from '../hosts/bot-host-tools.factory';
-import { BotMailOrganizeToolsFactory } from '../mail/bot-mail-organize-tools.factory';
-import { BotMailToolsFactory } from '../mail/bot-mail-tools.factory';
-import { BotMailWriteToolsFactory } from '../mail/bot-mail-write-tools.factory';
 import { BotArtifactToolsFactory } from '../messages/bot-artifact-tools.factory';
 import { BotEffectToolsFactory } from '../messages/bot-effect-tools.factory';
 import { BotImageToolsFactory } from '../messages/bot-image-tools.factory';
@@ -63,8 +60,6 @@ import { BotTerminalToolsFactory } from '../sessions/bot-terminal-tools.factory'
 import { BotSkillToolsFactory } from '../skills/bot-skill-tools.factory';
 import { BotWatchToolsFactory } from '../subscriptions/bot-watch-tools.factory';
 import { BotSubagentToolsFactory } from '../turns/bot-subagent-tools.factory';
-import { BotProductToolsFactory } from '../web/bot-product-tools.factory';
-import { BotWebToolsFactory } from '../web/bot-web-tools.factory';
 import { BotGuideToolsFactory } from './bot-guide-tools.factory';
 import { BotSelfToolsFactory } from './bot-self-tools.factory';
 import {
@@ -114,15 +109,10 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
     automations: BotAutomationToolsFactory,
     automationWrites: BotAutomationWriteToolsFactory,
     routines: BotRoutineToolsFactory,
-    mail: BotMailToolsFactory,
-    mailWrites: BotMailWriteToolsFactory,
-    mailOrganizing: BotMailOrganizeToolsFactory,
     whatsapp: BotWhatsappToolsFactory,
     whatsappGrants: BotWhatsappGrantToolsFactory,
     telegram: BotTelegramToolsFactory,
     peers: BotPeerToolsFactory,
-    web: BotWebToolsFactory,
-    products: BotProductToolsFactory,
     visuals: BotVisualToolsFactory,
     subagents: BotSubagentToolsFactory,
     goals: BotGoalToolsFactory,
@@ -167,17 +157,17 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
       automations,
       automationWrites,
       routines,
-      mail,
-      mailWrites,
-      mailOrganizing,
+      contributed.get('mail'),
+      contributed.get('mailWrites'),
+      contributed.get('mailOrganizing'),
       whatsapp,
       whatsappGrants,
       telegram,
       peers,
-      web,
+      contributed.get('web'),
       contributed.get('weather'),
       contributed.get('places'),
-      products,
+      contributed.get('products'),
       visuals,
       effects,
       artifacts,
