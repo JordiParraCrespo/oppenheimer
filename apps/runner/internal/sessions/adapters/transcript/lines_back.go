@@ -22,14 +22,14 @@ type linesBack struct {
 }
 
 // turnsBack walks a file's lines as linesBack does, and tells those that open
-// a turn: of several openings in a row, the first.
+// a turn (chat.TurnCutter).
 type turnsBack struct {
 	*linesBack
-	opens func(line []byte) bool
-	// ahead is the line before the one last given, read to tell it, and ok
-	// whether there is one.
-	ahead turnLine
-	ok    bool
+	opens func(line, before []byte) bool
+	// ahead is the line before the one last given, and more whether there is
+	// one.
+	ahead line
+	more  bool
 	begun bool
 }
 
@@ -39,7 +39,7 @@ type turnLine struct {
 	opens bool
 }
 
-func openTurnsBack(path string, end int64, opens func(line []byte) bool) (*turnsBack, error) {
+func openTurnsBack(path string, end int64, opens func(line, before []byte) bool) (*turnsBack, error) {
 	back, err := openLinesBack(path, end)
 	if err != nil {
 		return nil, err
@@ -48,28 +48,22 @@ func openTurnsBack(path string, end int64, opens func(line []byte) bool) (*turns
 }
 
 // Next is linesBack's.
-func (b *turnsBack) Next() (turnLine, bool, error) {
+func (b *turnsBack) Next() (got turnLine, ok bool, err error) {
 	if !b.begun {
 		b.begun = true
-		if err := b.read(); err != nil {
+		if b.ahead, b.more, err = b.linesBack.Next(); err != nil {
 			return turnLine{}, false, err
 		}
 	}
-	got, ok := b.ahead, b.ok
-	if !ok {
+	if !b.more {
 		return turnLine{}, false, nil
 	}
-	if err := b.read(); err != nil {
+	got.line = b.ahead
+	if b.ahead, b.more, err = b.linesBack.Next(); err != nil {
 		return turnLine{}, false, err
 	}
-	got.opens = got.opens && (!b.ok || !b.ahead.opens)
+	got.opens = b.opens(got.text, b.ahead.text)
 	return got, true, nil
-}
-
-func (b *turnsBack) read() error {
-	got, ok, err := b.linesBack.Next()
-	b.ahead, b.ok = turnLine{line: got, opens: ok && b.opens(got.text)}, ok
-	return err
 }
 
 // line is one line of a file, without its end, and where it starts. One longer

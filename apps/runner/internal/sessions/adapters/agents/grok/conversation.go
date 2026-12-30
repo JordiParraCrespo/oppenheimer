@@ -58,9 +58,13 @@ func (Conversations) Transcriber() chat.Transcriber {
 	return &chatReader{tools: map[string]*toolCall{}}
 }
 
-// OpensTurn implements chat.TurnCutter: a prompt, which comes in chunks as a
-// reply does, so the first of several in a row.
-func (Conversations) OpensTurn(line []byte) bool {
+// OpensTurn implements chat.TurnCutter: a prompt comes in chunks, as a reply
+// does, and opens with the first.
+func (Conversations) OpensTurn(line, before []byte) bool {
+	return promptChunk(line) && !promptChunk(before)
+}
+
+func promptChunk(line []byte) bool {
 	if !bytes.Contains(line, []byte(`"user_message_chunk"`)) {
 		return false
 	}
