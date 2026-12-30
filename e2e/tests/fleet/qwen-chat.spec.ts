@@ -248,7 +248,7 @@ test('a Qwen Code question is answered from the chat with the keys its own dialo
   await expect(picker).toContainText(checks);
   await picker.getByRole('button', { name: 'Unit' }).click();
   await picker.getByRole('button', { name: 'Lint' }).click();
-  await picker.getByRole('button', { name: 'Submit answers' }).click();
+  await picker.getByRole('button', { name: /^Send answers?$/ }).click();
   await terminal.waitFor(`GOT:${expected}`);
   await terminal.close();
 

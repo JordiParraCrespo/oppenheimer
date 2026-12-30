@@ -19,7 +19,12 @@ import { CopyTextButton, dateFormatter, useLocale } from '@oppenheimer/frontend-
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../../components/elapsed-clock';
-import { elapsedOf, formatChatElapsed } from '../../lib/chat-view';
+import {
+  type ChatStart,
+  elapsedOf,
+  formatChatElapsed,
+  formatStartElapsed,
+} from '../../lib/chat-view';
 import { ChatImages } from './chat-images';
 import { ChatTurnBlock } from './chat-turn-block';
 
@@ -45,11 +50,14 @@ export function ChatTurn({
   turn,
   found = false,
   timed = false,
+  start = null,
 }: {
   turn: Turn;
   found?: boolean;
   /** Show how fast the model wrote: only where the agent's line times hold. */
   timed?: boolean;
+  /** The session's start, when this turn stands for it: its line is the header's. */
+  start?: ChatStart | null;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -61,7 +69,7 @@ export function ChatTurn({
   const speed = timed ? speedOf(turn) : null;
   const clock =
     live && since ? (
-      <ElapsedClock since={since} ticking format={formatChatElapsed} />
+      <ElapsedClock since={since} ticking format={start ? formatStartElapsed : formatChatElapsed} />
     ) : (
       elapsedOf(turn)
     );
@@ -129,13 +137,14 @@ export function ChatTurn({
           open={shown}
           onToggle={live || found ? undefined : () => setOpen(!open)}
           labels={{
-            working: t('sessions.chat.turn.working'),
+            working: start ? start.line : t('sessions.chat.turn.working'),
             worked: t('sessions.chat.turn.worked'),
             stopped: t('sessions.chat.turn.stopped'),
             interrupted: t('sessions.chat.turn.interrupted'),
           }}
         />
       ) : null}
+      {start?.note ? <p className="text-sm text-fg-muted">{start.note}</p> : null}
       {visible.map((block, index) => {
         const last = index === visible.length - 1;
         return (
