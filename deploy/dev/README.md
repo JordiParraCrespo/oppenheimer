@@ -350,6 +350,23 @@ installer would refuse a channel it keeps is refused.
 `publish-release` is new in `oppctl`, so the server needs the copy from this
 commit: re-run `oppctl setup` from a checkout (step 3 above).
 
+## Desktop releases
+
+The desktop app is released the same way, with the same key and the same
+variables and secrets: a `desktop-v*` tag runs the `Release desktop` workflow,
+and `scripts/desktop/publish-dev.sh` signs what it built and streams it to
+`oppctl publish-desktop -` ([the app's README](../../apps/desktop/README.md#release)).
+
+The server keeps its sets apart from the runner's, in `public/.desktop`, with
+`public/desktop` the symlink to the live one, and the `releases` container serves
+it under `/releases/desktop/`. A publish checks the signature against the keys of
+the published `install.sh`, so a runner release has to be live first, and carries
+over the channel it does not bring. It restarts nothing. The live set and the one
+before it are kept, about 600 MB for each version in them.
+
+`publish-desktop` is new in `oppctl`: deploy the commit that has it, for the
+`releases` container's new path, and re-run `oppctl setup` from a checkout of it.
+
 ## Day to day
 
 From a tailnet machine: `ssh admin@oppenheimer-dev`, then `sudo -u deploy oppctl …`.

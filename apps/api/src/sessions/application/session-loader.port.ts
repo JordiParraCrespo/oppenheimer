@@ -11,6 +11,10 @@ export type HostSession = WorkSessionEntity & { readonly hostId: string };
  */
 export interface SessionLoaderPort {
   find(scope: AccessScope, sessionId: string): Promise<WorkSessionEntity>;
+  /** {@link find}, refusing a cloud session (`SESSIONS_039`). */
+  findOnHost(scope: AccessScope, sessionId: string): Promise<HostSession>;
+  /** Unscoped, for a caller that judged the request by other means, as a share does. */
+  findForMachine(sessionId: string): Promise<WorkSessionEntity | null>;
   /** {@link find}, refusing a resolved session (`SESSIONS_005`). */
   requireLive(scope: AccessScope, sessionId: string): Promise<WorkSessionEntity>;
   /** {@link requireLive}, refusing a cloud session too (`SESSIONS_039`). */

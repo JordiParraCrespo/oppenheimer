@@ -94,7 +94,9 @@ export function useTerminal(
     chat?.chat,
     chat?.clear,
     chat?.bracketed,
+    chat?.stopAgainMs,
     chat?.permission,
+    chat?.agent,
   );
   useSubscription(builtFrom, () => {
     const container = containerRef.current;
