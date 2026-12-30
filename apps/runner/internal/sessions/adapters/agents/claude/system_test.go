@@ -62,7 +62,7 @@ func TestACommandWrittenAsASystemLineOpensItsTurn(t *testing.T) {
 	if command := decoded(t, page.Entries[2]); command["type"] != "user" || command["message"].(map[string]any)["role"] != "user" {
 		t.Fatalf("the command's entry = %v", command)
 	}
-	if !(claude.Conversations{}).OpensTurn([]byte(line)) {
+	if !(claude.Conversations{}).OpensTurn([]byte(line), nil) {
 		t.Fatal("the command opens no turn")
 	}
 }
