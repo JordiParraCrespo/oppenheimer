@@ -1,6 +1,6 @@
 ---
 name: go
-description: Finish a fix and merge it without asking, or merge a pull request the user has accepted. When it conflicts, merges its target in, resolves, reruns local CI and babysits it until it merges. Labels the pull request `go`, drives it with the steward skill, has a fresh agent verify it, babysits it, and merges it. Use only when the user invokes /go.
+description: Finish a fix, or work that changes nothing a person notices, and merge it without asking, or merge a pull request the user has accepted. When it conflicts, merges its target in, resolves, reruns local CI and babysits it until it merges. Labels the pull request `go`, drives it with the steward skill, has a fresh agent verify it, babysits it, and merges it. Use only when the user invokes /go.
 disable-model-invocation: true
 argument-hint: "[what to fix, or a pull request number]"
 ---
@@ -85,9 +85,11 @@ while GitHub computes it; read it again, it is not a conflict) and:
      comment (anyone can post one that looks the same). When it cannot finish, `steward`, "No merge
      without a finished review", says what replaces it; never merge without
      either. A `research` pull request with no code skips this;
-   - autoreview says that nothing in it waits for the user, or the user
-     accepted it after seeing it as it is now (`steward`, "What waits for the
-     user");
+   - autoreview says that nothing in it waits for the user, and since that
+     answer only a merge of the base, comments or tests came; or the user
+     accepted it after seeing it as it is now, as `/go` on an open pull request
+     says (`steward`, "What waits for the user"). A pull request of nothing but
+     notes skips this;
    - no `main-red` issue is open that it does not fix.
 
    Merge with a merge commit pinned to the head SHA, never with admin

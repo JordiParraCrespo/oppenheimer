@@ -27,8 +27,10 @@ other skills point here.
 5. **Autoreview**, before the pull request is opened: the `autoreview`
    skill, a fresh agent reviewing the committed branch. Its fixes go back
    to step 2, at most three rounds ("Three rounds"). It also says what in
-   the change waits for the user ("What waits for the user"). A pull request
-   that changes no code (a research note) skips it.
+   the change waits for the user ("What waits for the user"), so tell it when
+   you mean to call a console change not visual, and why. Only a pull request
+   that changes nothing but notes under `product/` skips it: rules, skills,
+   copy and prompts are not notes.
 6. **Screens**, when the change shows on screen: the `local-stack` skill's
    "Show a visual change" (stack up `--web`, `pnpm screens <route>...`).
    An edit after them that only touches comments or layout keeps them;
@@ -70,6 +72,10 @@ times. The practice review has its own rule for this.
   kind of bug cannot happen, say so on the pull request, and start the count
   again, once. When you see no such way, or the second count ends the same,
   bring it to the user: what keeps breaking, and your pick.
+- **A reviewer that was clean in its last round and has none left is not asked
+  again** for a fix another reviewer wanted. The one who asked for the fix reads
+  it, or, when that one has none left either, a fresh agent reads that fix alone.
+  A real `P0` or `P1` there counts as a third round that failed.
 - What the user asks for on top, and a merge of the base, are not rounds.
 
 ## Stacked pull requests
@@ -168,19 +174,29 @@ The user looks at these before they merge, whatever lane they started in and
 however small they are. A `go` that turns out to hold one becomes a `propose`.
 
 1. **What a person sees**: any change to how a screen looks, reads or answers,
-   in the console, the phone app or the Chrome extension, a bug fix and a word
-   of copy included. In the console that is what `.agents/hooks/visual-change.mjs`
-   counts, unless `pnpm screens --not-visual "<why>"` holds.
-2. **Who gets in and what they reach**: sign-in, sessions, permissions, scopes,
+   a bug fix and a word of copy included. The console, the phone app, the
+   Chrome extension, the desktop app, the landing page and an email are all
+   screens; the text of a docs page and what a bot writes in a chat are not. It does not
+   matter where the code sits: a change in the API, the runner, `consumer` or
+   `shared` that puts something else on a screen counts too. A file that
+   `.agents/hooks/visual-change.mjs` counts always waits, unless autoreview
+   agrees that nothing shows: the author's `--not-visual` alone is not enough.
+2. **Who gets in and what they reach**: sign-in, login sessions, permissions, scopes,
    tokens, credentials, what one account can see of another's.
-3. **People's data**: a migration that drops, rewrites or narrows what is
-   stored, and any code that deletes in bulk.
-4. **What ships and what runs it**: `deploy/`, `.github/`, the runner's install
-   and update, signing, the rules agents follow (`.agents/`, `.claude/`, any
-   `AGENTS.md`).
-5. **A pattern others will copy**: a new app, package, API module or stored kind
-   of state, a new vendor, a way of doing something where the documents name
-   another, a change to a public contract that breaks who uses it.
+3. **People's data**: a migration that drops or narrows a column or a table,
+   changes values already stored, or makes a delete reach more rows, and any
+   code that deletes in bulk. Filling a column that the same migration adds is
+   not one.
+4. **What ships and what guards it**: `deploy/`, `.github/`, `docker/`, the
+   runner's install and update, signing; and what agents may do and what
+   merges: `.claude/`, `.agents/hooks/`, `.agents/routines/`, the lane and
+   review skills, the hard rules in the root `AGENTS.md`, `scripts/ci/` and a
+   check or question taken out or loosened. A technical note in
+   `.agents/rules/`, an `AGENTS.md` or `.agents/answers.md` that records what the
+   change does is not one.
+5. **A pattern others will copy**: a new app, package or top-level API module
+   (not a part cut out of one, as `apps/api/ARCHITECTURE.md` says), a new
+   vendor, a way of doing something where the documents name another, a change to a public contract that breaks who uses it.
 6. A new feature, and whatever they asked to see first.
 
 A table or a nullable column inside a module, a field added to a message, one
@@ -188,7 +204,8 @@ more module that asks another through its port: these are not on the list. The
 practice review holds them to the rules, and they merge like the rest.
 
 **The author does not decide this.** Autoreview, which did not write the change,
-answers it for the diff. When you and it disagree, it waits.
+answers it for the whole branch. When you and it disagree, it waits. An edit
+after its answer to something a person sees makes the pull request wait too.
 
 **Show it, do not describe it.** The message that hands over a change to a
 screen carries the pictures themselves, light and dark, before and after when
@@ -204,7 +221,9 @@ saying to merge it without looking waives any of this, for that pull request.
 
 A pull request that changes code merges only when every review it needs has
 finished on the last head that changed behavior: the practice review,
-`autoreview`, the verdict its lane asks for, and Codex.
+`autoreview`, the verdict its lane asks for, and Codex. The practice review has
+finished when its `--record` is accepted on that head; for the others, "Three
+rounds" says who reads a late fix.
 
 - **Wait for a review that is running.** Time passing is not a review.
 - **A review that cannot finish is replaced, never skipped.** When Codex

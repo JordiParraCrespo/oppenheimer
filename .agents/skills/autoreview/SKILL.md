@@ -46,7 +46,9 @@ nothing about what it covered, is incomplete, not clean.
 
 It also answers `Waits for the user`: each item of `steward`, "What waits for
 the user", that the whole branch holds, with the file, or "nothing". It reads
-that list for itself. This is not a finding, and nothing is fixed for it: it
+that list for itself and, in every round, the files of `git diff --name-only
+origin/<base>...HEAD`. Where the author says a console change is not visual, it
+says whether that is true. This is not a finding, and nothing is fixed for it: it
 decides who merges.
 
 ### The hunt list
@@ -105,8 +107,8 @@ Check each finding against the code yourself:
 - wrong: say why in one line.
 
 Fixes go back through steward's order from step 2. Review again only when
-the fixes changed behavior, never to get a cleaner verdict, and at most three
-times. The practice review is not started again for these fixes; its
+the fixes changed behavior, never to get a cleaner verdict, and within `steward`,
+"Three rounds". The practice review is not started again for these fixes; its
 `--record` says when it has to be.
 
 ## 3. Record it

@@ -1,6 +1,6 @@
 ---
 name: propose
-description: Do a change, verify it, and propose it to the user before it merges - a feature, a refactor, or a fix they want to see first. Labels the pull request `propose`, drives it with the steward skill, babysits it until the user accepts it with /go, then merges. Use only when the user invokes /propose.
+description: Do a change, verify it, and propose it to the user before it merges - a feature, any change to a screen, anything risky, or a fix they want to see first. Labels the pull request `propose`, drives it with the steward skill, babysits it until the user accepts it with /go, then merges. Use only when the user invokes /propose.
 disable-model-invocation: true
 argument-hint: "[the change]"
 ---
@@ -8,7 +8,8 @@ argument-hint: "[the change]"
 # Propose
 
 A change that waits for the user before it merges, whatever kind it is: new
-behavior, a refactor, or a fix they want to see first. The merge protocol
+behavior, anything in `steward`, "What waits for the user", or a fix they want to
+see first. The merge protocol
 is `.agents/skills/steward/SKILL.md`, "Merging"; this skill is the
 `propose` lane.
 

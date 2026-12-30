@@ -17,9 +17,9 @@ request it points at. Then:
 
 | The task is | Lane |
 | --- | --- |
-| behavior that worked, or was meant to, and is broken now | `go` |
+| behavior that worked, or was meant to, and is broken now, off any screen | `go` |
 | any change to what a screen shows, a bug fix included | `propose` |
-| new or changed behavior, an endpoint, anything else in `steward`, "What waits for the user" | `propose` |
+| a new feature, or anything else in `steward`, "What waits for the user" | `propose` |
 | a refactor, a test, a tool, an update of a dependency: nothing a person notices | `go` |
 | a question to answer, an option to evaluate, a proof of concept | `research` |
 | anything else, or two of these at once | `propose` |

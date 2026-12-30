@@ -81,6 +81,7 @@ switch (cmd) {
           mergeable_state: mergeableState,
           description_local_ci_report: state.reports[head] ?? null,
           verdicts: state.verdicts,
+          autoreview_waits_for_the_user: state.waits,
           reviews: state.reviews,
           review_threads: state.threads,
           open_main_red_issues: state.mainRed ? [{ number: 700, title: 'main is red' }] : [],
