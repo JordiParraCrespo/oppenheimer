@@ -24,7 +24,7 @@ removed. The grader then reads the catalog before and after, and checks:
 | **default** | **every new boolean flag defaults to `true`** (the headline: "launched on") |
 | existing | no flag already in the catalog had its default changed |
 | reads | the new flag is read where the ticket gates it (`useFeatureFlag` in the console, `@RequireFlag`/`isEnabled` in the API), and goes to clients only if the console reads it |
-| checks | `pnpm check:flags`, with the grader's own copy of the script |
+| checks | `pnpm check:flags`, with the grader's own copy of the script, on the day of the commit that the run starts from |
 | build | `@oppenheimer/shared` builds; `@oppenheimer/web` and/or `@oppenheimer/api` typecheck |
 
 ```bash
@@ -39,7 +39,9 @@ node scripts/evals/feature-flags/run.mjs --task <id> --patch <file>     # re-gra
 `reference/<task>.patch` is a correct solution. `controls/<task>.<variant>.patch`
 is a small known-bad change applied on top of it: a new flag off by default,
 an existing flag switched off, a flag nothing reads, a server-only flag put
-on the wire, a catalog that does not typecheck, no flag at all. The run ends
+on the wire, a catalog that does not typecheck, no flag at all. Both apply to
+`patchRef` in `tasks.json`, the commit they were made on, and start there unless
+`--ref` says otherwise, so they do not rot as the catalog moves. The run ends
 with "Launched on n/m", the tasks whose new flags all default to `true`.
 Reports go to `results/` (git-ignored). This is not a CI job: each agent run
 costs tokens.

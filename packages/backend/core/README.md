@@ -25,7 +25,6 @@ wired into the API.
 | `LoggingModule`                                           | Hardened request logging (`nestjs-pino`): no headers/query/bodies, `userId` + credential scopes on every line; with `file`, also JSON lines to that file for a log shipper |
 | `createAuthRouteLoggingMiddleware`                        | Request logging for Better Auth routes (its `middleware` option)        |
 | `toPageMeta`, `PageMeta`                                  | A paginated response's `meta` from a repository's `Paginated` result    |
-| `PaginatedResponseDto(Item, Meta)`                        | Base class for a paginated response DTO's `data` / `meta`               |
 | `likeContains`                                            | An `ILIKE` contains-pattern with the term's `%`, `_` and `\` escaped     |
 | `escapeLike`                                              | The same escaping alone, for a pattern the SQL builds around the term    |
 | `requestMemo`                                             | One in-flight computation per key per request, shared by every caller   |

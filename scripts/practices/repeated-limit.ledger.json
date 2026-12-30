@@ -44,7 +44,6 @@
   "apps/api/src/projects/domain/project-repositories.policy.ts": 1,
   "apps/api/src/sessions/database/session-terminal-watch.orm-entity.ts": 1,
   "apps/api/src/sessions/database/session-turn.orm-entity.ts": 3,
-  "apps/api/src/sessions/dtos/session-agent-report.response.dto.ts": 1,
   "apps/api/src/tasks/database/milestone.orm-entity.ts": 2,
   "apps/api/src/tasks/database/task.orm-entity.ts": 3,
   "apps/api/src/telegram/database/telegram-account.orm-entity.ts": 1,
