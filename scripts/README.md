@@ -23,9 +23,9 @@ none sits beside this one. `package.json` names the commands.
    to do about it. It then reads the command line, prints and ends as the
    others that are built on it do. `this.checkout` (`lib/checkout.mjs`) reads the repository. Put it in
    `checks/<area>/<what-it-checks>.mjs`, with its test, and any list
-   of known exceptions or budget it reads, beside it. A rule that reads one file
-   at a time is a [practice](practices/README.md) instead.
-   One that holds several rules extends `RuleCheck` (`lib/rule-check.mjs`): each
+   of known exceptions or budget it reads, beside it. A rule on its own that
+   reads one file at a time is a [practice](practices/README.md) instead.
+   A check that holds several rules extends `RuleCheck` (`lib/rule-check.mjs`): each
    rule is a class in a file of its own, in a folder named after the check, and
    the check lists them.
    Then break its rule once in `checks/commands.test.mjs`, which proves that what

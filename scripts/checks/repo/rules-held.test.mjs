@@ -21,6 +21,7 @@ const FILES = {
   'scripts/ci/plan.mjs': "add('lint', 'Old', 'pnpm', ['check:old']);",
   '.linter.cjs': "{ name: 'no-loops-here' }",
   'scripts/checks/api/left-out.mjs': '',
+  'scripts/checks/api/left-out/a-rule.mjs': '',
   'app/package.json': '{ "scripts": { "arch": "cruise src || true", "lint": "cruise src; true" } }',
 };
 
@@ -160,6 +161,7 @@ test('a check that nothing starts, or whose failure is let through, holds nothin
   const checkedBy = (check) =>
     problemOf({ lines: { Written: { check: [check], 'no hole known': true } } });
   assert.match(checkedBy('scripts/checks/api/left-out.mjs'), /nothing starts it/);
+  assert.match(checkedBy('scripts/checks/api/left-out/a-rule.mjs'), /nothing starts it/);
   assert.match(checkedBy('app/package.json#arch'), /passes when it fails/);
   assert.match(checkedBy('app/package.json#lint'), /passes when it fails/);
 });

@@ -1,8 +1,6 @@
-import { INNER, MODULE, modulesIn } from '../../../../packages/tsconfig/depcruise/api-modules.cjs';
+import { INNER, modulesIn } from '../../../../packages/tsconfig/depcruise/api-modules.cjs';
 import { SourceFile } from '../../../lib/source-file.mjs';
 import { LAYERS } from './layout.mjs';
-
-const MODULE_OF = new RegExp(`^(${MODULE})/`);
 
 /** Whether the module of this path is inside another one, and so holds none itself. */
 export const isInner = (module) => module.includes(`/${INNER}/`);
@@ -52,15 +50,13 @@ export class ApiTree {
     return this.#files;
   }
 
-  /** The files of the modules. One in a `modules/`, beside those it holds, is of none. */
+  /** The files of the modules. One loose in a `modules/`, or in one too deep, is of none. */
   get moduleFiles() {
-    const folders = new Set(this.modules);
-    return this.files.filter(({ path }) => folders.has(this.#moduleOf(path)));
-  }
-
-  #moduleOf(path) {
-    const [, module] = MODULE_OF.exec(path.slice(this.src.length + 1)) ?? [];
-    return `${this.src}/${module}`;
+    return this.modules.flatMap((module) =>
+      this.files.filter(
+        ({ path }) => path.startsWith(`${module}/`) && !path.startsWith(`${module}/${INNER}/`),
+      ),
+    );
   }
 }
 

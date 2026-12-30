@@ -2,9 +2,9 @@ import { basename } from 'node:path';
 import { Rule } from '../../../lib/rule-check.mjs';
 import { emptyFolder } from './api-tree.mjs';
 import { misnamedFiles } from './layer-files.mjs';
+import { KEBAB_CASE } from './layout.mjs';
 
 const CONTROLLER = '.http.controller.ts';
-const KEBAB_CASE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** What a file of a slice may end in, by what the slice is. */
 const endingsOf = (kind) => [`.${kind}.ts`, `.${kind}-handler.ts`, CONTROLLER, '.request.dto.ts'];

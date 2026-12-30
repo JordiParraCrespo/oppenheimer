@@ -24,7 +24,7 @@ class Licence extends Rule {
 
 class Layout extends RuleCheck {
   name = 'Layout';
-  rules = [Licence, NoTodo];
+  rules = [NoTodo, Licence];
   debtFile = 'debt.mjs';
 
   read() {

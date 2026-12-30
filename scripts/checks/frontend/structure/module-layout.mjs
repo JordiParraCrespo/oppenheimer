@@ -115,10 +115,10 @@ export class ModuleLayout extends Rule {
       const inModule = path.slice(module.length + 1);
       if (/^index\.tsx?$/.test(name)) {
         yield { path, says: 'no barrels inside a module; import the file by its path' };
-      } else {
-        const says = placeProblem(inModule);
-        if (says) yield { path, says };
+        continue;
       }
+      const says = placeProblem(inModule);
+      if (says) yield { path, says };
       const frame = name.endsWith('.tsx') && strayDialog(inModule, file.text);
       if (frame) {
         yield {

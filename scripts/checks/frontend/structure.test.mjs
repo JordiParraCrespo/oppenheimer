@@ -110,6 +110,55 @@ test('a fixed limit in a client, the product package included, is reported unles
   assert.equal(bounded.status, 0, bounded.report);
 });
 
+test('a fixed limit is reported in every client of the API', () => {
+  const files = ['extension', 'cli', 'mcp'].map((app) => `apps/${app}/src/hosts.ts`);
+  const extra = Object.fromEntries(files.map((path) => [path, 'const all = { limit: 100 };\n']));
+  const { report } = check({}, extra);
+  for (const path of files) assert.ok(report.includes(`${path}:1: a fixed \`limit\``), path);
+});
+
+test('a package without its documents, or whose map leads to no rule, is reported', () => {
+  const roots = [
+    'apps',
+    'packages',
+    ...['backend', 'go', 'frontend'].map((one) => `packages/${one}`),
+  ];
+  const bare = [...roots, 'packages/frontend/design-system'].map((root) => `${root}/gadget`);
+  const { report } = check(
+    { 'package.json': '{}', 'README.md': '', 'AGENTS.md': 'Read the code.\n' },
+    Object.fromEntries(bare.map((path) => [`${path}/package.json`, '{}'])),
+  );
+  for (const path of bare)
+    for (const name of ['README.md', 'AGENTS.md'])
+      assert.ok(report.includes(`${path}: missing ${name}`), `${path} ${name}`);
+  assert.match(report, /apps\/web\/AGENTS\.md: links no rule file/);
+});
+
+test("the kernel's own `core` is no module that an app may have", () => {
+  const { report } = check(
+    { 'src/core/screens/core.tsx': 'export function Core() {}\n' },
+    {
+      ...onThePhone({ 'features/core/screens/core.tsx': 'export function Core() {}\n' }),
+      'packages/frontend/core/src/modules/core/errors.ts': '',
+    },
+  );
+  assert.match(report, /apps\/web\/src\/core: a directory of src\//);
+  assert.match(report, /apps\/mobile\/features\/core: not a module of/);
+});
+
+test("a feature's test helper is held to the same: a query is not held for one section", () => {
+  const { report } = checkPhone({
+    'features/things/__tests__/things-harness.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
+import { ThingList } from '../sections/thing-list';
+export function Harness() {
+  const things = useThings();
+  return <ThingList rows={things.data} />;
+}
+`,
+  });
+  assert.match(report, /things-harness\.tsx: subscribes to `things`/);
+});
+
 test('a screen that subscribes only to feed one section is reported', () => {
   const { status, report } = checkPhone({
     'features/things/screens/things.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
@@ -952,11 +1001,12 @@ test("a component in an app's types/ is no declaration and is reported", () => {
   assert.match(report, /apps\/web\/src\/types: the code of apps\/web\/src is in/);
 });
 
+const FENCED = ['useQuery', 'useQueries', 'useSuspenseQuery', 'useSuspenseQueries'];
 test("a product query hook on TanStack's own useQuery is reported; the core's passes", () => {
   const { report } = check(
     {},
     {
-      'packages/frontend/consumer/src/react/things.queries.ts': `import { useMutation, useQuery } from '@tanstack/react-query';
+      'packages/frontend/consumer/src/react/things.queries.ts': `import { useMutation, ${FENCED.join(', ')} } from '@tanstack/react-query';
 export const useThings = () => useQuery({ queryKey: ['things'], queryFn: () => [] });
 `,
       'packages/frontend/consumer/src/react/other.queries.ts': `import { useQuery } from '@oppenheimer/frontend-core/react';
@@ -965,7 +1015,7 @@ export const useOther = () => useQuery({ queryKey: ['other'], queryFn: () => [] 
 `,
     },
   );
-  assert.match(report, /things\.queries\.ts: imports useQuery from @tanstack\/react-query/);
+  for (const hook of FENCED) assert.ok(report.includes(`things.queries.ts: imports ${hook} from`));
   assert.doesNotMatch(report, /other\.queries\.ts/);
 });
 test('a poll is LIVE_POLL: a raw refetchInterval fails, a hook that spreads pollWhile passes', () => {
@@ -1043,6 +1093,19 @@ test('a scroller around a centred column is reported, through cn() too; a scroll
   });
   assert.equal(rebuilt.status, 1);
   assert.match(rebuilt.report, /screens\/thing\.tsx: an element that scrolls around a centred/);
+
+  const underAHeader = check({
+    'src/things/screens/thing.tsx': `export function ThingScreen() {
+  return (
+    <div className="overflow-y-auto">
+      <div>things</div>
+      <div className="mx-auto max-w-180">thing</div>
+    </div>
+  );
+}
+`,
+  });
+  assert.match(underAHeader.report, /an element that scrolls around a centred/);
 
   const throughCn = check({
     'src/things/screens/thing.tsx': `import { cn } from '@/lib/cn';

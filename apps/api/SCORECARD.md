@@ -281,9 +281,6 @@ specs | xargs grep -hvE '^\s*(\*|//|/\*)' | grep -oE '\bas (unknown as|never\b|a
 node scripts/checks/repo/duplication.mjs
 ```
 
-The `kind:` count also lists two kinds the checker raises about the ledger
-itself, once each. They are not entries.
-
 **To refresh this page**: merge the target into the branch, run the block, move
 the "After" commit, and move each finished row from *pending* to *shipped* with
 its pull request. Then check every relative link and heading anchor in the

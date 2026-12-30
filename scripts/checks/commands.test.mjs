@@ -103,6 +103,12 @@ test('the API structure names a loose file in a module', async (t) => {
   await fails(t, new ApiStructure(checkout), /apps\/api\/src\/gadget\/loose\.ts: a module root/);
 });
 
+test('the API structure has nothing to say of a repository without the API', async (t) => {
+  const { code, out } = await ran(t, new ApiStructure(checkoutOf(t, { 'README.md': '' })));
+  assert.equal(code, EXIT.passed);
+  assert.match(out, /not part of this project/);
+});
+
 test('the frontend structure names a feature that is no module, and a debt that is paid', async (t) => {
   const checkout = checkoutOf(t, { 'apps/mobile/features/gadget/lib/a.ts': '' });
   const err = await fails(t, new FrontendStructure(checkout), /features\/gadget: not a module of/);

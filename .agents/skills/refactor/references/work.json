@@ -96,7 +96,7 @@
     "id": "REF-016",
     "title": "Guard API production imports",
     "scope": "scripts/",
-    "task": "In scripts/checks/api/structure.mjs and its tests only, reject production imports and re-exports of API specs or __tests__ helpers. Check existing dependency rules first and close only uncovered cases. Use syntax-aware checks, cover relative paths, type-only imports, valid test consumers, comments and lookalike names. Run against the full API. No new exceptions or unrelated ledger edits."
+    "task": "In scripts/checks/api/structure.mjs, its rules in scripts/checks/api/structure/ and its tests only, reject production imports and re-exports of API specs or __tests__ helpers. Check existing dependency rules first and close only uncovered cases. Use syntax-aware checks, cover relative paths, type-only imports, valid test consumers, comments and lookalike names. Run against the full API. No new exceptions or unrelated ledger edits."
   },
   {
     "id": "REF-017",
@@ -442,7 +442,7 @@
     "scope": "apps/api/src/hosts/",
     "also": [
       "apps/api/src/pull-requests/",
-      "scripts/checks/api/structure.mjs"
+      "scripts/checks/api/structure/ledger.mjs"
     ],
     "task": "Finish both mapper extractions. Move host timeline event interpretation to its true owner, separate remaining read projections by responsibility, and keep cursor bytes stable. In pull requests separate remaining decision and analytics logic from DTO construction. Bring oversized mappers under existing caps without mechanical file splits. Keep current tests for timestamps, ordering, unavailable reads and response JSON. Retire only the resolved Hosts and Pull Requests ledger entries. Correct stale reasons for residual entries.",
     "after": [
@@ -454,7 +454,7 @@
     "title": "Automation mapper boundaries",
     "scope": "apps/api/src/automations/",
     "also": [
-      "scripts/checks/api/structure.mjs"
+      "scripts/checks/api/structure/ledger.mjs"
     ],
     "task": "Close both automation mapper size exceptions by moving subject and workspace-limit rules, launch construction and remaining decisions to appropriate owner policies and factories. Preserve the existing extracted cause policy and time behavior. Compare trigger previews, history, session launch arguments and DTO snapshots. Remove only resolved automation ledger entries and correct any stale rationale.",
     "after": [
@@ -466,7 +466,7 @@
     "title": "Bot message and tool mapper boundaries",
     "scope": "apps/api/src/bots-chat/",
     "also": [
-      "scripts/checks/api/structure.mjs"
+      "scripts/checks/api/structure/ledger.mjs"
     ],
     "task": "Separate bot GitHub rendering, session planning and decisions, and persisted bot-message readers from DTO translation. Preserve byte-identical tool text, limits, ordering and JSON compatibility. Move the four listed bot goal, loop, suggestion and question response constructions into owner mappers. Use existing layers and avoid #1385 files. Require representative golden fixtures, relevant evals and no changed model behavior. Remove only resolved Bots Chat ledger rows.",
     "after": [
@@ -480,7 +480,7 @@
     "scope": "apps/api/src/github/",
     "also": [
       "apps/api/src/telegram/",
-      "scripts/checks/api/structure.mjs"
+      "scripts/checks/api/structure/ledger.mjs"
     ],
     "task": "Move add, check and rename GitHub token and Telegram owner-link response construction into owner mappers. Keep controllers thin, preserve Swagger metadata, error codes, transport contracts and response omission behavior. Verify all four with offline fixtures and HTTP assertions. Retire corresponding ledger entries only after the actual paths pass the checker.",
     "after": [
@@ -497,7 +497,7 @@
       "packages/frontend/api-client/",
       "packages/frontend/consumer/",
       "apps/api/ARCHITECTURE.md",
-      "scripts/checks/api/structure.mjs"
+      "scripts/checks/api/structure/ledger.mjs"
     ],
     "task": "Use the REF-057 inventory. Implement compatible opt-in paged reads for Hosts and pairing tokens, inbox marks and bot notices or approvals using the repository pagination and composition conventions. Bound queries at the source, retain scope predicates and stable unique ordering. Preserve existing legacy routes and array clients without silent truncation. Migrate appropriate existing consumer data access, regenerate API client, verify tied-page traversal, beyond-cap access, counts and rollback. Never drop a legacy ledger row while that path remains unbounded. Document residual contracts and migration order. Do not silently change other lists or UI.",
     "after": [
@@ -536,7 +536,7 @@
       "packages/backend/README.md",
       ".agents/rules/nestjs-architecture.md",
       ".agents/rules/testing-backend.md",
-      "scripts/checks/api/structure.mjs"
+      "scripts/checks/api/structure/ledger.mjs"
     ],
     "task": "Verify the combined branch against all completed campaign outcomes. Write a detailed contributor guide linked from API architecture and update affected owner rules with actual examples. Document module ownership, query and pagination patterns, mapper placement, typed fixtures, time, money, logs, catalog errors, SDK ports, tests and rollback. Reconcile stale exception reasons without hiding debt. Recount against the original 38 entries and name every residual item and dependency. No new behavior. Run full local CI against the integration base, architecture, duplication and relevant evals. Report actual results.",
     "after": [

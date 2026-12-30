@@ -146,5 +146,8 @@ export const DISSOLVED_DIRS = {
     'a controller belongs to the one use case it serves, under commands/<use-case>/ or queries/<use-case>/',
 };
 
+/** How a use case is named, and a capability that a layer's files are sorted under. */
+export const KEBAB_CASE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 /** The front door of one use case, in the folder of its slice. */
 export const SLICE_CONTROLLER = /\/(commands|queries)\/[^/]+\/[^/]+\.http\.controller\.ts$/;

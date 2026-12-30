@@ -77,7 +77,10 @@ function importedInFeature(file) {
  */
 export function componentsOf(tree, app) {
   if (app.features) {
-    return tree.sources(join(app.app, app.features)).map((file) => ({
+    const files = tree
+      .filesUnder(join(app.app, app.features))
+      .filter(({ isTypeScript, isSpec }) => isTypeScript && !isSpec);
+    return files.map((file) => ({
       file,
       alias: app.app,
       takesProps: PURE_KINDS.includes(file.path.split('/').at(-2)),

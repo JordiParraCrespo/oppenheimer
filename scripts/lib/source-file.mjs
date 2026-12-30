@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 
-/** A file of a checkout, by its path from the root. It is read once, by the first rule that asks for its text. */
+/** A file of a checkout, by its path from the root. Its text is read when a rule first asks for it, and kept. */
 export class SourceFile {
   #checkout;
   #text;

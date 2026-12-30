@@ -1,7 +1,7 @@
 import { Rule } from '../../../lib/rule-check.mjs';
 import { misplacedIn } from './file-kinds.mjs';
 
-export const KINDS = [
+const KINDS = [
   'screens',
   'sections',
   'dialogs',

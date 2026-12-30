@@ -56,8 +56,9 @@ One incident is a bug fix, not a class.
    file in `scripts/practices/`. `scripts/practices/README.md` says how to
    write and test one, and how its ledger lets the old breaches stand and
    fails a new one. Three kinds of rule have a check that sees more:
-   - the layout of a module or a feature: `scripts/checks/api/structure.mjs`,
-     `scripts/checks/frontend/structure.mjs`;
+   - the layout of a module or a feature: a class in
+     `scripts/checks/api/structure/` or `scripts/checks/frontend/structure/`,
+     listed in the `structure.mjs` beside that folder;
    - what only the running API or its schema knows: a coverage spec under
      `apps/api/src/__tests__/`;
    - Go: a test under `apps/runner/internal/arch/`.

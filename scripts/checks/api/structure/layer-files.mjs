@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
 import { Rule } from '../../../lib/rule-check.mjs';
 import { emptyFolder } from './api-tree.mjs';
-import { DISSOLVED_DIRS, LAYERS } from './layout.mjs';
+import { DISSOLVED_DIRS, KEBAB_CASE, LAYERS } from './layout.mjs';
 
 /** The files directly in `folder` that have none of the names it admits. */
 export function* misnamedFiles(tree, folder, { files, what }) {
@@ -31,7 +31,7 @@ export function* misnamedFiles(tree, folder, { files, what }) {
  */
 function isCapability(name) {
   const isKept = Object.values(LAYERS).some(({ dirs }) => dirs && name in dirs);
-  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && !DISSOLVED_DIRS[name] && !LAYERS[name] && !isKept;
+  return KEBAB_CASE.test(name) && !DISSOLVED_DIRS[name] && !LAYERS[name] && !isKept;
 }
 
 /** What a folder inside a layer may hold, by the spec of the folder around it; undefined for one that has no place there. */

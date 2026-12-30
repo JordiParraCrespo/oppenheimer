@@ -13,8 +13,6 @@
  * Why: two pickers sent `{ limit: 100 }` and could not reach the 101st project,
  * and the Analytics sessions table drew a pager over a list the API sent whole
  * and capped at 500. Both looked right with the ten rows a local stack holds.
- *
- * Pure: takes a file's source, answers `{ line, kind, message }` per problem.
  */
 import { isCommentLine } from '../../../../.agents/hooks/file-kinds.mjs';
 import { FileRule } from '../../../lib/rule-check.mjs';
@@ -36,6 +34,7 @@ function noteAbove(lines, index) {
   return null;
 }
 
+/** What is wrong in a file's source, as `{ line, kind, message }`. */
 export function listReadProblems(source) {
   const lines = source.split('\n');
   const problems = [];

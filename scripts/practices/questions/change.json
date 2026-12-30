@@ -170,12 +170,13 @@
       "packages/frontend/design-system/{web,mobile}/scripts/check-exports.mjs",
       "scripts/checks/api/{structure,module-graph,public-api,prompt-strings}.mjs",
       "scripts/checks/{frontend/structure,repo/comments}.mjs",
+      "scripts/checks/{api,frontend}/structure/!(*.test|app-components|declared-units|module-layout|react-effects).mjs",
       "scripts/checks/repo/{dependency-map.json,environment-coverage.test.mjs}",
       "scripts/practices/unscoped-read.mjs",
       "scripts/checks/frontend/**/*debt.mjs"
     ],
     "adds": [
-      "\\b(reason|why):( |$)|\\bcount: \\d|_CAP = \\d|^ +\\w+: \\d+,",
+      "\\b(reason|why):( |$)|\\bpath: '|\\bcount: \\d|_CAP = \\d|^ +\\w+: \\d+,",
       "^\\s*'[^']+':( ['\"{\\[A-Z]|$)|^( {6}|  [A-Z]+_)\\w+: (['\"][^'\"]* |[A-Z_]+,$)|^  [a-z]\\w*: '[^']* ",
       "^\\s*\\[?'[@/\\w][\\w@./*-]+( [\\w.]+)?',|^\\s*/.*/,$",
       "^const [A-Z_]+ = (new Set\\()?\\['|^var \\w+ = \\[\\]string\\{\"|: \\['",
@@ -196,7 +197,7 @@
       "packages/frontend/design-system/{web,mobile}/oxlint.design.json",
       "{apps/web/vite.config.ts,apps/mobile/app.config.ts}",
       "apps/runner/internal/arch/*_test.go",
-      "scripts/checks/frontend/structure/{module-layout,react-effects}.mjs",
+      "scripts/checks/frontend/structure/{app-components,declared-units,module-layout,react-effects}.mjs",
       "scripts/practices/questions/*.json",
       "scripts/practices/**/!(*.test).mjs"
     ],

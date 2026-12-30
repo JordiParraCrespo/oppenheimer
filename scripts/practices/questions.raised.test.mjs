@@ -543,7 +543,7 @@ const RAISES = {
     ],
     // An exception can be a line of the check itself.
     [
-      'scripts/checks/api/structure.mjs',
+      'scripts/checks/api/structure/clock.mjs',
       [
         "    if (module === 'hosts') fail(path);",
         "    if (module !== 'hosts') fail(path);",
@@ -557,7 +557,7 @@ const RAISES = {
       ],
     ],
     [
-      'scripts/checks/frontend/structure.mjs',
+      'scripts/checks/frontend/structure/apps.mjs',
       ["      src: ['lib', 'routes', 'utils'],", "    keeps: { '.': ['app', 'utils.ts'] },"],
     ],
   ],

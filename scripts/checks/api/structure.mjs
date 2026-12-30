@@ -15,8 +15,8 @@
  *    infrastructure/
  *  - a module too large to read holds smaller ones in its `modules/`, each cut
  *    like any other and holding none itself
- *  - every other file lives in one of the layer directories below, and its
- *    name says which layer it is in
+ *  - every other file lives in one of the layer directories of
+ *    `structure/layout.mjs`, and its name says which layer it is in
  *  - a use case is a directory under commands/ or queries/, and every file in
  *    it is named after it, and so is its controller's class
  *  - there is no services/ bucket: a thing is domain logic, a port, an
@@ -30,7 +30,8 @@
  *  - a GET that answers a bare array names what keeps it small; a list the
  *    workspace grows is paged
  *  - time is worked out with `Time` and `Duration`: a raw `Date.now()` is read
- *    only in the files named here, and never added to or subtracted from
+ *    only in the files that `structure/clock-readers.mjs` names, and never added
+ *    to or subtracted from
  *
  * Each rule is a class in `structure/`, which says why; `structure/layout.mjs` is
  * the shape itself, and `structure/ledger.mjs` what is known to break it.

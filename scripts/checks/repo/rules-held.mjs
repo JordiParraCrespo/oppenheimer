@@ -120,6 +120,10 @@ function isThere(check, read) {
 
 const REPOSITORY_CHECK = /^scripts\/checks\/[\w-]+\/[\w-]+\.mjs$/;
 
+/** The check that starts it, for a rule in the folder beside one: `structure.mjs`, for `structure/clock.mjs`. */
+const startedAs = (path) =>
+  path.replace(/^(scripts\/checks\/[\w-]+\/[\w-]+)\/[\w-]+\.mjs$/, '$1.mjs');
+
 /** What a command that failed is followed by where the next one hides it: `a || true`, `a; b`. */
 const LETS_FAILURE_PASS = /\|\||;/;
 
@@ -129,8 +133,8 @@ function flawOf(check, read) {
     return 'there is no such check: name the one that does (`<file>` or `<file>#<name in it>`), or say what holds it now';
   }
   const [path, name] = splitRule(check);
-  const isStarted = ['package.json', PLAN].some((file) => read(file)?.includes(path));
-  if (REPOSITORY_CHECK.test(path) && !isStarted) {
+  const isStarted = ['package.json', PLAN].some((file) => read(file)?.includes(startedAs(path)));
+  if (REPOSITORY_CHECK.test(startedAs(path)) && !isStarted) {
     return `nothing starts it: put it back into the script of \`package.json\` or the step of \`${PLAN}\` that did`;
   }
   const command = path.endsWith('package.json') ? JSON.parse(read(path)).scripts?.[name] : '';
