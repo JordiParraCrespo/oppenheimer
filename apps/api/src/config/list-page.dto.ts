@@ -1,7 +1,6 @@
-import { applyDecorators, type Type } from '@nestjs/common';
+import { applyDecorators } from '@nestjs/common';
 import { ApiQuery } from '@nestjs/swagger';
 import { listPageMetaSchema } from '@oppenheimer/api-contracts/common';
-import { PaginatedResponseDto } from '@oppenheimer/backend-core';
 import type { KeysetCursor } from '@oppenheimer/backend-ddd';
 import { LIST_PAGE_DEFAULT, listPageSchema, PAGINATION } from '@oppenheimer/shared';
 import { createZodDto } from 'nestjs-zod';
@@ -31,11 +30,6 @@ export function ApiListPageQuery() {
 
 /** Where a walk down a list stands. */
 export class ListPageMetaDto extends createZodDto(listPageMetaSchema) {}
-
-/** `{ data, meta }` of a list walked by key, as the base of the module's own page DTO. */
-export function ListPageResponseDto<Item>(item: Type<Item>) {
-  return PaginatedResponseDto(item, ListPageMetaDto);
-}
 
 /** A page as the wire answers it, each row through the module's own `toItem`. */
 export function toListPageResponse<Row, Item>(
