@@ -52,6 +52,44 @@ describe('ChatQuestionPicker', () => {
     expect(field().value).toBe('later');
   });
 
+  // What breaks this: a card that arrives while the person writes a message
+  // taking the focus, so the next letter of it is sent as the answer.
+  it('leaves the focus with a message being written, and takes it from an empty field', () => {
+    const picker = (
+      <ChatQuestionPicker
+        questions={[asks('Ship it?')]}
+        onAnswer={() => true}
+        onDismiss={() => true}
+      />
+    );
+    const composer = document.createElement('textarea');
+    document.body.append(composer);
+    composer.value = 'please ';
+    composer.focus();
+    render(picker);
+    expect(document.activeElement).toBe(composer);
+    cleanup();
+    composer.value = '';
+    composer.focus();
+    render(picker);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Yes/ }));
+    composer.remove();
+  });
+
+  it('keeps the answers when a dismissal did not go through', () => {
+    render(
+      <ChatQuestionPicker
+        card={card}
+        questions={[asks('Ship it?')]}
+        onAnswer={() => true}
+        onDismiss={() => false}
+      />,
+    );
+    fireEvent.change(field(), { target: { value: 'a long answer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'common.chat.question.dismiss' }));
+    expect(field().value).toBe('a long answer');
+  });
+
   // What breaks this: Next becoming a disabled Send under the focus, which
   // drops it to the page, where a letter picks nothing.
   it('goes on taking the options’ keys after Next', () => {

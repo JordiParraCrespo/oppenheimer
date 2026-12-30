@@ -629,9 +629,14 @@ export class SessionChat {
     return true;
   }
 
-  /** Stops the agent's turn: Escape, as in its terminal. */
-  interrupt(): void {
-    this.type?.(ESCAPE);
+  /**
+   * Stops the agent's turn: Escape, as in its terminal. False when nothing is
+   * connected to type it, or the source cannot stop a turn: it goes on.
+   */
+  interrupt(): boolean {
+    if (!this.type || !this.state.interruptible) return false;
+    this.type(ESCAPE);
+    return true;
   }
 
   /**

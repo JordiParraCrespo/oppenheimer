@@ -66,7 +66,7 @@ function DecisionCard({
   count: number;
   /** The choices are lettered: A picks the first, as 1 does. */
   lettered?: boolean;
-  /** Focus the first choice once mounted. */
+  /** Focus the first choice once mounted, unless the person is mid-sentence in a field. */
   autoFocus?: boolean;
   /**
    * Which of several requests the card shows. When it changes and takes the
@@ -80,7 +80,7 @@ function DecisionCard({
   const ref = React.useRef<HTMLDivElement>(null);
   const shown = React.useRef(step);
   React.useEffect(() => {
-    if (autoFocus) focusFirstChoice(ref.current);
+    if (autoFocus && !midSentence(document.activeElement)) focusFirstChoice(ref.current);
   }, [autoFocus]);
   React.useEffect(() => {
     if (shown.current === step) return;
@@ -126,6 +126,12 @@ function DecisionCard({
       {children}
     </div>
   );
+}
+
+/** Whether the person is writing in a field: a card that took the focus then would read the next letter as a pick. */
+function midSentence(focused: Element | null): boolean {
+  if (focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement) return focused.value.trim() !== '';
+  return focused instanceof HTMLElement && focused.isContentEditable && focused.textContent?.trim() !== '';
 }
 
 function focusFirstChoice(card: HTMLElement | null) {

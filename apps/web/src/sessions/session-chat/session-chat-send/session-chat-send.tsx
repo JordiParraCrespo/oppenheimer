@@ -213,10 +213,7 @@ export function SessionChatSend({
             if (went) onSent();
             return went;
           }}
-          onDismiss={() => {
-            chat.interrupt();
-            return true;
-          }}
+          onDismiss={() => chat.interrupt()}
         />
       ) : null}
       {permission && agent ? (

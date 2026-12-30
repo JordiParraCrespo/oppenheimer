@@ -127,7 +127,7 @@ describe('CloudChatFeed', () => {
     const stop = feed.start();
 
     chat.send('First line\nsecond line');
-    chat.interrupt();
+    expect(chat.interrupt()).toBe(false);
     await vi.advanceTimersByTimeAsync(500);
     // Breaks if the paste marks reach the agent, Escape is sent as text, or
     // a message goes as one reply per piece the chat typed.
