@@ -171,7 +171,9 @@ test('a file that tests outside its package read selects the packages of those t
     ['packages/backend/core/package.json', ['@oppenheimer/tsconfig']],
     ['packages/backend/ddd/package.json', ['@oppenheimer/tsconfig']],
     ['packages/shared/src/sessions/question-keys.ts', ['@oppenheimer/e2e']],
+    ['packages/shared/src/sessions/question-picker.ts', ['@oppenheimer/e2e']],
     ['packages/shared/src/sessions/zcode-question.ts', ['@oppenheimer/e2e']],
+    ['packages/shared/src/sessions/terminal-cells.ts', ['@oppenheimer/e2e']],
   ]) {
     assert.deepEqual(classify([file]), { global: [], lintOnly: [], owners }, file);
   }

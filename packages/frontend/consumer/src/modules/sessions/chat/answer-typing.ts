@@ -113,7 +113,8 @@ export async function typeCheckedAnswer(answer: CheckedAnswerKeys): Promise<void
       const moved = then.edge !== now.edge;
       return picks ? moved || then.rows.join('\n') !== now.rows.join('\n') : moved;
     };
-    const within = key === String(now.onOption) ? UNSEEN_MS : TAKEN_WITHIN_MS;
+    // In a full box that reading may be wrong, so the key went, and may show nothing.
+    const within = key === String(now.onOption) ? SHOWN_WITHIN_MS : TAKEN_WITHIN_MS;
     const taken = await sees(() => !stands() || acted(), within);
     // In a full box two options can share a row, which then says nothing of
     // the second: the review does.

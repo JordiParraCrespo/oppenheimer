@@ -307,6 +307,15 @@ describe("ZCode's question", () => {
       const { sent, dropped } = await answered([five, SIZE], [pick(at), pick(1)], host);
       expect([sent, dropped]).toEqual([[five.options[at]?.label, 'Large'], []]);
     }
+    // One it reads as on already gets its key, and a slow host the time to draw it.
+    const drops = (_: string, __: number, since: number) => since < 1000;
+    const slow = await answered([five], [pick(1)], {
+      covers: true,
+      before: ['3'],
+      late: 1000,
+      drops,
+    });
+    expect(slow.sent).toEqual(['Blue']);
   });
 
   // What breaks this: an answer that is refused each time it is given, once its
