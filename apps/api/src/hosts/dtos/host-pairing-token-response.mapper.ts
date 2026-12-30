@@ -19,11 +19,11 @@ export class HostPairingTokenResponseMapper
     dto.prefix = entity.prefix;
     dto.createdFromIp = entity.createdFromIp;
     dto.redeemedFromIp = entity.redeemedFromIp;
-    dto.expiresAt = entity.expiresAt;
-    dto.revokedAt = entity.revokedAt;
-    dto.redeemedAt = entity.redeemedAt;
+    dto.expiresAt = entity.expiresAt.toISOString();
+    dto.revokedAt = entity.revokedAt?.toISOString() ?? null;
+    dto.redeemedAt = entity.redeemedAt?.toISOString() ?? null;
     dto.redeemedHostId = entity.redeemedHostId;
-    dto.createdAt = entity.createdAt;
+    dto.createdAt = entity.createdAt.toISOString();
     return dto;
   }
 

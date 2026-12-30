@@ -48,6 +48,7 @@ import {
   toolDecision,
 } from '../../domain/approvals/bot-tool-permission.policy';
 import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
+import { MAIL_DRAFT_DATA_KEY } from '../../domain/messages/bot-mail-draft.policy';
 import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.policy';
 import { VISUAL_DATA_KEY } from '../../domain/messages/bot-visual.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
@@ -63,7 +64,6 @@ import type { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import type { BotAutoReviewer } from '../approvals/bot-auto-reviewer.factory';
 import type { BotRuleReviewer } from '../approvals/bot-rule-reviewer.factory';
-import { MAIL_DRAFT_DATA_KEY } from '../mail/bot-mail-text.policy';
 
 /**
  * What a tool's call acts with: the owner's scope, the bot, the turn, the

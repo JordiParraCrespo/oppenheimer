@@ -1,10 +1,11 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { InviteMemberDto } from '@oppenheimer/shared';
+import type { Invitation } from '../domain/invitation.types';
 import type { InvitationResponseDto } from '../dtos/organization.response.dto';
 
 /** An accepted invitation, and the account whose membership it created. */
 export interface AcceptedInvitation {
-  invitation: InvitationResponseDto;
+  invitation: Invitation;
   userId: string;
 }
 

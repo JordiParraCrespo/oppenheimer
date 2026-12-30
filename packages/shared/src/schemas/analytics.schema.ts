@@ -86,6 +86,9 @@ export type AnalyticsToolsQueryDto = z.infer<typeof analyticsToolsQuerySchema>;
  */
 export const TOOL_FAILURE_RATE_MIN_CALLS = 5;
 
+/** How many rows each of the Tools page's ranked lists holds. */
+export const TOOL_RANKED_ROWS = 8;
+
 /**
  * `GET /analytics/tools/breakdown`: one page of every tool called over a
  * range, most calls first.

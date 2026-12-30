@@ -2,7 +2,7 @@ import { Controller, Get, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import { PERMISSION_GROUPS, type Scope } from '@oppenheimer/shared';
+import type { Scope } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -10,6 +10,7 @@ import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.type
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PermissionCatalogResponseDto } from '../../dtos/permission-catalog.response.dto';
+import { PermissionCatalogResponseMapper } from '../../dtos/permission-catalog-response.mapper';
 import { FindGrantablePermissionsQuery } from './find-grantable-permissions.query';
 
 @ApiTags('API tokens')
@@ -42,6 +43,6 @@ export class FindGrantablePermissionsHttpController {
       }),
     );
 
-    return { groups: PERMISSION_GROUPS, grantable };
+    return PermissionCatalogResponseMapper.toResponse(grantable);
   }
 }

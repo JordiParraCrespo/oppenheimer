@@ -91,13 +91,41 @@ const BLOCK_MORE = /^Click to (?:expand|collapse)\s*$/;
 const BESIDE = permissionPromptOf('opencode')?.across?.beside;
 
 /**
- * What the shell call in flight printed on OpenCode's screen; it draws a bar
- * that moves where the others draw words, so there is no verb.
+ * OpenCode's footer while it waits to try a failed request again: the bar that
+ * moves, why it failed, then "[retrying in 4s attempt #2]". A narrow screen
+ * wraps it with the bar over the words' spaces and the end of each row lost, so
+ * only the first row's words are whole.
+ */
+const RETRY_BAR = /^\s*[⬝■]/u;
+const RETRYING = /\[re[a-z]*(?:\s+(?:in\s+)?(~?\d+\s?[a-z]+(?:\s\d+[hms])?))?/u;
+const RETRY_ROWS = 6;
+const RETRY_CHARS = 120;
+
+function openCodeRetry(rows: readonly string[]): ChatActivity | null {
+  let at = rows.length - 1;
+  while (at >= 0 && !RETRY_BAR.test(rows[at] ?? '')) at--;
+  if (at < 0) return null;
+  const footer = rows.slice(at, at + RETRY_ROWS).map((row) => row.replace(/[⬝■]/gu, ' ').trim());
+  const match = RETRYING.exec(footer.join(' '));
+  const why = (footer[0] ?? '')
+    .replace(/\s*\[re.*$/u, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[.,]$/, '');
+  if (!match || why === '') return null;
+  const verb = Array.from(why).slice(0, RETRY_CHARS).join('');
+  return { verb, detail: match[1] ? `retrying in ${match[1]}` : 'retrying' };
+}
+
+/**
+ * Why OpenCode waits to try again, or what the shell call in flight printed on
+ * its screen; it draws a bar that moves where the others draw words, so a call
+ * has no verb.
  */
 function readOpenCode(rows: readonly string[]): ChatActivity | null {
-  const block = (BESIDE ? cutColumn(rows, BESIDE) : rows).map((row) =>
-    BLOCK_ROW.exec(row.trimEnd()),
-  );
+  const screen = BESIDE ? cutColumn(rows, BESIDE) : rows;
+  const retry = openCodeRetry(screen);
+  if (retry) return retry;
+  const block = screen.map((row) => BLOCK_ROW.exec(row.trimEnd()));
   for (let index = rows.length - 1; index >= 0; index--) {
     const header = BLOCK_HEADER.exec(block[index]?.[1] ?? '');
     if (!header) continue;

@@ -20,13 +20,13 @@ import { BotCheckBackToolsFactory } from '../../apps/api/src/bots-chat/applicati
 import { BotGoalToolsFactory } from '../../apps/api/src/bots-chat/application/follow-ups/bot-goal-tools.factory';
 import { BotLoopToolsFactory } from '../../apps/api/src/bots-chat/application/follow-ups/bot-loop-tools.factory';
 import { BotVisualToolsFactory } from '../../apps/api/src/bots-chat/application/messages/bot-visual-tools.factory';
-import { BotNoticeToolsFactory } from '../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
 import { BotFormToolsFactory } from '../../apps/api/src/bots-chat/application/questions/bot-form-tools.factory';
 import { BotQuestionToolsFactory } from '../../apps/api/src/bots-chat/application/questions/bot-question-tools.factory';
 import { BotSkillToolsFactory } from '../../apps/api/src/bots-chat/application/skills/bot-skill-tools.factory';
 import { BotGuideToolsFactory } from '../../apps/api/src/bots-chat/application/tools/bot-guide-tools.factory';
 import { BotSelfToolsFactory } from '../../apps/api/src/bots-chat/application/tools/bot-self-tools.factory';
 import { alwaysLoaded } from '../../apps/api/src/bots-chat/application/tools/bot-toolbox.factory';
+import { BotNoticeToolsFactory } from '../../apps/api/src/bots-chat/modules/work/application/notices/bot-notice-tools.factory';
 import {
   claudeSystemPrompt,
   DEFER_TOOLS_ABOVE_CHARS,

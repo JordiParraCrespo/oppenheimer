@@ -18,6 +18,19 @@ export type PullRequestScope = (typeof PULL_REQUEST_SCOPES)[number];
 export const PULL_REQUEST_QUEUES = ['all', ...PULL_REQUEST_SCOPES] as const;
 export type PullRequestQueueName = (typeof PULL_REQUEST_QUEUES)[number];
 
+/** What holds a pull request back from its merge; the console words each. */
+export const PULL_REQUEST_MERGE_BLOCKERS = [
+  'draft',
+  'conflicts',
+  'checks_failing',
+  'checks_running',
+  'checks_unavailable',
+  'changes_requested',
+  'behind',
+  'approval_required',
+] as const;
+export type PullRequestMergeBlocker = (typeof PULL_REQUEST_MERGE_BLOCKERS)[number];
+
 /** How much reading a change needs, decided by the lane policy. */
 export const PULL_REQUEST_LANES = ['deep', 'medium', 'quick'] as const;
 export type PullRequestLane = (typeof PULL_REQUEST_LANES)[number];

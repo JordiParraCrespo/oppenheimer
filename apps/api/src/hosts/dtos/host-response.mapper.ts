@@ -63,15 +63,15 @@ export class HostResponseMapper implements ResponseMapper<HostEntity, HostRespon
     dto.startsCodexCloudSessions = hostStartsCloud(reach, 'codex');
     dto.startsAntigravityCloudSessions = hostStartsCloud(reach, 'antigravity');
     dto.claudeAccount = claudeAccountOf(entity.capabilities);
-    dto.lastSeenAt = entity.lastSeenAt;
+    dto.lastSeenAt = entity.lastSeenAt?.toISOString() ?? null;
     dto.machine = view.inventory
       ? HostMetadataResponseMapper.toMachineResponse(view.inventory)
       : null;
     dto.vitals = view.vitals ? HostMetadataResponseMapper.toVitalsResponse(view.vitals) : null;
     dto.network = view.network ? HostMetadataResponseMapper.toNetworkResponse(view.network) : null;
-    dto.unpairedAt = entity.unpairedAt;
-    dto.createdAt = entity.createdAt;
-    dto.updatedAt = entity.updatedAt;
+    dto.unpairedAt = entity.unpairedAt?.toISOString() ?? null;
+    dto.createdAt = entity.createdAt.toISOString();
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 
