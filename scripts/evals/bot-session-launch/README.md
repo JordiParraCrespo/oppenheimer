@@ -8,7 +8,7 @@ model. Since 2026-11-10 it takes everything the console's composer offers:
 and `base_branch` (`sessions_start`).
 
 The unit specs prove the tool does the right thing with those fields
-(`apps/api/src/bots-chat/__tests__/bot-session-launch.policy.spec.ts`,
+(`apps/api/src/bots-chat/modules/work/__tests__/bot-session-launch.policy.spec.ts`,
 `bot-session-text.policy.spec.ts`, `bot-session-tools.factory.spec.ts`).
 This eval proves the other half, which only a model can: that a bot,
 reading the person's words through its real prompt and tools, passes them.

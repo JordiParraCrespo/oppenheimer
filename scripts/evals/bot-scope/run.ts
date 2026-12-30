@@ -36,13 +36,13 @@ import { fileURLToPath } from 'node:url';
 import { check, proveJudge } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { BotAutomationToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-automation-tools.factory';
-import { BotIssueToolsFactory } from '../../../apps/api/src/bots-chat/application/github/bot-issue-tools.factory';
 import type { BotToolDefinition } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { BotIssueToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/github/bot-issue-tools.factory';
 import {
   actualTurn,
   type EvalTool,
