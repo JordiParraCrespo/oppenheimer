@@ -49,7 +49,7 @@ export function useTerminal(
     chat?: TerminalChat;
     /** The session and window whose asked-for input (`requestTerminal`) this terminal runs once live. */
     requests?: TerminalRequests;
-    /** The session is still starting: nothing is attached until it is up. */
+    /** The session is still starting, or coming back from a stop: nothing is attached until it is up. */
     held?: boolean;
   } = {},
 ) {
@@ -165,6 +165,7 @@ export function useTerminal(
     /** A watcher's scrollback page, open or failed; null on the live grid. */
     history,
     hasOutput,
+    hostWrote,
     ended,
     retryNow,
   };

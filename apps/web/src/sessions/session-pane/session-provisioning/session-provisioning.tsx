@@ -9,11 +9,11 @@ import {
 } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { ElapsedClock } from '../../components/elapsed-clock';
-import { SessionStatusHead } from '../../components/session-status-head';
 import { useStartContext } from '../hooks/use-start-context';
 import { PENDING_START, provisioningSteps } from '../lib/provisioning-steps';
 import { StartLogAlert } from '../start-log-alert';
 import { SessionRetryStart } from './session-retry-start';
+import { SessionStatusHead } from './session-status-head';
 
 /**
  * A session that is not a terminal yet, where it opens on no chat: a start that

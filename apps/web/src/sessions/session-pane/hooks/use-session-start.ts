@@ -15,14 +15,18 @@ import { useState } from 'react';
  *   chat's place, and the view switch's, rather than draw something else and
  *   swap it. However long the host takes to be reached or to start the agent,
  *   it is coming; only an attached terminal can tell that it is not (`onNoChat`).
- *   A session that stops and starts again is asked afresh. One its host starts
+ *   A session that stops and starts again is asked afresh, and holds the
+ *   place from the moment it is asked back (`restarting`). One its host starts
  *   in the vendor's cloud has no chat of a terminal's to wait for: its pane is
  *   the steps, then the cloud's own.
  * - `isNew`: this pane saw the start, or it was a moment ago, so what the
- *   session was started on is what the chat opens with. A session opened later
- *   is read as its conversation.
+ *   session was started on is what the chat opens with. A session opened later,
+ *   or asked back after a stop, is read as its conversation.
  */
-export function useSessionStart(session: SessionEntity, { available }: { available: boolean }) {
+export function useSessionStart(
+  session: SessionEntity,
+  { available, restarting }: { available: boolean; restarting: boolean },
+) {
   const flag = useFeatureFlag('session_chat_view');
   const [none, setNone] = useState(false);
   const [late, setLate] = useState(false);
@@ -31,6 +35,8 @@ export function useSessionStart(session: SessionEntity, { available }: { availab
     ask: !available && (isNew || late),
   });
   if (opening && !isNew) setIsNew(true);
+  // One asked back is read as its conversation, however lately it was created.
+  if (restarting && !opening && isNew) setIsNew(false);
   if (none && !session.isLive) setNone(false);
   if (late && !session.isLive) setLate(false);
   return {
@@ -40,7 +46,7 @@ export function useSessionStart(session: SessionEntity, { available }: { availab
     isNew,
     coming:
       flag &&
-      (session.isLive || opening) &&
+      (session.isLive || opening || restarting) &&
       !session.isCloud &&
       !available &&
       !none &&

@@ -30,6 +30,8 @@ type RestartOnOpenSession = Pick<
 /** A stopped session's way back, for the pane that draws it. */
 export type SessionComeback = {
   status: RestartStatus;
+  /** This pane has asked for it back, also once it is: what it waits for next is part of that. */
+  asked: boolean;
   /** Restart now: the button, and what opening the session does on its own. */
   restart: () => void;
 };
@@ -103,5 +105,5 @@ export function useRestartOnOpen(
   const waiting = request.state === 'sent' && status.kind === 'restarting';
   useTimeout(waiting ? true : null, RESTART_WATCH_MS, () => setTimedOut(true));
 
-  return { status, restart: ask };
+  return { status, asked: request.state !== 'none', restart: ask };
 }

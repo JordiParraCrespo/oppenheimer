@@ -1627,7 +1627,6 @@
       },
       "loading": {
         "title": "Cargando la conversación",
-        "lead": "El historial del agente está llegando desde el host.",
         "sendLater": "Aún no se ha enviado: el chat todavía no está listo. Tu mensaje se conserva; envíalo cuando lo esté."
       },
       "empty": {
@@ -3670,7 +3669,6 @@
       "description": "Su trabajo está en {{branch}}. Al abrirla, la sesión continúa donde la ejecución la dejó.",
       "descriptionNoBranch": "Al abrirla, la sesión continúa donde la ejecución la dejó.",
       "open": "Abrir sesión",
-      "opening": "Abriendo",
       "backToAutomation": "Volver a la automatización"
     },
     "routines": {
