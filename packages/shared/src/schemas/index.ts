@@ -14,6 +14,7 @@ export * from './calendar.schema.js';
 export * from './chat-effect.schema.js';
 export * from './chat-item.schema.js';
 export * from './cloud-agent.schema.js';
+export * from './date-range.schema.js';
 export * from './device-account.schema.js';
 export * from './github.schema.js';
 export * from './host.schema.js';

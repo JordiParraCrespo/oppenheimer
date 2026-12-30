@@ -21,8 +21,13 @@ describe('stats range', () => {
     });
   });
 
+  it('keeps a period of one day', () => {
+    expect(statsRangeOf({ from: today, to: today }, today)).toEqual({ from: today, to: today });
+  });
+
   it('falls back to the default rather than ask for a period longer than the API reports on', () => {
     expect(statsRangeOf({ from: '2024-01-01', to: today }, today)).toEqual(lastWeeks(8, today));
+    expect(statsRangeOf({ from: '2025-11-02', to: today }, today)).toEqual(lastWeeks(8, today));
     expect(statsRangeOf({ from: '2025-11-03', to: today }, today)).toEqual({
       from: '2025-11-03',
       to: today,
@@ -31,6 +36,9 @@ describe('stats range', () => {
 
   it('falls back to the default for a day that does not exist, and drops a malformed one', () => {
     expect(statsRangeOf({ from: '2026-02-31', to: today }, today)).toEqual(lastWeeks(8, today));
+    expect(statsRangeOf({ from: '2026-10-01', to: '2026-10-32' }, today)).toEqual(
+      lastWeeks(8, today),
+    );
     expect(projectPageSearchSchema.parse({ view: 'stats', from: 'soon', to: today })).toEqual({
       view: 'stats',
       from: undefined,
