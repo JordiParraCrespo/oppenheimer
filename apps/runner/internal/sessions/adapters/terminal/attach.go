@@ -181,7 +181,7 @@ func (h *Handler) chat(ctx context.Context, att *attachment) {
 
 // chatImagesWaiting is how many image asks one attachment may have waiting:
 // more than the relay lets a browser have on their way at once.
-const chatImagesWaiting = 16
+const chatImagesWaiting = 2 * link.ChatImagesInFlightMax
 
 // chatAsks is what the attachment's console may ask of its chat, by what its
 // attach said.
