@@ -37,9 +37,10 @@ export const GLOBAL_PATHS = [
 ];
 
 /**
- * Our own tools, with all that their tests read: the practices, and the hooks of
- * an agent's session. Those tests take minutes, so they wait for a change here. One
- * that reads anything else of the repository runs every time, in `check:practices`.
+ * Our own tools, with all that their tests read: the practices, the hooks of an
+ * agent's session, and what breaks a line to see whether a spec notices. Those
+ * tests take minutes, so they wait for a change here. One that reads anything else
+ * of the repository runs every time, in `check:practices`.
  */
 const TOOL_PATHS = [
   /^\.agents\/hooks\//,
@@ -49,7 +50,7 @@ const TOOL_PATHS = [
   // The practices ask this one, as the import rules do, what a module of the API is.
   /^packages\/tsconfig\/depcruise\/api-modules\.cjs$/,
   /^scripts\/check-practices(\.test)?\.mjs$/,
-  /^scripts\/practices\//,
+  /^scripts\/(practices|stale-sentences|tests-prove)[./]/,
 ];
 
 /** What ordinary work changes in those folders. The checks that run every time read it. */
@@ -178,7 +179,8 @@ export function selectedPackages(affected, owners) {
  * app, or for a change of one of our tools. An edit of the script alone would start
  * none of them, so it forces a full run.
  */
-const LINT_ONLY_SCRIPT = /^(eval:|lint:design$|check:(?!(bundle|hooks|public-api|singletons)$))/;
+const LINT_ONLY_SCRIPT =
+  /^(eval:|lint:design$|check:(?!(bundle|hooks|public-api|singletons|tests-prove)$))/;
 
 /**
  * What an edit to the root package.json means: `lint-only` when all that

@@ -29,7 +29,7 @@ A hit that no reason can excuse, in a practice where the others can be, is repor
 
 ## The tests
 
-`pnpm check:practices` runs on every branch: the practices over the whole tree, and the tests that read this repository, such as `samples.test.mjs`. The tests of the tools take minutes, so they run on `main` and on a branch that changes a tool (`isTool` in `scripts/ci/selection.mjs`). They are `pnpm test:practices` for this folder and `pnpm check:hooks` for the hooks.
+`pnpm check:practices` runs on every branch: the practices over the whole tree, and the tests that read this repository, such as `samples.test.mjs`. The tests of the tools take minutes, so they run on `main` and on a branch that changes a tool (`isTool` in `scripts/ci/selection.mjs`). They are `pnpm test:practices` for this folder and `stale-sentences.mjs`, `pnpm check:tests-prove` for `tests-prove.mjs`, and `pnpm check:hooks` for the hooks.
 
 A test that asks whether something is still in the repository belongs to the first. Give it a quick file of its own and name that file in `check:practices`. Among the others, the branch that breaks it would pass. The same goes for a test that reads a ledger: many branches change those, so none counts as a tool.
 
