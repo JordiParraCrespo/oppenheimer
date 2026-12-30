@@ -184,6 +184,7 @@ describe('what a terminal is built from', () => {
     ['another picture', { snapshotKey: 'k2' }],
     ['another chat', { chat: { ...chat, chat: sessionChatFor('built-2') } }],
     ['another way to clear', { chat: { ...chat, clear: { ...chat.clear } as Chat['clear'] } }],
+    ['another key to stop', { chat: { ...chat, stop: '\u0003' } }],
     ['another way to paste', { chat: { ...chat, bracketed: true } }],
     [
       'another dialog',

@@ -4,6 +4,7 @@ import {
   CODING_AGENT_IDS,
   CODING_AGENTS,
   type CodingAgentId,
+  clearOf,
   defaultModelFor,
   effortFor,
   effortLevelFor,
@@ -72,6 +73,15 @@ describe('coding agent catalog', () => {
     for (const agent of ['claude-code', 'codex', 'opencode', 'qwen', 'no-agent']) {
       expect(stopOf(agent), agent).toBe('\u001b');
     }
+  });
+
+  // What breaks this: Grok or Claude Code putting back a stopped message, which
+  // the next one is then sent joined to.
+  it('empties the prompt of the agents that put a stopped message back', () => {
+    for (const agent of ['claude-code', 'grok', 'qwen']) {
+      expect(clearOf(agent), agent).toBeDefined();
+    }
+    expect(clearOf('codex')).toBeUndefined();
   });
 
   it('starts Qwen Code interactive with its task in one word, and reopens it by id once saved', () => {

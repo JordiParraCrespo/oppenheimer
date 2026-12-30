@@ -1,5 +1,5 @@
 import type { ChatActivity } from './agent-activity';
-import { lowestRow } from './screen-column';
+import { lowestRow } from './screen-rows';
 
 /**
  * Grok's screen (1.0.122): what it does while a turn runs, and whether it is

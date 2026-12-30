@@ -356,6 +356,31 @@ describe('the chat of a session whose agent waits on the reader', () => {
     expect(result.current.told).toBe(true);
   });
 
+  it('tells of a question on the screen before the host does, and of the next one once dismissed', () => {
+    const { result, rerender } = renderHook(({ asking }) => useTerminalWait(null, false, asking), {
+      initialProps: { asking: true },
+    });
+    screenIsRead();
+    expect(result.current.told).toBe(true);
+    act(() => result.current.dismiss());
+    expect(result.current.told).toBe(false);
+    rerender({ asking: false });
+    rerender({ asking: true });
+    screenIsRead();
+    expect(result.current.told).toBe(true);
+  });
+
+  // What breaks this: a question answered in the terminal told again while the
+  // host has yet to hear that it is over.
+  it('says nothing of a wait the screen showed, once the screen has moved on', () => {
+    const { result, rerender } = renderHook(({ asking }) => useTerminalWait(since, false, asking), {
+      initialProps: { asking: true },
+    });
+    rerender({ asking: false });
+    screenIsRead();
+    expect(result.current.told).toBe(false);
+  });
+
   it('gives the composer back to a reader who sees that nothing waits, and tells of the next wait', () => {
     waiting = { state: 'waiting-on-you', observedSince: since };
     hostSendsChat('s-false');

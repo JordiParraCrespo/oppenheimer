@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -206,6 +207,25 @@ func TestAFailedTurnSaysWhy(t *testing.T) {
 	}
 }
 
+// A turn that failed closes what was still running, and is not taken for one
+// the person stopped by the message sent after it. Regression: a command drawn
+// as running for good, or "You stopped this turn" over a refusal.
+func TestAFailedTurnClosesItsCallsAndIsNotAStop(t *testing.T) {
+	got := entriesOf(t, promptAt(began, "go"),
+		updateAt(began+1e6, map[string]any{"sessionUpdate": "tool_call", "toolCallId": "t1", "title": "run_terminal_command",
+			"rawInput": map[string]any{"command": "make"}, "_meta": map[string]any{"x.ai/tool": map[string]any{"name": "run_terminal_command"}}}),
+		updateAt(began+5e6, map[string]any{"sessionUpdate": "turn_completed", "stop_reason": "error",
+			"error": map[string]any{"message": "Overloaded"}}),
+		promptAt(began+9e6, "again"))
+	var kinds []any
+	for _, entry := range got {
+		kinds = append(kinds, chattest.Block(entry)["type"])
+	}
+	if want := []any{"text", "tool_use", "tool_result", "text", "text"}; !reflect.DeepEqual(kinds, want) {
+		t.Fatalf("entries = %v, want %v", got, want)
+	}
+}
+
 // A message stopped before Grok's first word, and the one sent after it, are
 // two, with the stop between. Regression: read again, both were one prompt,
 // "thinkhello", and the turn said nothing of having been stopped.
@@ -266,6 +286,9 @@ func TestAGrokQuestionIsAnsweredInTheChat(t *testing.T) {
 	}
 	if said := chattest.Block(got[1])["content"]; said != `{"answers":{"Which parts?":"A, C, and 2 more"}}` {
 		t.Fatalf("answers = %v", said)
+	}
+	if call := chattest.Block(entriesOf(t, ask(9))[0]); call["name"] != "AskUserQuestion" {
+		t.Fatalf("nine options = %v, want them asked in the chat", call["name"])
 	}
 	if call := chattest.Block(entriesOf(t, ask(10))[0]); call["name"] != "ask_user_question" {
 		t.Fatalf("ten options = %v, want it left to the terminal", call["name"])

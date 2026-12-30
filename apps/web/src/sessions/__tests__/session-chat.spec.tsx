@@ -520,10 +520,10 @@ describe('files on a message', () => {
     URL.revokeObjectURL = vi.fn();
   });
 
-  function renderAttaching() {
+  function renderAttaching(clear?: { keys: string; settleMs: number }) {
     const chat = new Chat();
     const typed: string[] = [];
-    chat.connect((data) => typed.push(data));
+    chat.connect((data) => typed.push(data), undefined, { clear });
     const files = createFileHandOff();
     render(
       <SessionChat
@@ -537,7 +537,7 @@ describe('files on a message', () => {
         }}
       />,
     );
-    return { files, typed };
+    return { chat, files, typed };
   }
 
   it('holds what the paperclip picks, then puts the files in the prompt before the words and Enter', async () => {
@@ -599,6 +599,62 @@ describe('files on a message', () => {
     expect(screen.getByRole('img', { name: 'trace.png' })).toBeTruthy();
     expect((field as HTMLTextAreaElement).value).toBe('Look at this');
     expect(typed).toEqual([]);
+  });
+
+  // What breaks this: a second try that empties the prompt and pastes only the
+  // file that had failed, so the first is lost from a message that shows it.
+  it.each([
+    [
+      'every file again into a prompt it empties',
+      { keys: 'CLEAR', settleMs: 10 },
+      ['a', 'b', 'a', 'b'],
+    ],
+    ['only the one that failed into a prompt it leaves', undefined, ['a', 'b', 'b']],
+  ])('tries again with %s', async (_name, clear, pasted) => {
+    vi.useFakeTimers();
+    pasteFile
+      .mockReset()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('The host is offline'))
+      .mockResolvedValue(undefined);
+    const { files, typed } = renderAttaching(clear);
+    pasteFile.mock.calls.length = 0;
+    act(() => files.deliver([png('a'), png('b')]));
+    const send = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
+      await act(async () => vi.runAllTimersAsync());
+    };
+    await send();
+    expect(typed).toEqual(clear ? ['CLEAR'] : []);
+    await send();
+    expect(pasteFile.mock.calls.map(([file]) => (file as File).name)).toEqual(pasted);
+    expect(typed).toEqual(clear ? ['CLEAR', 'CLEAR', '\r'] : ['\r']);
+    expect(composerFiles()).toBeNull();
+    vi.useRealTimers();
+  });
+
+  // What breaks this: a permission that opens while a file uploads, allowed by
+  // the message's Enter.
+  it('waits for the answer to what the agent asks while a file uploads', async () => {
+    vi.useFakeTimers();
+    let arrive: () => void = () => {};
+    pasteFile.mockReset().mockReturnValue(
+      new Promise<void>((resolve) => {
+        arrive = resolve;
+      }),
+    );
+    const { chat, files, typed } = renderAttaching();
+    act(() => files.deliver([png('a.png')]));
+    fireEvent.click(screen.getByRole('button', { name: 'sessions.chat.composer.send' }));
+    await act(async () => {});
+    act(() => chat.setAsking(true));
+    await act(async () => arrive());
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(typed).toEqual([]);
+    act(() => chat.setAsking(false));
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(typed).toEqual(['\r']);
+    vi.useRealTimers();
   });
 
   it('keeps what was written while the files uploaded, which the message did not carry', async () => {
@@ -1257,6 +1313,19 @@ describe('the queue and the context', () => {
         usage: { input_tokens: 6, cache_read_input_tokens: 49_000, output_tokens: 994 },
       },
     });
+
+  // What breaks this: a message that waits on the agent's question under the
+  // same word as one that waits its turn, so nobody knows an answer lets it go.
+  it('says that what is written while the agent asks goes after the answer', () => {
+    const chat = new Chat();
+    chat.connect(() => {});
+    chat.apply({ reset: true, entries: [prompt] });
+    act(() => chat.post('Then the tests'));
+    render(<SessionChat chat={chat} agent="claude-code" readOnly={false} />);
+    expect(screen.getByText('common.chat.queue.queued')).toBeTruthy();
+    act(() => chat.setAsking(true));
+    expect(screen.getByText('common.chat.queue.afterAnswer')).toBeTruthy();
+  });
 
   it('holds what is written while the agent works, to send now, edit or drop', async () => {
     vi.useFakeTimers();

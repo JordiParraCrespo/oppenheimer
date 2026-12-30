@@ -73,6 +73,7 @@
       },
       "queue": {
         "queued": "En cola",
+        "afterAnswer": "Se envía tras tu respuesta",
         "sendNow": "Enviar ahora",
         "edit": "Editar",
         "remove": "Quitar de la cola",

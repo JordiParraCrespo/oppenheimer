@@ -56,7 +56,7 @@ export function chatWatchers({
  */
 export function connectChat(
   { chat, clear, bracketed = false, stop, stopAgainMs }: TerminalChat,
-  stream: SessionStream,
+  stream: Pick<SessionStream, 'onChat' | 'send' | 'askOlderChat'>,
 ): () => void {
   const offBatches = stream.onChat?.((batch) => chat.apply(batch));
   const release = chat.connect(

@@ -173,6 +173,10 @@ implements the interfaces of `transcript/chat` the agent supports.
 | a database in OpenCode's shapes | a `parts.Store` over the file | `zcode` |
 | a database of its own | a `chat.Follower`, and `chat.Pager` when it can page | `hermes` |
 
+- **What only its screen says**: an entry in `SCREENS` (`agent-screens.ts` in
+  the consumer's `sessions/chat`), which does not compile without one: what it
+  draws while it works, whether a stop or a failure leaves a turn open in its
+  transcript, and how it says that the next key answers a question.
 - **Wire it in**: an `Options` field and a line in `transcript/agents.go`; a
   field for the path in `AgentFiles` (`internal/sessions/agents.go`), copied
   into the adapter's `Options` in `agentReaders.over` there; its value in

@@ -1,6 +1,7 @@
 import {
   type SessionChat as Chat,
   chatVocabulary,
+  holdsMessages,
   latestContext,
   latestModel,
   latestTodos,
@@ -49,8 +50,9 @@ const FILES_SETTLE_MS = 1500;
  * words, the failure is said above it, and nothing is submitted. A reader
  * with no `upload` (a guest on a shared link) sends words only.
  *
- * Words sent while the agent works wait in the chat's queue
- * (`SessionChat.post`) and go when its turn ends; the composer shows them.
+ * Words sent while the agent works, starts or asks something, or right after
+ * another message, wait in the chat's queue (`SessionChat.post`) and go once it
+ * is free; the composer shows them.
  *
  * While the agent is stopped on questions (`pendingQuestion`), its picker
  * holds the terminal's input, so they are answered here instead of a
@@ -64,8 +66,8 @@ const FILES_SETTLE_MS = 1500;
  * filled, until the transcript gives that call its result or a moment after
  * the dialog left the terminal (`usePermissionAnswer`).
  *
- * While it waits on anything else (`waitingSince`, with no card of the two
- * above), `ChatTerminalWaitCard` takes the composer's place and leads to the
+ * While it waits on anything else (`waitingSince`, or a question its screen
+ * ends on, `asking`, with no card of the two above), `ChatTerminalWaitCard` takes the composer's place and leads to the
  * terminal (`useTerminalWait`), or back to the composer: the host reads some
  * waits off the agent's screen and can take its words for one.
  */
@@ -163,18 +165,24 @@ export function SessionChatSend({
   ): Promise<ChatSendResult> {
     const landed: string[] = [];
     if (!(await chat.started())) return { sent: false, landed };
-    await chat.emptyPrompt();
+    // Emptied for this try, and again for the next one: what arrived before a
+    // file that did not goes again with it, and stays in the composer.
+    const emptied = await chat.emptyPrompt();
+    const stopped = (): ChatSendResult => ({ sent: false, landed: emptied ? [] : landed });
     for (const { id, file } of held) {
+      if (!(await chat.started())) return stopped();
       try {
         await put(file);
         landed.push(id);
       } catch (error) {
         setFailure(error instanceof Error ? error : new Error(String(error)));
-        return { sent: false, landed };
+        return stopped();
       }
     }
     // The paths are on their way, not yet in the prompt: see FILES_SETTLE_MS.
     await new Promise((settled) => setTimeout(settled, FILES_SETTLE_MS));
+    // The agent may have come to ask something meanwhile, which Enter would answer.
+    if (!(await chat.started())) return stopped();
     return deliver(
       text,
       held.map(({ file }) => file),
@@ -241,7 +249,8 @@ export function SessionChatSend({
           files={upload ? files : undefined}
           unsent={unsent}
           queued={state.queued}
-          held={state.starting || state.asking}
+          held={holdsMessages(state)}
+          asking={state.asking}
           context={latestContext(state.turns, state.status)}
           limits={{
             fiveHour: state.status?.fiveHour ?? null,

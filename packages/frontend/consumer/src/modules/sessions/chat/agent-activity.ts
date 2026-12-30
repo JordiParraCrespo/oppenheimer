@@ -1,7 +1,6 @@
 import { permissionPromptOf } from '@oppenheimer/shared/sessions';
-import { grokAtRest, readGrok } from './agent-activity-grok';
-import { qwenAtRest, qwenFailure, readQwen } from './agent-activity-qwen';
 import { cutColumn } from './screen-column';
+import { lowestRow } from './screen-rows';
 
 /**
  * What the agent says it is doing while a turn runs, read off its spinner
@@ -13,13 +12,13 @@ import { cutColumn } from './screen-column';
  * hands it to the chat.
  */
 export interface ChatActivity {
-  /** None where the agent shows no words of its own and only what a command prints is read (OpenCode). */
+  /** None where the agent shows no words of its own and only what a command prints is read (OpenCode, and Qwen Code between its phrases). */
   verb: string | null;
   /** The counts after the word, without the "esc to interrupt" hint; none when it shows none. */
   detail: string | null;
   /**
    * What the command in flight last printed, as the agent shows it under
-   * the call while it runs (`readCommandTail`, `readOpenCode`); absent while no command
+   * the call while it runs (`readCommandTail`, `readOpenCode`, `readQwen`); absent while no command
    * runs, or when the screen shows none of its output.
    */
   tail?: ChatCommandTail;
@@ -135,7 +134,7 @@ function openCodeRetry(rows: readonly string[]): ChatActivity | null {
  * its screen; it draws a bar that moves where the others draw words, so a call
  * has no verb.
  */
-function readOpenCode(rows: readonly string[]): ChatActivity | null {
+export function readOpenCode(rows: readonly string[]): ChatActivity | null {
   const screen = BESIDE ? cutColumn(rows, BESIDE) : rows;
   const retry = openCodeRetry(screen);
   if (retry) return retry;
@@ -157,29 +156,12 @@ function readOpenCode(rows: readonly string[]): ChatActivity | null {
   return null;
 }
 
-/**
- * What the agent is doing, off its screen's rows top to bottom; none when it
- * is not working. An agent with no reading of its own, or not known, is read as Claude Code,
- * whose line nothing else on a screen looks like.
- */
-export function readAgentActivity(
-  rows: readonly string[],
-  agent: string | undefined,
-): ChatActivity | null {
-  switch (agent) {
-    case 'codex':
-      return codexActivity(spinnerLine(rows, CODEX, CODEX_DONE));
-    case 'antigravity':
-      return spinnerLine(rows, ANTIGRAVITY, ANTIGRAVITY_DONE);
-    case 'opencode':
-      return readOpenCode(rows);
-    case 'grok':
-      return readGrok(rows);
-    case 'qwen':
-      return readQwen(rows, clip);
-    default:
-      return readClaude(rows);
-  }
+export function readCodex(rows: readonly string[]): ChatActivity | null {
+  return codexActivity(spinnerLine(rows, CODEX, CODEX_DONE));
+}
+
+export function readAntigravity(rows: readonly string[]): ChatActivity | null {
+  return spinnerLine(rows, ANTIGRAVITY, ANTIGRAVITY_DONE);
 }
 
 /**
@@ -209,7 +191,7 @@ const WRAPPED_ROWS = 2;
  * the way a narrow screen wrapped it. A shell call running above the
  * spinner brings what it last printed (`tail`).
  */
-function readClaude(rows: readonly string[]): ChatActivity | null {
+export function readClaude(rows: readonly string[]): ChatActivity | null {
   for (let index = rows.length - 1; index >= 0; index--) {
     let line = rows[index] ?? '';
     let match = SPINNER.exec(line);
@@ -260,40 +242,40 @@ const BOX_PROMPT = /^\s*❯(?:\s|$)/u;
 /**
  * Whether Claude Code is back at its prompt: its input box is on the screen,
  * with nothing over it that says it works and no hint under it to interrupt.
- * A dialog takes the box's place, so one that asks is not at rest.
+ * A dialog takes the box's place, so one that asks is not at rest. A footer cut
+ * before its hint leaves a spinner line right over the box to say it works.
  */
-function claudeAtRest(rows: readonly string[]): boolean {
-  const boxed = rows.some(
+export function claudeAtRest(rows: readonly string[]): boolean {
+  const box = lowestRow(
+    rows,
     (row, index) => BOX_PROMPT.test(row) && BOX_RULE.test(rows[index - 1] ?? ''),
   );
-  return boxed && !rows.some((row) => AT_WORK.test(row)) && readClaude(rows) === null;
+  if (box < 0 || rows.some((row) => AT_WORK.test(row)) || readClaude(rows) !== null) return false;
+  const over = rows.slice(0, box - 1).filter((row) => row.trim() !== '');
+  return !over
+    .slice(-1 - WRAPPED_ROWS)
+    .some((row) => SPINNER_BARE.test(row) || SPINNER_RETRY.test(row));
 }
+
+/** What Claude Code says right over its box while a question waits for the draft in it to go. */
+const HELD_BACK =
+  /^\s*(?:Send or clear your message to |Claude has a question for you\. It shows once )/;
+/** A rule of the box, which a long draft writes how much of it is hidden on. */
+const BOX_EDGE = /^\s*─{3,}/u;
+/** How far over the box that is: the row with the model and its effort can stand between. */
+const HELD_BACK_ROWS = 2;
 
 /**
- * Whether the agent is back at its prompt, for one whose transcript can leave
- * a turn open: stopped before its first word, killed in the middle of one, or
- * failed (Qwen Code). False for another agent, whose transcript says so itself.
+ * Whether Claude Code holds a question back until its prompt is empty, which
+ * is what a message does first: the question would open under the words, and
+ * their Enter answer it.
  */
-export function readAgentAtRest(rows: readonly string[], agent: string | undefined): boolean {
-  switch (agent) {
-    case undefined:
-    case 'claude-code':
-      return claudeAtRest(rows);
-    case 'grok':
-      return grokAtRest(rows);
-    case 'qwen':
-      return qwenAtRest(rows);
-    default:
-      return false;
-  }
-}
-
-/** Why the turn on the screen failed, from an agent whose transcript does not say. */
-export function readAgentFailure(
-  rows: readonly string[],
-  agent: string | undefined,
-): string | null {
-  return agent === 'qwen' ? qwenFailure(rows) : null;
+export function claudeHoldsQuestion(rows: readonly string[]): boolean {
+  const drawn = rows.filter((row) => row.trim() !== '');
+  const foot = lowestRow(drawn, (row) => BOX_EDGE.test(row));
+  const head = lowestRow(drawn.slice(0, Math.max(0, foot)), (row) => BOX_EDGE.test(row));
+  if (head < 0) return false;
+  return drawn.slice(Math.max(0, head - HELD_BACK_ROWS), head).some((row) => HELD_BACK.test(row));
 }
 
 /**
@@ -370,7 +352,7 @@ function tailUnder(rows: readonly string[], from: number): string[] | undefined 
 }
 
 /** The last lines, and of them no more than the characters the chat holds, cut at the front. */
-function clip(lines: string[]): string[] {
+export function clip(lines: string[]): string[] {
   const last = lines.slice(-TAIL_LINES);
   let room = TAIL_CHARS;
   const kept: string[] = [];

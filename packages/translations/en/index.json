@@ -73,6 +73,7 @@
       },
       "queue": {
         "queued": "Queued",
+        "afterAnswer": "Goes after your answer",
         "sendNow": "Send now",
         "edit": "Edit",
         "remove": "Remove from the queue",

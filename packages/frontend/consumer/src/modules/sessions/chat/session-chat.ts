@@ -113,7 +113,7 @@ export interface ChatState {
   permission: ChatPermissionPrompt | null;
   /**
    * Whether what the chat is connected to can stop the agent's turn: a
-   * terminal can (Escape), a Claude Code cloud session's hooks cannot
+   * terminal can (`stopOf`), a Claude Code cloud session's hooks cannot
    * (`connect`). While it cannot, the composer offers no Stop, and a message
    * goes at once rather than waiting in the queue for the turn to end: its
    * source keeps it until the agent takes it.
@@ -171,6 +171,11 @@ const EMPTY: ChatState = {
   asking: false,
   commands: null,
 };
+
+/** Whether a message has to wait before it is typed: the agent is not up yet, or asks something. */
+export function holdsMessages(state: Pick<ChatState, 'starting' | 'asking'>): boolean {
+  return state.starting || state.asking;
+}
 
 /** The key that stops most agents' turns (`stopOf`). */
 const ESCAPE = '\u001b';
@@ -469,7 +474,7 @@ export class SessionChat {
 
   /** The next keys are not the prompt's: the agent is not up yet, or asks something. */
   private held(): boolean {
-    return this.state.starting || this.state.asking;
+    return holdsMessages(this.state);
   }
 
   /**
@@ -653,7 +658,8 @@ export class SessionChat {
     if (!type || (empty && !withFiles)) return;
     const sent = this.startSending(empty ? '' : message, files, images);
     // A prompt can hold text nobody left there (ZCode recalls its last one on
-    // an Up arrow), which the message would be sent joined to: the clear keys
+    // an Up arrow, Claude Code takes back a message it was stopped on), which
+    // the message would be sent joined to: the clear keys
     // go first, and the words once the agent has acted on them, since words
     // in the same burst land in the prompt it has not emptied yet. Not with
     // files: their paths are already in the prompt, pasted for this message.
@@ -679,13 +685,18 @@ export class SessionChat {
 
   /**
    * Empties the agent's prompt before the paths of a message's files are
-   * pasted into it, as `send` does before words: resolves once the agent has acted on it.
+   * pasted into it, as `send` does before words, and after a message still being
+   * typed: resolves once the agent has acted on it. False for one whose prompt
+   * is left as it is, with the paths an earlier try already put there.
    */
-  async emptyPrompt(): Promise<void> {
-    if (!this.type || !this.clear) return;
+  async emptyPrompt(): Promise<boolean> {
+    const wait = Math.max(0, this.typedAt - Date.now());
+    if (wait > 0) await new Promise((typed) => setTimeout(typed, wait));
+    if (!this.type || !this.clear) return false;
     this.type(this.clear.keys);
     const { settleMs } = this.clear;
     await new Promise((settled) => setTimeout(settled, settleMs));
+    return true;
   }
 
   /** Stops drawing a message as on its way: what it went through says it never arrived. */
@@ -742,7 +753,7 @@ export class SessionChat {
   interrupt(): void {
     const type = this.type;
     if (!type) return;
-    const { stop } = this;
+    const stop = this.stop;
     this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
     type(stop);
     if (this.stopAgainMs === null) return;

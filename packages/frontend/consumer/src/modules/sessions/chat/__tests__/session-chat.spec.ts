@@ -2284,9 +2284,11 @@ describe('a turn the agent left without a word', () => {
     });
 
     const stopped = new SessionChat();
-    stopped.connect(() => undefined, undefined, { stop: '\u0003' });
+    const typed: string[] = [];
+    stopped.connect((data) => typed.push(data), undefined, { stop: '\u0003' });
     stopped.apply({ reset: true, entries: [sent, running] });
     stopped.interrupt();
+    expect(typed).toEqual(['\u0003']);
     stopped.setAtRest(true);
     vi.advanceTimersByTime(3000);
     expect(stopped.snapshot().turns.at(-1)?.steps.at(-1)).toMatchObject({ notice: 'interrupted' });
@@ -2347,8 +2349,8 @@ it('empties the agent’s prompt before a message’s files, and waits for it to
   const typed: string[] = [];
   chat.connect((data) => typed.push(data), undefined, { clear: { keys: 'CLEAR', settleMs: 100 } });
   let emptied = false;
-  void chat.emptyPrompt().then(() => {
-    emptied = true;
+  void chat.emptyPrompt().then((did) => {
+    emptied = did;
   });
   expect(typed).toEqual(['CLEAR']);
   await vi.advanceTimersByTimeAsync(50);
@@ -2479,4 +2481,54 @@ describe('a message sent on the heels of another', () => {
     vi.advanceTimersByTime(1000);
     expect(typed).toEqual(['\u0015', '/compact', '\r', '\u0015', 'go on', '\r']);
   });
+});
+
+// What breaks this: files that go again after a failed try, pasted next to the
+// ones already in a prompt nothing empties, or a prompt emptied of the message
+// still being typed into it.
+it('says whether it emptied the prompt, and lets the message before go first', async () => {
+  vi.useFakeTimers();
+  const kept = new SessionChat();
+  kept.connect(() => {});
+  expect(await kept.emptyPrompt()).toBe(false);
+
+  const chat = new SessionChat();
+  const typed: string[] = [];
+  chat.connect((data) => typed.push(data), undefined, { clear: { keys: 'CLEAR', settleMs: 100 } });
+  chat.send('First');
+  void chat.emptyPrompt();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(typed).toEqual(['CLEAR', 'First', '\r', 'CLEAR']);
+  vi.useRealTimers();
+});
+
+// What breaks this: files pasted into the agent's permission.
+it('tells files to wait while the agent asks something', async () => {
+  const chat = new SessionChat();
+  chat.connect(() => {});
+  chat.setAsking(true);
+  let may: boolean | null = null;
+  const started = chat.started().then((answer) => {
+    may = answer;
+  });
+  await Promise.resolve();
+  expect(may).toBeNull();
+  chat.setAsking(false);
+  await started;
+  expect(may).toBe(true);
+});
+
+// What breaks this: a cloud session's second message held behind the first,
+// whose turn it never says has opened.
+it('hands two messages at once to a source that keeps them itself', () => {
+  vi.useFakeTimers();
+  const chat = new SessionChat();
+  const typed: string[] = [];
+  chat.connect((data) => typed.push(data), undefined, { interruptible: false });
+  chat.post('One');
+  chat.post('Two');
+  expect(chat.snapshot().queued).toEqual([]);
+  vi.runAllTimers();
+  expect(typed).toEqual(['One', '\r', 'Two', '\r']);
+  vi.useRealTimers();
 });

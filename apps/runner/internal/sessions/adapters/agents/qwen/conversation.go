@@ -27,9 +27,10 @@ import (
 // `assistant` record's parts (its text, a `thought` part as thinking, a
 // `functionCall` as a tool call), and a `tool_result` record's
 // `functionResponse`, an error when its `toolCallResult.status` is not
-// `success`. Every `system` record (telemetry, snapshots, the memory
-// catalog Qwen hands the model as a user message, a `/clear`, a rewind)
-// is left out, line by line, so it can never take a place in a page.
+// `success`, and the turn's end when it is `cancelled`. Every `system` record
+// (telemetry, snapshots, the memory catalog Qwen hands the model as a user
+// message, a `/clear`, a rewind) is left out, line by line, so it can never
+// take a place in a page.
 //
 // A rewind (Esc twice, "Restore conversation") appends a `rewind` record
 // whose `parentUuid` is the turn it went back to, and leaves the turns it

@@ -53,7 +53,7 @@ export interface ChatToolCall {
   opensPage: boolean;
   /** What it was asked to do in words, when it says (a command's description, a subagent's task). */
   description: string | null;
-  /** `running` until its result is in the transcript. */
+  /** `running` until its result is in the transcript, or its turn ended without one. */
   status: 'running' | 'done' | 'failed';
   output: string | null;
   /** Lines an edit adds and removes, counted off its old and new text. */
@@ -139,7 +139,7 @@ export type ChatTaskStatus = 'completed' | 'failed' | 'killed' | 'unknown';
 /** What the transcript, or the agent's screen, says happened to the turn: stopped by the person, cut off, or compacted. */
 export type ChatNotice = 'interrupted' | 'cut' | 'compacted';
 
-/** `at` is when the agent wrote the step, from its transcript line. */
+/** `at` is when the agent wrote the step, from its transcript line; of the step that ends a turn left open, the turn's last time. */
 export type ChatStep =
   | { kind: 'reply'; id: string; at: Date | null; text: string; truncated: boolean }
   | { kind: 'thinking'; id: string; at: Date | null; text: string }
@@ -208,6 +208,7 @@ export interface ChatTurn {
    * does not send the counts.
    */
   output?: { tokens: number; ms: number };
-  /** The last turn, while the agent has not answered in words or a call is open. */
+  /** The last turn, while the agent has not answered in words or a call is
+   * open, until its screen shows it back at its prompt (`endLeftTurns`). */
   working: boolean;
 }

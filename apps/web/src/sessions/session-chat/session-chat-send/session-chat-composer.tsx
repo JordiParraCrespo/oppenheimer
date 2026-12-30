@@ -37,7 +37,7 @@ import { SessionSlashMenu } from './session-slash-menu';
 /**
  * The chat view's composer. What it sends is typed into the session's
  * terminal, so the agent reads it the way it reads the grid — slash commands
- * included. While the agent works, send becomes Stop, which presses Escape.
+ * included. While the agent works, send becomes Stop, which presses the agent's own key (`stopOf`).
  * The agent's current task list is fused on top (`ChatTasks`). One row under
  * the conversation, its width, with the agent on the left of the line under it
  * and the model it last answered with on the right, then how full its context
@@ -78,6 +78,7 @@ export function SessionChatComposer({
   unsent,
   queued,
   held,
+  asking,
   context,
   limits,
   onSend,
@@ -101,10 +102,12 @@ export function SessionChatComposer({
   files?: FileHandOff;
   /** Where a message not sent waits while this composer is off the page. */
   unsent?: UnsentMessage;
-  /** Messages written while the agent worked, waiting for its turn to end. */
+  /** Messages waiting until the agent is free (`SessionChat.post`). */
   queued: readonly ChatQueued[];
   /** The agent is not up yet, or asks something, so nothing queued can go now. */
   held: boolean;
+  /** It is a question that holds them, which the queue says. */
+  asking: boolean;
   /** How full the agent's context is, once the host sends its counts. */
   context: ChatUsageContext | null;
   /** The plan's usage windows, from the agent's status line on the host. */
@@ -138,6 +141,7 @@ export function SessionChatComposer({
           <ChatQueuedRow
             key={waiting.id}
             text={waiting.text}
+            afterAnswer={asking}
             onSendNow={held ? undefined : () => onSendQueued(waiting.id)}
             onEdit={() => {
               const text = onUnqueue(waiting.id);

@@ -4,7 +4,10 @@
  * reach it while it still draws its first screen.
  */
 const DRAWN_QUIET_MS = 500;
-/** The longest that is waited for: an agent already at work never goes still. */
+/**
+ * The longest the screen is waited on to go still: an agent already at work
+ * never does. It runs again past a question the agent opens on.
+ */
 const DRAWN_MAX_MS = 3000;
 
 /**
@@ -28,6 +31,12 @@ export function watchAgentStart(onStarted: () => void, ready: () => boolean = ()
     stop();
     onStarted();
   };
+  const cap = () => {
+    most = setTimeout(() => {
+      look();
+      if (drawn) cap();
+    }, DRAWN_MAX_MS);
+  };
   const settle = () => {
     if (quiet) clearTimeout(quiet);
     quiet = setTimeout(look, DRAWN_QUIET_MS);
@@ -36,7 +45,7 @@ export function watchAgentStart(onStarted: () => void, ready: () => boolean = ()
     drew(): void {
       drawn = true;
       settle();
-      most = setTimeout(look, DRAWN_MAX_MS);
+      cap();
     },
     wrote(): void {
       if (drawn) settle();

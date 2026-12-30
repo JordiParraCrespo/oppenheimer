@@ -1,5 +1,5 @@
 import type { ChatActivity, ChatCommandTail } from './agent-activity';
-import { lowestRow } from './screen-column';
+import { lowestRow } from './screen-rows';
 
 /**
  * Qwen Code's screen (0.35.0): what it does while a turn runs, whether it is

@@ -29,7 +29,8 @@ const answered = (answer: ChatAnswer | undefined) =>
  * the field moves on. Picking the one choice moves on to the next question;
  * a lone question of one choice is answered by the pick itself, as the
  * picker does. Otherwise the last one is sent with Submit, all answers
- * together, and Dismiss is Escape, which the agent reads as declining.
+ * together, and Dismiss is the caller's (`onDismiss`): in a
+ * session it presses the agent's stop key, which declines.
  * Nothing reaches the agent until then, so moving back and forth changes
  * nothing there. `onAnswer` says whether the answers went; when they could
  * not, the panel stays to be sent again.

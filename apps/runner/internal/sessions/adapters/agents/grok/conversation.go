@@ -22,13 +22,19 @@ import (
 // ACP sends what the agent says and thinks as chunks, a word or a few at a
 // time, so the chat's entries are made of runs: a run of one kind of chunk
 // is one reply, one thought or one prompt, sent once a different update
-// arrives or the file has been quiet for quietFor. A tool call is an
-// `Edit`, `Bash` or the like by its ACP kind and its raw input, sent once it
-// runs and again, as its result, once it has ended; an edit waits for its
-// end, which is when its diff is known. A plan is the chat's task list. Beside
-// ACP's own, Grok says which of its tools a call is and how each turn ended
-// (seen on 1.0.116).
+// arrives or the file has been quiet for quietFor. Prompts more than
+// messageGap apart are two, the first stopped before Grok's first word. A tool
+// call is an `Edit`, `Bash` or the like by its ACP kind and its raw input,
+// sent once it runs and again, as its result, once it has ended; an edit whose
+// input does not say what it changes waits for its end, which is when its diff
+// is known. A plan is the chat's task list. Beside ACP's own, Grok says which
+// of its tools a call is and how each turn ended (seen on 1.0.116).
 const quietFor = 1500 * time.Millisecond
+
+// messageGap is more than separates the chunks of one message, which Grok
+// writes within a millisecond of each other. A line with no finer time than
+// its second can read a whole second after the chunk before it.
+const messageGap = time.Second
 
 // Conversations reads Grok's sessions, under its `sessions/` folder.
 type Conversations struct {
@@ -226,7 +232,7 @@ func apart(before, after string) bool {
 		return false
 	}
 	to, err := time.Parse(time.RFC3339Nano, after)
-	return err == nil && to.Sub(from) >= time.Second
+	return err == nil && to.Sub(from) > messageGap
 }
 
 // failure is why the turn failed, "" for one that did not.

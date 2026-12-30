@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { readCommandTail } from '../agent-activity';
 import {
+  asksOnScreen,
   readAgentActivity as readActivity,
   readAgentAtRest,
   readAgentFailure,
-  readCommandTail,
-} from '../agent-activity';
-import { asksOnScreen } from '../agent-asking';
+} from '../agent-screens';
 import { tailLinesOf } from '../chat-text';
 import * as captured from './claude-screens';
 import * as claude from './claude-working-screens';
@@ -330,6 +330,23 @@ describe('Claude Code 2.1.358’s screen', () => {
       expect(readAgentAtRest(busy, 'claude-code'), busy.join('\n')).toBe(false);
     }
     expect(readAgentAtRest(claude.stoppedAtOnce, 'codex')).toBe(false);
+  });
+
+  // What breaks this: a turn drawn as over while Claude Code thinks, on a
+  // phone's width, where the footer is cut before "esc to interrupt".
+  it('is not back at its prompt with a spinner line right over a narrow box', () => {
+    const narrow = (over: string) => [
+      '❯ Fix it',
+      '',
+      over,
+      '',
+      '─'.repeat(36),
+      '❯ ',
+      '─'.repeat(36),
+      '  ⏵⏵ bypass permissions on · esc …',
+    ];
+    expect(readAgentAtRest(narrow('✻ Mustering…'), 'claude-code')).toBe(false);
+    expect(readAgentAtRest(narrow('● Fixed.'), 'claude-code')).toBe(true);
   });
 
   it('knows a screen that takes the next key for an answer', () => {

@@ -32,7 +32,7 @@ export interface ChatPermissionPrompt extends KeyedPermission {
   cut?: 'top' | 'bottom' | null;
   /** The line of `detail` that stands for others the agent left out, and how many (`PermissionPromptSpec.hidden`). */
   hidden?: { at: number; lines: number } | null;
-  /** It may draw only the start of a long command, and not say so (`PermissionPromptSpec.startsOnly`). */
+  /** It may draw only the start of a long command (`PermissionPromptSpec.startsOnly`). */
   startsOnly?: boolean;
   options: PermissionOption[];
   /** A choice in the dialog before opened it, so it asks about that choice and not about the call. */
@@ -124,7 +124,9 @@ function titleOver(
  * allow or to refuse is no dialog: the console never answers what it cannot
  * read. Only the lowest one counts, so one left in the scrollback is not.
  * `shade` is the colour behind each character, the one thing that shows the
- * cursor of an agent whose options are a row (`permission-row.ts`).
+ * cursor of an agent whose options are a row (`permission-row.ts`). That row, and
+ * Grok's radio buttons (`permission-radio.ts`), are read apart; where the spec says
+ * how a dialog opens (`opens`), that row ends it and not a rule.
  */
 export function readPermissionPrompt(
   spec: PermissionPromptSpec,

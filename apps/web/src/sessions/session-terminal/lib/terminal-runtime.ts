@@ -81,9 +81,9 @@ export interface SessionTerminalOptions {
   /** Hands the pane's picture over as it unmounts, to be the next `snapshot`. */
   keepSnapshot?: (snapshot: string) => void;
   /**
-   * What the agent's spinner line says as the screen changes, for the chat
-   * drawn over the grid (`bindAgentActivity`); none once it is gone. Read the
-   * way `agent` draws it.
+   * What the agent's screen says of its work as it changes, for the chat drawn
+   * over the grid (`bindAgentActivity`): its spinner line, whether it is back at
+   * its prompt and why its turn failed, and whether it asks something.
    */
   activity?: AgentActivityWatch;
   /**

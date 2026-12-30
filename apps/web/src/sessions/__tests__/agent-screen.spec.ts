@@ -1,8 +1,10 @@
 import { SessionChat } from '@oppenheimer/frontend-consumer';
+import { stopOf } from '@oppenheimer/shared/agents';
 import { Terminal } from '@xterm/xterm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bindAgentActivity } from '../session-terminal/lib/agent-activity';
-import { chatWatchers } from '../session-terminal/lib/terminal-chat';
+import { bindFeedbackDraft } from '../session-terminal/lib/feedback-draft';
+import { chatWatchers, connectChat } from '../session-terminal/lib/terminal-chat';
 
 /**
  * What the chat learns off the agent's screen, through a real xterm: how an
@@ -78,4 +80,42 @@ it('holds a message while the agent asks, and lets it go with the question or th
   expect(chat.snapshot().asking).toBe(true);
   unbind();
   expect(chat.snapshot().asking).toBe(false);
+});
+
+// What breaks this: Stop on a Grok session pressing Escape, which Grok ignores.
+it('stops an agent with its own key, over the stream the terminal types on', () => {
+  const chat = new SessionChat();
+  const sent: string[] = [];
+  const release = connectChat(
+    { chat, stop: stopOf('grok') },
+    { send: (data) => void sent.push(data) },
+  );
+  chat.apply({ reset: true, entries: [prompt] });
+  chat.interrupt();
+  expect(sent).toEqual(['\u0003']);
+  release();
+});
+
+// What breaks this: a title that filled the row to its last cell read with its
+// words run together, or the card not read at all.
+it('reads the feedback Claude Code drafted, whole where the screen wrapped it', async () => {
+  const term = new Terminal({ cols: 41, rows: 10, allowProposedApi: true });
+  let title: string | null | undefined;
+  const unbind = bindFeedbackDraft(term, (feedback) => {
+    title = feedback?.title;
+  });
+  // Forty-one cells, the last of them the space between two words.
+  const first = '✻ Bug report drafted: Took write actions ';
+  term.write(
+    [
+      `${first}again`,
+      '1 to review · 2 to send · 0 to dismiss',
+      '─'.repeat(40),
+      '❯ ',
+      '─'.repeat(40),
+    ].join('\r\n'),
+  );
+  await vi.advanceTimersByTimeAsync(300);
+  expect(title).toBe('Took write actions again');
+  unbind();
 });
