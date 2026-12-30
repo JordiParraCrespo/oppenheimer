@@ -78,6 +78,59 @@ describe('BotEventLine', () => {
     expect(screen.getByText('bots.chat.question.dismissed|Which repository?')).toBeTruthy();
   });
 
+  // What breaks this: an answer drawn with the mark its row on the card had as
+  // a chip, or the remark before a question lost with the card.
+  it('says an answer as its row did, and unfolds what the bot said before it asked', () => {
+    render(
+      <BotEventLine
+        message={botMessage({
+          id: 'e-remark',
+          role: 'event',
+          content: 'Ana answered your questions.',
+          event: {
+            kind: 'question',
+            outcome: 'answered',
+            summary: 'Which one?',
+            answers: [
+              {
+                question: 'Two branches are open. Which one should it target?',
+                answer: 'main (Recommended); and tag it',
+              },
+            ],
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('main; and tag it')).toBeTruthy();
+    expect(screen.queryByText('Two branches are open.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Which one should it target?' }));
+    expect(screen.getByText('Two branches are open.')).toBeTruthy();
+  });
+
+  it('checks only the fields of a form that were filled in', () => {
+    render(
+      <BotEventLine
+        message={botMessage({
+          id: 'e-form',
+          role: 'event',
+          content: 'Ana sent the form.',
+          event: {
+            kind: 'form',
+            outcome: 'submitted',
+            title: 'Release',
+            values: [
+              { label: 'Version', value: '1.2' },
+              { label: 'Notes', value: '' },
+            ],
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('1.2').closest('dd')?.querySelector('svg')).toBeTruthy();
+    const blank = screen.getByText('bots.chat.form.blank');
+    expect(blank.closest('dd')?.querySelector('svg')).toBeNull();
+  });
+
   const routine = (activity: BotRoutineActivity, reason: string | null) =>
     botMessage({
       id: 'e3',

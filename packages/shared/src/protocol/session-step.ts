@@ -5,8 +5,9 @@ import { z } from 'zod';
  * off the session's log to draw the provisioning steps.
  *
  * These are **event payloads**, not link messages: they ride `events.append` as
- * a `kind` and a JSON-string `payload`, and the control plane keeps them without
- * folding them. They live here, beside the messages, so the runner and the
+ * a `kind` and a JSON-string `payload`, and the control plane keeps the
+ * steps without folding them. `prompt.first` is written by the control plane
+ * with the request, or by a runner off the transcript. They live here, beside the messages, so the runner and the
  * console agree on one vocabulary: the Go twin is generated from this file
  * (`scripts/emit-session-step.cjs`), and a payload either side cannot parse is a
  * build failure rather than a step that stays pending forever.
@@ -28,6 +29,9 @@ export const SESSION_RESTARTED_EVENT_KIND = 'session.restarted';
 
 /** The kind that says every step landed and window 0 is up. */
 export const SESSION_STARTED_EVENT_KIND = 'session.started';
+
+/** The kind the first task is logged as; its payload is {@link sessionFirstPromptPayloadSchema}. */
+export const SESSION_FIRST_PROMPT_EVENT_KIND = 'prompt.first';
 
 /**
  * The steps, in the order the host runs them. `host` is the create frame reaching
@@ -68,5 +72,13 @@ export const sessionFailedPayloadSchema = z.object({
   /** The problem code, when the failure had one (`SESS_004`, `TMUX_001`, …). */
   code: z.string().max(64).optional(),
 });
+
+/** What of the first task a console draws while the session starts: its words, and how many files. */
+export const sessionFirstPromptPayloadSchema = z.object({
+  text: z.string(),
+  images: z.array(z.unknown()).optional(),
+});
+
+export type SessionFirstPromptPayload = z.infer<typeof sessionFirstPromptPayloadSchema>;
 
 export type SessionFailedPayload = z.infer<typeof sessionFailedPayloadSchema>;

@@ -8,8 +8,8 @@ import { useTranslation } from 'react-i18next';
 /**
  * Try again, under a start that failed: the host is sent the same start, with
  * the same task, once whatever stopped it (a sign-in, a missing tool) is fixed
- * there. The answer is the row `starting` again, so the pane above it turns
- * back into the steps in place; a refusal stays here, under the button.
+ * there. The answer is the row `starting` again, so the pane goes back
+ * to the start: its chat, or the steps for an agent with none; a refusal stays here, under the button.
  *
  * Beside it, while the host is online, a blank terminal in its home (the host
  * row's **Open terminal**), where that fix is made: `claude auth login`, an

@@ -223,7 +223,8 @@
     "question": {
       "answered": "You answered: {{summary}}",
       "dismissed": "You dismissed: {{summary}}",
-      "failed": "Could not send your answers."
+      "failed": "Could not send your answers.",
+      "loadFailed": "Could not check whether this bot has questions for you."
     },
     "form": {
       "label": "Form",

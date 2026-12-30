@@ -2,7 +2,7 @@ import { type StartLogReadState } from '@oppenheimer/frontend-consumer';
 import { CONSUMER_CONFIG } from '@oppenheimer/frontend-consumer/config';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useStartLogStalled } from '../session-pane/session-provisioning/hooks/use-start-log-stalled';
+import { useStartLogStalled } from '../session-pane/hooks/use-start-log-stalled';
 
 /**
  * The start pane polls the session's log while it starts. One failed read
