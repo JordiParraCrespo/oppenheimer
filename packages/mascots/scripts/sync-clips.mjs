@@ -27,6 +27,8 @@ if (!base) throw new Error('catalog.ts has no CLIPS_URL');
 
 const moods = listed(catalog, 'MASCOT_MOODS');
 const BUCKET = 'oppenheimer-videos';
+/** Requests in flight while checking: a proxy in between drops some of eighty. */
+const AT_ONCE = 8;
 const WRANGLER = 'wrangler@4.147.0';
 
 const published = () =>
@@ -47,7 +49,9 @@ const rendered = () =>
 
 async function download({ mascot, clip, hash }) {
   const url = `${base}/${clipKey(mascot, clip, hash)}`;
-  const answer = await fetch(url);
+  const answer = await fetch(url).catch((cause) => {
+    throw new Error(`${url} did not answer`, { cause });
+  });
   if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
   const bytes = Buffer.from(await answer.arrayBuffer());
   if (hashOf(bytes) !== hash) throw new Error(`${url} holds other bytes than its name says`);
@@ -89,15 +93,24 @@ function publish(profile) {
 async function pull() {
   for (const entry of published()) {
     const path = join(assets, entry.mascot, `${entry.clip}.mp4`);
-    // A clip rendered here and not published yet is somebody's work.
-    if (existsSync(path)) continue;
+    if (existsSync(path)) {
+      // It may be a render not published yet, so it is kept; or an old one, so it is said.
+      if (hashOf(readFileSync(path)) !== entry.hash)
+        console.warn(`kept, not the published one: ${path}`);
+      continue;
+    }
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, await download(entry));
   }
 }
 
 async function check() {
-  const answers = await Promise.allSettled(published().map(download));
+  const clips = published();
+  const answers = [];
+  for (let from = 0; from < clips.length; from += AT_ONCE) {
+    const some = clips.slice(from, from + AT_ONCE);
+    answers.push(...(await Promise.allSettled(some.map(download))));
+  }
   const failed = answers.filter((answer) => answer.status === 'rejected');
   for (const { reason } of failed) console.error(reason.message);
   if (failed.length > 0) process.exit(1);
