@@ -106,14 +106,22 @@ type namingTranscriber struct {
 // LineAt implements chat.LinePlacer.
 func (n *namingTranscriber) LineAt(at int64) { n.at = at }
 
-func (n *namingTranscriber) entry(line []byte, _ int) ([]byte, bool) {
+// entry names the line's images where the names still have room under max;
+// a message is sent without them rather than not at all.
+func (n *namingTranscriber) entry(line []byte, max int) ([]byte, bool) {
 	entry, blocks, ok := compactLine(line)
 	if !ok {
 		return nil, false
 	}
+	bare, err := json.Marshal(entry)
+	if err != nil || len(blocks) == 0 {
+		return bare, err == nil
+	}
 	chat.NameImages(blocks, n.at)
-	encoded, err := json.Marshal(entry)
-	return encoded, err == nil
+	if named, err := json.Marshal(entry); err == nil && len(named) <= max {
+		return named, true
+	}
+	return bare, true
 }
 
 // NamingTranscriber implements chat.ImageNamer.
