@@ -190,6 +190,10 @@ const CONSTANT_DOCS = {
     'ChatImageMaxBytes is the largest picture `attachment.chat.image.data`',
     'carries, as base64: the runner makes its preview to fit.',
   ],
+  chatImagesInFlightMax: [
+    "ChatImagesInFlightMax is how many of a chat's images the relay lets one",
+    'browser wait on at a time.',
+  ],
   chatBatchMaxEntries: ['ChatBatchMaxEntries is the most entries one `attachment.chat` holds.'],
   chatCommandsMax: ['ChatCommandsMax is the most slash commands one `attachment.chat` names.'],
   execOutputMaxBytes: [
@@ -498,6 +502,9 @@ function render(schema = JSON.parse(renderSchema())) {
     '',
     ...comment(CONSTANT_DOCS.chatImageMaxBytes),
     `const ChatImageMaxBytes = ${constants.chatImageMaxBytes}`,
+    '',
+    ...comment(CONSTANT_DOCS.chatImagesInFlightMax),
+    `const ChatImagesInFlightMax = ${constants.chatImagesInFlightMax}`,
     '',
     ...comment(CONSTANT_DOCS.chatBatchMaxEntries),
     `const ChatBatchMaxEntries = ${constants.chatBatchMaxEntries}`,

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"image/jpeg"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
@@ -30,6 +32,7 @@ type imageAsker struct {
 	mu      sync.Mutex
 	refused bool
 	got     []app.ChatImage
+	at      []time.Time
 }
 
 func (a *imageAsker) take(image app.ChatImage) error {
@@ -39,7 +42,7 @@ func (a *imageAsker) take(image app.ChatImage) error {
 		a.refused = true
 		return errors.New("backpressure")
 	}
-	a.got = append(a.got, image)
+	a.got, a.at = append(a.got, image), append(a.at, time.Now())
 	return nil
 }
 
@@ -201,5 +204,62 @@ func TestASubagentsImageIsReadFromItsOwnTranscript(t *testing.T) {
 	ref.AgentID = "c3"
 	if got := widthOf(t, a.ask(t, ref)); got != 80 {
 		t.Fatalf("the image came %d wide, want 80", got)
+	}
+}
+
+// The console asks for several images at once. What breaks this: an ask taken
+// while the answer before it still waits to leave, which would lose that
+// answer, or answers sent back to back ahead of the owner's terminal.
+func TestImagesAskedForAtOnceAreEachAnsweredWithTimeBetween(t *testing.T) {
+	var lines []string
+	for range 4 {
+		lines = append(lines, `{"type":"user","uuid":"p","message":{"role":"user","content":[`+imageJSON(chattest.Picture(t, 20, 10))+`]}}`)
+	}
+	a := followImages(t, write(t, lines...))
+	chattest.Eventually(t, "the history", func() bool { return len(a.Entries()) == len(lines) })
+	var refs []app.ChatImageRef
+	for _, entry := range a.Entries() {
+		refs = append(refs, refOf(t, chattest.Blocks(entry)[0]))
+		a.asks <- refs[len(refs)-1]
+	}
+	chattest.Eventually(t, "every answer", func() bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return len(a.got) == len(refs)
+	})
+	for i, answer := range a.got {
+		if answer.Ref != refs[i] || answer.Data == "" {
+			t.Errorf("answer %d is %d bytes for %v, want the image at %v", i, len(answer.Data), answer.Ref, refs[i])
+		}
+		if i > 0 && a.at[i].Sub(a.at[i-1]) < 45*time.Millisecond {
+			t.Errorf("answer %d left %v after the one before", i, a.at[i].Sub(a.at[i-1]))
+		}
+	}
+}
+
+// A message whose images' names would take it past what an entry may hold is
+// sent without them, never dropped.
+func TestAMessageWithNoRoomForItsImagesNamesIsStillSent(t *testing.T) {
+	projects := write(t, `{"type":"user","uuid":"p","message":{"role":"user","content":[{"type":"text","text":"like this"},`+imageJSON(chattest.Picture(t, 20, 10))+`]}}`)
+	named := followImages(t, projects)
+	chattest.Eventually(t, "the history", named.HistoryEnded)
+	entry := named.Entries()[0]
+	delete(chattest.Blocks(entry)[1], "ref")
+	bare, err := json.Marshal(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tight := &imageAsker{asks: make(chan app.ChatImageRef)}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = readerOf(projects).Follow(ctx, session, len(bare), 256, app.ChatAsks{Images: tight.asks, Image: tight.take, ImageMax: 32 << 10}, tight.Emit)
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+	chattest.Eventually(t, "the history", tight.HistoryEnded)
+	if got := tight.Entries(); len(got) != 1 || chattest.Blocks(got[0])[1]["ref"] != nil {
+		t.Fatalf("entries = %v, want the message without its image's name", got)
 	}
 }

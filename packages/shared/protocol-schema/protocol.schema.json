@@ -5530,6 +5530,7 @@
     "maxEventPayloadBytes": 8192,
     "chatEntryMaxBytes": 65536,
     "chatImageMaxBytes": 131072,
+    "chatImagesInFlightMax": 8,
     "chatBatchMaxEntries": 256,
     "chatCommandsMax": 200,
     "hostDiagnosisMaxFindings": 100,

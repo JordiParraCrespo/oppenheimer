@@ -1,7 +1,6 @@
 import type { SessionChat } from '@oppenheimer/frontend-consumer';
 import { type RefObject, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { keptTurn } from '../../lib/reader-place';
 import {
   firstDrawn,
   followingFrom,
@@ -9,6 +8,7 @@ import {
   heldTurn,
   TURNS_SHOWN,
 } from '../lib/drawn-window';
+import { keptTurn } from '../lib/reader-place';
 import { useEarlierOnReach } from './use-earlier-on-reach';
 
 /**
