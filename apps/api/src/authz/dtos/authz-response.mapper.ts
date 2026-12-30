@@ -68,8 +68,8 @@ export class AccessGrantResponseMapper
     dto.resourceType = entity.resourceType;
     dto.resourceId = entity.resourceId;
     dto.grantedBy = entity.grantedBy;
-    dto.expiresAt = entity.expiresAt;
-    dto.createdAt = entity.createdAt;
+    dto.expiresAt = entity.expiresAt?.toISOString() ?? null;
+    dto.createdAt = entity.createdAt.toISOString();
     return dto;
   }
 }

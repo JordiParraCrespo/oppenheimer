@@ -255,6 +255,7 @@ describe('what the console reads of an automation', () => {
             "position": 0,
             "source": "schedule",
             "event": "schedule",
+            "nextFireAt": "2026-12-03T08:00:00.000Z",
             "schedule": {
               "frequency": "weekly",
               "hour": 9,
@@ -264,14 +265,14 @@ describe('what the console reads of an automation', () => {
                 5
               ],
               "timezone": "Europe/Madrid"
-            },
-            "nextFireAt": "2026-12-03T08:00:00.000Z"
+            }
           },
           {
             "id": "t-github",
             "position": 1,
             "source": "github",
             "event": "pr_opened",
+            "nextFireAt": null,
             "repositories": [
               "101",
               "102"
@@ -279,8 +280,7 @@ describe('what the console reads of an automation', () => {
             "filter": {
               "op": "equals",
               "value": "main"
-            },
-            "nextFireAt": null
+            }
           }
         ],
         "overlap": "queue",
@@ -308,7 +308,7 @@ describe('what the console reads of an automation', () => {
     expect(answer).toMatchObject({
       ownedByMe: false,
       status: 'paused',
-      pausedAt: UPDATED,
+      pausedAt: UPDATED.toISOString(),
       pausedReason: 'host_unpaired',
       nextRunAt: null,
       runCount: 0,
@@ -354,6 +354,7 @@ describe('what the console reads of an automation', () => {
             "position": 0,
             "source": "schedule",
             "event": "schedule",
+            "nextFireAt": "2026-12-03T08:00:00.000Z",
             "schedule": {
               "frequency": "weekly",
               "hour": 9,
@@ -363,14 +364,14 @@ describe('what the console reads of an automation', () => {
                 5
               ],
               "timezone": "Europe/Madrid"
-            },
-            "nextFireAt": "2026-12-03T08:00:00.000Z"
+            }
           },
           {
             "id": "t-github",
             "position": 1,
             "source": "github",
             "event": "pr_opened",
+            "nextFireAt": null,
             "repositories": [
               "101",
               "102"
@@ -378,14 +379,14 @@ describe('what the console reads of an automation', () => {
             "filter": {
               "op": "equals",
               "value": "main"
-            },
-            "nextFireAt": null
+            }
           },
           {
             "id": "t-gmail",
             "position": 2,
             "source": "gmail",
             "event": "mail_received",
+            "nextFireAt": null,
             "connectionId": "connection-1",
             "query": "from:bank",
             "track": {
@@ -395,21 +396,20 @@ describe('what the console reads of an automation', () => {
                 "delivered"
               ],
               "reconcileDays": 5
-            },
-            "nextFireAt": null
+            }
           },
           {
             "id": "t-slack",
             "position": 3,
             "source": "slack",
             "event": "channel_message",
+            "nextFireAt": null,
             "channels": [
               "C1",
               "C2"
             ],
             "author": "U1",
-            "threadReplies": true,
-            "nextFireAt": null
+            "threadReplies": true
           },
           {
             "id": "t-webhook",
@@ -484,23 +484,23 @@ describe('what the console reads of an automation', () => {
             "position": 2,
             "source": "gmail",
             "event": "mail_received",
+            "nextFireAt": null,
             "connectionId": "connection-1",
             "query": null,
-            "track": null,
-            "nextFireAt": null
+            "track": null
           },
           {
             "id": "t-slack",
             "position": 3,
             "source": "slack",
             "event": "channel_message",
+            "nextFireAt": null,
             "channels": [
               "C1",
               "C2"
             ],
             "author": null,
-            "threadReplies": false,
-            "nextFireAt": null
+            "threadReplies": false
           }
         ],
         "lastRun": null,

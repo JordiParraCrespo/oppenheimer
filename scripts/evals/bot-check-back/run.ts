@@ -39,7 +39,6 @@ import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import { FollowUpStore } from '../../../apps/api/src/bots-chat/__tests__/follow-up-store.spec-support';
 import { BotCheckBackToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-check-back-tools.factory';
 import { BotFollowUpResolver } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-follow-up.resolver';
-import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import {
   checkBackPrompt,
@@ -58,6 +57,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/notices/bot-notice-tools.factory';
 import {
   actualTurn,
   type EvalTool,

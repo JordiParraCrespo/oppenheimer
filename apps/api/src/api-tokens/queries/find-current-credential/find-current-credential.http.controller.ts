@@ -63,7 +63,7 @@ export class FindCurrentCredentialHttpController {
       grantedScopes,
       effectiveScopes,
       organizationIds: credential?.resourceScope.organizationIds ?? null,
-      expiresAt: credential?.expiresAt ?? null,
+      expiresAt: credential?.expiresAt?.toISOString() ?? null,
     };
   }
 }

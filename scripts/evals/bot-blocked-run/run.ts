@@ -30,28 +30,28 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
-import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
-import {
-  type CloudSessionPlan,
-  cloudStartAnswer,
-  type SessionStartInput,
-  sessionStartOf,
-} from '../../../apps/api/src/bots-chat/application/sessions/bot-cloud-session.policy';
 import {
   QuietTurn,
   quietTurnAnswer,
   routineOpening,
 } from '../../../apps/api/src/bots-chat/domain/follow-ups/bot-routine.policy';
-import {
-  type SessionWake,
-  sessionWakePrompt,
-  sessionWakeText,
-} from '../../../apps/api/src/bots-chat/domain/subscriptions/bot-subscription.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { sessionWakePrompt } from '../../../apps/api/src/bots-chat/domain/turns/bot-wake-prompt.policy';
+import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/notices/bot-notice-tools.factory';
+import {
+  type CloudSessionPlan,
+  cloudStartAnswer,
+  type SessionStartInput,
+  sessionStartOf,
+} from '../../../apps/api/src/bots-chat/modules/work/application/sessions/bot-cloud-session.policy';
+import {
+  type SessionWake,
+  sessionWakeText,
+} from '../../../apps/api/src/bots-chat/modules/work/domain/subscriptions/bot-subscription.policy';
 import { SESSION_EVENT_KINDS } from '../../../apps/api/src/sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../apps/api/src/sessions/domain/work-session.entity';
 import {

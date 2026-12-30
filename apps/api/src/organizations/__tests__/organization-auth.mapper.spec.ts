@@ -19,7 +19,7 @@ describe('OrganizationAuthMapper.toOrganization', () => {
       slug: 'acme',
       logo: 'logo.png',
       metadata: { plan: 'pro' },
-      createdAt,
+      createdAt: '2024-01-01T00:00:00.000Z',
     });
   });
 
@@ -73,7 +73,7 @@ describe('OrganizationAuthMapper.toMember', () => {
       userId: '3',
       role: 'owner',
     });
-    expect(result.createdAt).toBeInstanceOf(Date);
+    expect(result.createdAt).toBe('2024-01-01T00:00:00.000Z');
   });
 });
 
@@ -100,7 +100,7 @@ describe('OrganizationAuthMapper.toInvitation', () => {
       teamId: 'team1',
       inviterId: 'u1',
     });
-    expect(result.expiresAt).toBeInstanceOf(Date);
+    expect(result.expiresAt).toBe('2024-02-01T00:00:00.000Z');
   });
 
   it('defaults role and teamId to null when absent', () => {
@@ -133,8 +133,8 @@ describe('OrganizationAuthMapper.toWorkspace', () => {
       name: 'Engineering',
       organizationId: 'org1',
     });
-    expect(result.createdAt).toBeInstanceOf(Date);
-    expect(result.updatedAt).toBeInstanceOf(Date);
+    expect(result.createdAt).toBe('2024-01-01T00:00:00.000Z');
+    expect(result.updatedAt).toBe('2024-01-02T00:00:00.000Z');
   });
 
   it('maps a missing updatedAt to null', () => {
@@ -157,7 +157,7 @@ describe('OrganizationAuthMapper.toWorkspaceMember', () => {
       createdAt: '2024-01-01T00:00:00.000Z',
     });
     expect(result).toMatchObject({ id: 'tm1', teamId: 'team1', userId: 'u1' });
-    expect(result.createdAt).toBeInstanceOf(Date);
+    expect(result.createdAt).toBe('2024-01-01T00:00:00.000Z');
   });
 });
 

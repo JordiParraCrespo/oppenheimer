@@ -1,3 +1,4 @@
+import { cpuMillisOf } from '../../__tests__/cpu-time.spec-support';
 import { toldItems, trackedItemOf, trackedRead } from '../domain/mail-track.policy';
 
 /**
@@ -62,11 +63,12 @@ describe('trackedItemOf', () => {
 
   it('reads a long hostile subject in bounded time', () => {
     const hostile = `${'Tracking number '.repeat(2000)}${'a-'.repeat(5000)}`;
-    const started = Date.now();
-    expect(trackedItemOf(mail(hostile, 'İ'.repeat(5000)), track)).toBeNull();
     const stated = `Tracking number X1 ${'will be shipped '.repeat(3000)}`;
-    expect(trackedItemOf(mail(stated), track)).toBeNull();
-    expect(Date.now() - started).toBeLessThan(1000);
+    const millis = cpuMillisOf(() => {
+      expect(trackedItemOf(mail(hostile, 'İ'.repeat(5000)), track)).toBeNull();
+      expect(trackedItemOf(mail(stated), track)).toBeNull();
+    });
+    expect(millis).toBeLessThan(1000);
   });
 });
 

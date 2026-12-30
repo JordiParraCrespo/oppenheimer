@@ -108,6 +108,11 @@ SELECT application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2;
 
 Connect your repo to Vercel or Cloudflare Pages. Set the root directory to `apps/web`.
 
+The bots' characters play their clips from `https://videos.oppenheimer.build`,
+which the Docker image's Content-Security-Policy already allows; a policy of your
+own needs it in `media-src`. A browser that cannot reach that host shows them
+standing still.
+
 ### 4. Deploy Docs
 
 Connect your repo to Cloudflare Pages. Set the root directory to `apps/docs`.

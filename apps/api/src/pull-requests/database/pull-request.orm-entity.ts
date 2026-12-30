@@ -1,4 +1,5 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import { PULL_REQUEST_MERGE_BLOCKERS } from '@oppenheimer/shared';
 import {
   Check,
   Column,
@@ -34,10 +35,7 @@ import {
   'CHK_pull_request_checks',
   `checks IN ('passing', 'failing', 'running', 'none', 'unavailable')`,
 )
-@Check(
-  'CHK_pull_request_blocker',
-  `blocker IN ('draft', 'conflicts', 'checks_failing', 'checks_running', 'checks_unavailable', 'changes_requested', 'behind', 'approval_required')`,
-)
+@Check('CHK_pull_request_blocker', `blocker IN ('${PULL_REQUEST_MERGE_BLOCKERS.join("', '")}')`)
 @Check('CHK_pull_request_gaps', `jsonb_typeof(gaps) = 'array'`)
 export class PullRequestOrmEntity {
   @PrimaryGeneratedColumn('uuid')
