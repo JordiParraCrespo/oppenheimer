@@ -929,6 +929,8 @@ describe('a long conversation', () => {
       }),
     );
     expect(beside()).toBe('Claude Code v2.1.358~/atlas');
+    const coming = () => container.querySelector('[data-slot="skeleton"]');
+    expect(coming()).toBeTruthy();
 
     act(() =>
       chat.apply({
@@ -946,6 +948,7 @@ describe('a long conversation', () => {
       }),
     );
     expect(beside()).toBe('Claude Code v2.1.358Opus 5.6~/atlas');
+    expect(coming()).toBeNull();
   });
 
   it('asks the host for the turns before its tail at the top, and draws them when they come', () => {

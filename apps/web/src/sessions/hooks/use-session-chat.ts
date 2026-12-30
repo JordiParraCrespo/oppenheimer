@@ -177,6 +177,12 @@ export function useChatFirstModel(chat: SessionChat): string | null {
   return useChatRead(chat, model);
 }
 
+/** Whether the agent is in a turn now. */
+export function useChatWorking(chat: SessionChat): boolean {
+  const working = () => chat.snapshot().turns.at(-1)?.working === true;
+  return useChatRead(chat, working);
+}
+
 /** What went to the agent and is not in its transcript yet, drawn at the chat's end. */
 export function useChatSending(chat: SessionChat): ChatState['sending'] {
   const sending = () => chat.snapshot().sending;
