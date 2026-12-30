@@ -7,6 +7,23 @@ import type { BotToolArea } from './bot-tool.factory';
  * lists the tools in that order.
  */
 export const BOT_CONTRIBUTED_AREAS = [
+  'notices',
+  'hosts',
+  'sessions',
+  'hostCommands',
+  'hostSettings',
+  'terminals',
+  'computers',
+  'browsers',
+  'sessionFiles',
+  'watches',
+  'plan',
+  'planWatches',
+  'projects',
+  'github',
+  'pullRequests',
+  'pullRequestWatches',
+  'issues',
   'mail',
   'mailWrites',
   'mailOrganizing',

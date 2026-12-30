@@ -61,7 +61,10 @@ describe('AcceptInvitationCommandHandler', () => {
     invitationAuth = invitationAuthFake();
     organizations = organizationAuthFake({
       setActive: async () => null,
-      leave: async () => membership('member').unwrap(),
+      leave: async () => ({
+        ...membership('member').unwrap(),
+        createdAt: '2024-01-02T00:00:00.000Z',
+      }),
     });
     invitations = invitationRepositoryFake({
       findOneById: async () => None,

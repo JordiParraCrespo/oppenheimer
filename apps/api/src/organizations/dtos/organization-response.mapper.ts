@@ -6,7 +6,7 @@ import {
   workspaceCursor,
 } from '../application/organization-list-cursor.policy';
 import type { Invitation } from '../domain/invitation.types';
-import type { MembershipUser } from '../domain/membership.types';
+import type { Membership, MembershipUser } from '../domain/membership.types';
 import type { Organization, Workspace } from '../domain/organization.types';
 import type {
   InvitationPageResponseDto,
@@ -26,7 +26,7 @@ export class OrganizationResponseMapper {
       slug: organization.slug,
       logo: organization.logo,
       metadata: organization.metadata,
-      createdAt: organization.createdAt,
+      createdAt: organization.createdAt.toISOString(),
     };
   }
 
@@ -39,9 +39,13 @@ export class OrganizationResponseMapper {
       status: invitation.status,
       teamId: invitation.teamId,
       inviterId: invitation.inviterId,
-      expiresAt: invitation.expiresAt,
-      createdAt: invitation.createdAt,
+      expiresAt: invitation.expiresAt.toISOString(),
+      createdAt: invitation.createdAt.toISOString(),
     };
+  }
+
+  static toMember(membership: Membership): MemberResponseDto {
+    return { ...membership, createdAt: membership.createdAt.toISOString() };
   }
 
   static toWorkspace(workspace: Workspace): WorkspaceResponseDto {
@@ -49,8 +53,8 @@ export class OrganizationResponseMapper {
       id: workspace.id,
       name: workspace.name,
       organizationId: workspace.organizationId,
-      createdAt: workspace.createdAt,
-      updatedAt: workspace.updatedAt,
+      createdAt: workspace.createdAt.toISOString(),
+      updatedAt: workspace.updatedAt?.toISOString() ?? null,
     };
   }
 

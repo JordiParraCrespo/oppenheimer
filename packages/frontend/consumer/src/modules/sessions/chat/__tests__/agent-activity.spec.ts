@@ -215,6 +215,28 @@ describe('the other agents’ working lines', () => {
     expect(tailLinesOf(narrow?.tail, 'ls')).toBeNull();
   });
 
+  it('says why OpenCode is waiting to try again, off a footer whole, cut or wrapped', () => {
+    const why = 'You exceeded your current quota, please check your plan and billing details';
+    expect(
+      readActivity([`   ⬝⬝⬝■■■⬝⬝ ${why}. [retrying in 4s atte`, `${' '.repeat(117)}s`], 'opencode'),
+    ).toEqual({ verb: why, detail: 'retrying in 4s' });
+    const wrapped = `   ⬝You■exceeded${why.slice('You exceeded'.length)}. [retrying`;
+    expect(readActivity([wrapped, '    in 1s attempt #4]'], 'opencode')).toEqual({
+      verb: why,
+      detail: 'retrying in 1s',
+    });
+    const phone = [
+      '   ⬝You⬝exceeded your current quota, pleas',
+      '    your plan and billing details. [retryi',
+      '    1s attempt #1]',
+    ];
+    expect(readActivity(phone, 'opencode')).toEqual({
+      verb: 'You exceeded your current quota, pleas',
+      detail: 'retrying in 1s',
+    });
+    expect(readActivity(['   ⬝⬝⬝■■■⬝⬝  esc interrupt'], 'opencode')).toBeNull();
+  });
+
   // What breaks this: the column's words read as part of the command, which
   // then matches no call, or as lines the command printed.
   it('leaves out the column OpenCode draws beside the conversation on a wide screen', () => {

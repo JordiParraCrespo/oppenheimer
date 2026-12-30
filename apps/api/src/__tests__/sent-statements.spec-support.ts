@@ -1,3 +1,4 @@
+import { RequestContextService } from '@oppenheimer/backend-ddd/domain';
 import type { DataSource } from 'typeorm';
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 
@@ -16,6 +17,31 @@ export async function sentStatements(run: () => Promise<unknown>): Promise<SentS
       sql: String(sql).replace(/\s+/g, ' ').trim(),
       parameters: (parameters as unknown[] | undefined) ?? [],
     }));
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+/**
+ * How many statements the request that carries `correlationId` sent while `run`
+ * ran. The app's own background work sends some beside it, in no request's context.
+ */
+export async function statementsOfRequest(
+  correlationId: string,
+  run: () => Promise<unknown>,
+): Promise<number> {
+  const send = PostgresQueryRunner.prototype.query;
+  let sent = 0;
+  const spy = vi.spyOn(PostgresQueryRunner.prototype, 'query').mockImplementation(function (
+    this: PostgresQueryRunner,
+    ...statement
+  ) {
+    if (RequestContextService.getCorrelationId() === correlationId) sent += 1;
+    return send.apply(this, statement);
+  });
+  try {
+    await run();
+    return sent;
   } finally {
     spy.mockRestore();
   }
