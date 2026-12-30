@@ -184,14 +184,17 @@ func (f *follower) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, message := range messages {
+	for i, message := range messages {
 		f.read(message)
+		if i < len(messages)-1 && message.cut() {
+			f.interrupted(message.Info)
+		}
 	}
 	if err := f.readChildren(ctx); err != nil {
 		return err
 	}
 	if n := len(messages); n > 0 {
-		f.readEnd(ctx, messages[n-1].Info)
+		f.readEnd(ctx, messages[n-1])
 	}
 	f.out.Flush()
 	return nil
@@ -402,7 +405,7 @@ func (f *follower) readAssistant(message Message) {
 		}
 		switch part.Type {
 		case "text", "reasoning":
-			if !ended || part.Synthetic || part.Ignored {
+			if info.Mode == Compaction || !ended || part.Synthetic || part.Ignored {
 				continue
 			}
 			f.sent[part.ID] = sentAll

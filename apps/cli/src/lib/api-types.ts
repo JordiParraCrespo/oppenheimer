@@ -1,4 +1,5 @@
 import type { CodingAgentId } from '@oppenheimer/shared/agents';
+import type { AutomationStatus } from '@oppenheimer/shared/automations';
 import type { PermissionGroup, Scope } from '@oppenheimer/shared/scopes';
 
 /** `GET /sessions/{id}/transcript`: the shared schema's type, which the API answers verbatim. */
@@ -170,7 +171,7 @@ export interface Automation {
   id: string;
   projectId: string;
   name: string;
-  status: 'active' | 'paused' | 'running';
+  status: AutomationStatus;
   nextRunAt?: string | null;
   runCount: number;
   createdAt: string;

@@ -19,15 +19,6 @@ import { check } from '@oppenheimer/evals-sdk';
 import { evalCommand } from '@oppenheimer/evals-sdk/node';
 import type { BotTurnOrigin } from '@oppenheimer/shared';
 import { botToolboxOver } from '../../../apps/api/src/bots-chat/__tests__/bot-toolbox.spec-support';
-import { BotComputerToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-computer-tools.factory';
-import { BotHostCommandToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-command-tools.factory';
-import {
-  describeHostSettings,
-  type HostSettingsCall,
-  hostSettingsSummary,
-} from '../../../apps/api/src/bots-chat/application/hosts/bot-host-settings.policy';
-import { BotHostSettingsToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-settings-tools.factory';
-import { BotHostTargetResolver } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-target.resolver';
 import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { approvalAsk } from '../../../apps/api/src/bots-chat/domain/approvals/bot-approval.policy';
 import {
@@ -41,6 +32,15 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { BotComputerToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-computer-tools.factory';
+import { BotHostCommandToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-host-command-tools.factory';
+import {
+  describeHostSettings,
+  type HostSettingsCall,
+  hostSettingsSummary,
+} from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-host-settings.policy';
+import { BotHostSettingsToolsFactory } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-host-settings-tools.factory';
+import { BotHostTargetResolver } from '../../../apps/api/src/bots-chat/modules/work/application/hosts/bot-host-target.resolver';
 import { actualTurn, type EvalTool, fromApi, type Turn, transport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

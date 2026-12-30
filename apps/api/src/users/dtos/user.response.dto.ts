@@ -1,31 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
-import type { Role } from '@oppenheimer/shared';
+import { userResponseSchema } from '@oppenheimer/api-contracts/users';
+import { createZodDto } from 'nestjs-zod';
 
-export class UserResponseDto {
-  @ApiProperty()
-  id!: string;
-
-  @ApiProperty()
-  email!: string;
-
-  @ApiProperty()
-  firstName!: string;
-
-  @ApiProperty()
-  lastName!: string;
-
-  @ApiProperty()
-  role!: Role;
-
-  @ApiProperty()
-  isActive!: boolean;
-
-  @ApiProperty()
-  emailVerified!: boolean;
-
-  @ApiProperty()
-  createdAt!: Date;
-
-  @ApiProperty()
-  updatedAt!: Date;
-}
+export class UserResponseDto extends createZodDto(userResponseSchema) {}

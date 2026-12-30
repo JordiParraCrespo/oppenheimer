@@ -20,7 +20,7 @@ export class FeatureFlagResponseMapper
     dto.rules = entity.rules;
     dto.fallthrough = entity.fallthrough;
     dto.updatedBy = entity.updatedBy;
-    dto.updatedAt = entity.updatedAt;
+    dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
   }
 
@@ -72,7 +72,7 @@ export class FeatureFlagResponseMapper
     dto.comment = change.comment;
     dto.before = change.before;
     dto.after = change.after;
-    dto.createdAt = change.createdAt;
+    dto.createdAt = change.createdAt.toISOString();
     return dto;
   }
 }

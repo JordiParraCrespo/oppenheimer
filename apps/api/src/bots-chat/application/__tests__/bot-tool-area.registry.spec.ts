@@ -8,9 +8,9 @@ import { BOT_CONTRIBUTED_AREAS, BotToolAreaRegistry } from '../tools/bot-tool-ar
 import { BotToolboxFactory } from '../tools/bot-toolbox.factory';
 
 /** Where the toolbox's constructor takes the tools of a bot's routines; WhatsApp's come next. */
-const ROUTINES = 20;
+const ROUTINES = 5;
 /** Where the toolbox's constructor takes the tools of a bot's peers; those that draw come next. */
-const PEERS = 24;
+const PEERS = 9;
 
 const area = (name: string): BotToolArea => ({
   group: 'web',
@@ -55,6 +55,10 @@ describe('the tools that submodules contribute', () => {
     registry.register('mailOrganizing', area('archive_mail'));
     registry.register('mailWrites', area('mail_send'));
     registry.register('mail', area('search_mail'));
+    const drawn = ['mail', 'mailWrites', 'mailOrganizing', 'web', 'weather', 'places', 'products'];
+    for (const name of BOT_CONTRIBUTED_AREAS) {
+      if (!drawn.includes(name)) registry.register(name, area(`from_${name}`));
+    }
     // Each area of the module's own offers one tool, named by its place in the constructor.
     const own = Array.from({ length: BotToolboxFactory.length - 1 }, (_, i) => area(`own_${i}`));
     const names = toolboxWith(registry, own)

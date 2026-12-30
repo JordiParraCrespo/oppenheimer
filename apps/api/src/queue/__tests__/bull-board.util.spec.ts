@@ -13,6 +13,7 @@ import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { Queue } from 'bullmq';
 import express from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import { ProfileModule } from '../../profile/profile.module';
 import { EmailProcessor } from '../infrastructure/email.processor';
 import { QueueModule } from '../queue.module';
@@ -45,12 +46,12 @@ const { BULL_BOARD_MIN_PASSWORD_LENGTH, setupBullBoard } = await import(
   '../infrastructure/bull-board.util'
 );
 
-/** `lazyConnect` keeps a queue off Redis, so there is no connection to close. */
-const connection = { lazyConnect: true };
+/** A client that never dials: BullMQ connects as it builds a queue, `lazyConnect` or not. */
+const redis = { connection: redisFake(), skipVersionCheck: true };
 
 /** An application with the `webhook` and `email` queues registered, over an Express that mounts nothing. */
 async function app() {
-  const queues = ['webhook', 'email'].map((name) => new Queue(name, { connection }));
+  const queues = ['webhook', 'email'].map((name) => new Queue(name, redis));
   const moduleRef = await Test.createTestingModule({
     imports: [DiscoveryModule],
     providers: queues.map((queue) => ({ provide: getQueueToken(queue.name), useValue: queue })),
@@ -91,7 +92,7 @@ describe('setupBullBoard', () => {
   // Regression: a list kept by hand in `main.ts` showed 10 of the 20 queues.
   it('shows every queue of the API', async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [BullModule.forRoot({ connection }), QueueModule],
+      imports: [BullModule.forRoot(redis), QueueModule],
     })
       .overrideModule(ProfileModule)
       .useModule(ProfileStubModule)
