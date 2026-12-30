@@ -1,4 +1,6 @@
 import { permissionPromptOf } from '@oppenheimer/shared/sessions';
+import { grokAtRest, readGrok } from './agent-activity-grok';
+import { qwenAtRest, qwenFailure, readQwen } from './agent-activity-qwen';
 import { cutColumn } from './screen-column';
 
 /**
@@ -171,6 +173,10 @@ export function readAgentActivity(
       return spinnerLine(rows, ANTIGRAVITY, ANTIGRAVITY_DONE);
     case 'opencode':
       return readOpenCode(rows);
+    case 'grok':
+      return readGrok(rows);
+    case 'qwen':
+      return readQwen(rows, clip);
     default:
       return readClaude(rows);
   }
@@ -254,26 +260,40 @@ const BOX_PROMPT = /^\s*❯(?:\s|$)/u;
 /**
  * Whether Claude Code is back at its prompt: its input box is on the screen,
  * with nothing over it that says it works and no hint under it to interrupt.
- * A dialog takes the box's place, so one that asks is not at rest. False for
- * another agent, whose transcript says itself when a turn is cut.
+ * A dialog takes the box's place, so one that asks is not at rest.
  */
-export function readAgentAtRest(rows: readonly string[], agent: string | undefined): boolean {
-  if (agent !== undefined && agent !== 'claude-code') return false;
+function claudeAtRest(rows: readonly string[]): boolean {
   const boxed = rows.some(
     (row, index) => BOX_PROMPT.test(row) && BOX_RULE.test(rows[index - 1] ?? ''),
   );
   return boxed && !rows.some((row) => AT_WORK.test(row)) && readClaude(rows) === null;
 }
 
-/** How a dialog a CLI opens on says which key answers it, on the last rows of the screen. */
-const ANSWER_KEYS =
-  /\benter to (?:confirm|continue|select)\b|\besc to cancel\b|[([]\s*y\/n\s*[)\]]/i;
-const ANSWER_ROWS = 4;
+/**
+ * Whether the agent is back at its prompt, for one whose transcript can leave
+ * a turn open: stopped before its first word, killed in the middle of one, or
+ * failed (Qwen Code). False for another agent, whose transcript says so itself.
+ */
+export function readAgentAtRest(rows: readonly string[], agent: string | undefined): boolean {
+  switch (agent) {
+    case undefined:
+    case 'claude-code':
+      return claudeAtRest(rows);
+    case 'grok':
+      return grokAtRest(rows);
+    case 'qwen':
+      return qwenAtRest(rows);
+    default:
+      return false;
+  }
+}
 
-/** Whether the screen ends on a question that takes the next key as its answer. */
-export function asksOnScreen(rows: readonly string[]): boolean {
-  const drawn = rows.filter((row) => row.trim() !== '');
-  return drawn.slice(-ANSWER_ROWS).some((row) => ANSWER_KEYS.test(row));
+/** Why the turn on the screen failed, from an agent whose transcript does not say. */
+export function readAgentFailure(
+  rows: readonly string[],
+  agent: string | undefined,
+): string | null {
+  return agent === 'qwen' ? qwenFailure(rows) : null;
 }
 
 /**

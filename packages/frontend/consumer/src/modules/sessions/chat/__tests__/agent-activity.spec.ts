@@ -1,14 +1,17 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
-  asksOnScreen,
   readAgentActivity as readActivity,
   readAgentAtRest,
+  readAgentFailure,
   readCommandTail,
 } from '../agent-activity';
+import { asksOnScreen } from '../agent-asking';
 import { tailLinesOf } from '../chat-text';
 import * as captured from './claude-screens';
 import * as claude from './claude-working-screens';
+import * as grok from './grok-screens';
+import * as qwen from './qwen-screens';
 import * as working from './working-screens';
 
 const readAgentActivity = (rows: readonly string[]) => readActivity(rows, 'claude-code');
@@ -341,5 +344,108 @@ describe('Claude Code 2.1.358’s screen', () => {
     ).toBe(true);
     expect(asksOnScreen(claude.stoppedAtOnce)).toBe(false);
     expect(asksOnScreen(claude.thinking)).toBe(false);
+  });
+});
+
+describe('Grok', () => {
+  it('says what it does, and why and when it tries a request again', () => {
+    expect(readActivity(grok.working, 'grok')).toEqual({ verb: 'Count to fourteen', detail: null });
+    expect(readActivity(grok.thinkingNarrow, 'grok')?.verb).toBe('Waiting for respon');
+    expect(readActivity(grok.retrying, 'grok')).toEqual({
+      verb: 'Server error (529)',
+      detail: 'retrying · attempt 2',
+    });
+    expect(readActivity(grok.retryingNarrow, 'grok')?.verb).toBe('Server error (529)');
+    expect(readActivity(grok.command, 'grok')).toBeNull();
+    expect(readActivity(grok.stopped, 'grok')).toBeNull();
+  });
+
+  it('is at rest at its prompt, with a message put back in it too', () => {
+    for (const rested of [grok.stopped, grok.putBack]) {
+      expect(readAgentAtRest(rested, 'grok'), rested.join('\n')).toBe(true);
+    }
+    for (const busy of [
+      grok.working,
+      grok.thinkingNarrow,
+      grok.retrying,
+      grok.command,
+      grok.question,
+    ]) {
+      expect(readAgentAtRest(busy, 'grok'), busy.join('\n')).toBe(false);
+    }
+  });
+
+  // What breaks this: a message typed into Grok's permission, whose Enter
+  // allowed the write and lost the message.
+  it('asks at a permission and at a question, and not at its prompt', () => {
+    for (const asks of [
+      grok.command,
+      grok.commandNarrow,
+      grok.newFile,
+      grok.editNarrow,
+      grok.question,
+    ]) {
+      expect(asksOnScreen(asks, 'grok'), asks.join('\n')).toBe(true);
+    }
+    for (const other of [grok.start, grok.working, grok.stopped, grok.putBack]) {
+      expect(asksOnScreen(other, 'grok'), other.join('\n')).toBe(false);
+    }
+  });
+});
+
+describe('Qwen Code', () => {
+  it('shows what a command printed so far, wrapped or not', () => {
+    expect(readActivity(qwen.printing, 'qwen')).toEqual({
+      verb: null,
+      detail: null,
+      tail: {
+        command: 'for i in $(seq 1 14); do echo "step $i"; sleep 1; done',
+        lines: ['step 5', 'step 6', 'step 7'],
+      },
+    });
+    expect(readActivity(qwen.printingNarrow, 'qwen')?.tail).toEqual({
+      command: 'for i in $(seq 1 14); do echo "step $i"; sleep 1; done',
+      lines: ['step 3', 'step 4', 'step 5'],
+    });
+  });
+
+  it('says why it tries a request again, and when, wrapped or not', () => {
+    for (const retrying of [qwen.retrying, qwen.retryingNarrow]) {
+      expect(readActivity(retrying, 'qwen')).toEqual({
+        verb: 'HTTP 429: This request would exceed your rate limit',
+        detail: expect.stringMatching(/^retrying in \ds · attempt \d\/7$/),
+      });
+    }
+  });
+
+  it('is at rest at its prompt, and says why its last turn failed', () => {
+    for (const rested of [qwen.putBack, qwen.refused, qwen.failed, qwen.failedNarrow]) {
+      expect(readAgentAtRest(rested, 'qwen'), rested.join('\n')).toBe(true);
+    }
+    for (const busy of [
+      qwen.printing,
+      qwen.thinking,
+      qwen.retrying,
+      qwen.retryingNarrow,
+      qwen.command,
+      qwen.question,
+    ]) {
+      expect(readAgentAtRest(busy, 'qwen'), busy.join('\n')).toBe(false);
+    }
+    expect(readAgentFailure(qwen.failed, 'qwen')).toBe('400 This model does not take images.');
+    expect(readAgentFailure(qwen.failedNarrow, 'qwen')).toBe(
+      '400 This model does not take images.',
+    );
+    // The one that failed is above the turn the person sent since.
+    expect(readAgentFailure(qwen.refused, 'qwen')).toBeNull();
+  });
+
+  it('asks at a permission and at a question, and not while it works or rests', () => {
+    for (const asks of [qwen.command, qwen.commandNarrow, qwen.newFile, qwen.tall, qwen.question]) {
+      expect(asksOnScreen(asks, 'qwen'), asks.join('\n')).toBe(true);
+    }
+    for (const other of [qwen.printing, qwen.thinking, qwen.retrying, qwen.putBack, qwen.failed]) {
+      expect(asksOnScreen(other, 'qwen'), other.join('\n')).toBe(false);
+    }
   });
 });

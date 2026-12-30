@@ -119,6 +119,8 @@ export interface ChatState {
    * queue, and files wait to go (`started`).
    */
   starting: boolean;
+  /** The agent's screen ends on a question of its own (`setAsking`): what is sent waits, as while it starts. */
+  asking: boolean;
   /**
    * The slash commands the session's project gives its agent, from the
    * host's last reset; null until a host says, and from one that predates
@@ -159,10 +161,11 @@ const EMPTY: ChatState = {
   permission: null,
   interruptible: true,
   starting: false,
+  asking: false,
   commands: null,
 };
 
-/** The key that stops Claude Code's turn. */
+/** The key that stops most agents' turns (`stopOf`). */
 const ESCAPE = '\u001b';
 /** How long the agent's prompt takes the text before Enter submits it. */
 const SUBMIT_AFTER_TEXT_MS = 60;
@@ -207,6 +210,7 @@ export class SessionChat {
   private clear: CodingAgentClear | null = null;
   /** Every message goes as a bracketed paste, one line too (`connect`). */
   private bracketed = false;
+  private stop = ESCAPE;
   private stopAgainMs: number | null = null;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
   private askOlder: ((before: number) => void) | null = null;
@@ -238,6 +242,10 @@ export class SessionChat {
     this.publish({ ...this.state, turns: this.turnsOf(this.state.files) });
     this.flush();
   });
+  /** Why the turn on the screen failed (`setAtRest`). */
+  private failure: string | null = null;
+  /** The turn the person last pressed Stop in. */
+  private stoppedTurn: string | null = null;
   /** The visuals the agent showed, in the order they came; each a step of its turn. */
   private visuals: readonly ChatSharedVisual[] = [];
 
@@ -411,7 +419,9 @@ export class SessionChat {
       files,
       this.visuals,
     );
-    return this.rest.over ? endOpenTurn(turns) : turns;
+    if (!this.rest.over) return turns;
+    const stopped = this.stoppedTurn !== null && this.stoppedTurn === turns.at(-1)?.id;
+    return endOpenTurn(turns, { stopped, failure: this.failure });
   }
 
   /** A first load is still arriving. */
@@ -434,19 +444,24 @@ export class SessionChat {
     return this.state.turns.at(-1)?.working === true;
   }
 
+  /** The next keys are not the prompt's: the agent is not up yet, or asks something. */
+  private held(): boolean {
+    return this.state.starting || this.state.asking;
+  }
+
   /**
    * A message from the composer: sent now when the agent is free, queued
    * while it works, to go when its turn ends. Claude Code would queue a
    * message typed mid-turn too, but out of sight; this keeps it in the chat,
    * where it can still be edited, sent now or taken back. One written while
-   * the agent starts waits there too.
+   * the agent starts, or asks something, waits there too.
    */
   post(message: string): void {
     const text = message.trim();
     if (text === '') return;
     // A source that cannot stop the turn keeps the message itself until the
     // agent takes it, so nothing waits here.
-    if (!this.state.starting && (!this.busy() || !this.state.interruptible)) {
+    if (!this.held() && (!this.busy() || !this.state.interruptible)) {
       this.send(message);
       return;
     }
@@ -468,7 +483,7 @@ export class SessionChat {
 
   /** Sends a queued message at once, into the turn under way, as the terminal would take it. */
   sendQueued(id: string): void {
-    if (!this.type || this.state.starting) return;
+    if (!this.type || this.held()) return;
     const text = this.unqueue(id);
     if (text !== null) this.send(text);
   }
@@ -480,7 +495,7 @@ export class SessionChat {
    */
   private flush(): void {
     const [next, ...rest] = this.state.queued;
-    if (!next || !this.type || this.state.starting || this.busy()) return;
+    if (!next || !this.type || this.held() || this.busy()) return;
     const during = this.queuedDuring;
     if (during && !this.state.turns.some((turn) => turn.id === during)) return;
     this.queuedDuring = null;
@@ -520,7 +535,7 @@ export class SessionChat {
       this.subagents.clear();
       this.heldFrom = 0;
       // Still starting: the terminal, whose cleanup is next, says when it no longer is.
-      this.publish({ ...EMPTY, starting: this.state.starting });
+      this.publish({ ...EMPTY, starting: this.state.starting, asking: this.state.asking });
       return;
     }
     const older = this.olderState();
@@ -541,7 +556,8 @@ export class SessionChat {
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
    * Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's);
-   * `stopAgainMs` presses Escape a second time to stop (`stopAgainMsOf`, OpenCode's).
+   * `stop` is the key that stops a turn (`stopOf`, Grok's Ctrl+C), pressed again
+   * after `stopAgainMs` (`stopAgainMsOf`, OpenCode's).
    */
   connect(
     type: (data: string, sending?: string) => void,
@@ -550,17 +566,20 @@ export class SessionChat {
       interruptible = true,
       clear,
       bracketed = false,
+      stop = ESCAPE,
       stopAgainMs,
     }: {
       interruptible?: boolean;
       clear?: CodingAgentClear;
       bracketed?: boolean;
+      stop?: string;
       stopAgainMs?: number;
     } = {},
   ): () => void {
     this.type = type;
     this.clear = clear ?? null;
     this.bracketed = bracketed;
+    this.stop = stop;
     this.stopAgainMs = stopAgainMs ?? null;
     this.askOlder = askOlder ?? null;
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
@@ -673,16 +692,18 @@ export class SessionChat {
   }
 
   /**
-   * Stops the agent's turn: Escape, as in its terminal, and once more for an
+   * Stops the agent's turn with its own key, as in its terminal, and once more for an
    * agent that asks for it twice, unless the turn or the terminal is gone by then.
    */
   interrupt(): void {
     const type = this.type;
     if (!type) return;
-    type(ESCAPE);
+    const { stop } = this;
+    this.stoppedTurn = this.state.turns.at(-1)?.id ?? null;
+    type(stop);
     if (this.stopAgainMs === null) return;
     setTimeout(() => {
-      if (this.type === type && this.busy()) type(ESCAPE);
+      if (this.type === type && this.busy()) type(stop);
     }, this.stopAgainMs);
   }
 
@@ -694,14 +715,14 @@ export class SessionChat {
   }
 
   /**
-   * Resolves once the agent takes input: at once, unless it is starting.
+   * Resolves once the agent takes input: at once, unless it is starting or asks something.
    * False when the terminal went away first.
    */
   started(): Promise<boolean> {
-    if (!this.state.starting) return Promise.resolve(true);
+    if (!this.held()) return Promise.resolve(true);
     return new Promise((resolve) => {
       const off = this.subscribe(() => {
-        if (this.state.starting) return;
+        if (this.held()) return;
         off();
         resolve(this.type !== null);
       });
@@ -718,9 +739,25 @@ export class SessionChat {
     this.publish({ ...this.state, activity });
   }
 
-  /** Whether the agent is back at its prompt, as the terminal under the chat reads it (`readAgentAtRest`). */
-  setAtRest(atRest: boolean): void {
+  /**
+   * Whether the agent is back at its prompt, as the terminal under the chat
+   * reads it (`readAgentAtRest`), and why the turn on the screen failed, from
+   * an agent whose transcript does not say (`readAgentFailure`).
+   */
+  setAtRest(atRest: boolean, failure: string | null = null): void {
+    this.failure = failure;
     this.rest.set(atRest);
+  }
+
+  /**
+   * Whether the agent's screen ends on a question of its own (`asksOnScreen`):
+   * a message typed then would answer it, so it waits in the queue, and files
+   * wait to go, until the person has answered.
+   */
+  setAsking(asking: boolean): void {
+    if (this.state.asking === asking) return;
+    this.publish({ ...this.state, asking });
+    this.flush();
   }
 
   /**

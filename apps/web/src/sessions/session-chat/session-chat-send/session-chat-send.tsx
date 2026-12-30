@@ -119,7 +119,11 @@ export function SessionChatSend({
   // The dialog on screen first: it would take the keys that answer the question.
   const question = permission ? null : pendingQuestion(last);
   const carded = question !== null || permission !== null;
-  const wait = useTerminalWait(state.loading ? null : waitingSince, carded);
+  const wait = useTerminalWait(
+    state.loading ? null : waitingSince,
+    carded,
+    state.asking && !state.loading,
+  );
   const elsewhere =
     wait.told && agent && onOpenTerminal
       ? { agent, onOpenTerminal, onDismiss: wait.dismiss }
@@ -237,7 +241,7 @@ export function SessionChatSend({
           files={upload ? files : undefined}
           unsent={unsent}
           queued={state.queued}
-          starting={state.starting}
+          held={state.starting || state.asking}
           context={latestContext(state.turns, state.status)}
           limits={{
             fiveHour: state.status?.fiveHour ?? null,

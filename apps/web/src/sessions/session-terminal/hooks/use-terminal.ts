@@ -94,6 +94,7 @@ export function useTerminal(
     chat?.chat,
     chat?.clear,
     chat?.bracketed,
+    chat?.stop,
     chat?.stopAgainMs,
     chat?.permission,
     chat?.agent,

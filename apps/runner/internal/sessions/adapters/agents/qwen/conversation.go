@@ -309,6 +309,7 @@ func entry(raw []byte, max int) ([]byte, bool) {
 		})
 	case "tool_result":
 		var blocks []chat.Block
+		stopped := false
 		for _, part := range r.Message.Parts {
 			if part.FunctionResponse == nil {
 				continue
@@ -323,7 +324,13 @@ func entry(raw []byte, max int) ([]byte, bool) {
 				id = r.ToolCallResult.CallID
 			}
 			failed = failed || (r.ToolCallResult.Status != "" && r.ToolCallResult.Status != "success")
+			// No other line says the person stopped the turn, or refused the
+			// call, which ends it too.
+			stopped = stopped || r.ToolCallResult.Status == "cancelled"
 			blocks = append(blocks, chat.Block{Type: "tool_result", ToolUseID: id, IsError: failed, Content: cut, Truncated: truncated})
+		}
+		if stopped {
+			blocks = append(blocks, chat.Block{Type: "text", Text: chat.Interrupted})
 		}
 		entries = chat.UserEntry(r.UUID, r.Timestamp, blocks)
 	}

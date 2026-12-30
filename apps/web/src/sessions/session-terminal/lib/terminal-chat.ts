@@ -12,6 +12,8 @@ export interface TerminalChat {
   clear?: CodingAgentClear;
   /** Whether the chat types every message to the agent as a paste (`bracketedOf`). */
   bracketed?: boolean;
+  /** The key the chat's Stop presses (`stopOf`). */
+  stop?: string;
   /** When the chat's Stop presses its key a second time (`stopAgainMsOf`). */
   stopAgainMs?: number;
   /** How the agent's permission dialog reads, for the chat to answer it (`permissionPromptOf`). */
@@ -20,7 +22,7 @@ export interface TerminalChat {
 
 /**
  * What the chat over the grid hears from the screen: that the agent is up, what the agent's
- * spinner says, what it suggests sending next, the feedback it drafted,
+ * spinner says, whether it rests or asks something, what it suggests sending next, the feedback it drafted,
  * whose keys the chat offers, and the permission dialog it waits on.
  */
 export function chatWatchers({
@@ -36,7 +38,8 @@ export function chatWatchers({
     activity: {
       agent,
       onActivity: (activity) => chat.setActivity(activity),
-      onAtRest: (atRest) => chat.setAtRest(atRest),
+      onAtRest: (atRest, failure) => chat.setAtRest(atRest, failure),
+      onAsking: (asking) => chat.setAsking(asking),
     },
     onSuggestion: (suggestion) => chat.setSuggestion(suggestion),
     onFeedback: (feedback) => chat.setFeedback(feedback),
@@ -52,14 +55,14 @@ export function chatWatchers({
  * how to let go.
  */
 export function connectChat(
-  { chat, clear, bracketed = false, stopAgainMs }: TerminalChat,
+  { chat, clear, bracketed = false, stop, stopAgainMs }: TerminalChat,
   stream: SessionStream,
 ): () => void {
   const offBatches = stream.onChat?.((batch) => chat.apply(batch));
   const release = chat.connect(
     (data) => stream.send(data),
     stream.askOlderChat ? (before) => stream.askOlderChat?.(before) : undefined,
-    { clear, bracketed, stopAgainMs },
+    { clear, bracketed, stop, stopAgainMs },
   );
   return () => {
     offBatches?.();

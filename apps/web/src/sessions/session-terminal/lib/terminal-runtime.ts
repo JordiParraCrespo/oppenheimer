@@ -332,7 +332,10 @@ export function mountSessionTerminal(
     },
   );
   const start = options.onAgentStarted
-    ? watchAgentStart(options.onAgentStarted, () => !asksOnScreen(screenRows(term)))
+    ? watchAgentStart(
+        options.onAgentStarted,
+        () => !asksOnScreen(screenRows(term), options.activity?.agent),
+      )
     : undefined;
   const offData = stream.onData((chunk, consumed) => {
     echo.received();

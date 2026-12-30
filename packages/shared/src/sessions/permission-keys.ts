@@ -66,13 +66,26 @@ export interface PermissionPromptSpec {
     /** The rows it is drawn in at most, its own blank ones too: one that tall may leave out its last lines. */
     rows: number;
   };
+  /**
+   * The row it opens on, where no rule stands over it, how that row ends, and
+   * a row it wrapped onto (Qwen Code's `? Shell rm -r build (Clean up) ←`).
+   */
+  opens?: { first: RegExp; last: RegExp; wrapped: RegExp };
+  /**
+   * The options are radio buttons under a bar, each picked by the key drawn
+   * before it, `keys` being the footer that says they take one (Grok's
+   * `2/4:select`). Its title is the agent's own words, so `titles` is empty.
+   */
+  radio?: { keys: RegExp };
   /** The titles of a dialog that a choice in the one before opened: it asks about that choice. */
   steps?: readonly RegExp[];
   /** A step that is only a field for the person's words: `send` refuses with them, or without, and `back` leaves it. */
   noteStep?: { title: RegExp; hint: RegExp; send: string; back: string };
   /** The line it draws for the lines of a long command it leaves out, their count in its group. */
   hidden?: RegExp;
-  /** It draws the start of a long command and does not say that it goes on. */
+  /** The line that stands for the last lines of a long command, which it leaves out. */
+  leftOut?: RegExp;
+  /** It draws only the start of a long command. */
   startsOnly?: boolean;
 }
 
@@ -215,11 +228,64 @@ const OPENCODE: PermissionPromptSpec = {
   startsOnly: true,
 };
 
+/**
+ * Qwen Code 0.35.0, watched in tmux (a command, two at once, a new file). A
+ * numbered list where a digit answers at once: `1. Yes, allow once`, then for a
+ * command `2. Always allow run 'rm *' commands in this project` and the same
+ * for this user, for a file `2. Yes, allow always`, and `No, suggest changes
+ * (esc)`, which ends the turn. A narrow screen cuts a label at its end. It
+ * hides what does not fit, the last lines of a command and the first of a
+ * file, and counts them as rows of the screen. In its auto mode it offers to
+ * leave the mode too, which stays the terminal's.
+ */
+const QWEN: PermissionPromptSpec = {
+  titles: [/^Apply this change\?$/, /^Do you want to proceed\?$/, /^Allow execution of\b.*\?$/],
+  choices: [
+    { kind: 'once', label: /^Yes, allow once$/ },
+    { kind: 'always', label: /^(?:Yes, allow always|Always allow)\b/ },
+    { kind: 'mode', label: /^Switch to Default Mode\b/ },
+    { kind: 'deny', label: /^No, suggest changes\b/ },
+  ],
+  amend: null,
+  detailAt: 'above',
+  noise: /^⚠ Contains command substitution\b/u,
+  leftOut: /^\.\.\. last \d+ lines? hidden \.\.\.$/,
+  opens: { first: /^\s{0,2}\?\s+(?=\S)/, last: /\s*←$/u, wrapped: /^ {4}\S/ },
+  startsOnly: true,
+};
+
+/**
+ * Grok 1.0.122, watched in tmux (commands, two at once, an edit, a new file).
+ * Under a bar: what the call is for, its command, then radio buttons with the
+ * digit that answers at once before each, the first of them 2: `2 (●) Yes,
+ * proceed`, `3 (○) No, reject (type to add feedback)`, `4 (○) Never allow: rm
+ * -rf`; for a file `2 (○) Yes, allow edits in <folder>/ and memory for this
+ * session`, `3 (●) Yes`, `4 (○) No, reject …`. Refusing ends the turn. The one
+ * that stops asking for anything has no digit, and is left to the terminal
+ * with the one that never allows. Its feedback can only be typed with the
+ * cursor on the refusal, so a note goes as the next message.
+ */
+const GROK: PermissionPromptSpec = {
+  titles: [],
+  choices: [
+    { kind: 'once', label: /^Yes(?:, proceed)?$/ },
+    { kind: 'mode', label: /^Yes, and don['’]t ask again for anything\b/ },
+    { kind: 'always', label: /^(?:Yes, allow edits|Always allow)\b/ },
+    { kind: 'mode', label: /^Never allow\b/ },
+    { kind: 'deny', label: /^No, reject\b/ },
+  ],
+  amend: null,
+  detailAt: 'below',
+  radio: { keys: /^\d(?:\/\d)?:select\b/ },
+};
+
 const PERMISSION_PROMPTS: Partial<Record<CodingAgentId, PermissionPromptSpec>> = {
   'claude-code': CLAUDE_CODE,
   codex: CODEX,
   antigravity: ANTIGRAVITY,
   opencode: OPENCODE,
+  qwen: QWEN,
+  grok: GROK,
 };
 
 /** How `agent`'s permission dialog reads, or undefined for one the console does not answer. */

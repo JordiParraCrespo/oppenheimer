@@ -795,6 +795,7 @@ describe('SessionChat', () => {
       permission: null,
       interruptible: true,
       starting: false,
+      asking: false,
       commands: null,
     });
     expect(before.turns).toHaveLength(2);
@@ -2240,6 +2241,28 @@ describe('a turn the agent left without a word', () => {
     });
   });
 
+  it('says why a turn failed, where only the screen does, and the person’s own Stop', () => {
+    const running = JSON.stringify(
+      assistant('a1', [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'make' } }]),
+    );
+    const failed = new SessionChat();
+    failed.apply({ reset: true, entries: [sent] });
+    failed.setAtRest(true, '400 This model does not take images.');
+    vi.advanceTimersByTime(3000);
+    expect(failed.snapshot().turns.at(-1)).toMatchObject({
+      working: false,
+      steps: [{ kind: 'reply', text: '**Error**: 400 This model does not take images.' }],
+    });
+
+    const stopped = new SessionChat();
+    stopped.connect(() => undefined, undefined, { stop: '\u0003' });
+    stopped.apply({ reset: true, entries: [sent, running] });
+    stopped.interrupt();
+    stopped.setAtRest(true);
+    vi.advanceTimersByTime(3000);
+    expect(stopped.snapshot().turns.at(-1)?.steps.at(-1)).toMatchObject({ notice: 'interrupted' });
+  });
+
   it('goes on while the agent works, and a prompt that has just landed is not taken for over', () => {
     const chat = new SessionChat();
     chat.apply({ reset: true, entries: [sent] });
@@ -2275,4 +2298,61 @@ it('empties the agent’s prompt before a message’s files, and waits for it to
   await vi.advanceTimersByTimeAsync(60);
   expect(emptied).toBe(true);
   vi.useRealTimers();
+});
+
+// What breaks this: a message typed into Grok's permission, whose Enter took
+// "Yes" and lost the message.
+it('keeps what is sent while the agent asks something, until it is answered', () => {
+  vi.useFakeTimers();
+  const chat = new SessionChat();
+  const typed: string[] = [];
+  chat.connect((data) => typed.push(data));
+  chat.apply({
+    reset: true,
+    entries: [
+      JSON.stringify(user('u1', 'Fix it')),
+      JSON.stringify(assistant('a1', [{ type: 'text', text: 'Writing.' }])),
+    ],
+  });
+  chat.setAsking(true);
+  chat.post('slow down');
+  const [held] = chat.snapshot().queued;
+  expect(held?.text).toBe('slow down');
+  chat.sendQueued(held?.id ?? '');
+  vi.advanceTimersByTime(10_000);
+  expect(typed).toEqual([]);
+
+  chat.setAsking(false);
+  vi.advanceTimersByTime(1000);
+  expect(typed).toEqual(['slow down', '\r']);
+  expect(chat.snapshot().queued).toEqual([]);
+  vi.useRealTimers();
+});
+
+it('ends a turn stopped on its last call, and not on one of several still running', () => {
+  const chat = new SessionChat();
+  const call = (id: string) => ({ type: 'tool_use', id, name: 'Bash', input: { command: id } });
+  const cancelled = (uuid: string, id: string) =>
+    JSON.stringify(
+      user(uuid, [
+        { type: 'tool_result', tool_use_id: id, is_error: true, content: 'Cancelled' },
+        { type: 'text', text: '[Request interrupted by user]' },
+      ]),
+    );
+  chat.apply({
+    reset: true,
+    history: 'end',
+    entries: [
+      JSON.stringify(user('u1', 'Two at once')),
+      JSON.stringify(assistant('a1', [call('t1'), call('t2')])),
+      cancelled('r1', 't1'),
+    ],
+  });
+  expect(chat.snapshot().turns.at(-1)).toMatchObject({ working: true });
+  expect(chat.snapshot().turns.at(-1)?.steps).toHaveLength(2);
+  chat.apply({ entries: [cancelled('r2', 't2')] });
+  expect(chat.snapshot().turns.at(-1)?.working).toBe(false);
+  expect(chat.snapshot().turns.at(-1)?.steps.slice(2)).toMatchObject([
+    { kind: 'notice', notice: 'interrupted' },
+  ]);
 });

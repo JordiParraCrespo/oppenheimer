@@ -32,7 +32,14 @@ type Reading =
       /** The message's output tokens as they stood at this line: a later line of it has more. */
       outputTokens?: number | null;
     }
-  | { kind: 'results'; results: ChatResult[]; at: Date | null }
+  | {
+      kind: 'results';
+      id: string;
+      results: ChatResult[];
+      at: Date | null;
+      /** The person stopped the turn on these. */
+      interrupted: boolean;
+    }
   /**
    * A command the CLI answered itself (`/cost`): its output ends the turn it
    * opened, and is a step of it when it printed something.
@@ -106,7 +113,13 @@ export function classify(value: unknown, index: number, sidechain = false): Read
         ]
       : [],
   );
-  if (results.length > 0) return { kind: 'results', results, at };
+  if (results.length > 0) {
+    // Qwen Code's stop is on the result of the call it cut, not a line after it.
+    const interrupted = blocks.some(
+      (block) => block?.type === 'text' && text(block.text)?.startsWith(INTERRUPTED) === true,
+    );
+    return { kind: 'results', id, results, at, interrupted };
+  }
   if (entry.isMeta === true) return null;
   if (typeof content === 'string' && LOCAL_COMMAND.test(content)) {
     return { kind: 'answered', at, output: localOutput(content, id, at) };
@@ -130,6 +143,9 @@ export function classify(value: unknown, index: number, sidechain = false): Read
   const images = blocks.flatMap((block) => (block?.type === 'image' ? [imageOf(block)] : []));
   return { kind: 'prompt', prompt: { id, text: typed, files, images, at } };
 }
+
+/** How the note written when the person stops a turn starts. */
+const INTERRUPTED = '[Request interrupted';
 
 const LOCAL_COMMAND = /^\s*<local-command-std(?:out|err)>/;
 const LOCAL_OUTPUT =
@@ -212,7 +228,7 @@ const TASK_STATUSES: ReadonlySet<string> = new Set(['completed', 'failed', 'kill
  */
 function systemSteps(raw: string, id: string, at: Date | null): ChatStep[] | null {
   const value = raw.trimStart();
-  if (value.startsWith('[Request interrupted')) {
+  if (value.startsWith(INTERRUPTED)) {
     return [{ kind: 'notice', id, at, notice: 'interrupted' }];
   }
   if (!value.startsWith('<task-notification>')) return null;

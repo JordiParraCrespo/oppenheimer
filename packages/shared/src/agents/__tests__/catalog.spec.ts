@@ -9,6 +9,7 @@ import {
   effortLevelFor,
   isCodingAgentId,
   SESSION_PERMISSIONS,
+  stopOf,
 } from '../catalog.js';
 import { AGENT_HOST_SETUP } from '../host-setup.js';
 import { loginUrlPattern } from '../login.js';
@@ -62,6 +63,15 @@ describe('coding agent catalog', () => {
       expect(keys, JSON.stringify(moves)).not.toContain(moves);
     }
     expect(keys.split('\u001bd').join('')).not.toContain('\u001b');
+  });
+
+  // What breaks this: Grok answers Escape with "Press Ctrl+c to cancel the
+  // turn" and works on.
+  it('stops Grok with Ctrl+C, and the others with Escape', () => {
+    expect(stopOf('grok')).toBe('\u0003');
+    for (const agent of ['claude-code', 'codex', 'opencode', 'qwen', 'no-agent']) {
+      expect(stopOf(agent), agent).toBe('\u001b');
+    }
   });
 
   it('starts Qwen Code interactive with its task in one word, and reopens it by id once saved', () => {

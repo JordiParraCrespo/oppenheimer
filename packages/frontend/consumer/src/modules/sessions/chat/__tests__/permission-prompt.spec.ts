@@ -3,6 +3,8 @@ import { type PermissionPromptSpec, permissionPromptOf } from '@oppenheimer/shar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pendingPermission, readPermissionPrompt, riskyCommand } from '../permission-prompt';
 import { SessionChat } from '../session-chat';
+import * as grokScreens from './grok-screens';
+import * as qwenScreens from './qwen-screens';
 
 /**
  * The permission dialog read off the bottom of the screen, and the call it
@@ -22,6 +24,8 @@ const claude = specOf('claude-code');
 const codex = specOf('codex');
 const antigravity = specOf('antigravity');
 const openCode = specOf('opencode');
+const grok = specOf('grok');
+const qwen = specOf('qwen');
 
 const RULE = '─'.repeat(110);
 const DOTS = '╌'.repeat(110);
@@ -889,5 +893,112 @@ describe('riskyCommand', () => {
     ]) {
       expect(riskyCommand(command), command).toBe(false);
     }
+  });
+});
+
+const offered = (prompt: ReturnType<typeof readPermissionPrompt>) =>
+  prompt?.options.map(({ kind, key }) => [kind, key]);
+
+/** The chat of a session waiting on one call, its dialog on the screen. */
+function waitingOn(name: string, input: Record<string, unknown>) {
+  const chat = new SessionChat();
+  const at = '2026-12-30T08:00:00.000Z';
+  chat.apply({
+    reset: true,
+    history: 'end',
+    entries: [
+      { type: 'user', uuid: 'u1', timestamp: at, message: { role: 'user', content: 'go' } },
+      {
+        type: 'assistant',
+        uuid: 'a1',
+        timestamp: at,
+        message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name, input }] },
+      },
+    ].map((entry) => JSON.stringify(entry)),
+  });
+  return chat.snapshot().turns.at(-1);
+}
+
+const RISKY = "rm -rf build && python3 -c 'print(1)' && git push --force origin main";
+
+describe('Grok asks', () => {
+  // What breaks this: its digits start at 2, so a number counted from the
+  // first option would refuse what the person allowed.
+  it('reads a command, wrapped or not, and the digit of each option', () => {
+    for (const screen of [grokScreens.command, grokScreens.commandNarrow]) {
+      const prompt = readPermissionPrompt(grok, screen);
+      expect(prompt).toMatchObject({ title: 'Risky one', detail: [`$ ${RISKY}`] });
+      expect(offered(prompt)).toEqual([
+        ['once', '2'],
+        ['deny', '3'],
+        ['mode', '4'],
+        ['mode', null],
+      ]);
+      const turn = waitingOn('Bash', { command: RISKY, description: 'Risky one' });
+      expect(pendingPermission(turn, prompt)?.call?.target).toBe(RISKY);
+    }
+  });
+
+  it('reads a file it would write, whose Yes is not its first option', () => {
+    for (const screen of [grokScreens.newFile, grokScreens.editNarrow]) {
+      expect(offered(readPermissionPrompt(grok, screen))).toEqual([
+        ['always', '2'],
+        ['once', '3'],
+        ['deny', '4'],
+        ['mode', null],
+      ]);
+    }
+    const turn = waitingOn('Write', { file_path: '/w/fresh.js', content: 'a' });
+    const prompt = readPermissionPrompt(grok, grokScreens.newFile);
+    expect(prompt?.title).toBe('Allow Edit to /w/fresh.js?');
+    expect(pendingPermission(turn, prompt)?.call?.target).toBe('/w/fresh.js');
+  });
+
+  it('is no permission while it asks a question, works, or rests', () => {
+    for (const screen of [grokScreens.question, grokScreens.working, grokScreens.stopped]) {
+      expect(readPermissionPrompt(grok, screen)).toBeNull();
+    }
+  });
+});
+
+describe('Qwen Code asks', () => {
+  it('reads a command under the row it opens on, wrapped or not', () => {
+    const prompt = readPermissionPrompt(qwen, qwenScreens.commandNarrow);
+    expect(prompt).toMatchObject({
+      title: "Allow execution of: 'rm, python3, git'?",
+      head: `Shell ${RISKY} (Risky one)`,
+      cut: null,
+    });
+    expect(offered(prompt)?.map(([kind]) => kind)).toEqual(['once', 'always', 'always', 'deny']);
+    const turn = waitingOn('Bash', { command: RISKY, description: 'Risky one' });
+    expect(pendingPermission(turn, prompt)?.call?.target).toBe(RISKY);
+  });
+
+  it('finds the call of a command its screen shows part of', () => {
+    const loop = 'for i in $(seq 1 14); do echo "step $i"; sleep 1; done';
+    const lost = readPermissionPrompt(qwen, qwenScreens.command);
+    expect(pendingPermission(waitingOn('Bash', { command: loop }), lost)?.call?.target).toBe(loop);
+
+    const parts = Array.from({ length: 30 }, (_, index) => index + 1).map(
+      (part) => `mkdir -p build/part-${part} && touch build/part-${part}/index.js`,
+    );
+    const tall = readPermissionPrompt(qwen, qwenScreens.tall);
+    expect(tall?.cut).toBe('bottom');
+    const command = parts.join('\n');
+    expect(pendingPermission(waitingOn('Bash', { command }), tall)?.call?.target).toBe(command);
+    // Another command that starts elsewhere is not the one asked about.
+    const other = waitingOn('Bash', { command: parts.slice(1).join('\n') });
+    expect(pendingPermission(other, tall)?.call).toBeNull();
+  });
+
+  it('reads a new file, and is no permission at a question', () => {
+    const prompt = readPermissionPrompt(qwen, qwenScreens.newFile);
+    expect(prompt).toMatchObject({
+      title: 'Apply this change?',
+      head: 'WriteFile Writing to fresh.js',
+    });
+    const turn = waitingOn('Write', { file_path: '/w/fresh.js', content: 'a' });
+    expect(pendingPermission(turn, prompt)?.call?.target).toBe('/w/fresh.js');
+    expect(readPermissionPrompt(qwen, qwenScreens.question)).toBeNull();
   });
 });

@@ -403,7 +403,15 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     // xAI's Grok Build CLI (`@xai-official/grok`, or `x.ai/cli/install.sh`),
     // whose binary is `grok`.
     command: 'grok',
-    input: TYPED_INPUT,
+    // Escape only answers "Press Ctrl+c to cancel the turn", so its stop is
+    // Ctrl+C, which at rest does no more than clear the prompt (1.0.122,
+    // watched). Stopped before its first word it puts the message back in the
+    // prompt; Ctrl+U empties it whole, several lines too.
+    input: Object.freeze({
+      ...TYPED_INPUT,
+      stop: '\u0003',
+      clear: Object.freeze({ keys: '\u0015', settleMs: 100 }),
+    }),
     // `grok login` signs in through `accounts.x.ai/sign-in`, and `--oauth`
     // through `auth.x.ai`: the two hosts grok 1.0.41 carries for a login.
     // `grok.com` and `console.x.ai` are what it links for a subscription or an
@@ -523,6 +531,12 @@ export function isCodingAgentId(value: unknown): value is CodingAgentId {
  */
 export function clearOf(agent: string): CodingAgentClear | undefined {
   return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.clear : undefined;
+}
+
+/** The keys that stop `agent`'s turn; Escape for one the catalog does not know. */
+export function stopOf(agent: string): string {
+  const input = isCodingAgentId(agent) ? CODING_AGENTS[agent].input : undefined;
+  return (input ?? TYPED_INPUT).stop;
 }
 
 /** How long after the first `agent` takes the second key that stops it (`CodingAgentInput.stopAgainMs`). */

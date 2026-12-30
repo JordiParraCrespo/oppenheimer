@@ -124,6 +124,7 @@ export function buildTurns(
           call.truncated ||= result.truncated;
           call.finishedAt = reading.at;
         }
+        if (reading.interrupted) endStopped(turns.at(-1), reading.id, reading.at);
         continue;
     }
   }
@@ -176,6 +177,14 @@ function open(turns: ChatTurn[], prompt: ChatPrompt | null, id: string, at: Date
   };
   turns.push(turn);
   return turn;
+}
+
+/** Notes that the person stopped the turn, once the last of the calls it cut has its result. */
+function endStopped(turn: ChatTurn | undefined, id: string, at: Date | null): void {
+  if (!turn || turn.steps.some((step) => step.kind === 'tool' && step.call.status === 'running'))
+    return;
+  turn.steps.push({ kind: 'notice', id: `${id}:stopped`, at, notice: 'interrupted' });
+  if (at) turn.lastAt = at;
 }
 
 /** The last turn is the agent's while a call is open or it has not answered in words. */

@@ -350,7 +350,7 @@ export interface InstallMethod {
 export interface CodingAgentInput {
   /** The keys that send what was typed. */
   readonly submit: string;
-  /** The keys that interrupt a turn. */
+  /** The keys that interrupt a turn, which the chat's Stop reads through `stopOf`. */
   readonly stop: string;
   /**
    * The CLI asks for `stop` twice before it interrupts, and this is how long

@@ -43,12 +43,20 @@ export class AgentRest {
   }
 }
 
+/** What is known of how an open turn ended, beside its steps. */
+export interface TurnEnd {
+  /** The person pressed the chat's Stop during it. */
+  stopped: boolean;
+  /** Why it failed, off the screen of an agent whose transcript does not say. */
+  failure: string | null;
+}
+
 /**
  * The turns with an open last one ended: a call still running got no result,
- * and a note says so. One with no steps is the person's own Stop, before the
- * agent had said anything.
+ * and what ended it is said: why it failed, the person's own Stop (one with
+ * no steps too, stopped before the agent had said anything), or a cut.
  */
-export function endOpenTurn(turns: ChatTurn[]): ChatTurn[] {
+export function endOpenTurn(turns: ChatTurn[], { stopped, failure }: TurnEnd): ChatTurn[] {
   const last = turns.at(-1);
   if (!last?.working) return turns;
   const steps = last.steps.map(
@@ -57,7 +65,12 @@ export function endOpenTurn(turns: ChatTurn[]): ChatTurn[] {
         ? { ...step, call: { ...step.call, status: 'failed' } }
         : step,
   );
-  const notice = steps.length === 0 ? 'interrupted' : 'cut';
-  steps.push({ kind: 'notice', id: `${last.id}:rest`, at: last.lastAt, notice });
+  const end = { id: `${last.id}:rest`, at: last.lastAt };
+  if (failure !== null) {
+    steps.push({ kind: 'reply', ...end, text: `**Error**: ${failure}`, truncated: false });
+  } else {
+    const notice = stopped || steps.length === 0 ? 'interrupted' : 'cut';
+    steps.push({ kind: 'notice', ...end, notice });
+  }
   return [...turns.slice(0, -1), { ...last, steps, working: false }];
 }

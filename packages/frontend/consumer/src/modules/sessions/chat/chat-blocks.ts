@@ -2,6 +2,7 @@ import { exploredRuns } from './explored-calls';
 import type { ChatSharedFile } from './session-chat-files';
 import type {
   ChatFileEdit,
+  ChatNotice,
   ChatStep,
   ChatTaskStatus,
   ChatToolCall,
@@ -44,7 +45,7 @@ export type ChatBlock =
   | { kind: 'subagents'; id: string; calls: ChatToolCall[] }
   | { kind: 'plan'; id: string; call: ChatToolCall }
   | { kind: 'question'; id: string; call: ChatToolCall }
-  | { kind: 'notice'; id: string; notice: 'interrupted' | 'cut' | 'compacted' }
+  | { kind: 'notice'; id: string; notice: ChatNotice }
   /** The agent moved to another model: the id it answers on from here. */
   | { kind: 'model'; id: string; model: string }
   /** What a command the CLI answered itself printed (`/context`). */

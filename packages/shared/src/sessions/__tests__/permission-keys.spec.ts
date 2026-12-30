@@ -133,7 +133,9 @@ describe('permissionPromptOf', () => {
     ]);
     expect(permissionPromptOf('antigravity')?.amend?.key).toBe('\t');
     expect(permissionPromptOf('opencode')?.across).toBeDefined();
-    expect(permissionPromptOf('grok')).toBeUndefined();
+    expect(permissionPromptOf('qwen')?.opens).toBeDefined();
+    expect(permissionPromptOf('grok')?.radio).toBeDefined();
+    expect(permissionPromptOf('hermes')).toBeUndefined();
     expect(permissionPromptOf('toString')).toBeUndefined();
   });
 });
