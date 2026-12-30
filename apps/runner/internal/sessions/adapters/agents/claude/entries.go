@@ -9,19 +9,59 @@ import (
 // chatLine is the part of a Claude Code transcript line the chat view
 // reads.
 type chatLine struct {
-	Type             string `json:"type"`
-	UUID             string `json:"uuid"`
-	Timestamp        string `json:"timestamp"`
-	IsMeta           bool   `json:"isMeta"`
-	IsSidechain      bool   `json:"isSidechain"`
-	IsCompactSummary bool   `json:"isCompactSummary"`
-	Message          *struct {
-		ID      string          `json:"id"`
-		Role    string          `json:"role"`
-		Model   string          `json:"model"`
-		Content json.RawMessage `json:"content"`
-		Usage   *chat.Usage     `json:"usage"`
-	} `json:"message"`
+	Type             string       `json:"type"`
+	UUID             string       `json:"uuid"`
+	Timestamp        string       `json:"timestamp"`
+	IsMeta           bool         `json:"isMeta"`
+	IsSidechain      bool         `json:"isSidechain"`
+	IsCompactSummary bool         `json:"isCompactSummary"`
+	Message          *chatMessage `json:"message"`
+	Attachment       *attachment  `json:"attachment"`
+}
+
+type chatMessage struct {
+	ID      string          `json:"id"`
+	Role    string          `json:"role"`
+	Model   string          `json:"model"`
+	Content json.RawMessage `json:"content"`
+	Usage   *chat.Usage     `json:"usage"`
+}
+
+// queuedCommand is the attachment Claude Code writes for a message it takes
+// from its queue mid-turn, in place of a `user` line: what was sent while it
+// worked is nowhere else in the transcript.
+const queuedCommand = "queued_command"
+
+// attachment is the part of an `attachment` line that says who queued a
+// message, and the message, in the shape of a `user` line's content.
+type attachment struct {
+	Type   string          `json:"type"`
+	Prompt json.RawMessage `json:"prompt"`
+	IsMeta bool            `json:"isMeta"`
+	Origin struct {
+		Kind string `json:"kind"`
+	} `json:"origin"`
+}
+
+// fromPerson is whether the person queued it: the CLI (a background task's
+// end) and other agents queue messages too.
+func (a attachment) fromPerson() bool {
+	return a.Type == queuedCommand && a.Origin.Kind == "human" && !a.IsMeta
+}
+
+// readMessage reads a line that carries a message, the person's or the
+// agent's, and reports none for any other. One the person sent while the
+// agent worked reads as the `user` line it stands for.
+func readMessage(line []byte) (chatLine, bool) {
+	var in chatLine
+	if json.Unmarshal(line, &in) != nil {
+		return chatLine{}, false
+	}
+	if in.Type == "attachment" && in.Attachment != nil && in.Attachment.fromPerson() {
+		in.Type = "user"
+		in.Message = &chatMessage{Role: "user", Content: in.Attachment.Prompt}
+	}
+	return in, in.Message != nil && (in.Type == "user" || in.Type == "assistant")
 }
 
 // contentBlock is one content block, read loosely: each type uses a few of
@@ -47,11 +87,8 @@ type contentBlock struct {
 // a preview the entry's bytes still have room for, under max, and only named
 // when none fits.
 func (Conversations) chatEntry(line []byte, max int) ([]byte, bool) {
-	var in chatLine
-	if json.Unmarshal(line, &in) != nil || in.Message == nil {
-		return nil, false
-	}
-	if in.Type != "user" && in.Type != "assistant" {
+	in, ok := readMessage(line)
+	if !ok {
 		return nil, false
 	}
 	out := chat.Entry{
