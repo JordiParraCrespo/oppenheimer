@@ -32,13 +32,13 @@ function dto(overrides: Record<string, unknown> = {}) {
 }
 
 describe('UserEntity', () => {
-  function user(overrides: { firstName?: string; lastName?: string; role?: Role } = {}) {
+  function user(overrides: { firstName?: string; lastName?: string } = {}) {
     return new UserEntity(
       'user-1',
       'ada@example.com',
       overrides.firstName ?? 'Ada',
       overrides.lastName ?? 'Lovelace',
-      overrides.role ?? ('user' as Role),
+      'user' as Role,
       true,
       new Date('2026-01-01T00:00:00.000Z'),
       new Date('2026-02-01T00:00:00.000Z'),
@@ -54,27 +54,6 @@ describe('UserEntity', () => {
 
     expect(rehydrated.fullName).toBeUndefined();
     expect(rehydrated.firstName).toBe('Ada');
-  });
-
-  it('is only admin for the admin role', () => {
-    expect(user({ role: 'admin' as Role }).isAdmin).toBe(true);
-    expect(user({ role: 'user' as Role }).isAdmin).toBe(false);
-  });
-
-  it('does not treat superadmin as admin', () => {
-    // The two are distinct system roles; `canAccessControlPlane` is the getter
-    // that admits both.
-    expect(user({ role: 'superadmin' as Role }).isAdmin).toBe(false);
-  });
-
-  it('recognizes control-plane roles in Better Auth comma-separated role lists', () => {
-    const administrator = user({ role: 'user, admin' as Role });
-    const superAdministrator = user({ role: 'user,superadmin' as Role });
-
-    expect(administrator.isAdmin).toBe(true);
-    expect(administrator.canAccessControlPlane).toBe(true);
-    expect(superAdministrator.isSuperAdmin).toBe(true);
-    expect(superAdministrator.canAccessControlPlane).toBe(true);
   });
 });
 

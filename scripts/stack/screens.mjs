@@ -15,22 +15,22 @@
  * `--github` connects a stub GitHub installation first. `spec:<name>`
  * runs `e2e/tests/screens/local/<name>.spec.ts` beside the routes: a
  * throwaway spec, git-ignored, that reaches a state an empty account cannot
- * (a dialog open, a host online) and screenshots it there. It empties
- * `.screenshots/` first, so the folder never mixes two runs. Chromium is the
- * machine's own where it ships one (`scripts/chromium.mjs`), so nothing is
- * downloaded.
+ * (a dialog open, a host online) and screenshots it there. It takes the last
+ * run's pictures out of `.screenshots/` first, so the folder never mixes two.
+ * Chromium is the machine's own where it ships one (`scripts/chromium.mjs`),
+ * so nothing is downloaded.
  *
  * The manifest records the fingerprint of the branch's visual change
  * (`.agents/hooks/visual-change.mjs`), which is what the screenshot guard
- * checks; `--not-visual` records it beside the reason instead, for a change
- * there that does not show.
+ * checks; `--not-visual` writes the reason to a note named for it instead,
+ * for a change there that does not show.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { visualChange } from '../../.agents/hooks/visual-change.mjs';
+import { noteOf, visualChange } from '../../.agents/hooks/visual-change.mjs';
 import { chromiumPath } from '../chromium.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -64,12 +64,10 @@ if (notVisual !== null) {
     console.error('screens: --not-visual needs the reason, e.g. --not-visual "renames a prop"');
     process.exit(2);
   }
+  const note = resolve(ROOT, noteOf(fingerprint() ?? 'none'));
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(
-    resolve(OUT, 'not-visual.md'),
-    `${notVisual.trim()}\n\nfingerprint: ${fingerprint() ?? 'none'}\n`,
-  );
-  console.log(`screens: recorded as not visual in ${resolve(OUT, 'not-visual.md')}`);
+  writeFileSync(note, `${notVisual.trim()}\n`);
+  console.log(`screens: recorded as not visual in ${note}`);
   process.exit(0);
 }
 if (routes.length === 0) {
@@ -100,8 +98,11 @@ if (!up) {
   process.exit(1);
 }
 
-// Every run starts empty, so the folder only ever holds pictures of this code.
-rmSync(OUT, { recursive: true, force: true });
+// Every run starts without pictures, so the folder only ever holds those of this code.
+mkdirSync(OUT, { recursive: true });
+const NOTE = basename(noteOf(''), '.md');
+for (const name of readdirSync(OUT).filter((name) => !name.startsWith(NOTE)))
+  rmSync(resolve(OUT, name), { recursive: true });
 const taken = fingerprint();
 env.SCREENS = routes.join(',');
 // Named for the specs that launch a browser of their own, too.

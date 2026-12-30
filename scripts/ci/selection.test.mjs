@@ -73,15 +73,21 @@ test("the frontend's checks and their helpers select nothing", () => {
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
 
-test('the practices, the hooks and their tests force no full run', () => {
+test('the practices, the review step, the hooks and their tests force no full run', () => {
   const files = [
     '.agents/hooks/verify-guard.mjs',
     '.claude/hooks/oppenheimer-cloud-chat.mjs',
     '.claude/settings.json',
     'packages/tsconfig/depcruise/api-modules.cjs',
     'scripts/check-practices.test.mjs',
-    'scripts/practices/raw-time.mjs',
+    'scripts/practice-review.mjs',
+    'scripts/practice-review.test.mjs',
+    'scripts/practice-review.second-look.test.mjs',
+    'scripts/practice-review/reviews.mjs',
     'scripts/practices/raw-time.ledger.json',
+    'scripts/rules-held.mjs',
+    'scripts/stale-sentences.mjs',
+    'scripts/tests-prove/lane.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
@@ -305,7 +311,7 @@ test('a new eval or repo check in the root package.json runs lint, and any other
   // Lint runs this one only with the web app, so lint alone could skip it.
   assert.equal(rootManifestChange(before, with_({ 'check:singletons': 'b' })), 'global');
   // And these only when one of our tools changed.
-  for (const name of ['check:hooks', 'test:practices']) {
+  for (const name of ['check:hooks', 'check:tests-prove', 'test:practices']) {
     assert.equal(rootManifestChange(before, with_({ [name]: 'b' })), 'global', name);
   }
   // This one runs whatever changed, as most checks do.

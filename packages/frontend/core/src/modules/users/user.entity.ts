@@ -1,4 +1,4 @@
-import { PLATFORM_ROLES, type Role } from '@oppenheimer/shared';
+import type { Role } from '@oppenheimer/shared';
 
 export class UserEntity {
   constructor(
@@ -14,24 +14,5 @@ export class UserEntity {
 
   get fullName(): string {
     return `${this.firstName} ${this.lastName}`.trim();
-  }
-
-  get isAdmin(): boolean {
-    return this.platformRoles.includes(PLATFORM_ROLES.ADMIN);
-  }
-
-  get isSuperAdmin(): boolean {
-    return this.platformRoles.includes(PLATFORM_ROLES.SUPERADMIN);
-  }
-
-  get canAccessControlPlane(): boolean {
-    return this.isAdmin || this.isSuperAdmin;
-  }
-
-  private get platformRoles(): string[] {
-    return this.role
-      .split(',')
-      .map((role) => role.trim())
-      .filter(Boolean);
   }
 }
