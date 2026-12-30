@@ -16,7 +16,7 @@ down by whoever did the work beside it, and not rechecked here.
 *P2*: a wrong answer or lost data a person can reach. *P3*: upkeep, with no wrong
 behavior today, or a wrong answer that is rare and recoverable.
 
-The structure holds: `check:api-structure` passes over 41 modules, with 22
+The structure holds: `check:api-structure` passes over 43 modules, with 22
 violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 
 ## Open findings
@@ -30,7 +30,7 @@ violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 splitting them would spread one transaction over several files. The modules with a
 crowded `application/` or `domain/` (`bots-chat`, `sessions`, `hosts`, `github`,
 `voice`, `automations`, `bots`) sort it in folders by capability; `database/` and
-`infrastructure/` stay flat, 63 files in `bots-chat/database`, whose parts are moving to `modules/`, `places` first. Three mappers in `bots-chat`
+`infrastructure/` stay flat, 63 files in `bots-chat/database`, whose parts are moving to `modules/`, `places` and `web` first. Three mappers in `bots-chat`
 (`bot-product-offer`, `bot-peer-tool`, `bot-plan-tool`) are within seven lines of
 the 300 cap.
 *Accept:* moves alone, in their own pull request, with the same exports, provider
@@ -52,7 +52,6 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 | B-21 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
 | B-22 | A route leaves out a refusal that it can answer with: 68 of them, most raised by the query that reads the new row back, by a cursor the route did not issue or by its rate limit. And 273 fields of the answers can be null and do not say when | the ledgers of the practices `undocumented-failure` and `undescribed-null` | P3, measured |
 | B-23 | Old code works an instant or a length out by hand, in 41 places in production and many more in specs, and 18 rules or calls leave the instant to the clock. A new one is refused | the ledgers of the practices `raw-time` and `clock-in-domain` | P3, measured |
-| B-26 | A workspace where a WhatsApp chat is allowed for one named bot cannot be deleted: `FK_whatsapp_chat_grant_bot` is checked when the bot goes, before the account takes the grant with it. The organization's delete answers `ORG_016` with nothing lost, and deleting its owner's account is refused too | `whatsapp/database/migrations/1795043680046-AllowWhatsappChats.ts`, `organizations/database/personal-workspace.repository.ts` | P2, the key run and the account's path read |
 
 ## Closed
 

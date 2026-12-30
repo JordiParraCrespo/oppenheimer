@@ -6,14 +6,12 @@ import {
   FindSessionSharedPreviewQuery,
   type SessionSharedPreviewRead,
 } from '../../../sessions/queries/find-session-shared-preview/find-session-shared-preview.query';
-import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
+import { BOT_SHOWN_IMAGES } from '../../bots-chat.di-tokens';
 import { isShowableSharedFile } from '../../domain/messages/bot-shared-file.policy';
 import { SHOWN_IMAGES_PER_TURN } from '../../domain/messages/bot-shown-image.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, RUNNER_TOO_OLD_ADVICE } from '../../domain/tools/bot-tool-text.policy';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
+import type { BotShownImagesPort } from '../messages/bot-shown-images.port';
 import {
   type BotToolArea,
   type BotToolCallContext,
@@ -37,8 +35,7 @@ export class BotSessionFileToolsFactory implements BotToolArea {
 
   constructor(
     private readonly queryBus: QueryBus,
-    @Inject(BOT_ATTACHMENT_REPOSITORY) private readonly attachments: BotAttachmentRepositoryPort,
-    @Inject(BOT_ATTACHMENT_FILES) private readonly files: BotAttachmentFilesPort,
+    @Inject(BOT_SHOWN_IMAGES) private readonly shownImages: BotShownImagesPort,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -97,25 +94,14 @@ export class BotSessionFileToolsFactory implements BotToolArea {
     name: string,
     context: BotToolCallContext,
   ): Promise<BotAttachment> {
-    const attachment = BotAttachmentEntity.upload(
-      {
-        organizationId: context.organizationId,
-        botId: context.botId,
-        uploadedByUserId: null,
-        mimeType: 'image/jpeg',
-        sizeBytes: bytes.length,
-        name: cut(name, 200),
-      },
-      'jpg',
-    );
-    await this.files.store(attachment.storageKey, bytes, 'image/jpeg');
-    try {
-      await this.attachments.insert(attachment);
-    } catch (error) {
-      await this.files.remove(attachment.storageKey).catch(() => undefined);
-      throw error;
-    }
-    return attachment.toMessageAttachment();
+    return this.shownImages.store({
+      organizationId: context.organizationId,
+      botId: context.botId,
+      bytes,
+      mimeType: 'image/jpeg',
+      extension: 'jpg',
+      name: cut(name, 200),
+    });
   }
 }
 

@@ -1,4 +1,4 @@
-import { bracketedOf } from '@oppenheimer/shared/agents';
+import { bracketedOf, stopAgainMsOf } from '@oppenheimer/shared/agents';
 import { questionPickerOf } from '@oppenheimer/shared/sessions';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
@@ -1285,6 +1285,49 @@ describe('typing into the session', () => {
     vi.useRealTimers();
   });
 
+  // What breaks this: Stop that stops nothing in OpenCode, which answers the
+  // first Escape with "esc again to interrupt" and reads two at once as
+  // another key; or a second Escape into a prompt whose turn is over.
+  it('presses Escape again to stop an agent that asks twice, while its turn still runs', () => {
+    vi.useFakeTimers();
+    const typed: string[] = [];
+    const running = () => {
+      const chat = new SessionChat();
+      chat.apply({
+        reset: true,
+        entries: [
+          JSON.stringify({ type: 'user', uuid: 'u', message: { role: 'user', content: 'Go' } }),
+        ],
+      });
+      return chat;
+    };
+    const stop = (agent: string, between?: (chat: SessionChat) => void) => {
+      const chat = running();
+      chat.connect((data) => typed.push(data), undefined, { stopAgainMs: stopAgainMsOf(agent) });
+      chat.interrupt();
+      expect(typed).toEqual(['\u001b']);
+      between?.(chat);
+      vi.runAllTimers();
+      return typed.splice(0).length;
+    };
+    expect(stop('opencode')).toBe(2);
+    expect(stop('claude-code')).toBe(1);
+    expect(
+      stop('opencode', (chat) =>
+        chat.apply({
+          entries: [
+            JSON.stringify({
+              type: 'user',
+              uuid: 'i',
+              message: { role: 'user', content: '[Request interrupted by user]' },
+            }),
+          ],
+        }),
+      ),
+    ).toBe(1);
+    vi.useRealTimers();
+  });
+
   // What breaks this: a one-line message to Antigravity left unsent. agy takes
   // an Enter within 10 ms of typed keys for a newline in a paste, and the
   // relay can hand the words and the Enter over together. Claude Code leaves a
@@ -1393,6 +1436,52 @@ describe('how fast the model wrote', () => {
     ]);
     expect(turn?.output).toBeUndefined();
   });
+
+  // Claude Code stamps a message with when it was sent, and writes it down
+  // once its tool ends: the answer's speed counted the tool's run as writing,
+  // and a file shared meanwhile was drawn under the message.
+  it('starts the turn of a message sent while a tool ran when the agent took it', () => {
+    const sent = (uuid: string, at: string) => ({
+      ...user(uuid, `Message ${uuid}`),
+      timestamp: `2026-10-21T09:00:${at}.000Z`,
+    });
+    const entries = [
+      user('u1', 'Run the tests'),
+      line('a1', '10', 'm1', call, 300),
+      result,
+      sent('u2', '15'),
+      sent('u3', '20'),
+      line('a2', '45', 'm2', { type: 'text', text: 'Green.' }, 100),
+      {
+        type: 'oppenheimer.file',
+        id: 'f1',
+        timestamp: '2026-10-21T09:00:30.000Z',
+        name: 'report.txt',
+        path: '/w/report.txt',
+        size: 1,
+        media_type: 'text/plain',
+      },
+    ].map((entry) => JSON.stringify(entry));
+    const whole = new SessionChat();
+    whole.apply({ reset: true, history: 'end', entries });
+    const live = new SessionChat();
+    live.apply({ reset: true, history: 'end', entries: entries.slice(0, 1) });
+    for (const entry of entries.slice(1)) live.apply({ entries: [entry] });
+
+    for (const chat of [whole, live]) {
+      const { turns } = chat.snapshot();
+      expect(turns.map((turn) => turn.startedAt?.getUTCSeconds())).toEqual([0, 40, 40]);
+      // The tool's run is the first turn's, which it ended.
+      expect(turns.map((turn) => turn.lastAt?.getUTCSeconds())).toEqual([40, 40, 45]);
+      expect(turns.map((turn) => turn.prompt?.at?.getUTCSeconds())).toEqual([0, 15, 20]);
+      expect(turns[2]?.output).toEqual({ tokens: 100, ms: 5_000 });
+      expect(turns.map((turn) => kinds(turn.steps))).toEqual([
+        ['tool:command', 'file'],
+        [],
+        ['reply'],
+      ]);
+    }
+  });
 });
 
 describe('a message on its way', () => {
@@ -1436,7 +1525,7 @@ describe('a message on its way', () => {
   });
 
   // A message sent into the turn under way showed nothing until the agent
-  // took it: the agent takes it at its next call, where it opens no prompt.
+  // took it: the agent takes it at its next call, where not every agent writes a prompt.
   it('shows a message sent into the turn under way until the turn goes on', () => {
     vi.useFakeTimers();
     const chat = new SessionChat();

@@ -40,6 +40,7 @@ import { AutomationsModule } from './automations/automations.module';
 import { BotsModule } from './bots/bots.module';
 import { BotsChatModule } from './bots-chat/bots-chat.module';
 import { PlacesModule } from './bots-chat/modules/places/places.module';
+import { WebModule } from './bots-chat/modules/web/web.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { CapabilitiesModule } from './capabilities/capabilities.module';
 import { CloudAgentsModule } from './cloud-agents/cloud-agents.module';
@@ -96,6 +97,7 @@ import { RelayModule } from './relay/relay.module';
 import { RolesModule } from './roles/roles.module';
 import { HostAccessModule } from './sessions/modules/host-access/host-access.module';
 import { PreviewsModule } from './sessions/modules/previews/previews.module';
+import { SharingModule } from './sessions/modules/sharing/sharing.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { SlackModule } from './slack/slack.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -303,6 +305,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     SessionsModule,
     HostAccessModule,
     PreviewsModule,
+    SharingModule,
     AutomationsModule,
     // The console's change feed, published from the outbox after each commit.
     WorkspaceEventsModule,
@@ -318,6 +321,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     BotsModule,
     BotsChatModule,
     PlacesModule,
+    WebModule,
     VoiceModule,
     InboxModule,
     ArtifactsModule,

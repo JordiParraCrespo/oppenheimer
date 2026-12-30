@@ -1,12 +1,11 @@
 import { execSync } from 'node:child_process';
-import { _electron as electron } from 'playwright-core';
+import { appDir, electron, executablePath } from './desktop.mjs';
 
-const here = new URL('.', import.meta.url).pathname;
 const clients = () =>
   execSync('tmux -L oppenheimer list-clients 2>/dev/null | wc -l').toString().trim();
 const app = await electron.launch({
-  executablePath: `${here}node_modules/electron/dist/electron`,
-  args: [`${here}src/main.cjs`, '--no-sandbox'],
+  executablePath,
+  args: [appDir, '--no-sandbox'],
   env: { ...process.env },
 });
 const page = await app.firstWindow();

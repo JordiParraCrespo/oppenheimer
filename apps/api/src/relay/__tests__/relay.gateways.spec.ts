@@ -7,6 +7,10 @@ import {
   sessionLookupFake,
   sessionSpawnFake,
 } from '../../sessions/__tests__/sessions-ports.spec-support';
+import {
+  type SessionShareAdmissionFake,
+  sessionShareAdmissionFake,
+} from '../../sessions/modules/sharing/__tests__/sharing-ports.spec-support';
 import 'reflect-metadata';
 import { createServer, IncomingMessage, type Server } from 'node:http';
 import { type AddressInfo, connect, Socket } from 'node:net';
@@ -134,6 +138,7 @@ interface Harness {
   reconciliation: SessionReconciliationPort;
   events: RecordSessionEventsPort;
   lookup: SessionLookupPort;
+  shares: SessionShareAdmissionFake;
   workspaces: WorkspaceLookupPort;
   scopes: ScopeResolverPort;
   hostAccess: HostAccessPort;
@@ -177,11 +182,11 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
       rejected: [],
     })),
   };
+  const shares = sessionShareAdmissionFake({ shareAdmits: async () => false });
   const lookup: SessionLookupPort = {
     findAttachTarget: vi.fn(async (id) =>
       id === SESSION ? { id, organizationId: ORG, hostId: HOST, state: 'live' as const } : null,
     ),
-    shareAdmits: vi.fn().mockResolvedValue(false),
     findCredentialTarget: vi.fn().mockResolvedValue(null),
   };
   const tickets = new Map<string, AttachTicket | DesktopTicket>();
@@ -264,6 +269,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
   );
   const browsers = new BrowserAttachGateway(
     cache,
+    shares,
     lookup,
     registry,
     workspaces,
@@ -299,6 +305,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     reconciliation,
     events,
     lookup,
+    shares,
     workspaces,
     scopes,
     hostAccess,
@@ -1720,6 +1727,7 @@ describe('browser attach socket', () => {
       expect(
         new BrowserAttachGateway(
           memoryCacheFake(),
+          h.shares,
           h.lookup,
           h.registry,
           h.workspaces,
@@ -2027,7 +2035,7 @@ describe('browser attach socket', () => {
 
     /** What the share's own judgment answers: still open for this guest, or not. */
     function shareIs(admits: boolean) {
-      vi.mocked(h.lookup.shareAdmits).mockResolvedValue(admits);
+      vi.mocked(h.shares.shareAdmits).mockResolvedValue(admits);
     }
 
     async function attachedThrough(
@@ -2238,7 +2246,7 @@ describe('browser attach socket', () => {
 
       expect((await why).text).toEqual({ type: 'closed', reason: 'unauthorized' });
       await expect(gone).resolves.toMatchObject({ code: ATTACH_CLOSE_CODES.UNAUTHORIZED });
-      expect(h.lookup.shareAdmits).toHaveBeenCalledWith(
+      expect(h.shares.shareAdmits).toHaveBeenCalledWith(
         SHARE,
         SESSION,
         USER,
@@ -2287,7 +2295,7 @@ describe('browser attach socket', () => {
 
       // A `people` share's list is matched against this, so an address
       // changed since mint is judged as the one the account has now.
-      expect(h.lookup.shareAdmits).toHaveBeenCalledWith(
+      expect(h.shares.shareAdmits).toHaveBeenCalledWith(
         SHARE,
         SESSION,
         USER,
@@ -2476,7 +2484,7 @@ describe('device attach socket', () => {
 
   it('drops a watcher’s input and picks: a read-only share sees the device and cannot touch or switch it', async () => {
     vi.mocked(h.flags.isEnabled).mockReturnValue(true);
-    vi.mocked(h.lookup.shareAdmits).mockResolvedValue(true);
+    vi.mocked(h.shares.shareAdmits).mockResolvedValue(true);
     vi.mocked(h.owners.findActiveOwner).mockResolvedValue(
       activeOwner({ id: USER, email: 'guest@example.com' }),
     );

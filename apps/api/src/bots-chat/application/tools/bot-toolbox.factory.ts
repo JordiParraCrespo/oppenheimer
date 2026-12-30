@@ -63,8 +63,6 @@ import { BotTerminalToolsFactory } from '../sessions/bot-terminal-tools.factory'
 import { BotSkillToolsFactory } from '../skills/bot-skill-tools.factory';
 import { BotWatchToolsFactory } from '../subscriptions/bot-watch-tools.factory';
 import { BotSubagentToolsFactory } from '../turns/bot-subagent-tools.factory';
-import { BotProductToolsFactory } from '../web/bot-product-tools.factory';
-import { BotWebToolsFactory } from '../web/bot-web-tools.factory';
 import { BotGuideToolsFactory } from './bot-guide-tools.factory';
 import { BotSelfToolsFactory } from './bot-self-tools.factory';
 import {
@@ -121,8 +119,6 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
     whatsappGrants: BotWhatsappGrantToolsFactory,
     telegram: BotTelegramToolsFactory,
     peers: BotPeerToolsFactory,
-    web: BotWebToolsFactory,
-    products: BotProductToolsFactory,
     visuals: BotVisualToolsFactory,
     subagents: BotSubagentToolsFactory,
     goals: BotGoalToolsFactory,
@@ -174,10 +170,10 @@ export class BotToolboxFactory implements BotToolCatalog, OnApplicationBootstrap
       whatsappGrants,
       telegram,
       peers,
-      web,
+      contributed.get('web'),
       contributed.get('weather'),
       contributed.get('places'),
-      products,
+      contributed.get('products'),
       visuals,
       effects,
       artifacts,

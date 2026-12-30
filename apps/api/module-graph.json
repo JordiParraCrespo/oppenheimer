@@ -46,6 +46,7 @@
       "whatsapp"
     ],
     "bots-chat/modules/places": ["bots", "bots-chat"],
+    "bots-chat/modules/web": ["bots-chat"],
     "github": ["inbound-events", "organizations", "users"],
     "health": ["redis"],
     "hosts": ["feature-flags", "links", "profile", "queue", "redis", "users"],
@@ -67,6 +68,7 @@
       "organizations",
       "sessions",
       "sessions/modules/previews",
+      "sessions/modules/sharing",
       "telegram",
       "whatsapp"
     ],
@@ -86,6 +88,7 @@
     ],
     "sessions/modules/host-access": ["hosts", "links", "sessions"],
     "sessions/modules/previews": ["feature-flags", "hosts", "links", "sessions"],
+    "sessions/modules/sharing": ["hosts", "sessions"],
     "slack": ["bots", "inbound-events", "sessions"],
     "tasks": ["projects", "sessions"],
     "telegram": ["bots", "hosts", "links"],
