@@ -386,6 +386,23 @@ describe('BotFileEditor', () => {
     await waitFor(() => expect(saved).toHaveBeenLastCalledWith('bot-1', 'soul', 'Old draft', 2));
   });
 
+  it('takes a discarded draft as newer than the revision this editor made of the same one', async () => {
+    await open();
+    typeApart(' Draft.');
+    await pick(/discard/);
+    await waitFor(() => expect(editor().state.sliceDoc()).toBe('You are Juno.'));
+    typeApart(' New.');
+    press(SAVE);
+    expect(await screen.findByText(SAVED)).toBeTruthy();
+    key('z', { ctrlKey: true });
+    key('z', { ctrlKey: true });
+    expect(editor().state.sliceDoc()).toBe('You are Juno. Draft.');
+    press(SAVE);
+    await waitFor(() =>
+      expect(saved).toHaveBeenLastCalledWith('bot-1', 'soul', 'You are Juno. Draft.', 4),
+    );
+  });
+
   it('saves the same words over the file as it is once that was read again', async () => {
     fileDrafts.write(fileDraftId('bot-1', 'soul'), '2\nOld draft');
     saveDocument = async () => {

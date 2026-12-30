@@ -1,6 +1,7 @@
 ---
 "@oppenheimer/web": minor
 "@oppenheimer/frontend-consumer": minor
+"@oppenheimer/frontend-core": minor
 "@oppenheimer/design-system-web": minor
 "@oppenheimer/translations": minor
 ---

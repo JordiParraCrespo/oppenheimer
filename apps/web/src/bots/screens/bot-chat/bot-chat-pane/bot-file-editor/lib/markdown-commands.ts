@@ -36,21 +36,50 @@ function openingOf(line: Line): { indent: string; sign: string } {
 
 const listed = (sign: string): boolean => sign !== '' && !sign.startsWith('#');
 
-/**
- * The empty lines a list item needs around it to be a paragraph of its own
- * once its sign is off. Without the one above it is still the item above, and
- * a number right under a paragraph is only more of its words.
- */
-function linesAround(state: EditorState, line: Line): { above: string; below: string } {
+/** The dashes or equals signs that make the line above them a heading. */
+const UNDERLINE = /^\s*(-+|=+)\s*$/;
+
+/** The line under a list item or a heading and all its words: an item may be written over several lines. */
+function lineUnder(state: EditorState, line: Line): Line | null {
+  const item = listed(openingOf(line).sign);
+  for (let number = line.number + 1; number <= state.doc.lines; number += 1) {
+    const next = state.doc.line(number);
+    const more =
+      item &&
+      next.length > 0 &&
+      openingOf(next).sign === '' &&
+      !UNDERLINE.test(next.text) &&
+      !inTypedBlock(state, next.from);
+    if (!more) return next;
+  }
+  return null;
+}
+
+/** Whether a line right under a paragraph starts something new; any other would be read with the paragraph's words. */
+function startsAnew(line: Line): boolean {
   const { indent, sign } = openingOf(line);
-  if (!listed(sign)) return { above: '', below: '' };
+  if (sign.startsWith('#')) return true;
+  return blockOf(sign) === 'bullets' && line.length > indent.length + sign.length;
+}
+
+/**
+ * Takes a line's bullet, number or heading off, with the empty lines that
+ * make its words a paragraph of their own: without them the bot would read
+ * them as the end of what is above, or the start of what is below.
+ */
+function withoutOpening(
+  state: EditorState,
+  line: Line,
+): { from: number; to: number; insert: string }[] {
+  const { indent, sign } = openingOf(line);
+  if (sign === '') return [];
   const above = line.number > 1 && state.doc.line(line.number - 1).length > 0;
-  const next = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null;
-  const swallows =
-    line.length > indent.length + sign.length &&
-    next !== null &&
-    blockOf(openingOf(next).sign) === 'numbers';
-  return { above: above ? '\n' : '', below: swallows ? '\n' : '' };
+  const words = line.from + indent.length + sign.length;
+  const changes = [{ from: line.from, to: words, insert: above ? '\n' : '' }];
+  const under = lineUnder(state, line);
+  if (words < line.to && under !== null && under.length > 0 && !startsAnew(under))
+    changes.push({ from: under.from - 1, to: under.from - 1, insert: '\n' });
+  return changes;
 }
 
 function pickedLines(state: EditorState): Line[] {
@@ -70,30 +99,30 @@ export function setBlock(style: BlockStyle): StateCommand {
     if (lines.length === 0) return false;
     const undo = lines.every((line) => blockOf(openingOf(line).sign) === style);
     const target = undo ? 'text' : style;
-    const last = lines.at(-1);
-    const changes: ChangeSpec[] = lines.flatMap((line, index) => {
+    const picked = new Set(lines.map((line) => line.from));
+    const changes = lines.flatMap((line, index) => {
+      if (target === 'text')
+        // Between two picked lines the lower one brings the empty line.
+        return withoutOpening(state, line).filter(
+          ({ from, to }) => from === line.from || !picked.has(to + 1),
+        );
       const { indent, sign } = openingOf(line);
-      const heading = HEADING_SIGN[target];
-      let insert = '';
-      if (heading) insert = heading;
+      let insert = HEADING_SIGN[target] ?? '';
       if (target === 'bullets') insert = `${indent}- `;
       if (target === 'numbers') insert = `${indent}${index + 1}. `;
-      const opening = { from: line.from, to: line.from + indent.length + sign.length, insert };
-      if (target !== 'text') return [opening];
-      const { above, below } = linesAround(state, line);
-      return [
-        { ...opening, insert: above },
-        // Between two picked items the lower one brings the empty line.
-        { from: line.to, insert: line === last ? below : '' },
-      ];
+      return [{ from: line.from, to: line.from + indent.length + sign.length, insert }];
     });
     const set = state.changes(changes);
+    // At the end of its words the caret stays there, above the empty line put under them.
+    const ends = new Set(changes.filter(({ from, to }) => from === to).map(({ from }) => from));
+    const moved = (at: number) =>
+      set.mapPos(at, ends.has(at) && at !== state.doc.lineAt(at).from ? -1 : 1);
     dispatch(
       state.update({
         changes: set,
         selection: EditorSelection.single(
-          set.mapPos(state.selection.main.anchor, 1),
-          set.mapPos(state.selection.main.head, 1),
+          moved(state.selection.main.anchor),
+          moved(state.selection.main.head),
         ),
         scrollIntoView: true,
         userEvent: 'input.format',
@@ -186,16 +215,11 @@ export function styleCommand(style: TextStyle): StateCommand {
   return style === 'bold' || style === 'italic' ? toggleInline(style) : setBlock(style);
 }
 
-/** Takes a line's bullet, number or heading off, and makes an item a paragraph of its own. */
 function clearOpening(state: EditorState, line: Line): ReturnType<EditorState['update']> {
-  const { indent, sign } = openingOf(line);
-  const { above, below } = linesAround(state, line);
+  const changes = withoutOpening(state, line);
   return state.update({
-    changes: [
-      { from: line.from, to: line.from + indent.length + sign.length, insert: above },
-      { from: line.to, insert: below },
-    ],
-    selection: EditorSelection.cursor(line.from + above.length),
+    changes,
+    selection: EditorSelection.cursor(line.from + (changes[0]?.insert.length ?? 0)),
     scrollIntoView: true,
     userEvent: 'delete.backward',
   });
@@ -249,8 +273,10 @@ function emptiedBy(state: EditorState, from: number, to: number) {
 
 /**
  * Backspace over what is hidden: at a line's start it takes the bullet or the
- * heading off, or joins the paragraph to the one above; beside a bold word it
- * deletes a letter, never half of the signs that make it bold.
+ * heading off, or joins the paragraph to the one above; under a block drawn as
+ * typed it goes to that block's end, since words joined to it would be code,
+ * and all under them; beside a bold word it deletes a letter, never half of the
+ * signs that make it bold.
  */
 export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   const { main } = state.selection;
@@ -262,14 +288,20 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
     dispatch(clearOpening(state, line));
     return true;
   }
-  if (main.head === line.from && line.number > 2) {
+  if (main.head === line.from && line.length > 0 && line.number > 1) {
     const above = state.doc.line(line.number - 1);
-    // Joined to a code block's last line, it would be code, and all under it.
-    const underBlock = inTypedBlock(state, state.doc.line(line.number - 2).from);
-    if (line.length > 0 && above.length === 0 && !underBlock) {
+    const spaced = above.length === 0 && above.number > 1;
+    const target = spaced ? state.doc.line(above.number - 1) : above;
+    if (inTypedBlock(state, target.from)) {
+      dispatch(
+        state.update({ selection: EditorSelection.cursor(target.to), scrollIntoView: true }),
+      );
+      return true;
+    }
+    if (spaced) {
       dispatch(
         state.update({
-          changes: { from: above.from - 1, to: line.from },
+          changes: { from: target.to, to: line.from },
           scrollIntoView: true,
           userEvent: 'delete.backward',
         }),
@@ -292,15 +324,35 @@ export const deleteBackward: StateCommand = ({ state, dispatch }) => {
   return true;
 };
 
+/** The words under a line, right there or past one empty line. */
+function wordsUnder(state: EditorState, line: Line): Line | null {
+  for (const number of [line.number + 1, line.number + 2]) {
+    if (number > state.doc.lines) return null;
+    const next = state.doc.line(number);
+    if (next.length > 0) return next;
+  }
+  return null;
+}
+
+/** Whether `line` is the last of a block drawn as typed. */
+function endsTypedBlock(state: EditorState, line: Line): boolean {
+  if (line.length === 0 || !inTypedBlock(state, line.from)) return false;
+  return (
+    line.number === state.doc.lines || !inTypedBlock(state, state.doc.line(line.number + 1).from)
+  );
+}
+
 /**
  * Delete over what is hidden: at a line's end it brings the next paragraph
- * up, without its bullet or heading; before a bold word it deletes a letter of
- * it, never the signs alone.
+ * up, without its bullet or heading, but never into a block drawn as typed;
+ * before a bold word it deletes a letter of it, never the signs alone.
  */
 export const deleteForward: StateCommand = ({ state, dispatch }) => {
   const { main } = state.selection;
-  if (!main.empty || inTypedBlock(state, main.head)) return false;
+  if (!main.empty) return false;
   const line = state.doc.lineAt(main.head);
+  if (main.head === line.to && endsTypedBlock(state, line)) return wordsUnder(state, line) !== null;
+  if (inTypedBlock(state, main.head)) return false;
   const remove = (from: number, to: number) => {
     dispatch(
       state.update({
@@ -315,8 +367,7 @@ export const deleteForward: StateCommand = ({ state, dispatch }) => {
   let at = main.head;
   for (const range of hidden) if (range.kind === 'inline' && range.from === at) at = range.to;
   if (at === line.to && line.length > 0 && line.number < state.doc.lines) {
-    let next = state.doc.line(line.number + 1);
-    if (next.length === 0 && next.number < state.doc.lines) next = state.doc.line(next.number + 1);
+    const next = wordsUnder(state, line) ?? state.doc.line(line.number + 1);
     if (inTypedBlock(state, next.from)) return false;
     // Without what opens it: a quote in a quote has two signs.
     let words = next.from;

@@ -31,7 +31,11 @@ export function useFileDraft(botId: string, read: BotDocumentEntity) {
   const { save, saving } = useBotDocumentSave(botId, document.name);
   // From the press, before `saving` has been drawn: a second one sends nothing.
   const sending = useRef(false);
-  /** The drafts given up, which undo brings back, each over the revision it was typed on. */
+  /**
+   * The drafts given up, which undo brings back, each over the revision it was
+   * typed on, or the one a save from here made of that. Empty again when the
+   * editor opens afresh.
+   */
   const [givenUp, setGivenUp] = useState<readonly FileDraft[]>([]);
   const reload = useReloadBotDocuments();
   const content = draft?.content ?? document.content;

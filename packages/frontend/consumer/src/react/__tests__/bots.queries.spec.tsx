@@ -12,7 +12,7 @@ import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import {
   BotDocumentEntity,
@@ -26,6 +26,7 @@ import { botsKeys } from '../bots.keys';
 import {
   useBotDocumentSave,
   useDeleteBotFact,
+  useRevertBotDocument,
   useSaveBotDocument,
   useSuspenseBot,
   useSuspenseBotDocuments,
@@ -175,31 +176,37 @@ describe('a fact about the person', () => {
   });
 });
 
-describe('useSaveBotDocument', () => {
+describe('a bot’s files, saved and reverted', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
   const file = (name: 'soul' | 'instructions', content: string, revision: number) =>
     new BotDocumentEntity(name, content, revision, 'user', at);
+  const list = botsKeys.documentList('bot-1');
+  const read = [file('soul', 'Old', 3), file('instructions', '# Job', 9)];
+  const input = { id: 'bot-1', name: 'soul', input: { content: 'New', baseRevision: 3 } } as const;
 
-  it('keeps the saved text when a read that left before it answers after it', async () => {
-    const early = deferred<BotDocumentEntity[]>();
-    const later = deferred<BotDocumentEntity[]>();
-    const findDocuments = vi.fn().mockReturnValueOnce(early.promise).mockReturnValue(later.promise);
-    const app = fakeKernel({
-      [TOKENS.BotsRepository]: {
-        findDocuments,
-        saveDocument: async () => file('soul', 'New', 4),
-      },
-    });
+  function setupFiles(repository: Partial<BotsRepository>) {
+    const app = fakeKernel({ [TOKENS.BotsRepository]: repository });
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    const list = botsKeys.documentList('bot-1');
-    const read = [file('soul', 'Old', 3), file('instructions', '# Job', 9)];
     queryClient.setQueryData(list, read);
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>
         <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
       </QueryClientProvider>
     );
+    return { queryClient, wrapper };
+  }
+
+  it('keeps the saved text when a read that left before it answers after it', async () => {
+    const early = deferred<BotDocumentEntity[]>();
+    const later = deferred<BotDocumentEntity[]>();
+    const findDocuments = vi.fn().mockReturnValueOnce(early.promise).mockReturnValue(later.promise);
+    const { queryClient, wrapper } = setupFiles({
+      findDocuments,
+      saveDocument: async () => file('soul', 'New', 4),
+    });
     const { result } = renderHook(
       () => ({ files: useSuspenseBotDocuments('bot-1').data, save: useSaveBotDocument() }),
       { wrapper },
@@ -208,13 +215,8 @@ describe('useSaveBotDocument', () => {
     act(() => void queryClient.invalidateQueries({ queryKey: list }));
     await waitFor(() => expect(findDocuments).toHaveBeenCalledTimes(1));
 
-    await act(() =>
-      result.current.save.mutateAsync({
-        id: 'bot-1',
-        name: 'soul',
-        input: { content: 'New', baseRevision: 3 },
-      }),
-    );
+    await act(() => result.current.save.mutateAsync(input));
+    await waitFor(() => expect(texts()).toEqual(['New', '# Job']));
     await act(async () => early.resolve(read));
     expect(texts()).toEqual(['New', '# Job']);
 
@@ -225,28 +227,40 @@ describe('useSaveBotDocument', () => {
     await waitFor(() => expect(texts()).toEqual(['New', '# Jobs']));
   });
 
-  // What breaks this: a save that waits, said to be on its way, and stuck so after a reload.
-  it('sends a file’s save with the connection down, so that it fails and says so', async () => {
-    onlineManager.setOnline(false);
-    const app = fakeKernel({
-      [TOKENS.BotsRepository]: { saveDocument: () => Promise.reject(new Error('offline')) },
+  it('keeps it too when the file was closed by then, and reads it again once opened', async () => {
+    const early = deferred<BotDocumentEntity[]>();
+    const findDocuments = vi.fn(() => early.promise);
+    const { queryClient, wrapper } = setupFiles({
+      findDocuments,
+      saveDocument: async () => file('soul', 'New', 4),
     });
-    const queryClient = new QueryClient();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={queryClient}>
-        <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
-      </QueryClientProvider>
+    const files = renderHook(() => useSuspenseBotDocuments('bot-1'), { wrapper });
+    const { result } = renderHook(() => useSaveBotDocument(), { wrapper });
+    act(() => void queryClient.invalidateQueries({ queryKey: list }));
+    await waitFor(() => expect(findDocuments).toHaveBeenCalledTimes(1));
+    files.unmount();
+
+    await act(() => result.current.mutateAsync(input));
+    await act(async () => early.resolve(read));
+    expect(queryClient.getQueryData<BotDocumentEntity[]>(list)?.[0]?.content).toBe('New');
+    expect(queryClient.getQueryState(list)?.isInvalidated).toBe(true);
+  });
+
+  // What breaks this: a write that waits, said to be on its way, and sent later over newer words.
+  it('fails at once with the connection down, saving or reverting', async () => {
+    onlineManager.setOnline(false);
+    const offline = () => Promise.reject(new Error('offline'));
+    const { wrapper } = setupFiles({ saveDocument: offline, revert: offline });
+    const { result } = renderHook(
+      () => ({ file: useBotDocumentSave('bot-1', 'soul'), revert: useRevertBotDocument() }),
+      { wrapper },
     );
-    const { result } = renderHook(() => useBotDocumentSave('bot-1', 'soul'), { wrapper });
-    act(() =>
-      result.current.save.mutate({
-        id: 'bot-1',
-        name: 'soul',
-        input: { content: 'New', baseRevision: 3 },
-      }),
-    );
-    await waitFor(() => expect(result.current.save.isError).toBe(true));
-    expect(result.current.saving).toBe(false);
-    onlineManager.setOnline(true);
+    act(() => {
+      result.current.file.save.mutate(input);
+      result.current.revert.mutate({ id: 'bot-1', name: 'soul', revision: 1 });
+    });
+    await waitFor(() => expect(result.current.file.save.isError).toBe(true));
+    await waitFor(() => expect(result.current.revert.isError).toBe(true));
+    expect(result.current.file.saving).toBe(false);
   });
 });

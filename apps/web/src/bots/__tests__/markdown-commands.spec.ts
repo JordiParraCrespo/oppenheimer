@@ -140,8 +140,6 @@ describe('Backspace over what is hidden', () => {
 
   it('joins two paragraphs in one press', () => {
     expect(run('one\n\n|two', deleteBackward)).toBe('one|two');
-    // Under a code block it would become code, and so would the rest of the file.
-    expect(run('```\na\n```\n\n|two', deleteBackward)).toBe('```\na\n```\n\n|two');
   });
 
   // The regression: half of `**` deleted leaves stars in the text and the word no longer bold.
@@ -150,6 +148,23 @@ describe('Backspace over what is hidden', () => {
     expect(run('a **|bold**', deleteBackward)).toBe('a**|bold**');
     expect(run('a **b**|', deleteBackward)).toBe('a |');
     expect(run('a **👍🏽**|', deleteBackward)).toBe('a |');
+  });
+});
+
+// What breaks this: words joined to a block's last line, which makes them code and all under them.
+describe('beside a block drawn as typed', () => {
+  const fence = '```\na\n```';
+  const table = '| a |\n| - |\n| b |';
+  it.each([fence, table])('goes to its end on Backspace: %j', (block) => {
+    expect(run(`${block}\n\n|two`, deleteBackward)).toBe(`${block}|\n\ntwo`);
+  });
+
+  it.each([fence, table])('leaves the words under it on Delete: %j', (block) => {
+    const state = open(`${block}|\n\ntwo`);
+    let changed = false;
+    // Answered here, or the editor's own Delete would take the empty line.
+    expect(deleteForward({ state, dispatch: () => (changed = true) })).toBe(true);
+    expect(changed).toBe(false);
   });
 });
 
@@ -221,6 +236,26 @@ describe('the text styles', () => {
     expect(run('1. one\n2. t|wo\n3. three', setBlock('text'))).toBe('1. one\n\nt|wo\n\n3. three');
     expect(run('1. one\n2. |two\n3. three', deleteBackward)).toBe('1. one\n\n|two\n\n3. three');
     expect(run('⟦- one\n- two⟧\n\nend', setBlock('text'))).toBe('⟦one\n\ntwo⟧\n\nend');
+    expect(run('1. one\n   more|\n2. two', setBlock('text'))).toBe('1. one\n   more|\n2. two');
+    expect(run('1. |one\n   more\n2. two', deleteBackward)).toBe('|one\n   more\n\n2. two');
+    expect(run('- one\n- |two\n- ', deleteBackward)).toBe('- one\n\n|two\n\n- ');
+    expect(run('- one\n- |two\n---', deleteBackward)).toBe('- one\n\n|two\n\n---');
+    expect(run('1. one\n2. |\n3. three', newParagraph)).toBe('1. one\n\n|\n3. three');
+    expect(run('intro\n## T|wo\ntext', setBlock('text'))).toBe('intro\n\nT|wo\n\ntext');
+  });
+
+  it('keeps the caret at the end of the words of an item made plain', () => {
+    expect(run('1. one\n2. two|\n3. three', setBlock('text'))).toBe('1. one\n\ntwo|\n\n3. three');
+    expect(run('1. one\n⟦2. two\n3. three⟧\n4. four', setBlock('numbers'))).toBe(
+      '1. one\n⟦\ntwo\n\nthree⟧\n\n4. four',
+    );
+  });
+
+  it('adds no empty line where there is one, nor to words already plain', () => {
+    expect(run('- one\n\n- t|wo', setBlock('text'))).toBe('- one\n\nt|wo');
+    expect(run('- one\n\n- |two', deleteBackward)).toBe('- one\n\n|two');
+    expect(run('one\nt|wo', setBlock('text'))).toBe('one\nt|wo');
+    expect(run('⟦one\ntwo⟧', setBlock('text'))).toBe('⟦one\ntwo⟧');
   });
 
   it('makes a line a heading, another heading, and plain again', () => {

@@ -677,9 +677,12 @@ export interface SaveBotDocumentVariables {
 /**
  * Save revision. A save over a revision somebody else saved since is refused
  * (`documentConflictRevision` reads the revision it is at), and the documents
- * are left as they are until the editor asks for them again.
+ * are left as they are until the editor asks for them again. With the
+ * connection down it fails at once and says so: waiting for it, a save would
+ * read as on its way, and again after a reload, with nothing sending it.
  */
 export const useSaveBotDocument = mutation<BotDocumentEntity, SaveBotDocumentVariables>({
+  networkMode: 'always',
   run: (app, { id, name, input }) => app.bots.saveDocument(id, name, input),
   update: (queryClient, saved, { id }) => settleDocument(queryClient, id, saved),
 });
@@ -687,12 +690,10 @@ export const useSaveBotDocument = mutation<BotDocumentEntity, SaveBotDocumentVar
 /**
  * {@link useSaveBotDocument} for one file, and whether a save sent through
  * here is on its way: one begun by an editor that has closed since counts too.
- * With the connection down it fails at once and says so. Waiting for it, a save
- * would read as on its way, and again after a reload, with nothing sending it.
  */
 export function useBotDocumentSave(id: string, name: BotDocumentName) {
   const mutationKey = botsKeys.documentSave(id, name);
-  const save = useSaveBotDocument({ mutationKey, networkMode: 'always' });
+  const save = useSaveBotDocument({ mutationKey });
   const saving = useIsMutating({ mutationKey }) > 0;
   return { save, saving };
 }
@@ -703,7 +704,9 @@ export interface RevertBotDocumentVariables {
   revision: number;
 }
 
+/** Fails at once with the connection down, or it would land later over what was typed since. */
 export const useRevertBotDocument = mutation<BotDocumentEntity, RevertBotDocumentVariables>({
+  networkMode: 'always',
   run: (app, { id, name, revision }) => app.bots.revert(id, name, revision),
   update: (queryClient, saved, { id }) => settleDocument(queryClient, id, saved),
 });

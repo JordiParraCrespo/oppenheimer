@@ -7,8 +7,8 @@ import type { RoutinesFilter } from '../modules/bots/bots.repository';
 /**
  * Query key factory for the `bots` feature. A bot's documents and memory hang
  * under its detail, each with its own `list` leaf, so removing a bot drops its
- * whole subtree and saving a document does not refetch its revisions' prefix
- * siblings.
+ * whole subtree, and saving a document reads the pair and its own history
+ * again, never the other document's.
  */
 export const botsKeys = {
   all: ['bots'] as const,
