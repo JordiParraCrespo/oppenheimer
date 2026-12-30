@@ -1,5 +1,5 @@
 import type { Step } from '@oppenheimer/design-system-web';
-import type { SessionStartStep } from '@oppenheimer/frontend-consumer';
+import type { SessionStartProgress, SessionStartStep } from '@oppenheimer/frontend-consumer';
 import { SESSION_START_STEPS } from '@oppenheimer/shared/protocol';
 import type { TFunction } from 'i18next';
 
@@ -62,6 +62,25 @@ export function provisioningSteps(
           });
     return { id: step.id, label, meta: meta(step, context, t), state: step.state };
   });
+}
+
+/**
+ * The start in one line: the step the host is on, or the next one while none
+ * is running. The agent's lasts past the start, since the host says it is
+ * running as soon as it is launched and it takes seconds more to say anything.
+ */
+export function startLine(
+  progress: SessionStartProgress | undefined,
+  context: ProvisioningContext,
+  t: TFunction,
+): string {
+  const steps = shownSteps(progress?.steps ?? PENDING_START, context);
+  const step =
+    steps.find(({ state }) => state === 'running') ?? steps.find(({ state }) => state !== 'done');
+  if (!step || (step.id === 'agent' && step.state !== 'failed')) {
+    return t('sessions.provisioning.steps.agent.coming', { agent: context.agent });
+  }
+  return meta(step, context, t) ?? t(`sessions.provisioning.steps.${step.id}.doing`);
 }
 
 function shownSteps(

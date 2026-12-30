@@ -5,7 +5,11 @@ import {
   type StartCloudSessionDto,
 } from '@oppenheimer/shared';
 import { effortLevelFor } from '@oppenheimer/shared/agents';
-import { SESSION_FILE_MEDIA_TYPES, type SessionFileMediaType } from '@oppenheimer/shared/protocol';
+import {
+  SESSION_FILE_MEDIA_TYPES,
+  type SessionFileMediaType,
+  type SessionFirstPromptPayload,
+} from '@oppenheimer/shared/protocol';
 import { cloudRunLogEntries } from './cloud/cloud-session-sync.policy';
 import type { CloudRunReport } from './cloud/session-cloud-run.entity';
 import type { SessionLaunchFile } from './launch/session-launch-file.types';
@@ -313,7 +317,7 @@ export function firstPromptKey(commandId: string): string {
 }
 
 /** What a `prompt.first` entry carries: the task's text, and the images it names. */
-export interface FirstPromptPayload {
+export interface FirstPromptPayload extends SessionFirstPromptPayload {
   text: string;
   images?: SessionLaunchFile[];
 }
